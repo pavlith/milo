@@ -1,6 +1,6 @@
 # Milo architecture
 
-## Implemented through Stage 06
+## Implemented through Stage 07
 
 - `main.go` starts the native application. `app/` composes the window and the `Host` Wails service. Wails runs startup and shutdown hooks, serves embedded production assets, and uses the loopback Vite dev server during development.
 - The mounted Workbench invokes the generated `WorkbenchReady` binding. The host sends the typed, window-scoped `milo:host-ready` event with the product name. Generated TypeScript lives in `frontend/bindings/`. The host uses Go `slog` for lifecycle messages.
@@ -45,6 +45,10 @@ A Workbench action is either a local handler or a projection of registered Go me
 
 Search providers run independently. The Workbench merges results as each local provider or Go call completes. It preserves provider ordering and discards responses from superseded requests. Provider lookup, deadlines and limits are enforced in Go for native providers. The Workbench cancels their generated Wails calls when queries change, a provider is removed or the dialog closes. Native catalog changes use typed window-scoped invalidation events. Frontend-only handlers, icons and provider code stay in Svelte. [Action and Search contracts](MODULES.md#action)
 
+## Contribution registration
+
+The trusted Workbench uses the Contribution Registry to register activities, views, editors, menus, Header actions, panel tabs, status items, actions and search providers. It forwards registrations to their authoritative registries and tracks their disposers by owner. Metadata and trusted runtime values are supplied separately. The shell consumes live catalogs for navigation, panels, controls and status. Editor cleanup uses the same protected close flow as tab closing. [Workbench contract](WORKBENCH.md#contribution-registry)
+
 ## Planned extension runtime
 
 Extension discovery, activation and supervision belong to Stage 08. The host will derive owner identity from authenticated sessions and bind resource cleanup to activation. Structured domain data can use SQLite where warranted. Credentials will use an OS keyring or another documented secure mechanism when a real consumer requires it. [Extension boundary](EXTENSIONS.md)
@@ -54,8 +58,4 @@ Extension discovery, activation and supervision belong to Stage 08. The host wil
 | Current mechanism | Planned transition |
 | --- | --- |
 | PaneForge layout keys, version 3 `milo.workbench` storage and Go-owned durable settings | Move restorable workspace metadata to host persistence as its contract matures. |
-| Owner-scoped Editor Registry, Editor Manager and two-group layout | Stage 07 connects editor registrations and disposers to the shared Contribution Registry. Stage 08 supplies an isolated renderer through the extension host and uses protected owner cleanup before deactivation. |
-| Owner-scoped action and provider registration | Stage 07 can route contributions through the existing registration APIs and bind their disposers to an activation. Svelte retains keyboard routing and presentation. |
-| Owner-scoped Activity Registry | Stage 07 connects activity and navigation declarations to the shared Contribution Registry. |
-| Owner-scoped Menu Registry with Action references | Stage 07 moves contribution registration and lifecycle cleanup under the shared registry. The host authorizes extension contributions and action references using authenticated identity and capabilities. |
-| Revisioned Go system module projections and owner-scoped local Workbench registrations | Stage 07 registers panel and footer contributions through the shared registry. |
+| Owner-scoped Contribution Registry and protected editor cleanup | Stage 08 will derive owners from the extension session, authorize contributions and action references, and connect an isolated renderer. |

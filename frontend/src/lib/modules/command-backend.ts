@@ -1,17 +1,11 @@
+import type { ContributionRegistry } from "$lib/contributions";
 import { t } from "$lib/i18n";
 import { ListTodo, Trash2 } from "@lucide/svelte";
 import { toast } from "svelte-sonner";
 import { get } from "svelte/store";
 import type { Reference as WireReference } from "../../../bindings/milo.local/platform/modules/action/models";
-import {
-    ActionRejection,
-    type ActionIcon,
-    type ActionRegistry,
-    type ContextFlag,
-    type Reference,
-} from "./action/registry";
+import { ActionRejection, type ActionIcon, type ContextFlag, type Reference } from "./action/registry";
 import { connectCatalog, withSignal } from "./backend-catalog";
-import type { SearchRegistry } from "./search/registry";
 
 const icons: Readonly<Record<string, ActionIcon | undefined>> = Object.assign(Object.create(null), {
     tasks: ListTodo,
@@ -34,7 +28,7 @@ export function actionReference(ref: WireReference): Reference {
     return { id: ref.id, args: ref.args ?? undefined } as Reference;
 }
 
-export function connectCommandBackend(actions: ActionRegistry, searches: SearchRegistry) {
+export function connectCommandBackend(registry: ContributionRegistry) {
     if (location.protocol !== "wails:") return;
     let disposed = false;
     const disconnect: (() => void)[] = [];
@@ -55,40 +49,46 @@ export function connectCommandBackend(actions: ActionRegistry, searches: SearchR
                 connectCatalog(
                     (signal) => withSignal(signal, actionAPI.List),
                     (changed) => Events.On(events.MiloActionCatalogChanged, changed),
-                    ({ binding, requires, delegates, icon, acceptsArguments, ...meta }) => {
+                    ({ owner, binding, requires, delegates, icon, acceptsArguments, ...meta }) => {
                         const known = (flag: string): flag is ContextFlag => flags.includes(flag as ContextFlag);
                         const supported =
                             requires?.every(known) !== false && (!binding?.context || known(binding.context));
-                        return actions.register({
-                            ...meta,
-                            icon: icon ? icons[icon] : undefined,
-                            binding: binding
-                                ? { ...binding, context: binding.context as ContextFlag | undefined }
-                                : undefined,
-                            requires: requires?.filter(known),
-                            delegates: delegates ?? undefined,
-                            available: () => supported,
-                            validate: acceptsArguments ? () => true : undefined,
-                            run: async (args, signal, context, owner) => {
-                                try {
-                                    await withSignal(signal, () =>
-                                        actionAPI.Invoke({ id: meta.id, args }, owner, [...context.flags])
-                                    );
-                                } catch (error) {
-                                    if (error instanceof Error && error.name === "RuntimeError") {
-                                        switch (error.message) {
-                                            case "action not found":
-                                                throw new ActionRejection("missing");
-                                            case "action unavailable":
-                                                throw new ActionRejection("unavailable");
-                                            case "invalid action arguments":
-                                                throw new ActionRejection("arguments");
-                                        }
-                                    }
-                                    throw error;
-                                }
+                        return registry.register(
+                            owner,
+                            "action",
+                            {
+                                ...meta,
+                                binding: binding
+                                    ? { ...binding, context: binding.context as ContextFlag | undefined }
+                                    : undefined,
+                                requires: requires?.filter(known),
+                                delegates: delegates ?? undefined,
                             },
-                        });
+                            {
+                                icon: icon ? icons[icon] : undefined,
+                                available: () => supported,
+                                validate: acceptsArguments ? () => true : undefined,
+                                run: async (args, signal, context, owner) => {
+                                    try {
+                                        await withSignal(signal, () =>
+                                            actionAPI.Invoke({ id: meta.id, args }, owner, [...context.flags])
+                                        );
+                                    } catch (error) {
+                                        if (error instanceof Error && error.name === "RuntimeError") {
+                                            switch (error.message) {
+                                                case "action not found":
+                                                    throw new ActionRejection("missing");
+                                                case "action unavailable":
+                                                    throw new ActionRejection("unavailable");
+                                                case "invalid action arguments":
+                                                    throw new ActionRejection("arguments");
+                                            }
+                                        }
+                                        throw error;
+                                    }
+                                },
+                            }
+                        );
                     },
                     error
                 )
@@ -97,20 +97,28 @@ export function connectCommandBackend(actions: ActionRegistry, searches: SearchR
                 connectCatalog(
                     (signal) => withSignal(signal, searchAPI.List),
                     (changed) => Events.On(events.MiloSearchCatalogChanged, changed),
-                    (meta) =>
-                        searches.register({
-                            ...meta,
-                            debounceMS: 120,
-                            query: async (query, limit, signal) => {
-                                if (!query) return [];
-                                const items = await withSignal(signal, () => searchAPI.Query(meta.id, query, limit));
-                                return (items ?? []).map(({ action, icon, ...item }) => ({
-                                    ...item,
-                                    action: action ? actionReference(action) : undefined,
-                                    icon: icon ? icons[icon] : undefined,
-                                }));
+                    ({ owner, ...meta }) =>
+                        registry.register(
+                            owner,
+                            "searchProvider",
+                            {
+                                ...meta,
+                                debounceMS: 120,
                             },
-                        }),
+                            {
+                                query: async (query, limit, signal) => {
+                                    if (!query) return [];
+                                    const items = await withSignal(signal, () =>
+                                        searchAPI.Query(meta.id, query, limit)
+                                    );
+                                    return (items ?? []).map(({ action, icon, ...item }) => ({
+                                        ...item,
+                                        action: action ? actionReference(action) : undefined,
+                                        icon: icon ? icons[icon] : undefined,
+                                    }));
+                                },
+                            }
+                        ),
                     error
                 )
             );

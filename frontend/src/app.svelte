@@ -1,19 +1,19 @@
 <script lang="ts">
-    import { activityRegistry, type Activity } from "$lib/activities";
+    import type { Activity } from "$lib/activities";
     import AppMenu from "$lib/components/app-menu.svelte";
+    import ContributionContent from "$lib/components/contribution-content.svelte";
+    import { ContributionRegistry, type ComponentView } from "$lib/contributions";
     import Command from "$lib/components/command.svelte";
     import CloseDialog, { EditorCloseDialog } from "$lib/components/editor-area/close-dialog.svelte";
     import WorkbenchLayout from "$lib/components/workbench-layout.svelte";
     import WorkbenchHeader, { paneIcons } from "$lib/components/workbench-header.svelte";
     import { connectDesktop, type DesktopRuntime } from "$lib/desktop";
-    import { registerBuiltinEditors } from "$lib/editors/builtins";
+    import { legacyEditorChoices, registerBuiltinEditors } from "$lib/editors/builtins";
     import { EditorManager } from "$lib/editors/manager";
     import { activeTab } from "$lib/editors/model";
-    import { EditorRegistry } from "$lib/editors/registry";
     import { t } from "$lib/i18n";
-    import { MenuRegistry } from "$lib/menu";
     import { focusFlags, provideActions } from "$lib/modules/action/context";
-    import { actionIDs, editorOpenAction, paneAction, workbenchOwner } from "$lib/modules/action/ids";
+    import { actionIDs, paneAction, workbenchOwner } from "$lib/modules/action/ids";
     import {
         ActionRegistry,
         titleOf,
@@ -23,59 +23,28 @@
     } from "$lib/modules/action/registry";
     import { bindShortcuts } from "$lib/modules/action/shortcuts";
     import { connectCommandBackend } from "$lib/modules/command-backend";
+    import { registerSystemContributions } from "$lib/modules/contributions";
     import SystemFooter from "$lib/modules/footer.svelte";
     import SystemPanel from "$lib/modules/panel.svelte";
     import { registerBuiltinSearch } from "$lib/modules/search/builtins";
     import { SearchRegistry } from "$lib/modules/search/registry";
-    import SettingsDialog from "$lib/modules/settings/settings-dialog.svelte";
-    import { settings } from "$lib/modules/settings/state";
+    import { settings, settingsOpen } from "$lib/modules/settings/state";
     import SettingsTheme from "$lib/modules/settings/theme.svelte";
-    import { loadWorkbench, resizableRegions, saveWorkbench, type ResizableRegion } from "$lib/state";
+    import { loadWorkbench, saveWorkbench, type ResizableRegion } from "$lib/state";
     import { registerEditorActions } from "$lib/workbench-editor-actions";
     import { registerWorkbenchMenu } from "$lib/workbench-menu";
-    import {
-        Bell,
-        Columns2,
-        LayoutGrid,
-        ListTodo,
-        MoveHorizontal,
-        Redo2,
-        Search,
-        Settings,
-        Terminal,
-        Undo2,
-        X,
-    } from "@lucide/svelte";
+    import { Columns2, LayoutGrid, MoveHorizontal, Redo2, Search, Undo2, X } from "@lucide/svelte";
     import { onMount } from "svelte";
     import { toast } from "svelte-sonner";
 
-    const registry = new EditorRegistry();
-    const choices = registerBuiltinEditors(registry);
-    const initial = loadWorkbench({
-        registry,
-        defaultEditor: choices[0],
-        legacyEditors: new Map(choices.map((choice) => [choice.id, choice])),
-    });
-    const dialog = new EditorCloseDialog();
-    const manager = new EditorManager(registry, initial.editor, dialog);
-
-    let editor = $state.raw(manager.state);
     let layout: ReturnType<typeof WorkbenchLayout> | undefined = $state();
     let paletteOpen = $state(false);
     let query = $state("");
     let paletteOrigin = $state.raw<HTMLElement>();
-    let settingsOpen = $state(false);
-    let selectedCategory = $state("general");
     let desktop = $state.raw<DesktopRuntime>();
     let customTitlebar = $state(false);
-    let panelView = $state("output");
-    let notificationsOpen = $state(false);
+    let panelView = $state<string>();
     let appName = $state("Milo");
-    let groupIndex = $derived(editor.groups.findIndex(({ id }) => id === editor.focusedGroupId));
-    let active = $derived(activeTab(editor.groups[groupIndex]));
-    let dirty = $derived(editor.groups.some((group) => group.tabs.some((tab) => tab.dirty)));
-    let modal = $derived(settingsOpen || !!(dialog.prompt || dialog.failure));
-
     const actions = new ActionRegistry(
         () => {
             const focused = document.activeElement;
@@ -103,12 +72,29 @@
     );
     provideActions(actions);
     const searches = new SearchRegistry();
+    const contributions = new ContributionRegistry(actions, searches);
+    const { editors: registry, activities, views, menus: menu, headerActions, panels, statusItems } = contributions;
+    registerBuiltinEditors(contributions);
+    const initialChoices = registry.listChoices();
+    let choices = $state.raw(initialChoices);
+    const defaultEditor = initialChoices.find(({ id }) => id === legacyEditorChoices[0].id);
+    const legacyEditors = new Map(
+        legacyEditorChoices.flatMap(({ id, legacyId }) => {
+            const choice = initialChoices.find((entry) => entry.id === id);
+            return choice ? [[legacyId, choice] as const] : [];
+        })
+    );
+    const initial = loadWorkbench({ registry, defaultEditor, legacyEditors });
+    const dialog = new EditorCloseDialog();
+    const manager = new EditorManager(registry, initial.editor, dialog);
+    contributions.bindEditorManager(manager);
+    let editor = $state.raw(manager.state);
+    let groupIndex = $derived(editor.groups.findIndex(({ id }) => id === editor.focusedGroupId));
+    let active = $derived(activeTab(editor.groups[groupIndex]));
+    let dirty = $derived(editor.groups.some((group) => group.tabs.some((tab) => tab.dirty)));
+    let modal = $derived($settingsOpen || !!(dialog.prompt || dialog.failure));
 
     const isRegionOpen = (region: ResizableRegion) => layout?.isOpen(region) ?? false;
-    const showPanel = (view: "output" | "tasks") => {
-        panelView = view;
-        layout?.setOpen("panel", true);
-    };
     const openCenter = (mode: "command" | "search") => {
         if (!paletteOpen) {
             const focused = document.activeElement;
@@ -118,13 +104,9 @@
         paletteOpen = true;
     };
 
-    const register = (action: Action) =>
-        actions.register({
-            available: ({ layer }) => layer !== "modal",
-            ...action,
-        });
-    const disposers = [
-        registerEditorActions(actions, manager, () => editor, choices, {
+    const available: Action["available"] = ({ layer }) => layer !== "modal";
+    const disposeWorkbench = contributions.activate(workbenchOwner, (add) => {
+        registerEditorActions(add, manager, () => editor, legacyEditorChoices, {
             [actionIDs.split]: Columns2,
             [actionIDs.focusOther]: MoveHorizontal,
             [actionIDs.moveGroup]: MoveHorizontal,
@@ -133,144 +115,112 @@
             [actionIDs.closeTab]: X,
             [actionIDs.reopenTab]: Undo2,
             [actionIDs.closeGroup]: X,
-        }),
-        register({
-            id: actionIDs.commands,
-            owner: workbenchOwner,
-            title: "workbench.command",
-            icon: Search,
-            binding: { key: "p", shift: true, editable: true },
-            listed: false,
-            run: () => openCenter("command"),
-        }),
-        register({
-            id: actionIDs.search,
-            owner: workbenchOwner,
-            title: "workbench.search",
-            icon: Search,
-            binding: { key: "p", editable: true },
-            listed: false,
-            run: () => openCenter("search"),
-        }),
-        register({
-            id: actionIDs.settings,
-            owner: "milo.settings",
-            title: (t) => t("workbench.command.open", t("tab.settings")),
-            icon: Settings,
-            delegates: [workbenchOwner],
-            validate: (args) => {
-                if (!Object.keys(args).length) return true;
-                const state = $settings;
-                return (
-                    Object.keys(args).length === 1 &&
-                    state.status === "ready" &&
-                    !!state.value.entries?.some(({ schema }) => schema.category === args.category)
-                );
+        });
+        add(
+            "action",
+            {
+                id: actionIDs.commands,
+                title: "workbench.command",
+                binding: { key: "p", shift: true, editable: true },
+                listed: false,
             },
-            run: ({ category }) => {
-                if (category) selectedCategory = category;
-                settingsOpen = true;
+            { available, icon: Search, run: () => openCenter("command") }
+        );
+        add(
+            "action",
+            {
+                id: actionIDs.search,
+                title: "workbench.search",
+                binding: { key: "p", editable: true },
+                listed: false,
             },
-        }),
-        register({
-            id: actionIDs.output,
-            owner: "milo.logger",
-            title: "output.title",
-            icon: Terminal,
-            delegates: [workbenchOwner],
-            run: () => showPanel("output"),
-        }),
-        register({
-            id: actionIDs.tasks,
-            owner: "milo.task",
-            title: "task.title",
-            icon: ListTodo,
-            delegates: ["*"],
-            run: () => showPanel("tasks"),
-        }),
-        register({
-            id: actionIDs.notifications,
-            owner: "milo.notify",
-            title: "notify.title",
-            icon: Bell,
-            delegates: [workbenchOwner],
-            run: () => {
-                notificationsOpen = true;
-            },
-        }),
-        register({
-            id: actionIDs.quit,
-            owner: workbenchOwner,
-            title: "workbench.menu.quit",
-            icon: X,
-            available: ({ layer }) => layer !== "modal" && !!desktop,
-            run: () => desktop?.Application.Quit(),
-        }),
-        ...resizableRegions.map((region) =>
-            register({
-                id: paneAction(region),
-                owner: workbenchOwner,
-                icon: paneIcons[region],
-                title: (t) =>
-                    t(
-                        isRegionOpen(region) ? "workbench.command.hide" : "workbench.command.show",
-                        t("workbench." + region)
-                    ),
-                enabled: () => !!layout,
-                run: () => layout?.toggle(region),
-            })
-        ),
-        registerBuiltinSearch(
-            searches,
-            actions,
-            () => $actions,
-            choices,
-            () => editor,
-            () => $settings,
-            () => $t
-        ),
-    ];
-
-    const activities = activityRegistry();
-    disposers.push(
-        activities.register({
-            id: "milo.workbench.views",
-            owner: workbenchOwner,
-            title: "workbench.views",
-            icon: LayoutGrid,
-            navigation: choices.map((choice) => ({
-                ...choice,
-                action: { id: editorOpenAction(choice.id), args: { preview: "true" } },
-                isActive: () => active?.editorTypeId === choice.editorTypeId && active.resource === choice.resource,
-            })),
-        })
-    );
-    disposers.push(
-        activities.register({
-            id: "milo.task.activity",
-            owner: "milo.task",
-            title: "task.title",
-            icon: ListTodo,
-            navigation: [
+            { available, icon: Search, run: () => openCenter("search") }
+        );
+        add(
+            "action",
+            { id: actionIDs.quit, title: "workbench.menu.quit" },
+            {
+                icon: X,
+                available: ({ layer }) => layer !== "modal" && !!desktop,
+                run: () => desktop?.Application.Quit(),
+            }
+        );
+        for (const [order, region] of (["primary", "panel", "secondary"] as const).entries()) {
+            const id = paneAction(region);
+            const title = "workbench." + region;
+            const icon = paneIcons[region];
+            add(
+                "action",
+                { id, title },
                 {
-                    id: actionIDs.tasks,
-                    title: "task.title",
-                    icon: ListTodo,
-                    action: { id: actionIDs.tasks },
-                    isActive: () => isRegionOpen("panel") && panelView === "tasks",
+                    available,
+                    icon,
+                    formatTitle: (t) =>
+                        t(isRegionOpen(region) ? "workbench.command.hide" : "workbench.command.show", t(title)),
+                    enabled: () => !!layout,
+                    run: () => layout?.toggle(region),
+                }
+            );
+            add(
+                "headerAction",
+                { id: id + ".header", title, action: { id }, controls: region, order },
+                {
+                    icon,
+                    pressed: () => isRegionOpen(region),
+                }
+            );
+        }
+        const activity = workbenchOwner + ".views";
+        add("activity", { id: activity, title: "workbench.views" }, { icon: LayoutGrid });
+        for (const choice of initialChoices) {
+            add(
+                "view",
+                {
+                    id: choice.id + ".navigation",
+                    title: choice.title,
+                    activity,
+                    action: { id: actionIDs.openEditor, args: { choice: choice.id, preview: "true" } },
                 },
-            ],
-        })
+                {
+                    icon: choice.icon,
+                    isActive: () => active?.editorTypeId === choice.editorTypeId && active.resource === choice.resource,
+                }
+            );
+        }
+    });
+    let selectedPanel = $derived($panels.find(({ id }) => id === panelView) ?? $panels[0]);
+    const disposeSystem = registerSystemContributions(contributions, {
+        show: (id) => {
+            if (!$panels.some((entry) => entry.id === id)) return;
+            panelView = id;
+            layout?.setOpen("panel", true);
+        },
+        isShowing: (id) => isRegionOpen("panel") && selectedPanel?.id === id,
+    });
+    const disposeSearch = registerBuiltinSearch(
+        contributions,
+        () => $actions,
+        () => choices,
+        () => editor,
+        () => $settings,
+        () => $t
     );
+    const disposeMenu = registerWorkbenchMenu(contributions, () => !!desktop, isRegionOpen);
 
     let selectedActivityId = $state<string>();
-    let activity = $derived($activities.find(({ id }) => id === selectedActivityId) ?? $activities[0]);
+    let activity = $derived(
+        $activities.find(({ id }) => id === selectedActivityId) ??
+            $activities.find(({ placement }) => placement !== "footer")
+    );
+    let overlays = $derived($views.filter((view): view is ComponentView => view.region === "overlay"));
     const selectActivity = (selected: Activity) => {
+        if (selected.action) {
+            void actions.invoke(selected.action, selected.owner);
+            return;
+        }
         selectedActivityId = selected.id;
-        if (selected.navigation.length) layout?.setOpen("primary", true);
+        if ($views.some(({ activity }) => activity === selected.id)) layout?.setOpen("primary", true);
     };
-    const menu = new MenuRegistry();
-    disposers.push(registerWorkbenchMenu(menu, () => !!desktop, isRegionOpen));
 
     $effect(() => saveWorkbench(editor, registry, initial.legacySplitSize));
     $effect(() => {
@@ -281,14 +231,19 @@
     });
 
     onMount(() => {
-        const disconnect = connectCommandBackend(actions, searches);
+        const disconnect = connectCommandBackend(contributions);
         const unbind = bindShortcuts(actions);
+        const unsubscribeChoices = registry.subscribe(() => (choices = registry.listChoices()));
         const unsubscribe = manager.subscribe((workspace) => (editor = workspace));
         return () => {
             disconnect?.();
             unbind();
             unsubscribe();
-            for (const dispose of disposers.reverse()) dispose();
+            unsubscribeChoices();
+            disposeMenu();
+            disposeSearch();
+            disposeSystem();
+            void disposeWorkbench();
         };
     });
 
@@ -310,7 +265,7 @@
 <SettingsTheme />
 
 <div class="contents" inert={paletteOpen}>
-    <WorkbenchHeader {appName} {desktop} {customTitlebar} {isRegionOpen}>
+    <WorkbenchHeader {appName} {desktop} {customTitlebar} items={$headerActions}>
         {#snippet applicationMenu()}<AppMenu {menu} />{/snippet}
     </WorkbenchHeader>
 
@@ -320,24 +275,27 @@
         legacySplitSize={initial.legacySplitSize}
         activities={$activities}
         {activity}
+        views={$views}
         {selectActivity}
         {manager}
         {editor}
         {choices}
     >
-        {#snippet panel(open)}<SystemPanel bind:view={panelView} {open} />{/snippet}
+        {#snippet panel(open)}<SystemPanel panels={$panels} bind:view={panelView} {open} />{/snippet}
     </WorkbenchLayout>
 
     <SystemFooter
         title={active ? $t(active.title) : $t("pane.empty.title")}
         group={editor.groups.length > 1 ? groupIndex + 1 : undefined}
         dirty={active?.dirty}
-        bind:notificationsOpen
+        items={$statusItems}
     />
 </div>
 
 <Command bind:open={paletteOpen} bind:query {searches} origin={paletteOrigin} />
 
-<SettingsDialog bind:open={settingsOpen} bind:selectedCategory />
+{#each overlays as entry (entry.id)}
+    <ContributionContent {entry} props={{}} />
+{/each}
 
 <CloseDialog {dialog} />

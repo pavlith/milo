@@ -1,14 +1,15 @@
 import { focusActiveEditor } from "./components/editor-area/focus.ts";
+import type { RegisterContribution } from "./contributions.ts";
 import type { EditorManager } from "./editors/manager";
-import { activeTab, type EditorChoice, type EditorGroup, type EditorWorkspace } from "./editors/model.ts";
-import { actionIDs, editorOpenAction, workbenchOwner } from "./modules/action/ids.ts";
-import type { Action, ActionIcon, ActionRegistry, Arguments } from "./modules/action/registry";
+import { activeTab, type EditorGroup, type EditorWorkspace } from "./editors/model.ts";
+import { actionIDs, editorOpenAction } from "./modules/action/ids.ts";
+import type { Action, ActionIcon, Arguments } from "./modules/action/registry";
 
 export function registerEditorActions(
-    actions: ActionRegistry,
+    add: RegisterContribution,
     manager: EditorManager,
     workspace: () => EditorWorkspace,
-    choices: readonly EditorChoice[],
+    aliases: readonly { id: string; legacyId: string }[],
     icons: Partial<Record<string, ActionIcon>> = {}
 ) {
     const findGroup = (args: Arguments) =>
@@ -22,27 +23,35 @@ export function registerEditorActions(
         Object.keys(args).length === 0 || (Object.keys(args).length === 1 && typeof args.tab === "string");
     const split = () => workspace().groups.length > 1;
     type EditorAction = Omit<Action, "owner" | "run"> & { run: Action["run"]; focus?: boolean };
-    const register = ({ focus = true, run, ...action }: EditorAction) =>
-        actions.register({
-            owner: workbenchOwner,
-            category: "workbench.editor",
-            available: ({ layer }) => layer !== "modal",
-            icon: icons[action.id],
-            ...action,
-            run: async (args, signal, context, owner) => {
-                const previous = activeTab(manager.focusedGroup)?.id;
-                const previousGroup = manager.focusedGroup.id;
-                const forceFocus = await run(args, signal, context, owner);
-                if (
-                    focus &&
-                    (forceFocus === true ||
-                        previous !== activeTab(manager.focusedGroup)?.id ||
-                        previousGroup !== manager.focusedGroup.id)
-                ) {
-                    await focusActiveEditor(manager);
-                }
+    const register = ({ focus = true, run, title, icon, enabled, validate, available, ...action }: EditorAction) =>
+        add(
+            "action",
+            {
+                category: "workbench.editor",
+                title: typeof title === "string" ? title : "workbench.tab.open",
+                ...action,
             },
-        });
+            {
+                formatTitle: typeof title === "function" ? title : undefined,
+                available: available ?? (({ layer }) => layer !== "modal"),
+                icon: icon ?? icons[action.id],
+                enabled,
+                validate,
+                run: async (args, signal, context, owner) => {
+                    const previous = activeTab(manager.focusedGroup)?.id;
+                    const previousGroup = manager.focusedGroup.id;
+                    const forceFocus = await run(args, signal, context, owner);
+                    if (
+                        focus &&
+                        (forceFocus === true ||
+                            previous !== activeTab(manager.focusedGroup)?.id ||
+                            previousGroup !== manager.focusedGroup.id)
+                    ) {
+                        await focusActiveEditor(manager);
+                    }
+                },
+            }
+        );
 
     const targeted =
         (run: (group: EditorGroup) => unknown): Action["run"] =>
@@ -51,124 +60,136 @@ export function registerEditorActions(
             if (!target) return;
             return run(target);
         };
-    const disposers = choices.map((choice) =>
+    const getChoice = (id: string) => manager.registry.listChoices().find((choice) => choice.id === id);
+    const open = async (id: string, args: Arguments) => {
+        const choice = getChoice(id);
+        if (!choice) return;
+        const opened = manager.open(choice, {
+            groupId: args.group,
+            preview: args.preview === "true" && choice.preview,
+        });
+        if (opened && args.preview !== "true") await focusActiveEditor(manager);
+    };
+    const openArgs = (args: Arguments, allowed: readonly string[]) =>
+        Object.keys(args).every((key) => allowed.includes(key)) &&
+        !!findGroup(args) &&
+        (args.preview === undefined || args.preview === "true");
+    for (const { id, legacyId } of aliases) {
+        const choice = getChoice(id);
+        if (!choice) continue;
         register({
-            id: editorOpenAction(choice.id),
+            id: editorOpenAction(legacyId),
             title: (t) => t("workbench.command.open", t(choice.title)),
             icon: choice.icon,
             focus: false,
-            validate: (args) =>
-                Object.keys(args).every((key) => key === "group" || key === "preview") &&
-                !!findGroup(args) &&
-                (args.preview === undefined || args.preview === "true"),
-            enabled: () => !!manager.registry.resolve(choice),
-            run: async (args) => {
-                const opened = manager.open(choice, {
-                    groupId: args.group,
-                    preview: args.preview === "true" && choice.preview,
-                });
-                if (opened && args.preview !== "true") await focusActiveEditor(manager);
+            validate: (args) => openArgs(args, ["group", "preview"]),
+            enabled: () => !!getChoice(id) && !!manager.registry.resolve(choice),
+            run: (args) => open(id, args),
+        });
+    }
+    const commands: EditorAction[] = [
+        {
+            id: actionIDs.openEditor,
+            title: "workbench.tab.open",
+            listed: false,
+            focus: false,
+            validate: (args) => typeof args.choice === "string" && openArgs(args, ["choice", "group", "preview"]),
+            enabled: (_context, { choice }) => {
+                const input = getChoice(choice);
+                return !!input && !!manager.registry.resolve(input);
             },
-        })
-    );
-    disposers.push(
+            run: (args) => open(args.choice, args),
+        },
+        {
+            id: actionIDs.split,
+            title: "workbench.editor.split",
+            binding: { key: "\\", code: "Backslash", context: "group", editable: true },
+            requires: ["group"],
+            validate: groupArgs,
+            enabled: (_context, args) => findGroup(args) === workspace().groups[0],
+            run: targeted((group) => {
+                manager.focusGroup(group.id);
+                manager.splitRight();
+            }),
+        },
+        {
+            id: actionIDs.focusOther,
+            title: "workbench.editor.focusOther",
+            requires: ["multiple-groups"],
+            validate: groupArgs,
+            run: targeted((group) => {
+                manager.focusGroup(group.id);
+                manager.focusOtherGroup();
+            }),
+        },
+        {
+            id: actionIDs.moveGroup,
+            title: "workbench.editor.moveGroup",
+            requires: ["editor"],
+            validate: tabArgs,
+            enabled: (_context, { tab }) => !tab || !!findTab(tab),
+            run: ({ tab }) => {
+                const id = tab ?? manager.focusedGroup.activeId;
+                if (id) manager.moveToOtherGroup(id);
+            },
+        },
         ...(
             [
-                {
-                    id: actionIDs.split,
-                    title: "workbench.editor.split",
-                    binding: { key: "\\", code: "Backslash", context: "group", editable: true },
-                    requires: ["group"],
-                    validate: groupArgs,
-                    enabled: (_context, args) => findGroup(args) === workspace().groups[0],
-                    run: targeted((group) => {
-                        manager.focusGroup(group.id);
-                        manager.splitRight();
-                    }),
-                },
-                {
-                    id: actionIDs.focusOther,
-                    title: "workbench.editor.focusOther",
-                    requires: ["multiple-groups"],
-                    validate: groupArgs,
-                    run: targeted((group) => {
-                        manager.focusGroup(group.id);
-                        manager.focusOtherGroup();
-                    }),
-                },
-                {
-                    id: actionIDs.moveGroup,
-                    title: "workbench.editor.moveGroup",
-                    requires: ["editor"],
-                    validate: tabArgs,
-                    enabled: (_context, { tab }) => !tab || !!findTab(tab),
-                    run: ({ tab }) => {
-                        const id = tab ?? manager.focusedGroup.activeId;
-                        if (id) manager.moveToOtherGroup(id);
-                    },
-                },
-                ...(
-                    [
-                        [actionIDs.nextTab, "workbench.editor.next", false, 1],
-                        [actionIDs.previousTab, "workbench.editor.previous", true, -1],
-                    ] as const
-                ).map(([id, title, shift, direction]): EditorAction => ({
-                    id,
-                    title,
-                    requires: ["group"],
-                    binding: { key: "tab", code: "Tab", shift, context: "group", editable: true },
-                    enabled: () => (findGroup({})?.tabs.length ?? 0) > 1,
-                    run: () => manager.navigate(direction),
-                })),
-                {
-                    id: actionIDs.closeTab,
-                    title: "workbench.command.close",
-                    binding: { key: "w", context: "editor", editable: true },
-                    requires: ["editor"],
-                    validate: tabArgs,
-                    enabled: (_context, { tab }) => !tab || !!findTab(tab),
-                    run: async ({ tab }) => {
-                        const target = tab ? findTab(tab) : activeTab(manager.focusedGroup);
-                        if (target) await manager.close(target.groupId, "self", target.id);
-                    },
-                },
-                {
-                    id: actionIDs.reopenTab,
-                    title: "workbench.editor.reopen",
-                    binding: { key: "t", shift: true, context: "group", editable: true },
-                    requires: ["group"],
-                    enabled: () => {
-                        workspace();
-                        return manager.canReopen;
-                    },
-                    run: () => {
-                        manager.reopen();
-                    },
-                },
-                {
-                    id: actionIDs.closeGroup,
-                    title: "workbench.editor.closeGroup",
-                    requires: ["multiple-groups"],
-                    validate: groupArgs,
-                    enabled: split,
-                    run: targeted((group) => manager.closeGroup(group.id)),
-                },
-                {
-                    id: actionIDs.focusTab,
-                    title: "workbench.tab.open",
-                    listed: false,
-                    validate: (args) => Object.keys(args).length === 1 && typeof args.tab === "string",
-                    enabled: (_context, { tab }) =>
-                        workspace().groups.some(({ tabs }) => tabs.some(({ id }) => id === tab)),
-                    run: ({ tab }) => {
-                        manager.focusTab(tab);
-                        return true;
-                    },
-                },
-            ] satisfies EditorAction[]
-        ).map(register)
-    );
-    return () => {
-        for (const dispose of disposers.reverse()) dispose();
-    };
+                [actionIDs.nextTab, "workbench.editor.next", false, 1],
+                [actionIDs.previousTab, "workbench.editor.previous", true, -1],
+            ] as const
+        ).map(([id, title, shift, direction]): EditorAction => ({
+            id,
+            title,
+            requires: ["group"],
+            binding: { key: "tab", code: "Tab", shift, context: "group", editable: true },
+            enabled: () => (findGroup({})?.tabs.length ?? 0) > 1,
+            run: () => manager.navigate(direction),
+        })),
+        {
+            id: actionIDs.closeTab,
+            title: "workbench.command.close",
+            binding: { key: "w", context: "editor", editable: true },
+            requires: ["editor"],
+            validate: tabArgs,
+            enabled: (_context, { tab }) => !tab || !!findTab(tab),
+            run: async ({ tab }) => {
+                const target = tab ? findTab(tab) : activeTab(manager.focusedGroup);
+                if (target) await manager.close(target.groupId, "self", target.id);
+            },
+        },
+        {
+            id: actionIDs.reopenTab,
+            title: "workbench.editor.reopen",
+            binding: { key: "t", shift: true, context: "group", editable: true },
+            requires: ["group"],
+            enabled: () => {
+                workspace();
+                return manager.canReopen;
+            },
+            run: () => {
+                manager.reopen();
+            },
+        },
+        {
+            id: actionIDs.closeGroup,
+            title: "workbench.editor.closeGroup",
+            requires: ["multiple-groups"],
+            validate: groupArgs,
+            enabled: split,
+            run: targeted((group) => manager.closeGroup(group.id)),
+        },
+        {
+            id: actionIDs.focusTab,
+            title: "workbench.tab.open",
+            listed: false,
+            validate: (args) => Object.keys(args).length === 1 && typeof args.tab === "string",
+            enabled: (_context, { tab }) => workspace().groups.some(({ tabs }) => tabs.some(({ id }) => id === tab)),
+            run: ({ tab }) => {
+                manager.focusTab(tab);
+                return true;
+            },
+        },
+    ];
+    commands.forEach(register);
 }

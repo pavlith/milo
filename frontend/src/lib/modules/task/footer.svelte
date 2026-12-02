@@ -1,12 +1,14 @@
 <script lang="ts">
     import { Button } from "$lib/components/ui/button";
     import { Progress } from "$lib/components/ui/progress";
+    import { useActions } from "$lib/modules/action/context";
+    import { actionIDs } from "$lib/modules/action/ids";
     import { t } from "$lib/i18n";
     import { ListTodo } from "@lucide/svelte";
     import { tasks } from "./state";
     import { aggregateProgress, percent } from "./tasks";
 
-    let { onclick }: { onclick: () => void } = $props();
+    const actions = useActions();
     let active = $derived($tasks.status === "ready" ? ($tasks.value.active ?? []) : []);
     let progress = $derived(aggregateProgress(active));
 </script>
@@ -19,7 +21,7 @@
             class="h-5 gap-1 px-1.5"
             title={$t("task.runningCount", active.length)}
             aria-label={$t("task.runningCount", active.length)}
-            {onclick}
+            onclick={() => void actions.invoke({ id: actionIDs.tasks }, "milo.task")}
         >
             <ListTodo class="size-3.5" />
             <span>{active.length}</span>

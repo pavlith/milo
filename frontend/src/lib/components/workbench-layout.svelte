@@ -1,4 +1,6 @@
 <script lang="ts">
+    import type { ComponentView, NavigationView, View } from "$lib/contributions";
+    import ContributionContent from "./contribution-content.svelte";
     import type { Activity } from "$lib/activities";
     import LeftSidebar from "$lib/components/left-sidebar.svelte";
     import EditorArea from "$lib/components/editor-area/editor-area.svelte";
@@ -18,6 +20,7 @@
         activities: readonly Activity[];
         selectActivity: (activity: Activity) => void;
         activity?: Activity;
+        views: readonly View[];
         legacySplitSize?: number;
         manager: EditorManager;
         editor: EditorWorkspace;
@@ -30,6 +33,7 @@
         activities,
         selectActivity,
         activity,
+        views,
         legacySplitSize,
         manager,
         editor,
@@ -37,6 +41,10 @@
         panel,
     }: Props = $props();
     const actions = useActions();
+    let navigation = $derived(
+        views.filter((view): view is NavigationView => !!view.activity && view.activity === activity?.id)
+    );
+    let secondaryViews = $derived(views.filter((view): view is ComponentView => view.region === "secondary"));
     type Pane = ReturnType<typeof ResizablePane>;
     let primary: Pane | undefined = $state();
     let secondary: Pane | undefined = $state();
@@ -128,7 +136,12 @@
 {/snippet}
 
 <Sidebar.Provider data-region="body" class="h-auto flex-1 overflow-hidden">
-    <LeftSidebar {activities} activeId={activity?.id} select={selectActivity} />
+    <LeftSidebar
+        {activities}
+        activeId={activity?.id}
+        select={selectActivity}
+        hasViews={(id) => views.some((view) => view.activity === id)}
+    />
     <ResizablePaneGroup
         id={groups.primary}
         autoSaveId={groups.primary}
@@ -156,15 +169,15 @@
                             <Sidebar.GroupLabel>{$t(activity.title)}</Sidebar.GroupLabel>
                             <Sidebar.GroupContent>
                                 <Sidebar.Menu>
-                                    {#each activity.navigation as item (item.id)}
+                                    {#each navigation as item (item.id)}
                                         {@const isActive = item.isActive?.() ?? false}
                                         <Sidebar.MenuItem>
                                             <Sidebar.MenuButton
                                                 {isActive}
                                                 aria-current={isActive ? "page" : undefined}
                                                 disabled={!$actions.some(({ id }) => id === item.action.id) ||
-                                                    actions.status(item.action, activity.owner) !== "enabled"}
-                                                onclick={() => void actions.invoke(item.action, activity.owner)}
+                                                    actions.status(item.action, item.owner) !== "enabled"}
+                                                onclick={() => void actions.invoke(item.action, item.owner)}
                                             >
                                                 {#if item.icon}<item.icon />{/if}
                                                 <span>{$t(item.title)}</span>
@@ -244,7 +257,13 @@
                             <h2 id="secondary-title" class="px-3 pt-3 pb-2 text-xs font-semibold">
                                 {$t("workbench.secondary")}
                             </h2>
-                            <p class="text-muted-foreground px-3 text-sm">{$t("workbench.secondary.empty")}</p>
+                            {#each secondaryViews as entry (entry.id)}
+                                <section aria-label={$t(entry.title)}>
+                                    <ContributionContent {entry} props={{}} />
+                                </section>
+                            {:else}
+                                <p class="text-muted-foreground px-3 text-sm">{$t("workbench.secondary.empty")}</p>
+                            {/each}
                         </aside>
                     </div>
                 </ResizablePane>

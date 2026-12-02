@@ -18,6 +18,7 @@
     "editor.search.no-matches": "0 results",
     "tab.sample": "Sample",
     "pane.empty.title": "No tab open",
+    "workbench.contribution.unavailable": "This contribution is unavailable.",
     "workbench.welcome.title": "Milo Workbench",
     "workbench.welcome.description": "Open a view from the sidebar, the tab menu, or the command palette.",
     "workbench.sample.description": "Use the tab’s context menu to pin, move, or close it.",

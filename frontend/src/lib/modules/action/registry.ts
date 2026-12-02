@@ -30,6 +30,7 @@ export interface Action {
     id: string;
     owner: string;
     title: ActionTitle;
+    order?: number;
     description?: string;
     icon?: ActionIcon;
     category?: string;
@@ -108,7 +109,7 @@ export class ActionRegistry {
     }
 
     list(): readonly Action[] {
-        return [...this.#entries.values()].map(({ action }) => action);
+        return [...this.#entries.values()].map(({ action }) => action).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     }
 
     unregister(id: string) {

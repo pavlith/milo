@@ -1,6 +1,6 @@
 # Built-in Modules
 
-Core MVP has seven trusted host modules. Stage 06 ships six system modules.
+Core MVP has seven trusted host modules. Six system modules are implemented through Stage 07.
 
 | Module | Status | Workbench contributions |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ All registered built-ins are essential. On error or cancellation during startup,
 
 Each attempted start receives its own scope. Use `scope.Add(func(context.Context) error)` for event unsubscription, action removal, or cancelling and joining a worker. Successful registration transfers responsibility to the scope. If registration is rejected, the caller still owns the resource. Before calling Stop the manager closes that scope to new registrations. It then runs all accepted disposers once in reverse registration order, including after Stop errors. Dependencies retain their resources until their own turn.
 
-Settings binds schemas and observers to scopes. Cleanup removes live registrations and preserves stored overrides for a later activation. Task binds each owner handle to a disposer. It stops accepting work from that handle, signals active tasks, and waits within the shared budget. Other owners continue running. Go action and provider registrations take the producer scope and cancel active calls on disposal. Frontend registries return identity-bound disposers and support removal by owner. Stage 07 can attach these disposers to contribution activation. [Workbench integration](WORKBENCH.md#system-modules)
+Settings binds schemas and observers to scopes. Cleanup removes live registrations and preserves stored overrides for a later activation. Task binds each owner handle to a disposer. It stops accepting work from that handle, signals active tasks, and waits within the shared budget. Other owners continue running. Go action and provider registrations take the producer scope and cancel active calls on disposal. The Workbench Contribution Registry binds frontend registrations to an owner and rolls back failed registration batches. Owner cleanup goes through the Editor Manager before releasing editor contributions. The Go Module Manager continues to own host startup, shutdown and scope disposal. [Workbench integration](WORKBENCH.md#system-modules)
 
 ## Implemented services
 

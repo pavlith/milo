@@ -1,0 +1,262 @@
+import type { Component } from "svelte";
+import { writable } from "svelte/store";
+import { activityRegistry, type Activity } from "./activities.ts";
+import type { EditorManager } from "./editors/manager.ts";
+import type { EditorTab } from "./editors/model.ts";
+import { EditorRegistry, type EditorRegistration } from "./editors/registry.ts";
+import { MenuRegistry, type MenuRegistration } from "./menu.ts";
+import {
+    validID,
+    type Action,
+    type ActionIcon,
+    type ActionRegistry,
+    type Reference,
+} from "./modules/action/registry.ts";
+import type { Provider, SearchRegistry } from "./modules/search/registry.ts";
+
+interface Entry {
+    id: string;
+    owner: string;
+    order?: number;
+}
+
+interface Labeled extends Entry {
+    title: string;
+    icon?: ActionIcon;
+}
+
+export interface NavigationView extends Labeled {
+    activity: string;
+    action: Reference;
+    isActive?: () => boolean;
+    region?: never;
+}
+
+export type ComponentView = Labeled & {
+    activity?: never;
+    action?: never;
+    region: "secondary" | "overlay";
+} & ContributionComponent;
+
+export type View = NavigationView | ComponentView;
+
+export interface HeaderAction extends Labeled {
+    action: Reference;
+    controls?: string;
+    pressed?: () => boolean;
+}
+
+export type ContributionComponent<Props extends Record<string, unknown> = Record<string, never>> =
+    | { component: Component<Props>; load?: never }
+    | { component?: never; load: () => Promise<{ default: Component<Props> }> };
+
+export type PanelProps = { visible: boolean; toolbar?: HTMLDivElement };
+
+export type Panel = Labeled & {
+    toolbar?: boolean;
+} & ContributionComponent<PanelProps>;
+
+export interface EditorStatus {
+    title: string;
+    group?: number;
+    dirty?: boolean;
+}
+
+export type StatusItem = Labeled & {
+    align?: "start" | "end";
+} & ContributionComponent;
+
+type Editor = EditorRegistration & Entry;
+type ActionDefinition = Omit<Action, "title"> & { title: string; formatTitle?: Exclude<Action["title"], string> };
+type Definitions = {
+    activity: Activity;
+    view: View;
+    editor: Editor;
+    menu: MenuRegistration;
+    headerAction: HeaderAction;
+    panel: Panel;
+    statusItem: StatusItem;
+    action: ActionDefinition;
+    searchProvider: Provider;
+};
+
+type RuntimeKey =
+    | "icon"
+    | "isActive"
+    | "component"
+    | "load"
+    | "pressed"
+    | "describe"
+    | "canRestore"
+    | "createSession"
+    | "visible"
+    | "enabled"
+    | "checked"
+    | "formatTitle"
+    | "available"
+    | "validate"
+    | "run"
+    | "query";
+
+type Metadata<T> = T extends Entry ? Omit<T, RuntimeKey | "owner" | "ownerId"> : never;
+type Runtime<T> = T extends Entry ? Pick<T, Extract<RuntimeKey, keyof T>> : never;
+type Definition<K, T> = T extends Entry ? [kind: K, metadata: Metadata<T>, runtime: Runtime<T>] : never;
+type Registration = {
+    [K in keyof Definitions]: Definition<K, Definitions[K]>;
+}[keyof Definitions];
+
+export type RegisterContribution = (...registration: Registration) => void;
+
+type Dispose = () => Promise<boolean>;
+interface Handle {
+    kind: keyof Definitions;
+    id: string;
+    release: () => void;
+}
+
+function orderedRegistry<T extends Entry>() {
+    const entries = new Map<string, T>();
+    const { subscribe, set } = writable<readonly T[]>([]);
+    const publish = () => set([...entries.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
+    return {
+        subscribe,
+        register(definition: T) {
+            if (entries.has(definition.id)) throw new Error(`Duplicate contribution ID: ${definition.id}`);
+            const entry = Object.freeze({ ...definition });
+            entries.set(entry.id, entry);
+            publish();
+            return () => {
+                if (entries.get(entry.id) !== entry) return;
+                entries.delete(entry.id);
+                publish();
+            };
+        },
+    };
+}
+
+export class ContributionRegistry {
+    readonly activities = activityRegistry();
+    readonly views = orderedRegistry<View>();
+    readonly editors = new EditorRegistry();
+    readonly menus = new MenuRegistry();
+    readonly headerActions = orderedRegistry<HeaderAction>();
+    readonly panels = orderedRegistry<Panel>();
+    readonly statusItems = orderedRegistry<StatusItem>();
+
+    #owners = new Map<string, Set<Handle>>();
+    #busy = new Set<string>();
+    #editorManager?: EditorManager;
+
+    readonly actions: ActionRegistry;
+    readonly searches: SearchRegistry;
+
+    constructor(actions: ActionRegistry, searches: SearchRegistry) {
+        this.actions = actions;
+        this.searches = searches;
+    }
+
+    bindEditorManager(manager: EditorManager) {
+        if (manager.registry !== this.editors || this.#editorManager)
+            throw new Error("Invalid contribution editor manager");
+        this.#editorManager = manager;
+    }
+
+    register(owner: string, ...registration: Registration): Dispose {
+        return this.activate(owner, (add) => add(...registration));
+    }
+
+    activate(owner: string, setup: (add: RegisterContribution) => void): Dispose {
+        if (!validID(owner) || this.#busy.has(owner)) throw new Error(`Unavailable contribution owner: ${owner}`);
+        const handles: Handle[] = [];
+        this.#busy.add(owner);
+        let accepting = true;
+        try {
+            const add: RegisterContribution = (...registration) => {
+                if (!accepting) throw new Error("Contribution registration has ended");
+                const [kind, { id }] = registration;
+                if (!validID(id) || !id.startsWith(owner + ".")) {
+                    throw new Error(`Contribution ID must be namespaced by its owner: ${id}`);
+                }
+                handles.push({ kind, id, release: this.#register(owner, registration) });
+            };
+            const activate = () => {
+                try {
+                    setup(add);
+                } catch (error) {
+                    for (const handle of handles.reverse()) handle.release();
+                    throw error;
+                }
+            };
+            if (this.#editorManager) this.#editorManager.withoutOpening(activate);
+            else activate();
+        } finally {
+            accepting = false;
+            this.#busy.delete(owner);
+        }
+        if (handles.length) {
+            const owned = this.#owners.get(owner) ?? new Set();
+            for (const handle of handles) owned.add(handle);
+            this.#owners.set(owner, owned);
+        }
+        return () => this.#dispose(owner, handles);
+    }
+
+    removeOwner(owner: string): Promise<boolean> {
+        return this.#dispose(owner, [...(this.#owners.get(owner) ?? [])]);
+    }
+
+    async #dispose(owner: string, handles: readonly Handle[]): Promise<boolean> {
+        if (this.#busy.has(owner)) return false;
+        const owned = this.#owners.get(owner);
+        const live = handles.filter((handle) => owned?.has(handle));
+        if (!owned || !live.length) return true;
+        const release = () => {
+            for (const handle of live.toReversed()) {
+                owned.delete(handle);
+                handle.release();
+            }
+            if (!owned.size) this.#owners.delete(owner);
+        };
+        const editors = new Set(live.filter(({ kind }) => kind === "editor").map(({ id }) => id));
+        this.#busy.add(owner);
+        try {
+            if (editors.size && this.#editorManager) {
+                const matches = (tab: EditorTab) => tab.ownerId === owner && editors.has(tab.editorTypeId);
+                return await this.#editorManager.closeMatching(matches, release);
+            }
+            release();
+            return true;
+        } finally {
+            this.#busy.delete(owner);
+        }
+    }
+
+    #register(owner: string, registration: Registration): () => void {
+        const [kind, metadata, runtime] = registration;
+        switch (kind) {
+            case "activity":
+                return this.activities.register({ ...metadata, ...runtime, owner });
+            case "view":
+                return this.views.register({ ...metadata, ...runtime, owner } as View);
+            case "editor":
+                return this.editors.register({ ...metadata, ...runtime, ownerId: owner } as EditorRegistration);
+            case "menu":
+                return this.menus.register({ ...metadata, ...runtime, owner } as MenuRegistration);
+            case "headerAction":
+                return this.headerActions.register({ ...metadata, ...runtime, owner });
+            case "panel":
+                return this.panels.register({ ...metadata, ...runtime, owner } as Panel);
+            case "statusItem":
+                return this.statusItems.register({ ...metadata, ...runtime, owner } as StatusItem);
+            case "action":
+                return this.actions.register({
+                    ...metadata,
+                    ...runtime,
+                    title: runtime.formatTitle ?? metadata.title,
+                    owner,
+                });
+            case "searchProvider":
+                return this.searches.register({ ...metadata, ...runtime, owner });
+        }
+    }
+}

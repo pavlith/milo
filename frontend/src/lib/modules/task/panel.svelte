@@ -1,12 +1,14 @@
 <script lang="ts">
     import { Button } from "$lib/components/ui/button";
     import { Progress } from "$lib/components/ui/progress";
+    import type { PanelProps } from "$lib/contributions";
     import { t } from "$lib/i18n";
     import { Ban, CircleAlert, CircleCheck, Hourglass } from "@lucide/svelte";
     import type { Task } from "../../../../bindings/milo.local/platform/modules/task/models";
     import { taskAPI, tasks } from "./state";
     import { percent } from "./tasks";
 
+    let { visible }: PanelProps = $props();
     let active = $derived($tasks.status === "ready" ? ($tasks.value.active ?? []) : []);
     let completed = $derived($tasks.status === "ready" ? ($tasks.value.completed ?? []) : []);
     let failure = $state("");
@@ -22,7 +24,7 @@
     }
 </script>
 
-<div class="h-full overflow-auto px-3 py-2 text-xs">
+<div class="h-full overflow-auto px-3 py-2 text-xs" inert={!visible}>
     {#if $tasks.status === "loading"}
         <p class="text-muted-foreground" role="status">{$t("system.loading")}</p>
     {:else if $tasks.status === "error"}

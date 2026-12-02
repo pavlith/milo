@@ -19,6 +19,7 @@ export interface Provider {
     id: string;
     owner: string;
     label: string;
+    order?: number;
     scope?: string;
     limit: number;
     timeoutMS: number;
@@ -153,7 +154,7 @@ export class SearchRegistry {
                 const query = input.trim();
                 const ordered = providers
                     .filter((provider) => !scope || scope === provider.scope)
-                    .toSorted((a, b) => (a.id < b.id ? -1 : a.id === b.id ? 0 : 1));
+                    .toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.id < b.id ? -1 : a.id === b.id ? 0 : 1));
                 const groups = ordered.map((provider): SearchGroup => ({ provider, pending: true, results: [] }));
                 const update = () => {
                     let remaining = 80;

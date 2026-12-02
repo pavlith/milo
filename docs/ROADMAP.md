@@ -12,7 +12,7 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 04 | Module lifecycle and registry | Completed | Explicit dependencies/start/stop/cleanup, duplicate/cycle handling, no domain coupling |
 | 05 | Settings, Notify, Logger & Task | Completed | Settings persistence, notifications, Output, cancellable Go tasks, bounded history and Task UI with zero extensions required |
 | 06 | Action, Search and Command Palette | Completed | Unified dispatch, contextual shortcuts, cancellable provider search, notification actions and native Linux smoke |
-| 07 | Contribution registry | Planned | Owner-scoped views/editors/status/actions; test module can register new types without shell changes |
+| 07 | Contribution registry | Completed | Live owner-scoped catalogs for all nine contribution kinds; protected editor cleanup and activation rollback; test module registers through the shared contract |
 | 08 | SDK and extension host | Planned | Versioned manifest/protocol, local discovery/activation, lifecycle/permissions, isolated UI spike |
 | 09 | Independent Hello World extension | Planned | Separate packaging/install, view and editor tab, action/search/log/notify, disable/re-enable/uninstall, failure isolation |
 | 10 | Core 0.0.1 | Planned | Linux build + native smoke; empty and installed profiles; docs, license notices, known limitations |
@@ -76,7 +76,7 @@ Distribution packaging is outside this verification. JavaScriptCore still report
 
 ## Stage 02 verification
 
-The Workbench has a 36 px unified Header, the existing palette behind the Command Center, independent PaneForge sidebars and panel, and a shadcn-svelte Menubar backed by the local Menu Registry. The version 1 workspace format remains readable. Stages 06 and 07 will integrate Action and the shared Contribution Registry. [Workbench contract](WORKBENCH.md)
+The Workbench has a 36 px unified Header, the existing palette behind the Command Center, independent PaneForge sidebars and panel, and a shadcn-svelte Menubar backed by the local Menu Registry. The version 1 workspace format remains readable. Action was integrated in Stage 06 and the shared Contribution Registry in Stage 07. [Workbench contract](WORKBENCH.md)
 
 Verified on Ubuntu 26.10 amd64 with Go 1.27.3, GTK 4.24.1, WebKitGTK 2.52.6, Wails 3.1.0, Node.js 26.13.0 and pnpm 10.19.0.
 
@@ -159,4 +159,17 @@ Verified on Ubuntu 26.10 linux/amd64 with Wails v3.2.0-nightly.20261123, Go 1.27
 | `task run:x11` with Xvfb and isolated XDG storage | Verified command execution, editor and settings search, tab shortcuts, modal isolation, focus restoration, pane toggles, the Go Clear Output action, dirty-close protection and clean shutdown. |
 | Native X11 smoke with a temporary Go fixture | Invoked the Tasks action from a live toast and Notification Center. Verified Go-backed task search, cancellation reaching a Go provider and partial results remaining available when another provider failed. |
 
-The native smoke covered X11. Some chained synthetic keystrokes in Xvfb reached a native GTK text widget. The focused scenarios were verified separately. Search covers commands, registered editors, preferences and in-memory task history. The Contribution Registry and extension runtime remain scheduled for their own stages. The test fixture stays outside the shipped application.
+The native smoke covered X11. Some chained synthetic keystrokes in Xvfb reached a native GTK text widget. The focused scenarios were verified separately. Search covers commands, registered editors, preferences and in-memory task history. The temporary smoke test fixture stayed outside the shipped application.
+
+
+## Stage 07 verification
+
+The shared Contribution Registry registers activities, views, editor types, menus, Header actions, panels, status items, actions and search providers for trusted Workbench code. Built-in contributions and native catalog projections use the same registration contract. Owner cleanup protects dirty tabs, and failed batches roll back their registrations. The test fixture stays outside the shipped application. [Workbench contract](WORKBENCH.md#contribution-registry)
+
+| Check | Result |
+| --- | --- |
+| `task check` | Svelte reported zero errors and warnings. Go vet passed. |
+| `task test` | All 40 frontend tests and all Go packages passed. The fixture covers all nine kinds, namespacing, duplicate IDs, owner isolation, disposal, rollback and dirty close cancellation. |
+| `task build` | Wails built `bin/milo` for Linux amd64 with the embedded Workbench. |
+
+Native smoke and cross-platform verification are deferred to Stage 10. The isolated extension runtime and public SDK remain Stage 08 work.

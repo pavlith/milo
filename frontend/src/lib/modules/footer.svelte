@@ -1,23 +1,10 @@
 <script lang="ts">
-    import { useActions } from "$lib/modules/action/context";
-    import { actionIDs } from "$lib/modules/action/ids";
+    import ContributionContent from "$lib/components/contribution-content.svelte";
+    import type { EditorStatus, StatusItem } from "$lib/contributions";
     import { t } from "$lib/i18n";
-    import NotificationCenter from "./notify/center.svelte";
     import { editorStatusID, preference, settings } from "./settings/state";
-    import TaskProgress from "./task/footer.svelte";
 
-    let {
-        title,
-        group,
-        dirty,
-        notificationsOpen = $bindable(false),
-    }: {
-        title: string;
-        group?: number;
-        dirty?: boolean;
-        notificationsOpen?: boolean;
-    } = $props();
-    const actions = useActions();
+    let { title, group, dirty, items }: EditorStatus & { items: readonly StatusItem[] } = $props();
 </script>
 
 <footer
@@ -29,8 +16,12 @@
         <span class="truncate">{title}</span>
         {#if dirty}<span class="shrink-0">{$t("workbench.editor.dirty")}</span>{/if}
     {/if}
+    {#each items.filter(({ align }) => align === "start") as entry (entry.id)}
+        <ContributionContent {entry} props={{}} />
+    {/each}
     <div class="ml-auto flex shrink-0 items-center gap-1">
-        <TaskProgress onclick={() => void actions.invoke({ id: actionIDs.tasks })} />
-        <NotificationCenter bind:open={notificationsOpen} />
+        {#each items.filter(({ align }) => align !== "start") as entry (entry.id)}
+            <ContributionContent {entry} props={{}} />
+        {/each}
     </div>
 </footer>

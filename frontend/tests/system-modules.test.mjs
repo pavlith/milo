@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { get } from "svelte/store";
-import { MenuRegistry } from "../src/lib/menu.ts";
+import { ContributionRegistry } from "../src/lib/contributions.ts";
+import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
 import { copyText, filterLogs } from "../src/lib/modules/logger/records.ts";
 import { applyNotificationChange } from "../src/lib/modules/notify/inbox.ts";
+import { SearchRegistry } from "../src/lib/modules/search/registry.ts";
 import { applySettings, filterSettings } from "../src/lib/modules/settings/entries.ts";
 import { aggregateProgress, applyTaskChange } from "../src/lib/modules/task/tasks.ts";
 import { registerWorkbenchMenu } from "../src/lib/workbench-menu.ts";
@@ -74,9 +76,16 @@ test("Task progress is indeterminate when any operation is indeterminate and a t
 });
 
 test("system menu placements carry the module action IDs and dispose together", () => {
-    const menu = new MenuRegistry();
+    const registry = new ContributionRegistry(
+        new ActionRegistry(
+            () => ({}),
+            () => {}
+        ),
+        new SearchRegistry()
+    );
+    const { menus: menu } = registry;
     const dispose = registerWorkbenchMenu(
-        menu,
+        registry,
         () => true,
         () => false
     );

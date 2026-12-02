@@ -11,12 +11,14 @@
     import { actionReference } from "../command-backend";
     import { resolveTheme } from "../settings/color-mode";
     import { preference, settings, themeID } from "../settings/state";
-    import { notificationAPI, notificationStore } from "./state";
+    import { notificationAPI, notificationCenterOpen, notificationStore } from "./state";
 
-    let { open = $bindable(false) }: { open?: boolean } = $props();
     const actions = useActions();
     const { notifications, dispose } = notificationStore(actions);
-    onDestroy(dispose);
+    onDestroy(() => {
+        dispose();
+        notificationCenterOpen.set(false);
+    });
     let error = $state("");
     let items = $derived($notifications.status === "ready" ? ($notifications.value.items ?? []) : []);
     let unread = $derived(items.filter(({ read }) => !read).length);
@@ -35,10 +37,10 @@
 
 <Popover.Root
     bind:open={
-        () => open,
+        () => $notificationCenterOpen,
         (next) => {
             if (next) void actions.invoke({ id: actionIDs.notifications });
-            else open = false;
+            else $notificationCenterOpen = false;
         }
     }
 >
@@ -106,7 +108,7 @@
                                             {disabled}
                                             title={disabled ? $t("notify.actionUnavailable") : undefined}
                                             onclick={() => {
-                                                open = false;
+                                                $notificationCenterOpen = false;
                                                 void actions.invoke(ref, item.owner);
                                             }}
                                         >

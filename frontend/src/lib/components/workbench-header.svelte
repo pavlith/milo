@@ -8,10 +8,10 @@
     import { Button } from "$lib/components/ui/button";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import { useActions } from "$lib/modules/action/context";
-    import { actionIDs, paneAction } from "$lib/modules/action/ids";
+    import { actionIDs } from "$lib/modules/action/ids";
     import { formatShortcut } from "$lib/modules/action/shortcuts";
     import { t } from "$lib/i18n";
-    import type { ResizableRegion } from "$lib/state";
+    import type { HeaderAction } from "$lib/contributions";
     import { Copy, Minus, Search, Square, X } from "@lucide/svelte";
     import type { Snippet } from "svelte";
     import mark from "./milo-mark.svg";
@@ -21,17 +21,16 @@
         desktop?: typeof import("@wailsio/runtime");
         customTitlebar: boolean;
         applicationMenu: Snippet;
-        isRegionOpen: (region: ResizableRegion) => boolean;
+        items: readonly HeaderAction[];
     }
 
-    let { appName, desktop, customTitlebar, applicationMenu, isRegionOpen }: Props = $props();
+    let { appName, desktop, customTitlebar, applicationMenu, items }: Props = $props();
     const actions = useActions();
     let searchBinding = $derived($actions.find(({ id }) => id === actionIDs.search)?.binding);
     let searchShortcut = $derived(searchBinding ? formatShortcut(searchBinding) : "");
     let header: HTMLElement;
     let maximized = $state(false);
 
-    const layoutOrder: readonly ResizableRegion[] = ["primary", "panel", "secondary"];
     const tooltip = Tooltip.createTether<string>();
     const report = (error: unknown) => console.error("Could not control the window", error);
 
@@ -76,9 +75,11 @@
 
 {#snippet control(
     label: string,
-    Icon: typeof PanelLeft,
+    Icon: HeaderAction["icon"],
     run: () => void,
-    region?: ResizableRegion,
+    controls?: string,
+    pressed?: boolean,
+    disabled = false,
     destructive = false
 )}
     <Tooltip.Trigger tether={tooltip} payload={label}>
@@ -88,15 +89,17 @@
                 size="icon-xs"
                 variant="ghost"
                 aria-label={label}
-                aria-controls={region}
-                aria-pressed={region ? isRegionOpen(region) : undefined}
+                aria-controls={controls}
+                aria-pressed={pressed}
+                {disabled}
                 class={[
-                    "aria-pressed:border-input aria-pressed:bg-background aria-pressed:hover:bg-accent dark:aria-pressed:hover:bg-accent size-7 rounded-sm active:translate-y-0",
+                    "aria-pressed:border-input aria-pressed:bg-background aria-pressed:hover:bg-accent dark:aria-pressed:hover:bg-accent rounded-sm active:translate-y-0",
+                    Icon ? "size-7" : "h-7 w-auto px-2",
                     destructive && "hover:bg-destructive dark:hover:bg-destructive hover:text-white",
                 ]}
                 onclick={run}
             >
-                <Icon class="size-3.5" />
+                {#if Icon}<Icon class="size-3.5" />{:else}<span>{label}</span>{/if}
             </Button>
         {/snippet}
     </Tooltip.Trigger>
@@ -136,12 +139,17 @@
             {/snippet}
         </Tooltip.Trigger>
         <div class="flex min-w-max items-center gap-0.5 justify-self-end" data-header-control>
-            {#each layoutOrder as region (region)}
+            {#each items as item (item.id)}
+                {@const enabled =
+                    $actions.some(({ id }) => id === item.action.id) &&
+                    actions.status(item.action, item.owner) === "enabled"}
                 {@render control(
-                    $t("workbench." + region),
-                    paneIcons[region],
-                    () => void actions.invoke({ id: paneAction(region) }),
-                    region
+                    $t(item.title),
+                    item.icon,
+                    () => void actions.invoke(item.action, item.owner),
+                    item.controls,
+                    item.pressed?.(),
+                    !enabled
                 )}
             {/each}
             {#if desktop && customTitlebar}
@@ -158,6 +166,8 @@
                     X,
                     () => void Window.Close().catch(report),
                     undefined,
+                    undefined,
+                    false,
                     true
                 )}
             {/if}

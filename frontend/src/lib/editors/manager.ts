@@ -31,6 +31,7 @@ export class EditorManager {
     private closed: (EditorInput & { pinned: boolean })[] = [];
     private sessions = new Map<string, SessionRecord>();
     private closing = false;
+    private openingSuspended = false;
     private shuttingDown = false;
 
     readonly registry: EditorRegistry;
@@ -60,8 +61,18 @@ export class EditorManager {
         return () => this.listeners.delete(listener);
     }
 
+    withoutOpening(run: () => void): void {
+        const previous = this.openingSuspended;
+        this.openingSuspended = true;
+        try {
+            run();
+        } finally {
+            this.openingSuspended = previous;
+        }
+    }
+
     open(input: EditorInput, options: OpenEditorOptions = {}): EditorTab | undefined {
-        if (this.closing || this.shuttingDown) return;
+        if (this.openingSuspended || this.closing || this.shuttingDown) return;
         const group = this.group(options.groupId ?? this.workspace.focusedGroupId);
         const resolved = this.registry.resolve(input);
         if (!group || !resolved) return;
@@ -219,8 +230,15 @@ export class EditorManager {
     }
 
     closeOwner(ownerId: string): Promise<boolean> {
-        const tabs = this.workspace.groups.flatMap((group) => group.tabs.filter((tab) => tab.ownerId === ownerId));
-        return this.protectClose(tabs, () => this.removeClosed(tabs));
+        return this.closeMatching((tab) => tab.ownerId === ownerId);
+    }
+
+    closeMatching(matches: (tab: EditorTab) => boolean, afterClose?: () => void): Promise<boolean> {
+        const tabs = this.workspace.groups.flatMap((group) => group.tabs.filter(matches));
+        return this.protectClose(tabs, () => {
+            if (tabs.length) this.removeClosed(tabs);
+            afterClose?.();
+        });
     }
 
     requestShutdown(closeWindow: () => Promise<unknown>): Promise<boolean> {

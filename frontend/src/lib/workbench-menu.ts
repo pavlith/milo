@@ -1,58 +1,68 @@
-import type { MenuItem, MenuRegistration, MenuRegistry } from "./menu";
+import type { ContributionRegistry } from "./contributions.ts";
 import { actionIDs, editorMenuActions, editorOpenAction, paneAction, workbenchOwner } from "./modules/action/ids.ts";
-import type { ResizableRegion } from "./state";
-
-type WithoutOwner<Entry> = Entry extends MenuRegistration ? Omit<Entry, "owner"> : never;
+import type { ResizableRegion } from "./state.ts";
 
 export function registerWorkbenchMenu(
-    menu: MenuRegistry,
+    registry: ContributionRegistry,
     isDesktop: () => boolean,
     isOpen: (region: ResizableRegion) => boolean
 ) {
     const owner = workbenchOwner;
-    const disposers: (() => void)[] = [];
-    const add = (entry: MenuRegistration) => {
-        disposers.push(menu.register(entry));
-    };
-    const register = (entry: WithoutOwner<MenuRegistration>) => add({ ...entry, owner });
     const file = owner + ".file";
     const edit = owner + ".edit";
     const view = owner + ".view";
     const help = owner + ".help";
     const system = view + ".system";
-    register({ kind: "section", id: file, label: "workbench.menu.file", order: 100 });
-    register({ kind: "section", id: edit, label: "workbench.menu.edit", order: 200 });
-    register({ kind: "section", id: view, label: "workbench.menu.view", order: 300 });
-    register({ kind: "section", id: help, label: "workbench.menu.help", order: 400 });
+    const disposeWorkbench = registry.activate(owner, (add) => {
+        add("menu", { kind: "section", id: file, label: "workbench.menu.file", order: 100 }, {});
+        add("menu", { kind: "section", id: edit, label: "workbench.menu.edit", order: 200 }, {});
+        add("menu", { kind: "section", id: view, label: "workbench.menu.view", order: 300 }, {});
+        add("menu", { kind: "section", id: help, label: "workbench.menu.help", order: 400 }, {});
+        add("menu", { kind: "item", id: actionIDs.commands + ".menu", parent: file, action: actionIDs.commands }, {});
+        add(
+            "menu",
+            { kind: "separator", id: file + ".quit-separator", parent: file, order: 900 },
+            { visible: isDesktop }
+        );
+        add(
+            "menu",
+            { kind: "item", id: actionIDs.quit + ".menu", parent: file, action: actionIDs.quit, order: 910 },
+            { visible: isDesktop }
+        );
+        for (const region of ["primary", "panel", "secondary"] as const) {
+            const action = paneAction(region);
+            add(
+                "menu",
+                { kind: "item", id: action + ".menu", parent: view, action, label: "workbench." + region },
+                { checked: () => isOpen(region) }
+            );
+        }
+        add("menu", { kind: "separator", id: view + ".editor-separator", parent: view, order: 100 }, {});
+        for (const [index, action] of editorMenuActions.entries()) {
+            add("menu", { kind: "item", id: action + ".menu", parent: view, action, order: 110 + index }, {});
+        }
+        add("menu", { kind: "group", id: system, parent: view, order: 200 }, {});
+        const welcome = editorOpenAction("welcome");
+        add("menu", { kind: "item", id: welcome + ".menu", parent: help, action: welcome, label: "tab.welcome" }, {});
+    });
 
-    const item = (
-        parent: string,
-        action: string,
-        extra: Partial<Pick<MenuItem, "label" | "visible" | "order" | "checked">> = {}
-    ) => {
-        const actionOwner = action.slice(0, action.lastIndexOf("."));
-        add({
-            kind: "item",
-            id: action + ".menu",
-            owner: actionOwner,
-            parent,
-            action,
-            ...extra,
-        });
-    };
-    item(file, actionIDs.commands);
-    register({ kind: "separator", id: file + ".quit-separator", parent: file, visible: isDesktop, order: 900 });
-    item(file, actionIDs.quit, { visible: isDesktop, order: 910 });
-    item(edit, actionIDs.settings, { label: "tab.settings" });
-    for (const region of ["primary", "panel", "secondary"] as const) {
-        item(view, paneAction(region), { label: "workbench." + region, checked: () => isOpen(region) });
+    const disposers = [disposeWorkbench];
+    try {
+        for (const [owner, action, parent, label] of [
+            ["milo.settings", actionIDs.settings, edit, "tab.settings"],
+            ["milo.logger", actionIDs.output, system],
+            ["milo.task", actionIDs.tasks, system],
+            ["milo.notify", actionIDs.notifications, system],
+        ] as const) {
+            disposers.push(
+                registry.register(owner, "menu", { kind: "item", id: action + ".menu", parent, action, label }, {})
+            );
+        }
+    } catch (error) {
+        for (const dispose of disposers.reverse()) void dispose();
+        throw error;
     }
-    register({ kind: "separator", id: view + ".editor-separator", parent: view, order: 100 });
-    for (const [index, action] of editorMenuActions.entries()) item(view, action, { order: 110 + index });
-    register({ kind: "group", id: system, parent: view, order: 200 });
-    for (const action of [actionIDs.output, actionIDs.tasks, actionIDs.notifications]) item(system, action);
-    item(help, editorOpenAction("welcome"), { label: "tab.welcome" });
     return () => {
-        for (const dispose of disposers.reverse()) dispose();
+        for (const dispose of disposers.toReversed()) void dispose();
     };
 }

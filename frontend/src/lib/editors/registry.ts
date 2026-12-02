@@ -1,6 +1,6 @@
 import type { Component } from "svelte";
 import type { EditorContext, EditorSession } from "./lifecycle.ts";
-import type { EditorInput, EditorMetadata, EditorTab, ResourceRef } from "./model.ts";
+import type { EditorChoice, EditorInput, EditorMetadata, EditorTab, ResourceRef } from "./model.ts";
 
 export interface EditorRendererProps {
     tab: EditorTab;
@@ -14,6 +14,8 @@ interface EditorRegistrationBase extends EditorMetadata {
     ownerId: string;
     load: () => Promise<{ default: EditorRenderer }>;
     preview?: boolean;
+    order?: number;
+    choices?: readonly Omit<EditorChoice, "editorTypeId" | "icon">[];
     createSession?: (input: EditorInput, onChange: (dirty: boolean) => void) => EditorSession;
 }
 
@@ -60,6 +62,16 @@ export class EditorRegistry {
             this.renderers.delete(entry);
             this.notify();
         };
+    }
+
+    listChoices(): readonly EditorChoice[] {
+        return [...this.entries.values()]
+            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+            .flatMap((entry) => {
+                const choices =
+                    entry.choices ?? (entry.kind === "singleton" ? [{ id: entry.id, title: entry.title }] : []);
+                return choices.map((choice) => ({ ...choice, editorTypeId: entry.id, icon: entry.icon }));
+            });
     }
 
     get(id: string): EditorRegistration | undefined {

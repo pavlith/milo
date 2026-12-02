@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ContributionRegistry } from "../src/lib/contributions.ts";
 import { EditorManager } from "../src/lib/editors/manager.ts";
-import { EditorRegistry } from "../src/lib/editors/registry.ts";
 import { actionIDs, editorOpenAction } from "../src/lib/modules/action/ids.ts";
 import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
 import { bindShortcuts, resolveShortcut } from "../src/lib/modules/action/shortcuts.ts";
@@ -274,12 +274,14 @@ test("superseding a query rejects late responses and owner cleanup stops running
 });
 
 test("registered editor commands use the dirty-close lifecycle and reopen history", async (t) => {
-    const registry = new EditorRegistry();
-    const choice = { id: "sample", editorTypeId: "test.sample", title: "Sample" };
+    const actions = new ActionRegistry(() => editorContext, assert.fail);
+    const contributions = new ContributionRegistry(actions, new SearchRegistry());
+    const registry = contributions.editors;
+    const choice = { id: "test.sample", legacyId: "sample", title: "Sample" };
     let decision = "cancel";
     let markDirty;
     registry.register({
-        id: choice.editorTypeId,
+        id: choice.id,
         ownerId: "test",
         title: "Sample",
         kind: "singleton",
@@ -295,10 +297,11 @@ test("registered editor commands use the dirty-close lifecycle and reopen histor
         globalThis.document = original;
     });
     const manager = new EditorManager(registry, undefined, { confirm: () => Promise.resolve(decision) });
-    const actions = new ActionRegistry(() => editorContext, assert.fail);
-    const dispose = registerEditorActions(actions, manager, () => manager.state, [choice]);
+    const dispose = contributions.activate("milo.workbench", (add) =>
+        registerEditorActions(add, manager, () => manager.state, [choice])
+    );
     assert.equal(actions.lookup(actionIDs.previousTab).binding.code, "Tab");
-    await actions.invoke({ id: editorOpenAction(choice.id) });
+    await actions.invoke({ id: editorOpenAction(choice.legacyId) });
     const id = manager.focusedGroup.activeId;
     manager.context(id);
     markDirty(true);
@@ -310,7 +313,7 @@ test("registered editor commands use the dirty-close lifecycle and reopen histor
     assert.equal(manager.focusedGroup.activeId, null);
     await actions.invoke({ id: actionIDs.reopenTab });
     assert.equal(manager.focusedGroup.tabs[0].title, "Sample");
-    dispose();
+    await dispose();
     assert.equal(actions.lookup(actionIDs.closeTab), undefined);
 });
 

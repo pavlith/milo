@@ -9,6 +9,7 @@ export const actionIDs = {
     tasks: "milo.task.open",
     notifications: "milo.notify.open",
     clearOutput: "logger.clear",
+    openEditor: workbenchOwner + ".open-editor",
     focusTab: workbenchOwner + ".focus-tab",
     split: workbenchOwner + ".split-editor",
     focusOther: workbenchOwner + ".focus-other-group",

@@ -7,13 +7,14 @@
     import { Switch } from "$lib/components/ui/switch";
     import { t } from "$lib/i18n";
     import { PanelsTopLeft, RotateCcw, Search, Settings, SunMoon } from "@lucide/svelte";
+    import { onDestroy } from "svelte";
     import { filterSettings } from "./entries";
-    import { settings, settingsAPI } from "./state";
+    import { selectedSettingsCategory, settings, settingsAPI, settingsOpen } from "./state";
 
-    let {
-        open = $bindable(false),
-        selectedCategory = $bindable("general"),
-    }: { open?: boolean; selectedCategory?: string } = $props();
+    onDestroy(() => {
+        settingsOpen.set(false);
+        selectedSettingsCategory.set("general");
+    });
     const categoryIcons: Record<string, typeof Settings> = {
         general: Settings,
         appearance: SunMoon,
@@ -21,7 +22,7 @@
     };
     let query = $state("");
     $effect(() => {
-        if (open) query = "";
+        if ($settingsOpen) query = "";
     });
     let confirm = $state(false);
     let busy = $state(false);
@@ -32,7 +33,9 @@
             ? [...new Set(all.map(({ schema }) => schema.category))]
             : Object.keys(categoryIcons)
     );
-    let category = $derived(categories.includes(selectedCategory) ? selectedCategory : (categories[0] ?? "general"));
+    let category = $derived(
+        categories.includes($selectedSettingsCategory) ? $selectedSettingsCategory : (categories[0] ?? "general")
+    );
     const categoryLabel = (category: string) => {
         const key = "settings.category." + category;
         const label = $t(key);
@@ -55,7 +58,7 @@
     }
 </script>
 
-<Dialog.Root bind:open>
+<Dialog.Root bind:open={$settingsOpen}>
     <Dialog.Content
         animated={false}
         class="flex h-[min(32rem,calc(100dvh_-_2rem))] max-w-[min(48rem,calc(100vw_-_2rem))] flex-col gap-0 overflow-hidden rounded-lg p-0 sm:max-w-[min(48rem,calc(100vw_-_2rem))] [&>[data-slot=dialog-close]]:top-2 [&>[data-slot=dialog-close]]:right-3"
@@ -79,7 +82,7 @@
                                             class="h-8 gap-2.5 px-2.5"
                                             aria-current={active ? "page" : undefined}
                                             onclick={() => {
-                                                selectedCategory = item;
+                                                $selectedSettingsCategory = item;
                                                 query = "";
                                             }}
                                         >

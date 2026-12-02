@@ -2,30 +2,27 @@ import { writable } from "svelte/store";
 import type { EditorMetadata } from "./editors/model.ts";
 import type { Reference } from "./modules/action/registry.ts";
 
-interface NavigationItem extends EditorMetadata {
-    id: string;
-    action: Reference;
-    isActive?: () => boolean;
-}
-
 export interface Activity extends EditorMetadata {
     id: string;
     owner: string;
-    navigation: readonly NavigationItem[];
+    order?: number;
+    placement?: "footer";
+    action?: Reference;
 }
 
 export function activityRegistry() {
     const entries = new Map<string, Activity>();
     const { subscribe, set } = writable<readonly Activity[]>([]);
-    const publish = () => set([...entries.values()]);
+    const publish = () => set([...entries.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
 
     return {
         subscribe,
-        register(activity: Activity) {
-            const { id, owner } = activity;
+        register(definition: Activity) {
+            const { id, owner } = definition;
             if (!owner || !id.startsWith(owner + ".") || entries.has(id)) {
                 throw new Error(`Invalid or duplicate activity ID ${id}`);
             }
+            const activity = Object.freeze({ ...definition });
             entries.set(id, activity);
             publish();
             return () => {
@@ -33,12 +30,6 @@ export function activityRegistry() {
                 entries.delete(id);
                 publish();
             };
-        },
-        removeOwner(owner: string) {
-            for (const [id, activity] of entries) {
-                if (activity.owner === owner) entries.delete(id);
-            }
-            publish();
         },
     };
 }

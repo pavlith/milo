@@ -1,12 +1,14 @@
 import { t } from "$lib/i18n";
 import { toast } from "svelte-sonner";
-import { get } from "svelte/store";
+import { get, writable } from "svelte/store";
 import type { Change, Snapshot } from "../../../../bindings/milo.local/platform/modules/notify/models";
 import { titleOf, type ActionRegistry } from "../action/registry";
 import { backendStore } from "../backend-store";
 import { actionReference } from "../command-backend";
 import { preference, settings, toastsID } from "../settings/state";
 import { applyNotificationChange } from "./inbox";
+
+export const notificationCenterOpen = writable(false);
 
 export const notificationAPI = () => import("../../../../bindings/milo.local/platform/modules/notify/workbench");
 

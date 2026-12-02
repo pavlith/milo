@@ -1,4 +1,4 @@
-import { readable } from "svelte/store";
+import { readable, writable } from "svelte/store";
 import type { Change, Setting, Snapshot } from "../../../../bindings/milo.local/platform/modules/settings/models";
 import { connectProjection, type ProjectionState } from "../projection";
 import { applySettings } from "./entries";
@@ -7,6 +7,9 @@ export const themeID = "settings.appearance.theme";
 export const toastsID = "settings.general.notification-toasts";
 export const editorStatusID = "settings.workbench.editor-status";
 const legacyModeKey = "milo.state.mode";
+
+export const settingsOpen = writable(false);
+export const selectedSettingsCategory = writable("general");
 
 export const settingsAPI = () => import("../../../../bindings/milo.local/platform/modules/settings/workbench");
 

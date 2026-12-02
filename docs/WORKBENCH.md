@@ -64,7 +64,7 @@ The trusted Workbench builds the application menu from a local typed registry. A
 
 Each registration has an owner and a globally unique menu ID under that owner's namespace. Registering returns a disposer. The registry also supports unregistering by ID and removing all entries owned by one owner. Removing a parent makes its descendants unreachable. Surviving registrations from other owners can reappear when a compatible parent returns. Selection rechecks that the item and its ancestors are still available and resolves the action using its ID and the item's owner.
 
-The component sends selections to the Action dispatcher. Stage 07 connects menu declarations and cleanup to the shared Contribution Registry. The future extension host will derive owner identity from the session, validate attachment targets and authorize action invocation against that identity and the session's capabilities. [Module contracts](MODULES.md#action) · [Extension contributions](EXTENSIONS.md#menu-contributions)
+The component sends selections to the Action dispatcher. The Contribution Registry registers menu metadata and binds disposal to its owner. The future extension host will derive owner identity from the session, validate attachment targets and authorize action invocation against that identity and the session's capabilities. [Module contracts](MODULES.md#action) · [Extension contributions](EXTENSIONS.md#menu-contributions)
 
 ## UI standards
 
@@ -125,12 +125,22 @@ The snapshot contains metadata only. Dirty state, draft text, saved demo text, r
 
 Output and Tasks use shadcn-svelte Tabs. The header has the tab list on the left. In Output, the level and owner selectors and text filter precede the Copy button. At narrow widths the Output controls can wrap below the tabs. The active content fills the width below the header and scrolls within the pane. The tab views mount on the first expansion and stay mounted when the panel closes. The collapsed panel skips layout and Output auto-scroll, and keeps the selected tab and filters. Go tasks continue running. System menu entries use the owner-scoped Menu Registry and the Action dispatcher. [Module APIs](MODULES.md#implemented-services)
 
-## Activity contributions
+## Contribution Registry
 
-Trusted Workbench code can use `activityRegistry.register` to supply an Activity Bar entry and its Primary Sidebar navigation. A registration includes an owner, a namespaced ID, title, optional icon and navigation items with action IDs and optional arguments. The registry publishes live changes and supports disposal and owner cleanup. The built-ins register Views with their editor choices and Tasks with its existing panel action. The Menu Registry and Editor Registry retain their existing contracts. [Extension contributions](EXTENSIONS.md)
+Trusted Workbench code registers contributions through `frontend/src/lib/contributions.ts`. Use `register(owner, kind, metadata, runtime)` for a single registration or `activate(owner, add => …)` for a synchronous batch. Both return an asynchronous disposer. A failed batch rolls back its registrations in reverse order. IDs use the owner's namespace and must be unique within their kind. Regions and attachment targets, titles, order, and action references are declarative metadata. Lucide components, Svelte components and loaders, predicates, editor session factories, action handlers, and provider queries are supplied as trusted runtime values.
 
-## Planned contributions
+| Kind | Workbench use |
+| --- | --- |
+| Activity | Activity Bar icon with an optional action reference. Activities with navigation open the Primary Sidebar. |
+| View | Action-backed navigation attached to an activity, or a component in the Secondary Sidebar or overlay. |
+| Editor | Lazy editor type with session and restore behavior. Singleton types provide a default Open Tab choice. Resource types can declare choices for Open Tab and Search. |
+| Menu | Sections, groups, submenus, items and separators in the application Menubar. |
+| Header action | Header button with an action reference and optional pressed state. |
+| Panel | A tab in the bottom Panel with an optional toolbar target. |
+| Status item | Component aligned at the start or end of the Status Bar. |
+| Action | An executable command with contextual availability, arguments and optional shortcut. |
+| Search provider | A bounded, cancellable query source for Search. |
 
-Stage 07 generalizes owner-scoped registration for menu entries, activity entries, views, editor types, header actions, panel views, footer status items and command/search registrations. Stable namespaced IDs, order, region, title and icon are metadata. Every registration returns a disposer, rejects duplicates and is removed when the owner stops. Use one shared registry contract for modules and extensions; trusted module components can lazy-import local Svelte files, extension UI goes through the isolated rendering mechanism described in [EXTENSIONS.md](EXTENSIONS.md).
+Activity, Menu, Editor, Action and Search retain their existing registries. Native action and provider registrations remain in Go and reach the Workbench through the existing catalog projection. The shell reads live catalogs and renders contributions in order. Equal orders preserve registration order, with Search providers using ID order to keep result groups stable. An empty catalog leaves the editor area available.
 
-The extension host will route external declarations through the shared registry. The shell reads the resulting registrations and keeps the editor area available when there are no contributions.
+`removeOwner(owner)` releases all contributions registered under that exact owner. Disposing a registration batch releases only its own entries. Before either operation removes editor types, the Editor Manager closes affected tabs through its existing dirty-state flow, including pinned tabs. Cancellation or an unsuccessful save leaves the contributions active. The test-only fixture registers each kind and exercises cleanup without shell changes. A future extension host will bind the owner to authenticated sessions and route UI through its own rendering boundary. [Extension contracts](EXTENSIONS.md)
