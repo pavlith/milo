@@ -120,7 +120,8 @@
     onfocusin={() => manager.focusGroup(group.id)}
     onpointerdown={() => manager.focusGroup(group.id)}
 >
-    <div class="bg-sidebar h-editor-tab min-h-editor-tab flex w-full items-stretch border-b">
+    <!-- The strip draws its own baseline; an opaque active tab covers it. -->
+    <div class="bg-sidebar h-editor-tab min-h-editor-tab flex w-full items-stretch shadow-[inset_0_-1px_0_var(--border)]">
         <div
             class={cn(
                 "flex min-w-0 flex-1 scrollbar-none overflow-x-auto",
@@ -204,7 +205,7 @@
 
     <div
         class={cn(
-            "@container/editor min-h-0 flex-1 overflow-auto",
+            "@container/editor bg-background min-h-0 flex-1 overflow-auto",
             dragging && contentDrop && "ring-ring ring-2 ring-inset"
         )}
         role="group"

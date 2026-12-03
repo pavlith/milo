@@ -79,7 +79,7 @@
                 role="group"
                 aria-label={name}
                 class={cn(
-                    "group/tab flex h-full max-w-60 items-center border-t border-r border-t-transparent",
+                    "group/tab relative flex h-full max-w-60 items-center border-t border-r border-t-transparent",
                     active
                         ? focusedGroup
                             ? "border-t-primary bg-background text-foreground"
