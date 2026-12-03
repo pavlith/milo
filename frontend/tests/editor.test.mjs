@@ -601,3 +601,23 @@ test("group maximization is temporary, preserves tabs and clears when the other 
     assert.equal(editor.toggleMaximizeGroup(left.groupId), false);
     assert.strictEqual(editor.context(right.id), session);
 });
+
+test("resource title updates preserve tab identity and remain owner and resource scoped", async () => {
+    const { editor, tab, close } = fixture();
+    const inbox = editor.open(resource());
+    const sent = editor.open(resource("beta"));
+    assert.equal(editor.setResourceTitle(inbox, { en: "Inbox", ru: "Входящие" }), true);
+    assert.equal(editor.setResourceTitle(sent, { en: "Sent", ru: "Отправленные" }), true);
+    assert.deepEqual(tab(inbox.id).title, { en: "Inbox", ru: "Входящие" });
+    assert.deepEqual(tab(sent.id).title, { en: "Sent", ru: "Отправленные" });
+    assert.equal(editor.open(resource("beta")).id, sent.id);
+    assert.equal(editor.setResourceTitle({ ...sent, ownerId: "other.extension" }, { en: "Wrong" }), false);
+    assert.equal(editor.setResourceTitle({ ...sent, resource: "alpha" }, { en: "Wrong" }), false);
+    assert.equal(editor.setResourceTitle(sent, { en: "x".repeat(161) }), false);
+    assert.equal(editor.setResourceTitle(sent, { en: "Bad\nlabel" }), false);
+    assert.equal(editor.setResourceTitle(sent, { en: "Valid", extra: true }), false);
+    const fixed = editor.open(singleton);
+    assert.equal(editor.setResourceTitle(fixed, { en: "Wrong" }), false);
+    await close(sent.id);
+    assert.equal(editor.setResourceTitle(sent, { en: "Stale" }), false);
+});

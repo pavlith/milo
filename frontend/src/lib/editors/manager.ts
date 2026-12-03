@@ -15,6 +15,7 @@ import {
     type OpenEditorOptions,
 } from "./model.ts";
 import type { EditorRegistry } from "./registry.ts";
+import { resourceTitle } from "./resource-title.ts";
 
 const historyLimit = 20;
 
@@ -116,6 +117,25 @@ export class EditorManager {
         }
         this.updateGroup({ ...group, tabs, activeId: tab.id }, group.id);
         return tab;
+    }
+
+    // A renderer may rename only the resource tab to which the host bound it.
+    setResourceTitle(
+        identity: Pick<EditorTab, "id" | "ownerId" | "editorTypeId" | "resource">,
+        value: unknown
+    ): boolean {
+        if (this.shuttingDown || this.unmounted) return false;
+        const tab = this.tab(identity.id);
+        const registration = this.registry.get(identity.editorTypeId);
+        if (!tab || !tab.resource || tab.ownerId !== identity.ownerId ||
+            tab.editorTypeId !== identity.editorTypeId || tab.resource !== identity.resource ||
+            registration?.kind !== "resource" || registration.ownerId !== identity.ownerId) return false;
+        const title = resourceTitle(value);
+        if (!title) return false;
+        const previous = tab.title;
+        if (typeof previous !== "string" && previous.en === title.en && previous.ru === title.ru) return true;
+        this.changeTab(tab.id, (item) => ({ ...item, title }));
+        return true;
     }
 
     openBeside(input: EditorInput): EditorTab | undefined {

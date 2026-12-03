@@ -1,7 +1,7 @@
 import { focusActiveEditor } from "$lib/components/editor-area/focus";
 import type { ContributionRegistry, PanelProps, RegisterContribution, SettingsPageProps } from "$lib/contributions";
 import type { EditorManager } from "$lib/editors/manager";
-import { activeTab } from "$lib/editors/model";
+import { activeTab, type EditorTab } from "$lib/editors/model";
 import type { EditorRendererProps } from "$lib/editors/registry";
 import { nativeExtensions } from "$lib/platform/desktop/services";
 import { Puzzle } from "@lucide/svelte";
@@ -78,10 +78,12 @@ export function connectExtensions(
             kind: Surface["kind"],
             entry: Entry,
             details?: (props: Props) => Pick<Surface, "resource" | "section">,
-            attachRefresh?: (handler: () => void) => () => void
+            attachRefresh?: (handler: () => void) => () => void,
+            resourceTab?: (props: Props) => EditorTab
         ): Component<Props> {
-            return (anchor, props) =>
-                ExtensionFrame(anchor, {
+            return (anchor, props) => {
+                const tab = resourceTab?.(props);
+                return ExtensionFrame(anchor, {
                     title: titleOf(entry),
                     owner,
                     surface: { kind, id: entry.id, ...details?.(props) },
@@ -104,6 +106,9 @@ export function connectExtensions(
                             : undefined,
                     documentSource,
                     attachRefresh,
+                    setResourceTitle: kind === "editor" && tab?.resource && tab.ownerId === owner && tab.editorTypeId === entry.id
+                        ? (value) => manager.setResourceTitle(tab, value)
+                        : undefined,
                     call: async (method, params, signal) => {
                         const server = await api();
                         // Params are JSON data only. Go decodes the method-specific
@@ -132,6 +137,7 @@ export function connectExtensions(
                         return JSON.parse(reply.json) as unknown;
                     },
                 });
+            };
         }
         const dispose = registry.activate(owner, (add) => {
             for (const entry of c.activities ?? []) {
@@ -156,7 +162,9 @@ export function connectExtensions(
                         default: component<Pick<EditorRendererProps, keyof EditorRendererProps>>(
                             "editor",
                             entry,
-                            (props) => ({ resource: props.tab.resource })
+                            (props) => ({ resource: props.tab.resource }),
+                            undefined,
+                            (props) => props.tab
                         ),
                     }),
                 };

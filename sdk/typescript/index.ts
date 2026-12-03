@@ -71,6 +71,8 @@ export function connect(timeoutMS = 3000): Promise<{
     onResources: (listener: (resources: readonly ActiveResource[]) => void) => () => void;
     /** Opt in to the host primary-view refresh action for this surface. */
     onRefresh: (listener: () => void) => () => void;
+    /** Update the current resource tab title; no other tab can be addressed. */
+    setResourceTitle: (title: { en: string; ru?: string }) => void;
     openSettings: (id: string, section?: string) => Promise<boolean>;
     log: (message: string, level?: "debug" | "info" | "warn" | "error") => Promise<void>;
     notify: (message: Notification) => Promise<string>;
@@ -168,6 +170,10 @@ export function connect(timeoutMS = 3000): Promise<{
                             if (!refreshListeners.delete(listener) || closed) return;
                             if (!refreshListeners.size) port.postMessage({ type: "milo.refresh.ready", ready: false });
                         };
+                    },
+                    setResourceTitle(title) {
+                        if (!closed && event.data.surface.kind === "editor" && event.data.surface.resource)
+                            port.postMessage({ type: "milo.editor.title", title });
                     },
                     openSettings: (id, section) =>
                         call("settings.open", { id, args: section ? { section } : undefined }),
