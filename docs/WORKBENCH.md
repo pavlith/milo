@@ -2,7 +2,7 @@
 
 ## App Shell
 
-The shell renders seven regions with one or two side-by-side editor groups. The Primary Sidebar, Open Tab menu and Command Center open trusted editors. Each editor group owns its tab bar, active renderer and preview. The Status Bar shows the focused editor and its dirty state.
+Desktop renders seven regions with one or two side-by-side editor groups. The Primary Sidebar, Open Tab menu and Command Center open trusted editors. Each editor group owns its tab bar, active renderer and preview. The Status Bar shows the focused editor and its dirty state.
 
 ```text
 App Shell
@@ -59,6 +59,15 @@ The 24 px Status Bar truncates long editor titles and gives contributed items ho
 ### Sidebar responsibilities
 
 The Activity Bar follows the fixed icon sidebar from `sidebar-09` and the content and footer structure in `sidebar-16`. The selected activity has a blue marker. Its button is filled while its Primary Sidebar is visible. Clicking the selected activity toggles the sidebar. Clicking another selects it and shows its views when available. The selected ID and its owner are stored in the WebKit profile and restored when the contribution returns. Deactivation hides its views and removes the active marker. Uninstall through Milo clears that owner’s selection. Both sidebars have close controls and remain hidden when they have no content. Settings opens the application dialog from the Activity Bar footer. Welcome is available through Help, Open Tab and Search. [Official sidebar blocks](https://www.shadcn-svelte.com/blocks/sidebar)
+
+## Mobile Workbench
+
+Android renders Home, Search and Settings with an App Bar and Bottom
+Navigation. Nested screens and editor resources use the full screen.
+Shared editor navigation opens and focuses resources, and Back closes
+them through EditorManager. The mobile shell owns the screen history and
+uses the shared search providers in a dedicated Search screen.
+[Mobile design system](stages/mobile/design-system.md) · [Mobile navigation](stages/mobile/mobile-workbench.md)
 
 ## Unified Header
 
@@ -152,7 +161,8 @@ Trusted Workbench code registers contributions through `frontend/src/lib/contrib
 | View | Action-backed navigation or components attached to an activity, and components in the Secondary Sidebar or overlay. |
 | Editor | Lazy editor type with session and restore behavior. Singleton types provide a default Open Tab choice. Resource types can declare choices for Open Tab and Search. |
 | Menu | Sections, groups, submenus, items and separators in the application Menubar. |
-| Header action | Header button with an action reference and optional pressed state. |
+| Header action | Desktop Header button or Android action sheet item scoped by `mobileDestination`. |
+| Mobile destination | Trusted Android screen with primary or nested placement and a component or lazy loader. |
 | Panel | A tab in the bottom Panel with an optional toolbar target. |
 | Status item | Component aligned at the start or end of the Status Bar. |
 | Action | An executable command with contextual availability, arguments and optional shortcut. |

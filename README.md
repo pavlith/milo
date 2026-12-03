@@ -95,11 +95,9 @@ Successful builds retain versioned packages, checksums and separate per-platform
 
 [Android CI](https://github.com/pavlith/milo/actions/workflows/ci-android.yml) builds an Android App Bundle with Wake and converts it to an experimental arm64 APK using Google Bundletool, independently of Linux CI on pushes and pull requests to dev/main. Successful runs retain `milo-android-arm64-debug` (APK and SHA-256) and `milo-build-report-android-arm64` (inspection reports) for 14 days. The APK uses test signing, is not a Play Store release, and was smoke-tested on a phone for M01.
 
-
-M01 introduces an isolated diagnostic host, not the full Mobile Workbench.
-See [Mobile Foundation](docs/MOBILE.md) for prerequisites, Wake APK tasks,
-device verification and current limitations. M01 passed the ARM64 APK CI and
-owner-reported phone smoke; Linux remains the supported release platform.
+The Android APK opens the Mobile Workbench with Home, Search, Settings and
+full-screen resources. Runtime diagnostics is available from the Workbench.
+Linux remains the supported release platform. [Mobile Foundation](docs/MOBILE.md)
 
 ## Repository and license
 

@@ -5,7 +5,7 @@
 ## Active work
 
 - Desktop 10.3.6 covers final cleanup, measurements and native X11/Wayland regression. Implemented increments with pending checks are listed below.
-- Mobile M02 and M03 passed Linux and Android CI. Native regression continues with the packaged builds.
+- Mobile M04 and M05 introduce the Android Workbench. See the [verification record](stages/mobile/mobile-workbench.md#verification) for build and native smoke status.
 
 ## Desktop
 
@@ -54,8 +54,8 @@ Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `s
 | M02.3 | [Shared search and navigation contracts](stages/mobile/shared-workbench.md#m023--shared-search-and-navigation) | Implemented; Linux/Android CI passed, native regression pending | M02.2 |
 | M02.4 | [Runtime parity and verification](stages/mobile/shared-workbench.md#m024--runtime-parity-and-verification) | Implemented; Linux/Android CI passed, native regression pending | M02.3 |
 | M03 | [Platform Abstraction Layer](stages/mobile/platform-abstraction.md) | Implemented; Linux/Android CI passed, native regression pending | M02 |
-| M04 | Mobile Design System | Planned | M03 |
-| M05 | Mobile Workbench & Navigation | Planned | M03, M04 |
+| M04 | [Mobile Design System](stages/mobile/design-system.md) | Implemented; Linux/Android CI and browser smoke passed, native regression pending | M03 |
+| M05 | [Mobile Workbench & Navigation](stages/mobile/mobile-workbench.md) | Implemented; Linux/Android CI and browser smoke passed, native regression pending | M03, M04 |
 | M06 | System Module Mobile UI | Planned | M05 |
 | M07 | Mobile Extension Runtime | Planned | M03, M05 |
 | M08 | Android Native Integration | Planned | M03 |

@@ -66,9 +66,9 @@ Extensions are installed from local directories and require explicit activation.
 Mutually exclusive Go build constraints select the host. `host_desktop.go`
 delegates to `app.Run`. `host_android.go` registers the bounded
 `mobile.Service` and obtains private files storage from Wails' native Mobile
-manager. Both embed the same Vite frontend. Android loads the diagnostics
-shell and its read-only Runtime details editor. Desktop modules and extension
-subprocesses run only in the desktop host. [Mobile development](MOBILE.md)
+manager. Both embed the same Vite frontend. Android lazily loads the Mobile
+Workbench and registers Runtime diagnostics as a resource. Desktop modules
+and extension subprocesses run in the desktop host. [Mobile development](MOBILE.md)
 
 ## Shared Workbench Runtime
 
@@ -76,7 +76,9 @@ subprocesses run only in the desktop host. [Mobile development](MOBILE.md)
 manager for each shell. Search sessions and contribution registrations follow
 the runtime lifetime. Shared search and navigation resolve resources through
 the Editor Registry and dispatch owner-validated actions. The shells supply
-workspace persistence, focus behavior, layout, and native connections.
+workspace persistence, focus behavior, layout and native connections. Android
+tracks routes to contributed screens and editor instance IDs. EditorManager
+owns resource sessions and their guarded close flow. [Mobile navigation](stages/mobile/mobile-workbench.md)
 [Runtime acceptance](stages/mobile/shared-workbench.md)
 
 ## Frontend platform adapters

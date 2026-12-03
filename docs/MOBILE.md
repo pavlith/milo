@@ -1,19 +1,15 @@
 # Milo Mobile Foundation
 
-## M01 — Android Bootstrap & APK Proof of Concept
+Android opens the Mobile Workbench with Home, Search and Settings. Home
+shows the runtime connection and registered resources. Runtime diagnostics
+opens from Home, Settings or Search and includes the Go connection, version,
+platform, architecture, private storage and correlated event test. Theme
+mode is stored in the Android WebView profile. [Design system](stages/mobile/design-system.md) · [Navigation and verification](stages/mobile/mobile-workbench.md)
 
-Status: Completed for the M01 ARM64 proof of concept (2026-12-03). Android and
-Linux CI passed and the owner confirmed all seven phone smoke checklist items.
-Linux remains the supported release target; Android public distribution is
-outside M01.
-
-The existing Wails `v3.2.0-nightly.20261123` pin is unchanged. Android uses
-Wake, the existing Svelte/Vite frontend and Carbon-inspired shadcn components.
-The root Android host registers only a small diagnostic Go service. The desktop
-host and its module graph are not started on Android. The frontend mounts the
-diagnostic screen rather than the desktop Workbench. The Android assets are
-embedded in the Go library, including development APKs; no external web server
-or Vite session is required.
+Android uses Wails `v3.2.0-nightly.20261123`, Wake and the same embedded
+Svelte/Vite frontend as Desktop. The Android Go host registers the isolated
+diagnostic service. The M01 proof of concept passed ARM64 CI and the owner's
+phone smoke. Linux remains the supported release platform. [M01 acceptance](stages/mobile/bootstrap.md#verification)
 
 ## Prerequisites
 
@@ -96,12 +92,13 @@ successful CI execution and owner phone smoke are recorded with [M01](stages/mob
 
 ## Scope and known limitations
 
-Android is experimental in the pinned Wails release. The Android adapter
-uses the isolated Go diagnostic service to verify the runtime, private
-storage and correlated event delivery. [Platform capabilities](stages/mobile/platform-abstraction.md) The current desktop extension host supervises
-Linux subprocesses; this is deliberately not started on Android. Installed
-extensions, Mail, Contacts, Calendar, background sync, push, iOS and store
-publishing are outside M01. A bundled mobile extension model is a later design
-decision; no Android executable-loading workaround is implemented.
+Android is experimental in the pinned Wails release. The App Bar Back
+control handles resource close protection. System Back remains with the
+host. Physical verification of M02–M05 on the Workbench APK is pending.
+See the [current device checks](stages/mobile/mobile-workbench.md#verification)
+and the [M01 checklist](stages/mobile/bootstrap.md#device-smoke-checklist) for
+the native service checks.
 
-See the [M01 device smoke checklist](stages/mobile/bootstrap.md#device-smoke-checklist) and [M02 shared runtime stages](stages/mobile/shared-workbench.md) for acceptance and verification.
+M06 covers system module mobile UI and M07 covers the Android extension
+runtime. The Linux subprocess host runs on Desktop. Background sync, push,
+iOS and store publishing remain outside the current Android build.
