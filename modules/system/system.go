@@ -10,6 +10,7 @@ import (
 	"github.com/pavlith/milo/core"
 	"github.com/pavlith/milo/core/module"
 	"github.com/pavlith/milo/modules/action"
+	"github.com/pavlith/milo/modules/extensions"
 	"github.com/pavlith/milo/modules/logger"
 	"github.com/pavlith/milo/modules/notify"
 	"github.com/pavlith/milo/modules/search"
@@ -80,4 +81,9 @@ func withRegistration(definition module.Definition, dependency string, register 
 		return register(scope)
 	}
 	return definition
+}
+
+func (m *Modules) ExtensionServices() extensions.Services {
+	return extensions.Services{Actions: m.Actions, Search: m.Search, Logger: m.Logger,
+		Notify: m.Notify, Settings: m.Settings, Tasks: m.Tasks}
 }

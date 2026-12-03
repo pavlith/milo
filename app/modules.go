@@ -17,10 +17,8 @@ func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]appli
 	}
 	h.modules = builtin.Manager
 	h.logger = builtin.Logger.For("app")
-	extensionHost := extensions.New(paths.Data, extensions.Services{
-		Actions: builtin.Actions, Search: builtin.Search, Logger: builtin.Logger,
-		Notify: builtin.Notify, Settings: builtin.Settings, Tasks: builtin.Tasks,
-	}, func() { h.dispatchModuleEvent(extensionsEvent, true) })
+	extensionHost := extensions.New(paths.Data, builtin.ExtensionServices(),
+		func() { h.dispatchModuleEvent(extensions.ChangedEvent, true) })
 	if err := h.modules.Register(extensionHost.Definition()); err != nil {
 		return nil, err
 	}

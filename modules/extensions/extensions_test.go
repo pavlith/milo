@@ -254,6 +254,11 @@ func writeFixture(t *testing.T, m protocol.Manifest) string {
 
 func newTestHost(t *testing.T) (*Host, Services) {
 	t.Helper()
+	return testHost(t, func(dir string, services Services) *Host { return New(dir, services, nil) })
+}
+
+func testHost(t *testing.T, construct func(string, Services) *Host) (*Host, Services) {
+	t.Helper()
 	dir := t.TempDir()
 	log := slog.New(slog.DiscardHandler)
 	logs := logger.New(log.Handler(), nil)
@@ -263,7 +268,7 @@ func newTestHost(t *testing.T) (*Host, Services) {
 	actions := action.New(log, nil)
 	searches := search.New(log, nil)
 	svcs := Services{Actions: actions, Search: searches, Logger: logs, Notify: inbox, Settings: preferences, Tasks: tasks}
-	h := New(dir, svcs, nil)
+	h := construct(dir, svcs)
 	manager := module.NewManager(log)
 	for _, def := range []module.Definition{preferences.Definition(), logs.Definition(preferences),
 		inbox.Definition(), tasks.Definition(), actions.Definition(), searches.Definition(), h.Definition()} {

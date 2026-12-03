@@ -3,6 +3,7 @@ package native
 
 import (
 	"github.com/pavlith/milo/modules/action"
+	"github.com/pavlith/milo/modules/extensions"
 	"github.com/pavlith/milo/modules/logger"
 	"github.com/pavlith/milo/modules/notify"
 	"github.com/pavlith/milo/modules/search"
@@ -13,6 +14,7 @@ import (
 )
 
 func init() {
+	application.RegisterEvent[bool](extensions.ChangedEvent)
 	application.RegisterEvent[settings.Change](system.SettingsEvent)
 	application.RegisterEvent[logger.Change](system.LoggerEvent)
 	application.RegisterEvent[notify.Change](system.NotifyEvent)

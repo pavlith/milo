@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -23,7 +24,10 @@ import (
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
-const ID = "extensions"
+const (
+	ID           = "extensions"
+	ChangedEvent = "milo:extensions-changed"
+)
 
 type Services struct {
 	Actions  *action.Service
@@ -39,6 +43,7 @@ type Package struct {
 	Manifest   protocol.Manifest `json:"manifest"`
 	State      string            `json:"state"`
 	Diagnostic string            `json:"diagnostic,omitempty"`
+	Bundle     *BundleInfo       `json:"bundle,omitempty"`
 }
 
 type Activation struct {
@@ -54,6 +59,9 @@ type session struct {
 	tasks   *task.Owner
 	op      sync.Mutex
 	active  atomic.Bool
+	ready   atomic.Bool
+	ctx     context.Context
+	cancel  context.CancelFunc
 	timer   *time.Timer
 }
 
@@ -62,6 +70,8 @@ type Host struct {
 	data     string
 	services Services
 	changed  func()
+	platform string
+	bundles  map[string]Bundle
 
 	mu       sync.Mutex
 	ctx      context.Context
@@ -72,7 +82,7 @@ type Host struct {
 func New(data string, services Services, changed func()) *Host {
 	base := filepath.Join(data, "extensions")
 	return &Host{packages: filepath.Join(base, "packages"), data: filepath.Join(base, "data"),
-		services: services, changed: changed, sessions: make(map[string]*session), failures: make(map[string]string)}
+		services: services, changed: changed, platform: currentPlatform(), sessions: make(map[string]*session), failures: make(map[string]string)}
 }
 
 func (h *Host) Definition() module.Definition {
@@ -95,6 +105,16 @@ func (h *Host) publish() {
 }
 
 func (h *Host) load(id string) (protocol.Manifest, string, error) {
+	if h.bundles != nil {
+		bundle, ok := h.bundles[id]
+		if !ok {
+			return protocol.Manifest{}, "", errors.New("extension is not bundled")
+		}
+		if !slices.Contains(bundle.Platforms, h.platform) {
+			return bundle.Manifest, "", &protocol.Error{Code: protocol.Incompatible, Message: "bundled extension is unavailable for this platform"}
+		}
+		return bundle.Manifest, "", nil
+	}
 	if !identifier.MatchString(id) || len(id) > 90 {
 		return protocol.Manifest{}, "", errors.New("invalid extension ID")
 	}
@@ -117,30 +137,42 @@ func (h *Host) load(id string) (protocol.Manifest, string, error) {
 func (h *Host) list() ([]Package, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	dirs, err := os.ReadDir(h.packages)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, err
+	var ids []string
+	if h.bundles != nil {
+		for id := range h.bundles {
+			ids = append(ids, id)
+		}
+		slices.Sort(ids)
+	} else {
+		dirs, err := os.ReadDir(h.packages)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+		for _, dir := range dirs {
+			if dir.IsDir() && identifier.MatchString(dir.Name()) {
+				ids = append(ids, dir.Name())
+			}
+		}
 	}
-	result := make([]Package, 0, len(dirs))
-	for _, dir := range dirs {
-		id := dir.Name()
-		if !dir.IsDir() || !identifier.MatchString(id) {
-			continue
+	result := make([]Package, 0, len(ids))
+	for _, id := range ids {
+		item := Package{ID: id, State: "disabled"}
+		if bundle, ok := h.bundles[id]; ok {
+			item.Bundle = &bundle.BundleInfo
 		}
 		if a := h.sessions[id]; a != nil {
-			state := "activating"
-			if a.active.Load() {
-				state = "active"
+			item.Manifest, item.State = a.Manifest, "activating"
+			if a.ready.Load() {
+				item.State = "active"
 			}
-			result = append(result, Package{ID: id, Manifest: a.Manifest, State: state})
-			continue
-		}
-		m, _, err := h.load(id)
-		item := Package{ID: id, Manifest: m, State: "disabled"}
-		if err != nil {
-			item.State, item.Diagnostic = "incompatible", err.Error()
-		} else if failure := h.failures[id]; failure != "" {
-			item.State, item.Diagnostic = "failed", failure
+		} else {
+			var err error
+			item.Manifest, _, err = h.load(id)
+			if err != nil {
+				item.State, item.Diagnostic = "incompatible", err.Error()
+			} else if failure := h.failures[id]; failure != "" {
+				item.State, item.Diagnostic = "failed", failure
+			}
 		}
 		result = append(result, item)
 	}
@@ -148,6 +180,9 @@ func (h *Host) list() ([]Package, error) {
 }
 
 func (h *Host) install(source string) error {
+	if h.bundles != nil || strings.HasPrefix(h.platform, "android-") {
+		return errBundledOnly
+	}
 	if !filepath.IsAbs(source) {
 		return errors.New("choose an absolute local package directory")
 	}
@@ -187,6 +222,9 @@ func (h *Host) install(source string) error {
 }
 
 func (h *Host) uninstall(id string) error {
+	if h.bundles != nil || strings.HasPrefix(h.platform, "android-") {
+		return errBundledOnly
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if !identifier.MatchString(id) || len(id) > 90 || h.sessions[id] != nil {
@@ -215,6 +253,7 @@ func (h *Host) reserve(id string) (*session, error) {
 		return nil, err
 	}
 	a := &session{Activation: Activation{Manifest: m, Session: rand.Text()}, dir: dir}
+	a.ctx, a.cancel = context.WithCancel(h.ctx)
 	a.op.Lock()
 	h.sessions[id] = a
 	delete(h.failures, id)
@@ -235,7 +274,7 @@ func (h *Host) prepare(ctx context.Context, id string) (Activation, error) {
 	}
 	a.timer = time.AfterFunc(15*time.Second, func() {
 		a.op.Lock()
-		if !a.active.Load() {
+		if !a.ready.Load() {
 			h.finishLocked(a, "Workbench activation timed out")
 		}
 		a.op.Unlock()
@@ -251,11 +290,26 @@ func (h *Host) initialize(parent context.Context, a *session) error {
 		return err
 	}
 	dataDir := filepath.Join(h.data, a.Manifest.ID)
-	if err := os.MkdirAll(dataDir, 0700); err != nil {
+	bundle, bundled := h.bundles[a.Manifest.ID]
+	if bundled {
+		var err error
+		dataDir, err = h.bundledDataDir(a.Manifest.ID)
+		if err != nil {
+			return err
+		}
+	} else if err := os.MkdirAll(dataDir, 0700); err != nil {
 		return err
 	}
 	init := protocol.Init{APIVersion: protocol.Version, ID: a.Manifest.ID, Session: a.Session,
 		DataDir: dataDir, Permissions: a.Manifest.Permissions}
+	if bundled {
+		backend, err := h.newBundledBackend(a, init, bundle)
+		if err != nil {
+			return err
+		}
+		a.backend = backend
+		return nil
+	}
 	return h.initializeSubprocess(parent, a, init)
 }
 
@@ -278,7 +332,7 @@ func (h *Host) commit(ctx context.Context, id, token string) error {
 	}
 	a.op.Lock()
 	defer a.op.Unlock()
-	if !h.current(a) || a.active.Load() {
+	if !h.current(a) || a.active.Load() || a.ctx.Err() != nil {
 		return errors.New("activation unavailable")
 	}
 	a.timer.Stop()
@@ -293,17 +347,22 @@ func (h *Host) commit(ctx context.Context, id, token string) error {
 	if a.backend != nil {
 		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
-		if err := a.backend.activate(ctx); err != nil {
+		stop := context.AfterFunc(a.ctx, cancel)
+		defer stop()
+		err := a.backend.activate(ctx)
+		if err = errors.Join(err, ctx.Err(), a.ctx.Err()); err != nil {
 			h.finishLocked(a, "Activation failed: "+err.Error())
 			h.publish()
 			return err
 		}
 	}
+	a.ready.Store(true)
 	h.publish()
 	return nil
 }
 
 func (h *Host) finish(a *session, diagnostic string) {
+	a.cancel()
 	a.op.Lock()
 	defer a.op.Unlock()
 	if h.finishLocked(a, diagnostic) {
@@ -316,6 +375,8 @@ func (h *Host) finishLocked(a *session, diagnostic string) bool {
 		return false
 	}
 	a.active.Store(false)
+	a.ready.Store(false)
+	a.cancel()
 	if a.timer != nil {
 		a.timer.Stop()
 	}
@@ -362,7 +423,7 @@ func (h *Host) stop(ctx context.Context) error {
 
 func (h *Host) document(id, token string) (string, error) {
 	a := h.find(id, token)
-	if a == nil || !a.active.Load() || a.Manifest.Entrypoints.Frontend == "" {
+	if a == nil || !a.ready.Load() || a.Manifest.Entrypoints.Frontend == "" {
 		return "", errors.New("extension frontend unavailable")
 	}
 	root, err := os.OpenRoot(a.dir)

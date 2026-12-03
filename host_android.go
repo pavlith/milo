@@ -13,6 +13,7 @@ import (
 
 	"github.com/pavlith/milo/core/module"
 	"github.com/pavlith/milo/mobile"
+	"github.com/pavlith/milo/modules/extensions"
 	"github.com/pavlith/milo/modules/system"
 	systemnative "github.com/pavlith/milo/modules/system/native"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -54,11 +55,19 @@ func runMilo(assets fs.FS) error {
 		return err
 	}
 	host.manager = modules.Manager
+	extensionHost, err := extensions.NewBundled(paths.Data, modules.ExtensionServices(),
+		func() { publish(extensions.ChangedEvent, true) })
+	if err != nil {
+		return err
+	}
+	if err := host.manager.Register(extensionHost.Definition()); err != nil {
+		return err
+	}
 	diagnostics := mobile.NewService(product.Version, application.Mobile.StoragePath, func(nonce string) {
 		publish("milo:mobile-probe", nonce)
 	})
 	services := append([]application.Service{application.NewService(host)}, systemnative.Services(modules)...)
-	services = append(services, application.NewService(diagnostics))
+	services = append(services, application.NewService(diagnostics), application.NewService(extensions.NewWorkbench(extensionHost)))
 	native := application.New(application.Options{
 		Name:        "Milo",
 		Description: "Milo Mobile Workbench",

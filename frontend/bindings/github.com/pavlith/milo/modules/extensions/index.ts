@@ -8,6 +8,7 @@ export {
 
 export type {
     Activation,
+    BundleInfo,
     Package,
     Reply
 } from "./models.js";

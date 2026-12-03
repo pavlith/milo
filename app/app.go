@@ -13,9 +13,8 @@ import (
 )
 
 const (
-	extensionsEvent = "milo:extensions-changed"
-	productName     = "Milo"
-	applicationID   = "io.github.pavlith.milo.platform"
+	productName   = "Milo"
+	applicationID = "io.github.pavlith.milo.platform"
 )
 
 //go:embed icon.png
@@ -23,7 +22,6 @@ var appIcon []byte
 
 func Run(assets fs.FS) error {
 	application.RegisterEvent[int](closeRequestedEvent)
-	application.RegisterEvent[bool](extensionsEvent)
 	paths, err := core.UserPaths()
 	if err != nil {
 		return err

@@ -36,7 +36,7 @@ func (h *Host) register(a *session) error {
 		def := action.Definition{
 			Metadata: action.Metadata{ID: item.ID, Owner: owner, Title: item.Title, Icon: item.Icon, Order: item.Order,
 				AcceptsArguments: item.AcceptsArguments},
-			Available: func(context.Context) bool { return a.active.Load() && a.backend.available() },
+			Available: func(context.Context) bool { return a.ready.Load() && a.backend.available() },
 			Run: func(parent context.Context, args map[string]string) error {
 				ctx, cancel := context.WithTimeout(parent, 3*time.Second)
 				defer cancel()
@@ -54,7 +54,7 @@ func (h *Host) register(a *session) error {
 		err := h.services.Search.Register(&a.scope, search.Provider{
 			Metadata: search.Metadata{ID: item.ID, Owner: owner, Label: item.Title, Scope: item.Scope, Order: item.Order, Limit: 16, TimeoutMS: 1000},
 			Query: func(ctx context.Context, text string, limit int) ([]search.Result, error) {
-				if !a.active.Load() {
+				if !a.ready.Load() {
 					return nil, search.ErrUnavailable
 				}
 				results, err := a.backend.query(ctx, protocol.Query{ID: item.ID, Query: text, Limit: limit})
@@ -106,7 +106,7 @@ func (h *Host) handler(a *session) protocol.Handler {
 }
 
 func (h *Host) call(ctx context.Context, a *session, ui bool, method string, params json.RawMessage) (any, *protocol.Error) {
-	if a == nil || !a.active.Load() {
+	if a == nil || !a.active.Load() || a.ctx.Err() != nil || (ui && !a.ready.Load()) {
 		return nil, unavailable()
 	}
 	if ctx.Err() != nil {

@@ -47,6 +47,13 @@ export function Prepare(id: string): $CancellablePromise<$models.Activation> {
     return $Call.ByID(801331571, id);
 }
 
+/**
+ * Reject rolls back a trusted Workbench that could not mount a session.
+ */
+export function Reject(id: string, token: string, reason: string): $CancellablePromise<void> {
+    return $Call.ByID(3758971955, id, token, reason);
+}
+
 export function Uninstall(id: string): $CancellablePromise<void> {
     return $Call.ByID(197207714, id);
 }

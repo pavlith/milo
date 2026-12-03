@@ -44,7 +44,7 @@ func (w *Workbench) Commit(ctx context.Context, id, token string) error {
 func (w *Workbench) Active(id string) (Activation, error) {
 	w.host.mu.Lock()
 	defer w.host.mu.Unlock()
-	if a := w.host.sessions[id]; a != nil && a.active.Load() {
+	if a := w.host.sessions[id]; a != nil && a.ready.Load() {
 		return a.Activation, nil
 	}
 	return Activation{}, errors.New("extension is inactive")
@@ -53,6 +53,16 @@ func (w *Workbench) Active(id string) (Activation, error) {
 func (w *Workbench) Deactivate(id, token string) {
 	if a := w.host.find(id, token); a != nil {
 		w.host.finish(a, "")
+	}
+}
+
+// Reject rolls back a trusted Workbench that could not mount a session.
+func (w *Workbench) Reject(id, token, reason string) {
+	if len(reason) > 1024 {
+		reason = "Workbench contribution registration failed"
+	}
+	if a := w.host.find(id, token); a != nil {
+		w.host.finish(a, "Workbench registration failed: "+reason)
 	}
 }
 

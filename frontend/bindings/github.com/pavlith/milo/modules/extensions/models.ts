@@ -10,11 +10,20 @@ export interface Activation {
     "session": string;
 }
 
+/**
+ * BundleInfo describes a trusted extension shipped with the application.
+ */
+export interface BundleInfo {
+    "description": string;
+    "platforms": string[] | null;
+}
+
 export interface Package {
     "id": string;
     "manifest": protocol$0.Manifest;
     "state": string;
     "diagnostic"?: string;
+    "bundle"?: BundleInfo | null;
 }
 
 export interface Reply {
