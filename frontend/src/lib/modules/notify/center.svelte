@@ -47,9 +47,9 @@
     <Popover.Trigger
         aria-label={unread ? $t("notify.unread", unread) : $t("notify.title")}
         title={unread ? $t("notify.unread", unread) : $t("notify.title")}
-        class="hover:bg-accent focus-visible:ring-ring flex h-5 items-center gap-1 rounded-sm px-1.5 focus-visible:ring-1"
+        class="ui-focus hover:bg-accent active:bg-pressed flex h-5 items-center gap-1 rounded-sm px-1.5"
     >
-        <Bell class="size-3.5" />
+        <Bell class="size-toolbar-icon" />
         {#if unread}<span
                 class="bg-foreground text-background min-w-4 rounded-full px-1 text-center text-[10px] leading-4 tabular-nums"
             >

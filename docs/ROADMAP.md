@@ -18,6 +18,7 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 10 | Core 0.0.1 | Completed | Linux amd64 archive and SHA-256; native X11 and Wayland smoke; empty and installed profiles; release docs, attribution and known limitations |
 | 10.1 | Legacy cleanup and optimization | Completed | One current workspace format, canonical Go module and bindings, smaller Core and native Hello World regression smoke |
 | 10.2 | Workbench UX and editor optimization | Implemented; verification pending | Editor group lifecycle, toolbar, merge/maximize, MRU, tab navigation and native regression checks |
+| 10.3.1 | Design system and UI responsiveness | Completed | Shared light/dark tokens, compact Workbench dimensions, immediate controls, 200 ms tooltips and focused X11 visual check |
 | 11 | Mail extension migration | Planned | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
 | 12 | Marketplace and public distribution | Planned | Actual isolation/trust policy, package integrity, publisher validation, update rollback and registry UI |
 
@@ -253,3 +254,17 @@ Activity entries reuse the ordered contribution store. The Workbench imports nat
 The Workbench now has explicit split/close controls, group merge, transient maximization, automatic collapse of emptied groups, and MRU navigation. Tab scrolling, middle-click close, the open-tab menu, content-area drops and split reset improve interaction. Workspace restoration drops empty secondary groups. Search avoids duplicate editor choices; editor session creation occurs when the renderer is rendered instead of when its loader resolves.
 
 Regression tests cover group close/move/merge, persistence, MRU, maximization and closing an empty split through the action registry. These tests have been added but not executed in the connector-only editing environment. Run `task check`, `task test`, `task build` and a focused native X11 smoke with Hello World before marking the stage completed. Verify the PaneForge split sizing, focus, maximize/restore, and drag/drop behavior in particular. Extension UI API v1 remains transient on tab switching; no iframe cache, new dependency or SDK change has been introduced.
+
+
+## Stage 10.3.1 verification
+
+The Workbench uses shared Carbon-inspired light and dark tokens, compact desktop dimensions, immediate menu and dialog feedback, and visible keyboard focus. Workbench tooltips use a 200 ms delay. Native title hints use webview timing. Indeterminate progress respects reduced motion. [Workbench UI standards](WORKBENCH.md#ui-standards)
+
+| Check | Result |
+| --- | --- |
+| `task check` | Svelte reported zero errors and warnings. Go vet passed. |
+| `task build` | Built the Linux amd64 production binary at `bin/milo`. |
+| Focused native X11 check | Reviewed light and dark screenshots under Xvfb. Verified the 36/44/32/24 px dimensions for the Header, Activity Bar, editor tab strips and Status Bar, plus 16 px toolbar icons, 20 px activity icons and 13 px main text. Checked keyboard focus, delayed tooltip display, immediate editor menu and Settings dialog display, and theme switching. |
+| Token contrast | Checked representative text, selection, button, input and focus color pairs in both palettes. |
+
+Comprehensive testing and performance measurements are deferred to Stage 10.3.6.

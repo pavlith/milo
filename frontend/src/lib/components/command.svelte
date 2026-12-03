@@ -123,7 +123,7 @@
     owner = ""
 )}
     <CommandItem
-        class="min-h-9 gap-3 px-3 py-1.5 in-data-[slot=dialog-content]:rounded-md! [&>svg:last-child]:hidden"
+        class="min-h-9 gap-3 px-3 py-1.5 [&>svg:last-child]:hidden"
         value={key}
         disabled={!ref || actions.status(ref, owner) !== "enabled"}
         onSelect={() => {

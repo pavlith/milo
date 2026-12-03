@@ -23,7 +23,7 @@
             aria-label={$t("task.runningCount", active.length)}
             onclick={() => void actions.invoke({ id: actionIDs.tasks }, "milo.task")}
         >
-            <ListTodo class="size-3.5" />
+            <ListTodo class="size-toolbar-icon" />
             <span>{active.length}</span>
             {#if progress !== undefined}<span class="tabular-nums">{percent(progress)}%</span>{/if}
         </Button>

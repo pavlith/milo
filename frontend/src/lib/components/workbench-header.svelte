@@ -93,13 +93,13 @@
                 aria-pressed={pressed}
                 {disabled}
                 class={[
-                    "aria-pressed:border-input aria-pressed:bg-background aria-pressed:hover:bg-accent dark:aria-pressed:hover:bg-accent rounded-sm active:translate-y-0",
+                    "aria-pressed:bg-selection aria-pressed:text-selection-foreground",
                     Icon ? "size-7" : "h-7 w-auto px-2",
-                    destructive && "hover:bg-destructive dark:hover:bg-destructive hover:text-white",
+                    destructive && "hover:bg-destructive hover:text-destructive-foreground",
                 ]}
                 onclick={run}
             >
-                {#if Icon}<Icon class="size-3.5" />{:else}<span>{label}</span>{/if}
+                {#if Icon}<Icon class="size-toolbar-icon" />{:else}<span>{label}</span>{/if}
             </Button>
         {/snippet}
     </Tooltip.Trigger>
@@ -110,10 +110,10 @@
         bind:this={header}
         data-region="header"
         class:frameless={customTitlebar}
-        class="bg-sidebar grid h-9 shrink-0 grid-cols-[1fr_minmax(0,18rem)_1fr] items-center gap-2 border-b px-2 select-none"
+        class="bg-sidebar h-workbench-header grid shrink-0 grid-cols-[1fr_minmax(0,18rem)_1fr] items-center gap-2 border-b px-2 select-none"
     >
         <div class="flex min-w-max items-center gap-1.5">
-            <div class="bg-primary grid size-5 shrink-0 place-items-center rounded-sm">
+            <div class="bg-foreground grid size-5 shrink-0 place-items-center rounded-sm">
                 <img src={mark} alt={appName} class="size-5 invert dark:invert-0" />
             </div>
             <div data-header-control>
@@ -127,7 +127,7 @@
                     data-header-control
                     variant="outline"
                     size="xs"
-                    class="min-w-0 justify-center gap-2 rounded-sm shadow-none"
+                    class="min-w-0 justify-center gap-2"
                     aria-haspopup="dialog"
                     data-command-center
                     onclick={() => void actions.invoke({ id: actionIDs.search })}

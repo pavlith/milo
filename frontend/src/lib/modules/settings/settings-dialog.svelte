@@ -60,7 +60,6 @@
 
 <Dialog.Root bind:open={$settingsOpen}>
     <Dialog.Content
-        animated={false}
         class="flex h-[min(32rem,calc(100dvh_-_2rem))] max-w-[min(48rem,calc(100vw_-_2rem))] flex-col gap-0 overflow-hidden rounded-lg p-0 sm:max-w-[min(48rem,calc(100vw_-_2rem))] [&>[data-slot=dialog-close]]:top-2 [&>[data-slot=dialog-close]]:right-3"
     >
         <Dialog.Description class="sr-only">{$t("settings.description")}</Dialog.Description>
@@ -148,7 +147,7 @@
                                             id={schema.id}
                                             aria-describedby={schema.id + "-description"}
                                             disabled={busy}
-                                            class="border-input bg-background focus-visible:ring-ring h-8 w-32 max-w-full rounded-md border px-2 text-sm outline-none focus-visible:ring-2 disabled:opacity-50"
+                                            class="ui-focus border-input bg-background h-8 w-32 max-w-full rounded-md border px-2 text-sm disabled:opacity-50"
                                             value={value.text}
                                             onchange={(event) => {
                                                 const select = event.currentTarget;

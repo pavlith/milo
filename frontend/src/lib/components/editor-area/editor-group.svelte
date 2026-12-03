@@ -33,7 +33,8 @@
 
     function scrollTabs(node: HTMLElement) {
         const wheel = (event: WheelEvent) => {
-            if (event.ctrlKey || event.metaKey || event.deltaX || !event.deltaY || node.scrollWidth <= node.clientWidth) return;
+            if (event.ctrlKey || event.metaKey || event.deltaX || !event.deltaY || node.scrollWidth <= node.clientWidth)
+                return;
             const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? node.clientWidth : 1);
             const before = node.scrollLeft;
             node.scrollLeft += delta;
@@ -130,7 +131,7 @@
     onfocusin={() => manager.focusGroup(group.id)}
     onpointerdown={() => manager.focusGroup(group.id)}
 >
-    <div class="bg-muted/50 flex h-9 min-h-9 w-full items-stretch border-b">
+    <div class="bg-sidebar h-editor-tab min-h-editor-tab flex w-full items-stretch border-b">
         <div
             class={cn(
                 "flex min-w-0 flex-1 scrollbar-none overflow-x-auto",
@@ -147,7 +148,7 @@
             {#each group.tabs as tab (tab.id)}
                 <div
                     id={"editor-tab-" + tab.id}
-                    class={cn("shrink-0", dragging && dropBefore === tab.id && "border-ring border-l-2")}
+                    class={cn("shrink-0", dragging && dropBefore === tab.id && "shadow-[inset_2px_0_var(--ring)]")}
                     data-tab={tab.id}
                     role="presentation"
                     draggable="true"
@@ -213,7 +214,10 @@
     </div>
 
     <div
-        class={cn("@container/editor min-h-0 flex-1 overflow-auto", dragging && contentDrop && "ring-ring ring-2 ring-inset")}
+        class={cn(
+            "@container/editor min-h-0 flex-1 overflow-auto",
+            dragging && contentDrop && "ring-ring ring-2 ring-inset"
+        )}
         role="group"
         aria-label={$t("workbench.editor")}
         ondragover={contentDragOver}

@@ -9,7 +9,7 @@
     bind:ref
     data-slot="menubar-trigger"
     class={cn(
-        "hover:bg-muted aria-expanded:bg-muted flex items-center rounded-sm px-2 py-1 text-sm font-medium outline-hidden select-none",
+        "ui-focus hover:bg-accent active:bg-pressed aria-expanded:bg-selection aria-expanded:text-selection-foreground flex items-center rounded-sm px-2 py-1 text-sm font-medium select-none",
         className
     )}
     {...restProps}

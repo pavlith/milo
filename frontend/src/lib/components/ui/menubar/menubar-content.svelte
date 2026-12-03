@@ -26,10 +26,7 @@
         {alignOffset}
         {side}
         {sideOffset}
-        class={cn(
-            "bg-popover text-popover-foreground ring-foreground/10 z-50 min-w-36 overflow-hidden rounded-md p-1 shadow-md ring-1",
-            className
-        )}
+        class={cn("menu-surface min-w-36 overflow-hidden", className)}
         {...restProps}
     />
 </MenubarPortal>

@@ -33,64 +33,74 @@
 }
 
 :root {
-    --radius: 0.625rem;
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.141 0.005 285.823);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.141 0.005 285.823);
-    --primary: oklch(0.21 0.006 285.885);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.967 0.001 286.375);
-    --secondary-foreground: oklch(0.21 0.006 285.885);
-    --muted: oklch(0.967 0.001 286.375);
-    --muted-foreground: oklch(0.552 0.016 285.938);
-    --accent: oklch(0.967 0.001 286.375);
-    --accent-foreground: oklch(0.21 0.006 285.885);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.92 0.004 286.32);
-    --input: oklch(0.92 0.004 286.32);
-    --ring: oklch(0.705 0.015 286.067);
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.141 0.005 285.823);
-    --sidebar-accent: oklch(0.967 0.001 286.375);
-    --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-    --sidebar-border: oklch(0.92 0.004 286.32);
-    --sidebar-ring: oklch(0.705 0.015 286.067);
+    --background: #ffffff;
+    --foreground: #161616;
+    --popover: #ffffff;
+    --popover-foreground: var(--foreground);
+    --primary: #0f62fe;
+    --primary-foreground: #ffffff;
+    --primary-hover: #0043ce;
+    --primary-active: #002d9c;
+    --secondary: #e8e8e8;
+    --secondary-foreground: var(--foreground);
+    --muted: #f4f4f4;
+    --muted-foreground: #525252;
+    --accent: #e8e8e8;
+    --accent-foreground: var(--foreground);
+    --pressed: #d6d6d6;
+    --selection: #e5eeff;
+    --selection-foreground: #002d9c;
+    --destructive: #a2191f;
+    --destructive-foreground: #ffffff;
+    --border: #d1d1d1;
+    --input: #8d8d8d;
+    --ring: #0043ce;
+    --sidebar: #f4f4f4;
+    --sidebar-foreground: var(--foreground);
+    --sidebar-accent: var(--accent);
+    --sidebar-accent-foreground: var(--accent-foreground);
+    --sidebar-border: var(--border);
+    --sidebar-ring: var(--ring);
 }
 
 .dark {
-    --background: oklch(0.141 0.005 285.823);
-    --foreground: oklch(0.985 0 0);
-    --popover: oklch(0.21 0.006 285.885);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.92 0.004 286.32);
-    --primary-foreground: oklch(0.21 0.006 285.885);
-    --secondary: oklch(0.274 0.006 286.033);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.274 0.006 286.033);
-    --muted-foreground: oklch(0.705 0.015 286.067);
-    --accent: oklch(0.274 0.006 286.033);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.552 0.016 285.938);
-    --sidebar: oklch(0.21 0.006 285.885);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.274 0.006 286.033);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.552 0.016 285.938);
+    --background: #161616;
+    --foreground: #f4f4f4;
+    --popover: #262626;
+    --primary: #78a9ff;
+    --primary-foreground: #161616;
+    --primary-hover: #a6c8ff;
+    --primary-active: #d0e2ff;
+    --secondary: #393939;
+    --muted: #262626;
+    --muted-foreground: #c6c6c6;
+    --accent: #393939;
+    --pressed: #525252;
+    --selection: #212f49;
+    --selection-foreground: #a6c8ff;
+    --destructive: #ff8389;
+    --destructive-foreground: #161616;
+    --border: #525252;
+    --ring: #78a9ff;
+    --sidebar: #202020;
+}
+
+@theme {
+    --font-sans: system-ui, sans-serif;
+    --text-sm: 0.8125rem;
+    --radius-sm: 4px;
+    --radius-md: 5px;
+    --radius-lg: 6px;
+    --radius-xl: 6px;
+    --spacing-workbench-header: 36px;
+    --spacing-activity-bar: 44px;
+    --spacing-editor-tab: 32px;
+    --spacing-status-bar: 24px;
+    --spacing-toolbar-icon: 16px;
+    --spacing-activity-icon: 20px;
 }
 
 @theme inline {
-    /* Radius (for rounded-*) */
-    --radius-sm: calc(var(--radius) - 4px);
-    --radius-md: calc(var(--radius) - 2px);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) + 4px);
-
-    /* Colors */
     --color-background: var(--background);
     --color-foreground: var(--foreground);
     --color-muted: var(--muted);
@@ -101,11 +111,17 @@
     --color-input: var(--input);
     --color-primary: var(--primary);
     --color-primary-foreground: var(--primary-foreground);
+    --color-primary-hover: var(--primary-hover);
+    --color-primary-active: var(--primary-active);
     --color-secondary: var(--secondary);
     --color-secondary-foreground: var(--secondary-foreground);
     --color-accent: var(--accent);
     --color-accent-foreground: var(--accent-foreground);
+    --color-pressed: var(--pressed);
+    --color-selection: var(--selection);
+    --color-selection-foreground: var(--selection-foreground);
     --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
     --color-ring: var(--ring);
     --color-sidebar: var(--sidebar);
     --color-sidebar-foreground: var(--sidebar-foreground);
@@ -115,13 +131,34 @@
     --color-sidebar-ring: var(--sidebar-ring);
 }
 
+@utility ui-focus {
+    &:focus-visible {
+        outline: 1px solid var(--ring);
+        outline-offset: -2px;
+    }
+}
+
+@utility menu-surface {
+    @apply bg-popover text-popover-foreground border-border z-50 rounded-md border p-1 shadow-md;
+}
+
+@utility menu-row {
+    @apply ui-focus relative flex min-h-7 cursor-default items-center gap-2 rounded-sm px-2 py-1 text-sm select-none;
+    @apply data-disabled:pointer-events-none data-disabled:opacity-50 data-inset:pl-8;
+    @apply focus:bg-selection focus:text-selection-foreground data-highlighted:bg-selection data-highlighted:text-selection-foreground;
+    @apply [&_svg:not([class*='size-'])]:size-toolbar-icon [&_svg]:pointer-events-none [&_svg]:shrink-0;
+}
+
 @layer base {
     * {
         @apply border-border;
     }
     html,
     body {
-        @apply bg-background text-foreground h-full overflow-hidden;
+        @apply bg-background text-foreground h-full overflow-hidden font-sans;
+    }
+    body {
+        @apply text-sm;
     }
     #app {
         @apply flex h-full w-full flex-col overflow-hidden;

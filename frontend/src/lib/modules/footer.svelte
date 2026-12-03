@@ -9,7 +9,7 @@
 
 <footer
     data-region="footer"
-    class="bg-muted/50 text-muted-foreground flex h-6 shrink-0 items-center gap-3 border-t px-2 text-xs"
+    class="bg-sidebar text-muted-foreground h-status-bar flex shrink-0 items-center gap-3 border-t px-2 text-xs"
 >
     {#if preference($settings, editorStatusID)?.value.enabled ?? true}
         {#if group !== undefined}<span class="shrink-0">{$t("workbench.editor.group", group)}</span>{/if}

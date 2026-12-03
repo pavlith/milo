@@ -82,15 +82,15 @@
                     "group/tab flex h-full max-w-60 items-center border-t border-r border-t-transparent",
                     active
                         ? focusedGroup
-                            ? "border-t-primary bg-background"
-                            : "border-t-muted-foreground/60 bg-background"
-                        : "hover:bg-muted"
+                            ? "border-t-primary bg-background text-foreground"
+                            : "border-t-muted-foreground bg-background text-foreground"
+                        : "text-muted-foreground hover:bg-accent hover:text-accent-foreground active:bg-pressed"
                 )}
             >
                 <button
                     bind:this={button}
                     type="button"
-                    class="focus-visible:ring-ring flex h-full min-w-0 items-center gap-1.5 px-2.5 text-sm focus-visible:ring-1 focus-visible:outline-none focus-visible:ring-inset"
+                    class="ui-focus flex h-full min-w-0 items-center gap-1.5 px-2 text-sm"
                     aria-pressed={active}
                     aria-label={preview || dirty
                         ? `${name} · ${$t(dirty ? "workbench.editor.dirty" : "workbench.editor.preview")}`
@@ -105,7 +105,7 @@
                     }}
                     {onclick}
                 >
-                    {#if Icon}<Icon size={15} class="text-muted-foreground shrink-0" />{/if}
+                    {#if Icon}<Icon class="text-muted-foreground size-toolbar-icon shrink-0" />{/if}
                     <span class="truncate" class:italic={preview}>{name}</span>
                     {#if pinned}
                         <Pin size={12} class="text-muted-foreground shrink-0" aria-label={$t("workbench.tab.pinned")} />
@@ -114,8 +114,8 @@
                 <button
                     type="button"
                     class={cn(
-                        "group/close text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm focus-visible:ring-1 focus-visible:outline-none",
-                        !active && !dirty && "opacity-0 group-hover/tab:opacity-100 group-focus-within/tab:opacity-100"
+                        "group/close text-muted-foreground hover:bg-accent hover:text-foreground ui-focus mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm",
+                        !active && !dirty && "opacity-0 group-focus-within/tab:opacity-100 group-hover/tab:opacity-100"
                     )}
                     aria-label={$t("workbench.tab.close", name)}
                     onclick={() => onclose("self")}
@@ -127,8 +127,10 @@
                         />
                     {/if}
                     <X
-                        size={14}
-                        class={dirty ? "hidden group-hover/close:block group-focus-visible/close:block" : undefined}
+                        class={cn(
+                            "size-toolbar-icon",
+                            dirty && "hidden group-hover/close:block group-focus-visible/close:block"
+                        )}
                     />
                 </button>
             </div>

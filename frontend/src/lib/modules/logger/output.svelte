@@ -14,7 +14,7 @@
 
     let { toolbar, visible: viewVisible }: { toolbar?: HTMLElement; visible: boolean } = $props();
     const selectClass =
-        "border-input bg-background h-7 w-16 shrink-0 rounded border px-1 text-xs @sm/output-panel:w-19 @lg/output-panel:w-24";
+        "ui-focus border-input bg-background h-7 w-16 shrink-0 rounded border px-1 text-xs @sm/output-panel:w-19 @lg/output-panel:w-24";
     let level = $state<LogLevel>("");
     let owner = $state("");
     let query = $state("");

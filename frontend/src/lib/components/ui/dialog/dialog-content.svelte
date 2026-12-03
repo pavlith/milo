@@ -14,25 +14,21 @@
         portalProps,
         children,
         showCloseButton = true,
-        animated = true,
         ...restProps
     }: WithoutChildrenOrChild<DialogPrimitive.ContentProps> & {
         portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DialogPortal>>;
         children: Snippet;
         showCloseButton?: boolean;
-        animated?: boolean;
     } = $props();
 </script>
 
 <DialogPortal {...portalProps}>
-    <DialogOverlay {animated} />
+    <DialogOverlay />
     <DialogPrimitive.Content
         bind:ref
         data-slot="dialog-content"
         class={cn(
-            "bg-popover text-popover-foreground ring-foreground/10 fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%_-_2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-xl p-6 text-sm ring-1 outline-none sm:max-w-md",
-            animated &&
-                "data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 duration-100",
+            "bg-popover text-popover-foreground border-border fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%_-_2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-lg border p-5 text-sm shadow-lg outline-none sm:max-w-md",
             className
         )}
         {...restProps}

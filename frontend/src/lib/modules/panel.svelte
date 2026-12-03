@@ -16,11 +16,11 @@
         class="@container/output-panel h-full min-h-0 min-w-0 gap-0 overflow-hidden"
         aria-label={$t("workbench.panel")}
     >
-        <div class="bg-muted/50 flex shrink-0 flex-wrap items-center gap-x-2 border-b px-2">
+        <div class="bg-sidebar flex shrink-0 flex-wrap items-center gap-x-2 border-b px-2">
             <Tabs.List variant="line" class="h-7 shrink-0" aria-label={$t("workbench.panel")}>
                 {#each panels as entry (entry.id)}
-                    <Tabs.Trigger value={entry.id} class="h-6 py-0 text-xs">
-                        {#if entry.icon}<entry.icon class="hidden size-3.5 @lg/output-panel:inline" />{/if}{$t(
+                    <Tabs.Trigger value={entry.id} class="h-6">
+                        {#if entry.icon}<entry.icon class="size-toolbar-icon hidden @lg/output-panel:inline" />{/if}{$t(
                             entry.title
                         )}
                     </Tabs.Trigger>

@@ -22,10 +22,7 @@
         data-slot="menubar-sub-content"
         {align}
         {alignOffset}
-        class={cn(
-            "bg-popover text-popover-foreground ring-foreground/10 z-50 min-w-32 overflow-hidden rounded-md p-1 shadow-lg ring-1",
-            className
-        )}
+        class={cn("menu-surface min-w-32 overflow-hidden", className)}
         {...restProps}
     />
 </MenubarPortal>

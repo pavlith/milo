@@ -16,7 +16,7 @@
     <div
         bind:this={ref}
         data-slot="sidebar-wrapper"
-        style="--sidebar-width: 16rem; --sidebar-width-icon: 3rem; {style ?? ''}"
+        style="--sidebar-width: 16rem; {style ?? ''}"
         class={cn("group/sidebar-wrapper flex h-full min-h-0 w-full min-w-0", className)}
         {...restProps}
     >

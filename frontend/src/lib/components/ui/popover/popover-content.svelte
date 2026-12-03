@@ -22,10 +22,7 @@
         data-slot="popover-content"
         {sideOffset}
         {align}
-        class={cn(
-            "bg-popover text-popover-foreground ring-foreground/10 z-50 flex w-72 flex-col gap-4 rounded-md p-4 text-sm shadow-md ring-1 outline-hidden",
-            className
-        )}
+        class={cn("menu-surface flex w-72 flex-col gap-3 p-3 text-sm outline-hidden", className)}
         {...restProps}
     />
 </PopoverPortal>

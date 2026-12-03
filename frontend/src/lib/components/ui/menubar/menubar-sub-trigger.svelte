@@ -18,10 +18,7 @@
     bind:ref
     data-slot="menubar-sub-trigger"
     data-inset={inset}
-    class={cn(
-        "focus:bg-accent focus:text-accent-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none select-none data-inset:pl-8 [&_svg:not([class*='size-'])]:size-4",
-        className
-    )}
+    class={cn("menu-row aria-expanded:bg-selection aria-expanded:text-selection-foreground", className)}
     {...restProps}
 >
     {@render children?.()}

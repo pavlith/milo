@@ -22,7 +22,10 @@
 >
     <div
         data-slot="progress-indicator"
-        class={cn("bg-primary size-full flex-1 transition-all", indeterminate && "animate-progress origin-left")}
-        style="transform: translateX(-{100 - (100 * (value ?? 0)) / (max ?? 1)}%)"
+        class={cn(
+            "bg-primary size-full flex-1",
+            indeterminate && "motion-safe:animate-progress origin-left motion-reduce:max-w-1/3"
+        )}
+        style:transform={indeterminate ? undefined : `translateX(-${100 - (100 * (value ?? 0)) / (max ?? 1)}%)`}
     ></div>
 </ProgressPrimitive.Root>

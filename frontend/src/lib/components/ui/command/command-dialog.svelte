@@ -33,7 +33,6 @@
 
 <Dialog.Root bind:open>
     <Dialog.Content
-        animated={false}
         {onOpenAutoFocus}
         {onCloseAutoFocus}
         class={cn(

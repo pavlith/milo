@@ -7,6 +7,8 @@
         DropdownMenuSeparator,
         DropdownMenuTrigger,
     } from "$lib/components/ui/dropdown-menu";
+    import * as Tooltip from "$lib/components/ui/tooltip";
+    import { mergeProps } from "bits-ui";
     import type { EditorChoice, EditorTab } from "$lib/editors/model";
     import { t } from "$lib/i18n";
     import { Check, Columns2, Ellipsis, Maximize2, Merge, Minimize2, MoveHorizontal, Plus, X } from "@lucide/svelte";
@@ -25,20 +27,44 @@
         onclosegroup?: () => void;
     }
 
-    let { choices, tabs, activeId, onopen, onselecttab, onsplit, onfocusother, onmerge, onmaximize, maximized = false, onclosegroup }: Props = $props();
-    const triggerClass = buttonVariants({ variant: "ghost", size: "icon-sm", class: "m-0.5 shrink-0 transition-none" });
+    let {
+        choices,
+        tabs,
+        activeId,
+        onopen,
+        onselecttab,
+        onsplit,
+        onfocusother,
+        onmerge,
+        onmaximize,
+        maximized = false,
+        onclosegroup,
+    }: Props = $props();
+    let openTabMenu = $state(false);
+    let moreActionsMenu = $state(false);
+    const tooltip = Tooltip.createTether<string>();
+    const triggerClass = buttonVariants({ variant: "ghost", size: "icon-xs", class: "mx-0.5" });
 </script>
 
 <div class="flex shrink-0 items-center" role="group" aria-label={$t("workbench.editor.groupActions")}>
-    <DropdownMenu>
-        <DropdownMenuTrigger
-            class={triggerClass}
-            aria-label={$t("workbench.tab.open")}
-            title={$t("workbench.tab.open")}
-            data-open-tab
-        >
-            <Plus />
-        </DropdownMenuTrigger>
+    <DropdownMenu bind:open={openTabMenu}>
+        <Tooltip.Trigger tether={tooltip} payload={$t("workbench.tab.open")}>
+            {#snippet child({ props: tooltipProps })}
+                <DropdownMenuTrigger>
+                    {#snippet child({ props })}
+                        <button
+                            {...mergeProps(tooltipProps, props)}
+                            type="button"
+                            class={triggerClass}
+                            aria-label={$t("workbench.tab.open")}
+                            data-open-tab
+                        >
+                            <Plus />
+                        </button>
+                    {/snippet}
+                </DropdownMenuTrigger>
+            {/snippet}
+        </Tooltip.Trigger>
         <DropdownMenuContent align="end">
             {#each choices as choice (choice.id)}
                 <DropdownMenuItem onSelect={() => onopen(choice)}>
@@ -51,22 +77,39 @@
         </DropdownMenuContent>
     </DropdownMenu>
     {#if onsplit}
-        <Button
-            variant="ghost"
-            size="icon-sm"
-            class="m-0.5 shrink-0 transition-none"
-            aria-label={$t("workbench.editor.split")}
-            title={$t("workbench.editor.split")}
-            onclick={onsplit}
-        ><Columns2 /></Button>
+        <Tooltip.Trigger tether={tooltip} payload={$t("workbench.editor.split")}>
+            {#snippet child({ props })}
+                <Button
+                    {...props}
+                    variant="ghost"
+                    size="icon-xs"
+                    class="mx-0.5"
+                    aria-label={$t("workbench.editor.split")}
+                    onclick={onsplit}
+                >
+                    <Columns2 />
+                </Button>
+            {/snippet}
+        </Tooltip.Trigger>
     {/if}
     {#if tabs.length || onfocusother || onmerge}
-        <DropdownMenu>
-            <DropdownMenuTrigger
-                class={triggerClass}
-                aria-label={$t("workbench.editor.moreActions")}
-                title={$t("workbench.editor.moreActions")}
-            ><Ellipsis /></DropdownMenuTrigger>
+        <DropdownMenu bind:open={moreActionsMenu}>
+            <Tooltip.Trigger tether={tooltip} payload={$t("workbench.editor.moreActions")}>
+                {#snippet child({ props: tooltipProps })}
+                    <DropdownMenuTrigger>
+                        {#snippet child({ props })}
+                            <button
+                                {...mergeProps(tooltipProps, props)}
+                                type="button"
+                                class={triggerClass}
+                                aria-label={$t("workbench.editor.moreActions")}
+                            >
+                                <Ellipsis />
+                            </button>
+                        {/snippet}
+                    </DropdownMenuTrigger>
+                {/snippet}
+            </Tooltip.Trigger>
             <DropdownMenuContent align="end">
                 {#each tabs as tab (tab.id)}
                     <DropdownMenuItem onSelect={() => onselecttab(tab.id)}>
@@ -97,13 +140,26 @@
         </DropdownMenu>
     {/if}
     {#if onclosegroup}
-        <Button
-            variant="ghost"
-            size="icon-sm"
-            class="m-0.5 shrink-0 transition-none"
-            aria-label={$t("workbench.editor.closeGroup")}
-            title={$t("workbench.editor.closeGroup")}
-            onclick={onclosegroup}
-        ><X /></Button>
+        <Tooltip.Trigger tether={tooltip} payload={$t("workbench.editor.closeGroup")}>
+            {#snippet child({ props })}
+                <Button
+                    {...props}
+                    variant="ghost"
+                    size="icon-xs"
+                    class="mx-0.5"
+                    aria-label={$t("workbench.editor.closeGroup")}
+                    onclick={onclosegroup}
+                >
+                    <X />
+                </Button>
+            {/snippet}
+        </Tooltip.Trigger>
     {/if}
+    <Tooltip.Root tether={tooltip}>
+        {#snippet children({ payload })}
+            {#if !openTabMenu && !moreActionsMenu}
+                <Tooltip.Content side="bottom" sideOffset={4}>{payload}</Tooltip.Content>
+            {/if}
+        {/snippet}
+    </Tooltip.Root>
 </div>
