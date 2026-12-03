@@ -4,6 +4,7 @@ export const owner = "pavlith.mail";
 export const settingsId = owner + ".settings";
 export const inboxId = owner + ".inbox";
 export const messageId = owner + ".message-editor";
+export const composerId = owner + ".composer";
 export const unifiedInboxId = "milo-unified-inbox";
 
 export type { Locale } from "../../../sdk/typescript/i18n";
@@ -44,9 +45,32 @@ export interface Message extends Summary {
     TextBody: string;
 }
 
+export interface Draft {
+    id: string; account: string; to: string; cc: string; bcc: string; subject: string; body: string;
+    state: "draft" | "sending" | "sent" | "uncertain"; updated: number; version: number;
+}
+export interface SMTPSettings { host: string; port: number; username: string; mode: "tls" | "starttls"; }
+export function blankDraft(id: string, account = ""): Draft {
+    return { id, account, to:"", cc:"", bcc:"", subject:"", body:"", state:"draft", updated:0, version:0 };
+}
+export function draftArgs(draft: Draft): Record<string,string> {
+    const encoder = new TextEncoder();
+    if (encoder.encode(draft.body).length > 5000) throw new Error("draft limit");
+    const result: Record<string,string> = {};
+    let part = "", size = 0, index = 0;
+    for (const char of JSON.stringify(draft)) {
+        const length = encoder.encode(char).length;
+        if (size + length > 512) { result["part" + index++] = part; part = ""; size = 0; }
+        part += char; size += length;
+    }
+    if (part) result["part" + index++] = part;
+    if (index > 16) throw new Error("draft limit");
+    return result;
+}
+
 export interface Status {
     id?: string;
-    kind?: "add" | "update" | "password" | "sync" | "seen" | "favorite" | "move";
+    kind?: "add" | "update" | "password" | "sync" | "seen" | "favorite" | "move" | "smtp" | "send";
     state: "" | "running" | "done" | "failed" | "cancelled";
     accountId?: string;
     error?: string;
@@ -74,6 +98,12 @@ export function mailClient(transport: Transport) {
     }
     return {
         subscribeVisible: transport.subscribeVisible,
+        draft: (id: string) => query<Draft | null>("draft", {id}),
+        drafts: (after = "") => query<Draft[]>("drafts", {after}),
+        saveDraft: (draft: Draft) => invoke("draft-save", draftArgs(draft)),
+        smtpSettings: (account: string) => query<SMTPSettings | null>("smtp-settings", {account}),
+        openDraft: (id: string) => invoke("open-draft", {resource:id}),
+        newDraft: () => invoke("open-draft", {resource:crypto.randomUUID()}),
         accounts: (after: string, imapOnly: boolean) =>
             query<{ accounts: Account[]; next: string; available: boolean }>(imapOnly ? "imap-accounts" : "mailboxes", {
                 after,
@@ -98,7 +128,7 @@ export function mailClient(transport: Transport) {
         setDensity: (density: Density) => invoke("density-set", { density }),
         async start(kind: Operation, args: Record<string, string>) {
             const job = Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(36)).join("-");
-            await invoke(kind === "seen" ? "seen-set" : kind === "favorite" ? "favorite-set" : kind === "move" ? "move-message" : "imap-" + kind, { ...args, job });
+            await invoke(kind === "seen" ? "seen-set" : kind === "favorite" ? "favorite-set" : kind === "move" ? "move-message" : kind === "smtp" ? "smtp-save" : kind === "send" ? "draft-send" : "imap-" + kind, { ...args, job });
             return job;
         },
         cancel: (job: string) => invoke("imap-cancel", { job }),

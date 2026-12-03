@@ -137,7 +137,9 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 				var req struct{ ID string `json:"id"` }
 				if protocol.Decode(input,&req)!=nil||req.ID==""||len(req.ID)>64{return nil,invalidInput()}
 				s,err:=current();if err!=nil{return nil,err}
-				return s.draft(ctx,req.ID)
+				d,err:=s.draft(ctx,req.ID)
+				if errors.Is(err,sql.ErrNoRows){return nil,nil}
+				return d,err
 			},
 			ID + ".drafts": func(ctx context.Context,input json.RawMessage)(any,error){
 				var req struct{ After string `json:"after"` }

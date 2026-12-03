@@ -62,7 +62,7 @@ func (s *Store) draft(ctx context.Context,id string)(Draft,error) {
 }
 
 func (s *Store) drafts(ctx context.Context,after string)([]Draft,error) {
-	rows,err:=s.db.QueryContext(ctx,"SELECT id,account_id,recipients,cc,bcc,subject,'',state,updated,version FROM mail_drafts WHERE id>? ORDER BY id LIMIT 21",after)
+	rows,err:=s.db.QueryContext(ctx,"SELECT id,account_id,'','','',subject,'',state,updated,version FROM mail_drafts WHERE id>? ORDER BY id LIMIT 21",after)
 	if err!=nil{return nil,err}
 	defer rows.Close()
 	result:=make([]Draft,0,21)
