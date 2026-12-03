@@ -1,4 +1,4 @@
-# Logs
+# Logs (including AI verification under logs/ai/)
 logs
 *.log
 npm-debug.log*

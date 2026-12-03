@@ -92,22 +92,7 @@ its local data). No signing credentials are stored in the repository.
 Linux and Android CI remain independent. Android CI does not start an
 emulator and cannot establish that the UI, Go bridge or events work on-device.
 See [CI documentation](CI.md) for the workflow and package policy. The first
-successful CI execution and owner phone smoke are recorded below.
-
-## Device smoke checklist
-
-- Build the APK and inspect it with apkanalyzer or unzip; confirm the expected
-  native ABI and embedded frontend; verify the signature with apksigner.
-- Install and start with no Vite server running.
-- Verify that Mobile Foundation is displayed, not the desktop Workbench.
-- Press Test Go connection. Confirm real Android OS, architecture, application
-  version and a successful private storage create/write/read/delete probe.
-- Press Test Go event. The status must change to Received only after the
-  matching correlation ID returns through the native Wails event bus.
-- Switch between light and dark themes. Check portrait/landscape, insets,
-  scrolling, and absence of fatal startup errors.
-- Run the existing Linux build and frontend checks; ensure the desktop shell,
-  system modules and extensions are unaffected.
+successful CI execution and owner phone smoke are recorded with [M01](stages/mobile/bootstrap.md#verification).
 
 ## Scope and known limitations
 
@@ -119,72 +104,4 @@ extensions, Mail, Contacts, Calendar, background sync, push, iOS and store
 publishing are outside M01. A bundled mobile extension model is a later design
 decision; no Android executable-loading workaround is implemented.
 
-## Verification
-
-The source implementation was based on the pinned Wails mobile example,
-Android guide, Wake CLI definitions and the official Mobile.StoragePath
-interface. Three isolated Go tests passed on Linux/amd64 with Go 1.23.2: private file
-round trip and cleanup, invalid/unavailable storage, and event callback with
-correlation validation. The two tested files were byte-identical to their Git
-blobs (verified by git hash-object). This tests the dependency-free diagnostic
-service, not the pinned Go 1.26 module build or native Wails event delivery.
-
-### M01 acceptance — 2026-12-03
-
-Commit [5e8dfe5](https://github.com/pavlith/milo/commit/5e8dfe5c80d507ac6ae6ff9adf3d022061fac814)
-passed both [Android CI #47057512800](https://github.com/pavlith/milo/actions/runs/47057512800)
-and [Linux CI #47057512794](https://github.com/pavlith/milo/actions/runs/47057512794).
-Android CI passed prerequisites, frontend checks, Go diagnostic tests, Wake AAB
-build, Bundletool APK conversion, package/version/ABI/signature/checksum
-validation and artifact upload. The artifact `milo-android-arm64` was
-8,414,722 bytes (archive size).
-
-The owner confirmed all seven interactive phone smoke checklist items:
-APK install, launch without crash, Mobile Foundation screen, Go connection
-Connected, private storage Verified, Go event Received, light/dark theme switch.
-This is owner-reported physical-device verification; the device model, Android
-version, rotation/inset checks and logcat output were not supplied. No
-independent device run or broader compatibility claim is made. The x86_64
-emulator target and store signing remain unverified. M01's bounded ARM64 proof
-of concept is accepted.
-
-
-## M02 — Shared Workbench Runtime
-
-M02.1 extracts the registry graph into `workbench/shared/runtime.ts` and
-uses it from both the desktop shell and Android diagnostics. Android's
-three controls now dispatch through owner-scoped actions with their original
-native probe/event and theme implementations. The desktop workspace storage,
-focus/keyboard management and native services remain unchanged. Unit tests
-cover registry identity, editor registration before workspace restoration,
-and independent shell ownership and cleanup.
-
-This is the first M02 increment, not a mobile navigation implementation.
-CI and repeat phone smoke on the new build are required before M02.1 is
-accepted. The completed M01 acceptance applies to commit 5e8dfe5.
-
-
-### M02.2 — Contribution and Runtime Lifecycle
-
-M02.1 passed [Linux CI](https://github.com/pavlith/milo/actions/runs/47060116460)
-and [Android CI](https://github.com/pavlith/milo/actions/runs/47060116499)
-on 8949e87. Phone regression on the M02 build has not been reported.
-M02.2 adds a shared terminal lifetime for both shells, removes their duplicated
-teardown wiring, aborts registered actions/search providers at unmount,
-and releases editor sessions without weakening normal guarded owner removal.
-New regression tests cover disposal order, dirty-editor cancellation, and
-in-flight action cancellation. Android pause/resume and native back
-navigation remain later work. M02.2 passed [Linux CI](https://github.com/pavlith/milo/actions/runs/47062131777) and [Android CI](https://github.com/pavlith/milo/actions/runs/47062131775) on 52cc2c0. Native regression is pending.
-
-
-### M02.3 — Shared Search and Navigation
-
-Android diagnostics now include inline search for the registered diagnostic
-commands and a read-only Runtime details resource. Search results dispatch
-through the existing owner-validated ActionRegistry. Opening and focusing
-resources uses shared editor navigation; Desktop keeps its original focus
-adapter and command-center history. The details screen is rendered through the
-EditorRegistry, with an explicit Back to diagnostics control. This is a
-technical proof, not the final mobile Workbench design. M02.4 will verify
-parity and regressions, including phone smoke. No native Android Back or
-system module migration is included.
+See the [M01 device smoke checklist](stages/mobile/bootstrap.md#device-smoke-checklist) and [M02 shared runtime stages](stages/mobile/shared-workbench.md) for acceptance and verification.

@@ -9,6 +9,35 @@ tasks:
     cmds:
       - task --list
 
+  ai:context:
+    desc: Show a compact repository and verification map
+    silent: true
+    cmds:
+      - node tools/ai/main.mjs context
+
+  ai:status:
+    desc: Show Git state, affected subsystems and active stages
+    silent: true
+    cmds:
+      - node tools/ai/main.mjs status
+
+  ai:changed:
+    desc: Classify working tree changes and optionally commits since BASE
+    silent: true
+    env:
+      MILO_AI_BASE: '{{default "" .BASE}}'
+    cmds:
+      - node tools/ai/main.mjs changed
+
+  ai:check:
+    desc: Verify changed subsystems (BASE optional, MODE=quick or full)
+    silent: true
+    env:
+      MILO_AI_BASE: '{{default "" .BASE}}'
+      MILO_AI_MODE: '{{default "quick" .MODE}}'
+    cmds:
+      - node tools/ai/main.mjs check
+
   deps:
     desc: Download Go and frontend dependencies
     cmds:
@@ -197,15 +226,20 @@ tasks:
     cmds:
       - go -C sdk/go test -race ./...
 
+  verify:checks:
+    desc: Run host, Workbench and SDK checks and tests with existing dependencies
+    cmds:
+      - task: check
+      - task: test
+      - task: sdk:check
+      - task: sdk:test
+
   verify:
     desc: Verify the host, Workbench and SDKs, then build
     cmds:
       - task: deps
       - task: bindings
-      - task: check
-      - task: test
-      - task: sdk:check
-      - task: sdk:test
+      - task: verify:checks
       - task: build
 
   linux:build:

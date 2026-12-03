@@ -39,6 +39,8 @@ A package is an unpacked directory with a UTF-8 `manifest.json` and one or both 
 
 All contribution IDs are unique within the manifest and start with the extension ID and a dot. Metadata can include `order` and a host icon name (`box`, `file`, `search`, `terminal`). Activities can own Primary Sidebar views. Secondary Sidebar views omit `activity`. Panels, footer status items and singleton editors use the same HTML entrypoint. The UI SDK identifies the rendered surface by kind and ID. API v1 editor frames hold transient UI state and have no save, restore or dirty-state protocol.
 
+### Menu contributions
+
 Menus can contribute sections, groups, submenus, items and separators. A child can attach to `milo.workbench.file`, `milo.workbench.edit`, `milo.workbench.view`, `milo.workbench.help` or an eligible earlier item in its own manifest. Menu items and header actions reference an action declared by the same extension. The Workbench may place header actions in its overflow menu to fit the window. An action can open an owned editor with an `editor` reference or be handled in Go. Set `acceptsArguments` for backend actions that take string arguments. Search providers require a backend. Search results and notification buttons can reference the extension's own actions. [Contribution Registry](WORKBENCH.md#contribution-registry)
 
 ## Go SDK and subprocess protocol

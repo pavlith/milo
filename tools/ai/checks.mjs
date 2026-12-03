@@ -1,0 +1,78 @@
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { areas, git, goPackages, isBinding } from "./changes.mjs";
+
+const validate = (kind, ...files) => ["node", "tools/ai/validate.mjs", kind, ...files];
+const task = (...args) => ["task", "--exit-code", ...args];
+const example = "extensions/examples/hello-world";
+
+export function checks(files, mode, { exists, hasGo, tracked }) {
+    const selected = new Set(files.flatMap(file => file.areas));
+    const fallback = selected.has("unknown");
+    const full = mode === "full" || fallback;
+    const binding = files.some(file => isBinding(file.path)) || fallback;
+    const includes = area => selected.has(area);
+    const nativeAndroid = binding || files.some(({ path, areas }) => areas.includes("android") &&
+        /^(mobile\/|build\/android\/|host_android\.go$|wails\.yaml$|main\.go$|assets_[^/]+\.go$|go\.(mod|sum)$)/.test(path));
+    const desktopResources = files.some(({ path, areas }) => areas.includes("linux") &&
+        /^(build\/linux\/|host_desktop\.go$|app\/icon\.|wails\.yaml$)/.test(path));
+    const plan = [];
+    const paths = files.map(file => file.path);
+    const candidates = fallback ? [...new Set([...tracked(), ...paths])] : paths;
+    const scripts = candidates
+        .filter(path => /^(build\/|\.github\/|tools\/)/.test(path) && /\.sh$/.test(path) && exists(path));
+    const yaml = candidates
+        .filter(path => (/^\.github\/(workflows|actions)\/.+\.ya?ml$/.test(path) || path === "wails.yaml") && exists(path));
+
+    if (includes("docs")) {
+        const markdown = files.filter(file => file.areas.includes("docs") && /\.mdx?$/.test(file.path)).map(file => file.path);
+        plan.push(validate("docs", ...markdown));
+    }
+    if (includes("ai") || fallback) {
+        plan.push(validate("instructions", ...files.filter(file => file.path.endsWith("/AGENTS.md")).map(file => file.path)));
+        if (fallback || files.some(file => file.path.startsWith("tools/ai/") || file.path === "Taskfile.yml")) {
+            plan.push(["node", "--test", "tools/ai/check.test.mjs"]);
+        }
+    }
+    if (includes("ci") || includes("ai") || fallback) plan.push(task("--offline", "--list-all", "--json"));
+    if (yaml.length) plan.push(validate("yaml", ...yaml));
+    for (const script of scripts) plan.push(["bash", "-n", "--", script]);
+    if (binding) plan.push(["wails3", "generate", "bindings", "-ts", "-i", "-dry"]);
+    if (full) {
+        plan.push(task("verify:checks"));
+    } else {
+        if (includes("frontend") || includes("sdk")) plan.push(task("frontend:check"), task("frontend:test"));
+        if (includes("go") || nativeAndroid || includes("sdk")) {
+            const packages = new Set(goPackages(files, hasGo));
+            if (includes("sdk")) packages.add("./modules/extensions");
+            if (nativeAndroid) packages.add("./mobile");
+            if (files.some(file => file.path.startsWith("core/module/"))) packages.add("./app");
+            if (binding || files.some(file => /^go\.(mod|sum)$/.test(file.path)) || !packages.size) {
+                plan.push(task("go:test"), task("go:vet"));
+            } else {
+                plan.push(["go", "test", ...packages], ["go", "vet", ...packages]);
+            }
+        }
+        if (desktopResources) plan.push(task("test:desktop"));
+        if (includes("sdk")) plan.push(task("sdk:check"), task("sdk:test"));
+    }
+    if (includes("sdk") || fallback) {
+        plan.push(["go", "-C", example, "test", "./..."], ["go", "-C", example, "vet", "./..."],
+            ["pnpm", "-C", example + "/frontend", "exec", "svelte-check", "--tsconfig", "./tsconfig.json"]);
+    }
+    if (nativeAndroid) plan.push(task("android:plan", "ARCH=arm64"));
+    return plan;
+}
+
+export function verification(root, files, mode) {
+    const exists = path => existsSync(join(root, path));
+    const hasGo = path => statSync(join(root, path), { throwIfNoEntry: false })?.isDirectory() &&
+        readdirSync(join(root, path)).some(file => file.endsWith(".go"));
+    const tracked = () => git(root, "ls-files", "-z").split("\0").filter(Boolean);
+    return checks(files, mode, { exists, hasGo, tracked });
+}
+
+export function listedAreas(files) {
+    const present = new Set(files.flatMap(file => file.areas));
+    return Object.entries(areas).filter(([id]) => present.has(id)).map(([, label]) => label);
+}

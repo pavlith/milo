@@ -1,0 +1,14 @@
+# Working in Milo
+
+Use `dev` for development and `main` for stable releases. Check the branch and working tree before editing. Preserve unrelated changes and keep patches focused on the requested outcome. Follow [CONTRIBUTING.md](CONTRIBUTING.md) for project conventions.
+
+- `app/` composes the Wails desktop host, `core/` owns platform-neutral lifecycle and core services, and `modules/` implements built-in services.
+- `frontend/` contains the Svelte Workbench, shared runtime, and desktop and mobile UI. The host bridge lives in `frontend/bindings/`.
+- `sdk/` owns public Go and TypeScript extension contracts. `extensions/examples/` contains independent consumers. Keep application internals out of the SDK and domain features in extensions.
+- `host_android.go` and `mobile/` adapt the shared runtime to Android. `wails.yaml`, `build/`, and `.github/` own packaging and CI.
+
+Use the [Taskfile](Taskfile.yml) as the development entry point. Start with `task ai:context` or `task ai:status` when you need orientation. Follow the [roadmap](docs/ROADMAP.md) to the relevant stage and the [documentation index](docs/README.md) to the contract you are changing.
+
+Load only the [local skills](.agents/skills/) relevant to the task. Reuse existing components, services, and architectural patterns. Read the smallest relevant set of source and documentation. Skip routine exploration of generated bindings, dependencies, caches, artifacts, and lockfiles. Open them when the task needs the generated contract, package resolution, or build output.
+
+Choose the smallest verification that covers the change and its affected consumers. `task ai:check` selects checks from the Git diff, with `BASE` available for committed work. Expand coverage when a shared contract or platform boundary changes. Record actual verification and remaining work with stage updates. Keep implementation reports concise. [Codex workflow and baseline](docs/DEVELOPMENT.md)

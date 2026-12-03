@@ -21,6 +21,8 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261123
 
 Run from the repository root. `Taskfile.yml` is the development entry point; Wails continues to use Wake and the declarative build in `wails.yaml`. The Taskfile sets `WAILS_EXP_USE_WAKE=1` for build and development tasks.
 
+Use `task ai:context` for a compact repository map and `task ai:check` to verify the affected subsystems. [Codex workflow](docs/DEVELOPMENT.md)
+
 ```sh
 task --list
 task doctor
