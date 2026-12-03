@@ -5,7 +5,8 @@ import type { EditorRendererProps } from "$lib/editors/registry";
 import { Box, FileText, Puzzle, Search, Terminal } from "@lucide/svelte";
 import { Events } from "@wailsio/runtime";
 import type { Component } from "svelte";
-import { writable } from "svelte/store";
+import { SvelteSet } from "svelte/reactivity";
+import { get, writable } from "svelte/store";
 import type { Surface } from "../../../../../sdk/typescript/index";
 import { MiloExtensionsChanged } from "../../../../bindings/events";
 import type { Activation, Package } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
@@ -13,6 +14,8 @@ import type { Entry, Menu } from "../../../../bindings/github.com/pavlith/milo/s
 import { workbenchOwner } from "../action/ids";
 import { validArguments, type ActionIcon, type Reference } from "../action/registry";
 import { withSignal } from "../backend-catalog";
+import { runGuarded } from "../operation-guard";
+import { extensionRefresh } from "./catalog";
 import ExtensionFrame from "./frame.svelte";
 import Management from "./management.svelte";
 
@@ -61,13 +64,13 @@ export function connectExtensions(
     manager: EditorManager,
     onUninstall: (owner: string) => void
 ) {
-    const entries = writable<readonly Package[]>([]);
+    const entries = writable<readonly Package[] | undefined>(undefined);
     const open = writable(false);
     const listError = writable("");
     const active = new Map<string, Installed>();
-    const busy = new Set<string>();
+    const busy = new SvelteSet<string>();
+    const installKey = "";
     const lifetime = new AbortController();
-    let revision = 0;
 
     function apply({ manifest, session }: Activation): Installed {
         const owner = manifest.id;
@@ -165,76 +168,102 @@ export function connectExtensions(
         return { token: session, dispose };
     }
 
-    async function refresh() {
-        const request = ++revision;
-        try {
+    const refresh = extensionRefresh(
+        async () => {
             const server = await api();
-            const packages = (await server.List()) ?? [];
-            if (request !== revision || lifetime.signal.aborted) return;
+            return { server, packages: (await server.List()) ?? [] };
+        },
+        async ({ server, packages }, current) => {
             listError.set("");
             entries.set(packages);
+            const live = new Set(packages.filter(({ state }) => state === "active").map(({ id }) => id));
             for (const [id, session] of active) {
-                if (busy.has(id) || packages.some((item) => item.id === id && item.state === "active")) continue;
-                if ((await session.dispose()) && active.get(id) === session) active.delete(id);
+                if (!current()) return;
+                if (live.has(id)) continue;
+                await runGuarded(busy, [id], async () => {
+                    if (await session.dispose()) active.delete(id);
+                });
             }
-            for (const { id, state } of packages) {
-                if (state !== "active" || busy.has(id) || active.has(id)) continue;
-                busy.add(id);
-                const activation = await server.Active(id).catch(() => undefined);
-                let stopped = false;
-                try {
-                    if (activation && !lifetime.signal.aborted) active.set(id, apply(activation));
-                } catch (error) {
-                    if (activation) {
+            for (const id of live) {
+                if (!current()) return;
+                if (active.has(id)) continue;
+                await runGuarded(busy, [id], async () => {
+                    const activation = await server.Active(id).catch(() => undefined);
+                    if (!activation || !current()) return;
+                    try {
+                        active.set(id, apply(activation));
+                    } catch (error) {
                         await server.Deactivate(id, activation.session);
-                        stopped = true;
+                        // The backend event schedules reconciliation on rollback.
+                        throw error;
                     }
-                    throw error;
-                } finally {
-                    busy.delete(id);
-                    if (stopped) void refresh();
-                }
+                });
             }
-        } catch (error) {
-            if (request === revision && !lifetime.signal.aborted) listError.set(String(error));
-        }
-    }
+        },
+        (error) => listError.set(String(error)),
+        lifetime.signal
+    );
 
-    async function activate(id: string) {
-        busy.add(id);
-        const server = await api();
-        let lease: Activation | undefined;
-        let installed: Installed | undefined;
+    const currentState = (id: string) => get(entries)?.find((item) => item.id === id)?.state;
+
+    async function operate(key: string, run: () => Promise<void>) {
+        if (lifetime.signal.aborted || busy.has(key)) return;
         try {
-            lease = await server.Prepare(id);
-            lifetime.signal.throwIfAborted();
-            installed = apply(lease);
-            await server.Commit(id, lease.session);
-            lifetime.signal.throwIfAborted();
-            active.set(id, installed);
-        } catch (error) {
-            if (installed) await installed.dispose();
-            if (lease) await server.Deactivate(id, lease.session);
-            throw error;
+            await runGuarded(busy, [key], async () => {
+                try {
+                    await run();
+                } finally {
+                    await refresh(true);
+                }
+            });
         } finally {
-            busy.delete(id);
-            await refresh();
+            // Reconcile changes that arrived while this owner was locked.
+            if ((currentState(key) === "active") !== active.has(key)) void refresh();
         }
     }
 
-    async function deactivate(id: string) {
-        busy.add(id);
-        try {
-            const session = active.get(id);
-            if (session && !(await session.dispose())) return;
+    async function release(id: string) {
+        const session = active.get(id);
+        if (!session) return true;
+        if (!(await session.dispose())) return false;
+        active.delete(id);
+        return true;
+    }
+
+    function activate(id: string) {
+        return operate(id, async () => {
+            const state = currentState(id);
+            if (state !== "disabled" && state !== "failed") return;
             const server = await api();
-            const token = session?.token ?? (await server.Active(id)).session;
-            await server.Deactivate(id, token);
-            active.delete(id);
-        } finally {
-            busy.delete(id);
-            await refresh();
-        }
+            if (!(await release(id))) return;
+            let lease: Activation | undefined;
+            let installed: Installed | undefined;
+            try {
+                lease = await server.Prepare(id);
+                lifetime.signal.throwIfAborted();
+                installed = apply(lease);
+                await server.Commit(id, lease.session);
+                lifetime.signal.throwIfAborted();
+                active.set(id, installed);
+            } catch (error) {
+                try {
+                    if (installed) await installed.dispose();
+                } finally {
+                    if (lease) await server.Deactivate(id, lease.session);
+                }
+                throw error;
+            }
+        });
+    }
+
+    function deactivate(id: string) {
+        return operate(id, async () => {
+            if (currentState(id) !== "active") return;
+            const token = active.get(id)?.token;
+            if (!(await release(id))) return;
+            const server = await api();
+            await server.Deactivate(id, token ?? (await server.Active(id)).session);
+        });
     }
 
     const controls: Component = (anchor) =>
@@ -242,17 +271,19 @@ export function connectExtensions(
             open,
             entries,
             listError,
+            busy,
+            installKey,
             activate,
             deactivate,
-            install: async (directory) => {
-                await (await api()).Install(directory);
-                await refresh();
-            },
-            uninstall: async (id) => {
-                await (await api()).Uninstall(id);
-                onUninstall(id);
-                await refresh();
-            },
+            install: (directory) => operate(installKey, async () => (await api()).Install(directory)),
+            uninstall: (id) =>
+                operate(id, async () => {
+                    const state = currentState(id);
+                    if (!state || state === "active" || state === "activating") return;
+                    if (!(await release(id))) return;
+                    await (await api()).Uninstall(id);
+                    onUninstall(id);
+                }),
         });
     const disposeControls = registry.activate(extensionOwner, (add) => {
         add(
@@ -287,7 +318,7 @@ export function connectExtensions(
         );
     });
 
-    const off = Events.On(MiloExtensionsChanged, () => void refresh());
+    const off = Events.On(MiloExtensionsChanged, () => void refresh(true));
     void refresh();
     const poll = setInterval(() => {
         if (active.size) void refresh();

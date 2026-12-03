@@ -3,10 +3,20 @@ import test from "node:test";
 import { get } from "svelte/store";
 import { ContributionRegistry } from "../src/lib/contributions.ts";
 import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
+import { extensionRefresh } from "../src/lib/modules/extensions/catalog.ts";
 import { atLogBottom, copyText, fieldsText, filterLogs } from "../src/lib/modules/logger/records.ts";
-import { applyNotificationChange } from "../src/lib/modules/notify/inbox.ts";
+import { applyNotificationChange, filterNotifications, notificationDelivery } from "../src/lib/modules/notify/inbox.ts";
+import { runGuarded } from "../src/lib/modules/operation-guard.ts";
 import { SearchRegistry } from "../src/lib/modules/search/registry.ts";
-import { applySettings, filterSettings } from "../src/lib/modules/settings/entries.ts";
+import {
+    applySettings,
+    availableSettingsCategory,
+    filterSettings,
+    highlightSettingMatch,
+    loadSettingsCategory,
+    saveSettingsCategory,
+    settingsSearchTerms,
+} from "../src/lib/modules/settings/entries.ts";
 import {
     acknowledgeTaskCancellations,
     aggregateProgress,
@@ -183,4 +193,141 @@ test("completed task duration uses the Go completion time", () => {
     const completed = "2026-01-01T01:02:03Z";
     assert.equal(taskElapsed({ started }, Date.parse(completed)), "1:02:03");
     assert.equal(taskElapsed({ started, completed }, Date.parse(completed) + 60_000), "1:02:03");
+});
+
+test("settings remembers an unavailable category and falls back without replacing the saved choice", () => {
+    const data = new Map();
+    const storage = {
+        getItem: (key) => data.get(key),
+        setItem: (key, value) => data.set(key, value),
+    };
+    assert.equal(loadSettingsCategory(storage), "general");
+    saveSettingsCategory("local-extension", storage);
+    assert.equal(availableSettingsCategory(["general", "workbench"], loadSettingsCategory(storage)), "general");
+    assert.equal(availableSettingsCategory(["other"], loadSettingsCategory(storage)), "other");
+    assert.equal(
+        availableSettingsCategory(["general", "local-extension"], loadSettingsCategory(storage)),
+        "local-extension"
+    );
+    const denied = {
+        getItem() {
+            throw Error("unavailable");
+        },
+    };
+    assert.equal(loadSettingsCategory(denied), "general");
+});
+
+test("settings highlighting handles literal search terms and preserves original text", () => {
+    const text = "Theme: [System] or system";
+    const terms = settingsSearchTerms(" [SYSTEM]  theme ");
+    const parts = highlightSettingMatch(text, terms);
+    assert.equal(parts.map(({ text }) => text).join(""), text);
+    assert.deepEqual(
+        parts.filter(({ match }) => match).map(({ text }) => text),
+        ["Theme", "[System]"]
+    );
+});
+
+test("lifecycle operations for one extension exclude conflicting operations and release on failure", async () => {
+    const pending = new Set();
+    const calls = [];
+    const activation = Promise.withResolvers();
+    const first = runGuarded(pending, ["one.extension"], () => {
+        calls.push("activate");
+        return activation.promise;
+    });
+    await runGuarded(pending, ["one.extension"], async () => calls.push("uninstall"));
+    await runGuarded(pending, ["two.extension"], async () => calls.push("other"));
+    assert.deepEqual(calls, ["activate", "other"]);
+    activation.reject(Error("activation failed"));
+    await assert.rejects(first, /activation failed/);
+    await runGuarded(pending, ["one.extension"], async () => calls.push("retry"));
+    assert.deepEqual(calls, ["activate", "other", "retry"]);
+    assert.equal(pending.size, 0);
+});
+
+test("extension refresh joins redundant requests and discards results invalidated during a read", async () => {
+    const responses = [];
+    const applied = [];
+    const errors = [];
+    const lifetime = new AbortController();
+    const refresh = extensionRefresh(
+        () => {
+            const response = Promise.withResolvers();
+            responses.push(response);
+            return response.promise;
+        },
+        async (entries) => applied.push(entries),
+        (error) => errors.push(error),
+        lifetime.signal
+    );
+    const running = refresh();
+    assert.equal(refresh(), running);
+    await Promise.resolve();
+    assert.equal(responses.length, 1);
+    assert.equal(refresh(true), running);
+    assert.equal(refresh(true), running);
+    responses[0].resolve("stale");
+    await Promise.resolve();
+    assert.equal(responses.length, 2);
+    assert.deepEqual(applied, []);
+    responses[1].resolve("current");
+    await running;
+    assert.deepEqual(applied, ["current"]);
+    const stopped = refresh();
+    await Promise.resolve();
+    lifetime.abort();
+    responses[2].reject(Error("late"));
+    await stopped;
+    assert.deepEqual(errors, []);
+});
+
+test("inbox filters combine unread and severity without changing the source order", () => {
+    const records = [
+        { id: "1", read: false, severity: "warning" },
+        { id: "2", read: true, severity: "warning" },
+        { id: "3", read: false, severity: "error" },
+    ];
+    const ids = (unread, severity) => filterNotifications(records, unread, severity).map(({ id }) => id);
+    assert.deepEqual(ids(false, ""), ["3", "2", "1"]);
+    assert.deepEqual(ids(true, ""), ["3", "1"]);
+    assert.deepEqual(ids(false, "warning"), ["2", "1"]);
+    assert.deepEqual(ids(true, "warning"), ["1"]);
+    assert.deepEqual(
+        records.map(({ id }) => id),
+        ["1", "2", "3"]
+    );
+});
+
+test("Do Not Disturb dismisses existing notification toasts and suppressed events do not replay", () => {
+    const shown = [];
+    const dismissed = [];
+    const delivery = notificationDelivery(
+        (item) => shown.push(item.id),
+        (id) => dismissed.push(id)
+    );
+    delivery.receive({ revision: 1, added: { id: "existing" } }, true);
+    delivery.dismissAll();
+    delivery.receive({ revision: 2, added: { id: "quiet" } }, false);
+    delivery.receive({ revision: 2, added: { id: "quiet" } }, true);
+    delivery.receive({ revision: 3, added: { id: "next" } }, true);
+    assert.deepEqual(shown, ["existing", "next"]);
+    assert.deepEqual(dismissed, ["existing"]);
+});
+
+test("notifications from snapshots and repeated live events are delivered as toasts at most once", () => {
+    const shown = [];
+    const dismissed = [];
+    const delivery = notificationDelivery(
+        (item) => shown.push(item.id),
+        (id) => dismissed.push(id)
+    );
+    delivery.reconcile({ revision: 4, items: [{ id: "restored" }] });
+    delivery.receive({ revision: 4, added: { id: "restored" } }, true);
+    delivery.receive({ revision: 5, added: { id: "live" } }, true);
+    delivery.receive({ revision: 5, added: { id: "live" } }, true);
+    delivery.reconcile({ revision: 6, items: [] });
+    delivery.receive({ revision: 5, added: { id: "live" } }, true);
+    assert.deepEqual(shown, ["live"]);
+    assert.deepEqual(dismissed, ["live"]);
 });

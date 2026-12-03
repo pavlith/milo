@@ -6,7 +6,7 @@ import type { Action } from "./action/registry";
 import NotificationCenter from "./notify/center.svelte";
 import { notificationCenterOpen } from "./notify/state";
 import SettingsDialog from "./settings/settings-dialog.svelte";
-import { selectedSettingsCategory, settings, settingsOpen } from "./settings/state";
+import { selectSettingsCategory, settings, settingsOpen } from "./settings/state";
 import TaskProgress from "./task/footer.svelte";
 
 const output = "milo.logger.output";
@@ -47,7 +47,7 @@ export function registerSystemContributions(registry: ContributionRegistry, show
                     );
                 },
                 run: ({ category }) => {
-                    if (category) selectedSettingsCategory.set(category);
+                    if (category) selectSettingsCategory(category);
                     settingsOpen.set(true);
                 },
             }

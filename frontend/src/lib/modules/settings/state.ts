@@ -1,17 +1,24 @@
 import { Events } from "@wailsio/runtime";
+import { SvelteSet } from "svelte/reactivity";
 import { writable } from "svelte/store";
 import { MiloSettingsChanged } from "../../../../bindings/events";
 import type { Change, Setting, Snapshot } from "../../../../bindings/github.com/pavlith/milo/modules/settings/models";
 import { backendStore } from "../backend-store";
+import { runGuarded } from "../operation-guard";
 import type { ProjectionState } from "../projection";
-import { applySettings } from "./entries";
+import { applySettings, loadSettingsCategory, saveSettingsCategory } from "./entries";
 
 export const themeID = "settings.appearance.theme";
 export const toastsID = "settings.general.notification-toasts";
 export const editorStatusID = "settings.workbench.editor-status";
 
 export const settingsOpen = writable(false);
-export const selectedSettingsCategory = writable("general");
+export const selectedSettingsCategory = writable(loadSettingsCategory());
+
+export function selectSettingsCategory(category: string) {
+    selectedSettingsCategory.set(category);
+    saveSettingsCategory(category);
+}
 
 export const settingsAPI = () => import("../../../../bindings/github.com/pavlith/milo/modules/settings/workbench");
 
@@ -19,6 +26,24 @@ export const settings = backendStore<Snapshot, Change>(async () => {
     const api = await settingsAPI();
     return { load: api.List, listen: (receive) => Events.On(MiloSettingsChanged, ({ data }) => receive(data)) };
 }, applySettings);
+
+type Mutation = (api: Awaited<ReturnType<typeof settingsAPI>>) => PromiseLike<void>;
+const pending = new SvelteSet<string>();
+const categoryKey = (category: string) => "category:" + category;
+
+export function settingPending({ id, category }: Setting["schema"]) {
+    return pending.has(id) || pending.has(categoryKey(category));
+}
+
+export function updateSetting(schema: Setting["schema"], mutate: Mutation) {
+    if (settingPending(schema)) return;
+    return runGuarded(pending, [schema.id], async () => mutate(await settingsAPI()));
+}
+
+export function resetSettingsCategory(category: string, entries: readonly Setting[]) {
+    const keys = [categoryKey(category), ...entries.map(({ schema }) => schema.id)];
+    return runGuarded(pending, keys, async () => (await settingsAPI()).ResetCategory(category));
+}
 
 export function preference(state: SettingsState, id: string): Setting | undefined {
     return state.status === "ready" ? state.value.entries?.find(({ schema }) => schema.id === id) : undefined;

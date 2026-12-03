@@ -11,7 +11,8 @@ export function applySettings(snapshot: Snapshot, change: Change): Snapshot {
 }
 
 export function filterSettings(entries: readonly Setting[], query: string, translate: (key: string) => string) {
-    const words = query.toLowerCase().trim().split(/\s+/);
+    const words = settingsSearchTerms(query);
+    if (!words.length) return entries;
     return entries.filter(({ schema }) => {
         const text = [
             schema.id,
@@ -24,4 +25,43 @@ export function filterSettings(entries: readonly Setting[], query: string, trans
             .toLowerCase();
         return words.every((word) => text.includes(word));
     });
+}
+
+export function settingsSearchTerms(query: string) {
+    return query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+export function highlightSettingMatch(text: string, terms: readonly string[]) {
+    if (!terms.length) return [{ text, match: false }];
+    const escaped = terms
+        .toSorted((a, b) => b.length - a.length)
+        .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const pattern = new RegExp("(" + escaped.join("|") + ")", "gi");
+    return text.split(pattern).map((text, index) => ({ text, match: index % 2 === 1 }));
+}
+
+export const settingsCategoryKey = "milo.workbench.settings-category";
+
+export function loadSettingsCategory(storage?: Pick<Storage, "getItem">) {
+    try {
+        return (storage ?? localStorage).getItem(settingsCategoryKey) || "general";
+    } catch {
+        return "general";
+    }
+}
+
+export function saveSettingsCategory(category: string, storage?: Pick<Storage, "setItem">) {
+    try {
+        (storage ?? localStorage).setItem(settingsCategoryKey, category);
+    } catch {
+        // Category navigation remains available without storage.
+    }
+}
+
+export function availableSettingsCategory(categories: readonly string[], selected: string) {
+    return categories.includes(selected)
+        ? selected
+        : categories.includes("general")
+          ? "general"
+          : (categories[0] ?? "general");
 }

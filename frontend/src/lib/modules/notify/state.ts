@@ -3,36 +3,23 @@ import { Events } from "@wailsio/runtime";
 import { toast } from "svelte-sonner";
 import { get, writable } from "svelte/store";
 import { MiloNotificationChanged } from "../../../../bindings/events";
-import type { Change, Snapshot } from "../../../../bindings/github.com/pavlith/milo/modules/notify/models";
+import type {
+    Change,
+    Notification,
+    Snapshot,
+} from "../../../../bindings/github.com/pavlith/milo/modules/notify/models";
 import { titleOf, type ActionRegistry } from "../action/registry";
 import { backendStore } from "../backend-store";
 import { actionReference } from "../command-backend";
 import { preference, settings, toastsID } from "../settings/state";
-import { applyNotificationChange } from "./inbox";
+import { applyNotificationChange, notificationDelivery } from "./inbox";
 
 export const notificationCenterOpen = writable(false);
 
 export const notificationAPI = () => import("../../../../bindings/github.com/pavlith/milo/modules/notify/workbench");
 
 export function notificationStore(actions: ActionRegistry) {
-    const toasts = new Set<string>();
-    const toastLimit = 4;
-
-    function dismissToast(id: string) {
-        if (toasts.delete(id)) toast.dismiss(id);
-    }
-
-    function deliver(change: Change) {
-        if (change.cleared) for (const id of toasts) dismissToast(id);
-        if (change.removed) dismissToast(change.removed);
-        const item = change.added;
-        if (!item || !(preference(get(settings), toastsID)?.value.enabled ?? true)) return;
-        if (toasts.size >= toastLimit) {
-            const oldest = toasts.values().next().value;
-            if (oldest) dismissToast(oldest);
-        }
-        const forget = () => toasts.delete(item.id);
-        toasts.add(item.id);
+    function show(item: Notification, forget: () => void) {
         const first = item.actions?.find((ref) => actions.status(actionReference(ref), item.owner) === "enabled");
         const action = first && actions.lookup(first.id);
         const options = {
@@ -65,6 +52,7 @@ export function notificationStore(actions: ActionRegistry) {
         }
     }
 
+    const delivery = notificationDelivery(show, (id) => toast.dismiss(id));
     const notifications = backendStore<Snapshot, Change>(
         async () => {
             const api = await notificationAPI();
@@ -74,13 +62,25 @@ export function notificationStore(actions: ActionRegistry) {
             };
         },
         applyNotificationChange,
-        deliver
+        (change) => {
+            const state = get(settings);
+            delivery.receive(change, state.status === "ready" && (preference(state, toastsID)?.value.enabled ?? true));
+        }
     );
+
+    const unsubscribeInbox = notifications.subscribe((state) => {
+        if (state.status === "ready") delivery.reconcile(state.value);
+    });
+    const unsubscribeSettings = settings.subscribe((state) => {
+        if (preference(state, toastsID)?.value.enabled === false) delivery.dismissAll();
+    });
 
     return {
         notifications,
         dispose: () => {
-            for (const id of toasts) dismissToast(id);
+            unsubscribeInbox();
+            unsubscribeSettings();
+            delivery.dismissAll();
         },
     };
 }

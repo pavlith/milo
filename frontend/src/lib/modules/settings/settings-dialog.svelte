@@ -1,212 +1,283 @@
 <script lang="ts">
+    import { horizontalScroll } from "$lib/components/horizontal-scroll";
     import * as AlertDialog from "$lib/components/ui/alert-dialog";
     import { Button } from "$lib/components/ui/button";
     import * as Dialog from "$lib/components/ui/dialog";
-    import * as Sidebar from "$lib/components/ui/sidebar";
     import { Input } from "$lib/components/ui/input";
     import { Switch } from "$lib/components/ui/switch";
     import { t } from "$lib/i18n";
     import { PanelsTopLeft, RotateCcw, Search, Settings, SunMoon } from "@lucide/svelte";
     import { onDestroy } from "svelte";
-    import { filterSettings } from "./entries";
-    import { selectedSettingsCategory, settings, settingsAPI, settingsOpen } from "./state";
+    import { availableSettingsCategory, filterSettings, highlightSettingMatch, settingsSearchTerms } from "./entries";
+    import {
+        resetSettingsCategory,
+        selectedSettingsCategory,
+        selectSettingsCategory,
+        settingPending,
+        settings,
+        settingsOpen,
+        updateSetting,
+    } from "./state";
 
-    onDestroy(() => {
-        settingsOpen.set(false);
-        selectedSettingsCategory.set("general");
-    });
+    onDestroy(() => settingsOpen.set(false));
     const categoryIcons: Record<string, typeof Settings> = {
         general: Settings,
         appearance: SunMoon,
         workbench: PanelsTopLeft,
     };
     let query = $state("");
-    $effect(() => {
-        if ($settingsOpen) query = "";
-    });
-    let confirm = $state(false);
-    let busy = $state(false);
+    let confirmation = $state<string>();
     let error = $state("");
+    $effect(() => {
+        if (!$settingsOpen) {
+            query = "";
+            confirmation = undefined;
+            error = "";
+        }
+    });
+    let terms = $derived(settingsSearchTerms(query));
     let all = $derived($settings.status === "ready" ? ($settings.value.entries ?? []) : []);
-    let categories = $derived(
-        $settings.status === "ready"
-            ? [...new Set(all.map(({ schema }) => schema.category))]
-            : Object.keys(categoryIcons)
-    );
-    let category = $derived(
-        categories.includes($selectedSettingsCategory) ? $selectedSettingsCategory : (categories[0] ?? "general")
+    let categories = $derived([...new Set(all.map(({ schema }) => schema.category))]);
+    let category = $derived(availableSettingsCategory(categories, $selectedSettingsCategory));
+    let categoryEntries = $derived(all.filter(({ schema }) => schema.category === category));
+    let results = $derived(terms.length ? filterSettings(all, query, $t) : categoryEntries);
+    let canReset = $derived(
+        categoryEntries.some(({ overridden }) => overridden) &&
+            !categoryEntries.some(({ schema }) => settingPending(schema))
     );
     const categoryLabel = (category: string) => {
         const key = "settings.category." + category;
         const label = $t(key);
         return label === key ? category : label;
     };
-    let results = $derived(
-        filterSettings(query.trim() ? all : all.filter(({ schema }) => schema.category === category), query, $t)
-    );
+    const choiceLabel = (value: string) => {
+        const key = "settings.option." + value;
+        const label = $t(key);
+        return label === key ? value : label;
+    };
 
-    async function change(run: (api: Awaited<ReturnType<typeof settingsAPI>>) => PromiseLike<void>) {
-        busy = true;
+    async function change(run: () => PromiseLike<unknown> | undefined) {
         error = "";
         try {
-            await run(await settingsAPI());
+            await run();
         } catch (cause) {
             error = String(cause);
-        } finally {
-            busy = false;
         }
     }
 </script>
 
+{#snippet highlight(text: string)}
+    {#each highlightSettingMatch(text, terms) as part}
+        {#if part.match}<mark class="bg-selection text-selection-foreground rounded-sm">
+                {part.text}
+            </mark>{:else}{part.text}{/if}
+    {/each}
+{/snippet}
+
 <Dialog.Root bind:open={$settingsOpen}>
     <Dialog.Content
-        class="flex h-[min(32rem,calc(100dvh_-_2rem))] max-w-[min(48rem,calc(100vw_-_2rem))] flex-col gap-0 overflow-hidden rounded-lg p-0 sm:max-w-[min(48rem,calc(100vw_-_2rem))] [&>[data-slot=dialog-close]]:top-2 [&>[data-slot=dialog-close]]:right-3"
+        class="@container/settings flex h-[min(34rem,calc(100dvh-2rem))] max-w-[min(48rem,calc(100vw-2rem))] flex-col gap-0 overflow-hidden rounded-lg p-0 sm:max-w-[min(48rem,calc(100vw-2rem))]"
     >
         <Dialog.Description class="sr-only">{$t("settings.description")}</Dialog.Description>
-        <header class="flex h-12 shrink-0 items-center border-b px-4 pe-14">
+        <header class="flex h-11 shrink-0 items-center border-b px-3 pe-12">
             <Dialog.Title class="text-sm font-semibold">{$t("tab.settings")}</Dialog.Title>
         </header>
-        <Sidebar.Provider class="min-h-0 flex-1" style="--sidebar-width: clamp(7rem, 25vw, 11rem)">
-            <Sidebar.Root class="bg-muted/25 shrink-0 border-e">
-                <Sidebar.Content>
-                    <Sidebar.Group class="p-2" role="navigation" aria-label={$t("settings.categories")}>
-                        <Sidebar.GroupContent>
-                            <Sidebar.Menu class="gap-1">
-                                {#each categories as item (item)}
-                                    {@const Icon = categoryIcons[item] ?? Settings}
-                                    {@const active = item === category && !query.trim()}
-                                    <Sidebar.MenuItem>
-                                        <Sidebar.MenuButton
-                                            isActive={active}
-                                            class="h-8 gap-2.5 px-2.5"
-                                            aria-current={active ? "page" : undefined}
-                                            onclick={() => {
-                                                $selectedSettingsCategory = item;
-                                                query = "";
-                                            }}
-                                        >
-                                            <Icon />
-                                            <span>{categoryLabel(item)}</span>
-                                        </Sidebar.MenuButton>
-                                    </Sidebar.MenuItem>
-                                {/each}
-                            </Sidebar.Menu>
-                        </Sidebar.GroupContent>
-                    </Sidebar.Group>
-                </Sidebar.Content>
-            </Sidebar.Root>
+        <div class="flex min-h-0 flex-1 flex-col @xl/settings:flex-row">
+            <nav
+                use:horizontalScroll
+                aria-label={$t("settings.categories")}
+                class="bg-sidebar flex shrink-0 scrollbar-thin gap-1 overflow-x-auto border-b p-1.5 @xl/settings:w-40 @xl/settings:flex-col @xl/settings:overflow-y-auto @xl/settings:border-e @xl/settings:border-b-0"
+            >
+                {#each categories as item (item)}
+                    {@const Icon = categoryIcons[item] ?? Settings}
+                    {@const active = item === category && !terms.length}
+                    <Button
+                        variant="ghost"
+                        size="xs"
+                        class={["max-w-full justify-start", active && "bg-selection text-selection-foreground"]}
+                        title={categoryLabel(item)}
+                        aria-current={active ? "page" : undefined}
+                        onclick={() => {
+                            selectSettingsCategory(item);
+                            query = "";
+                        }}
+                    >
+                        <Icon />
+                        <span class="truncate">{categoryLabel(item)}</span>
+                    </Button>
+                {/each}
+            </nav>
             <section class="flex min-h-0 min-w-0 flex-1 flex-col">
-                <div class="shrink-0 border-b px-4 py-3">
+                <div class="shrink-0 border-b px-3 py-2">
                     <div class="relative">
                         <Search
-                            class="text-muted-foreground pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2"
+                            class="text-muted-foreground pointer-events-none absolute start-2 top-1/2 size-4 -translate-y-1/2"
                         />
                         <Input
                             bind:value={query}
                             type="search"
-                            class="h-9 ps-9 shadow-none"
+                            class="h-8 ps-8"
                             aria-label={$t("settings.search")}
                             placeholder={$t("settings.search")}
                         />
                     </div>
                 </div>
-                <div class="min-h-0 flex-1 scrollbar-thin overflow-auto px-4 py-3">
+                <div class="min-h-0 flex-1 scrollbar-thin overflow-auto px-3 text-xs">
                     {#if $settings.status === "loading"}
-                        <p role="status">{$t("system.loading")}</p>
+                        <p class="py-2" role="status">{$t("system.loading")}</p>
                     {:else if $settings.status === "error"}
-                        <p role="alert" class="text-destructive">{$t($settings.error)}</p>
+                        <p role="alert" class="text-destructive py-2">{$t($settings.error)}</p>
                     {:else}
-                        {#if error}<p role="alert" class="text-destructive">{error}</p>{/if}
-                        {#if !query.trim()}
-                            <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-                                <h2 class="text-sm font-semibold">{categoryLabel(category)}</h2>
+                        {#if error}<p role="alert" class="text-destructive py-2 wrap-anywhere">{error}</p>{/if}
+                        <div class="flex min-h-9 flex-wrap items-center justify-between gap-x-2 border-b py-1">
+                            <div class="flex items-baseline gap-2">
+                                <h2 class="text-sm font-semibold">
+                                    {terms.length ? $t("settings.results") : categoryLabel(category)}
+                                </h2>
+                                <span class="text-muted-foreground tabular-nums" role="status">
+                                    {$t("settings.resultCount", results.length)}
+                                </span>
+                            </div>
+                            {#if !terms.length}
                                 <Button
-                                    size="sm"
+                                    size="xs"
                                     variant="ghost"
-                                    disabled={busy || !results.some((entry) => entry.overridden)}
-                                    onclick={() => (confirm = true)}
+                                    disabled={!canReset}
+                                    onclick={() => (confirmation = category)}
                                 >
+                                    <RotateCcw />
                                     {$t("settings.resetCategory")}
                                 </Button>
-                            </div>
-                        {/if}
+                            {/if}
+                        </div>
                         {#each results as { schema, value, overridden } (schema.id)}
-                            <div class="flex flex-wrap items-center gap-x-4 gap-y-3 border-b py-4 last:border-b-0">
-                                <div class="min-w-0 flex-[1_1_12rem] space-y-1">
-                                    <label for={schema.id} class="text-sm font-medium">{$t(schema.label)}</label>
-                                    <p
-                                        id={schema.id + "-description"}
-                                        class="text-muted-foreground text-xs leading-relaxed"
-                                    >
-                                        {$t(schema.description)}
-                                    </p>
+                            {@const busy = settingPending(schema)}
+                            {@const descriptionID = schema.id + "-description"}
+                            <div class="flex flex-wrap items-start gap-x-4 gap-y-2 border-b py-2.5 last:border-b-0">
+                                <div class="min-w-0 flex-[1_1_13rem] space-y-0.5 wrap-anywhere">
+                                    {#if terms.length}
+                                        <p class="text-muted-foreground">
+                                            {@render highlight(categoryLabel(schema.category))}
+                                            · {@render highlight(schema.id)}
+                                        </p>
+                                    {/if}
+                                    <label for={schema.id} class="text-sm font-medium">
+                                        {@render highlight($t(schema.label))}
+                                    </label>
+                                    <div id={descriptionID} class="text-muted-foreground">
+                                        {#if schema.description}<p>{@render highlight($t(schema.description))}</p>{/if}
+                                        <p class="mt-1 flex flex-wrap items-center gap-x-2">
+                                            {#if overridden}<span
+                                                    class="bg-selection text-selection-foreground rounded-sm px-1"
+                                                >
+                                                    {$t("settings.overridden")}
+                                                </span>{/if}
+                                            <span>
+                                                {$t(
+                                                    "settings.defaultValue",
+                                                    schema.kind === "choice"
+                                                        ? choiceLabel(schema.default.text ?? "")
+                                                        : $t(
+                                                              schema.default.enabled
+                                                                  ? "settings.enabled"
+                                                                  : "settings.disabled"
+                                                          )
+                                                )}
+                                            </span>
+                                        </p>
+                                    </div>
                                 </div>
-                                <div class="ms-auto flex shrink-0 items-center gap-2">
+                                <div class="ms-auto flex items-center gap-1">
                                     {#if schema.kind === "choice"}
                                         <select
                                             id={schema.id}
-                                            aria-describedby={schema.id + "-description"}
+                                            aria-describedby={descriptionID}
                                             disabled={busy}
-                                            class="ui-focus border-input bg-background h-8 w-32 max-w-full rounded-md border px-2 text-sm disabled:opacity-50"
+                                            class="ui-focus border-input bg-background h-7 w-28 max-w-full rounded border px-1.5 text-xs disabled:opacity-50"
                                             value={value.text}
                                             onchange={(event) => {
                                                 const select = event.currentTarget;
                                                 const text = select.value;
                                                 select.value = value.text ?? "";
-                                                void change((api) => api.Set(schema.id, { text }));
+                                                if (text !== value.text)
+                                                    void change(() =>
+                                                        updateSetting(schema, (api) => api.Set(schema.id, { text }))
+                                                    );
                                             }}
                                         >
                                             {#each schema.options ?? [] as option (option)}
-                                                <option value={option}>{$t("settings.option." + option)}</option>
+                                                <option value={option}>{choiceLabel(option)}</option>
                                             {/each}
                                         </select>
                                     {:else}
-                                        <div class="flex w-32 items-center justify-end">
-                                            <Switch
-                                                id={schema.id}
-                                                aria-describedby={schema.id + "-description"}
-                                                checked={value.enabled ?? false}
-                                                disabled={busy}
-                                                onCheckedChange={(enabled) =>
-                                                    void change((api) => api.Set(schema.id, { enabled }))}
-                                            />
-                                        </div>
+                                        <Switch
+                                            id={schema.id}
+                                            aria-describedby={descriptionID}
+                                            disabled={busy}
+                                            bind:checked={
+                                                () => value.enabled ?? false,
+                                                (enabled) => {
+                                                    if (enabled !== value.enabled)
+                                                        void change(() =>
+                                                            updateSetting(schema, (api) =>
+                                                                api.Set(schema.id, { enabled })
+                                                            )
+                                                        );
+                                                }
+                                            }
+                                        />
                                     {/if}
                                     <Button
-                                        size="icon-sm"
+                                        size="icon-xs"
                                         variant="ghost"
-                                        class="text-muted-foreground hover:text-foreground"
                                         disabled={!overridden || busy}
-                                        title={$t("settings.reset")}
+                                        title={$t("settings.resetNamed", $t(schema.label))}
                                         aria-label={$t("settings.resetNamed", $t(schema.label))}
-                                        onclick={() => void change((api) => api.Reset(schema.id))}
+                                        onclick={() =>
+                                            void change(() => updateSetting(schema, (api) => api.Reset(schema.id)))}
                                     >
                                         <RotateCcw />
                                     </Button>
                                 </div>
                             </div>
                         {:else}
-                            <p class="text-muted-foreground py-4 text-sm">{$t("settings.empty")}</p>
+                            <p class="text-muted-foreground py-3">{$t("settings.empty")}</p>
                         {/each}
                     {/if}
                 </div>
             </section>
-        </Sidebar.Provider>
-        <AlertDialog.Root bind:open={confirm}>
-            <AlertDialog.Content>
-                <AlertDialog.Header>
-                    <AlertDialog.Title>{$t("settings.resetCategory")}</AlertDialog.Title>
-                    <AlertDialog.Description>
-                        {$t("settings.confirm", categoryLabel(category))}
-                    </AlertDialog.Description>
-                </AlertDialog.Header>
-                <AlertDialog.Footer>
-                    <AlertDialog.Cancel>{$t("system.cancel")}</AlertDialog.Cancel>
-                    <AlertDialog.Action onclick={() => void change((api) => api.ResetCategory(category))}>
-                        {$t("settings.reset")}
-                    </AlertDialog.Action>
-                </AlertDialog.Footer>
-            </AlertDialog.Content>
+        </div>
+        <AlertDialog.Root
+            open={confirmation !== undefined}
+            onOpenChange={(open) => {
+                if (!open) confirmation = undefined;
+            }}
+        >
+            {#if confirmation}
+                {@const target = confirmation}
+                <AlertDialog.Content>
+                    <AlertDialog.Header>
+                        <AlertDialog.Title>{$t("settings.resetCategory")}</AlertDialog.Title>
+                        <AlertDialog.Description>
+                            {$t("settings.confirm", categoryLabel(target))}
+                        </AlertDialog.Description>
+                    </AlertDialog.Header>
+                    <AlertDialog.Footer>
+                        <AlertDialog.Cancel>{$t("system.cancel")}</AlertDialog.Cancel>
+                        <AlertDialog.Action
+                            onclick={() =>
+                                void change(() =>
+                                    resetSettingsCategory(
+                                        target,
+                                        all.filter(({ schema }) => schema.category === target)
+                                    )
+                                )}
+                        >
+                            {$t("settings.reset")}
+                        </AlertDialog.Action>
+                    </AlertDialog.Footer>
+                </AlertDialog.Content>
+            {/if}
         </AlertDialog.Root>
     </Dialog.Content>
 </Dialog.Root>

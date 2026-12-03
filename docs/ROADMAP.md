@@ -21,6 +21,7 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 10.3.1 | Design system and UI responsiveness | Completed | Shared light/dark tokens, compact Workbench dimensions, immediate controls, 200 ms tooltips and focused X11 visual check |
 | 10.3.2 | Header, Activity Bar and layout management | Completed | Responsive Header overflow, durable activity selection, shared layout actions and temporary Focus Mode |
 | 10.3.3 | Bottom Panel, Output, Tasks and Status Bar | Completed | Transient panel maximization, durable tab selection, scroll-aware Output, task filters and cancellation, and compact Status Bar controls |
+| 10.3.4 | Settings, Extensions and Notification Center | Completed | Remembered Settings categories, guarded local extension management, and inbox filters with Do Not Disturb |
 | 11 | Mail extension migration | Planned | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
 | 12 | Marketplace and public distribution | Planned | Actual isolation/trust policy, package integrity, publisher validation, update rollback and registry UI |
 
@@ -298,3 +299,17 @@ The Bottom Panel saves its selected contribution and owner, restores the normal 
 | Focused native X11 check | Verified panel height restoration, divider reset, Ctrl+J, Focus Mode without geometry writes, toolbar switching, retained task filters, and Output pause and resume. A temporary extension fixture verified overflow navigation, frame retention across panel closure, fallback on deactivation, preference restoration on reactivation and cleanup on uninstall. |
 
 Comprehensive native testing, performance measurements, and further polling and virtualization work are deferred to Stage 10.3.6.
+
+
+## Stage 10.3.4 verification
+
+Settings retains the last category and applies committed preferences through the Go projection. The Extensions dialog supports native directory selection, a manual path, and serialized owner operations. The Notification Center filters the inbox and shares the notification-toasts preference with Settings. API v1 and Core 0.0.1 remain in use. [Workbench behavior](WORKBENCH.md#system-modules)
+
+| Check | Result |
+| --- | --- |
+| `task check` | The initial run caught a Svelte name collision. After correction, `task frontend:check` reported zero errors and warnings, and `task go:vet` passed. |
+| `task test` | All 62 frontend tests and all Go packages passed. The added coverage exercises category persistence and highlighting, owner operation guards, stale refresh results, notification filters, and toast suppression and deduplication. |
+| `task build` | Built the Linux amd64 executable and rebuilt it after correcting stale command availability when a dialog closed. |
+| Focused Chromium check | With simulated Wails responses, verified highlighted search, category restoration, immediate theme changes, the shared Do Not Disturb setting, toast dismissal, continued inbox delivery, severity filtering, and the directory chooser request and returned path. |
+
+Comprehensive native testing and performance measurements are deferred to Stage 10.3.6.

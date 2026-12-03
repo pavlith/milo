@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Switch } from "$lib/components/ui/switch";
     import { Button } from "$lib/components/ui/button";
     import * as Popover from "$lib/components/ui/popover";
     import { Toaster } from "$lib/components/ui/sonner";
@@ -8,9 +9,12 @@
     import { t } from "$lib/i18n";
     import { Bell, Check, CircleAlert, CircleCheck, Info, TriangleAlert, X } from "@lucide/svelte";
     import { onDestroy } from "svelte";
+    import { SvelteSet } from "svelte/reactivity";
+    import { runGuarded } from "../operation-guard";
+    import { filterNotifications, notificationSeverities } from "./inbox";
     import { actionReference } from "../command-backend";
     import { resolveTheme } from "../settings/color-mode";
-    import { preference, settings, themeID } from "../settings/state";
+    import { preference, settingPending, settings, themeID, toastsID, updateSetting } from "../settings/state";
     import { notificationAPI, notificationCenterOpen, notificationStore } from "./state";
 
     const actions = useActions();
@@ -21,17 +25,41 @@
     });
     let error = $state("");
     let items = $derived($notifications.status === "ready" ? ($notifications.value.items ?? []) : []);
+    let unreadOnly = $state(false);
+    let severity = $state("");
+    let visibleItems = $derived(filterNotifications(items, unreadOnly, severity));
+    let toasts = $derived(preference($settings, toastsID));
+    const pending = new SvelteSet<string>();
+    const bulkKey = "";
     let unread = $derived(items.reduce((count, item) => count + Number(!item.read), 0));
     let theme = $derived(resolveTheme(preference($settings, themeID)?.value.text));
     const icons = { "": Info, info: Info, success: CircleCheck, warning: TriangleAlert, error: CircleAlert };
 
-    async function change(run: (api: Awaited<ReturnType<typeof notificationAPI>>) => PromiseLike<void>) {
+    const severityStyles = {
+        "": "text-muted-foreground",
+        info: "text-primary",
+        success: "text-foreground",
+        warning: "text-amber-700 dark:text-amber-400",
+        error: "text-destructive",
+    };
+    const timeLabel = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+    function lookup(id: string) {
+        $actions;
+        return actions.lookup(id);
+    }
+
+    async function change(run: () => PromiseLike<unknown> | undefined) {
         error = "";
         try {
-            await run(await notificationAPI());
+            await run();
         } catch (cause) {
             error = String(cause);
         }
+    }
+    function mutate(id: string, run: (api: Awaited<ReturnType<typeof notificationAPI>>) => PromiseLike<void>) {
+        if (pending.has(bulkKey) || (id === bulkKey && pending.size)) return;
+        return change(() => runGuarded(pending, [id], async () => run(await notificationAPI())));
     }
 </script>
 
@@ -65,12 +93,73 @@
         <div class="flex flex-wrap items-center justify-between gap-1 border-b px-3 py-2">
             <Popover.Title class="font-semibold">{$t("notify.title")}</Popover.Title>
             <div class="flex gap-1">
-                <Button size="xs" variant="ghost" disabled={!unread} onclick={() => change((api) => api.MarkAllRead())}>
+                <Button
+                    size="xs"
+                    variant="ghost"
+                    disabled={!unread || !!pending.size}
+                    onclick={() => mutate(bulkKey, (api) => api.MarkAllRead())}
+                >
                     {$t("notify.markAll")}
                 </Button>
-                <Button size="xs" variant="ghost" disabled={!items.length} onclick={() => change((api) => api.Clear())}>
+                <Button
+                    size="xs"
+                    variant="ghost"
+                    disabled={!items.length || !!pending.size}
+                    onclick={() => mutate(bulkKey, (api) => api.Clear())}
+                >
                     {$t("notify.clear")}
                 </Button>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 border-b px-3 py-2 text-xs">
+            <label for="notify-dnd" class="flex items-center gap-2">
+                <Switch
+                    id="notify-dnd"
+                    size="sm"
+                    disabled={!toasts || settingPending(toasts.schema)}
+                    bind:checked={
+                        () => toasts?.value.enabled === false,
+                        (checked) => {
+                            const entry = toasts;
+                            if (entry && entry.value.enabled !== !checked) {
+                                void change(() =>
+                                    updateSetting(entry.schema, (api) => api.Set(toastsID, { enabled: !checked }))
+                                );
+                            }
+                        }
+                    }
+                />
+                {$t("notify.dnd")}
+            </label>
+            <div class="ms-auto flex items-center gap-1">
+                <Button
+                    size="xs"
+                    variant="ghost"
+                    aria-pressed={!unreadOnly}
+                    class={!unreadOnly ? "bg-selection text-selection-foreground" : undefined}
+                    onclick={() => (unreadOnly = false)}
+                >
+                    {$t("notify.all")}
+                </Button>
+                <Button
+                    size="xs"
+                    variant="ghost"
+                    aria-pressed={unreadOnly}
+                    class={unreadOnly ? "bg-selection text-selection-foreground" : undefined}
+                    onclick={() => (unreadOnly = true)}
+                >
+                    {$t("notify.new")}
+                </Button>
+                <select
+                    class="ui-focus border-input bg-background h-6 rounded border px-1 text-xs"
+                    aria-label={$t("notify.severityFilter")}
+                    bind:value={severity}
+                >
+                    <option value="">{$t("notify.allSeverities")}</option>
+                    {#each notificationSeverities as option (option)}
+                        <option value={option}>{$t("notify.severity." + option)}</option>
+                    {/each}
+                </select>
             </div>
         </div>
         {#if error}<p role="alert" class="text-destructive px-3 py-2 text-xs">{error}</p>{/if}
@@ -80,27 +169,32 @@
             <p role="alert" class="text-destructive px-3 py-3 text-xs">{$t($notifications.error)}</p>
         {:else}
             <ul class="max-h-[min(26rem,60vh)] divide-y overflow-auto">
-                {#each items.toReversed() as item (item.id)}
+                {#each visibleItems as item (item.id)}
                     {@const Icon = icons[item.severity]}
                     <li class="flex items-start gap-2 px-3 py-2 {item.read ? '' : 'bg-muted/60'}">
-                        <Icon aria-label={$t("notify.severity." + item.severity)} class="mt-0.5 size-4 shrink-0" />
+                        <Icon aria-hidden="true" class="mt-0.5 size-4 shrink-0 {severityStyles[item.severity]}" />
                         <div class="min-w-0 flex-1">
-                            <p class="font-medium break-words">{item.title}</p>
+                            <p class="text-sm font-semibold wrap-anywhere">{item.title}</p>
                             {#if item.description}<p
-                                    class="text-muted-foreground text-xs break-words whitespace-pre-wrap"
+                                    class="text-muted-foreground text-xs wrap-anywhere whitespace-pre-wrap"
                                 >
                                     {item.description}
                                 </p>{/if}
                             <div class="text-muted-foreground flex flex-wrap gap-x-2 pt-1 text-xs">
-                                <span>{item.owner}</span>
-                                <time datetime={item.time}>{new Date(item.time).toLocaleString()}</time>
-                                {#if !item.read}<span>{$t("notify.new")}</span>{/if}
+                                <span class={severityStyles[item.severity]}>
+                                    {$t("notify.severity." + (item.severity || "info"))}
+                                </span>
+                                <span class="wrap-anywhere">{item.owner}</span>
+                                <time datetime={item.time} class="tabular-nums">
+                                    {timeLabel.format(new Date(item.time))}
+                                </time>
+                                {#if !item.read}<span class="font-medium">{$t("notify.new")}</span>{/if}
                             </div>
                             {#if item.actions?.length}
                                 <div class="flex flex-wrap gap-1 pt-1">
                                     {#each item.actions as wire}
                                         {@const ref = actionReference(wire)}
-                                        {@const action = $actions.find(({ id }) => id === ref.id)}
+                                        {@const action = lookup(ref.id)}
                                         {@const disabled = !action || actions.status(ref, item.owner) !== "enabled"}
                                         <Button
                                             size="xs"
@@ -121,25 +215,34 @@
                         <Button
                             size="icon-xs"
                             variant="ghost"
-                            disabled={item.read}
+                            disabled={item.read || pending.has(bulkKey) || pending.has(item.id)}
                             title={$t("notify.markRead")}
                             aria-label={$t("notify.markReadNamed", item.title)}
-                            onclick={() => change((api) => api.MarkRead(item.id))}
+                            onclick={() => mutate(item.id, (api) => api.MarkRead(item.id))}
                         >
                             <Check />
                         </Button>
                         <Button
                             size="icon-xs"
                             variant="ghost"
+                            disabled={pending.has(bulkKey) || pending.has(item.id)}
                             title={$t("notify.dismiss")}
                             aria-label={$t("notify.dismissNamed", item.title)}
-                            onclick={() => change((api) => api.Dismiss(item.id))}
+                            onclick={() => mutate(item.id, (api) => api.Dismiss(item.id))}
                         >
                             <X />
                         </Button>
                     </li>
                 {:else}
-                    <li class="text-muted-foreground px-3 py-4 text-xs">{$t("notify.empty")}</li>
+                    <li class="text-muted-foreground px-3 py-4 text-xs">
+                        {$t(
+                            !items.length
+                                ? "notify.empty"
+                                : unreadOnly && !severity
+                                  ? "notify.noUnread"
+                                  : "notify.noMatches"
+                        )}
+                    </li>
                 {/each}
             </ul>
         {/if}

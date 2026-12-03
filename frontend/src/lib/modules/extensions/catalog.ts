@@ -1,0 +1,46 @@
+import type { Package } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
+
+export const extensionStates = ["active", "disabled", "activating", "failed", "incompatible"] as const;
+
+export function filterExtensions(entries: readonly Package[], query: string, state: string) {
+    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length && !state) return entries;
+    return entries.filter(({ id, manifest, state: actual }) => {
+        if (state && actual !== state) return false;
+        const text = [id, manifest.name, manifest.version, manifest.apiVersion].join(" ").toLowerCase();
+        return terms.every((term) => text.includes(term));
+    });
+}
+
+// One list request can be in flight. Backend invalidations during it require a
+// new read, while opening the dialog and periodic checks can join that request.
+export function extensionRefresh<T>(
+    load: () => PromiseLike<T>,
+    apply: (entries: T, current: () => boolean) => PromiseLike<void>,
+    failed: (error: unknown) => void,
+    signal: AbortSignal
+) {
+    let revision = 0;
+    let pending: Promise<void> | undefined;
+    return (invalidate = false) => {
+        if (signal.aborted) return Promise.resolve();
+        if (invalidate || !pending) revision++;
+        return (pending ??= Promise.resolve().then(async () => {
+            try {
+                while (!signal.aborted) {
+                    const request = revision;
+                    const current = () => !signal.aborted && request === revision;
+                    try {
+                        const result = await load();
+                        if (current()) await apply(result, current);
+                    } catch (error) {
+                        if (current()) failed(error);
+                    }
+                    if (request === revision) break;
+                }
+            } finally {
+                pending = undefined;
+            }
+        }));
+    };
+}

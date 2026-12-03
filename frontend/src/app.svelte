@@ -50,11 +50,14 @@
     let paletteOpen = $state(false);
     let query = $state("");
     let paletteOrigin = $state.raw<HTMLElement>();
+    let focusedElement = $state.raw<Element | null>(null);
     let customTitlebar = $state(false);
     let panelPreference = $state.raw(loadContributionSelection(panelStorageKey));
     const appName = "Milo";
     const actions = new ActionRegistry(
         () => {
+            // Modal availability must also update when focus leaves a portaled dialog.
+            focusedElement;
             const focused = document.activeElement;
             const layer: ActionLayer =
                 modal ||
@@ -180,6 +183,10 @@
     $effect(() => saveWorkbench(editor, registry));
 
     onMount(() => {
+        const syncFocus = () => (focusedElement = document.activeElement);
+        const settleFocus = () => queueMicrotask(syncFocus);
+        document.addEventListener("focusin", syncFocus);
+        document.addEventListener("focusout", settleFocus);
         const disconnectDesktop = connectDesktop(manager, (titlebar) => (customTitlebar = titlebar));
         const disconnect = connectCommandBackend(contributions);
         const disconnectExtensions = connectExtensions(contributions, manager, (owner) => {
@@ -197,6 +204,8 @@
         const unsubscribeChoices = registry.subscribe(() => (choices = registry.listChoices()));
         const unsubscribe = manager.subscribe((workspace) => (editor = workspace));
         return () => {
+            document.removeEventListener("focusin", syncFocus);
+            document.removeEventListener("focusout", settleFocus);
             disconnectDesktop();
             disconnectExtensions();
             disconnect();
