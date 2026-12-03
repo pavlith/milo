@@ -9,12 +9,12 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
  * ResolveWindowClose resumes a native close only for the current request.
  */
 export function ResolveWindowClose(request: number, approved: boolean): $CancellablePromise<void> {
-    return $Call.ByID(2340028746, request, approved);
+    return $Call.ByID(1414988705, request, approved);
 }
 
 /**
  * WorkbenchReady acknowledges a mounted workbench, including after a Vite reload.
  */
 export function WorkbenchReady(): $CancellablePromise<void> {
-    return $Call.ByID(2687242138);
+    return $Call.ByID(1329033693);
 }

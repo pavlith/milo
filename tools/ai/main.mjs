@@ -26,7 +26,7 @@ function showStages() {
 function context() {
     console.log(`Branch ${redact(branch())}`);
     console.log(`Repository
-  app/, core/, modules/  Go host, lifecycle and built-in services
+  desktop/, core/, modules/  Go host, lifecycle and built-in services
   frontend/              Svelte Workbench, shared runtime and bindings
   sdk/, extensions/      Public extension contracts and independent example
   mobile/, host_android.go, build/android/  Android host and packaging

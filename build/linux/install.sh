@@ -17,8 +17,8 @@ if [[ $mode == --dev ]]; then
     root=$(cd -- "$script_dir/../.." && pwd -P)
     binary=$root/bin/milo
     template=$script_dir/$app_id.desktop
-    svg=$root/app/icon.svg
-    png=$root/app/icon.png
+    svg=$root/desktop/icon.svg
+    png=$root/desktop/icon.png
 else
     binary=$HOME/.local/bin/milo
     template=$script_dir/$app_id.desktop

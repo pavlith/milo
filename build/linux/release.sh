@@ -27,8 +27,8 @@ package=$staging/$name
 
 install -Dm755 "$binary" "$package/milo"
 install -Dm755 build/linux/install.sh "$package/install.sh"
-install -Dm644 app/icon.svg "$package/icon.svg"
-install -Dm644 app/icon.png "$package/icon.png"
+install -Dm644 desktop/icon.svg "$package/icon.svg"
+install -Dm644 desktop/icon.png "$package/icon.png"
 install -Dm644 build/linux/io.github.pavlith.milo.platform.desktop "$package/io.github.pavlith.milo.platform.desktop"
 install -Dm644 build/linux/INSTALL.md "$package/INSTALL.md"
 install -Dm644 CHANGELOG.md "$package/CHANGELOG.md"

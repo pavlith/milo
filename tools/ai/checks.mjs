@@ -15,7 +15,7 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
     const nativeAndroid = binding || files.some(({ path, areas }) => areas.includes("android") &&
         /^(mobile\/|build\/android\/|host_android\.go$|wails\.yaml$|main\.go$|assets_[^/]+\.go$|go\.(mod|sum)$)/.test(path));
     const desktopResources = files.some(({ path, areas }) => areas.includes("linux") &&
-        /^(build\/linux\/|host_desktop\.go$|app\/icon\.|wails\.yaml$)/.test(path));
+        /^(build\/linux\/|host_desktop\.go$|desktop\/icon\.|wails\.yaml$)/.test(path));
     const plan = [];
     const paths = files.map(file => file.path);
     const candidates = fallback ? [...new Set([...tracked(), ...paths])] : paths;
@@ -49,7 +49,7 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
             const packages = new Set(goPackages(files, hasGo));
             if (includes("sdk")) packages.add("./modules/extensions");
             if (nativeAndroid) packages.add("./mobile");
-            if (files.some(file => file.path.startsWith("core/lifecycle/"))) packages.add("./app");
+            if (files.some(file => file.path.startsWith("core/lifecycle/"))) packages.add("./desktop");
             if (binding || files.some(file => /^go\.(mod|sum)$/.test(file.path)) || !packages.size) {
                 plan.push(task("go:test"), task("go:vet"));
             } else {

@@ -5,9 +5,9 @@ package main
 import (
 	"io/fs"
 
-	"github.com/pavlith/milo/app"
+	"github.com/pavlith/milo/desktop"
 )
 
 func runMilo(assets fs.FS) error {
-	return app.Run(assets)
+	return desktop.Run(assets)
 }

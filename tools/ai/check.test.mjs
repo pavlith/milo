@@ -47,7 +47,7 @@ test("Git detection covers staged, unstaged, untracked, committed and renamed pa
 
 test("paths classify managed subsystems and cross-platform contracts", () => {
     const examples = {
-        "app/modules.go": ["go", "contracts", "frontend", "android"],
+        "desktop/modules.go": ["go", "contracts", "frontend", "android"],
         "frontend/src/lib/components/command.svelte": ["frontend"],
         "frontend/src/main.ts": ["frontend", "contracts", "android", "linux"],
         "frontend/bindings/events/index.ts": ["frontend", "contracts", "android"],
@@ -78,7 +78,7 @@ test("quick, full and fallback plans select applicable read-only checks", () => 
     assert.deepEqual(plan(["build/linux/INSTALL.md"]), ["node tools/ai/validate.mjs docs build/linux/INSTALL.md"]);
     assert.deepEqual(plan(["frontend/src/lib/components/command.svelte"]), [task("i18n:check"), task("frontend:check"), task("frontend:test")]);
     assert.deepEqual(plan(["modules/task/task_test.go"]), ["go test ./modules/task", "go vet ./modules/task"]);
-    assert.deepEqual(plan(["core/lifecycle/manager.go"]), ["go test ./core/lifecycle ./app", "go vet ./core/lifecycle ./app"]);
+    assert.deepEqual(plan(["core/lifecycle/manager.go"]), ["go test ./core/lifecycle ./desktop", "go vet ./core/lifecycle ./desktop"]);
     assert.ok(plan(["modules/deleted/gone.go"]).includes(task("go:test")));
     assert.deepEqual(plan(["AGENTS.md", ".agents/skills/milo-ci/SKILL.md"]), [
         "node tools/ai/validate.mjs instructions", task("--offline --list-all --json"),

@@ -10,7 +10,7 @@ linux:
 android:
   application_id: io.github.pavlith.milo.platform
   display_name: Milo
-  icon: app/icon.png
+  icon: desktop/icon.png
   manifest: build/android/AndroidManifest.xml
 frontend:
   directory: frontend

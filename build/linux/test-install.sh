@@ -10,10 +10,10 @@ checkout="$tmp/dev checkout %"
 package="$tmp/release"
 export HOME="$tmp/user home"
 export XDG_DATA_HOME="$tmp/custom data"
-mkdir -p "$checkout/build/linux" "$checkout/app" "$package" "$HOME"
+mkdir -p "$checkout/build/linux" "$checkout/desktop" "$package" "$HOME"
 cp "$root/build/linux/install.sh" "$root/build/linux/$app_id.desktop" "$checkout/build/linux/"
-cp "$root/app/icon.svg" "$root/app/icon.png" "$checkout/app/"
-cp "$root/build/linux/install.sh" "$root/build/linux/$app_id.desktop" "$root/app/icon.svg" "$root/app/icon.png" "$package/"
+cp "$root/desktop/icon.svg" "$root/desktop/icon.png" "$checkout/desktop/"
+cp "$root/build/linux/install.sh" "$root/build/linux/$app_id.desktop" "$root/desktop/icon.svg" "$root/desktop/icon.png" "$package/"
 printf '#!/bin/sh\nexit 0\n' > "$package/milo"
 chmod +x "$package/milo"
 desktop=$XDG_DATA_HOME/applications/$app_id.desktop
@@ -27,8 +27,8 @@ grep -Fxq 'X-Milo-Development=true' "$desktop"
 ! grep -q '^TryExec=' "$desktop"
 svg=$XDG_DATA_HOME/icons/hicolor/scalable/apps/$app_id.svg
 png=$XDG_DATA_HOME/icons/hicolor/256x256/apps/$app_id.png
-cmp "$root/app/icon.svg" "$svg"
-cmp "$root/app/icon.png" "$png"
+cmp "$root/desktop/icon.svg" "$svg"
+cmp "$root/desktop/icon.png" "$png"
 before=$(stat -c '%i %Y' "$desktop")
 bash "$checkout/build/linux/install.sh" --dev
 [[ $(stat -c '%i %Y' "$desktop") == "$before" ]]

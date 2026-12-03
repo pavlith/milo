@@ -1,4 +1,4 @@
-package app
+package desktop
 
 import (
 	_ "embed"

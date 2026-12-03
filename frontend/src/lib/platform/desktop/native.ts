@@ -11,7 +11,7 @@ export function createDesktopPlatform(window: globalThis.Window) {
             quit: () => Application.Quit(),
             async closeProtocol() {
                 const { WorkbenchReady, ResolveWindowClose } =
-                    await import("../../../../bindings/github.com/pavlith/milo/app/host");
+                    await import("../../../../bindings/github.com/pavlith/milo/desktop/host");
                 return { ready: WorkbenchReady, resolve: ResolveWindowClose };
             },
             customTitlebar: () => Flags.GetFlag("milo.customTitlebar") === true,
