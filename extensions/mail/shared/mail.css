@@ -407,3 +407,5 @@
 .mail-unified-folder { margin-bottom: 4px; padding-inline-start: 5px; }
 .mail-message-account { grid-column: 1 / -1; padding-inline-start: 12px; font-size: 11px; color: var(--muted-foreground); }
 .mail-row[data-selected] .mail-message-account { color: inherit; opacity: .8; }
+
+.mail-move-picker { border-bottom: 1px solid var(--border); background: var(--muted); }

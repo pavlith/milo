@@ -1,8 +1,8 @@
 <script lang="ts">
     import { onMount, untrack } from "svelte";
     import { observeStatus } from "./status.svelte";
-    import type { Locale, MailClient, Message } from "./client";
-    import { dateFormatter, jobLabel, translator } from "./i18n";
+    import type { Folder, Locale, MailClient, Message } from "./client";
+    import { dateFormatter, folderLabel, jobLabel, translator } from "./i18n";
     import { latestRequest } from "./pagination";
     import Button from "./button.svelte";
     import Avatar from "../../../sdk/typescript/ui/avatar.svelte";
@@ -27,15 +27,23 @@
     let date = $derived(dateFormatter(locale));
     let message = $state.raw<Message>();
     let failed = $state(false);
-    let actionError = $state<"seenFailed" | "favoriteFailed">();
+    let actionError = $state<"seenFailed" | "favoriteFailed" | "moveFailed" | "moveLoadFailed">();
+    let moving = $state(false);
+    let moved = $state(false);
+    let destinations = $state.raw<Folder[]>([]);
+    let destination = $state("");
+    let nextDestination = $state("");
+    let destinationAccount = "";
+    let loadingDestinations = $state(false);
+    const moveRequest = latestRequest();
     let autoWanted = $state(false);
     let disposed = false;
     let loading = false;
     let autoAttempted = false;
     const job = observeStatus(untrack(() => client), () => {
-        if (message && !loading) void load(false);
+        if (message && !loading && !moved && job.current?.kind !== "move") void load(false);
     });
-    let ownJob = $derived(job.lastStarted && job.current?.id === job.lastStarted && (job.current.kind === "seen" || job.current.kind === "favorite") ? job.current : undefined);
+    let ownJob = $derived(job.lastStarted && job.current?.id === job.lastStarted && (job.current.kind === "seen" || job.current.kind === "favorite" || job.current.kind === "move") ? job.current : undefined);
     let sender = $derived(senderParts(message?.From ?? ""));
     let body = $state<HTMLParagraphElement>();
     let senderText = $state<HTMLElement>();
@@ -75,6 +83,57 @@
         }
     });
 
+    async function chooseDestination(more = false) {
+        if (!message || loadingDestinations || moved) return;
+        const current = moveRequest.begin();
+        moving = true;
+        loadingDestinations = true;
+        actionError = undefined;
+        try {
+            if (!more) {
+                destinations = [];
+                destination = "";
+                nextDestination = "";
+                const source = await client.folder(message.FolderID);
+                if (!source?.accountId) throw new Error("source unavailable");
+                if (!current()) return;
+                destinationAccount = source.accountId;
+            }
+            const page = await client.folders(destinationAccount, more ? nextDestination : "");
+            if (!current()) return;
+            destinations = [...destinations, ...page.folders.filter((folder) => folder.id !== message!.FolderID)];
+            nextDestination = page.next;
+        } catch {
+            if (current()) actionError = "moveLoadFailed";
+        } finally {
+            if (current()) loadingDestinations = false;
+        }
+    }
+
+    function cancelMove() {
+        moveRequest.invalidate();
+        moving = false;
+        loadingDestinations = false;
+        actionError = undefined;
+    }
+
+    async function move() {
+        if (!message || !destinations.some((item) => item.id === destination) || disposed || moved) return;
+        autoWanted = false;
+        actionError = undefined;
+        const ok = await job.start("move", { folderId: message.FolderID, id: String(message.ID), destination });
+        if (!disposed && !ok) actionError = "moveFailed";
+    }
+
+    $effect(() => {
+        if (ownJob?.kind === "move" && ownJob.state === "done") {
+            moved = true;
+            moving = false;
+            autoWanted = false;
+            failed = false;
+        }
+    });
+
     async function load(auto = true) {
         const current = request.begin();
         failed = false;
@@ -100,22 +159,44 @@
 
     onMount(() => {
         void load();
-        return () => { disposed = true; request.invalidate(); };
+        return () => { disposed = true; request.invalidate(); moveRequest.invalidate(); };
     });
 </script>
 
 <div class={["mail-ui mail-reading", mobile && "mail-touch"]}>
     {#if message}
         <div class="mail-reader-toolbar">
-            <Button variant="ghost" size="icon" class={message.Flagged ? "mail-starred" : ""} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-pressed={!!message.Flagged} disabled={job.busy} onclick={favorite}><Star filled={!!message.Flagged} /></Button>
-            <Button variant="ghost" disabled={job.busy} onclick={() => mark(!message!.Unread)}>{t(message.Unread ? "markRead" : "markUnread")}</Button>
+            <Button variant="ghost" size="icon" class={message.Flagged ? "mail-starred" : ""} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-pressed={!!message.Flagged} disabled={job.busy || moved || failed} onclick={favorite}><Star filled={!!message.Flagged} /></Button>
+            <Button variant="ghost" disabled={job.busy || moved || failed} onclick={() => mark(!message!.Unread)}>{t(message.Unread ? "markRead" : "markUnread")}</Button>
+            <Button variant="ghost" disabled={job.busy || moved || failed} onclick={() => chooseDestination()}>{t("move")}</Button>
             <Button variant="ghost" onclick={() => selectText(senderText)} disabled={!message.From}>{t("selectSender")}</Button>
             <Button variant="ghost" onclick={() => selectText(body)} disabled={!message.TextBody}>{t("selectText")}</Button>
         </div>
-        {#if actionError || ownJob?.state === "failed"}
+        {#if moving && !moved}
+            <div class="mail-chrome mail-stack mail-move-picker">
+                <label class="mail-select-label">
+                    {t("moveChoose")}
+                    <select bind:value={destination} disabled={loadingDestinations || job.busy}>
+                        <option value="">{t("moveChoose")}</option>
+                        {#each destinations as item (item.id)}
+                            <option value={item.id}>{item.role === "trash" ? t("moveToTrash") : item.role === "archive" ? t("moveToArchive") : folderLabel(t,item)}</option>
+                        {/each}
+                    </select>
+                </label>
+                {#if !loadingDestinations && !destinations.length && !nextDestination}<p class="mail-muted">{t("moveNoFolders")}</p>{/if}
+                <div class="mail-flex">
+                    {#if nextDestination}<Button disabled={loadingDestinations || job.busy} onclick={() => chooseDestination(true)}>{t("moreFolders")}</Button>{/if}
+                    <Button disabled={!destination || job.busy || loadingDestinations} onclick={move}>{t("moveConfirm")}</Button>
+                    <Button variant="ghost" disabled={job.busy} onclick={cancelMove}>{t("moveCancel")}</Button>
+                </div>
+            </div>
+        {/if}
+        {#if moved}
+            <p class="mail-chrome mail-muted" role="status">{t("moveDone")}</p>
+        {:else if actionError || ownJob?.state === "failed"}
             <p class="mail-chrome mail-error" role="alert">{t(actionError ?? jobLabel(ownJob))}</p>
-        {:else if job.pending === "seen" || job.pending === "favorite" || ownJob?.state === "running"}
-            <p class="mail-chrome mail-muted" role="status">{t((job.pending ?? ownJob?.kind) === "favorite" ? "favoriteRunning" : "seenRunning")}</p>
+        {:else if job.pending === "seen" || job.pending === "favorite" || job.pending === "move" || ownJob?.state === "running"}
+            <p class="mail-chrome mail-muted" role="status">{t((job.pending ?? ownJob?.kind) === "move" ? "moveRunning" : (job.pending ?? ownJob?.kind) === "favorite" ? "favoriteRunning" : "seenRunning")}</p>
         {:else if autoWanted && job.unavailable}
             <p class="mail-chrome mail-error" role="alert">{t("statusFailed")}</p>
         {/if}

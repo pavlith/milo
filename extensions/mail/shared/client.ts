@@ -46,7 +46,7 @@ export interface Message extends Summary {
 
 export interface Status {
     id?: string;
-    kind?: "add" | "update" | "password" | "sync" | "seen" | "favorite";
+    kind?: "add" | "update" | "password" | "sync" | "seen" | "favorite" | "move";
     state: "" | "running" | "done" | "failed" | "cancelled";
     accountId?: string;
     error?: string;
@@ -98,7 +98,7 @@ export function mailClient(transport: Transport) {
         setDensity: (density: Density) => invoke("density-set", { density }),
         async start(kind: Operation, args: Record<string, string>) {
             const job = Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(36)).join("-");
-            await invoke(kind === "seen" ? "seen-set" : kind === "favorite" ? "favorite-set" : "imap-" + kind, { ...args, job });
+            await invoke(kind === "seen" ? "seen-set" : kind === "favorite" ? "favorite-set" : kind === "move" ? "move-message" : "imap-" + kind, { ...args, job });
             return job;
         },
         cancel: (job: string) => invoke("imap-cancel", { job }),

@@ -33,7 +33,7 @@
     );
     const job = observeStatus(
         untrack(() => client),
-        () => { void list.refresh(); if (account === unifiedInboxId) void loadUnified(); }
+        () => { void list.refresh(); if (account === unifiedInboxId && !restoring) void loadUnified(); }
     );
 
     async function loadUnified() {
@@ -65,7 +65,10 @@
     async function restore() {
         const current = restoringFolder.begin();
         try {
-            if (view.folder) {
+            if (account === unifiedInboxId && !view.folder) {
+                const item = await client.folder(unifiedInboxId);
+                if (current() && item) selectFolder(item);
+            } else if (view.folder) {
                 const previous = await client.folder(view.folder);
                 if (!current()) return;
                 if (account === unifiedInboxId && previous?.id === unifiedInboxId) selectFolder(previous);
