@@ -76,7 +76,7 @@ Producers can attach up to five action references with optional string arguments
 
 `Owner.Stop(ctx)` closes the owner immediately and joins its operations within the caller's budget. Owner activation can be reattached after its previous operations release their resources. Shutdown is cooperative. A Go operation that ignores cancellation can continue running after the deadline expires.
 
-The Workbench's Tasks projection periodically reconciles with the Go snapshot while subscribed. This covers delayed or missing final updates when no later event exposes a revision gap.
+The Workbench's Tasks projection periodically reconciles with the Go snapshot while subscribed: 1 second while active and 15 seconds while idle. This covers delayed or missing final updates when no later event exposes a revision gap. [Background policy](PERFORMANCE.md#background-policy)
 
 ### Action
 

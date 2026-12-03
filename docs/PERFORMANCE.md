@@ -7,7 +7,7 @@ Stage 10.3.6.1 starts with a reproducible baseline. Use the same hardware, OS, W
 - Measure cold launch separately using a consistent launcher and a first usable Workbench marker; record the measurement method and distinguish OS cache state. Use the native inspector or traces for representative input-to-render latencies and RPC counts. Repeat the same task workload and extension lifecycle sequence; record missing events and maximum reconciliation delay.
 - Save baseline JSON and environment notes outside tracked source files. Do not treat old Stage 10.1 metrics as the baseline for the current source, or report unavailable metrics as zero.
 
-No production telemetry or dependency is required. Native timings and final before/after comparisons remain verification work on the target Linux host.
+For a comparable before/after run, build the instrumentation-only commit `87c94b1` in a detached worktree, then build the current revision in the normal checkout. Run both against equivalent isolated profiles, never concurrently with the same profile. No production telemetry or dependency is required. Native timings and final before/after comparisons remain verification work on the target Linux host.
 
 ## Background policy
 

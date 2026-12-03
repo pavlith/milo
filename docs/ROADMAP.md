@@ -23,7 +23,12 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 10.3.3 | Bottom Panel, Output, Tasks and Status Bar | Completed | Transient panel maximization, durable tab selection, scroll-aware Output, task filters and cancellation, and compact Status Bar controls |
 | 10.3.4 | Settings, Extensions and Notification Center | Completed | Remembered Settings categories, guarded local extension management, and inbox filters with Do Not Disturb |
 | 10.3.5 | Command Center and keyboard navigation | Implemented; verification pending | Fuzzy search, ranked commands, bounded recents, shortcut reference and visible-region navigation |
-| 10.3.6 | Performance, final cleanup and verification | Planned | Comparable measurements, comprehensive checks, native X11/Wayland regression and release readiness |
+| 10.3.6 | Performance, final cleanup and verification | In progress | Comparable measurements, comprehensive checks, native X11/Wayland regression and release readiness |
+| 10.3.6.1 | Baseline and background performance | Implemented; native verification pending | Adaptive task and extension reconciliation, bounded retry, reproducible measurements |
+| 10.3.6.2 | Frontend and rendering optimization | Planned | Workspace persistence and measured rendering improvements |
+| 10.3.6.3 | Legacy and dependency cleanup | Planned | Remove confirmed unused code, dependencies and styles |
+| 10.3.6.4 | Linux desktop integration | Planned | Application icon, desktop entry and release packaging |
+| 10.3.6.5 | Final verification and Mail readiness | Planned | Full regression checks, actual before/after metrics and SDK limitations |
 | 11 | Mail extension migration | Planned | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
 | 12 | Marketplace and public distribution | Planned | Actual isolation/trust policy, package integrity, publisher validation, update rollback and registry UI |
 
@@ -322,3 +327,17 @@ Comprehensive native testing and performance measurements are deferred to Stage 
 The existing fuzzy matcher, bounded owner-scoped command history and function-key binding model are integrated into the Workbench. Built-in providers rank matches; extension providers retain their own search semantics and cancellation. The Command Center highlights matches, groups commands and remembers successful listed argument-free invocations from the center. Type `?` in Search or select Keyboard Shortcuts in the Command Palette for a read-only searchable reference. Ctrl+1/2 focuses an existing editor group, restoring a maximized Bottom Panel if necessary. F6/Shift+F6 cycles available host regions, including the focused editor group, without opening hidden panes. Host keyboard shortcuts do not cross the isolated extension iframe boundary.
 
 Focused regression tests cover fuzzy matching, history, function keys, region order, live context revalidation and owner-aware result deduplication. The connector editing environment cannot run the repository's pinned Go/Node/pnpm/Wails toolchain or native smoke tests. Run `task check`, `task test`, `task build` and focused native X11 checks of keyboard navigation, Command Center and repeated Settings opening before marking this stage completed. Comprehensive Wayland and performance verification remain in Stage 10.3.6.
+
+
+## Stage 10.3.6.1 implementation — native verification pending
+
+[Performance measurement and background policy](PERFORMANCE.md). Baseline instrumentation commit: `87c94b1` (before the polling changes). Tasks reconcile every 1 second while active and 15 seconds while idle. Revision gaps trigger immediate reconciliation, with bounded exponential retry on stalled or failed reads. Unchanged revisions are not published. Extension catalog polling stops when inactive and healthy, uses 5 seconds with the manager open and 10 seconds when closed with live sessions, and suppresses identical catalog publications while preserving lifecycle reconciliation.
+
+| Check | Result |
+| --- | --- |
+| Projection unit tests | All six tests in `frontend/tests/projection.test.mjs` passed under Node 22.16.0 with `--experimental-strip-types`, using source and test files with Git blob hashes identical to the committed files. |
+| Projection standalone TypeScript check | Passed with the locally available TypeScript compiler and strict DOM/ES2022 options. |
+| Measurement script smoke | Passed under Node 22.16.0 against a temporary Git repository and a Linux sleep process; missing build artifacts were null and CPU/RSS/PSS sampling produced a report. This is not a Milo performance measurement. |
+| Full frontend/Go checks and native smoke | Pending. Repository Go 1.26, pnpm, Task and Wails toolchain are unavailable in the connector environment. |
+
+Expected steady-state Task snapshot frequency falls from 60 to 4 requests/minute while idle; active fallback stays at one request/second. Active extension catalog fallback with a closed manager falls from 12 to 6 requests/minute. These are nominal timer rates, not measured RPC throughput. Lost task-start events may take up to 15 seconds plus RPC time to discover; missed extension lifecycle events while the manager is closed may take up to 10 seconds plus RPC time. Native event delivery, startup, CPU, memory, full builds and final comparable measurements must be verified on the target Linux host.
