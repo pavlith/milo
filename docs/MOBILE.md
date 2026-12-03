@@ -71,28 +71,28 @@ for an AVD.
 
 ## Continuous integration
 
-The independent [Android CI workflow](../.github/workflows/android-ci.yml)
-runs for dev/main pushes and pull requests, or manual dispatch. It uses
-the existing Go, Node, pnpm, Task and Wails pins, JDK 21, SDK 36,
-build-tools 36.0.0 and NDK 29.0.14206865. It builds arm64 through
-`task android:build`, checks the APK archive, application ID, version,
-ABI and signature, then stages:
+The independent [CI / Android workflow](../.github/workflows/ci-android.yml)
+uses the shared toolchain, JDK 21, SDK 36, build-tools 36.0.0 and NDK
+29.0.14206865. Quick mode runs on dev changes and PRs to dev; full mode on
+main changes, PRs to main and manual dispatch adds doctor and plan checks.
+Documentation-only pushes are skipped; PRs still run.
 
-- `milo-<version>-android-arm64.apk`
-- matching SHA-256 checksum
-- APK contents, badging and signature reports
+`task ci:android ARCH=arm64` builds and verifies the test-signed APK.
+`task android:verify ARCH=arm64` checks an existing APK and stages
+`dist/android/arm64/milo-<version>-android-arm64-debug.apk` and checksum.
+The `milo-android-arm64-debug` artifact contains the APK and checksum;
+`milo-build-report-android-arm64` contains inspection reports. Both are
+retained for 14 days. The local binary path in bin/android is unchanged.
 
-Download the `milo-android-arm64` artifact from a successful Android CI run
-on GitHub Actions (14-day retention), extract the archive and install the
-APK with adb or the Android package installer. This is a test-signed build,
-not a public release. Debug signing keys may vary between runners, so a
+The debug suffix denotes test signing, not a Play Store release or a
+different native build mode. Debug keys may vary between runners, so a
 later build may require uninstalling the previous test APK (which deletes
 its local data). No signing credentials are stored in the repository.
 
-Linux CI and Linux Release remain independent. Android CI does not start an
-emulator and therefore cannot establish that the UI, Go bridge or events
-work on-device. The first successful CI execution and owner phone smoke are
-recorded below.
+Linux and Android CI remain independent. Android CI does not start an
+emulator and cannot establish that the UI, Go bridge or events work on-device.
+See [CI documentation](CI.md) for the workflow and package policy. The first
+successful CI execution and owner phone smoke are recorded below.
 
 ## Device smoke checklist
 

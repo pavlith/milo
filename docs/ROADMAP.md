@@ -29,6 +29,7 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 10.3.6.3 | Legacy and dependency cleanup | Implemented; verification pending | Removed obsolete drag-and-drop dependency, unused sidebar component and superseded search helper |
 | 10.3.6.4 | Linux desktop integration | Implemented; native verification pending | Embedded icon, XDG user-local registration, development and release launchers |
 | 10.3.6.5 | GitHub Actions & CI/CD | Implemented; Linux CI passed | Linux verification, SDK and example checks, downloadable release artifacts, guarded tag publication |
+| 10.3.6.5.1 | CI/CD consolidation and artifact standardization | Implemented; refactored CI verification pending | Shared toolchain, consistent platform naming, quick/full policy and versioned artifacts |
 | 10.3.6.6 | Final verification and Mail readiness | Planned | Full regression checks, native icon and X11/Wayland verification, actual before/after metrics and SDK limitations |
 | 11 | Mail extension migration | Planned | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
 | 12 | Marketplace and public distribution | Planned | Actual isolation/trust policy, package integrity, publisher validation, update rollback and registry UI |
@@ -407,11 +408,11 @@ The development launcher refers to the current checkout; moving or removing that
 
 ## Stage 10.3.6.5 implementation — first CI run pending
 
-[Linux CI workflow](../.github/workflows/ci.yml) verifies pushes and pull requests targeting dev/main on a GitHub-hosted Ubuntu 24.04 amd64 runner. The toolchain uses Go 1.27.3, the repository Node version and pnpm package-manager pin, Task v3.54.0 and the Wails CLI version from go.mod. Go modules and both pnpm lockfiles are cached. Linux development packages include GTK4, WebKitGTK 6.0 and desktop-file-utils.
+[Linux CI workflow](../.github/workflows/ci-linux.yml) verifies pushes and pull requests targeting dev/main on a GitHub-hosted Ubuntu 24.04 amd64 runner. The toolchain uses Go 1.27.3, the repository Node version and pnpm package-manager pin, Task v3.54.0 and the Wails CLI version from go.mod. Go modules and both pnpm lockfiles are cached. Linux development packages include GTK4, WebKitGTK 6.0 and desktop-file-utils.
 
 The workflow runs the existing Taskfile verification, checks generated bindings for drift, runs host and SDK race tests, packages the independent Hello World extension and packages the verified production binary without a second production build. It checks archive checksums, the executable version and user-local installation in a temporary profile. Successful runs upload the Core archive, SHA-256, build-size metrics and a separate Hello World archive (retaining executable permissions).
 
-[Release workflow](../.github/workflows/release.yml) reuses the same verification on manual dispatch or version-tag push. Manual dispatch only creates artifacts. Publication requires a matching vMAJOR.MINOR.PATCH tag on a commit reachable from main and a successful build. Only the publish job receives contents-write permission. No tag, release, branch merge, required status check or repository setting was created or changed by this stage.
+[Release workflow](../.github/workflows/release-linux.yml) reuses the same verification on manual dispatch or version-tag push. Manual dispatch only creates artifacts. Publication requires a matching vMAJOR.MINOR.PATCH tag on a commit reachable from main and a successful build. Only the publish job receives contents-write permission. No tag, release, branch merge, required status check or repository setting was created or changed by this stage.
 
 The workflow files and Taskfile changes were committed to dev. At initial inspection GitHub returned no run for the workflow-introduction commit. Subsequent [Linux CI #47057512794](https://github.com/pavlith/milo/actions/runs/47057512794) passed on 2026-12-03. Tagged release publication remains unverified. GUI startup, icon matching and interactive X11/Wayland smoke tests are not covered by this headless workflow and remain Stage 10.3.6.6 requirements.
 
@@ -419,3 +420,10 @@ The workflow files and Taskfile changes were committed to dev. At initial inspec
 ### Debian package delivery
 
 Linux release packaging now produces `milo_VERSION_amd64.deb` alongside the portable tar.gz, using the same validated binary and license staging directory. Debian packaging uses dpkg-deb and dpkg-shlibdeps (dpkg-dev required), explicit GTK4/WebKitGTK 6.0 and hicolor runtime dependencies, a system desktop entry and both icon sizes. CI verifies checksums, package metadata and installation/removal through APT on Ubuntu 24.04. Tagged releases include both formats and their checksums. No package is published or installed on the user's system by this change. CI execution and cross-distribution compatibility remain to be verified.
+
+
+## Stage 10.3.6.5.1 implementation — refactored CI verification pending
+
+See [CI/CD](CI.md). Renamed three workflows, extracted shared toolchain installation, introduced .go-version, moved package validation to scripts and Taskfile, and split quick dev checks from full main/manual/release checks. Linux retains DEB and portable tar.gz delivery, Android retains test-signed arm64 APK delivery, and the example archive now uses its own manifest version. Reports are separate from installable package artifacts. Existing public development commands, pinned tools, Linux and Android application IDs, and test-signing behavior remain unchanged. Documentation-only pushes are filtered, while all PRs retain checks.
+
+The original successful runs remain historical verification, not proof of the new workflow. Refactored Linux/Android CI and full mode must be verified; no release was published, no branch protection changed, and no timing improvement is claimed yet.

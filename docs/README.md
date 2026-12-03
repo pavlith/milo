@@ -7,6 +7,7 @@ Milo is a universal, extensible Linux-first desktop platform. The native host an
 - [Workbench](WORKBENCH.md) describes the seven regions, the editor lifecycle, groups and UI contributions.
 - [Modules](MODULES.md) documents the implemented APIs and the remaining Core MVP module contracts.
 - [Extensions](EXTENSIONS.md) documents the SDK, lifecycle, trust boundary and local package format.
+- [CI/CD](CI.md) describes the platform workflows, toolchain, artifact names and local verification.
 - [Performance](PERFORMANCE.md) describes the measurement procedure and background reconciliation policy.
 - [Codex guide](CODEX.md) describes how to implement and verify a stage.
 - [Hello World example](../extensions/examples/hello-world/README.md) shows how to build, install and exercise an independent extension.

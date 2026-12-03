@@ -28,7 +28,7 @@ jobs:
       WAILS_EXP_USE_WAKE: '1'
       ANDROID_NDK_VERSION: '29.0.14206865'
       ANDROID_BUILD_TOOLS: '36.0.0'
-      FULL: ${{ inputs.full || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.base_ref == 'main' }}
+      FULL: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.base_ref == 'main' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -69,14 +69,11 @@ jobs:
           echo "$sdk/build-tools/$ANDROID_BUILD_TOOLS" >> "$GITHUB_PATH"
           echo "$sdk/platform-tools" >> "$GITHUB_PATH"
 
-      - name: Verify prerequisites
-        if: env.FULL == 'true'
-        run: |
-          task android:doctor
-          task android:plan
-
       - name: Verify and build APK
-        run: task ci:android ARCH=arm64
+        run: |
+          mode=quick
+          if [[ "$FULL" == true ]]; then mode=full; fi
+          task ci:android ARCH=arm64 MODE="$mode"
 
       - name: Build report
         run: task ci:report PLATFORM=android-arm64

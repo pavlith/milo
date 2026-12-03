@@ -78,13 +78,20 @@ Use `task fmt` to format sources, `task version` to inspect the toolchain and `t
 
 ## Continuous integration
 
-[GitHub Actions](https://github.com/pavlith/milo/actions) verifies pushes and pull requests to dev and main on Ubuntu 24.04 amd64. Linux CI uses the Taskfile to run checks, tests, race tests, a production build, independent SDK and Hello World verification, and release installation checks. A successful run retains the Linux Debian package and portable archive, checksums, performance size report and Hello World package as downloadable artifacts for 14 days.
+[GitHub Actions](https://github.com/pavlith/milo/actions) uses independent [CI / Linux](.github/workflows/ci-linux.yml) and [CI / Android](.github/workflows/ci-android.yml) workflows with one shared toolchain action. Go is pinned in `.go-version`, Node in `.node-version`, pnpm in the frontend package manifest, Wails in go.mod and Task in the shared action.
 
-`task release:package` packages an existing production build without rebuilding; `task release` still builds first. The Linux Release workflow can be run manually after it is present on the default branch. Manual runs build artifacts without publishing; a pushed version tag matching the product version on a commit reachable from main triggers verification and then GitHub Release publication. Native X11/Wayland and performance measurements still require a desktop session.
+Pushes to dev and PRs targeting dev run quick checks and generate installable Linux and Android test packages. Pushes to main, PRs targeting main, and manual dispatch run full checks. Documentation-only pushes (docs/ and root README) are ignored; PR checks are not path-filtered. Linux full mode adds race tests and APT installation/removal on a disposable GitHub-hosted runner. Android full mode adds doctor and build-plan diagnostics. Use the root Taskfile to reproduce quick CI locally:
+
+```sh
+task ci:linux
+task ci:android ARCH=arm64
+```
+
+Successful builds retain versioned packages, checksums and separate per-platform build reports for 14 days. `task release:package` packages an existing Linux production build without rebuilding; `task release` still builds first. [Release / Linux](.github/workflows/release-linux.yml) reuses full Linux verification. Manual dispatch (once the workflow is on the default branch) builds without publishing; a pushed matching version tag on a commit reachable from main publishes DEB and tar.gz assets. Native UI checks remain separate. [CI documentation](docs/CI.md)
 
 ## Experimental Android support
 
-[Android CI](https://github.com/pavlith/milo/actions/workflows/android-ci.yml) builds an Android App Bundle with Wake and converts it to an experimental arm64 APK using Google Bundletool, independently of Linux CI on pushes and pull requests to dev/main. Successful runs retain `milo-android-arm64` (APK, SHA-256 and inspection reports) for 14 days. The APK uses test signing, is not a Play Store release, and was smoke-tested on a phone for M01.
+[Android CI](https://github.com/pavlith/milo/actions/workflows/ci-android.yml) builds an Android App Bundle with Wake and converts it to an experimental arm64 APK using Google Bundletool, independently of Linux CI on pushes and pull requests to dev/main. Successful runs retain `milo-android-arm64-debug` (APK and SHA-256) and `milo-build-report-android-arm64` (inspection reports) for 14 days. The APK uses test signing, is not a Play Store release, and was smoke-tested on a phone for M01.
 
 
 M01 introduces an isolated diagnostic host, not the full Mobile Workbench.

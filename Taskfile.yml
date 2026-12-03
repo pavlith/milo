@@ -268,11 +268,13 @@ tasks:
       - bash build/android/verify-apk.sh '{{.ARCH}}'
 
   ci:android:
-    desc: Reproduce Android CI build and validation
+    desc: Reproduce Android CI build and validation (MODE=quick or full)
     vars:
       ARCH: '{{default "arm64" .ARCH}}'
+      MODE: '{{default "quick" .MODE}}'
     cmds:
       - task: deps
+      - 'if [ "{{.MODE}}" = full ]; then task android:doctor && task android:plan ARCH={{.ARCH}}; fi'
       - task: frontend:check
       - go test ./mobile
       - task: android:build
