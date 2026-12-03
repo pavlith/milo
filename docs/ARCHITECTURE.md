@@ -17,7 +17,7 @@
 | --- | --- |
 | Core | Bootstrap, platform paths, service lifecycle, registration infrastructure, IPC and extension supervision |
 | Modules | Trusted system services and their Workbench contributions |
-| Extensions | Independently installed domain logic, domain storage and UI |
+| Extensions | Domain logic, storage and UI distributed as Linux packages or Android APK bundles |
 | Workbench | Svelte rendering, layout, tabs, reactive UI state, keyboard interaction, themes and translations |
 | SDK | Versioned public schemas, protocol and clients for capability-scoped extension access |
 
@@ -67,7 +67,8 @@ The trusted Workbench uses the Contribution Registry to register activities, vie
 
 ## Local extension runtime
 
-Extensions are installed from local directories and require explicit activation. The Go host validates the manifest and negotiates the API version over a bounded JSON-RPC subprocess connection. It derives ownership from each activation, uses the existing Go service APIs and releases them through a standalone module scope. The Workbench connects declared UI surfaces to the Contribution Registry and closes owned editors before deactivation. External frames have opaque origins and communicate through a validated MessagePort. Public distribution and OS sandboxing are later work. [Extension boundary](EXTENSIONS.md)
+Linux extensions install from local directories. The host validates their manifests and negotiates the API version over a bounded JSON-RPC subprocess connection. Their external frames use opaque origins and a validated MessagePort. Android registers trusted bundles at build time and uses their compiled Go handlers and Svelte components. Both modes use the same Go service permissions, session ownership, module scopes and Workbench contribution lifecycle. EditorManager guards closing extension resources. [Extension boundary](EXTENSIONS.md)
+
 
 ## Current frontend mechanisms and planned transitions
 
@@ -83,9 +84,10 @@ Mutually exclusive build constraints select `host_desktop.go` and
 `host_android.go`. Android uses Wails Mobile's private files directory for the
 configuration, data and cache paths. Wails installs its JNI bridge before
 the Go entry point and starts the graph before serving the embedded
-Workbench. Android keeps the diagnostic service and shares the six system
-modules. Desktop owns the native window protocol and the Extensions
-subprocess host. [Storage, startup and shutdown](stages/mobile/system-modules.md#android-host)
+Workbench. The Android process owns one module graph with the six shared system
+modules, the bundled Extensions host and the diagnostics service. Activity
+recreation reconnects to the running graph. Desktop supplies the native
+window protocol and Linux subprocess execution. [Android lifecycle](stages/mobile/native-integration.md)
 
 ## Shared Workbench Runtime
 
@@ -105,8 +107,10 @@ and instantiate its adapter. The platform contract exposes supported lifecycle,
 window, navigation and native service capabilities together with theme and
 preference storage. Both adapters expose typed Settings, Logger, Notify,
 Task, Action and Search bindings. Android uses Wails' JavaScriptInterface
-transport and also exposes diagnostics. Native catalogs synchronize into
-the same contribution, action and search registries on both platforms.
+transport and exposes diagnostics and typed capabilities for supported native
+operations. Native catalogs synchronize into the same contribution, action
+and search registries on both platforms. Android suspends presentation
+subscriptions when hidden and reconciles revisions after resuming.
 
 Terminal teardown aborts the Workbench lifetime and disposes native
 subscriptions and the adapter. Normal extension deactivation still closes

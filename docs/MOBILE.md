@@ -4,12 +4,12 @@ Android opens the Mobile Workbench with Home, Search and Settings. Home
 shows the Go runtime connection, unread notifications, active tasks and
 registered resources. Tap Notifications or Tasks on Home, or open Output
 from Settings. Search includes system actions, preferences and native task
-history. Settings also links to About Milo and Runtime diagnostics.
+history. Settings also links to Extensions, About Milo and Runtime diagnostics.
 [Design system](stages/mobile/design-system.md) · [Navigation](stages/mobile/mobile-workbench.md)
 
 Android uses Wails `v3.2.0-nightly.20261123`, Wake and the shared Svelte/Vite
 frontend. The host starts Settings, Logger, Notify, Task, Action and Search
-alongside Runtime diagnostics. Go stores preferences, including theme, in
+alongside bundled Extensions and Runtime diagnostics. Go stores preferences, including theme, in
 app-private storage. Linux remains the supported release platform.
 [System modules and verification](stages/mobile/system-modules.md) · [M01 acceptance](stages/mobile/bootstrap.md#verification)
 
@@ -94,13 +94,17 @@ successful CI execution and owner phone smoke are recorded with [M01](stages/mob
 
 ## Scope and known limitations
 
-Android is experimental in the pinned Wails release. The App Bar Back
-control handles resource close protection, and the host handles system Back.
-The inbox and toasts are delivered inside the Workbench. The Android Wails
-pin keeps the Go application alive across Activity recreation. Physical
-regression checks include backgrounding, resuming, closing and reopening the
-Activity. [M06 device checklist](stages/mobile/system-modules.md#device-checks)
+Android is experimental in the pinned Wails release. The App Bar Back control
+handles resource close protection, including dirty editors. Android handles
+system Back. The app keeps the Go graph across Activity recreation, and the
+Workbench reconnects to active extensions and revisioned services. Output
+can copy visible records to the clipboard. The trusted Workbench exposes
+bounded document selection and reports native capabilities according to
+the host and WebView. [Capabilities and device verification](stages/mobile/native-integration.md)
 
-Extensions and their Linux subprocess host run on Desktop. M07 tracks the
-Android extension runtime. OS notifications, push, background sync, iOS and
-store publishing remain outside the current Android build.
+Hello World is the initial bundle. Open **Settings → Extensions** to
+activate it and open its destination, or find the resource in Search.
+Bundled Go and Svelte code ships with the APK. [Extension runtime](stages/mobile/extension-runtime.md)
+
+Notifications use the in-app inbox and toasts. Push, background sync, iOS
+and store publishing are outside the current Android build.

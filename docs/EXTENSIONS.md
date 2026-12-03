@@ -4,6 +4,8 @@ Milo supports explicitly trusted local developer packages on Linux amd64 and arm
 
 **Deactivate** first closes the extension's tabs through the Workbench's protected editor close flow. It then removes the activation's contributions, cancels registered operations and stops its subprocess. Failed activation rolls back partial registrations. Use **Retry Activation** to retry a failed package after resolving its diagnostic. Lifecycle operations are serialized per package. An unexpected exit marks the package failed and removes its available contributions. The row menu offers **Uninstall** for an inactive package and asks for confirmation before removing its files. Extension-owned data stays in `$XDG_DATA_HOME/milo-platform/extensions/data/<id>`, with the usual XDG default of `~/.local/share`. Installed versions live under `extensions/packages/<id>/<version>` within the Milo data root. Reinstalling requires uninstalling the previous package first.
 
+On Android, open **Settings → Extensions** for APK-bundled extensions. The screen shows name, version, description, compatible platforms, capabilities, status and activation diagnostics. Activate or deactivate each bundle explicitly. To change the installed bundles, install a different APK. [Android runtime and registration](stages/mobile/extension-runtime.md)
+
 ## API version 1 package
 
 A package is an unpacked directory with a UTF-8 `manifest.json` and one or both entrypoints. The host stages a copy on the same filesystem and atomically installs it. It rejects symlinks, special files, traversal, unsupported platforms, invalid API or version values, conflicting IDs, unknown permissions and invalid contribution targets. Package files are limited to 64 MiB total and 512 entries. The manifest is limited to 64 KiB and the frontend HTML to 1 MiB.
@@ -57,11 +59,13 @@ The process communicates via UTF-8 JSON-RPC 2.0 over stdin and stdout, with one 
 | `logger.write` | Publish an owner-labelled message through Milo Logger. |
 | `notify.publish` | Publish in-app notifications with optional references to owned actions. |
 | `settings.theme` | Read Milo's theme preference. |
-| `task.run` | Start a cancellable Go task handled by the subprocess. API v1 reports indeterminate progress. |
+| `task.run` | Start a cancellable Go task handled by the extension backend. API v1 reports indeterminate progress. |
 
 The host derives ownership from the connection or the Workbench activation and verifies grants and arguments per call. Stable errors include incompatible (`-32001`), permission denied (`-32002`), unavailable (`-32003`), invalid arguments (`-32602`), cancelled (`-32800`) and internal (`-32603`). The Go Action and Search registries remain authoritative for native registrations. The Workbench consumes their existing catalogs and uses the Contribution Registry for UI registrations.
 
-## Isolated TypeScript UI
+A trusted bundled backend uses the same Go SDK handler and client. The host calls its handlers in-process and applies the same grants, scope and owner validation. The extension's transport-independent Go package can serve both builds. Android-specific build registration and Svelte entrypoints stay in the application composition and Workbench. [Hello World](../extensions/examples/hello-world/README.md)
+
+## Isolated TypeScript UI on Linux
 
 Bundle HTML, JavaScript and CSS into one frontend HTML document. Resources can be inlined, with data URLs for images and fonts. Milo renders the document in an iframe with `sandbox="allow-scripts"` and an opaque origin. The document's CSP permits inline scripts and styles and blocks network fetches, external script loads, forms and nested frames. The iframe has no host DOM access. The pinned Wails Linux guard blocks reserved native messages from child frames.
 

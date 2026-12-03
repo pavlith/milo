@@ -91,7 +91,8 @@ The Workbench has local Actions, Editors and Settings providers. Settings result
 
 ### Extensions
 
-The Extensions module depends on Action, Search, Logger, Notify, Settings and Task. It supervises local backend processes and binds native registrations and task owners to a Go scope for each activation. The Workbench installs and activates packages through the Extensions dialog and registers their UI through the existing Contribution Registry. Approved deactivation releases that activation's resources. The module stops active sessions during host shutdown. [Package, SDK and permissions](EXTENSIONS.md)
+The Extensions module depends on Action, Search, Logger, Notify, Settings and Task. It supervises installed subprocesses on Linux and invokes trusted bundled Go handlers directly on Android. Native registrations and task owners belong to a Go scope for each activation. Both Workbenches register their UI through the Contribution Registry, close owned editors through EditorManager and release the activation after deactivation or rollback. The module stops active sessions during Go host shutdown. Android Activity recreation reconnects to the current session catalog. [Package, SDK and permissions](EXTENSIONS.md) · [Android lifecycle](stages/mobile/native-integration.md)
+
 
 ## Verification
 

@@ -21,4 +21,17 @@ In Milo, open **Edit → Extensions**. Enter the absolute path to this example's
 - Search for **hello** with **Ctrl+P** and choose **Hello World Extension** to open the editor from the backend's search result.
 - Return to Extensions to deactivate, reactivate, or uninstall the package. Deactivation removes the extension's sidebar, editor tab, menu entries, commands, search provider and footer item. The example's input is transient.
 
+## Android bundle
+
+In **Settings → Extensions**, activate **Hello World**. Its bottom navigation
+destination opens the same greeting resource as the Go search result. Send
+a greeting to exercise Output and Notifications. Choose **Start demo task**
+to open Tasks and cancel the run. Deactivate the extension from Settings
+to remove its destination and resource. It can be activated again from the
+same screen.
+
+The Linux Go executable and Android bundle use the shared handlers in
+`backend/`. On Linux, run **Start Hello World Demo Task** from the command
+palette and view the run in Tasks. [Bundled registration](../../../docs/stages/mobile/extension-runtime.md)
+
 [Host and SDK contract](../../../docs/EXTENSIONS.md)
