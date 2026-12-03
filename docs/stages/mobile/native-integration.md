@@ -21,7 +21,7 @@ Document export and sharing accept bytes supplied by trusted Workbench code. The
 
 Focused tests cover the process-wide startup guard, projection reconciliation after resuming, native subscription disposal, unavailable capabilities, clipboard read-back, bounded document reads, selection cancellation, and export and share errors. See the [M07 stage](extension-runtime.md#verification) for the extension regressions.
 
-The combined M07–M08 baseline `e390d1b` passed [Linux CI](https://github.com/pavlith/milo/actions/runs/47083133759). [Android CI](https://github.com/pavlith/milo/actions/runs/47083133744) was in_progress at the time of this update. The subsequent lifecycle correction adds a regression test for native pause while the WebView remains visible, both resume/visibility orderings, and disposal before registration. Verification of that correction is pending CI.
+The combined M07–M08 baseline `e390d1b` passed [Linux CI](https://github.com/pavlith/milo/actions/runs/47083133759). [Android CI](https://github.com/pavlith/milo/actions/runs/47083133744) also passed the APK build and artifact checks. [Baseline APK and checksum](https://github.com/pavlith/milo/actions/runs/47083133744/artifacts/15708076517). The subsequent lifecycle correction adds a regression test for native pause while the WebView remains visible, both resume/visibility orderings, and disposal before registration. Verification of that correction (`4ac2062`) is pending [Linux CI](https://github.com/pavlith/milo/actions/runs/47083897133) and [Android CI](https://github.com/pavlith/milo/actions/runs/47083897092).
 
 ## Device acceptance checklist
 
