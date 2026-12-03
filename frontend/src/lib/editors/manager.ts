@@ -183,7 +183,24 @@ export class EditorManager {
         const groups = this.workspace.groups.map((group) =>
             group === source ? removeTabs(group, new Set([id])) : { ...target, tabs: pinnedFirst(tabs), activeId: id }
         );
-        this.update({ ...this.workspace, groups, focusedGroupId: targetId });
+        this.updateAfterRemoval(groups, targetId);
+    }
+
+    mergeGroups(targetId = this.workspace.focusedGroupId): boolean {
+        if (this.closing || this.shuttingDown) return false;
+        const target = this.group(targetId);
+        const source = this.workspace.groups.find((group) => group !== target);
+        if (!target || !source) return false;
+        const hasPreview = target.tabs.some((tab) => tab.preview);
+        const moved = source.tabs.map((tab) => ({
+            ...tab,
+            groupId: target.id,
+            preview: tab.preview && !hasPreview,
+        }));
+        const tabs = pinnedFirst([...target.tabs, ...moved]);
+        const activeId = target.activeId ?? source.activeId ?? tabs[0]?.id ?? null;
+        this.update({ ...this.workspace, groups: [{ ...target, tabs, activeId }], focusedGroupId: target.id });
+        return true;
     }
 
     closeGroup(id: string): Promise<boolean> {
@@ -417,7 +434,16 @@ export class EditorManager {
             return removeTabs(group, removed);
         });
         for (const id of removed) this.disposeSession(id);
-        this.update({ ...this.workspace, groups });
+        this.updateAfterRemoval(groups);
+    }
+
+    // Keep an explicitly opened empty split until the user closes it or adds a tab.
+    // Only collapse groups that became empty as a result of this operation.
+    private updateAfterRemoval(groups: readonly EditorGroup[], focusedGroupId = this.workspace.focusedGroupId): void {
+        const remaining = groups.filter((group) => group.tabs.length || !this.group(group.id)?.tabs.length);
+        const retained = remaining.length ? remaining : [groups.find((group) => group.id === focusedGroupId) ?? groups[0]];
+        const focus = retained.find((group) => group.id === focusedGroupId) ?? retained[0];
+        this.update({ ...this.workspace, groups: retained, focusedGroupId: focus.id });
     }
 
     private disposeSession(id: string): void {

@@ -445,7 +445,7 @@ test("invalid workspace recovers safely from duplicate IDs, missing types and un
         singleton
     );
     assert.equal(result.focusedGroupId, "first");
-    assert.deepEqual(result.groups.map(ids), [["available", "second-preview", "settings"], []]);
+    assert.deepEqual(result.groups.map(ids), [["available", "second-preview", "settings"]]);
     assert.equal(result.groups[0].activeId, "available");
     assert.equal(result.groups[0].tabs[0].title, "alpha");
     assert.deepEqual(
@@ -456,4 +456,72 @@ test("invalid workspace recovers safely from duplicate IDs, missing types and un
         restoreWorkbench({ version: 99 }, registry, singleton).groups[0].tabs[0].editorTypeId,
         singleton.editorTypeId
     );
+});
+
+test("closing the last tab collapses a populated split but keeps an explicitly opened empty group", async () => {
+    const { editor, close } = fixture();
+    const left = editor.open(singleton);
+    editor.splitRight();
+    const right = editor.focusedGroup.id;
+    assert.equal(editor.state.groups.length, 2);
+    assert.equal(editor.focusedGroup.tabs.length, 0);
+    const tab = editor.open(resource());
+    assert.equal(tab.groupId, right);
+    assert.equal(await close(tab.id), true);
+    assert.equal(editor.state.groups.length, 1);
+    assert.equal(editor.focusedGroup.activeId, left.id);
+    assert.equal(await close(left.id), true);
+    assert.equal(editor.state.groups.length, 1);
+    assert.equal(editor.focusedGroup.tabs.length, 0);
+});
+
+test("moving the last tab removes its source group without disposing the session", () => {
+    const { editor, report, tab } = fixture();
+    const first = editor.open(singleton);
+    editor.splitRight();
+    const moved = editor.open(resource());
+    report(moved.id);
+    const session = editor.context(moved.id);
+    editor.moveToOtherGroup(moved.id);
+    assert.equal(editor.state.groups.length, 1);
+    assert.equal(editor.focusedGroup.id, first.groupId);
+    assert.equal(editor.focusedGroup.activeId, moved.id);
+    assert.equal(tab(moved.id).dirty, true);
+    assert.strictEqual(editor.context(moved.id), session);
+});
+
+test("merging groups preserves dirty pinned tabs, sessions and a single preview", () => {
+    const { editor, report, tab } = fixture();
+    const pinned = editor.open(resource("alpha"));
+    editor.pin(pinned.id, true);
+    report(pinned.id);
+    const session = editor.context(pinned.id);
+    editor.open(resource("beta"), { preview: true });
+    editor.splitRight();
+    const right = editor.open(resource("gamma"), { preview: true });
+    const target = editor.focusedGroup.id;
+    assert.equal(editor.mergeGroups(), true);
+    assert.equal(editor.state.groups.length, 1);
+    assert.equal(editor.focusedGroup.id, target);
+    assert.equal(editor.focusedGroup.activeId, right.id);
+    assert.equal(editor.focusedGroup.tabs.filter((tab) => tab.preview).length, 1);
+    assert.equal(tab(pinned.id).dirty, true);
+    assert.equal(editor.focusedGroup.tabs[0].id, pinned.id);
+    assert.strictEqual(editor.context(pinned.id), session);
+});
+
+test("workspace restoration drops empty splits and retains at least one group", () => {
+    const { editor, registry } = fixture();
+    const left = editor.open(singleton);
+    editor.splitRight();
+    const restored = restoreWorkbench(
+        { version: 3, editor: serializeEditorWorkspace(editor.state, registry) }, registry
+    );
+    assert.equal(restored.groups.length, 1);
+    assert.equal(restored.focusedGroupId, left.groupId);
+    const empty = restoreWorkbench({
+        version: 3, editor: { groups: [{ id: "one", tabs: [] }, { id: "two", tabs: [] }] }
+    }, registry);
+    assert.equal(empty.groups.length, 1);
+    assert.equal(empty.groups[0].tabs.length, 0);
 });

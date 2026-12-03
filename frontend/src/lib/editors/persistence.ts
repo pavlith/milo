@@ -53,9 +53,11 @@ export function restoreEditorWorkspace(value: unknown, registry: EditorRegistry)
     }
 
     if (!groups.length) return;
+    const populated = groups.filter((group) => group.tabs.length > 0);
+    const retained = populated.length ? populated : [groups[0]];
     return {
-        groups,
-        focusedGroupId: groups.find((group) => group.id === input.focusedGroupId)?.id ?? groups[0].id,
+        groups: retained,
+        focusedGroupId: retained.find((group) => group.id === input.focusedGroupId)?.id ?? retained[0].id,
     };
 }
 
