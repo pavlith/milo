@@ -2,7 +2,7 @@
     import { colorTokens, connect, type ActiveResource, type ResourceIcon, type Surface } from "@milo-platform/extension-ui";
     import { onMount } from "svelte";
     import Accounts from "../../accounts.svelte";
-    import { inboxId, mailClient, messageId, type Folder, type Locale, type MailClient } from "../../shared/client";
+    import { inboxId, mailClient, messageId, type Folder, type Locale, type MailClient, type Message as MailMessage } from "../../shared/client";
     import { folderLabel, translator } from "../../shared/i18n";
     import { folderIcon } from "../../shared/folder-icon";
     import Sidebar from "./sidebar.svelte";
@@ -38,6 +38,11 @@
         } catch {
             folderFailed = true;
         }
+    }
+
+    function titleMessage(message: MailMessage) {
+        const subject = message.Subject.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 160);
+        setResourceTitle?.({ en: subject || translator("en")("noSubject"), ru: subject || translator("ru")("noSubject") }, "file");
     }
 
     onMount(() => {
@@ -85,7 +90,7 @@
     {:else if surface.kind === "statusItem"}
         <StatusBar {client} {locale} />
     {:else if surface.id === messageId}
-        <Message {client} {locale} resource={surface.resource} />
+        <Message {client} {locale} resource={surface.resource} onLoaded={titleMessage} />
     {:else if folder}
         <Inbox {client} {locale} {folder} selectedMessage={resources.find(({ id }) => id === messageId)?.resource} />
     {:else if folderFailed || folder === null}

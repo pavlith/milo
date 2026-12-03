@@ -107,5 +107,7 @@
     "unreadFilter": "Unread",
     "messageFilter": "Filter messages",
     "clearSearch": "Clear search",
-    "noUnread": "No unread messages."
+    "noUnread": "No unread messages.",
+    "selectSender": "Select sender",
+    "selectText": "Select message text"
 }
