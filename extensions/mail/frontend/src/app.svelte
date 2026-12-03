@@ -17,6 +17,7 @@
     let surface = $state.raw<Surface>();
     let resources = $state.raw<readonly ActiveResource[]>([]);
     let subscribeRefresh = $state.raw<(listener: () => void) => () => void>();
+    let setResourceDirty: ((value: boolean) => void) | undefined;
     let setResourceTitle: ((title: { en: string; ru?: string }, icon?: ResourceIcon) => void) | undefined;
     let locale = $state<Locale>("en");
     let failed = $state(false);
@@ -69,6 +70,7 @@
                 bridge.onResources((value) => (resources = value));
                 subscribeRefresh = bridge.onRefresh;
                 setResourceTitle = bridge.setResourceTitle;
+                setResourceDirty = bridge.setResourceDirty;
                 surface = bridge.surface;
                 client = mailClient(bridge);
                 if (surface.kind === "editor" && surface.id === inboxId) void readFolder();
@@ -91,7 +93,7 @@
     {:else if surface.kind === "statusItem"}
         <StatusBar {client} {locale} />
     {:else if surface.id === composerId && surface.resource}
-        <Composer {client} {locale} id={surface.resource} onTitle={(subject) => setResourceTitle?.({en:subject || translator("en")("compose"),ru:subject || translator("ru")("compose")},"mail")} />
+        <Composer {client} {locale} id={surface.resource} onDirty={setResourceDirty} onTitle={(subject) => setResourceTitle?.({en:subject || translator("en")("compose"),ru:subject || translator("ru")("compose")},"mail")} />
     {:else if surface.id === messageId}
         <Message {client} {locale} resource={surface.resource} onLoaded={titleMessage} />
     {:else if folder}

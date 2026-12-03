@@ -75,6 +75,7 @@ export function connect(timeoutMS = 3000): Promise<{
     /** Opt in to the host primary-view refresh action for this surface. */
     onRefresh: (listener: () => void) => () => void;
     /** Update the current resource tab title and optional icon; no other tab can be addressed. */
+    setResourceDirty: (dirty: boolean) => void;
     setResourceTitle: (title: { en: string; ru?: string }, icon?: ResourceIcon) => void;
     openSettings: (id: string, section?: string) => Promise<boolean>;
     log: (message: string, level?: "debug" | "info" | "warn" | "error") => Promise<void>;
@@ -173,6 +174,10 @@ export function connect(timeoutMS = 3000): Promise<{
                             if (!refreshListeners.delete(listener) || closed) return;
                             if (!refreshListeners.size) port.postMessage({ type: "milo.refresh.ready", ready: false });
                         };
+                    },
+                    setResourceDirty(dirty) {
+                        if (!closed && event.data.surface.kind === "editor" && event.data.surface.resource)
+                            port.postMessage({ type: "milo.editor.dirty", dirty });
                     },
                     setResourceTitle(title, icon) {
                         if (!closed && event.data.surface.kind === "editor" && event.data.surface.resource)

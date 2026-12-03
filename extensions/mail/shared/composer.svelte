@@ -4,7 +4,7 @@
     import { translator, jobLabel } from "./i18n";
     import { observeStatus } from "./status.svelte";
     import Button from "./button.svelte";
-    let { client, locale, id, mobile=false, onTitle }: {client:MailClient;locale:Locale;id:string;mobile?:boolean;onTitle?:(subject:string)=>void}=$props();
+    let { client, locale, id, mobile=false, onTitle, onDirty }: {client:MailClient;locale:Locale;id:string;mobile?:boolean;onTitle?:(subject:string)=>void;onDirty?:(value:boolean)=>void}=$props();
     let t=$derived(translator(locale));
     let draft=$state<Draft>();
     let accounts=$state.raw<Account[]>([]);
@@ -15,6 +15,7 @@
     const job=observeStatus(untrack(()=>client),()=>{if(draft?.state==="sending"&&!saving)void load();});
     const fingerprint=(d:Draft)=>JSON.stringify([d.account,d.to,d.cc,d.bcc,d.subject,d.body]);
     let dirty=$derived(!!draft && fingerprint(draft)!==baseline);
+    $effect(()=>onDirty?.(dirty||saving));
     let locked=$derived(!draft||draft.state!=="draft"||sending||sendRejected);
     let own=$derived(job.lastStarted&&job.current?.id===job.lastStarted&&job.current.kind==="send"?job.current:undefined);
     let handled="";

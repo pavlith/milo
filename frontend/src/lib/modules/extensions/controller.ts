@@ -106,6 +106,8 @@ export function connectExtensions(
                             : undefined,
                     documentSource,
                     attachRefresh,
+                    setResourceDirty: kind === "editor" && tab?.resource && tab.ownerId === owner && tab.editorTypeId === entry.id
+                        ? (value) => manager.setResourceDirty(tab, value) : undefined,
                     setResourceTitle: kind === "editor" && tab?.resource && tab.ownerId === owner && tab.editorTypeId === entry.id
                         ? (value, iconName) => {
                             // Accept only host-owned icon identifiers, not markup or URLs.

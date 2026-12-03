@@ -18,6 +18,7 @@
         subscribeResources,
         attachRefresh,
         setResourceTitle,
+        setResourceDirty,
         call,
     }: {
         title: DisplayText;
@@ -26,6 +27,7 @@
         documentSource: () => Promise<string>;
         subscribeResources?: (publish: (resources: readonly ActiveResource[]) => void) => () => void;
         attachRefresh?: (handler: () => void) => () => void;
+        setResourceDirty?: (value: unknown) => boolean;
         setResourceTitle?: (value: unknown, icon?: unknown) => boolean;
         call: (method: string, params: unknown, signal: AbortSignal) => Promise<unknown>;
     } = $props();
@@ -124,6 +126,10 @@
             port.onmessage = ({ data }) => {
                 if (lifetime.signal.aborted) return;
                 // UI-only metadata: identity is captured by the host, never sent by the frame.
+                if (data?.type === "milo.editor.dirty") {
+                    if (surface.kind === "editor") setResourceDirty?.(data.dirty);
+                    return;
+                }
                 if (data?.type === "milo.editor.title") {
                     if (surface.kind === "editor") setResourceTitle?.(data.title, data.icon);
                     return;

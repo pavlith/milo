@@ -140,6 +140,21 @@ export class EditorManager {
         return true;
     }
 
+    // A renderer reports only its own resource tab's unsaved state. This
+    // uses existing close feedback, not a remote save/discard capability.
+    setResourceDirty(identity: Pick<EditorTab, "id" | "ownerId" | "editorTypeId" | "resource">, value: unknown): boolean {
+        if (typeof value !== "boolean" || this.shuttingDown || this.unmounted) return false;
+        const tab = this.tab(identity.id);
+        const registration = this.registry.get(identity.editorTypeId);
+        if (!tab || !tab.resource || tab.ownerId !== identity.ownerId || tab.editorTypeId !== identity.editorTypeId ||
+            tab.resource !== identity.resource || registration?.kind !== "resource" || registration.ownerId !== identity.ownerId) return false;
+        if (tab.dirty === value) return true;
+        const record = this.sessions.get(tab.id);
+        if (record) record.revision++;
+        this.changeTab(tab.id, item => ({ ...item, dirty: value, preview: item.preview && !value }));
+        return true;
+    }
+
     openBeside(input: EditorInput): EditorTab | undefined {
         if (this.openingSuspended || this.closing || this.shuttingDown || !this.registry.resolve(input)) return;
         const other = this.workspace.groups.find((group) => group.id !== this.workspace.focusedGroupId);
