@@ -12,6 +12,8 @@
     import Command from "$lib/components/command.svelte";
     import CloseDialog, { EditorCloseDialog } from "$lib/components/editor-area/close-dialog.svelte";
     import WorkbenchLayout from "$lib/components/workbench-layout.svelte";
+    import { focusWorkbenchRegion } from "$lib/components/workbench-focus";
+    import { focusActiveEditor } from "$lib/components/editor-area/focus";
     import WorkbenchHeader, { paneIcons } from "$lib/components/workbench-header.svelte";
     import { connectDesktop } from "$lib/desktop";
     import { registerWelcome } from "$lib/editors/builtins";
@@ -150,6 +152,34 @@
                 run: () => Application.Quit(),
             }
         );
+        for (const [index, id] of [actionIDs.focusFirstGroup, actionIDs.focusSecondGroup].entries()) {
+            add(
+                "action",
+                { id, title: index === 0 ? "workbench.editor.focusFirst" : "workbench.editor.focusSecond",
+                    category: "workbench.editor", binding: { key: String(index + 1), code: "Digit" + (index + 1), editable: true } },
+                {
+                    available,
+                    enabled: () => !!editor.groups[index],
+                    run: async () => {
+                        const group = editor.groups[index];
+                        if (!group) return;
+                        if (layout?.isPanelMaximized()) layout.togglePanelMaximized();
+                        manager.focusGroup(group.id);
+                        await focusActiveEditor(manager);
+                    },
+                }
+            );
+        }
+        for (const [id, title, direction] of [
+            [actionIDs.focusNextRegion, "workbench.layout.focusNext", 1],
+            [actionIDs.focusPreviousRegion, "workbench.layout.focusPrevious", -1],
+        ] as const) {
+            add(
+                "action",
+                { id, title, binding: { key: "F6", noPrimary: true, shift: direction === -1, editable: true } },
+                { available, run: () => focusWorkbenchRegion(direction) }
+            );
+        }
         registerLayoutActions(add, () => layout, {
             ...paneIcons,
             focusMode: Focus,

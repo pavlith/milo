@@ -214,7 +214,7 @@
 
 {#snippet sidebarHeader(region: "primary" | "secondary", title: string)}
     <div class="h-editor-tab flex shrink-0 items-center justify-between gap-1 border-b ps-3 pe-1">
-        <h2 id={`${region}-title`} class="min-w-0 truncate text-sm font-medium">{title}</h2>
+        <h2 id={`${region}-title`} data-workbench-focus tabindex="-1" class="ui-focus min-w-0 truncate text-sm font-medium">{title}</h2>
         <Button
             variant="ghost"
             size="icon-xs"
