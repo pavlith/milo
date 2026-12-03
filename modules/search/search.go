@@ -31,6 +31,7 @@ type Metadata struct {
 	ID        string `json:"id"`
 	Owner     string `json:"owner"`
 	Label     string `json:"label"`
+	LabelRU   string `json:"labelRU,omitempty"`
 	Order     int    `json:"order,omitempty"`
 	Scope     string `json:"scope,omitempty"`
 	Limit     int    `json:"limit"`
@@ -38,14 +39,16 @@ type Metadata struct {
 }
 
 type Result struct {
-	ID          string            `json:"id"`
-	Owner       string            `json:"owner"`
-	Provider    string            `json:"provider"`
-	Title       string            `json:"title"`
-	Description string            `json:"description,omitempty"`
-	Icon        string            `json:"icon,omitempty"`
-	Resource    string            `json:"resource,omitempty"`
-	Action      *action.Reference `json:"action,omitempty"`
+	ID            string            `json:"id"`
+	Owner         string            `json:"owner"`
+	Provider      string            `json:"provider"`
+	Title         string            `json:"title"`
+	TitleRU       string            `json:"titleRU,omitempty"`
+	Description   string            `json:"description,omitempty"`
+	DescriptionRU string            `json:"descriptionRU,omitempty"`
+	Icon          string            `json:"icon,omitempty"`
+	Resource      string            `json:"resource,omitempty"`
+	Action        *action.Reference `json:"action,omitempty"`
 }
 
 type Provider struct {
@@ -245,7 +248,7 @@ func normalize(entry *registration, items []Result, limit int) []Result {
 	seen := make(map[string]bool)
 	for _, item := range items[:min(len(items), limit)] {
 		if !action.ValidID(item.ID) || seen[item.ID] || item.Title == "" || len(item.Title) > 512 ||
-			len(item.Description) > 1024 || len(item.Resource) > 512 ||
+			len(item.TitleRU) > 512 || len(item.DescriptionRU) > 1024 || len(item.Description) > 1024 || len(item.Resource) > 512 ||
 			(item.Action != nil && (!action.ValidID(item.Action.ID) || !action.ValidArguments(item.Action.Args))) {
 			continue
 		}

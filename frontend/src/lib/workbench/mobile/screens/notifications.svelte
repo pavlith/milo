@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Button } from "$lib/components/ui/button";
-    import { t } from "$lib/i18n";
+    import { dateTime, t } from "$lib/i18n";
     import { titleOf } from "$lib/modules/action/registry";
     import { actionReference } from "$lib/modules/command-backend";
     import { filterNotifications } from "$lib/modules/notify/inbox";
@@ -21,7 +21,7 @@
     const pending = new SvelteSet<string>();
     const bulkKey = "";
     let failed = $state(false);
-    const timeLabel = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+    let timeLabel = $derived($dateTime({ dateStyle: "medium", timeStyle: "short" }));
 
     async function mutate(id: string, run: (api: Awaited<ReturnType<typeof notificationAPI>>) => PromiseLike<void>) {
         if (pending.has(bulkKey) || (id === bulkKey && pending.size)) return;
@@ -65,8 +65,8 @@
                     <time datetime={item.time}>{timeLabel.format(new Date(item.time))}</time>
                     {#if !item.read}<span class="text-primary font-semibold">{$t("notify.new")}</span>{/if}
                 </div>
-                <p class="font-semibold">{item.title}</p>
-                {#if item.description}<p class="text-muted-foreground whitespace-pre-wrap">{item.description}</p>{/if}
+                <p class="font-semibold">{$t({ en: item.title, ru: item.titleRU })}</p>
+                {#if item.description}<p class="text-muted-foreground whitespace-pre-wrap">{$t(item.descriptionKey || { en: item.description, ru: item.descriptionRU })}</p>{/if}
                 <div class="flex flex-wrap gap-2">
                     {#each item.actions ?? [] as wire}
                         {@const ref = actionReference(wire)}
@@ -83,7 +83,7 @@
                         <Button
                             variant="ghost"
                             disabled={blocked}
-                            aria-label={$t("notify.markReadNamed", item.title)}
+                            aria-label={$t("notify.markReadNamed", $t({ en: item.title, ru: item.titleRU }))}
                             onclick={() => void mutate(item.id, (api) => api.MarkRead(item.id))}
                         >
                             {$t("notify.markRead")}
@@ -92,7 +92,7 @@
                     <Button
                         variant="ghost"
                         disabled={blocked}
-                        aria-label={$t("notify.dismissNamed", item.title)}
+                        aria-label={$t("notify.dismissNamed", $t({ en: item.title, ru: item.titleRU }))}
                         onclick={() => void mutate(item.id, (api) => api.Dismiss(item.id))}
                     >
                         {$t("notify.dismiss")}

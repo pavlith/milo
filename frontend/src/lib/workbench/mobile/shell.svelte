@@ -13,7 +13,7 @@
     import CloseDialog, { EditorCloseDialog } from "$lib/components/editor-area/close-dialog.svelte";
     import EditorRenderer from "$lib/components/editor-area/editor-renderer.svelte";
     import type { HeaderAction } from "$lib/contributions";
-    import { t } from "$lib/i18n";
+    import { language, t } from "$lib/i18n";
     import { actionIDs, workbenchOwner } from "$lib/modules/action/ids";
     import { titleOf, type ActionContext } from "$lib/modules/action/registry";
     import { Toaster } from "$lib/components/ui/sonner";
@@ -22,6 +22,7 @@
     import { withSignal } from "$lib/modules/backend-catalog";
     import { registerBuiltinSearch } from "$lib/modules/search/builtins";
     import { createSystemState, provideSystemState } from "$lib/modules/system-state";
+    import SettingsLanguage from "$lib/modules/settings/language.svelte";
     import { whileMobileVisible } from "$lib/platform/mobile/lifecycle";
     import { providePlatform } from "$lib/platform/context";
     import type { AndroidPlatform, SystemBarInsets } from "$lib/platform/types";
@@ -173,6 +174,7 @@
     if (presentation) lifetime.add(presentation.onResume(() => void extensions.refresh(true)));
 
     setMobileContext({
+        locale: language,
         visible,
         runtime,
         navigation,
@@ -347,6 +349,7 @@
         void diagnostics.invoke(probeAction);
     });
 </script>
+<SettingsLanguage />
 
 <div
     class="mobile-shell"

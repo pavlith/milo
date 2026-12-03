@@ -34,10 +34,10 @@ func (s *Service) search(ctx context.Context, query string, limit int) ([]search
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		text := strings.ToLower(strings.Join([]string{item.Title, item.Description, item.Owner, string(item.Status)}, " "))
+		text := strings.ToLower(strings.Join([]string{item.Title, item.TitleRU, item.Description, item.Owner, string(item.Status)}, " "))
 		if !slices.ContainsFunc(words, func(word string) bool { return !strings.Contains(text, word) }) {
 			results = append(results, search.Result{
-				ID: "run." + strconv.Itoa(item.Run), Title: item.Title, Description: item.Description,
+				ID: "run." + strconv.Itoa(item.Run), Title: item.Title, TitleRU: item.TitleRU, Description: item.Description,
 				Icon: "tasks", Action: &action.Reference{ID: OpenActionID},
 			})
 			if len(results) == limit {

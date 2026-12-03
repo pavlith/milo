@@ -43,7 +43,7 @@ export function registerBuiltinSearch(
                     id: page.id,
                     title: t(page.title),
                     description: t("settings.extensionPages"),
-                    details: [page.title, page.owner, page.extensionName].join(" "),
+                    details: [page.owner, t(page.extensionName), page.description && t(page.description)].join(" "),
                     resource: page.id,
                     action: { id: actionIDs.settings, args: { page: page.id } },
                 }));

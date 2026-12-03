@@ -3,6 +3,7 @@ import type { EditorInput } from "$lib/editors/model";
 import { nativeExtensions } from "$lib/platform/extensions";
 import type { Activation } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
 import { withSignal } from "../backend-catalog";
+import { extensionText } from "./localization.ts";
 import { nativeCommandIcon } from "../command-icons";
 
 const encoder = new TextEncoder();
@@ -10,15 +11,15 @@ export const validEditorResource = (resource: string) => resource.length > 0 && 
 
 export function registerExtensionEditorActions(
     add: RegisterContribution,
-    { manifest, session }: Activation,
+    { manifest, session, dictionaries }: Activation,
     open: (input: EditorInput, beside: boolean) => void | Promise<void>
 ) {
-    for (const { id, title, order, icon, editor, editorPlacement, acceptsArguments } of manifest.contributes.actions ??
+    for (const { id, title, titleKey, order, icon, editor, editorPlacement, acceptsArguments } of manifest.contributes.actions ??
         []) {
         if (!editor) continue; // Backend actions arrive through the native catalog.
         add(
             "action",
-            { id, title, order, listed: !acceptsArguments },
+            { id, title: extensionText(dictionaries, titleKey, title), order, listed: !acceptsArguments },
             {
                 icon: icon ? nativeCommandIcon(icon) : undefined,
                 available: ({ layer }) => layer !== "modal",

@@ -2,6 +2,7 @@
     import { onMount } from "svelte";
     import { Button } from "$lib/components/ui/button";
     import { t } from "$lib/i18n";
+    import { extensionName, extensionText } from "$lib/modules/extensions/localization";
     import State from "../components/state.svelte";
     import { getMobileContext } from "../context";
     import type { Package } from "../../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
@@ -27,7 +28,7 @@
 </script>
 
 <p class="text-muted-foreground">{$t("mobile.extensions.bundled")}</p>
-{#if $listError}<State state="error" message={$listError} />{/if}
+{#if $listError}<State state="error" message={$t("extensions.listFailed")} />{/if}
 {#if !$entries && !$listError}
     <State state="loading" message={$t("system.loading")} />
 {:else if $entries?.length}
@@ -35,16 +36,17 @@
         {#each $entries as item (item.id)}
             <li class="mobile-record min-w-0">
                 <p class="font-semibold">
-                    {item.manifest.name} <span class="text-muted-foreground">{item.manifest.version}</span>
+                    {$t(extensionName(item)) || item.id} <span class="text-muted-foreground">{item.manifest.version}</span>
                 </p>
-                <p>{item.bundle?.description}</p>
+                <p>{$t(extensionText(item.dictionaries, item.manifest.descriptionKey, item.manifest.description || item.bundle?.description))}</p>
                 <p>{$t("extensions.state." + item.state)} · {item.bundle?.platforms?.join(", ")}</p>
                 <p class="text-muted-foreground break-words">
                     {$t("extensions.permissions")}
                     {item.manifest.permissions?.join(", ") || $t("extensions.none")}
                 </p>
                 {#if item.diagnostic || errors[item.id]}
-                    <State state="error" message={item.diagnostic || errors[item.id]} />
+                    <State state="error" message={$t("extensions.operationFailed")} />
+                    {#if item.diagnostic}<p class="text-muted-foreground break-words">{item.diagnostic}</p>{/if}
                 {/if}
                 {#if item.state !== "incompatible"}
                     <Button

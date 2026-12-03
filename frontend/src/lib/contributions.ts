@@ -3,6 +3,7 @@ import { writable } from "svelte/store";
 import type { EditorManager } from "./editors/manager.ts";
 import type { EditorTab } from "./editors/model.ts";
 import { EditorRegistry, type EditorRegistration } from "./editors/registry.ts";
+import type { DisplayText } from "./i18n.ts";
 import { MenuRegistry, type MenuRegistration } from "./menu.ts";
 import {
     validID,
@@ -20,7 +21,7 @@ interface Entry {
 }
 
 interface Labeled extends Entry {
-    title: string;
+    title: DisplayText;
     icon?: ActionIcon;
 }
 
@@ -65,7 +66,7 @@ export type Panel = Labeled & {
 } & ContributionComponent<PanelProps>;
 
 export interface EditorStatus {
-    title: string;
+    title: DisplayText;
     group?: number;
     dirty?: boolean;
 }
@@ -76,9 +77,9 @@ export type StatusItem = Labeled & {
 } & ContributionComponent;
 
 type Editor = EditorRegistration & Entry;
-type ActionDefinition = Omit<Action, "title"> & { title: string; formatTitle?: Exclude<Action["title"], string> };
+type ActionDefinition = Omit<Action, "title"> & { title: DisplayText; formatTitle?: Exclude<Action["title"], string> };
 export type SettingsPageProps = { section?: string };
-export type SettingsPage = Labeled & { extensionName: string } & ContributionComponent<SettingsPageProps>;
+export type SettingsPage = Labeled & { extensionName: DisplayText; description?: DisplayText } & ContributionComponent<SettingsPageProps>;
 
 type Definitions = {
     settingsPage: SettingsPage;

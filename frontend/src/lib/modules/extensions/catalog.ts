@@ -1,13 +1,17 @@
 import type { Package } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
 
+import type { Translate } from "../../i18n.ts";
+import { extensionName, extensionText } from "./localization.ts";
+
 export const extensionStates = ["active", "disabled", "activating", "failed", "incompatible"] as const;
 
-export function filterExtensions(entries: readonly Package[], query: string, state: string) {
+export function filterExtensions(entries: readonly Package[], query: string, state: string, t?: Translate) {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length && !state) return entries;
-    return entries.filter(({ id, manifest, state: actual }) => {
+    return entries.filter((item) => {
+        const { id, manifest, dictionaries, state: actual } = item;
         if (state && actual !== state) return false;
-        const text = [id, manifest.name, manifest.version, manifest.apiVersion].join(" ").toLowerCase();
+        const text = [id, manifest.name, t?.(extensionName(item)), t?.(extensionText(dictionaries, manifest.descriptionKey, manifest.description)), manifest.version, manifest.apiVersion].join(" ").toLowerCase();
         return terms.every((term) => text.includes(term));
     });
 }

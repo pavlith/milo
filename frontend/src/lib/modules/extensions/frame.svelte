@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { get } from "svelte/store";
-    import { language, t } from "$lib/i18n";
+    import { language, t, type DisplayText } from "$lib/i18n";
     import {
         colorTokens,
         type ActiveResource,
@@ -16,8 +16,8 @@
         subscribeResources,
         call,
     }: {
-        title: string;
-        surface: Omit<Surface, "theme">;
+        title: DisplayText;
+        surface: Omit<Surface, "theme" | "locale">;
         documentSource: () => Promise<string>;
         subscribeResources?: (publish: (resources: readonly ActiveResource[]) => void) => () => void;
         call: (method: string, params: unknown, signal: AbortSignal) => Promise<unknown>;
@@ -26,6 +26,7 @@
     let frame = $state<HTMLIFrameElement>();
     let srcdoc = $state<string>();
     let failed = $state(false);
+    // Allow local submit handlers in the sandbox. CSP blocks form navigation.
     const policy = [
         "default-src 'none'",
         "script-src 'unsafe-inline'",
@@ -63,7 +64,7 @@
             }
             return {
                 theme: root.classList.contains("dark") ? "dark" : "light",
-                locale: get(language) === "ru" ? "ru" : "en",
+                locale: get(language),
                 colors,
             };
         }
@@ -136,7 +137,7 @@
             port.postMessage({
                 type: "milo.connected",
                 version: "1",
-                surface: { ...surface, theme: value.theme },
+                surface: { ...surface, theme: value.theme, locale: value.locale },
                 appearance: value,
                 resources,
             });
@@ -177,9 +178,9 @@
     <iframe
         bind:this={frame}
         onload={() => onFrameLoad()}
-        {title}
+        title={$t(title)}
         {srcdoc}
-        sandbox="allow-scripts"
+        sandbox="allow-scripts allow-forms"
         referrerpolicy="no-referrer"
         class={[
             "border-0",

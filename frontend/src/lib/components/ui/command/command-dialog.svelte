@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { t } from "$lib/i18n";
     import * as Dialog from "$lib/components/ui/dialog/index.js";
     import { cn, type WithoutChildrenOrChild } from "$lib/components/utils.js";
     import Command from "./command.svelte";
@@ -9,8 +10,8 @@
         open = $bindable(false),
         ref = $bindable(null),
         value = $bindable(""),
-        title = "Command Palette",
-        description = "Search for a command to run...",
+        title,
+        description,
         showCloseButton = false,
         onOpenAutoFocus,
         onCloseAutoFocus,
@@ -45,8 +46,8 @@
         {portalProps}
     >
         <Dialog.Header class="sr-only">
-            <Dialog.Title>{title}</Dialog.Title>
-            <Dialog.Description>{description}</Dialog.Description>
+            <Dialog.Title>{title ?? $t("workbench.command")}</Dialog.Title>
+            <Dialog.Description>{description ?? $t("workbench.command.description")}</Dialog.Description>
         </Dialog.Header>
         <Command {...restProps} bind:value bind:ref {children} />
     </Dialog.Content>

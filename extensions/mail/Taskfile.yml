@@ -41,8 +41,9 @@ tasks:
     desc: Assemble the trusted local Mail package
     deps: [frontend, backend]
     cmds:
-      - mkdir -p dist/package/backend/linux-amd64 dist/package/frontend
+      - mkdir -p dist/package/backend/linux-amd64 dist/package/frontend dist/package/locale
       - cp manifest.json dist/package/manifest.json
+      - cp locale/en.json locale/ru.json dist/package/locale/
       - install -m 755 dist/backend/linux-amd64/mail dist/package/backend/linux-amd64/mail
       - cp frontend/dist/index.html dist/package/frontend/index.html
       - task: verify-package
@@ -53,7 +54,7 @@ tasks:
       - |
         set -eu
         package=dist/package
-        for file in manifest.json backend/linux-amd64/mail frontend/index.html; do
+        for file in manifest.json locale/en.json locale/ru.json backend/linux-amd64/mail frontend/index.html; do
           if [ ! -f "$package/$file" ] || [ -L "$package/$file" ] || [ ! -s "$package/$file" ]; then
             echo "Missing, empty or non-regular Mail package file: $package/$file" >&2
             exit 1

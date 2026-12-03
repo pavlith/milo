@@ -17,6 +17,7 @@ import (
 
 const ID = "settings"
 const Theme = "settings.appearance.theme"
+const Language = "settings.general.language"
 const Toasts = "settings.general.notification-toasts"
 const EditorStatus = "settings.workbench.editor-status"
 
@@ -94,6 +95,7 @@ func (s *Service) Definition() module.Definition {
 		Start: func(_ context.Context, scope *module.Scope) error {
 			builtins := []Schema{
 				{Theme, "appearance", "settings.theme", "settings.theme.description", Choice, []string{"light", "dark", "system"}, Value{Text: "system"}},
+				{Language, "general", "settings.language", "settings.language.description", Choice, []string{"system", "en", "ru"}, Value{Text: "system"}},
 				{Toasts, "general", "settings.toasts", "settings.toasts.description", Boolean, nil, Flag(true)},
 				{EditorStatus, "workbench", "settings.editorStatus", "settings.editorStatus.description", Boolean, nil, Flag(true)},
 			}

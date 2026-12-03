@@ -1,5 +1,6 @@
 import { createContext } from "svelte";
 import type { Readable } from "svelte/store";
+import type { Locale } from "../../i18n.ts";
 import type { EditorChoice } from "../../editors/model.ts";
 import type { WorkbenchRuntime } from "../shared/runtime.ts";
 import type { registerMobileDiagnostics } from "./diagnostics.ts";
@@ -18,6 +19,7 @@ export const aboutAction = aboutId + ".open";
 export const [getMobileContext, setMobileContext] = createContext<{
     runtime: WorkbenchRuntime;
     visible: Readable<boolean>;
+    locale: Readable<Locale>;
     navigation: ReturnType<typeof createMobileNavigation>;
     preferences: ReturnType<typeof createMobilePreferences>;
     settingsCategory: import("svelte/store").Writable<string | undefined>;

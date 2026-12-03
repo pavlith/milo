@@ -2,7 +2,7 @@
     import { Button } from "$lib/components/ui/button";
     import { Progress } from "$lib/components/ui/progress";
     import type { PanelProps } from "$lib/contributions";
-    import { t } from "$lib/i18n";
+    import { dateTime, numberFormat, t } from "$lib/i18n";
     import { Ban, CircleAlert, CircleCheck, Hourglass } from "@lucide/svelte";
     import { Portal } from "bits-ui";
     import { untrack } from "svelte";
@@ -20,6 +20,8 @@
     let filter = $state<(typeof statuses)[number] | "">("");
     let showActive = $derived(!filter || filter === "running");
     let history = $derived((filter ? completed.filter(({ status }) => status === filter) : completed).toReversed());
+    let completedTime = $derived($dateTime({ dateStyle: "medium", timeStyle: "short" }));
+    let percentLabel = $derived($numberFormat({ style: "percent" }));
     let now = $state(Date.now());
     let failure = $state("");
     let list = $state<HTMLDivElement>();
@@ -94,7 +96,7 @@
                         <li class="flex flex-col gap-1.5 py-2">
                             <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                                 <div class="min-w-0 flex-1">
-                                    <p class="text-sm font-medium wrap-anywhere">{item.title}</p>
+                                    <p class="text-sm font-medium wrap-anywhere">{$t({ en: item.title, ru: item.titleRU })}</p>
                                     {#if item.description}
                                         <p class="text-muted-foreground wrap-anywhere">{item.description}</p>
                                     {/if}
@@ -107,7 +109,7 @@
                                 </div>
                                 <div class="flex shrink-0 items-center gap-2">
                                     <span class="text-muted-foreground tabular-nums">
-                                        {progress === undefined ? $t("task.working") : progress + "%"}
+                                        {progress === undefined ? $t("task.working") : percentLabel.format(progress / 100)}
                                     </span>
                                     {#if cancelling || item.canCancel}
                                         <Button
@@ -116,7 +118,7 @@
                                             disabled={cancelling}
                                             aria-label={cancelling
                                                 ? $t("task.cancelling")
-                                                : $t("task.cancelNamed", item.title)}
+                                                : $t("task.cancelNamed", $t({ en: item.title, ru: item.titleRU }))}
                                             onclick={() => cancel(item)}
                                         >
                                             {$t(cancelling ? "task.cancelling" : "system.cancel")}
@@ -126,7 +128,7 @@
                             </div>
                             <Progress
                                 class="h-1"
-                                aria-label={$t("task.progressNamed", item.title)}
+                                aria-label={$t("task.progressNamed", $t({ en: item.title, ru: item.titleRU }))}
                                 value={progress}
                                 indeterminate={progress === undefined}
                             />
@@ -152,7 +154,7 @@
                                     : 'text-muted-foreground'}"
                             />
                             <div class="min-w-0 flex-1">
-                                <p class="text-sm font-medium wrap-anywhere">{item.title}</p>
+                                <p class="text-sm font-medium wrap-anywhere">{$t({ en: item.title, ru: item.titleRU })}</p>
                                 <div class="text-muted-foreground flex flex-wrap gap-x-2">
                                     <span>{$t("task.status." + item.status)}</span>
                                     <span class="wrap-anywhere">{item.owner}</span>
@@ -161,13 +163,13 @@
                                             {elapsed}
                                         </span>
                                         <time datetime={item.completed}>
-                                            {new Date(item.completed).toLocaleString()}
+                                            {completedTime.format(new Date(item.completed))}
                                         </time>
                                     {/if}
                                 </div>
                                 {#if item.errorSummary}
                                     <p class="text-destructive mt-1 wrap-anywhere whitespace-pre-wrap">
-                                        {item.errorSummary}
+                                        {$t(item.errorSummaryKey || { en: item.errorSummary })}
                                     </p>
                                 {/if}
                             </div>

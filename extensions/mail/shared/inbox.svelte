@@ -120,11 +120,11 @@
 
 <section
     class={["mail-ui mail-workspace", mobile && "mail-touch", density === "comfortable" && "mail-comfortable"]}
-    aria-label={folderLabel(t, folder.name)}
+    aria-label={folderLabel(t, folder)}
 >
     <header class="mail-toolbar">
         <div class="mail-flex">
-            {#if !mobile}<h1 class="mail-clip" title={folder.address}>{folderLabel(t, folder.name)}</h1>{/if}
+            {#if !mobile}<h1 class="mail-clip" title={folder.address}>{folderLabel(t, folder)}</h1>{/if}
             <div class="mail-flex">
                 <Button variant="ghost" disabled={messages.loading} onclick={refresh}>{t("refresh")}</Button>
                 {#if folder.remote}

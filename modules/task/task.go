@@ -35,6 +35,7 @@ type Task struct {
 	Run                   int        `json:"run"`
 	Owner                 string     `json:"owner"`
 	Title                 string     `json:"title"`
+	TitleRU               string     `json:"titleRU,omitempty"`
 	Description           string     `json:"description,omitempty"`
 	Status                Status     `json:"status"`
 	Started               time.Time  `json:"started"`
@@ -43,6 +44,7 @@ type Task struct {
 	CanCancel             bool       `json:"canCancel"`
 	CancellationRequested bool       `json:"cancellationRequested"`
 	ErrorSummary          string     `json:"errorSummary,omitempty"`
+	ErrorSummaryKey       string     `json:"errorSummaryKey,omitempty"`
 }
 
 type Snapshot struct {
@@ -61,6 +63,7 @@ type Options struct {
 	// ID is relative to the registered owner's namespace.
 	ID              string
 	Title           string
+	TitleRU         string
 	Description     string
 	Progress        *float64
 	Cancellable     bool
@@ -151,7 +154,7 @@ func (s *Service) running() bool { return s.lifetime != nil && s.lifetime.Err() 
 func (o *Owner) Start(options Options, operation Operation) (Task, error) {
 	title := strings.TrimSpace(options.Title)
 	if !qualifiedID.MatchString(options.ID) || len(o.id)+len(options.ID)+1 > 128 || title == "" ||
-		len(title) > 200 || len(options.Description) > 2000 || len(options.FailureSummary) > 512 || operation == nil {
+		len(title) > 200 || len(options.TitleRU) > 200 || len(options.Description) > 2000 || len(options.FailureSummary) > 512 || operation == nil {
 		return Task{}, errors.New("invalid background task")
 	}
 	if !validProgress(options.Progress) {
@@ -172,7 +175,7 @@ func (o *Owner) Start(options Options, operation Operation) (Task, error) {
 	}
 	ctx, cancel := context.WithCancel(s.lifetime)
 	run := &execution{
-		Task: Task{ID: id, Run: s.revision + 1, Owner: o.id, Title: title, Description: options.Description,
+		Task: Task{ID: id, Run: s.revision + 1, Owner: o.id, Title: title, TitleRU: options.TitleRU, Description: options.Description,
 			Status: Running, Started: time.Now().UTC(), Progress: clone(options.Progress), CanCancel: options.Cancellable},
 		cancel: cancel, done: make(chan struct{}),
 	}

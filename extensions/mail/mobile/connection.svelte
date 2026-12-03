@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { language } from "$lib/i18n";
     import { getMobileContext } from "$lib/workbench/mobile/context";
     import { onMount, type Snippet } from "svelte";
     import type { Locale, MailClient } from "../shared/client";
@@ -10,12 +9,12 @@
 
     let { children }: { children: Snippet<[MailClient, Locale, MailView]> } = $props();
     const context = getMobileContext();
+    const { locale } = context;
     const screen = new AbortController();
     const signal = AbortSignal.any([screen.signal, context.runtime.lifetime.signal]);
     let connection = $state.raw<Awaited<ReturnType<typeof connectMail>>>();
     let failed = $state(false);
-    let locale = $derived<Locale>($language === "ru" ? "ru" : "en");
-    let t = $derived(translator(locale));
+    let t = $derived(translator($locale));
 
     async function load() {
         failed = false;
@@ -34,7 +33,7 @@
 </script>
 
 {#if connection}
-    {@render children(connection.client, locale, connection.view)}
+    {@render children(connection.client, $locale, connection.view)}
 {:else if failed}
     <div class="mail-ui mail-touch mail-stack">
         <p class="mail-error" role="alert">{t("connectFailed")}</p>

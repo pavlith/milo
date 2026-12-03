@@ -52,10 +52,13 @@ type Ready struct {
 }
 
 type Entry struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-	Icon  string `json:"icon,omitempty"`
-	Order int    `json:"order,omitempty"`
+	ID             string `json:"id"`
+	Title          string `json:"title"`
+	TitleKey       string `json:"titleKey,omitempty"`
+	Description    string `json:"description,omitempty"`
+	DescriptionKey string `json:"descriptionKey,omitempty"`
+	Icon           string `json:"icon,omitempty"`
+	Order          int    `json:"order,omitempty"`
 }
 
 type Action struct {
@@ -112,13 +115,18 @@ type EntryPoints struct {
 }
 
 type Manifest struct {
-	ID          string        `json:"id"`
-	Name        string        `json:"name"`
-	Version     string        `json:"version"`
-	APIVersion  string        `json:"apiVersion"`
-	Entrypoints EntryPoints   `json:"entrypoints"`
-	Permissions []string      `json:"permissions"`
-	Contributes Contributions `json:"contributes"`
+	ID             string            `json:"id"`
+	Name           string            `json:"name"`
+	NameKey        string            `json:"nameKey,omitempty"`
+	Description    string            `json:"description,omitempty"`
+	DescriptionKey string            `json:"descriptionKey,omitempty"`
+	Localization   map[string]string `json:"localization,omitempty"`
+	Dictionaries   Dictionaries      `json:"-"`
+	Version        string            `json:"version"`
+	APIVersion     string            `json:"apiVersion"`
+	Entrypoints    EntryPoints       `json:"entrypoints"`
+	Permissions    []string          `json:"permissions"`
+	Contributes    Contributions     `json:"contributes"`
 }
 
 const (
@@ -151,12 +159,20 @@ type Query struct {
 	Limit int    `json:"limit"`
 }
 
+// MessageRef selects a package-owned translation and supplies positional parameters.
+type MessageRef struct {
+	Key  string   `json:"key"`
+	Args []string `json:"args,omitempty"`
+}
+
 type Result struct {
-	ID          string     `json:"id"`
-	Title       string     `json:"title"`
-	Description string     `json:"description,omitempty"`
-	Resource    string     `json:"resource,omitempty"`
-	Action      *Reference `json:"action,omitempty"`
+	ID                 string      `json:"id"`
+	Title              string      `json:"title"`
+	Description        string      `json:"description,omitempty"`
+	Resource           string      `json:"resource,omitempty"`
+	Action             *Reference  `json:"action,omitempty"`
+	TitleMessage       *MessageRef `json:"titleMessage,omitempty"`
+	DescriptionMessage *MessageRef `json:"descriptionMessage,omitempty"`
 }
 
 type Log struct {
@@ -165,13 +181,16 @@ type Log struct {
 }
 
 type Notification struct {
-	Severity    string      `json:"severity"`
-	Title       string      `json:"title"`
-	Description string      `json:"description,omitempty"`
-	Actions     []Reference `json:"actions,omitempty"`
+	Severity           string      `json:"severity"`
+	Title              string      `json:"title"`
+	Description        string      `json:"description,omitempty"`
+	Actions            []Reference `json:"actions,omitempty"`
+	TitleMessage       *MessageRef `json:"titleMessage,omitempty"`
+	DescriptionMessage *MessageRef `json:"descriptionMessage,omitempty"`
 }
 
 type Task struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
+	ID           string      `json:"id"`
+	Title        string      `json:"title"`
+	TitleMessage *MessageRef `json:"titleMessage,omitempty"`
 }

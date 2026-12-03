@@ -24,11 +24,11 @@ func (o *Owner) execute(ctx context.Context, run *execution, options Options, op
 		case Succeeded:
 			log.Info("background task succeeded")
 			if options.NotifyOnSuccess {
-				o.notify(notify.Success, outcome.Title, "")
+				o.notify(notify.Success, outcome.Title, outcome.TitleRU, "", "")
 			}
 		case Failed:
 			log.Error("background task failed", "error_type", fmt.Sprintf("%T", err), "panic", panicked)
-			o.notify(notify.Error, outcome.Title, outcome.ErrorSummary)
+			o.notify(notify.Error, outcome.Title, outcome.TitleRU, outcome.ErrorSummary, outcome.ErrorSummaryKey)
 		case Cancelled:
 			log.Info("background task cancelled")
 		}
@@ -61,6 +61,7 @@ func (o *Owner) finish(ctx context.Context, run *execution, summary string, fail
 		run.Status = Failed
 		if summary == "" {
 			summary = defaultFailure
+			run.ErrorSummaryKey = "task.operationFailed"
 		}
 		run.ErrorSummary = summary
 	default:
@@ -82,9 +83,9 @@ func (o *Owner) finish(ctx context.Context, run *execution, summary string, fail
 	return run.Task
 }
 
-func (o *Owner) notify(severity notify.Severity, title, description string) {
+func (o *Owner) notify(severity notify.Severity, title, titleRU, description, descriptionKey string) {
 	_, err := o.service.inbox.Publish(o.id, notify.Message{
-		Severity: severity, Title: title, Description: description,
+		Severity: severity, Title: title, TitleRU: titleRU, Description: description, DescriptionKey: descriptionKey,
 		Actions: []notify.ActionRef{{ID: OpenActionID}},
 	})
 	if err != nil {

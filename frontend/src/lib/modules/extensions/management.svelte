@@ -9,6 +9,7 @@
     } from "$lib/components/ui/dropdown-menu";
     import { Input } from "$lib/components/ui/input";
     import { t } from "$lib/i18n";
+    import { extensionName, extensionText } from "$lib/modules/extensions/localization";
     import { Ellipsis, FolderOpen } from "@lucide/svelte";
     import { nativeExtensions } from "$lib/platform/desktop/services";
     import { SvelteMap } from "svelte/reactivity";
@@ -43,7 +44,7 @@
     let removal = $state<Package>();
     const errors = new SvelteMap<string, string>();
     let installing = $derived(busy.has(installKey));
-    let results = $derived(filterExtensions($entries ?? [], query, stateFilter));
+    let results = $derived(filterExtensions($entries ?? [], query, stateFilter, $t));
 
     async function perform(key: string, run: () => Promise<void>) {
         if (busy.has(key)) return;
@@ -63,7 +64,7 @@
             const selected = await nativeExtensions.chooseDirectory($t("extensions.browse"));
             if (selected) directory = selected;
         } catch {
-            errors.set(installKey, $t("extensions.browseFailed"));
+            errors.set(installKey, "extensions.browseFailed");
         } finally {
             choosing = false;
         }
@@ -102,7 +103,7 @@
             {$t(installing ? "extensions.installing" : "extensions.install")}
         </Button>
         {#if errors.has(installKey)}
-            <p class="text-destructive w-full text-xs wrap-anywhere" role="alert">{errors.get(installKey)}</p>
+            <p class="text-destructive w-full text-xs wrap-anywhere" role="alert" title={errors.get(installKey)}>{$t(errors.get(installKey) === "extensions.browseFailed" ? "extensions.browseFailed" : "extensions.operationFailed")}</p>
         {/if}
     </form>
     <div class="flex shrink-0 flex-wrap gap-2 border-b px-3 py-2">
@@ -124,11 +125,12 @@
             {/each}
         </select>
     </div>
-    {#if $listError}<p class="text-destructive px-3 py-2 text-xs wrap-anywhere" role="alert">{$listError}</p>{/if}
+    {#if $listError}<p class="text-destructive px-3 py-2 text-xs wrap-anywhere" role="alert">{$t("extensions.listFailed")}</p>{/if}
     <ul class="min-h-0 scrollbar-thin divide-y overflow-auto px-3">
         {#each results as item (item.id)}
             {@const updating = busy.has(item.id) || item.state === "activating"}
-            {@const name = item.manifest.name || item.id}
+            {@const description = $t(extensionText(item.dictionaries, item.manifest.descriptionKey, item.manifest.description))}
+            {@const name = $t(extensionName(item)) || item.id}
             <li class="py-2.5">
                 <div class="flex flex-wrap items-start gap-2">
                     <div class="min-w-0 flex-[1_1_13rem]">
@@ -197,11 +199,12 @@
                         </DropdownMenu>
                     </div>
                 </div>
+                {#if description}<p class="text-muted-foreground text-xs">{description}</p>{/if}
                 {#if item.diagnostic}<p class="text-destructive my-1 text-xs wrap-anywhere">
                         {item.diagnostic}
                     </p>{/if}
                 {#if errors.has(item.id)}
-                    <p class="text-destructive my-1 text-xs wrap-anywhere" role="alert">{errors.get(item.id)}</p>
+                    <p class="text-destructive my-1 text-xs wrap-anywhere" role="alert">{$t("extensions.operationFailed")}</p>
                 {/if}
                 {#if item.manifest.apiVersion}
                     <details class="text-muted-foreground mt-1 text-xs">
@@ -255,7 +258,7 @@
             <AlertDialog.Content>
                 <AlertDialog.Header>
                     <AlertDialog.Title>
-                        {$t("extensions.uninstallNamed", target.manifest.name || target.id)}
+                        {$t("extensions.uninstallNamed", $t(extensionName(target)) || target.id)}
                     </AlertDialog.Title>
                     <AlertDialog.Description>{$t("extensions.uninstallConfirm")}</AlertDialog.Description>
                 </AlertDialog.Header>

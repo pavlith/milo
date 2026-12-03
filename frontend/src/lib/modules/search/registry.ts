@@ -4,11 +4,15 @@ import { validArguments, validID, type ActionIcon, type Reference } from "../act
 type ResultItem = {
     id: string;
     title: string;
+    titleRU?: string;
     description?: string;
+    descriptionRU?: string;
     icon?: ActionIcon;
     resource?: string;
     action?: Reference;
 };
+
+import type { DisplayText } from "../../i18n.ts";
 
 export interface Result extends ResultItem {
     owner: string;
@@ -18,7 +22,7 @@ export interface Result extends ResultItem {
 export interface Provider {
     id: string;
     owner: string;
-    label: string;
+    label: DisplayText;
     order?: number;
     scope?: string;
     limit: number;
@@ -170,7 +174,7 @@ export class SearchRegistry {
                                 let key = resultKeys.get(item);
                                 if (key === undefined) {
                                     key = JSON.stringify([
-                                        item.owner, item.title, item.description, item.resource, item.action.id,
+                                        item.owner, item.title, item.titleRU, item.description, item.descriptionRU, item.resource, item.action.id,
                                         Object.entries(item.action.args ?? {}).sort(([a], [b]) => a.localeCompare(b)),
                                     ]);
                                     resultKeys.set(item, key);

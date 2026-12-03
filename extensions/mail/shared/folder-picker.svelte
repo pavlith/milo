@@ -70,7 +70,7 @@
             }}
         >
             {#each options as folder (folder.id)}
-                <option value={folder.id}>{folderLabel(t, folder.name)}</option>
+                <option value={folder.id}>{folderLabel(t, folder)}</option>
             {/each}
         </select>
     </label>
@@ -82,10 +82,10 @@
                     class="mail-folder mail-clip"
                     data-selected={accountFolder?.id === folder.id || undefined}
                     aria-current={accountFolder?.id === folder.id ? "page" : undefined}
-                    title={folderLabel(t, folder.name)}
+                    title={folderLabel(t, folder)}
                     onclick={() => choose(folder)}
                 >
-                    {folderLabel(t, folder.name)}
+                    {folderLabel(t, folder)}
                 </button>
             </li>
         {/each}

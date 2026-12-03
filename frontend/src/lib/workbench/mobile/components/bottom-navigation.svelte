@@ -1,7 +1,7 @@
 <script lang="ts">
     import LayoutGrid from "@lucide/svelte/icons/layout-grid";
     import { Button } from "$lib/components/ui/button";
-    import { t } from "$lib/i18n";
+    import { t, type DisplayText } from "$lib/i18n";
     import type { ActionIcon } from "$lib/modules/action/registry";
 
     let {
@@ -9,7 +9,7 @@
         current,
         onselect,
     }: {
-        destinations: readonly { id: string; title: string; icon?: ActionIcon }[];
+        destinations: readonly { id: string; title: DisplayText; icon?: ActionIcon }[];
         current: string;
         onselect: (id: string) => void;
     } = $props();

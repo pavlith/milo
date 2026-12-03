@@ -182,7 +182,10 @@
                 {#if !terms.length && page}
                     {#key page}
                         {#key $selectedSection}
-                            <div class="min-h-0 flex-1">
+                            <div class="flex min-h-0 flex-1 flex-col">
+                                {#if page.description && $t(page.description)}
+                                    <p class="text-muted-foreground px-3 py-2 text-xs">{$t(page.description)}</p>
+                                {/if}
                                 <ContributionContent entry={page} props={{ section: $selectedSection }} />
                             </div>
                         {/key}
@@ -204,7 +207,7 @@
                                 }}
                             >
                                 {@render highlight($t(item.title))}
-                                <span class="text-muted-foreground truncate">{item.owner}</span>
+                                <span class="text-muted-foreground truncate">{$t(item.extensionName)}</span>
                             </Button>
                         {/each}
                         {#if $settings.status === "loading"}
@@ -212,7 +215,7 @@
                         {:else if $settings.status === "error"}
                             <p role="alert" class="text-destructive py-2">{$t($settings.error)}</p>
                         {:else}
-                            {#if error}<p role="alert" class="text-destructive py-2 wrap-anywhere">{error}</p>{/if}
+                            {#if error}<p role="alert" class="text-destructive py-2 wrap-anywhere" title={error}>{$t("settings.saveError")}</p>{/if}
                             <div class="flex min-h-9 flex-wrap items-center justify-between gap-x-2 border-b py-1">
                                 <div class="flex items-baseline gap-2">
                                     <h2 class="text-sm font-semibold">

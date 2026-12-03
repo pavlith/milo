@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"errors"
+	"strings"
 )
 
 const demoAccount = "milo-demo-account"
@@ -57,6 +58,7 @@ type FolderEntry struct {
 	AccountID string `json:"accountId"`
 	Address   string `json:"address"`
 	Name      string `json:"name"`
+	Role      string `json:"role,omitempty"`
 	Remote    bool   `json:"remote"`
 }
 
@@ -92,6 +94,7 @@ func (s *Store) listFolders(ctx context.Context, account, after string, limit in
 			page.Next = page.Folders[len(page.Folders)-1].ID
 			break
 		}
+		item.Role = folderRole(item)
 		page.Folders = append(page.Folders, item)
 	}
 	return page, rows.Err()
@@ -101,5 +104,17 @@ func (s *Store) readFolder(ctx context.Context, id string) (FolderEntry, error) 
 	var item FolderEntry
 	err := s.db.QueryRowContext(ctx, folderSelect+" WHERE f.id = ?", id).
 		Scan(&item.ID, &item.AccountID, &item.Address, &item.Name, &item.Remote)
+	item.Role = folderRole(item)
 	return item, err
+}
+
+func folderRole(item FolderEntry) string {
+	switch {
+	case strings.EqualFold(item.Name, "INBOX"):
+		return "inbox"
+	case item.AccountID == demoAccount && item.ID == "milo-demo-sent":
+		return "sent"
+	default:
+		return ""
+	}
 }

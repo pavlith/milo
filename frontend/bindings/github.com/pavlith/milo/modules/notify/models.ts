@@ -24,6 +24,9 @@ export interface Notification {
     "owner": string;
     "severity": Severity;
     "title": string;
+    "titleRU"?: string;
+    "descriptionRU"?: string;
+    "descriptionKey"?: string;
     "description"?: string;
     "time": string;
     "read": boolean;

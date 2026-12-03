@@ -1,19 +1,23 @@
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
     import type { EditorRendererProps } from "$lib/editors/registry";
+    import { Button } from "$lib/components/ui/button";
     import { actionIDs } from "$lib/modules/action/ids";
-    import { t } from "$lib/i18n";
+    import { translator } from "../i18n";
     import { getMobileContext } from "$lib/workbench/mobile/context";
+
 
     const { tab }: EditorRendererProps = $props();
     const {
+        locale,
         runtime: { actions, lifetime },
     } = getMobileContext();
+    let t = $derived(translator($locale));
     const screen = new AbortController();
     $effect(() => () => screen.abort());
 
     let name = $state("");
-    let sent = $state(false);
+    let sent = $state<boolean>();
+    let recipient = $state("");
     let sending = $state(false);
 
     const signal = AbortSignal.any([screen.signal, lifetime.signal]);
@@ -32,8 +36,9 @@
 
     async function send() {
         sending = true;
-        sent = false;
-        const ok = await invoke("greet", { name: name.trim() || "World" });
+        sent = undefined;
+        recipient = name.trim();
+        const ok = await invoke("greet", recipient ? { name: recipient } : undefined);
         if (signal.aborted) return;
         sent = ok;
         sending = false;
@@ -41,7 +46,7 @@
 </script>
 
 <form
-    aria-label={tab.title}
+    aria-label={t("name")}
     class="grid max-w-sm gap-3"
     onsubmit={(event) => {
         event.preventDefault();
@@ -49,14 +54,14 @@
     }}
 >
     <label class="grid gap-1">
-        {$t("mobile.hello.name")}
-        <input class="mobile-select ui-focus" bind:value={name} maxlength="40" placeholder="World" />
+        {t("recipient")}
+        <input class="mobile-select ui-focus" bind:value={name} maxlength="40" placeholder={t("placeholder")} />
     </label>
     <div class="flex flex-wrap gap-2">
-        <Button type="submit" disabled={sending}>{$t("mobile.hello.greet")}</Button>
+        <Button type="submit" disabled={sending}>{t("send")}</Button>
         <Button variant="outline" type="button" onclick={() => void startTask()}>
-            {$t("mobile.hello.task")}
+            {t("startTask")}
         </Button>
     </div>
-    {#if sent}<p role="status">{$t("mobile.hello.sent")}</p>{/if}
+    {#if sent !== undefined}<p role="status">{t(sent ? "sent" : "sendFailed", recipient || t("placeholder"))}</p>{/if}
 </form>

@@ -2,5 +2,8 @@
     "name": "@milo-platform/extension-ui",
     "version": "0.1.0",
     "type": "module",
-    "exports": "./index.ts"
+    "exports": "./index.ts",
+    "imports": {
+        "#i18n": "./i18n.ts"
+    }
 }

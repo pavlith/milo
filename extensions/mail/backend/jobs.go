@@ -19,6 +19,7 @@ type accountJob struct {
 	Revision  uint64 `json:"revision"`
 	State     string `json:"state"`
 	Error     string `json:"error,omitempty"`
+	ErrorKey  string `json:"errorKey,omitempty"`
 	FolderID  string `json:"folderId,omitempty"`
 }
 
@@ -165,19 +166,20 @@ func (j *accountJobs) start(id, kind, account string, run func(context.Context) 
 	go func() {
 		defer close(done)
 		folder, err := run(ctx)
-		state, message := "done", ""
+		state, message, key := "done", "", ""
 		if err != nil {
-			state, message = "failed", accountJobError(err)
+			state = "failed"
+			message, key = accountJobError(err)
 			if errors.Is(ctx.Err(), context.Canceled) {
-				state, message = "cancelled", ""
+				state, message, key = "cancelled", "", ""
 			} else if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				message = "Mail operation timed out"
+				message, key = "Mail operation timed out", "timedOut"
 			}
 		}
 		cancel()
 		j.mu.Lock()
 		defer j.mu.Unlock()
-		j.job = accountJob{ID: id, Kind: kind, AccountID: account, State: state, Error: message, FolderID: folder}
+		j.job = accountJob{ID: id, Kind: kind, AccountID: account, State: state, Error: message, ErrorKey: key, FolderID: folder}
 		if state == "done" {
 			j.revision++
 		}
@@ -198,12 +200,23 @@ func (j *accountJobs) cancelSync(_ context.Context, args map[string]string) erro
 	return nil
 }
 
-func accountJobError(err error) string {
-	for _, known := range []error{ErrInvalidIMAPAccount, ErrIMAPAccountExists, ErrIMAPAccountMissing, ErrCredentialUnavailable,
-		ErrIMAPConnection, ErrIMAPLogin, ErrIMAPInbox, ErrIMAPSyncRunning} {
-		if errors.Is(err, known) {
-			return known.Error()
+func accountJobError(err error) (string, string) {
+	for _, known := range [...]struct {
+		err error
+		key string
+	}{
+		{ErrInvalidIMAPAccount, "invalidConnection"},
+		{ErrIMAPAccountExists, "duplicate"},
+		{ErrIMAPAccountMissing, "missing"},
+		{ErrCredentialUnavailable, "storageUnavailable"},
+		{ErrIMAPConnection, "tlsFailed"},
+		{ErrIMAPLogin, "loginFailed"},
+		{ErrIMAPInbox, "snapshotFailed"},
+		{ErrIMAPSyncRunning, "alreadyRunning"},
+	} {
+		if errors.Is(err, known.err) {
+			return known.err.Error(), known.key
 		}
 	}
-	return "Mail operation failed"
+	return "Mail operation failed", ""
 }

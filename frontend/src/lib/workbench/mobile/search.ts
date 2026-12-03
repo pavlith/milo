@@ -12,7 +12,7 @@ const mobileLabels: Record<string, string> = {
 export const mobileSearchTranslation =
     (t: Translate): Translate =>
     (key, ...args) =>
-        t(mobileLabels[key] ?? key, ...args);
+        t((typeof key === "string" ? mobileLabels[key] : undefined) ?? key, ...args);
 
 export function createMobileSearch(runtime: WorkbenchRuntime) {
     const query = writable("");

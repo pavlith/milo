@@ -18,96 +18,120 @@
         "activities": [
             {
                 "id": "pavlith.mail.activity",
-                "title": "mail.title",
-                "icon": "mail"
+                "title": "Mail",
+                "icon": "mail",
+                "titleKey": "metadata.title"
             }
         ],
         "views": [
             {
                 "id": "pavlith.mail.sidebar",
-                "title": "mail.title",
+                "title": "Mail",
                 "region": "primary",
-                "activity": "pavlith.mail.activity"
+                "activity": "pavlith.mail.activity",
+                "titleKey": "metadata.title"
             }
         ],
         "editors": [
             {
                 "id": "pavlith.mail.inbox",
-                "title": "mail.inbox",
+                "title": "Inbox",
                 "icon": "mail",
-                "resource": true
+                "resource": true,
+                "titleKey": "metadata.inbox"
             },
             {
                 "id": "pavlith.mail.message-editor",
-                "title": "mail.message",
+                "title": "Message",
                 "icon": "file",
-                "resource": true
+                "resource": true,
+                "titleKey": "metadata.message"
             }
         ],
         "actions": [
             {
                 "id": "pavlith.mail.open",
-                "title": "mail.openFolder",
+                "title": "Open folder",
                 "editor": "pavlith.mail.inbox",
                 "acceptsArguments": true,
-                "icon": "mail"
+                "icon": "mail",
+                "titleKey": "metadata.openFolder"
             },
             {
                 "id": "pavlith.mail.open-message",
-                "title": "mail.openMessage",
+                "title": "Open message",
                 "editor": "pavlith.mail.message-editor",
                 "acceptsArguments": true,
-                "editorPlacement": "beside"
+                "editorPlacement": "beside",
+                "titleKey": "metadata.openMessage"
             },
             {
                 "id": "pavlith.mail.demo",
-                "title": "mail.demo"
+                "title": "Create demo mailbox",
+                "titleKey": "metadata.demo"
             },
             {
                 "id": "pavlith.mail.imap-add",
-                "title": "mail.add",
-                "acceptsArguments": true
+                "title": "Add IMAP account",
+                "acceptsArguments": true,
+                "titleKey": "metadata.add"
             },
             {
                 "id": "pavlith.mail.imap-password",
-                "title": "mail.password",
-                "acceptsArguments": true
+                "title": "Change password",
+                "acceptsArguments": true,
+                "titleKey": "metadata.password"
             },
             {
                 "id": "pavlith.mail.imap-sync",
-                "title": "mail.sync",
-                "acceptsArguments": true
+                "title": "Sync Inbox",
+                "acceptsArguments": true,
+                "titleKey": "metadata.sync"
             },
             {
                 "id": "pavlith.mail.imap-cancel",
-                "title": "mail.cancel",
-                "acceptsArguments": true
+                "title": "Cancel sync",
+                "acceptsArguments": true,
+                "titleKey": "metadata.cancel"
             },
             {
                 "id": "pavlith.mail.imap-update",
-                "title": "mail.update",
-                "acceptsArguments": true
+                "title": "Edit connection",
+                "acceptsArguments": true,
+                "titleKey": "metadata.update"
             },
             {
                 "id": "pavlith.mail.density-set",
-                "title": "mail.density",
-                "acceptsArguments": true
+                "title": "Message list density",
+                "acceptsArguments": true,
+                "titleKey": "metadata.density"
             }
         ],
         "settingsPages": [
             {
                 "id": "pavlith.mail.settings",
-                "title": "mail.title",
+                "title": "Mail",
                 "icon": "mail",
-                "order": 10
+                "order": 10,
+                "titleKey": "metadata.title",
+                "description": "Manage accounts, synchronization and the message list.",
+                "descriptionKey": "metadata.settingsDescription"
             }
         ],
         "statusItems": [
             {
                 "id": "pavlith.mail.status",
-                "title": "mail.syncStatus",
-                "order": 20
+                "title": "Mail synchronization",
+                "order": 20,
+                "titleKey": "metadata.syncStatus"
             }
         ]
+    },
+    "nameKey": "metadata.title",
+    "description": "Read and manually sync an IMAP inbox, or try a local demo mailbox.",
+    "descriptionKey": "metadata.description",
+    "localization": {
+        "en": "locale/en.json",
+        "ru": "locale/ru.json"
     }
 }

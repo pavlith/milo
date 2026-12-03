@@ -14,6 +14,7 @@ export interface Metadata {
     "id": string;
     "owner": string;
     "title": string;
+    "titleRU"?: string;
     "order"?: number;
     "description"?: string;
     "icon"?: string;

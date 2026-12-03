@@ -5,6 +5,7 @@
         "lib": ["ES2022", "DOM"],
         "strict": true,
         "noEmit": true,
+        "moduleResolution": "Bundler",
         "types": []
     },
     "files": ["index.ts"]

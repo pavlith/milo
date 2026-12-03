@@ -39,16 +39,18 @@ type Services struct {
 }
 
 type Package struct {
-	ID         string            `json:"id"`
-	Manifest   protocol.Manifest `json:"manifest"`
-	State      string            `json:"state"`
-	Diagnostic string            `json:"diagnostic,omitempty"`
-	Bundle     *BundleInfo       `json:"bundle,omitempty"`
+	ID           string                `json:"id"`
+	Manifest     protocol.Manifest     `json:"manifest"`
+	Dictionaries protocol.Dictionaries `json:"dictionaries,omitempty"`
+	State        string                `json:"state"`
+	Diagnostic   string                `json:"diagnostic,omitempty"`
+	Bundle       *BundleInfo           `json:"bundle,omitempty"`
 }
 
 type Activation struct {
-	Manifest protocol.Manifest `json:"manifest"`
-	Session  string            `json:"session"`
+	Manifest     protocol.Manifest     `json:"manifest"`
+	Dictionaries protocol.Dictionaries `json:"dictionaries,omitempty"`
+	Session      string                `json:"session"`
 }
 
 type session struct {
@@ -174,6 +176,7 @@ func (h *Host) list() ([]Package, error) {
 				item.State, item.Diagnostic = "failed", failure
 			}
 		}
+		item.Dictionaries = item.Manifest.Dictionaries
 		result = append(result, item)
 	}
 	return result, nil
@@ -252,7 +255,7 @@ func (h *Host) reserve(id string) (*session, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &session{Activation: Activation{Manifest: m, Session: rand.Text()}, dir: dir}
+	a := &session{Activation: Activation{Manifest: m, Dictionaries: m.Dictionaries, Session: rand.Text()}, dir: dir}
 	a.ctx, a.cancel = context.WithCancel(h.ctx)
 	a.op.Lock()
 	h.sessions[id] = a

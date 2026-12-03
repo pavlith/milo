@@ -14,10 +14,10 @@ import (
 func Mail() extensions.Bundle {
 	return extensions.Bundle{
 		BundleInfo: extensions.BundleInfo{
-			Description: "Read and manually sync an IMAP inbox, or try a local demo mailbox.",
-			Platforms:   []string{"android-arm64"},
+			Platforms: []string{"android-arm64"},
 		},
 		Manifest: mail.BundledManifest(),
+		Locales:  mail.Locales,
 		Backend:  func() milo.Handler { return backend.HandlerWithCredentials(androidMailCredentials{}) },
 	}
 }

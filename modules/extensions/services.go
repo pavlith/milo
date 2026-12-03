@@ -49,8 +49,9 @@ func (h *Host) register(a *session) error {
 		if item.Editor != "" {
 			continue
 		}
+		title, titleRU := metadataText(a.Manifest, item.TitleKey, item.Title)
 		def := action.Definition{
-			Metadata: action.Metadata{ID: item.ID, Owner: owner, Title: item.Title, Icon: item.Icon, Order: item.Order,
+			Metadata: action.Metadata{ID: item.ID, Owner: owner, Title: title, TitleRU: titleRU, Icon: item.Icon, Order: item.Order,
 				AcceptsArguments: item.AcceptsArguments},
 			Available: func(context.Context) bool { return a.ready.Load() && a.backend.available() },
 			Run: func(parent context.Context, args map[string]string) error {
@@ -67,8 +68,9 @@ func (h *Host) register(a *session) error {
 		}
 	}
 	for _, item := range a.Manifest.Contributes.SearchProviders {
+		label, labelRU := metadataText(a.Manifest, item.TitleKey, item.Title)
 		err := h.services.Search.Register(&a.scope, search.Provider{
-			Metadata: search.Metadata{ID: item.ID, Owner: owner, Label: item.Title, Scope: item.Scope, Order: item.Order, Limit: 16, TimeoutMS: 1000},
+			Metadata: search.Metadata{ID: item.ID, Owner: owner, Label: label, LabelRU: labelRU, Scope: item.Scope, Order: item.Order, Limit: 16, TimeoutMS: 1000},
 			Query: func(ctx context.Context, text string, limit int) ([]search.Result, error) {
 				if !a.ready.Load() {
 					return nil, search.ErrUnavailable
@@ -82,7 +84,13 @@ func (h *Host) register(a *session) error {
 				}
 				items := make([]search.Result, 0, len(results))
 				for _, result := range results {
-					item := search.Result{ID: result.ID, Title: result.Title, Description: result.Description, Resource: result.Resource}
+					title, titleRU, titleOK := messageText(a.Manifest, result.TitleMessage, result.Title, 512)
+					description, descriptionRU, descriptionOK := messageText(a.Manifest, result.DescriptionMessage, result.Description, 1024)
+					if !titleOK || !descriptionOK {
+						continue
+					}
+					item := search.Result{ID: result.ID, Title: title, TitleRU: titleRU, Description: description,
+						DescriptionRU: descriptionRU, Resource: result.Resource}
 					if result.Action != nil && a.reference(*result.Action) {
 						item.Action = &action.Reference{ID: result.Action.ID, Args: result.Action.Args}
 					}
@@ -165,8 +173,13 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 		if req.Severity == "" {
 			req.Severity = "info"
 		}
+		title, titleRU, titleOK := messageText(a.Manifest, req.TitleMessage, req.Title, 200)
+		description, descriptionRU, descriptionOK := messageText(a.Manifest, req.DescriptionMessage, req.Description, 2000)
+		if !titleOK || !descriptionOK {
+			return nil, invalid()
+		}
 		id, err := h.services.Notify.Publish(owner, notify.Message{
-			Title: req.Title, Description: req.Description, Severity: notify.Severity(req.Severity), Actions: refs,
+			Title: title, TitleRU: titleRU, Description: description, DescriptionRU: descriptionRU, Severity: notify.Severity(req.Severity), Actions: refs,
 		})
 		if err != nil {
 			return nil, invalid()
@@ -283,13 +296,17 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 			return nil, denied()
 		}
 		var req protocol.Task
-		if protocol.Decode(params, &req) != nil || !owns(owner, req.ID) || req.Title == "" || len(req.Title) > 160 {
+		if protocol.Decode(params, &req) != nil || !owns(owner, req.ID) {
+			return nil, invalid()
+		}
+		title, titleRU, ok := messageText(a.Manifest, req.TitleMessage, req.Title, 160)
+		if !ok || strings.TrimSpace(title) == "" {
 			return nil, invalid()
 		}
 		if a.tasks == nil {
 			return nil, unavailable()
 		}
-		run, err := a.tasks.Start(task.Options{ID: strings.TrimPrefix(req.ID, owner+"."), Title: req.Title, Cancellable: true},
+		run, err := a.tasks.Start(task.Options{ID: strings.TrimPrefix(req.ID, owner+"."), Title: title, TitleRU: titleRU, Cancellable: true},
 			func(ctx context.Context, _ task.Report) error {
 				call, cancel := context.WithTimeout(ctx, 5*time.Second)
 				defer cancel()

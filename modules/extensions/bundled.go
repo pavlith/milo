@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -25,6 +26,7 @@ type BundleInfo struct {
 // honor cancellation. Bundled code runs with the trust of the application.
 type Bundle struct {
 	Manifest protocol.Manifest
+	Locales  fs.FS
 	BundleInfo
 	Backend func() milo.Handler
 }
@@ -42,7 +44,8 @@ func newBundled(data string, services Services, changed func(), platform string,
 	for _, bundle := range bundles {
 		m := bundle.Manifest
 		c := m.Contributes
-		if bundle.Backend == nil || strings.TrimSpace(bundle.Description) == "" || len(bundle.Platforms) == 0 ||
+		if bundle.Backend == nil || len(bundle.Platforms) == 0 ||
+			(strings.TrimSpace(bundle.Description) == "" && strings.TrimSpace(m.Description) == "") ||
 			len(m.Entrypoints.Backend) != 0 || m.Entrypoints.Frontend != "" ||
 			len(c.Activities)+len(c.Views)+len(c.Menus)+len(c.Panels)+len(c.StatusItems) != 0 {
 			return nil, fmt.Errorf("invalid bundled extension or unsupported contribution: %s", m.ID)
@@ -54,6 +57,10 @@ func newBundled(data string, services Services, changed func(), platform string,
 			}
 			seen[target] = true
 		}
+		if err := readBundledDictionaries(&m, bundle.Locales); err != nil {
+			return nil, fmt.Errorf("bundled extension %s: %w", m.ID, err)
+		}
+		bundle.Manifest = m
 		if err := validateContributions(m, true, true); err != nil {
 			return nil, fmt.Errorf("bundled extension %s: %w", m.ID, err)
 		}

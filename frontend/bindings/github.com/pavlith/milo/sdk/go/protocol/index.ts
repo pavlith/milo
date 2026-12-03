@@ -4,6 +4,7 @@
 export type {
     Action,
     Contributions,
+    Dictionaries,
     Editor,
     Entry,
     EntryPoints,

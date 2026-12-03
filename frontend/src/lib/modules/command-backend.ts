@@ -37,7 +37,7 @@ export function connectCommandBackend(
                 connectCatalog(
                     (signal) => withSignal(signal, actionAPI.List),
                     nativeActions.onChanged,
-                    ({ owner, binding, requires, delegates, icon, acceptsArguments, ...meta }) => {
+                    ({ owner, binding, requires, delegates, icon, acceptsArguments, titleRU, ...meta }) => {
                         const known = (flag: string): flag is ContextFlag => flags.includes(flag as ContextFlag);
                         const supported =
                             requires?.every(known) !== false && (!binding?.context || known(binding.context));
@@ -46,6 +46,7 @@ export function connectCommandBackend(
                             "action",
                             {
                                 ...meta,
+                                title: titleRU ? { en: meta.title, ru: titleRU } : meta.title,
                                 binding: binding
                                     ? { ...binding, context: binding.context as ContextFlag | undefined }
                                     : undefined,
@@ -84,12 +85,13 @@ export function connectCommandBackend(
                 connectCatalog(
                     (signal) => withSignal(signal, searchAPI.List),
                     nativeSearch.onChanged,
-                    ({ owner, ...meta }) =>
+                    ({ owner, labelRU, ...meta }) =>
                         registry.register(
                             owner,
                             "searchProvider",
                             {
                                 ...meta,
+                                label: labelRU ? { en: meta.label, ru: labelRU } : meta.label,
                                 debounceMS: 120,
                             },
                             {

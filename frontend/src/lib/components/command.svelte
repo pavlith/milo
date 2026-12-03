@@ -83,6 +83,7 @@
     $effect(() => {
         const input = query;
         if (!open || input.startsWith(">") || input.startsWith("?")) return;
+        $t;
         session.query(input, $searches);
         return session.cancel;
     });
@@ -257,9 +258,9 @@
                             {@const binding = result.action && actions.lookup(result.action.id)?.binding}
                             {@render item(
                                 resultKey(result),
-                                result.title,
+                                $t({ en: result.title, ru: result.titleRU }),
                                 result.icon,
-                                result.description,
+                                result.description && $t({ en: result.description, ru: result.descriptionRU }),
                                 binding,
                                 result.action,
                                 result.owner

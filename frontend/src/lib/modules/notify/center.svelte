@@ -6,7 +6,7 @@
     import { useActions } from "$lib/modules/action/context";
     import { actionIDs } from "$lib/modules/action/ids";
     import { titleOf } from "$lib/modules/action/registry";
-    import { t } from "$lib/i18n";
+    import { dateTime, t } from "$lib/i18n";
     import { Bell, Check, CircleAlert, CircleCheck, Info, TriangleAlert, X } from "@lucide/svelte";
     import { onDestroy } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
@@ -42,7 +42,7 @@
         warning: "text-amber-700 dark:text-amber-400",
         error: "text-destructive",
     };
-    const timeLabel = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+    let timeLabel = $derived($dateTime({ dateStyle: "medium", timeStyle: "short" }));
 
     function lookup(id: string) {
         $actions;
@@ -174,11 +174,11 @@
                     <li class="flex items-start gap-2 px-3 py-2 {item.read ? '' : 'bg-muted/60'}">
                         <Icon aria-hidden="true" class="mt-0.5 size-4 shrink-0 {severityStyles[item.severity]}" />
                         <div class="min-w-0 flex-1">
-                            <p class="text-sm font-semibold wrap-anywhere">{item.title}</p>
+                            <p class="text-sm font-semibold wrap-anywhere">{$t({ en: item.title, ru: item.titleRU })}</p>
                             {#if item.description}<p
                                     class="text-muted-foreground text-xs wrap-anywhere whitespace-pre-wrap"
                                 >
-                                    {item.description}
+                                    {$t(item.descriptionKey || { en: item.description, ru: item.descriptionRU })}
                                 </p>{/if}
                             <div class="text-muted-foreground flex flex-wrap gap-x-2 pt-1 text-xs">
                                 <span class={severityStyles[item.severity]}>
@@ -217,7 +217,7 @@
                             variant="ghost"
                             disabled={item.read || pending.has(bulkKey) || pending.has(item.id)}
                             title={$t("notify.markRead")}
-                            aria-label={$t("notify.markReadNamed", item.title)}
+                            aria-label={$t("notify.markReadNamed", $t({ en: item.title, ru: item.titleRU }))}
                             onclick={() => mutate(item.id, (api) => api.MarkRead(item.id))}
                         >
                             <Check />
@@ -227,7 +227,7 @@
                             variant="ghost"
                             disabled={pending.has(bulkKey) || pending.has(item.id)}
                             title={$t("notify.dismiss")}
-                            aria-label={$t("notify.dismissNamed", item.title)}
+                            aria-label={$t("notify.dismissNamed", $t({ en: item.title, ru: item.titleRU }))}
                             onclick={() => mutate(item.id, (api) => api.Dismiss(item.id))}
                         >
                             <X />

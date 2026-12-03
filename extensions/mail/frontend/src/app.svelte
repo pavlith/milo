@@ -3,8 +3,7 @@
     import { onMount } from "svelte";
     import Accounts from "../../accounts.svelte";
     import { inboxId, mailClient, messageId, type Folder, type Locale, type MailClient } from "../../shared/client";
-    import { jobLabel, translator } from "../../shared/i18n";
-    import { observeStatus } from "../../shared/status.svelte";
+    import { translator } from "../../shared/i18n";
     import Sidebar from "./sidebar.svelte";
     import StatusBar from "./status-bar.svelte";
     import Button from "../../shared/button.svelte";
@@ -40,10 +39,10 @@
                     return;
                 }
                 close = bridge.close;
-                bridge.onAppearance(({ theme, locale: language, colors }) => {
+                bridge.onLocale((language) => { document.documentElement.lang = locale = language; });
+                bridge.onAppearance(({ theme, colors }) => {
                     const root = document.documentElement;
                     root.classList.toggle("dark", theme === "dark");
-                    root.lang = locale = language;
                     for (const token of colorTokens) {
                         const value = colors[token];
                         if (value) root.style.setProperty("--" + token, value);

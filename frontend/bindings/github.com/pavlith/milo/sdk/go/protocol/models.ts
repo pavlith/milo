@@ -4,6 +4,9 @@
 export interface Action {
     "id": string;
     "title": string;
+    "titleKey"?: string;
+    "description"?: string;
+    "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
     "editorPlacement"?: string;
@@ -24,9 +27,14 @@ export interface Contributions {
     "searchProviders"?: SearchProvider[] | null;
 }
 
+export type Dictionaries = { [_ in string]?: { [_ in string]?: string } | null } | null;
+
 export interface Editor {
     "id": string;
     "title": string;
+    "titleKey"?: string;
+    "description"?: string;
+    "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
     "resource"?: boolean;
@@ -35,6 +43,9 @@ export interface Editor {
 export interface Entry {
     "id": string;
     "title": string;
+    "titleKey"?: string;
+    "description"?: string;
+    "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
 }
@@ -52,6 +63,9 @@ export interface Error {
 export interface HeaderAction {
     "id": string;
     "title": string;
+    "titleKey"?: string;
+    "description"?: string;
+    "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
     "action": string;
@@ -60,6 +74,10 @@ export interface HeaderAction {
 export interface Manifest {
     "id": string;
     "name": string;
+    "nameKey"?: string;
+    "description"?: string;
+    "descriptionKey"?: string;
+    "localization"?: { [_ in string]?: string } | null;
     "version": string;
     "apiVersion": string;
     "entrypoints": EntryPoints;
@@ -70,6 +88,9 @@ export interface Manifest {
 export interface Menu {
     "id": string;
     "title": string;
+    "titleKey"?: string;
+    "description"?: string;
+    "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
     "kind": string;
@@ -80,6 +101,9 @@ export interface Menu {
 export interface SearchProvider {
     "id": string;
     "title": string;
+    "titleKey"?: string;
+    "description"?: string;
+    "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
     "scope"?: string;
@@ -88,6 +112,9 @@ export interface SearchProvider {
 export interface View {
     "id": string;
     "title": string;
+    "titleKey"?: string;
+    "description"?: string;
+    "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
     "region": string;

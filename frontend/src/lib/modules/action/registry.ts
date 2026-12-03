@@ -1,3 +1,4 @@
+import type { DisplayText, Translate } from "../../i18n.ts";
 import type { LucideProps } from "@lucide/svelte";
 import type { Component } from "svelte";
 import { writable } from "svelte/store";
@@ -25,9 +26,9 @@ export interface Reference {
     args?: Arguments;
 }
 
-export type Translate = (key: string, ...args: (string | number)[]) => string;
+export type { Translate };
 export type ActionIcon = Component<LucideProps>;
-export type ActionTitle = string | ((translate: Translate) => string);
+export type ActionTitle = DisplayText | ((translate: Translate) => string);
 export interface Action {
     id: string;
     owner: string;
@@ -60,7 +61,7 @@ export class ActionRejection extends Error {
 const emptyArgs: Arguments = Object.freeze(Object.create(null));
 const encoder = new TextEncoder();
 
-export const titleOf = (title: ActionTitle, t: Translate) => (typeof title === "string" ? t(title) : title(t));
+export const titleOf = (title: ActionTitle, t: Translate) => (typeof title === "function" ? title(t) : t(title));
 export const validID = (id: string) => /^[\w-]+(?:\.[\w-]+)*$/.test(id) && id.length <= 128;
 export const validArguments = (args: Arguments) =>
     !!args &&

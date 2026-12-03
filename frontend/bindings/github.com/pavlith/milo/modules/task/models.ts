@@ -30,6 +30,7 @@ export interface Task {
     "run": number;
     "owner": string;
     "title": string;
+    "titleRU"?: string;
     "description"?: string;
     "status": Status;
     "started": string;
@@ -38,4 +39,5 @@ export interface Task {
     "canCancel": boolean;
     "cancellationRequested": boolean;
     "errorSummary"?: string;
+    "errorSummaryKey"?: string;
 }

@@ -1,10 +1,12 @@
 import type { LucideProps } from "@lucide/svelte";
 import type { Component } from "svelte";
 
+import type { DisplayText } from "../i18n.ts";
+
 export type ResourceRef = string;
 
 export interface EditorMetadata {
-    title: string;
+    title: DisplayText;
     icon?: Component<LucideProps>;
 }
 

@@ -5,7 +5,7 @@ export const settingsId = owner + ".settings";
 export const inboxId = owner + ".inbox";
 export const messageId = owner + ".message-editor";
 
-export type Locale = "en" | "ru";
+export type { Locale } from "../../../sdk/typescript/i18n";
 export type Density = "compact" | "comfortable";
 
 export interface Account {
@@ -22,6 +22,7 @@ export interface Folder {
     accountId: string;
     address: string;
     name: string;
+    role?: "inbox" | "sent";
     remote: boolean;
 }
 
@@ -44,6 +45,7 @@ export interface Status {
     state: "" | "running" | "done" | "failed" | "cancelled";
     accountId?: string;
     error?: string;
+    errorKey?: string;
     revision: number;
 }
 

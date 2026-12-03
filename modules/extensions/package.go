@@ -75,6 +75,11 @@ func readPackage(dir, platform string) (protocol.Manifest, error) {
 	if err = protocol.Decode(data, &manifest); err != nil {
 		return manifest, fmt.Errorf("invalid manifest: %w", err)
 	}
+	if err = loadDictionaries(&manifest, func(name string) ([]byte, error) {
+		return readPackageDictionary(root, name)
+	}); err != nil {
+		return manifest, err
+	}
 	if err = validateManifest(manifest, platform); err != nil {
 		return manifest, err
 	}
@@ -128,11 +133,17 @@ func validateManifest(m protocol.Manifest, platform string) error {
 
 func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 	if len(m.ID) > 90 || !identifier.MatchString(m.ID) || strings.HasPrefix(m.ID, "milo.") ||
-		len(m.Version) > 64 || !version.MatchString(m.Version) || strings.TrimSpace(m.Name) == "" || len(m.Name) > 100 {
+		len(m.Version) > 64 || !version.MatchString(m.Version) || strings.TrimSpace(m.Name) == "" || len(m.Name) > 100 || len(m.Description) > 500 {
 		return errors.New("invalid extension identity, version or name")
 	}
 	if m.APIVersion != protocol.Version {
 		return &protocol.Error{Code: protocol.Incompatible, Message: "incompatible extension API version"}
+	}
+	if err := validateTranslation(m, m.NameKey, 100); err != nil {
+		return err
+	}
+	if err := validateTranslation(m, m.DescriptionKey, 500); err != nil {
+		return err
 	}
 	grants := make(map[string]bool)
 	for _, grant := range m.Permissions {
@@ -149,10 +160,16 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 	c := m.Contributes
 	seen := make(map[string]bool)
 	check := func(e protocol.Entry, titleRequired bool) error {
-		if len(seen) >= 100 || !owns(m.ID, e.ID) || seen[e.ID] || len(e.Title) > 160 ||
+		if len(seen) >= 100 || !owns(m.ID, e.ID) || seen[e.ID] || len(e.Title) > 160 || len(e.Description) > 500 ||
 			(titleRequired && strings.TrimSpace(e.Title) == "") || e.Order < -10000 || e.Order > 10000 ||
 			!slices.Contains([]string{"", "box", "file", "search", "terminal", "mail"}, e.Icon) {
 			return fmt.Errorf("invalid or duplicate contribution: %s", e.ID)
+		}
+		if err := validateTranslation(m, e.TitleKey, 160); err != nil {
+			return err
+		}
+		if err := validateTranslation(m, e.DescriptionKey, 500); err != nil {
+			return err
 		}
 		seen[e.ID] = true
 		return nil

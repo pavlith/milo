@@ -18,11 +18,11 @@
     class="bg-sidebar text-muted-foreground h-status-bar @container/status-bar flex shrink-0 items-center gap-1 overflow-hidden border-t px-1 text-xs"
 >
     {#if preference($settings, editorStatusID)?.value.enabled ?? true}
-        <div class="flex max-w-2/5 min-w-0 shrink items-center gap-1.5 px-1" {title}>
+        <div class="flex max-w-2/5 min-w-0 shrink items-center gap-1.5 px-1" title={$t(title)}>
             {#if group !== undefined}<span class="hidden shrink-0 @sm/status-bar:inline">
                     {$t("workbench.editor.group", group)}
                 </span>{/if}
-            <span class="min-w-0 truncate">{title}</span>
+            <span class="min-w-0 truncate">{$t(title)}</span>
             {#if dirty}<span class="text-foreground shrink-0">{$t("workbench.editor.dirty")}</span>{/if}
         </div>
     {/if}

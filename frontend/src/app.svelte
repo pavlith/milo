@@ -32,6 +32,7 @@
     import { settingsOpen } from "$lib/modules/settings/dialog";
     import { createSystemState, provideSystemState } from "$lib/modules/system-state";
     import SettingsTheme from "$lib/modules/settings/theme.svelte";
+    import SettingsLanguage from "$lib/modules/settings/language.svelte";
     import { providePlatform } from "$lib/platform/context";
     import type { DesktopPlatform } from "$lib/platform/types";
     import { loadWorkbench, workspacePersistence, type ResizableRegion } from "$lib/state";
@@ -270,6 +271,7 @@
     <title>{active ? `${$t(active.title)} | ${appName}` : appName}</title>
 </svelte:head>
 <SettingsTheme />
+<SettingsLanguage />
 
 <div class="contents" inert={paletteOpen}>
     <WorkbenchHeader {appName} {customTitlebar} {windowControls} items={$headerActions} {isRegionOpen} {isFocusMode}>

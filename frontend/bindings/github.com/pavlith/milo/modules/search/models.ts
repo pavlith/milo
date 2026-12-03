@@ -9,6 +9,7 @@ export interface Metadata {
     "id": string;
     "owner": string;
     "label": string;
+    "labelRU"?: string;
     "order"?: number;
     "scope"?: string;
     "limit": number;
@@ -20,7 +21,9 @@ export interface Result {
     "owner": string;
     "provider": string;
     "title": string;
+    "titleRU"?: string;
     "description"?: string;
+    "descriptionRU"?: string;
     "icon"?: string;
     "resource"?: string;
     "action"?: action$0.Reference | null;

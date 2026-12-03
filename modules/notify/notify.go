@@ -39,21 +39,27 @@ func cloneActions(refs []ActionRef) []ActionRef {
 }
 
 type Message struct {
-	Severity    Severity
-	Title       string
-	Description string
-	Actions     []ActionRef
+	Severity       Severity
+	Title          string
+	TitleRU        string
+	DescriptionRU  string
+	DescriptionKey string
+	Description    string
+	Actions        []ActionRef
 }
 
 type Notification struct {
-	ID          string      `json:"id"`
-	Owner       string      `json:"owner"`
-	Severity    Severity    `json:"severity"`
-	Title       string      `json:"title"`
-	Description string      `json:"description,omitempty"`
-	Time        time.Time   `json:"time"`
-	Read        bool        `json:"read"`
-	Actions     []ActionRef `json:"actions,omitempty"`
+	ID             string      `json:"id"`
+	Owner          string      `json:"owner"`
+	Severity       Severity    `json:"severity"`
+	Title          string      `json:"title"`
+	TitleRU        string      `json:"titleRU,omitempty"`
+	DescriptionRU  string      `json:"descriptionRU,omitempty"`
+	DescriptionKey string      `json:"descriptionKey,omitempty"`
+	Description    string      `json:"description,omitempty"`
+	Time           time.Time   `json:"time"`
+	Read           bool        `json:"read"`
+	Actions        []ActionRef `json:"actions,omitempty"`
 }
 
 type Snapshot struct {
@@ -100,7 +106,7 @@ func (s *Service) Definition() module.Definition {
 
 func (s *Service) Publish(owner string, message Message) (string, error) {
 	title := strings.TrimSpace(message.Title)
-	if !validID(owner) || title == "" || len(title) > 200 || len(message.Description) > 2000 || len(message.Actions) > 5 {
+	if !validID(owner) || title == "" || len(title) > 200 || len(message.TitleRU) > 200 || len(message.DescriptionRU) > 2000 || len(message.Description) > 2000 || len(message.Actions) > 5 {
 		return "", errors.New("invalid notification")
 	}
 	switch message.Severity {
@@ -118,7 +124,7 @@ func (s *Service) Publish(owner string, message Message) (string, error) {
 	if !s.running {
 		return "", errors.New("notifications are unavailable")
 	}
-	item := Notification{ID: rand.Text(), Owner: owner, Severity: message.Severity, Title: title,
+	item := Notification{ID: rand.Text(), Owner: owner, Severity: message.Severity, Title: title, TitleRU: message.TitleRU, DescriptionRU: message.DescriptionRU, DescriptionKey: message.DescriptionKey,
 		Description: message.Description, Actions: cloneActions(message.Actions), Time: time.Now().UTC()}
 	change := Change{}
 	if len(s.items) == HistoryLimit {

@@ -46,8 +46,8 @@
                 <Section title={label}>
                     {#each group.results as result (result.id)}
                         <ListItem
-                            title={result.title}
-                            description={result.description}
+                            title={$t({ en: result.title, ru: result.titleRU })}
+                            description={result.description && $t({ en: result.description, ru: result.descriptionRU })}
                             icon={result.icon}
                             navigates={!!result.resource || group.provider.scope === "editors"}
                             disabled={!result.action || actions.status(result.action, result.owner) !== "enabled"}

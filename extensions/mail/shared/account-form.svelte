@@ -15,7 +15,7 @@
         save: (args: Record<string, string>) => void;
     } = $props();
 
-    let invalid = $state(false);
+    let invalid = $state<"invalidPassword" | "invalidConnection">();
     function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
         event.preventDefault();
         if (disabled) return;
@@ -26,7 +26,13 @@
         const password = value("password");
         const input = form.querySelector<HTMLInputElement>("input[type=password]");
         if (input) input.value = "";
-        invalid = !account && (new TextEncoder().encode(password).length > 512 || /[\r\n\0]/.test(password));
+        invalid = undefined;
+        if (!account && (!password || new TextEncoder().encode(password).length > 512 || /[\r\n\0]/.test(password))) {
+            invalid = "invalidPassword";
+        }
+        if (form.querySelector("input:not([type=password]):invalid") || !value("host").trim()) {
+            invalid ??= "invalidConnection";
+        }
         if (invalid) return;
         save({
             address,
@@ -38,7 +44,7 @@
     }
 </script>
 
-<form autocomplete="off" onsubmit={submit}>
+<form novalidate autocomplete="off" onsubmit={submit}>
     <label>
         {t("address")}
         <input name="address" type="email" required maxlength="254" value={account?.address ?? ""} />
@@ -74,6 +80,6 @@
             </label>
         </div>
     </details>
-    {#if invalid}<p class="mail-error" role="alert">{t("invalidPassword")}</p>{/if}
+    {#if invalid}<p class="mail-error" role="alert">{t(invalid)}</p>{/if}
     <div><Button variant="primary" type="submit" {disabled}>{t(account ? "saveConnection" : "save")}</Button></div>
 </form>

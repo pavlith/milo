@@ -1,3 +1,7 @@
+import { normalizeLocale, type Locale } from "#i18n";
+
+export * from "#i18n";
+
 /** Milo extension UI bridge, API version 1. Bundle this module into your HTML entrypoint. */
 export const apiVersion = "1";
 
@@ -34,7 +38,7 @@ export const colorTokens = [
 
 export interface Appearance {
     theme: "light" | "dark";
-    locale: "en" | "ru";
+    locale: Locale;
     colors: Partial<Record<(typeof colorTokens)[number], string>>;
 }
 
@@ -42,6 +46,7 @@ export interface Surface {
     kind: "view" | "editor" | "panel" | "statusItem" | "settings";
     id: string;
     theme: "light" | "dark";
+    locale: Locale;
     resource?: string;
     section?: string;
 }
@@ -61,6 +66,7 @@ export class BridgeError extends Error {
 
 export function connect(timeoutMS = 3000): Promise<{
     surface: Surface;
+    onLocale: (listener: (locale: Locale) => void) => () => void;
     onAppearance: (listener: (appearance: Appearance) => void) => () => void;
     onResources: (listener: (resources: readonly ActiveResource[]) => void) => () => void;
     openSettings: (id: string, section?: string) => Promise<boolean>;
@@ -77,6 +83,15 @@ export function connect(timeoutMS = 3000): Promise<{
     const pending = new Map<number, (event?: MessageEvent) => void>();
     const listeners = new Set<(appearance: Appearance) => void>();
     let appearance: Appearance;
+    const setAppearance = (value: Appearance) => {
+        appearance = { ...value, locale: normalizeLocale(value.locale) };
+    };
+    function onAppearance(listener: (appearance: Appearance) => void) {
+        if (closed) return () => {};
+        listeners.add(listener);
+        listener(appearance);
+        return () => listeners.delete(listener);
+    }
     let resources: readonly ActiveResource[] = [];
     const resourceListeners = new Set<(resources: readonly ActiveResource[]) => void>();
     let connected = false;
@@ -119,15 +134,20 @@ export function connect(timeoutMS = 3000): Promise<{
                 if (event.data?.type !== "milo.connected" || event.data.version !== apiVersion) return;
                 connected = true;
                 clearTimeout(timer);
-                appearance = event.data.appearance ?? { theme: event.data.surface.theme, locale: "en", colors: {} };
+                setAppearance(event.data.appearance ?? {
+                    theme: event.data.surface.theme, locale: event.data.surface.locale, colors: {},
+                });
                 resources = event.data.resources ?? [];
                 resolve({
-                    surface: event.data.surface,
-                    onAppearance(listener) {
-                        if (closed) return () => {};
-                        listeners.add(listener);
-                        listener(appearance);
-                        return () => listeners.delete(listener);
+                    surface: { ...event.data.surface, locale: appearance.locale },
+                    onAppearance,
+                    onLocale(listener) {
+                        let current: Locale | undefined;
+                        return onAppearance(({ locale }) => {
+                            if (locale === current) return;
+                            current = locale;
+                            listener(locale);
+                        });
                     },
                     onResources(listener) {
                         if (closed) return () => {};
@@ -147,7 +167,7 @@ export function connect(timeoutMS = 3000): Promise<{
                 return;
             }
             if (event.data?.type === "milo.appearance") {
-                appearance = event.data.appearance;
+                setAppearance(event.data.appearance);
                 for (const listener of listeners) listener(appearance);
                 return;
             }

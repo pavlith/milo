@@ -21,7 +21,7 @@ func Handler() milo.Handler {
 		},
 		Actions: map[string]func(context.Context, map[string]string) error{
 			ID + ".start-task": func(ctx context.Context, _ map[string]string) error {
-				_, err := client.RunTask(ctx, protocol.Task{ID: ID + ".wait", Title: "Hello World demo task"})
+				_, err := client.RunTask(ctx, protocol.Task{ID: ID + ".wait", Title: "Hello World demo task", TitleMessage: &protocol.MessageRef{Key: "task.title"}})
 				return err
 			},
 
@@ -30,16 +30,20 @@ func Handler() milo.Handler {
 				if len(name) > 80 || (len(args) > 0 && (len(args) != 1 || args["name"] == "")) {
 					return &protocol.Error{Code: protocol.InvalidArguments, Message: "provide a name of at most 80 bytes"}
 				}
-				if name == "" {
-					name = "World"
+				message := &protocol.MessageRef{Key: "notification.defaultGreeting"}
+				greeting := "Hello, World!"
+				if name != "" {
+					greeting = fmt.Sprintf("Hello, %s!", name)
+					message = &protocol.MessageRef{Key: "notification.greeting", Args: []string{name}}
 				}
-				greeting := fmt.Sprintf("Hello, %s!", name)
 				if err := client.Log(ctx, "info", greeting); err != nil {
 					return err
 				}
 				_, err := client.Notify(ctx, protocol.Notification{
-					Title: greeting, Description: "Sent by the Hello World backend",
-					Actions: []protocol.Reference{{ID: ID + ".open"}},
+					Title: greeting, TitleMessage: message,
+					Description:        "Sent by the Hello World backend",
+					DescriptionMessage: &protocol.MessageRef{Key: "notification.description"},
+					Actions:            []protocol.Reference{{ID: ID + ".open"}},
 				})
 				return err
 			},
@@ -49,12 +53,14 @@ func Handler() milo.Handler {
 				if err := ctx.Err(); err != nil {
 					return nil, err
 				}
-				if !strings.Contains("hello world greeting example", strings.ToLower(strings.TrimSpace(query.Query))) {
+				if !strings.Contains("hello world greeting example привет мир приветствие расширение", strings.ToLower(strings.TrimSpace(query.Query))) {
 					return nil, nil
 				}
 				return []protocol.Result{{
 					ID: ID + ".result", Title: "Hello World Extension", Description: "Open the greeting resource",
-					Action: &protocol.Reference{ID: ID + ".open"},
+					TitleMessage:       &protocol.MessageRef{Key: "search.title"},
+					DescriptionMessage: &protocol.MessageRef{Key: "search.description"},
+					Action:             &protocol.Reference{ID: ID + ".open"},
 				}}, nil
 			},
 		},

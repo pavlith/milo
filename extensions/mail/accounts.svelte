@@ -80,7 +80,7 @@
         const input = event.currentTarget.querySelector<HTMLInputElement>("input[type=password]")!;
         const password = input.value;
         input.value = "";
-        invalidPassword = new TextEncoder().encode(password).length > 512 || /[\r\n\0]/.test(password) ? account : "";
+        invalidPassword = !password || new TextEncoder().encode(password).length > 512 || /[\r\n\0]/.test(password) ? account : "";
         if (!invalidPassword) void job.start("password", { account, password });
     }
 
@@ -150,7 +150,7 @@
                         {#if available}
                             <details>
                                 <summary>{t("changePassword")}</summary>
-                                <form autocomplete="off" onsubmit={(event) => replacePassword(event, account.id)}>
+                                <form novalidate autocomplete="off" onsubmit={(event) => replacePassword(event, account.id)}>
                                     <label>
                                         {t("newPassword")}
                                         <input

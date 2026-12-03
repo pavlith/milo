@@ -2,7 +2,7 @@
     import { Button } from "$lib/components/ui/button";
     import { Input } from "$lib/components/ui/input";
     import type { PanelProps } from "$lib/contributions";
-    import { t } from "$lib/i18n";
+    import { language, t } from "$lib/i18n";
     import { useActions } from "$lib/modules/action/context";
     import { actionIDs } from "$lib/modules/action/ids";
     import { ArrowDownToLine, Copy, Trash2 } from "@lucide/svelte";
@@ -16,7 +16,7 @@
         fieldsText,
         filterLogs,
         levels,
-        logTime,
+        logTimeFormatter,
         severityClass,
         type LogLevel,
     } from "./records";
@@ -87,6 +87,7 @@
             error = String(cause);
         }
     }
+    let logTime = $derived(logTimeFormatter($language));
 </script>
 
 {#if visible}

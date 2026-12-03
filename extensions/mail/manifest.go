@@ -1,7 +1,7 @@
 package mail
 
 import (
-	_ "embed"
+	"embed"
 	"slices"
 
 	"github.com/pavlith/milo/sdk/go/protocol"
@@ -9,6 +9,9 @@ import (
 
 //go:embed manifest.json
 var manifestJSON []byte
+
+//go:embed locale/*.json
+var Locales embed.FS
 
 // BundledManifest reuses the same actions and surfaces with APK-owned entrypoints.
 func BundledManifest() protocol.Manifest {

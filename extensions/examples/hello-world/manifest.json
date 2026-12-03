@@ -4,25 +4,63 @@
     "version": "0.1.0",
     "apiVersion": "1",
     "entrypoints": {
-        "backend": { "linux-amd64": "backend/linux-amd64/hello-world" },
+        "backend": {
+            "linux-amd64": "backend/linux-amd64/hello-world"
+        },
         "frontend": "frontend/index.html"
     },
-    "permissions": ["action.register", "action.invoke", "search.register", "logger.write", "notify.publish", "task.run"],
+    "permissions": [
+        "action.register",
+        "action.invoke",
+        "search.register",
+        "logger.write",
+        "notify.publish",
+        "task.run"
+    ],
     "contributes": {
-        "activities": [{ "id": "example.hello.activity", "title": "Hello World", "icon": "box" }],
+        "activities": [
+            {
+                "id": "example.hello.activity",
+                "title": "Hello World",
+                "icon": "box",
+                "titleKey": "name"
+            }
+        ],
         "views": [
             {
                 "id": "example.hello.sidebar",
                 "title": "Hello World Sidebar",
                 "region": "primary",
-                "activity": "example.hello.activity"
+                "activity": "example.hello.activity",
+                "titleKey": "sidebar"
             }
         ],
-        "editors": [{ "id": "example.hello.editor", "title": "Hello World", "icon": "file" }],
+        "editors": [
+            {
+                "id": "example.hello.editor",
+                "title": "Hello World",
+                "icon": "file",
+                "titleKey": "name"
+            }
+        ],
         "actions": [
-            { "id": "example.hello.open", "title": "Open Hello World", "editor": "example.hello.editor" },
-            { "id": "example.hello.greet", "title": "Send a Hello World Greeting", "acceptsArguments": true },
-            { "id": "example.hello.start-task", "title": "Start Hello World Demo Task" }
+            {
+                "id": "example.hello.open",
+                "title": "Open Hello World",
+                "editor": "example.hello.editor",
+                "titleKey": "open"
+            },
+            {
+                "id": "example.hello.greet",
+                "title": "Send a Hello World Greeting",
+                "acceptsArguments": true,
+                "titleKey": "greetAction"
+            },
+            {
+                "id": "example.hello.start-task",
+                "title": "Start Hello World Demo Task",
+                "titleKey": "taskAction"
+            }
         ],
         "menus": [
             {
@@ -31,10 +69,39 @@
                 "kind": "item",
                 "parent": "milo.workbench.help",
                 "action": "example.hello.open",
-                "order": 10
+                "order": 10,
+                "titleKey": "open"
             }
         ],
-        "searchProviders": [{ "id": "example.hello.search", "title": "Hello World" }],
-        "statusItems": [{ "id": "example.hello.status", "title": "Hello World Status", "order": 20 }]
+        "searchProviders": [
+            {
+                "id": "example.hello.search",
+                "title": "Hello World",
+                "titleKey": "name"
+            }
+        ],
+        "statusItems": [
+            {
+                "id": "example.hello.status",
+                "title": "Hello World Status",
+                "order": 20,
+                "titleKey": "status"
+            }
+        ],
+        "headerActions": [
+            {
+                "id": "example.hello.task-header",
+                "title": "Start Hello World Demo Task",
+                "action": "example.hello.start-task",
+                "titleKey": "taskAction"
+            }
+        ]
+    },
+    "nameKey": "name",
+    "description": "Send a greeting or try a cancellable task.",
+    "descriptionKey": "description",
+    "localization": {
+        "en": "locale/en.json",
+        "ru": "locale/ru.json"
     }
 }

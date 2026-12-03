@@ -1,14 +1,15 @@
-import { t } from "$lib/i18n";
 import type { SystemServices } from "$lib/platform/system";
 import type { MobileLifecycle } from "$lib/platform/types";
+import type { Component } from "svelte";
 import { toast } from "svelte-sonner";
 import { get } from "svelte/store";
 import type { Notification } from "../../../../bindings/github.com/pavlith/milo/modules/notify/models";
-import { titleOf, type ActionRegistry } from "../action/registry";
+import type { ActionRegistry } from "../action/registry";
 import { projectService } from "../backend-store";
 import { actionReference } from "../command-backend";
 import { preference, toastsID, type createSettingsState } from "../settings/state";
 import { applyNotificationChange, notificationDelivery } from "./inbox";
+import ToastText from "./toast-text.svelte";
 
 export function notificationStore(
     actions: ActionRegistry,
@@ -19,33 +20,40 @@ export function notificationStore(
     function show(item: Notification, forget: () => void) {
         const first = item.actions?.find((ref) => actions.status(actionReference(ref), item.owner) === "enabled");
         const action = first && actions.lookup(first.id);
+        const title: Component = (anchor) => ToastText(anchor, { text: { en: item.title, ru: item.titleRU } });
+        const { description, descriptionKey, descriptionRU } = item;
         const options = {
             id: item.id,
-            description: item.description,
+            description: description
+                ? (anchor: Parameters<Component>[0]) =>
+                      ToastText(anchor, { text: descriptionKey || { en: description, ru: descriptionRU } })
+                : undefined,
             onAutoClose: forget,
             onDismiss: forget,
             action:
                 action && first
-                    ? {
-                          label: titleOf(action.title, get(t)),
-                          onClick: () => {
-                              void actions.invoke(actionReference(first), item.owner);
-                          },
-                      }
+                    ? (anchor: Parameters<Component>[0]) =>
+                          ToastText(anchor, {
+                              text: action.title,
+                              onclick: () => {
+                                  void actions.invoke(actionReference(first), item.owner);
+                                  toast.dismiss(item.id);
+                              },
+                          })
                     : undefined,
         };
         switch (item.severity) {
             case "success":
-                toast.success(item.title, options);
+                toast.success(title, options);
                 break;
             case "warning":
-                toast.warning(item.title, options);
+                toast.warning(title, options);
                 break;
             case "error":
-                toast.error(item.title, options);
+                toast.error(title, options);
                 break;
             default:
-                toast.info(item.title, options);
+                toast.info(title, options);
         }
     }
 

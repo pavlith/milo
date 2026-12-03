@@ -3,6 +3,8 @@ import type { EditorRenderer } from "$lib/editors/registry";
 import { workbenchOwner } from "$lib/modules/action/ids";
 import { nativeCommandIcon } from "$lib/modules/command-icons";
 import { registerExtensionEditorActions, validEditorResource } from "$lib/modules/extensions/editor-actions";
+import { extensionName, extensionText } from "$lib/modules/extensions/localization";
+import type { LocalizedText } from "$lib/i18n";
 import { connectExtensionSessions } from "$lib/modules/extensions/sessions";
 import Puzzle from "@lucide/svelte/icons/puzzle";
 import { writable, type Readable } from "svelte/store";
@@ -16,7 +18,7 @@ export interface BundledUI {
     editors?: Readonly<Record<string, () => Promise<{ default: EditorRenderer }>>>;
     settingsPages?: Readonly<Record<string, NonNullable<ContributionComponent<SettingsPageProps>["load"]>>>;
     headerTargets?: Readonly<Record<string, string>>;
-    registerDestinations?: (add: RegisterContribution) => void;
+    registerDestinations?: (add: RegisterContribution, title: LocalizedText) => void;
 }
 
 const bundledUI: Readonly<Record<string, BundledUI>> = {
@@ -27,10 +29,10 @@ const bundledUI: Readonly<Record<string, BundledUI>> = {
         editors: {
             "pavlith.mail.message-editor": () => import("../../../../../extensions/mail/mobile/message.svelte"),
         },
-        registerDestinations(add) {
+        registerDestinations(add, title) {
             add(
                 "mobileDestination",
-                { id: "pavlith.mail.mobile", title: "mail.title", placement: "primary", order: 40 },
+                { id: "pavlith.mail.mobile", title, placement: "primary", order: 40 },
                 {
                     icon: nativeCommandIcon("mail"),
                     load: () => import("../../../../../extensions/mail/mobile/inbox.svelte"),
@@ -43,10 +45,10 @@ const bundledUI: Readonly<Record<string, BundledUI>> = {
             "example.hello.editor": () => import("../../../../../extensions/examples/hello-world/mobile/hello.svelte"),
         },
         headerTargets: { "example.hello.task-header": "example.hello.editor" },
-        registerDestinations(add) {
+        registerDestinations(add, title) {
             add(
                 "mobileDestination",
-                { id: "example.hello.mobile", title: "Hello World", placement: "primary", order: 30 },
+                { id: "example.hello.mobile", title, placement: "primary", order: 30 },
                 {
                     icon: nativeCommandIcon("box"),
                     load: () => import("../../../../../extensions/examples/hello-world/mobile/destination.svelte"),
@@ -65,26 +67,39 @@ export function connectMobileExtensions(
     const open = writable(false);
     const sessions = connectExtensionSessions(
         (lease) => {
-            const { manifest, session } = lease;
+            const { manifest, session, dictionaries } = lease;
+            const name = extensionName(lease);
             const ui = bundledUI[manifest.id];
             const dispose = contributions.activate(manifest.id, (add) => {
-                ui?.registerDestinations?.(add);
-                for (const { id, title, order, icon } of manifest.contributes.settingsPages ?? []) {
+                ui?.registerDestinations?.(add, name);
+                for (const { id, title, titleKey, description, descriptionKey, order, icon } of
+                    manifest.contributes.settingsPages ?? []) {
                     const load = ui?.settingsPages?.[id];
                     if (!load) throw new Error(`Missing bundled settings renderer: ${id}`);
                     add(
                         "settingsPage",
-                        { id, title, order, extensionName: manifest.name },
+                        {
+                            id,
+                            title: extensionText(dictionaries, titleKey, title),
+                            order,
+                            extensionName: name,
+                            description: extensionText(dictionaries, descriptionKey, description),
+                        },
                         {
                             load,
                             icon: nativeCommandIcon(icon ?? ""),
                         }
                     );
                 }
-                for (const { id, title, order, icon, resource } of manifest.contributes.editors ?? []) {
+                for (const { id, title, titleKey, order, icon, resource } of manifest.contributes.editors ?? []) {
                     const load = ui?.editors?.[id];
                     if (!load) throw new Error(`Missing bundled editor: ${id}`);
-                    const definition = { id, title, order, preview: false };
+                    const definition = {
+                        id,
+                        title: extensionText(dictionaries, titleKey, title),
+                        order,
+                        preview: false,
+                    };
                     const runtime = { load, icon: icon ? nativeCommandIcon(icon) : undefined };
                     if (resource) {
                         add(
@@ -92,7 +107,7 @@ export function connectMobileExtensions(
                             { ...definition, kind: "resource" },
                             {
                                 ...runtime,
-                                describe: (ref) => (validEditorResource(ref) ? { title } : undefined),
+                                describe: (ref) => (validEditorResource(ref) ? { title: definition.title } : undefined),
                             }
                         );
                     } else {
@@ -103,14 +118,20 @@ export function connectMobileExtensions(
                     if (!manager.open(input)) throw new Error("Extension editor unavailable");
                     openResource();
                 });
-                for (const { id, title, action, order, icon } of manifest.contributes.headerActions ?? []) {
+                for (const { id, title, titleKey, action, order, icon } of manifest.contributes.headerActions ?? []) {
                     const mobileDestination = ui?.headerTargets?.[id];
                     if (!mobileDestination || !mobileDestination.startsWith(manifest.id + ".")) {
                         throw new Error(`Missing owned header target: ${id}`);
                     }
                     add(
                         "headerAction",
-                        { id, title, action: { id: action }, order, mobileDestination },
+                        {
+                            id,
+                            title: extensionText(dictionaries, titleKey, title),
+                            action: { id: action },
+                            order,
+                            mobileDestination,
+                        },
                         { icon: icon ? nativeCommandIcon(icon) : undefined }
                     );
                 }

@@ -7,6 +7,7 @@ import { nativeExtensions } from "$lib/platform/desktop/services";
 import { Puzzle } from "@lucide/svelte";
 import type { Component } from "svelte";
 import { derived, get } from "svelte/store";
+import type { LocalizedText } from "$lib/i18n";
 import type { ActiveResource, Surface } from "../../../../../sdk/typescript/index";
 import type { Activation } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
 import type { Entry, Menu } from "../../../../bindings/github.com/pavlith/milo/sdk/go/protocol/models";
@@ -16,6 +17,7 @@ import { withSignal } from "../backend-catalog";
 import { nativeCommandIcon } from "../command-icons";
 import { settingsOpen, type SettingsNavigation } from "../settings/dialog";
 import { registerExtensionEditorActions, validEditorResource } from "./editor-actions";
+import { extensionName, extensionText } from "./localization";
 import ExtensionFrame from "./frame.svelte";
 import Management from "./management.svelte";
 import { connectExtensionSessions, type Installed } from "./sessions";
@@ -24,12 +26,13 @@ const actionID = "milo.extensions.manage";
 const extensionOwner = "milo.extensions";
 const api = nativeExtensions.connect;
 
-function metadata({ id, title, order }: Entry) {
-    return { id, title, order };
-}
-
-function addMenu(add: RegisterContribution, { kind, id, order, title, action, parent }: Menu) {
-    const base = { id, order, label: title || undefined };
+function addMenu(
+    add: RegisterContribution,
+    { kind, id, order, action, parent }: Menu,
+    title: LocalizedText,
+    hasLabel: boolean
+) {
+    const base = { id, order, label: hasLabel ? title : undefined };
     if (kind === "section") add("menu", { ...base, kind, label: title }, {});
     else if (parent) {
         switch (kind) {
@@ -63,19 +66,21 @@ export function connectExtensions(
     const { entries, listError, busy, activate, deactivate, operate, release, currentState, refresh, signal, dispose } =
         connectExtensionSessions(apply, open);
 
-    function apply({ manifest, session }: Activation): Installed {
+    function apply({ manifest, session, dictionaries }: Activation): Installed {
         const owner = manifest.id;
         const c = manifest.contributes;
+        const titleOf = ({ title, titleKey }: Entry) => extensionText(dictionaries, titleKey, title);
+        const metadata = (entry: Entry) => ({ id: entry.id, title: titleOf(entry), order: entry.order });
         let documentRequest: Promise<string> | undefined;
         function component<Props extends Record<string, unknown> = Record<string, never>>(
             kind: Surface["kind"],
-            { id, title }: Entry,
+            entry: Entry,
             details?: (props: Props) => Pick<Surface, "resource" | "section">
         ): Component<Props> {
             return (anchor, props) =>
                 ExtensionFrame(anchor, {
-                    title,
-                    surface: { kind, id, ...details?.(props) },
+                    title: titleOf(entry),
+                    surface: { kind, id: entry.id, ...details?.(props) },
                     subscribeResources:
                         kind === "view" || kind === "editor"
                             ? (publish) =>
@@ -154,14 +159,14 @@ export function connectExtensions(
                         {
                             ...runtime,
                             describe: (resource) =>
-                                validEditorResource(resource) ? { title: entry.title } : undefined,
+                                validEditorResource(resource) ? { title: titleOf(entry) } : undefined,
                         }
                     );
                 } else {
                     add("editor", { ...definition, kind: "singleton" }, runtime);
                 }
             }
-            registerExtensionEditorActions(add, { manifest, session }, async (input, beside) => {
+            registerExtensionEditorActions(add, { manifest, session, dictionaries }, async (input, beside) => {
                 const existing =
                     !beside && input.resource
                         ? manager.state.groups.find((group) =>
@@ -180,7 +185,7 @@ export function connectExtensions(
                 if (!opened) throw new Error("Extension editor unavailable");
                 await focusActiveEditor(manager);
             });
-            for (const entry of c.menus ?? []) addMenu(add, entry);
+            for (const entry of c.menus ?? []) addMenu(add, entry, titleOf(entry), !!(entry.title || entry.titleKey));
             for (const entry of c.headerActions ?? []) {
                 add(
                     "headerAction",
@@ -191,7 +196,11 @@ export function connectExtensions(
             for (const entry of c.settingsPages ?? []) {
                 add(
                     "settingsPage",
-                    { ...metadata(entry), extensionName: manifest.name },
+                    {
+                        ...metadata(entry),
+                        extensionName: extensionName({ manifest, dictionaries }),
+                        description: extensionText(dictionaries, entry.descriptionKey, entry.description),
+                    },
                     {
                         icon: nativeCommandIcon(entry.icon ?? ""),
                         component: component<SettingsPageProps>("settings", entry, ({ section }) => ({ section })),

@@ -1,3 +1,4 @@
+import type { Locale } from "../../i18n.ts";
 import type {
     Change,
     Level,
@@ -21,25 +22,26 @@ export function applyLogChange(snapshot: Snapshot, change: Change): Snapshot {
     return { revision: change.revision, records };
 }
 
-const timestamp = new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    fractionalSecondDigits: 3,
-    hourCycle: "h23",
-});
-
-const displayTimes = new WeakMap<Record, string>();
 const serializedFields = new WeakMap<Record, string>();
 const searchableText = new WeakMap<Record, string>();
 
-export function logTime(record: Record) {
-    let time = displayTimes.get(record);
-    if (time === undefined) {
-        time = timestamp.format(new Date(record.time));
-        displayTimes.set(record, time);
-    }
-    return time;
+export function logTimeFormatter(locale: Locale) {
+    const timestamp = new Intl.DateTimeFormat(locale, {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        fractionalSecondDigits: 3,
+        hourCycle: "h23",
+    });
+    const displayTimes = new WeakMap<Record, string>();
+    return (record: Record) => {
+        let time = displayTimes.get(record);
+        if (time === undefined) {
+            time = timestamp.format(new Date(record.time));
+            displayTimes.set(record, time);
+        }
+        return time;
+    };
 }
 
 export function fieldsText(record: Record) {

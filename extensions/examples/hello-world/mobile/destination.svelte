@@ -1,11 +1,13 @@
 <script lang="ts">
     import { Button } from "$lib/components/ui/button";
-    import { t } from "$lib/i18n";
+    import { translator } from "../i18n";
     import { getMobileContext } from "$lib/workbench/mobile/context";
 
     const {
+        locale,
         runtime: { actions, lifetime },
     } = getMobileContext();
+    let t = $derived(translator($locale));
 </script>
 
 <Button
@@ -15,5 +17,5 @@
             signal: lifetime.signal,
         })}
 >
-    {$t("mobile.hello.open")}
+    {t("open")}
 </Button>

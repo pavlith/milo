@@ -7,6 +7,7 @@ import * as protocol$0 from "../../sdk/go/protocol/models.js";
 
 export interface Activation {
     "manifest": protocol$0.Manifest;
+    "dictionaries"?: protocol$0.Dictionaries;
     "session": string;
 }
 
@@ -21,6 +22,7 @@ export interface BundleInfo {
 export interface Package {
     "id": string;
     "manifest": protocol$0.Manifest;
+    "dictionaries"?: protocol$0.Dictionaries;
     "state": string;
     "diagnostic"?: string;
     "bundle"?: BundleInfo | null;

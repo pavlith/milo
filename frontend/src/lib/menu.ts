@@ -1,5 +1,7 @@
 import { writable } from "svelte/store";
 
+import type { DisplayText } from "./i18n.ts";
+
 interface MenuEntry {
     readonly id: string;
     readonly owner: string;
@@ -11,15 +13,15 @@ interface MenuEntry {
 export interface MenuItem extends MenuEntry {
     kind: "item";
     parent: string;
-    label?: string;
+    label?: DisplayText;
     action: string;
     checked?: () => boolean;
 }
 
 export type MenuRegistration = Readonly<
-    | (MenuEntry & { kind: "section"; parent?: never; label: string })
-    | (MenuEntry & { kind: "group"; parent: string; label?: string })
-    | (MenuEntry & { kind: "submenu"; parent: string; label: string })
+    | (MenuEntry & { kind: "section"; parent?: never; label: DisplayText })
+    | (MenuEntry & { kind: "group"; parent: string; label?: DisplayText })
+    | (MenuEntry & { kind: "submenu"; parent: string; label: DisplayText })
     | (MenuEntry & { kind: "separator"; parent: string })
     | MenuItem
 >;

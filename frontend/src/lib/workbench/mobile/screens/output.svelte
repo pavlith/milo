@@ -2,14 +2,14 @@
     import { onDestroy } from "svelte";
     import { usePlatform } from "$lib/platform/context";
     import { Button } from "$lib/components/ui/button";
-    import { t } from "$lib/i18n";
+    import { language, t } from "$lib/i18n";
     import { actionIDs, workbenchOwner } from "$lib/modules/action/ids";
     import {
         copyText,
         fieldsText,
         filterLogs,
         levels,
-        logTime,
+        logTimeFormatter,
         severityClass,
         type LogLevel,
     } from "$lib/modules/logger/records";
@@ -60,6 +60,7 @@
             if (!signal.aborted) clearing = false;
         }
     }
+    let logTime = $derived(logTimeFormatter($language));
 </script>
 
 {#if $output.status === "loading"}

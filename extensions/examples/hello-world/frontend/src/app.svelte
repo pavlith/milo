@@ -1,12 +1,17 @@
 <script lang="ts">
-    import { connect } from "@milo-platform/extension-ui";
+    import { connect, type Locale } from "@milo-platform/extension-ui";
     import { onMount } from "svelte";
     import Button from "./ui/button.svelte";
+
+    import { translator, type GreetingLabel } from "../../i18n";
 
     type Bridge = Awaited<ReturnType<typeof connect>>;
     let bridge = $state.raw<Bridge>();
     let name = $state("");
-    let message = $state("");
+    let locale = $state<Locale>("en");
+    let t = $derived(translator(locale));
+    let message = $state<GreetingLabel>();
+    let recipient = $state("");
     let sending = $state(false);
 
     onMount(() => {
@@ -17,11 +22,13 @@
                     connected.close();
                     return;
                 }
-                document.documentElement.classList.toggle("dark", connected.surface.theme === "dark");
+                locale = connected.surface.locale;
+                connected.onLocale((value) => { document.documentElement.lang = locale = value; });
+                connected.onAppearance(({ theme }) => document.documentElement.classList.toggle("dark", theme === "dark"));
                 bridge = connected;
             })
-            .catch((error) => {
-                if (alive) message = String(error);
+            .catch(() => {
+                if (alive) message = "connectFailed";
             });
         return () => {
             alive = false;
@@ -31,13 +38,13 @@
 
     async function sendGreeting() {
         sending = true;
-        message = "";
-        const recipient = name.trim() || "World";
+        message = undefined;
+        recipient = name.trim();
         try {
-            const sent = await bridge?.invoke({ id: "example.hello.greet", args: { name: recipient } });
-            message = sent ? `Greeting sent to ${recipient}.` : "The backend did not send a greeting.";
-        } catch (error) {
-            message = String(error);
+            const sent = await bridge?.invoke({ id: "example.hello.greet", args: recipient ? { name: recipient } : undefined });
+            message = sent ? "sent" : "sendFailed";
+        } catch {
+            message = "sendFailed";
         } finally {
             sending = false;
         }
@@ -46,21 +53,21 @@
     async function openEditor() {
         try {
             await bridge?.invoke({ id: "example.hello.open" });
-        } catch (error) {
-            message = String(error);
+        } catch {
+            message = "openFailed";
         }
     }
 </script>
 
 {#if bridge?.surface.kind === "statusItem"}
     <button class="block h-5 truncate px-1 text-xs underline-offset-2 hover:underline" onclick={openEditor}>
-        Hello World
+        {t("name")}
     </button>
 {:else if bridge?.surface.kind === "view"}
     <section class="grid justify-items-start gap-2 p-3 text-sm">
-        <p>Send a greeting from the Hello World extension.</p>
-        <Button onclick={openEditor}>Open Hello World</Button>
-        {#if message}<p role="status">{message}</p>{/if}
+        <p>{t("intro")}</p>
+        <Button onclick={openEditor}>{t("open")}</Button>
+        {#if message}<p role="status">{message && t(message, recipient || t("placeholder"))}</p>{/if}
     </section>
 {:else if bridge?.surface.kind === "editor"}
     <form
@@ -70,14 +77,14 @@
             if (!sending) void sendGreeting();
         }}
     >
-        <h1 class="text-xl font-semibold">Hello World</h1>
+        <h1 class="text-xl font-semibold">{t("name")}</h1>
         <label class="grid w-full gap-1 text-sm">
-            Name
-            <input class="rounded-md border border-current p-2" bind:value={name} maxlength="40" placeholder="World" />
+            {t("recipient")}
+            <input class="rounded-md border border-current p-2" bind:value={name} maxlength="40" placeholder={t("placeholder")} />
         </label>
-        <Button type="submit" disabled={sending}>Send greeting</Button>
-        <p class="text-sm" role="status">{message}</p>
+        <Button type="submit" disabled={sending}>{t("send")}</Button>
+        <p class="text-sm" role="status">{message && t(message, recipient || t("placeholder"))}</p>
     </form>
 {:else if message}
-    <p class="p-3 text-sm" role="alert">{message}</p>
+    <p class="p-3 text-sm" role="alert">{message && t(message, recipient || t("placeholder"))}</p>
 {/if}

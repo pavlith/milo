@@ -213,7 +213,7 @@
 {#if pages.length}
     <Section title={$t("settings.extensionPages")}>
         {#each pages as page (page.id)}
-            <ListItem title={$t(page.title)} icon={page.icon ?? Puzzle} navigates onclick={() => openSettingsPage(page.id)} />
+            <ListItem title={$t(page.title)} description={page.description && $t(page.description)} icon={page.icon ?? Puzzle} navigates onclick={() => openSettingsPage(page.id)} />
         {/each}
     </Section>
 {/if}
