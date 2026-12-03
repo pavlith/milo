@@ -1,0 +1,12 @@
+version: '3'
+
+tasks:
+  test:
+    desc: Run Mail storage and domain tests
+    cmds:
+      - go test ./...
+
+  check:
+    desc: Check Mail Go code
+    cmds:
+      - go vet ./...

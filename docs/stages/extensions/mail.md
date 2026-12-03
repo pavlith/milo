@@ -44,3 +44,8 @@ Prefer a separately buildable `extensions/mail/` module, using the existing inde
 The current inventory is preparation only; no Mail code, dependencies, databases or account credentials have been imported. The M09–M10 Android label correction has been committed; final corrected APK CI and physical device acceptance remain open. Desktop final native checks remain in 10.3.6.6. Begin the first Mail implementation against a green Core baseline. Keep changes in dev and preserve the two-branch policy.
 
 The first Mail release should establish a real read/write mail workflow through the shared extension implementation, with verified Linux and Android builds, clear capability limitations and no provider-specific secrets in source or build artifacts. OAuth provider integrations, full donor-profile migration, Marketplace, push delivery and persistent Android background sync are later work. System Back, OS notifications and WebView-dependent export/sharing retain the documented Android limitations.
+
+
+### 11.1 first increment — private storage foundation
+
+An independent `extensions/mail/` Go module now defines Mail's initial account/folder/message schema, cancellable bounded list reads, a plaintext message read and an explicit credential storage interface. Synthetic tests cover pagination, scope, persistence, cancellation and schema rejection. The SQLite dependency is selected from the donor, without importing donor source or attaching it to Core. Verification of dependency resolution, tests, and Android compatibility is pending. The manifest, secure credential adapter, bounded SDK data transport and resource registration remain open; 11.1 is not complete. No new runtime contribution is enabled while the Core Android CI baseline remains unconfirmed.

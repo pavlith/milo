@@ -1,0 +1,211 @@
+// Package backend contains Mail's portable domain and private storage.
+package backend
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+
+	_ "modernc.org/sqlite"
+)
+
+const MaxPageSize = 100
+
+// CredentialStore is implemented by a platform-specific secure storage adapter.
+// Account IDs are opaque and local to this extension. No credentials are stored
+// in the Mail database. Implementations must not log or persist plaintext secrets.
+type CredentialStore interface {
+	Get(ctx context.Context, accountID string) ([]byte, error)
+	Set(ctx context.Context, accountID string, secret []byte) error
+	Delete(ctx context.Context, accountID string) error
+}
+
+var ErrCredentialUnavailable = errors.New("mail credentials unavailable")
+
+type Account struct {
+	ID      string
+	Address string
+}
+
+type Folder struct {
+	ID          string
+	AccountID   string
+	Name        string
+	UIDValidity uint32
+}
+
+type MessageSummary struct {
+	ID          int64
+	FolderID    string
+	UID         uint32
+	Subject     string
+	From        string
+	ReceivedAt  int64 // Unix seconds
+	Unread      bool
+}
+
+type Message struct {
+	MessageSummary
+	TextBody string
+}
+
+type Page struct {
+	Messages []MessageSummary
+	// NextBeforeID is zero at the end of the result set.
+	NextBeforeID int64
+}
+
+type Store struct {
+	db *sql.DB
+}
+
+// Open creates or opens a private Mail database within the host-assigned
+// extension data directory. It does not import donor profiles or seed mail.
+func Open(ctx context.Context, dataDir string) (*Store, error) {
+	if !filepath.IsAbs(dataDir) {
+		return nil, errors.New("mail data directory must be absolute")
+	}
+	if err := os.MkdirAll(dataDir, 0700); err != nil {
+		return nil, err
+	}
+	path := filepath.Join(dataDir, "mail.sqlite")
+	if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
+		return nil, errors.New("mail database must be a regular file")
+	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err := f.Close(); err != nil {
+		return nil, err
+	}
+	dsn := (&url.URL{Scheme: "file", Path: path, RawQuery: "_pragma=foreign_keys(1)&_pragma=busy_timeout(3000)"}).String()
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, err
+	}
+	// Keep resource use bounded on mobile. Revisit after measuring real sync.
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+	s := &Store{db: db}
+	if err := s.migrate(ctx); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("initialize mail storage: %w", err)
+	}
+	return s, nil
+}
+
+func (s *Store) Close() error { return s.db.Close() }
+
+func (s *Store) migrate(ctx context.Context) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var version int
+	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	switch version {
+	case 0:
+		for _, statement := range schemaV1 {
+			if _, err := tx.ExecContext(ctx, statement); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "PRAGMA user_version = 1"); err != nil {
+			return err
+		}
+	case 1:
+	default:
+		return fmt.Errorf("unsupported mail schema version %d", version)
+	}
+	return tx.Commit()
+}
+
+var schemaV1 = []string{
+	`CREATE TABLE accounts (
+		id TEXT PRIMARY KEY NOT NULL,
+		address TEXT NOT NULL
+	)`,
+	`CREATE TABLE folders (
+		id TEXT PRIMARY KEY NOT NULL,
+		account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+		name TEXT NOT NULL,
+		uid_validity INTEGER NOT NULL CHECK(uid_validity BETWEEN 1 AND 4294967295),
+		UNIQUE(account_id, name)
+	)`,
+	`CREATE TABLE messages (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+		uid INTEGER NOT NULL CHECK(uid BETWEEN 1 AND 4294967295),
+		subject TEXT NOT NULL,
+		sender TEXT NOT NULL,
+		received_at INTEGER NOT NULL,
+		unread INTEGER NOT NULL CHECK(unread IN (0,1)),
+		text_body TEXT NOT NULL,
+		UNIQUE(folder_id, uid)
+	)`,
+	`CREATE INDEX messages_folder_page ON messages(folder_id, id DESC)`,
+}
+
+// ListMessages returns a bounded page, excluding message bodies. The stable
+// cursor is the local row ID; a zero cursor starts at the newest inserted row.
+func (s *Store) ListMessages(ctx context.Context, folderID string, beforeID int64, limit int) (Page, error) {
+	if folderID == "" || beforeID < 0 || limit < 1 || limit > MaxPageSize {
+		return Page{}, errors.New("invalid mail page")
+	}
+	query := `SELECT id, folder_id, uid, subject, sender, received_at, unread
+		FROM messages WHERE folder_id = ?`
+	args := []any{folderID}
+	if beforeID != 0 {
+		query += " AND id < ?"
+		args = append(args, beforeID)
+	}
+	query += " ORDER BY id DESC LIMIT ?"
+	args = append(args, limit+1)
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return Page{}, err
+	}
+	defer rows.Close()
+	page := Page{Messages: make([]MessageSummary, 0, limit)}
+	for rows.Next() {
+		var m MessageSummary
+		if err := rows.Scan(&m.ID, &m.FolderID, &m.UID, &m.Subject, &m.From, &m.ReceivedAt, &m.Unread); err != nil {
+			return Page{}, err
+		}
+		if len(page.Messages) == limit {
+			page.NextBeforeID = page.Messages[len(page.Messages)-1].ID
+			break
+		}
+		page.Messages = append(page.Messages, m)
+	}
+	if err := rows.Err(); err != nil {
+		return Page{}, err
+	}
+	return page, nil
+}
+
+// ReadMessage reads local plaintext content, scoped to the requested folder.
+// The future wire adapter must enforce its own serialized response limits.
+func (s *Store) ReadMessage(ctx context.Context, folderID string, id int64) (Message, error) {
+	var m Message
+	if folderID == "" || id < 1 {
+		return m, errors.New("invalid mail message reference")
+	}
+	err := s.db.QueryRowContext(ctx, `SELECT id, folder_id, uid, subject, sender,
+		received_at, unread, text_body FROM messages WHERE folder_id = ? AND id = ?`,
+		folderID, id).Scan(&m.ID, &m.FolderID, &m.UID, &m.Subject, &m.From, &m.ReceivedAt, &m.Unread, &m.TextBody)
+	if err != nil {
+		return Message{}, err
+	}
+	return m, nil
+}
