@@ -1,8 +1,18 @@
 <script lang="ts">
+    import { onDestroy } from "svelte";
+    import { usePlatform } from "$lib/platform/context";
     import { Button } from "$lib/components/ui/button";
     import { t } from "$lib/i18n";
     import { actionIDs, workbenchOwner } from "$lib/modules/action/ids";
-    import { fieldsText, filterLogs, levels, logTime, severityClass, type LogLevel } from "$lib/modules/logger/records";
+    import {
+        copyText,
+        fieldsText,
+        filterLogs,
+        levels,
+        logTime,
+        severityClass,
+        type LogLevel,
+    } from "$lib/modules/logger/records";
     import { useSystemState } from "$lib/modules/system-state";
     import SearchField from "../components/search-field.svelte";
     import State from "../components/state.svelte";
@@ -11,6 +21,14 @@
     const {
         runtime: { actions, lifetime },
     } = getMobileContext();
+    const platform = usePlatform();
+    const clipboard = platform.kind === "android" ? platform.native?.clipboard : null;
+    const screen = new AbortController();
+    onDestroy(() => screen.abort());
+    const signal = AbortSignal.any([screen.signal, lifetime.signal]);
+    let copyStatus = $state("");
+    let copying = $state(false);
+
     const { output } = useSystemState();
     let query = $state("");
     let level = $state<LogLevel>("");
@@ -20,12 +38,26 @@
     const owners = $derived([...new Set(records.map(({ owner }) => owner))].sort());
     const matching = $derived(filterLogs(records, level, owners.includes(owner) ? owner : "", query).toReversed());
 
+    async function copy() {
+        if (!clipboard) return;
+        copying = true;
+        copyStatus = "";
+        try {
+            await clipboard.writeText(copyText(matching, new Set()), signal);
+            if (!signal.aborted) copyStatus = "mobile.output.copied";
+        } catch {
+            if (!signal.aborted) copyStatus = "output.copyError";
+        } finally {
+            if (!signal.aborted) copying = false;
+        }
+    }
+
     async function clear() {
         clearing = true;
         try {
-            await actions.invoke({ id: actionIDs.clearOutput }, workbenchOwner, { signal: lifetime.signal });
+            await actions.invoke({ id: actionIDs.clearOutput }, workbenchOwner, { signal });
         } finally {
-            clearing = false;
+            if (!signal.aborted) clearing = false;
         }
     }
 </script>
@@ -60,17 +92,25 @@
             </select>
         </label>
     </div>
-    <Button
-        class="self-start"
-        variant="outline"
-        disabled={clearing ||
-            !records.length ||
-            !$actions.some(({ id }) => id === actionIDs.clearOutput) ||
-            actions.status({ id: actionIDs.clearOutput }, workbenchOwner) !== "enabled"}
-        onclick={() => void clear()}
-    >
-        {$t("output.clear")}
-    </Button>
+    <div class="flex flex-wrap gap-2">
+        <Button
+            class="self-start"
+            variant="outline"
+            disabled={clearing ||
+                !records.length ||
+                !$actions.some(({ id }) => id === actionIDs.clearOutput) ||
+                actions.status({ id: actionIDs.clearOutput }, workbenchOwner) !== "enabled"}
+            onclick={() => void clear()}
+        >
+            {$t("output.clear")}
+        </Button>
+        {#if clipboard}
+            <Button variant="outline" disabled={copying || !matching.length} onclick={() => void copy()}>
+                {$t("mobile.output.copy")}
+            </Button>
+        {/if}
+    </div>
+    {#if copyStatus}<p role="status">{$t(copyStatus)}</p>{/if}
 
     {#if matching.length}
         <ul class="mobile-panel divide-y" role="list">

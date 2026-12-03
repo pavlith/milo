@@ -1,5 +1,7 @@
 import type { CancellablePromise } from "@wailsio/runtime";
 import { readable } from "svelte/store";
+import { whileMobileVisible } from "../platform/mobile/lifecycle.ts";
+import type { MobileLifecycle } from "../platform/types.ts";
 import { withSignal } from "./backend-catalog.ts";
 import { connectProjection, type ProjectionState, type ReconcileInterval } from "./projection.ts";
 
@@ -10,24 +12,27 @@ export function backendStore<T extends { revision: number }, D extends { revisio
     }>,
     apply: (current: T, delta: D) => T,
     applied?: (delta: D) => void,
-    reconcileEveryMS: ReconcileInterval<T> = 0
+    reconcileEveryMS: ReconcileInterval<T> = 0,
+    presentation?: MobileLifecycle
 ) {
     return readable<ProjectionState<T>>({ status: "loading" }, (update) => {
-        const lifetime = new AbortController();
-        let disconnect: (() => void) | undefined;
         update({ status: "loading" });
-        void connect(lifetime.signal)
-            .then(({ load, listen }) => {
-                if (!lifetime.signal.aborted)
-                    disconnect = connectProjection(load, listen, apply, update, applied, reconcileEveryMS);
-            })
-            .catch((error: unknown) => {
-                if (!lifetime.signal.aborted) update({ status: "error", error: String(error) });
-            });
-        return () => {
-            lifetime.abort();
-            disconnect?.();
-        };
+        return whileMobileVisible(presentation, () => {
+            const lifetime = new AbortController();
+            let disconnect: (() => void) | undefined;
+            void connect(lifetime.signal)
+                .then(({ load, listen }) => {
+                    if (!lifetime.signal.aborted)
+                        disconnect = connectProjection(load, listen, apply, update, applied, reconcileEveryMS);
+                })
+                .catch((error: unknown) => {
+                    if (!lifetime.signal.aborted) update({ status: "error", error: String(error) });
+                });
+            return () => {
+                lifetime.abort();
+                disconnect?.();
+            };
+        });
     });
 }
 
@@ -38,7 +43,8 @@ export function projectService<T extends { revision: number }, D extends { revis
     },
     apply: (current: T, delta: D) => T,
     applied?: (delta: D) => void,
-    reconcileEveryMS: ReconcileInterval<T> = 0
+    reconcileEveryMS: ReconcileInterval<T> = 0,
+    presentation?: MobileLifecycle
 ) {
     return backendStore(
         async (signal) => {
@@ -47,6 +53,7 @@ export function projectService<T extends { revision: number }, D extends { revis
         },
         apply,
         applied,
-        reconcileEveryMS
+        reconcileEveryMS,
+        presentation
     );
 }

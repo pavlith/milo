@@ -88,6 +88,8 @@
     "mobile.notify.updateError": "Could not update notifications.",
     "mobile.task.activeCount": "Active: {0}",
     "mobile.task.cancelError": "Could not request cancellation.",
+    "mobile.output.copy": "Copy visible logs",
+    "mobile.output.copied": "Logs copied.",
     "mobile.output.details": "Log details",
     "mobile.about": "About Milo",
     "mobile.about.description": "Milo is an extensible Workbench for desktop and Android.",

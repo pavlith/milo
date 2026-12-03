@@ -46,9 +46,11 @@
             if (sessionTheme !== undefined && !(await preferences.finishMigration())) {
                 throw new Error("could not finish the mobile theme migration");
             }
+            if (lifetime.signal.aborted) return;
             await run();
             if (sessionTheme !== undefined) preferences.setSessionTheme(undefined);
         } catch {
+            if (lifetime.signal.aborted) return;
             failed = true;
             if (isThemeMode(sessionTheme)) preferences.setSessionTheme(sessionTheme);
         }

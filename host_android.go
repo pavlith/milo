@@ -18,16 +18,16 @@ import (
 	"github.com/pavlith/milo/modules/system"
 	systemnative "github.com/pavlith/milo/modules/system/native"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
-var androidStarted atomic.Bool
+var androidProcess mobile.Process
 
 func runMilo(assets fs.FS) error {
-	// Wails replaces the Java bridge on Activity recreation and keeps the
-	// same process-wide application. Reuse its running module graph.
-	if !androidStarted.CompareAndSwap(false, true) {
-		return nil
-	}
+	return androidProcess.Run(func() error { return runAndroid(assets) })
+}
+
+func runAndroid(assets fs.FS) error {
 	var product struct {
 		Version string `json:"version"`
 	}
@@ -68,7 +68,7 @@ func runMilo(assets fs.FS) error {
 		publish("milo:mobile-probe", nonce)
 	})
 	services := append([]application.Service{application.NewService(host)}, systemnative.Services(modules)...)
-	services = append(services, application.NewService(diagnostics), application.NewService(extensions.NewWorkbench(extensionHost)))
+	services = append(services, application.NewService(diagnostics), application.NewService(extensions.NewWorkbench(extensionHost)), application.NewService(&mobile.Native{}))
 	native := application.New(application.Options{
 		Name:        "Milo",
 		Description: "Milo Mobile Workbench",
@@ -82,6 +82,14 @@ func runMilo(assets fs.FS) error {
 		Name:  "workbench",
 		Title: "Milo",
 		URL:   "/",
+	})
+	// The pinned Activity reports pause/resume even for system pickers.
+	// The Workbench checks its own visibility because startup can lose events.
+	native.Event.OnApplicationEvent(events.Android.ActivityResumed, func(*application.ApplicationEvent) {
+		publish("milo:mobile-activity", true)
+	})
+	native.Event.OnApplicationEvent(events.Android.ActivityPaused, func(*application.ApplicationEvent) {
+		publish("milo:mobile-activity", false)
 	})
 	return native.Run()
 }

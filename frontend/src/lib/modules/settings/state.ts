@@ -1,4 +1,5 @@
 import type { SystemServices } from "$lib/platform/system";
+import type { MobileLifecycle } from "$lib/platform/types";
 import { SvelteSet } from "svelte/reactivity";
 import type { Setting, Snapshot } from "../../../../bindings/github.com/pavlith/milo/modules/settings/models";
 import { projectService } from "../backend-store";
@@ -8,8 +9,8 @@ import { applySettings } from "./entries";
 
 export { editorStatusID, themeID, toastsID } from "./ids";
 
-export function createSettingsState(service: SystemServices["settings"]) {
-    const settings = projectService(service, applySettings);
+export function createSettingsState(service: SystemServices["settings"], presentation?: MobileLifecycle) {
+    const settings = projectService(service, applySettings, undefined, 0, presentation);
     type Mutation = (api: Awaited<ReturnType<typeof service.connect>>) => PromiseLike<void>;
     const pending = new SvelteSet<string>();
     const categoryKey = (category: string) => "category:" + category;

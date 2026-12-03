@@ -13,6 +13,7 @@
         runtime: { searches, actions },
         search: { query, groups, run, invoke },
         diagnostics,
+        visible,
         choices,
     } = getMobileContext();
     const { settings } = useSystemState();
@@ -31,7 +32,7 @@
         $settings;
         const input = $query;
         const providers = $searches;
-        return untrack(() => run(input, providers));
+        if ($visible) return untrack(() => run(input, providers));
     });
 </script>
 

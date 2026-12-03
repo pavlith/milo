@@ -42,6 +42,39 @@ export interface MobileDiagnostics {
     testEvent(signal: AbortSignal): Promise<void>;
 }
 
+export interface MobileLifecycle {
+    readonly visible: Readable<boolean>;
+    onResume(receive: () => void): () => void;
+}
+
+export interface SelectedDocument {
+    readonly name: string;
+    readonly mediaType: string;
+    readonly size: number;
+    read(signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>>;
+}
+
+export interface DocumentContent {
+    name: string;
+    mediaType: string;
+    bytes: Uint8Array<ArrayBuffer>;
+}
+
+export interface MobileNative {
+    readonly clipboard: { writeText(text: string, signal: AbortSignal): Promise<void> } | null;
+    readonly selectDocument: (signal: AbortSignal) => Promise<SelectedDocument | null>;
+    readonly exportDocument: ((file: DocumentContent, signal: AbortSignal) => Promise<void>) | null;
+    readonly share:
+        ((value: { text: string } | { file: DocumentContent }, signal: AbortSignal) => Promise<void>) | null;
+    readonly network:
+        | ((signal: AbortSignal) => Promise<{
+              connected: boolean;
+              type: "wifi" | "cellular" | "ethernet" | "none" | "unknown";
+          }>)
+        | null;
+    readonly notifications: null;
+}
+
 interface Platform {
     readonly system: SystemServices;
     readonly preferences: PreferenceStorage;
@@ -61,7 +94,8 @@ export interface DesktopPlatform extends Platform {
 
 export interface AndroidPlatform extends Platform {
     readonly kind: "android";
-    readonly lifecycle: null;
+    readonly lifecycle: MobileLifecycle | null;
+    readonly native: MobileNative | null;
     readonly window: null;
     readonly diagnostics: MobileDiagnostics;
 }

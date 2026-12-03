@@ -1,6 +1,6 @@
 import { createPlatformResources, type PlatformEnvironment } from "../environment.ts";
 import type { SystemServices } from "../system.ts";
-import type { AndroidPlatform, RuntimeInfo } from "../types.ts";
+import type { AndroidPlatform, MobileLifecycle, MobileNative, RuntimeInfo } from "../types.ts";
 
 interface DiagnosticHost {
     probe(signal: AbortSignal): PromiseLike<unknown>;
@@ -29,7 +29,8 @@ export function createAndroidAdapter(
     environment: PlatformEnvironment,
     host: DiagnosticHost,
     timeoutMS = 8000,
-    system: SystemServices
+    system: SystemServices,
+    capabilities?: (signal: AbortSignal) => { lifecycle: MobileLifecycle; native: MobileNative }
 ): AndroidPlatform {
     const { signal, preferences, theme, dispose } = createPlatformResources(environment);
 
@@ -61,10 +62,12 @@ export function createAndroidAdapter(
         }
     }
 
+    const available = capabilities?.(signal);
     return {
         kind: "android",
         system,
-        lifecycle: null,
+        lifecycle: available?.lifecycle ?? null,
+        native: available?.native ?? null,
         window: null,
         navigation: { nativeBack: null },
         preferences,

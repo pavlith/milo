@@ -14,7 +14,12 @@
     import type { Task } from "../../../../../bindings/github.com/pavlith/milo/modules/task/models";
     import Section from "../components/section.svelte";
     import State from "../components/state.svelte";
+    import { getMobileContext } from "../context";
 
+    const {
+        visible,
+        runtime: { lifetime },
+    } = getMobileContext();
     const { tasks, taskAPI } = useSystemState();
     const active = $derived($tasks.status === "ready" ? ($tasks.value.active ?? []) : []);
     const completed = $derived($tasks.status === "ready" ? ($tasks.value.completed ?? []).toReversed() : []);
@@ -25,7 +30,7 @@
     let failed = $state(false);
 
     $effect(() => {
-        if (!hasActive) return;
+        if (!hasActive || !$visible) return;
         now = Date.now();
         const timer = setInterval(() => (now = Date.now()), 1_000);
         return () => clearInterval(timer);
@@ -40,7 +45,7 @@
         try {
             await requestTaskCancellation(item, pending, async (id, run) => (await taskAPI()).Cancel(id, run));
         } catch {
-            failed = true;
+            if (!lifetime.signal.aborted) failed = true;
         }
     }
 </script>

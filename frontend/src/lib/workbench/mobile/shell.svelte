@@ -8,7 +8,7 @@
     import SearchIcon from "@lucide/svelte/icons/search";
     import SettingsIcon from "@lucide/svelte/icons/settings";
     import { onDestroy, onMount, untrack } from "svelte";
-    import { get, writable } from "svelte/store";
+    import { get, readable, writable } from "svelte/store";
     import ContributionContent from "$lib/components/contribution-content.svelte";
     import CloseDialog, { EditorCloseDialog } from "$lib/components/editor-area/close-dialog.svelte";
     import EditorRenderer from "$lib/components/editor-area/editor-renderer.svelte";
@@ -22,6 +22,7 @@
     import { withSignal } from "$lib/modules/backend-catalog";
     import { registerBuiltinSearch } from "$lib/modules/search/builtins";
     import { createSystemState, provideSystemState } from "$lib/modules/system-state";
+    import { whileMobileVisible } from "$lib/platform/mobile/lifecycle";
     import { providePlatform } from "$lib/platform/context";
     import type { AndroidPlatform } from "$lib/platform/types";
     import { createEditorNavigation } from "../shared/navigation";
@@ -86,7 +87,9 @@
         platform.navigation.nativeBack,
         dismissOverlay
     );
-    const system = createSystemState(platform.system, runtime);
+    const presentation = platform.lifecycle ?? undefined;
+    const visible = presentation?.visible ?? readable(true);
+    const system = createSystemState(platform.system, runtime, presentation);
     provideSystemState(system);
     const { settings } = system;
     const { theme } = platform;
@@ -137,9 +140,11 @@
         });
     };
 
-    const extensions = connectMobileExtensions(runtime, navigation.openScreen, navigation.showActiveResource);
+    const extensions = connectMobileExtensions(runtime, navigation.openScreen, navigation.showActiveResource, visible);
+    if (presentation) lifetime.add(presentation.onResume(() => void extensions.refresh(true)));
 
     setMobileContext({
+        visible,
         runtime,
         navigation,
         preferences,
@@ -251,19 +256,30 @@
 
     onMount(() => {
         lifetime.add(
-            connectCommandBackend(
-                contributions,
-                platform.system,
-                () => {
-                    actionError = get(t)("workbench.command.catalogError");
-                },
-                nativeCommandIcon
+            whileMobileVisible(presentation, () =>
+                connectCommandBackend(
+                    contributions,
+                    platform.system,
+                    () => {
+                        actionError = get(t)("workbench.command.catalogError");
+                    },
+                    nativeCommandIcon
+                )
             )
         );
+        function pageHide(event: PageTransitionEvent) {
+            if (!event.persisted) void lifetime.dispose();
+        }
+        window.addEventListener("pagehide", pageHide);
+        lifetime.add(() => window.removeEventListener("pagehide", pageHide));
         // WebView adjustResize covers the layout viewport. Some hosts resize only the visual viewport.
         const viewport = window.visualViewport;
         function resize() {
-            if (viewport && viewport.scale === 1) {
+            if (!viewport || viewport.scale !== 1) {
+                viewportHeight = undefined;
+                viewportTop = 0;
+                obscuredBottom = 0;
+            } else {
                 viewportHeight = Math.round(viewport.height);
                 viewportTop = viewport.offsetTop;
                 obscuredBottom = Math.max(0, window.innerHeight - viewportHeight - viewportTop);

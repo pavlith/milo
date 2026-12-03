@@ -29,7 +29,7 @@
         try {
             await runGuarded(pending, [id], async () => run(await notificationAPI()));
         } catch {
-            failed = true;
+            if (!lifetime.signal.aborted) failed = true;
         }
     }
 </script>

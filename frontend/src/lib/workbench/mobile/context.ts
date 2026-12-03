@@ -17,6 +17,7 @@ export const aboutAction = aboutId + ".open";
 
 export const [getMobileContext, setMobileContext] = createContext<{
     runtime: WorkbenchRuntime;
+    visible: Readable<boolean>;
     navigation: ReturnType<typeof createMobileNavigation>;
     preferences: ReturnType<typeof createMobilePreferences>;
     settingsCategory: import("svelte/store").Writable<string | undefined>;

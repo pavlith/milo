@@ -1,5 +1,6 @@
 import { t } from "$lib/i18n";
 import type { SystemServices } from "$lib/platform/system";
+import type { MobileLifecycle } from "$lib/platform/types";
 import { toast } from "svelte-sonner";
 import { get } from "svelte/store";
 import type { Notification } from "../../../../bindings/github.com/pavlith/milo/modules/notify/models";
@@ -12,7 +13,8 @@ import { applyNotificationChange, notificationDelivery } from "./inbox";
 export function notificationStore(
     actions: ActionRegistry,
     service: SystemServices["notify"],
-    settings: ReturnType<typeof createSettingsState>["settings"]
+    settings: ReturnType<typeof createSettingsState>["settings"],
+    presentation?: MobileLifecycle
 ) {
     function show(item: Notification, forget: () => void) {
         const first = item.actions?.find((ref) => actions.status(actionReference(ref), item.owner) === "enabled");
@@ -48,11 +50,20 @@ export function notificationStore(
     }
 
     const delivery = notificationDelivery(show, (id) => toast.dismiss(id));
-    const notifications = projectService(service, applyNotificationChange, (change) => {
-        const state = get(settings);
-        delivery.receive(change, state.status === "ready" && (preference(state, toastsID)?.value.enabled ?? true));
-    });
+    const notifications = projectService(
+        service,
+        applyNotificationChange,
+        (change) => {
+            const state = get(settings);
+            delivery.receive(change, state.status === "ready" && (preference(state, toastsID)?.value.enabled ?? true));
+        },
+        0,
+        presentation
+    );
 
+    const offVisibility = presentation?.visible.subscribe((visible) => {
+        if (!visible) delivery.dismissAll();
+    });
     const unsubscribeInbox = notifications.subscribe((state) => {
         if (state.status === "ready") delivery.reconcile(state.value);
     });
@@ -63,6 +74,7 @@ export function notificationStore(
     return {
         notifications,
         dispose: () => {
+            offVisibility?.();
             unsubscribeInbox();
             unsubscribeSettings();
             delivery.dismissAll();
