@@ -121,5 +121,9 @@
     "clearSelection": "Clear selection",
     "selectedMessages": "Selected messages: {0}",
     "messageActions": "Message actions",
-    "metadata.seen": "Change read status"
+    "metadata.seen": "Change read status",
+    "selectPage": "Select first 20 shown",
+    "selectMessage": "Select message",
+    "openMessage": "Open message",
+    "closeActions": "Close actions"
 }

@@ -121,5 +121,9 @@
     "clearSelection": "Снять выделение",
     "selectedMessages": "Выбрано писем: {0}",
     "messageActions": "Действия с письмом",
-    "metadata.seen": "Изменить статус прочтения"
+    "metadata.seen": "Изменить статус прочтения",
+    "selectPage": "Выбрать первые 20",
+    "selectMessage": "Выбрать письмо",
+    "openMessage": "Открыть письмо",
+    "closeActions": "Закрыть действия"
 }

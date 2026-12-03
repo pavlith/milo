@@ -45,6 +45,11 @@
     let query = $state(untrack(() => search));
     let density = $state<Density>("compact");
     let openingFailed = $state(false);
+    let actionFailed = $state(false);
+    let selectionMode = $state(false);
+    let checked = $state<number[]>([]);
+    let contextId = $state<number>();
+    const maxSelection = 20;
     let selected = $state<number | undefined>(untrack(() => memory?.selectedId));
     let scroll = $state<HTMLDivElement>();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -69,6 +74,35 @@
         }
     );
 
+    let ownJob = $derived(job.lastStarted && job.current?.id === job.lastStarted && job.current.kind === "seen" ? job.current : undefined);
+
+    function clearSelection() {
+        checked = [];
+        selectionMode = false;
+        contextId = undefined;
+    }
+
+    function toggleChecked(id: number) {
+        if (checked.includes(id)) checked = checked.filter((item) => item !== id);
+        else if (checked.length < maxSelection) checked = [...checked, id];
+    }
+
+    async function mark(ids: number[], unread: boolean) {
+        if (!ids.length || ids.length > maxSelection) return;
+        actionFailed = false;
+        const ok = await job.start("seen", { folderId: folder.id, ids: JSON.stringify(ids), unread: String(unread) });
+        if (disposed) return;
+        if (!ok) actionFailed = true;
+        else contextId = undefined;
+    }
+
+    $effect(() => {
+        if (ownJob?.state === "done") {
+            checked = [];
+            selectionMode = false;
+        }
+    });
+
     function scrollElement() {
         return mobile ? scroll?.closest("main") : scroll;
     }
@@ -87,6 +121,7 @@
     }
 
     function searchFor(value: string) {
+        clearSelection();
         search = value;
         restorePending = false;
         messages.invalidate(true);
@@ -102,6 +137,7 @@
 
     function changeFilter(value: "all" | "unread") {
         if (filter === value) return;
+        clearSelection();
         filter = value;
         clearTimeout(timer);
         timer = undefined;
@@ -124,6 +160,7 @@
     }
 
     async function open(message: Summary) {
+        contextId = undefined;
         openingFailed = false;
         if (memory) {
             memory.search = search;
@@ -164,6 +201,7 @@
         <div class="mail-flex">
             <Segmented options={filters} value={filter} label={t("messageFilter")} change={changeFilter} />
             <div class="mail-flex">
+                <Button variant="ghost" aria-pressed={selectionMode} onclick={() => selectionMode ? clearSelection() : selectionMode = true}>{t(selectionMode ? "clearSelection" : "selectMessages")}</Button>
                 <Button variant="ghost" size="icon" title={t("refresh")} aria-label={t("refresh")} disabled={messages.loading} onclick={refresh}>
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 7A5.5 5.5 0 0 0 4 3.8L2 6m0 0V2m0 4h4m-3.5 3A5.5 5.5 0 0 0 12 12.2l2-2.2m0 0v4m0-4h-4"/></svg>
                 </Button>
@@ -179,7 +217,20 @@
             </div>
         </div>
         <SearchInput value={search} label={t("search")} clearLabel={t("clearSearch")} change={searchFor} />
-        {#if job.rejected}
+        {#if selectionMode}
+            <div class="mail-bulk-toolbar">
+                <span class="mail-muted" role="status">{t("selectedMessages", checked.length)} / {maxSelection}</span>
+                <Button variant="ghost" disabled={job.busy || !checked.length} onclick={() => mark([...checked], false)}>{t("markRead")}</Button>
+                <Button variant="ghost" disabled={job.busy || !checked.length} onclick={() => mark([...checked], true)}>{t("markUnread")}</Button>
+                <Button variant="ghost" onclick={() => { checked = messages.items.slice(0, maxSelection).map((item) => item.ID); }}>{t("selectPage")}</Button>
+            </div>
+        {/if}
+        {#if actionFailed || ownJob?.state === "failed"}
+            <p class="mail-error" role="alert">{t(actionFailed ? "seenFailed" : jobLabel(ownJob))}</p>
+        {:else if job.pending === "seen" || ownJob?.state === "running"}
+            <p class="mail-muted" role="status">{t("seenRunning")}</p>
+        {/if}
+        {#if job.rejected === "sync" || job.rejected === "cancel"}
             <p class="mail-error" role="alert">{t(job.rejected === "cancel" ? "cancelFailed" : "syncStartFailed")}</p>
         {:else if job.current?.kind === "sync" && job.current.accountId === folder.accountId}
             <p class={job.current.state === "failed" ? "mail-error" : "mail-muted"} role="status">
@@ -205,8 +256,30 @@
                 {@const active = selectedMessage
                     ? selectedMessage === JSON.stringify([folder.id, message.ID])
                     : selected === message.ID}
-                <li>
-                    <MessageRow {message} {locale} {active} comfortable={density === "comfortable"} time={listDate(message.ReceivedAt)} {t} onclick={() => open(message)} onkeydown={navigate} />
+                <li class="mail-message-item">
+                    <div class="mail-message-line">
+                        {#if selectionMode}
+                            <label class="mail-message-check">
+                                <input type="checkbox" checked={checked.includes(message.ID)} disabled={job.busy || (!checked.includes(message.ID) && checked.length >= maxSelection)} aria-label={t("selectMessage") + ": " + (message.Subject || t("noSubject"))} onchange={() => toggleChecked(message.ID)} />
+                            </label>
+                        {/if}
+                        <MessageRow {message} {locale} {active} comfortable={density === "comfortable"} time={listDate(message.ReceivedAt)} {t} onclick={() => selectionMode ? toggleChecked(message.ID) : open(message)} onkeydown={(event) => {
+                            if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+                                event.preventDefault();
+                                contextId = message.ID;
+                            } else navigate(event);
+                        }} oncontextmenu={(event) => { event.preventDefault(); contextId = message.ID; }} />
+                        <Button variant="ghost" size="icon" class="mail-message-menu" title={t("messageActions")} aria-label={t("messageActions") + ": " + (message.Subject || t("noSubject"))} aria-expanded={contextId === message.ID} onclick={() => contextId = contextId === message.ID ? undefined : message.ID}>
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/></svg>
+                        </Button>
+                    </div>
+                    {#if contextId === message.ID}
+                        <div class="mail-message-actions" role="group" aria-label={t("messageActions")}>
+                            <Button variant="ghost" disabled={job.busy} onclick={() => mark([message.ID], !message.Unread)}>{t(message.Unread ? "markRead" : "markUnread")}</Button>
+                            <Button variant="ghost" onclick={() => open(message)}>{t("openMessage")}</Button>
+                            <Button variant="ghost" onclick={() => contextId = undefined}>{t("closeActions")}</Button>
+                        </div>
+                    {/if}
                 </li>
             {/each}
         </ul>

@@ -3,14 +3,14 @@
     import { dateFormatter, type Translate } from "./i18n";
     import { senderParts } from "./presentation";
 
-    let { message, locale, active, comfortable, time, t, onclick, onkeydown }: {
+    let { message, locale, active, comfortable, time, t, onclick, onkeydown, oncontextmenu }: {
         message: Summary; locale: Locale; active: boolean; comfortable: boolean; time: string; t: Translate;
-        onclick: () => void; onkeydown: (event: KeyboardEvent) => void;
+        onclick: () => void; onkeydown: (event: KeyboardEvent) => void; oncontextmenu?: (event: MouseEvent) => void;
     } = $props();
     let sender = $derived(senderParts(message.From));
 </script>
 <button class="mail-row" data-unread={message.Unread || undefined} data-selected={active || undefined}
-    aria-current={active ? "true" : undefined} {onclick} {onkeydown}>
+    aria-current={active ? "true" : undefined} {onclick} {onkeydown} {oncontextmenu}>
     <span class="mail-sender">
         <span class="mail-dot" aria-hidden="true"></span>
         {#if message.Unread}<span class="mail-sr-only">{t("unread")}</span>{/if}

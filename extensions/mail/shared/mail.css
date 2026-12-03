@@ -380,3 +380,17 @@
 .mail-folder-label { flex: 1; min-width: 0; }
 .mail-unread-count { flex: none; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
 .mail-folder[data-selected] .mail-unread-count { color: inherit; }
+
+/* Row actions are siblings, never nested buttons inside the message row. */
+.mail-message-item { border-bottom: 1px solid var(--border); }
+.mail-message-line { display: flex; align-items: stretch; min-width: 0; }
+.mail-message-line .mail-row { flex: 1; min-width: 0; border-bottom: 0; }
+.mail-message-check { display: grid; place-items: center; flex: none; width: 30px; }
+.mail-message-check input { width: 15px; height: 15px; accent-color: var(--primary); }
+.mail-message-menu { align-self: center; flex: none; margin-inline-end: 4px; color: var(--muted-foreground); }
+.mail-message-actions, .mail-bulk-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 8px; background: var(--muted); }
+.mail-message-actions { border-top: 1px solid var(--border); }
+.mail-bulk-toolbar { border-radius: 4px; }
+.mail-touch .mail-message-check { width: 44px; }
+.mail-touch .mail-message-check input { width: 20px; height: 20px; }
+.mail-touch .mail-message-menu { margin-inline-end: 2px; }
