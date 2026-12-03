@@ -229,7 +229,9 @@ func (j *accountJobs) start(id, kind, account string, run func(context.Context) 
 		if err != nil {
 			state = "failed"
 			message, key = accountJobError(err)
-			if errors.Is(ctx.Err(), context.Canceled) {
+			if errors.Is(err, ErrSMTPUncertain) {
+				// Preserve delivery ambiguity even when the network timed out.
+			} else if errors.Is(ctx.Err(), context.Canceled) {
 				state, message, key = "cancelled", "", ""
 			} else if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
 				message, key = "Mail operation timed out", "timedOut"
@@ -239,7 +241,7 @@ func (j *accountJobs) start(id, kind, account string, run func(context.Context) 
 		j.mu.Lock()
 		defer j.mu.Unlock()
 		j.job = accountJob{ID: id, Kind: kind, AccountID: account, State: state, Error: message, ErrorKey: key, FolderID: folder}
-		if state == "done" {
+		if state == "done" || kind == "send" {
 			j.revision++
 		}
 		j.cancel = nil

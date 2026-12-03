@@ -62,7 +62,7 @@ func (s *Store) draft(ctx context.Context,id string)(Draft,error) {
 }
 
 func (s *Store) drafts(ctx context.Context,after string)([]Draft,error) {
-	rows,err:=s.db.QueryContext(ctx,"SELECT id,account_id,'','','',subject,'',state,updated,version FROM mail_drafts WHERE id>? ORDER BY id LIMIT 21",after)
+	rows,err:=s.db.QueryContext(ctx,"SELECT id,account_id,'','','',subject,'',state,updated,version FROM mail_drafts WHERE (?='' OR (updated,id)<(SELECT updated,id FROM mail_drafts WHERE id=?)) ORDER BY updated DESC,id DESC LIMIT 21",after,after)
 	if err!=nil{return nil,err}
 	defer rows.Close()
 	result:=make([]Draft,0,21)
@@ -127,8 +127,10 @@ func (j *accountJobs) smtpSave(current func()(*Store,error))func(context.Context
 			key:="smtp-"+rand.Text()
 			if err:=j.credentials.Set(ctx,key,[]byte(password));err!=nil{return "",ErrCredentialUnavailable}
 			_,err=s.db.ExecContext(ctx,`INSERT INTO smtp_accounts(account_id,host,port,username,mode,secret_id) VALUES(?,?,?,?,?,?) ON CONFLICT(account_id) DO UPDATE SET host=excluded.host,port=excluded.port,username=excluded.username,mode=excluded.mode,secret_id=excluded.secret_id`,account,c.Host,c.Port,c.Username,mode,key)
-			if err!=nil{_ = j.credentials.Delete(context.WithoutCancel(ctx),key);return "",err}
-			if old!=""{_ = j.credentials.Delete(context.WithoutCancel(ctx),old)}
+			cleanup,cancel:=context.WithTimeout(context.WithoutCancel(ctx),3*time.Second)
+			defer cancel()
+			if err!=nil{_ = j.credentials.Delete(cleanup,key);return "",err}
+			if old!=""{_ = j.credentials.Delete(cleanup,old)}
 			return "",nil
 		})
 	}
@@ -196,7 +198,9 @@ func (j *accountJobs) sendDraft(current func()(*Store,error))func(context.Contex
 			state:="sent"
 			if errors.Is(err,ErrSMTPUncertain){state="uncertain"}else if err!=nil{state="draft"}
 			persist,cancel:=context.WithTimeout(context.WithoutCancel(ctx),3*time.Second);defer cancel()
-			if _,saveErr:=s.db.ExecContext(persist,"UPDATE mail_drafts SET state=?,updated=?,version=version+1 WHERE id=? AND state='sending'",state,time.Now().Unix(),id);saveErr!=nil{return "",ErrSMTPUncertain}
+			saved,saveErr:=s.db.ExecContext(persist,"UPDATE mail_drafts SET state=?,updated=?,version=version+1 WHERE id=? AND state='sending'",state,time.Now().Unix(),id)
+			if saveErr!=nil{return "",ErrSMTPUncertain}
+			if n,saveErr:=saved.RowsAffected();saveErr!=nil||n!=1{return "",ErrSMTPUncertain}
 			return "",err
 		})
 	}
