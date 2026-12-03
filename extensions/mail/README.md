@@ -16,7 +16,7 @@ The demo action is idempotent and does not send anything.
 
 The initial UI uses the existing Hello World isolated Svelte/Tailwind and
 shadcn-svelte Button pattern. It supports bounded folder and message pages,
-plaintext reading, refresh and empty/error states. Message selection is
+plaintext reading, refresh and empty/error states. Folder tabs display the loaded folder name (localized for known roles). Message selection is
 available in separate Workbench tabs on Linux and full-screen resources on
 Android. Use the Android App Bar Back control to return to the mailbox.
 

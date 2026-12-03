@@ -3,7 +3,7 @@
     import { onMount } from "svelte";
     import Accounts from "../../accounts.svelte";
     import { inboxId, mailClient, messageId, type Folder, type Locale, type MailClient } from "../../shared/client";
-    import { translator } from "../../shared/i18n";
+    import { folderLabel, translator } from "../../shared/i18n";
     import Sidebar from "./sidebar.svelte";
     import { activeMailboxFolder } from "../../shared/sidebar-selection";
     import StatusBar from "./status-bar.svelte";
@@ -15,6 +15,7 @@
     let surface = $state.raw<Surface>();
     let resources = $state.raw<readonly ActiveResource[]>([]);
     let subscribeRefresh = $state.raw<(listener: () => void) => () => void>();
+    let setResourceTitle: ((title: { en: string; ru?: string }) => void) | undefined;
     let locale = $state<Locale>("en");
     let failed = $state(false);
     let folder = $state.raw<Folder | null>();
@@ -26,6 +27,13 @@
         folderFailed = false;
         try {
             folder = id && client ? await client.folder(id) : null;
+            if (folder) {
+                // Keep both translations so changing the host locale also updates inactive tabs.
+                const label = (language: Locale) =>
+                    folderLabel(translator(language), folder!).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 160) ||
+                    translator(language)("folder");
+                setResourceTitle?.({ en: label("en"), ru: label("ru") });
+            }
         } catch {
             folderFailed = true;
         }
@@ -53,6 +61,7 @@
                 });
                 bridge.onResources((value) => (resources = value));
                 subscribeRefresh = bridge.onRefresh;
+                setResourceTitle = bridge.setResourceTitle;
                 surface = bridge.surface;
                 client = mailClient(bridge);
                 if (surface.kind === "editor" && surface.id === inboxId) void readFolder();

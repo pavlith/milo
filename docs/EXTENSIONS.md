@@ -153,3 +153,7 @@ The optional shared stylesheet `sdk/typescript/settings.css` provides semantic, 
 ### Primary Sidebar refresh
 
 A desktop primary view can opt into the host header refresh button with `bridge.onRefresh(listener)`. Register the listener when the view mounts and call the returned unsubscribe during teardown. The Workbench shows the button only while a listener is registered on the authenticated view port. Refresh should reload local view data without resetting navigation or recreating the frame. It is not a request to synchronize remote data. Other surfaces and older packages remain compatible; they do not gain a refresh button automatically. Primary Sidebar visibility remains controlled by the activity bar and Workbench layout actions.
+
+### Resource editor titles
+
+A desktop resource editor can call `bridge.setResourceTitle({ en: "Inbox", ru: "Входящие" })` after loading its resource. The host accepts only bounded plain-text EN/RU labels (up to 160 UTF-16 code units each), from the authenticated frame for that exact tab. The contribution title is the initial fallback. Resource identity, owner, editor type, pinning and group membership are unchanged. Locale changes update titles even for inactive tabs. Custom user labels can be supplied as `{ en: label }`; they are not Core translation keys. Legacy packages continue using their manifest title. This optional desktop UI capability does not modify the backend action protocol.
