@@ -16,6 +16,7 @@
         surface,
         documentSource,
         subscribeResources,
+        attachRefresh,
         call,
     }: {
         title: DisplayText;
@@ -23,6 +24,7 @@
         surface: Omit<Surface, "theme" | "locale">;
         documentSource: () => Promise<string>;
         subscribeResources?: (publish: (resources: readonly ActiveResource[]) => void) => () => void;
+        attachRefresh?: (handler: () => void) => () => void;
         call: (method: string, params: unknown, signal: AbortSignal) => Promise<unknown>;
     } = $props();
 
@@ -52,6 +54,7 @@
         ).join("");
         const inflight = new Set<number>();
         let port: MessagePort | undefined;
+        let detachRefresh: (() => void) | undefined;
         let loads = 0;
         let handshakeTimer: ReturnType<typeof setTimeout> | undefined;
         const diagnostic = (reason: Failure | "handshake") => {
@@ -117,6 +120,19 @@
             port = event.ports[0];
             clearTimeout(handshakeTimer);
             port.onmessage = ({ data }) => {
+                if (lifetime.signal.aborted) return;
+                // Optional UI-only capability on this already authenticated port.
+                if (data?.type === "milo.refresh.ready") {
+                    if (data.ready === true && !detachRefresh && attachRefresh) {
+                        detachRefresh = attachRefresh(() => {
+                            if (!lifetime.signal.aborted) port?.postMessage({ type: "milo.refresh" });
+                        });
+                    } else if (data.ready === false) {
+                        detachRefresh?.();
+                        detachRefresh = undefined;
+                    }
+                    return;
+                }
                 if (
                     lifetime.signal.aborted ||
                     !data ||
@@ -175,6 +191,8 @@
             lifetime.abort();
             clearTimeout(handshakeTimer);
             stopResources?.();
+            detachRefresh?.();
+            detachRefresh = undefined;
             observer.disconnect();
             unsubscribe();
             window.removeEventListener("message", connect);

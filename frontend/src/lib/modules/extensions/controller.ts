@@ -19,6 +19,7 @@ import { settingsOpen, type SettingsNavigation } from "../settings/dialog";
 import { registerExtensionEditorActions, validEditorResource } from "./editor-actions";
 import { extensionName, extensionText } from "./localization";
 import ExtensionFrame from "./frame.svelte";
+import { createViewRefresh } from "./view-refresh";
 import { createDocumentLoader } from "./document-loader";
 import Management from "./management.svelte";
 import { connectExtensionSessions, type Installed } from "./sessions";
@@ -76,7 +77,8 @@ export function connectExtensions(
         function component<Props extends Record<string, unknown> = Record<string, never>>(
             kind: Surface["kind"],
             entry: Entry,
-            details?: (props: Props) => Pick<Surface, "resource" | "section">
+            details?: (props: Props) => Pick<Surface, "resource" | "section">,
+            attachRefresh?: (handler: () => void) => () => void
         ): Component<Props> {
             return (anchor, props) =>
                 ExtensionFrame(anchor, {
@@ -101,6 +103,7 @@ export function connectExtensions(
                                   })
                             : undefined,
                     documentSource,
+                    attachRefresh,
                     call: async (method, params, signal) => {
                         const server = await api();
                         // Params are JSON data only. Go decodes the method-specific
@@ -135,11 +138,14 @@ export function connectExtensions(
                 add("activity", metadata(entry), { icon: nativeCommandIcon(entry.icon ?? "") });
             }
             for (const entry of c.views ?? []) {
-                const runtime = { component: component("view", entry), icon: nativeCommandIcon(entry.icon ?? "") };
+                const icon = nativeCommandIcon(entry.icon ?? "");
                 if (entry.region === "primary" && entry.activity) {
-                    add("view", { ...metadata(entry), region: "primary", activity: entry.activity }, runtime);
+                    const { refresh, attach } = createViewRefresh();
+                    add("view", { ...metadata(entry), region: "primary", activity: entry.activity }, {
+                        component: component("view", entry, undefined, attach), icon, refresh,
+                    });
                 } else {
-                    add("view", { ...metadata(entry), region: "secondary" }, runtime);
+                    add("view", { ...metadata(entry), region: "secondary" }, { component: component("view", entry), icon });
                 }
             }
             for (const entry of c.editors ?? []) {

@@ -144,6 +144,7 @@
     "workbench.layout.customize": "Настроить расположение",
     "workbench.layout.focus": "Режим фокусировки",
     "workbench.layout.reset": "Сбросить расположение",
+    "workbench.view.refresh": "Обновить «{0}»",
     "workbench.layout.close": "Закрыть «{0}»",
     "workbench.panel": "Нижняя панель",
     "workbench.panel.maximize": "Развернуть нижнюю панель",

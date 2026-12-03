@@ -69,6 +69,8 @@ export function connect(timeoutMS = 3000): Promise<{
     onLocale: (listener: (locale: Locale) => void) => () => void;
     onAppearance: (listener: (appearance: Appearance) => void) => () => void;
     onResources: (listener: (resources: readonly ActiveResource[]) => void) => () => void;
+    /** Opt in to the host primary-view refresh action for this surface. */
+    onRefresh: (listener: () => void) => () => void;
     openSettings: (id: string, section?: string) => Promise<boolean>;
     log: (message: string, level?: "debug" | "info" | "warn" | "error") => Promise<void>;
     notify: (message: Notification) => Promise<string>;
@@ -94,6 +96,7 @@ export function connect(timeoutMS = 3000): Promise<{
     }
     let resources: readonly ActiveResource[] = [];
     const resourceListeners = new Set<(resources: readonly ActiveResource[]) => void>();
+    const refreshListeners = new Set<() => void>();
     let connected = false;
     let closed = false;
     let next = 0;
@@ -104,6 +107,7 @@ export function connect(timeoutMS = 3000): Promise<{
         pending.clear();
         listeners.clear();
         resourceListeners.clear();
+        refreshListeners.clear();
     };
     const call = <T>(method: string, params: unknown) =>
         new Promise<T>((resolve, reject) => {
@@ -155,6 +159,16 @@ export function connect(timeoutMS = 3000): Promise<{
                         listener(resources);
                         return () => resourceListeners.delete(listener);
                     },
+                    onRefresh(listener) {
+                        if (closed) return () => {};
+                        const first = refreshListeners.size === 0;
+                        refreshListeners.add(listener);
+                        if (first) port.postMessage({ type: "milo.refresh.ready", ready: true });
+                        return () => {
+                            if (!refreshListeners.delete(listener) || closed) return;
+                            if (!refreshListeners.size) port.postMessage({ type: "milo.refresh.ready", ready: false });
+                        };
+                    },
                     openSettings: (id, section) =>
                         call("settings.open", { id, args: section ? { section } : undefined }),
                     log: (message, level) => call("logger.write", { message, level }),
@@ -169,6 +183,10 @@ export function connect(timeoutMS = 3000): Promise<{
             if (event.data?.type === "milo.appearance") {
                 setAppearance(event.data.appearance);
                 for (const listener of listeners) listener(appearance);
+                return;
+            }
+            if (event.data?.type === "milo.refresh") {
+                for (const listener of refreshListeners) listener();
                 return;
             }
             if (event.data?.type === "milo.resources") {

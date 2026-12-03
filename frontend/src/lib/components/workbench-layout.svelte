@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { ComponentView, NavigationView, View } from "$lib/contributions";
     import ContributionContent from "./contribution-content.svelte";
+    import ViewRefreshButton from "./view-refresh-button.svelte";
     import type { Activity } from "$lib/contributions";
     import LeftSidebar from "$lib/components/left-sidebar.svelte";
     import EditorArea from "$lib/components/editor-area/editor-area.svelte";
@@ -216,16 +217,24 @@
 {/snippet}
 
 {#snippet sidebarHeader(region: "primary" | "secondary", title: string)}
-    <div class="h-editor-tab flex shrink-0 items-center justify-between gap-1 border-b ps-3 pe-1">
+    <div class={["h-editor-tab flex shrink-0 items-center justify-between gap-1 ps-3 pe-1", region === "secondary" && "border-b"]}>
         <h2 id={`${region}-title`} data-workbench-focus tabindex="-1" class="ui-focus min-w-0 truncate text-sm font-medium">{title}</h2>
-        <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={$t("workbench.layout.close", title)}
-            onclick={() => void actions.invoke({ id: paneAction(region) })}
-        >
-            <X />
-        </Button>
+        {#if region === "primary"}
+            <div class="flex shrink-0 items-center gap-0.5">
+                {#each primaryViews as entry (entry.id)}
+                    {#if entry.refresh}<ViewRefreshButton refresh={entry.refresh} title={entry.title} />{/if}
+                {/each}
+            </div>
+        {:else}
+            <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={$t("workbench.layout.close", title)}
+                onclick={() => void actions.invoke({ id: paneAction(region) })}
+            >
+                <X />
+            </Button>
+        {/if}
     </div>
 {/snippet}
 
@@ -261,8 +270,8 @@
                 {#if activity && primaryHasContent}
                     {@render sidebarHeader("primary", $t(activity.title))}
                     <Sidebar.Content>
-                        <Sidebar.Group role="navigation" aria-labelledby="primary-title">
-                            <Sidebar.GroupContent>
+                        <Sidebar.Group role="navigation" aria-labelledby="primary-title" class={navigation.length ? undefined : "min-h-0 flex-1 p-0"}>
+                            {#if navigation.length}<Sidebar.GroupContent>
                                 <Sidebar.Menu>
                                     {#each navigation as item (item.id)}
                                         {@const isActive = item.isActive?.() ?? false}
@@ -279,7 +288,7 @@
                                         </Sidebar.MenuItem>
                                     {/each}
                                 </Sidebar.Menu>
-                            </Sidebar.GroupContent>
+                            </Sidebar.GroupContent>{/if}
                             {#each primaryViews as entry (entry.id)}
                                 <ContributionContent {entry} props={{}} />
                             {/each}

@@ -4,6 +4,7 @@ import type { EditorManager } from "./editors/manager.ts";
 import type { EditorTab } from "./editors/model.ts";
 import { EditorRegistry, type EditorRegistration } from "./editors/registry.ts";
 import type { DisplayText } from "./i18n.ts";
+import type { ViewRefresh } from "./modules/extensions/view-refresh.ts";
 import { MenuRegistry, type MenuRegistration } from "./menu.ts";
 import {
     validID,
@@ -37,7 +38,7 @@ export interface NavigationView extends Labeled {
     region?: never;
 }
 
-export type ComponentView = Labeled & { action?: never } & (
+export type ComponentView = Labeled & { action?: never; refresh?: ViewRefresh } & (
         { region: "primary"; activity: string } | { region: "secondary" | "overlay"; activity?: never }
     ) &
     ContributionComponent;
@@ -99,6 +100,7 @@ type RuntimeKey =
     | "icon"
     | "isActive"
     | "component"
+    | "refresh"
     | "load"
     | "pressed"
     | "describe"
