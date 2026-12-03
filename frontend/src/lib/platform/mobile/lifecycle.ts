@@ -8,14 +8,22 @@ export function createMobileLifecycle(
     listenActivity: (receive: (resumed: boolean) => void) => () => void,
     signal: AbortSignal
 ): MobileLifecycle {
+    // Startup can miss ActivityResumed; until a native event arrives, use
+    // the document state. Once paused, a visible WebView alone is insufficient.
+    let activityResumed = true;
     const visible = writable(document.visibilityState === "visible");
     const resume = new Set<() => void>();
     function visibility() {
-        visible.set(document.visibilityState === "visible");
+        if (!signal.aborted) visible.set(activityResumed && document.visibilityState === "visible");
+    }
+    if (signal.aborted) {
+        visible.set(false);
+        return { visible, onResume: () => () => {} };
     }
     document.addEventListener("visibilitychange", visibility);
     const off = listenActivity((resumed) => {
         const wasVisible = get(visible);
+        activityResumed = resumed;
         visibility();
         if (resumed && wasVisible && get(visible)) {
             for (const receive of resume) receive();

@@ -1,6 +1,6 @@
 # M08 — Android Native Integration
 
-Milo uses the Android implementation in Wails `v3.2.0-nightly.20261123`. Android recreates its Activity and WebView independently of the Go application. The process guard keeps one module graph. Each Workbench reconnects to Go, restores active extension contributions and loads fresh module snapshots. The Workbench uses Wails Activity pause/resume events and WebView visibility. It suspends projections, native command catalogs, search queries and elapsed-time updates while hidden. A resume reloads revisioned snapshots without replaying prior notifications. Page teardown cancels pending reads and removes listeners. Go Settings continues to commit to app-private storage immediately.
+Milo uses the Android implementation in Wails `v3.2.0-nightly.20261123`. Android recreates its Activity and WebView independently of the Go application. The process guard keeps one module graph. Each Workbench reconnects to Go, restores active extension contributions and loads fresh module snapshots. The Workbench uses Wails Activity pause/resume events and WebView visibility. Presentation work (projections, native command catalogs, search queries and elapsed-time updates) is suspended whenever the Activity is paused or the WebView is hidden. Native resume and document visibility may arrive in either order; both must allow presentation before reconnecting. Before the first native lifecycle event, the shell uses document visibility because startup can miss the initial resume. A resume reloads revisioned snapshots without replaying prior notifications. Page teardown cancels pending reads and removes listeners. Go Settings continues to commit to app-private storage immediately.
 
 | Capability | Android behavior |
 | --- | --- |
@@ -20,3 +20,15 @@ Document export and sharing accept bytes supplied by trusted Workbench code. The
 ## Verification
 
 Focused tests cover the process-wide startup guard, projection reconciliation after resuming, native subscription disposal, unavailable capabilities, clipboard read-back, bounded document reads, selection cancellation, and export and share errors. See the [M07 stage](extension-runtime.md#verification) for the extension regressions.
+
+The combined M07–M08 baseline `e390d1b` passed [Linux CI](https://github.com/pavlith/milo/actions/runs/47083133759). [Android CI](https://github.com/pavlith/milo/actions/runs/47083133744) was in_progress at the time of this update. The subsequent lifecycle correction adds a regression test for native pause while the WebView remains visible, both resume/visibility orderings, and disposal before registration. Verification of that correction is pending CI.
+
+## Device acceptance checklist
+
+- Install the new arm64 APK and repeat the [M06 native checks](system-modules.md#device-checks).
+- Activate Hello World, open its destination and resource, invoke a greeting, search and cancel a demo task, and confirm Output and Notifications reflect the real operation.
+- Background and resume Milo, open and close a system document picker, and recreate the Activity. Confirm the same Go graph is used, active extension contributions reconnect once, and the inbox does not replay old toasts.
+- Deactivate Hello World and check that its destinations, resources and actions disappear; reactivate it and check that private data is retained. A process restart starts bundles inactive by design.
+- Copy visible Output records and verify the clipboard while Milo has focus. Exercise file selection, cancellation and bounded reading with a trusted development consumer; verify connectivity reporting. Export and share are conditional capabilities, not promised APK features. System Back and native OS notifications remain unsupported; use the in-app Back control and Notification Center.
+
+Native Android verification remains pending until these checks are observed on an actual device or emulator. File operations without a production UI consumer are covered by adapter tests and should be exercised with a development fixture rather than adding artificial production actions. No Wails upgrade, fork or native patch is required to accept the supported M08 scope.

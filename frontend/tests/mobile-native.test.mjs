@@ -100,6 +100,19 @@ test("mobile resume reconciles revisions and disposal cancels old shell subscrip
     assert.equal(get(projection).value.revision, 1);
     assert.equal(listeners.size, 1);
 
+    // System pickers and transient Activities may pause the native Activity
+    // before WebView visibility changes. Stop presentation work immediately.
+    for (const receive of resume) receive(false);
+    assert.equal(get(lifecycle.visible), false);
+    assert.equal(listeners.size, 0);
+    windowState.dispatchEvent(new Event("visibilitychange"));
+    assert.equal(listeners.size, 0, "a visible but paused WebView must not reconnect");
+    revision = 2;
+    for (const receive of resume) receive(true);
+    await settle();
+    assert.equal(get(projection).value.revision, 2);
+    assert.equal(listeners.size, 1);
+
     windowState.visibilityState = "hidden";
     windowState.dispatchEvent(new Event("visibilitychange"));
     assert.equal(listeners.size, 0);
@@ -263,4 +276,46 @@ test("optional native export and share use bounded bytes and report failures", a
     );
     await assert.rejects(share({ file: content }, request()), { name: "NotSupportedError" });
     await assert.rejects(share({ text: "hello" }, request()), { name: "AbortError" });
+});
+
+test("native pause and document visibility cooperate regardless of event ordering", () => {
+    const document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+    const callbacks = new Set();
+    const lifetime = new AbortController();
+    const listen = (receive) => {
+        callbacks.add(receive);
+        return () => callbacks.delete(receive);
+    };
+    const activity = (resumed) => { for (const receive of callbacks) receive(resumed); };
+    const visibility = (state) => {
+        document.visibilityState = state;
+        document.dispatchEvent(new Event("visibilitychange"));
+    };
+    const lifecycle = createMobileLifecycle(document, listen, lifetime.signal);
+    const states = [];
+    const stop = lifecycle.visible.subscribe((value) => states.push(value));
+    let refreshes = 0;
+    lifecycle.onResume(() => refreshes++);
+    activity(false);
+    visibility("hidden");
+    visibility("visible");
+    assert.equal(get(lifecycle.visible), false);
+    activity(true);
+    assert.equal(get(lifecycle.visible), true);
+    visibility("hidden");
+    activity(false);
+    activity(true);
+    assert.equal(get(lifecycle.visible), false);
+    visibility("visible");
+    assert.equal(get(lifecycle.visible), true);
+    activity(true);
+    assert.equal(refreshes, 1, "an already-visible resume refreshes the projection");
+    lifetime.abort();
+    assert.deepEqual(states, [true, false, true, false, true, false]);
+    assert.equal(callbacks.size, 0);
+    stop();
+
+    const disposed = createMobileLifecycle(document, listen, lifetime.signal);
+    assert.equal(get(disposed.visible), false);
+    assert.equal(callbacks.size, 0, "an aborted lifetime must not register listeners");
 });
