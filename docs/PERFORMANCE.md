@@ -14,3 +14,12 @@ For a comparable before/after run, build the instrumentation-only commit `87c94b
 Tasks subscribe to live events and reconcile snapshots after 1 second while active and 15 seconds while idle. If a start event is lost entirely, discovery can therefore take up to the idle interval plus RPC time; a lost terminal event for a known active task retains the 1 second fallback. Revision gaps request a snapshot immediately, then retry after 250 ms, doubling to a maximum of 5 seconds if the snapshot remains stale or fails. Unchanged revisions are not republished. Dispose cancels all scheduled timers; a transient load failure preserves the last known state.
 
 Extension invalidation events still refresh immediately. When active or activating extensions exist, reconciliation runs every 5 seconds with the manager open or 10 seconds when closed. Failed reads retry after 5 seconds, and an inactive healthy catalog has no periodic timer. Identical package snapshots do not update the UI store; owner/session cleanup still runs. This deliberately retains the existing List API and does not cache package validation in Go. Test event loss and process failure under native Wails before treating these intervals as final.
+
+
+## Frontend update policy
+
+The editor workspace is serialized after a 250 ms quiet period and identical serialized snapshots are skipped. The latest manager state is flushed before approving native window shutdown, with pagehide and cleanup fallbacks. An abnormal process termination can lose changes still in the debounce window. PaneForge geometry persistence remains independent.
+
+Output uses a visibility-scoped subscription, reloading the bounded Go snapshot when opened. This trades an additional snapshot on reopening for zero frontend log processing while hidden. Record search text is cached by record identity. Search coalesces immediately settled provider publications without delaying slow providers beyond the existing asynchronous work; stale requests cannot publish queued updates. The current 300-record logger limit does not justify virtualization without further evidence.
+
+Output and Tasks are already loaded via dynamic contribution imports. Keep the notification/toast subscription, Settings theme, and Command Center available at startup. Defer additional dialog code splitting and iframe retention until native measurements justify the added lifecycle complexity.

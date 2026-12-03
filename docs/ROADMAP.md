@@ -25,7 +25,7 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 10.3.5 | Command Center and keyboard navigation | Implemented; verification pending | Fuzzy search, ranked commands, bounded recents, shortcut reference and visible-region navigation |
 | 10.3.6 | Performance, final cleanup and verification | In progress | Comparable measurements, comprehensive checks, native X11/Wayland regression and release readiness |
 | 10.3.6.1 | Baseline and background performance | Implemented; native verification pending | Adaptive task and extension reconciliation, bounded retry, reproducible measurements |
-| 10.3.6.2 | Frontend and rendering optimization | Planned | Workspace persistence and measured rendering improvements |
+| 10.3.6.2 | Frontend and rendering optimization | Implemented; native verification pending | Coalesced workspace persistence, visibility-scoped Output subscription and batched search publications |
 | 10.3.6.3 | Legacy and dependency cleanup | Planned | Remove confirmed unused code, dependencies and styles |
 | 10.3.6.4 | Linux desktop integration | Planned | Application icon, desktop entry and release packaging |
 | 10.3.6.5 | Final verification and Mail readiness | Planned | Full regression checks, actual before/after metrics and SDK limitations |
@@ -341,3 +341,18 @@ Focused regression tests cover fuzzy matching, history, function keys, region or
 | Full frontend/Go checks and native smoke | Pending. Repository Go 1.26, pnpm, Task and Wails toolchain are unavailable in the connector environment. |
 
 Expected steady-state Task snapshot frequency falls from 60 to 4 requests/minute while idle; active fallback stays at one request/second. Active extension catalog fallback with a closed manager falls from 12 to 6 requests/minute. These are nominal timer rates, not measured RPC throughput. Lost task-start events may take up to 15 seconds plus RPC time to discover; missed extension lifecycle events while the manager is closed may take up to 10 seconds plus RPC time. Native event delivery, startup, CPU, memory, full builds and final comparable measurements must be verified on the target Linux host.
+
+
+## Stage 10.3.6.2 implementation — native verification pending
+
+Workspace persistence now uses a 250 ms debounce and compares serialized version-3 snapshots with the last successful write. The approved native shutdown path flushes the current manager state before resolving the close request; pagehide and root cleanup flush pending state. No storage format change.
+
+Output subscribes to the Go-backed projection only while visible, requesting a fresh bounded snapshot on reopen. Its cached lowercase search text is keyed by immutable record identity, and normal oldest-record eviction uses a slice. Search indexes open resource choices per request, caches deduplication keys within each request and coalesces provider completions in a microtask. Cancellation and owner validation remain unchanged. Output and Tasks already use lazy contribution loading; Settings, Extensions, Command Center and notification UI remain unchanged pending native startup and first-open profiling. No iframe cache, new dependencies or speculative virtualization.
+
+| Check | Result |
+| --- | --- |
+| Isolated persistence and log helper checks | 3/3 passed with Node 22.16.0 and experimental TypeScript stripping. Source hashes for state.ts, editors/model.ts, editors/persistence.ts and logger/records.ts matched the committed files. Storage and editor registry were mocked; the manager constructor was not exercised. |
+| Repository regression suites | Added two persistence tests, a log record test and a search batching/cancellation test; full suite not run in this environment. |
+| Svelte type checks, production build and native smoke | Pending; pinned toolchain and dependency installation are unavailable here. |
+
+Native checks must include reopening Output after hidden logging, scrolling/copying/selection with front eviction, rapid workspace changes followed by approved or cancelled close, and progressive search with slow and cancelled providers. The reduced write/request and rendering workload follows from the implementation; actual latency, startup, CPU and memory improvements have not been measured.

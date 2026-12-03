@@ -557,3 +557,27 @@ test("progressive search collapses identical results but preserves different own
     assert.equal(groups.find(({ provider }) => provider.id === "test.b").results.length, 0);
     session.cancel();
 });
+
+
+test("search coalesces immediately settled providers and cancels queued publications", async () => {
+    const registry = new SearchRegistry();
+    registry.register(provider("first", () => [result("first")]));
+    registry.register(provider("second", () => [result("second")]));
+    registry.register(provider("third", () => [result("third")]));
+    const providers = ["first", "second", "third"].map((id) => registry.lookup("test." + id));
+    const batches = [];
+    const session = registry.session((groups) => batches.push(groups));
+    session.query("q", providers);
+    assert.equal(batches.length, 1);
+    assert.ok(batches[0].every(({ pending }) => pending));
+    await pause();
+    assert.equal(batches.length, 2);
+    assert.ok(batches[1].every(({ pending }) => !pending));
+    assert.equal(batches[1].flatMap(({ results }) => results).length, 3);
+
+    session.query("cancelled", providers);
+    session.cancel();
+    await pause();
+    assert.equal(batches.length, 3);
+    assert.ok(batches[2].every(({ pending }) => pending));
+});
