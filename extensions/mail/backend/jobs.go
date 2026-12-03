@@ -179,6 +179,22 @@ func (j *accountJobs) flagAction(current func() (*Store, error), kind string) fu
 	}
 }
 
+func (j *accountJobs) moveAction(current func() (*Store,error)) func(context.Context,map[string]string) error {
+	return func(ctx context.Context,args map[string]string) error {
+		source,target,job := args["folderId"],args["destination"],args["job"]
+		id,err := strconv.ParseInt(args["id"],10,64)
+		if len(args)!=4 || err!=nil || id<=0 || source=="" || len(source)>128 || target=="" || len(target)>128 || source==target || job=="" || len(job)>64 {
+			return invalidInput()
+		}
+		store,err := current()
+		if err!=nil { return err }
+		if err:=ctx.Err(); err!=nil { return err }
+		return j.start(job,"move","",func(ctx context.Context)(string,error){
+			return source,store.moveMessage(ctx,source,target,id,j.credentials,nil)
+		})
+	}
+}
+
 func (j *accountJobs) add(ctx context.Context, store *Store, config IMAPConfig, password []byte) error {
 	id := rand.Text()
 	err := j.credentials.Set(ctx, id, password)
@@ -259,6 +275,8 @@ func accountJobError(err error) (string, string) {
 		{ErrMessageFlags, "flagsFailed"},
 		{ErrMessageStale, "messageStale"},
 		{ErrFolderCatalog, "folderCatalogFailed"},
+		{ErrMoveUnavailable, "moveUnsupported"},
+		{ErrMoveFailed, "moveFailed"},
 	} {
 		if errors.Is(err, known.err) {
 			return known.err.Error(), known.key

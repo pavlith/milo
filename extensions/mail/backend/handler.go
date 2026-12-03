@@ -109,6 +109,7 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 			},
 			ID + ".seen-set":     jobs.flagAction(current, "seen"),
 			ID + ".favorite-set": jobs.flagAction(current, "favorite"),
+			ID + ".move-message": jobs.moveAction(current),
 			ID + ".density-set": func(ctx context.Context, args map[string]string) error {
 				density := args["density"]
 				if len(args) != 1 || (density != "compact" && density != "comfortable") {

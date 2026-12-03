@@ -141,5 +141,18 @@
     "drafts": "Drafts",
     "junk": "Junk",
     "syncFolder": "Sync folder",
-    "folderCatalogFailed": "Could not read the complete folder list."
+    "folderCatalogFailed": "Could not read the complete folder list.",
+    "move": "Move to folder",
+    "moveConfirm": "Move message",
+    "moveCancel": "Cancel",
+    "moveChoose": "Choose destination",
+    "moveRunning": "Moving message…",
+    "moveDone": "Message moved. Synchronize the destination folder to load it.",
+    "moveFailed": "Could not confirm the move. Synchronize the source and destination before retrying.",
+    "moveUnsupported": "The server does not support native UID MOVE.",
+    "moveNoFolders": "No other cached folders.",
+    "moveLoadFailed": "Could not load destinations.",
+    "moveToTrash": "Move to Trash",
+    "moveToArchive": "Move to Archive",
+    "metadata.move": "Move message"
 }
