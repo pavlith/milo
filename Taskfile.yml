@@ -246,22 +246,32 @@ tasks:
       - 'test -d "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"'
 
   android:plan:
-    desc: Show the Wake Android APK plan without building (ARCH=arm64 or amd64)
+    desc: Show the Wake Android AAB plan without building (ARCH=arm64 or amd64)
     env:
       WAILS_EXP_USE_WAKE: '1'
     vars:
       ARCH: '{{default "arm64" .ARCH}}'
     cmds:
-      - wails3 build --targets android/{{.ARCH}} --formats apk --plan
+      - wails3 build --targets android/{{.ARCH}} --formats aab --plan
+
+  android:bundle:
+    desc: Build an Android App Bundle with Wake (ARCH=arm64 or amd64)
+    env:
+      WAILS_EXP_USE_WAKE: '1'
+    vars:
+      ARCH: '{{default "arm64" .ARCH}}'
+    cmds:
+      - wails3 build --targets android/{{.ARCH}} --formats aab
 
   android:build:
-    desc: Build an Android APK with Wake (ARCH=arm64 or amd64)
-    env:
-      WAILS_EXP_USE_WAKE: '1'
+    desc: Build and test-sign an installable APK from the Wake AAB (ARCH=arm64 or amd64)
     vars:
       ARCH: '{{default "arm64" .ARCH}}'
     cmds:
-      - wails3 build --targets android/{{.ARCH}} --formats apk
+      - task: android:bundle
+        vars:
+          ARCH: '{{.ARCH}}'
+      - bash build/android/apk.sh '{{.ARCH}}'
 
   android:devices:
     desc: List Android devices and emulators

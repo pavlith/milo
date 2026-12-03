@@ -18,7 +18,8 @@ or Vite session is required.
 Follow the pinned Wails [Android guide](https://github.com/wailsapp/wails/blob/v3.2.0-nightly.20261123/v3/ANDROID.md).
 Install Go and Node/pnpm as in the main README, Go Task, the matching Wails
 CLI, JDK 21, Android command-line tools, platform-tools, Android SDK 36,
-build-tools 36.0.0 and NDK 29.0.14206865. Gradle is managed by the Wails
+build-tools 36.0.0 and NDK 29.0.14206865. APK conversion also requires
+bash, curl, unzip, sha256sum and the JDK keytool. Gradle is managed by the Wails
 Android build. Set `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) and, if needed,
 `JAVA_HOME` and `ANDROID_NDK_HOME`. Ensure adb and sdkmanager are on PATH.
 
@@ -49,13 +50,22 @@ task android:logs -- -s SERIAL
 ```
 
 The default build target is android/arm64 (arm64-v8a); android/amd64 is the
-x86_64 emulator target. The manifest keeps its existing `bin` output root.
-The exact APK path is reported by the Wake plan/build; it has not yet been
-confirmed by executing the build. Do not assume a particular APK filename.
-The pinned Wails documentation describes debug-keystore signing when no
-release credentials are configured. Verify the actual APK signature locally.
-The run command selects a development APK for the selected device architecture.
-Use `--emulator AVD_NAME` instead of `--device SERIAL` for an AVD.
+x86_64 emulator target. The pinned Wake release rejects production APK
+requests: production Android builds produce AAB, while APK is available in
+the device run/deployment flow.
+
+`task android:plan` previews the AAB plan. `task android:bundle` builds
+`bin/milo.aab`. `task android:build` invokes that task and then converts the
+bundle into `bin/android/milo-arm64.apk` (or `milo-amd64.apk`) using Google's
+[Bundletool 1.18.2](https://github.com/google/bundletool/releases/tag/1.18.2).
+The script verifies the downloaded JAR against the pinned release SHA-256,
+uses universal APK mode and signs with the standard local Android debug key.
+No emulator or attached phone is needed for the build. The intermediate AAB
+is replaced on each architecture build; the APKs have distinct filenames.
+
+The separate `task android:run` still uses Wails' native development APK flow
+for a connected device. Use `--emulator AVD_NAME` instead of `--device SERIAL`
+for an AVD.
 
 ## Continuous integration
 
@@ -77,7 +87,7 @@ not a public release. Debug signing keys may vary between runners, so a
 later build may require uninstalling the previous test APK (which deletes
 its local data). No signing credentials are stored in the repository.
 
-Linux release workflows remain independent. Android CI does not start an
+Linux CI and Linux Release remain independent. Android CI does not start an
 emulator and therefore cannot establish that the UI, Go bridge or events
 work on-device. First successful CI execution and the device smoke are
 still required.
@@ -120,6 +130,7 @@ service, not the pinned Go 1.26 module build or native Wails event delivery.
 Full repository checkout, Android SDK/NDK, Wails CLI, pnpm and
 Go Task were unavailable in the editing environment. No APK build, APK
 signature inspection, full frontend check, Linux build or device smoke has
-been executed. The Android build configuration and runtime behavior require
-verification on the development machine. M01 must not be marked Completed
+been executed. Android CI has verified SDK/NDK installation and Wails doctor. The earlier
+production APK plan failed because Wake requires AAB in production mode. The
+AAB-to-APK conversion and the device runtime still require a successful run. M01 must not be marked Completed
 until the acceptance checks pass.

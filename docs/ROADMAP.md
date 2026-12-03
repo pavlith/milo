@@ -403,7 +403,7 @@ The development launcher refers to the current checkout; moving or removing that
 
 ## Stage 10.3.6.5 implementation — first CI run pending
 
-[CI workflow](../.github/workflows/ci.yml) verifies pushes and pull requests targeting dev/main on a GitHub-hosted Ubuntu 24.04 amd64 runner. The toolchain uses Go 1.27.3, the repository Node version and pnpm package-manager pin, Task v3.54.0 and the Wails CLI version from go.mod. Go modules and both pnpm lockfiles are cached. Linux development packages include GTK4, WebKitGTK 6.0 and desktop-file-utils.
+[Linux CI workflow](../.github/workflows/ci.yml) verifies pushes and pull requests targeting dev/main on a GitHub-hosted Ubuntu 24.04 amd64 runner. The toolchain uses Go 1.27.3, the repository Node version and pnpm package-manager pin, Task v3.54.0 and the Wails CLI version from go.mod. Go modules and both pnpm lockfiles are cached. Linux development packages include GTK4, WebKitGTK 6.0 and desktop-file-utils.
 
 The workflow runs the existing Taskfile verification, checks generated bindings for drift, runs host and SDK race tests, packages the independent Hello World extension and packages the verified production binary without a second production build. It checks archive checksums, the executable version and user-local installation in a temporary profile. Successful runs upload the Core archive, SHA-256, build-size metrics and a separate Hello World archive (retaining executable permissions).
 

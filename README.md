@@ -78,13 +78,13 @@ Use `task fmt` to format sources, `task version` to inspect the toolchain and `t
 
 ## Continuous integration
 
-[GitHub Actions](https://github.com/pavlith/milo/actions) verifies pushes and pull requests to dev and main on Ubuntu 24.04 amd64. CI uses the Taskfile to run checks, tests, race tests, a production build, independent SDK and Hello World verification, and release installation checks. A successful run retains the Linux Debian package and portable archive, checksums, performance size report and Hello World package as downloadable artifacts for 14 days.
+[GitHub Actions](https://github.com/pavlith/milo/actions) verifies pushes and pull requests to dev and main on Ubuntu 24.04 amd64. Linux CI uses the Taskfile to run checks, tests, race tests, a production build, independent SDK and Hello World verification, and release installation checks. A successful run retains the Linux Debian package and portable archive, checksums, performance size report and Hello World package as downloadable artifacts for 14 days.
 
 `task release:package` packages an existing production build without rebuilding; `task release` still builds first. The Linux Release workflow can be run manually after it is present on the default branch. Manual runs build artifacts without publishing; a pushed version tag matching the product version on a commit reachable from main triggers verification and then GitHub Release publication. Native X11/Wayland and performance measurements still require a desktop session.
 
 ## Experimental Android support
 
-[Android CI](https://github.com/pavlith/milo/actions/workflows/android-ci.yml) builds an experimental arm64 APK independently of Linux CI on pushes and pull requests to dev/main. Successful runs retain `milo-android-arm64` (APK, SHA-256 and inspection reports) for 14 days. The APK uses test signing, is not a Play Store release, and still requires device smoke verification.
+[Android CI](https://github.com/pavlith/milo/actions/workflows/android-ci.yml) builds an Android App Bundle with Wake and converts it to an experimental arm64 APK using Google Bundletool, independently of Linux CI on pushes and pull requests to dev/main. Successful runs retain `milo-android-arm64` (APK, SHA-256 and inspection reports) for 14 days. The APK uses test signing, is not a Play Store release, and still requires device smoke verification.
 
 
 M01 introduces an isolated diagnostic host, not the full Mobile Workbench.

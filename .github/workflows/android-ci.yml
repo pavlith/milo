@@ -101,20 +101,15 @@ jobs:
           task frontend:check
           go test ./mobile
 
-      - name: Build Android arm64 APK
+      - name: Build Android arm64 AAB and convert to APK
         run: task android:build ARCH=arm64
 
       - name: Validate and stage APK
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -d '' apks < <(find bin -type f -name '*.apk' -print0)
-          if (( ${#apks[@]} != 1 )); then
-            printf 'Expected one APK under bin; found %s\n' "${#apks[@]}" >&2
-            find bin -type f -print >&2
-            exit 1
-          fi
-          apk="${apks[0]}"
+          apk=bin/android/milo-arm64.apk
+          test -s "$apk"
           version=$(node -p 'require("./frontend/package.json").version')
           mkdir -p dist/android
           unzip -Z1 "$apk" > dist/android/apk-contents.txt
