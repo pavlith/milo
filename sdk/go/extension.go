@@ -1,4 +1,4 @@
-// Package milo is the Go SDK for separately built Milo extension subprocesses.
+// Package milo is the Go SDK for Milo extension backends.
 package milo
 
 import (
@@ -21,12 +21,20 @@ type Handler struct {
 	Tasks      map[string]func(context.Context) error
 }
 
-type Client struct{ peer *protocol.Peer }
+type Client struct {
+	request func(context.Context, string, any, any) error
+}
+
+// NewClient connects SDK operations to a host transport. Extension handlers
+// receive their session client from the host or Serve.
+func NewClient(request func(context.Context, string, any, any) error) *Client {
+	return &Client{request: request}
+}
 
 func (c *Client) call(ctx context.Context, method string, params, result any) error {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	return c.peer.Call(ctx, method, params, result)
+	return c.request(ctx, method, params, result)
 }
 
 func (c *Client) Log(ctx context.Context, level, message string) error {
@@ -66,7 +74,7 @@ func ServeStreams(ctx context.Context, input io.Reader, output io.Writer, handle
 	var active, started bool
 	client := &Client{}
 	ready := make(chan struct{})
-	client.peer = protocol.NewPeer(ctx, input, output, func(ctx context.Context, method string, params json.RawMessage) (any, *protocol.Error) {
+	peer := protocol.NewPeer(ctx, input, output, func(ctx context.Context, method string, params json.RawMessage) (any, *protocol.Error) {
 		<-ready
 		mu.Lock()
 		if method == "extension/initialize" {
@@ -146,9 +154,10 @@ func ServeStreams(ctx context.Context, input io.Reader, output io.Writer, handle
 		}
 		return nil, unavailable()
 	})
+	client.request = peer.Call
 	close(ready)
-	<-client.peer.Done()
-	if err := client.peer.Err(); !errors.Is(err, io.EOF) && !errors.Is(err, context.Canceled) {
+	<-peer.Done()
+	if err := peer.Err(); !errors.Is(err, io.EOF) && !errors.Is(err, context.Canceled) {
 		return err
 	}
 	return nil

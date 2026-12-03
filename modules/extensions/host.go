@@ -48,13 +48,13 @@ type Activation struct {
 
 type session struct {
 	Activation
-	dir    string
-	proc   *process
-	scope  module.Scope
-	tasks  *task.Owner
-	op     sync.Mutex
-	active atomic.Bool
-	timer  *time.Timer
+	dir     string
+	backend backend
+	scope   module.Scope
+	tasks   *task.Owner
+	op      sync.Mutex
+	active  atomic.Bool
+	timer   *time.Timer
 }
 
 type Host struct {
@@ -254,31 +254,9 @@ func (h *Host) initialize(parent context.Context, a *session) error {
 	if err := os.MkdirAll(dataDir, 0700); err != nil {
 		return err
 	}
-	entry := a.Manifest.Entrypoints.Backend[currentPlatform()]
-	if entry == "" {
-		return nil
-	}
-	p, err := startProcess(filepath.Join(a.dir, filepath.FromSlash(entry)), a.dir, h.handler(a))
-	if err != nil {
-		return err
-	}
-	a.proc = p
-	go func() {
-		<-p.done
-		h.finish(a, "Extension subprocess exited")
-	}()
-	ctx, cancel := context.WithTimeout(parent, 3*time.Second)
-	defer cancel()
 	init := protocol.Init{APIVersion: protocol.Version, ID: a.Manifest.ID, Session: a.Session,
 		DataDir: dataDir, Permissions: a.Manifest.Permissions}
-	var ready protocol.Ready
-	if err := p.peer.Call(ctx, "extension/initialize", init, &ready); err != nil {
-		return err
-	}
-	if ready.APIVersion != protocol.Version || ready.Session != a.Session {
-		return &protocol.Error{Code: protocol.Incompatible, Message: "incompatible extension handshake"}
-	}
-	return nil
+	return h.initializeSubprocess(parent, a, init)
 }
 
 func (h *Host) find(id, token string) *session {
@@ -312,10 +290,10 @@ func (h *Host) commit(ctx context.Context, id, token string) error {
 	// The activate callback may use its granted host APIs. A failed callback
 	// immediately invalidates the session and releases both native catalogs.
 	a.active.Store(true)
-	if a.proc != nil {
+	if a.backend != nil {
 		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
-		if err := a.proc.peer.Call(ctx, "extension/activate", nil, nil); err != nil {
+		if err := a.backend.activate(ctx); err != nil {
 			h.finishLocked(a, "Activation failed: "+err.Error())
 			h.publish()
 			return err
@@ -345,8 +323,8 @@ func (h *Host) finishLocked(a *session, diagnostic string) bool {
 	defer cancel()
 	// Cancelling registered operations reaches RPC handlers before shutdown.
 	_ = a.scope.Close(ctx)
-	if a.proc != nil {
-		a.proc.stop(ctx)
+	if a.backend != nil {
+		a.backend.stop(ctx)
 	}
 	id := a.Manifest.ID
 	h.mu.Lock()

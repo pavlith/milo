@@ -36,11 +36,11 @@ func (h *Host) register(a *session) error {
 		def := action.Definition{
 			Metadata: action.Metadata{ID: item.ID, Owner: owner, Title: item.Title, Icon: item.Icon, Order: item.Order,
 				AcceptsArguments: item.AcceptsArguments},
-			Available: func(context.Context) bool { return a.active.Load() && a.proc.peer.Err() == nil },
+			Available: func(context.Context) bool { return a.active.Load() && a.backend.available() },
 			Run: func(parent context.Context, args map[string]string) error {
 				ctx, cancel := context.WithTimeout(parent, 3*time.Second)
 				defer cancel()
-				return a.proc.peer.Call(ctx, "action/invoke", protocol.Reference{ID: item.ID, Args: args}, nil)
+				return a.backend.invoke(ctx, protocol.Reference{ID: item.ID, Args: args})
 			},
 		}
 		if item.AcceptsArguments {
@@ -57,8 +57,8 @@ func (h *Host) register(a *session) error {
 				if !a.active.Load() {
 					return nil, search.ErrUnavailable
 				}
-				var results []protocol.Result
-				if err := a.proc.peer.Call(ctx, "search/query", protocol.Query{ID: item.ID, Query: text, Limit: limit}, &results); err != nil {
+				results, err := a.backend.query(ctx, protocol.Query{ID: item.ID, Query: text, Limit: limit})
+				if err != nil {
 					return nil, err
 				}
 				if len(results) > limit {
@@ -79,7 +79,7 @@ func (h *Host) register(a *session) error {
 			return err
 		}
 	}
-	if a.grant("task.run") && a.proc != nil {
+	if a.grant("task.run") && a.backend != nil {
 		var err error
 		a.tasks, err = h.services.Tasks.AttachOwner(&a.scope, owner)
 		if err != nil {
@@ -220,7 +220,7 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 			func(ctx context.Context, _ task.Report) error {
 				call, cancel := context.WithTimeout(ctx, 5*time.Second)
 				defer cancel()
-				return a.proc.peer.Call(call, "task/run", req, nil)
+				return a.backend.runTask(call, req)
 			})
 		if err != nil {
 			return nil, unavailable()

@@ -1,0 +1,63 @@
+package extensions
+
+import (
+	"context"
+	"path/filepath"
+	"time"
+
+	"github.com/pavlith/milo/sdk/go/protocol"
+)
+
+// backend is the execution boundary. Catalogs and capabilities are owned by Host.
+type backend interface {
+	available() bool
+	activate(context.Context) error
+	stop(context.Context)
+	invoke(context.Context, protocol.Reference) error
+	query(context.Context, protocol.Query) ([]protocol.Result, error)
+	runTask(context.Context, protocol.Task) error
+}
+
+type subprocessBackend struct{ *process }
+
+func (p subprocessBackend) available() bool { return p.peer.Err() == nil }
+func (p subprocessBackend) activate(ctx context.Context) error {
+	return p.peer.Call(ctx, "extension/activate", nil, nil)
+}
+func (p subprocessBackend) invoke(ctx context.Context, ref protocol.Reference) error {
+	return p.peer.Call(ctx, "action/invoke", ref, nil)
+}
+func (p subprocessBackend) query(ctx context.Context, query protocol.Query) ([]protocol.Result, error) {
+	var results []protocol.Result
+	err := p.peer.Call(ctx, "search/query", query, &results)
+	return results, err
+}
+func (p subprocessBackend) runTask(ctx context.Context, task protocol.Task) error {
+	return p.peer.Call(ctx, "task/run", task, nil)
+}
+
+func (h *Host) initializeSubprocess(parent context.Context, a *session, init protocol.Init) error {
+	entry := a.Manifest.Entrypoints.Backend[currentPlatform()]
+	if entry == "" {
+		return nil
+	}
+	p, err := startProcess(filepath.Join(a.dir, filepath.FromSlash(entry)), a.dir, h.handler(a))
+	if err != nil {
+		return err
+	}
+	a.backend = subprocessBackend{p}
+	go func() {
+		<-p.done
+		h.finish(a, "Extension subprocess exited")
+	}()
+	ctx, cancel := context.WithTimeout(parent, 3*time.Second)
+	defer cancel()
+	var ready protocol.Ready
+	if err := p.peer.Call(ctx, "extension/initialize", init, &ready); err != nil {
+		return err
+	}
+	if ready.APIVersion != protocol.Version || ready.Session != a.Session {
+		return &protocol.Error{Code: protocol.Incompatible, Message: "incompatible extension handshake"}
+	}
+	return nil
+}

@@ -93,22 +93,8 @@ func readPackage(dir, platform string) (protocol.Manifest, error) {
 }
 
 func validateManifest(m protocol.Manifest, platform string) error {
-	if len(m.ID) > 90 || !identifier.MatchString(m.ID) || strings.HasPrefix(m.ID, "milo.") ||
-		len(m.Version) > 64 || !version.MatchString(m.Version) || strings.TrimSpace(m.Name) == "" || len(m.Name) > 100 {
-		return errors.New("invalid extension identity, version or name")
-	}
-	if m.APIVersion != protocol.Version {
-		return &protocol.Error{Code: protocol.Incompatible, Message: "incompatible extension API version"}
-	}
 	if platform != "linux-amd64" && platform != "linux-arm64" {
 		return &protocol.Error{Code: protocol.Incompatible, Message: "extensions require Linux amd64 or arm64"}
-	}
-	grants := make(map[string]bool)
-	for _, grant := range m.Permissions {
-		if !slices.Contains(permissions, grant) || grants[grant] {
-			return fmt.Errorf("unknown or duplicate permission: %s", grant)
-		}
-		grants[grant] = true
 	}
 
 	backend := m.Entrypoints.Backend[platform]
@@ -126,6 +112,25 @@ func validateManifest(m protocol.Manifest, platform string) error {
 	}
 	if frontend == "" && backend == "" {
 		return errors.New("extension needs an entrypoint")
+	}
+
+	return validateContributions(m, backend != "", frontend != "")
+}
+
+func validateContributions(m protocol.Manifest, backend, frontend bool) error {
+	if len(m.ID) > 90 || !identifier.MatchString(m.ID) || strings.HasPrefix(m.ID, "milo.") ||
+		len(m.Version) > 64 || !version.MatchString(m.Version) || strings.TrimSpace(m.Name) == "" || len(m.Name) > 100 {
+		return errors.New("invalid extension identity, version or name")
+	}
+	if m.APIVersion != protocol.Version {
+		return &protocol.Error{Code: protocol.Incompatible, Message: "incompatible extension API version"}
+	}
+	grants := make(map[string]bool)
+	for _, grant := range m.Permissions {
+		if !slices.Contains(permissions, grant) || grants[grant] {
+			return fmt.Errorf("unknown or duplicate permission: %s", grant)
+		}
+		grants[grant] = true
 	}
 
 	c := m.Contributes
@@ -158,7 +163,7 @@ func validateManifest(m protocol.Manifest, platform string) error {
 		if err := check(item.Entry, true); err != nil {
 			return err
 		}
-		if !grants["action.register"] || (item.Editor == "" && backend == "") ||
+		if !grants["action.register"] || (item.Editor == "" && !backend) ||
 			(item.Editor != "" && (!editors[item.Editor] || item.AcceptsArguments)) {
 			return fmt.Errorf("action requires a grant and a backend or owned editor: %s", item.ID)
 		}
@@ -173,7 +178,7 @@ func validateManifest(m protocol.Manifest, platform string) error {
 			return fmt.Errorf("invalid view placement: %s", item.ID)
 		}
 	}
-	if frontend == "" && len(c.Editors)+len(c.Views)+len(c.Panels)+len(c.StatusItems) > 0 {
+	if !frontend && len(c.Editors)+len(c.Views)+len(c.Panels)+len(c.StatusItems) > 0 {
 		return errors.New("UI contributions require a frontend")
 	}
 	for _, items := range [][]protocol.Entry{c.Panels, c.StatusItems} {
@@ -195,7 +200,7 @@ func validateManifest(m protocol.Manifest, platform string) error {
 		if err := check(item.Entry, true); err != nil {
 			return err
 		}
-		if !grants["search.register"] || backend == "" || (item.Scope != "" && !owns(m.ID, item.Scope)) {
+		if !grants["search.register"] || !backend || (item.Scope != "" && !owns(m.ID, item.Scope)) {
 			return fmt.Errorf("invalid search provider or missing grant: %s", item.ID)
 		}
 	}
