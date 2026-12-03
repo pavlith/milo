@@ -7,7 +7,7 @@
         "backend": { "linux-amd64": "backend/linux-amd64/hello-world" },
         "frontend": "frontend/index.html"
     },
-    "permissions": ["action.register", "action.invoke", "search.register", "logger.write", "notify.publish"],
+    "permissions": ["action.register", "action.invoke", "search.register", "logger.write", "notify.publish", "task.run"],
     "contributes": {
         "activities": [{ "id": "example.hello.activity", "title": "Hello World", "icon": "box" }],
         "views": [
@@ -21,7 +21,8 @@
         "editors": [{ "id": "example.hello.editor", "title": "Hello World", "icon": "file" }],
         "actions": [
             { "id": "example.hello.open", "title": "Open Hello World", "editor": "example.hello.editor" },
-            { "id": "example.hello.greet", "title": "Send a Hello World Greeting", "acceptsArguments": true }
+            { "id": "example.hello.greet", "title": "Send a Hello World Greeting", "acceptsArguments": true },
+            { "id": "example.hello.start-task", "title": "Start Hello World Demo Task" }
         ],
         "menus": [
             {

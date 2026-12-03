@@ -13,6 +13,7 @@ import (
 
 	"github.com/pavlith/milo/core/module"
 	"github.com/pavlith/milo/mobile"
+	"github.com/pavlith/milo/mobile/bundled"
 	"github.com/pavlith/milo/modules/extensions"
 	"github.com/pavlith/milo/modules/system"
 	systemnative "github.com/pavlith/milo/modules/system/native"
@@ -56,7 +57,7 @@ func runMilo(assets fs.FS) error {
 	}
 	host.manager = modules.Manager
 	extensionHost, err := extensions.NewBundled(paths.Data, modules.ExtensionServices(),
-		func() { publish(extensions.ChangedEvent, true) })
+		func() { publish(extensions.ChangedEvent, true) }, bundled.HelloWorld())
 	if err != nil {
 		return err
 	}

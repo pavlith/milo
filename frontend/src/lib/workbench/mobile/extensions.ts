@@ -18,7 +18,24 @@ export interface BundledUI {
     registerDestinations?: (add: RegisterContribution) => void;
 }
 
-const bundledUI: Readonly<Record<string, BundledUI>> = {};
+const bundledUI: Readonly<Record<string, BundledUI>> = {
+    "example.hello": {
+        editors: {
+            "example.hello.editor": () => import("../../../../../extensions/examples/hello-world/mobile/hello.svelte"),
+        },
+        headerTargets: { "example.hello.task-header": "example.hello.editor" },
+        registerDestinations(add) {
+            add(
+                "mobileDestination",
+                { id: "example.hello.mobile", title: "Hello World", placement: "primary", order: 30 },
+                {
+                    icon: nativeCommandIcon("box"),
+                    load: () => import("../../../../../extensions/examples/hello-world/mobile/destination.svelte"),
+                }
+            );
+        },
+    },
+};
 
 export function connectMobileExtensions(
     { contributions, manager, lifetime }: WorkbenchRuntime,
