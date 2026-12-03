@@ -55,6 +55,7 @@ export function observeStatus(client: MailClient, changed?: () => void) {
 
     async function run(kind: Operation | "cancel", work: () => Promise<string | void>) {
         if (pending || (kind !== "cancel" && current?.state === "running")) return false;
+        if (kind !== "cancel") lastStarted = undefined;
         pending = kind;
         rejected = undefined;
         try {

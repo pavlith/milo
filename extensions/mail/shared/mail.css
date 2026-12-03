@@ -386,7 +386,7 @@
 .mail-message-line { display: flex; align-items: stretch; min-width: 0; }
 .mail-message-line .mail-row { flex: 1; min-width: 0; border-bottom: 0; }
 .mail-message-check { display: grid; place-items: center; flex: none; width: 30px; }
-.mail-message-check input { width: 15px; height: 15px; accent-color: var(--primary); }
+.mail-message-check input { width: 15px; height: 15px; min-height: 0; padding: 0; accent-color: var(--primary); }
 .mail-message-menu { align-self: center; flex: none; margin-inline-end: 4px; color: var(--muted-foreground); }
 .mail-message-actions, .mail-bulk-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 8px; background: var(--muted); }
 .mail-message-actions { border-top: 1px solid var(--border); }
@@ -397,3 +397,9 @@
 
 .mail-starred { color: var(--primary); }
 .mail-ui .mail-starred:hover:not(:disabled) { color: var(--ring); }
+
+.mail-message-line:has(.mail-row[data-selected]) { background: var(--selection); color: var(--selection-foreground); }
+.mail-message-line:has(.mail-row[data-selected]) .mail-message-menu { color: inherit; }
+.mail-message-line:has(.mail-row[data-selected]) .mail-starred { color: var(--selection-foreground); }
+.mail-message-line .mail-message-menu:hover:not(:disabled) { background: var(--accent); color: var(--accent-foreground); }
+.mail-touch .mail-message-menu { width: 44px; min-height: 44px; }

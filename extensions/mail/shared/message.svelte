@@ -1,9 +1,8 @@
 <script lang="ts">
     import { onMount, untrack } from "svelte";
     import { observeStatus } from "./status.svelte";
-    import { jobLabel } from "./i18n";
     import type { Locale, MailClient, Message } from "./client";
-    import { dateFormatter, translator } from "./i18n";
+    import { dateFormatter, jobLabel, translator } from "./i18n";
     import { latestRequest } from "./pagination";
     import Button from "./button.svelte";
     import Avatar from "../../../sdk/typescript/ui/avatar.svelte";
@@ -119,6 +118,12 @@
             <p class="mail-chrome mail-muted" role="status">{t((job.pending ?? ownJob?.kind) === "favorite" ? "favoriteRunning" : "seenRunning")}</p>
         {:else if autoWanted && job.unavailable}
             <p class="mail-chrome mail-error" role="alert">{t("statusFailed")}</p>
+        {/if}
+        {#if failed}
+            <div class="mail-chrome mail-flex">
+                <p class="mail-error" role="alert">{t("messageFailed")}</p>
+                <Button onclick={() => load(false)}>{t("retry")}</Button>
+            </div>
         {/if}
         <article>
             <header>

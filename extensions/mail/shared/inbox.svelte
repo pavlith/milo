@@ -277,12 +277,15 @@
                             </label>
                         {/if}
                         <MessageRow {message} {locale} {active} comfortable={density === "comfortable"} time={listDate(message.ReceivedAt)} {t} onclick={() => selectionMode ? toggleChecked(message.ID) : open(message)} onkeydown={(event) => {
-                            if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+                            if (event.key === "Escape" && contextId !== undefined) {
+                                event.preventDefault();
+                                contextId = undefined;
+                            } else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
                                 event.preventDefault();
                                 contextId = message.ID;
                             } else navigate(event);
                         }} oncontextmenu={(event) => { event.preventDefault(); contextId = message.ID; }} />
-                        <Button variant="ghost" size="icon" class={["mail-message-menu", message.Flagged && "mail-starred"].filter(Boolean).join(" ")} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-pressed={!!message.Flagged} disabled={job.busy} onclick={() => favorite(message)}>
+                        <Button variant="ghost" size="icon" class={["mail-message-menu", message.Flagged && "mail-starred"].filter(Boolean).join(" ")} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd") + ": " + (message.Subject || t("noSubject"))} aria-pressed={!!message.Flagged} disabled={job.busy} onclick={() => favorite(message)}>
                             <Star filled={!!message.Flagged} />
                         </Button>
                         <Button variant="ghost" size="icon" class="mail-message-menu" title={t("messageActions")} aria-label={t("messageActions") + ": " + (message.Subject || t("noSubject"))} aria-expanded={contextId === message.ID} onclick={() => contextId = contextId === message.ID ? undefined : message.ID}>
