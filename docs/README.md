@@ -17,3 +17,5 @@ Milo is a universal, extensible Linux-first desktop platform. The native host an
 - [Platform Abstraction Layer](stages/mobile/platform-abstraction.md) documents the Desktop and Android adapters, capabilities and acceptance checks.
 
 - [Android Core 0.0.1](stages/mobile/android-core.md) documents experimental package delivery and consolidated native acceptance.
+
+- [Mail extension migration](stages/extensions/mail.md) identifies the donor revision, portable packages and cross-platform delivery stages.

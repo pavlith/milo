@@ -6,6 +6,7 @@
 
 - Desktop 10.3.6 covers final cleanup, measurements and native X11/Wayland regression. Implemented increments with pending checks are listed below.
 - Mobile M09–M10 stabilize Android Core 0.0.1. See the [performance record](stages/mobile/performance-verification.md) and [package/device acceptance](stages/mobile/android-core.md).
+- Stage 11 starts with the [Mail donor inventory and migration boundaries](stages/extensions/mail.md). Implementation begins from the verified Core build and addresses only concrete SDK gaps.
 
 ## Desktop
 
@@ -40,7 +41,7 @@ Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `s
 | 10.3.6.5 | [GitHub Actions & CI/CD](stages/desktop/delivery.md#stage-10365-implementation--first-ci-run-pending) | Implemented; Linux CI passed | 10, 10.3.6.4 |
 | 10.3.6.5.1 | [CI/CD consolidation and artifact standardization](stages/desktop/delivery.md#stage-103651-implementation--refactored-ci-verification-pending) | Implemented; refactored CI verification pending | 10.3.6.5 |
 | 10.3.6.6 | [Final verification and Mail readiness](stages/desktop/delivery.md#acceptance-criteria) | Planned | 10.3.6.1–10.3.6.5.1 |
-| 11 | [Mail extension migration](stages/desktop/delivery.md#acceptance-criteria) | Planned | 10.3.6.6, 08 |
+| 11 | [Cross-platform Mail extension](stages/extensions/mail.md) | Source inventory and migration boundaries prepared; implementation pending | 10.3.6.6, M07–M10, 08 |
 | 12 | [Marketplace and public distribution](stages/desktop/delivery.md#acceptance-criteria) | Planned | 08 |
 
 ## Mobile Foundation (parallel roadmap)
