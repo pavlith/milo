@@ -27,6 +27,7 @@ const bundledUI: Readonly<Record<string, BundledUI>> = {
             "pavlith.mail.settings": () => import("../../../../../extensions/mail/mobile/settings.svelte"),
         },
         editors: {
+            "pavlith.mail.composer": () => import("../../../../../extensions/mail/mobile/composer.svelte"),
             "pavlith.mail.message-editor": () => import("../../../../../extensions/mail/mobile/message.svelte"),
         },
         registerDestinations(add, title) {

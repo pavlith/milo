@@ -409,3 +409,8 @@
 .mail-row[data-selected] .mail-message-account { color: inherit; opacity: .8; }
 
 .mail-move-picker { border-bottom: 1px solid var(--border); background: var(--muted); }
+
+.mail-composer { overflow:auto; min-height:0; }
+.mail-composer label { display:grid; gap:4px; }
+.mail-compose-body textarea { box-sizing:border-box; width:100%; min-height:180px; resize:vertical; font:inherit; background:var(--background); color:var(--foreground); border:1px solid var(--input); border-radius:4px; padding:10px; }
+.mail-compose-body textarea:focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }

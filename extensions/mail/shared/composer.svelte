@@ -1,0 +1,106 @@
+<script lang="ts">
+    import { onMount, untrack } from "svelte";
+    import { blankDraft, draftArgs, type Draft, type Account, type Locale, type MailClient } from "./client";
+    import { translator, jobLabel } from "./i18n";
+    import { observeStatus } from "./status.svelte";
+    import Button from "./button.svelte";
+    let { client, locale, id, mobile=false, onTitle }: {client:MailClient;locale:Locale;id:string;mobile?:boolean;onTitle?:(subject:string)=>void}=$props();
+    let t=$derived(translator(locale));
+    let draft=$state<Draft>();
+    let accounts=$state.raw<Account[]>([]);
+    let next=$state("");
+    let loaded=$state(false), loadFailed=$state(false), saving=$state(false), failed=$state(false), limit=$state(false), sending=$state(false), sendRejected=$state(false);
+    let baseline=$state("");
+    let alive=true;
+    const job=observeStatus(untrack(()=>client),()=>{if(draft?.state==="sending"&&!saving)void load();});
+    const fingerprint=(d:Draft)=>JSON.stringify([d.account,d.to,d.cc,d.bcc,d.subject,d.body]);
+    let dirty=$derived(!!draft && fingerprint(draft)!==baseline);
+    let locked=$derived(!draft||draft.state!=="draft"||sending||sendRejected);
+    let own=$derived(job.lastStarted&&job.current?.id===job.lastStarted&&job.current.kind==="send"?job.current:undefined);
+    let handled="";
+    async function more(){
+        try{
+            const page=await client.accounts(next,true);
+            if(!alive)return;
+            accounts=[...accounts,...page.accounts];next=page.next;
+        }catch{if(alive)loadFailed=true;}
+    }
+    function title(subject:string){onTitle?.(subject.replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,160));}
+    async function load(){
+        try{
+            const value=await client.draft(id);
+            if(!alive)return;
+            draft=value??blankDraft(id,accounts[0]?.id);
+            baseline=fingerprint(draft);loaded=true;loadFailed=false;
+            title(draft.subject);
+        }catch{if(alive)loadFailed=true;}
+    }
+    async function save():Promise<boolean>{
+        if(!draft||draft.state!=="draft"||saving||!draft.account)return false;
+        const snapshot=$state.snapshot(draft);
+        try{draftArgs(snapshot);}catch{limit=true;return false;}
+        saving=true;failed=false;limit=false;
+        try{
+            await client.saveDraft(snapshot);
+            if(!alive||!draft)return false;
+            draft.version=snapshot.version+1;
+            baseline=fingerprint(snapshot);
+            title(snapshot.subject);
+            return true;
+        }catch{if(alive)failed=true;return false;}
+        finally{if(alive)saving=false;}
+    }
+    $effect(()=>{
+        if(!dirty||locked||saving||failed||limit||!draft?.account)return;
+        const timer=setTimeout(()=>void save(),450);
+        return()=>clearTimeout(timer);
+    });
+    function edited(){failed=false;limit=false;}
+    async function send(){
+        if(!draft||locked||saving||job.busy)return;
+        sending=true;
+        if((dirty||!draft.version)&&!(await save())){sending=false;return;}
+        if(!alive||!draft)return;
+        if(!(await job.start("send",{id:draft.id,version:String(draft.version)}))){sending=false;sendRejected=true;}
+    }
+    $effect(()=>{
+        if(own&&own.state!=="running"&&own.id!==handled){
+            handled=own.id??"";
+            untrack(()=>void (async()=>{try{await load();}finally{sending=false;}})());
+        }
+    });
+    onMount(()=>{
+        void more().then(load);
+        return()=>{alive=false;};
+    });
+</script>
+<div class={["mail-ui mail-chrome mail-stack mail-composer",mobile&&"mail-touch"]}>
+    {#if loadFailed}<p class="mail-error" role="alert">{t("draftOpenFailed")}</p><Button onclick={load}>{t("retry")}</Button>
+    {:else if !loaded||!draft}<p role="status">{t("draftLoading")}</p>
+    {:else}
+        <div class="mail-flex">
+            <Button variant="primary" disabled={locked||saving||job.busy||!draft.account||!(draft.to||draft.cc||draft.bcc)} onclick={send}>{t("sendMail")}</Button>
+            <Button disabled={locked||saving||!draft.account||(!dirty&&draft.version>0)} onclick={()=>save()}>{t("saveDraft")}</Button>
+            <span class="mail-muted" role="status">{t(draft.state==="sent"?"sentLocal":draft.state==="uncertain"?"uncertain":draft.state==="sending"||sending?"sending":dirty?"draftUnsaved":draft.version?"draftSaved":"draft")}</span>
+        </div>
+        {#if own&&own.state!=="running"}<p class:mail-error={own.state==="failed"} role="status">{t(jobLabel(own))}</p>{/if}
+        {#if failed}<p class="mail-error" role="alert">{t("draftFailed")}</p>{/if}
+        {#if limit}<p class="mail-error" role="alert">{t("draftLimit")}</p>{/if}
+        {#if sendRejected}<p class="mail-error" role="alert">{t("draftSendRejected")}</p>{/if}
+        {#if draft.state==="uncertain"}<p role="alert">{t("sendUncertain")}</p>{/if}
+        <label>{t("account")}
+            <select bind:value={draft.account} disabled={locked} onchange={edited}>
+                <option value="">{t("account")}</option>
+                {#if draft.account&&!accounts.some(a=>a.id===draft?.account)}<option value={draft.account}>{draft.account}</option>{/if}
+                {#each accounts as item (item.id)}<option value={item.id}>{item.address}</option>{/each}
+            </select>
+        </label>
+        {#if next}<Button onclick={()=>more()}>{t("moreAccounts")}</Button>{/if}
+        <label>{t("to")}<input bind:value={draft.to} oninput={edited} disabled={locked} maxlength="512"/></label>
+        <label>{t("cc")}<input bind:value={draft.cc} oninput={edited} disabled={locked} maxlength="512"/></label>
+        <label>{t("bcc")}<input bind:value={draft.bcc} oninput={edited} disabled={locked} maxlength="512"/></label>
+        <label>{t("subject")}<input bind:value={draft.subject} oninput={edited} disabled={locked} maxlength="512"/></label>
+        <label class="mail-compose-body">{t("body")}<textarea bind:value={draft.body} oninput={edited} disabled={locked} maxlength="5000" rows="12"></textarea></label>
+        <p class="mail-muted">{t("draftCloseHint")}</p>
+    {/if}
+</div>

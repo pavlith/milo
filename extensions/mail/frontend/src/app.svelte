@@ -1,8 +1,9 @@
 <script lang="ts">
     import { colorTokens, connect, type ActiveResource, type ResourceIcon, type Surface } from "@milo-platform/extension-ui";
     import { onMount } from "svelte";
+    import Composer from "../../shared/composer.svelte";
     import Accounts from "../../accounts.svelte";
-    import { inboxId, mailClient, messageId, type Folder, type Locale, type MailClient, type Message as MailMessage } from "../../shared/client";
+    import { composerId, inboxId, mailClient, messageId, type Folder, type Locale, type MailClient, type Message as MailMessage } from "../../shared/client";
     import { folderLabel, translator } from "../../shared/i18n";
     import { folderIcon } from "../../shared/folder-icon";
     import Sidebar from "./sidebar.svelte";
@@ -89,6 +90,8 @@
         <Accounts {client} {locale} section={surface.section} />
     {:else if surface.kind === "statusItem"}
         <StatusBar {client} {locale} />
+    {:else if surface.id === composerId && surface.resource}
+        <Composer {client} {locale} id={surface.resource} onTitle={(subject) => setResourceTitle?.({en:subject || translator("en")("compose"),ru:subject || translator("ru")("compose")},"mail")} />
     {:else if surface.id === messageId}
         <Message {client} {locale} resource={surface.resource} onLoaded={titleMessage} />
     {:else if folder}
