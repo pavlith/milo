@@ -21,6 +21,7 @@ export const actionIDs = {
     closeTab: workbenchOwner + ".close-active-tab",
     reopenTab: workbenchOwner + ".reopen-tab",
     closeGroup: workbenchOwner + ".close-editor-group",
+    mergeGroups: workbenchOwner + ".merge-editor-groups",
 } as const;
 
 export const paneAction = (region: string) => workbenchOwner + ".toggle-" + region;
@@ -34,4 +35,5 @@ export const editorMenuActions = [
     actionIDs.closeTab,
     actionIDs.reopenTab,
     actionIDs.closeGroup,
+    actionIDs.mergeGroups,
 ];

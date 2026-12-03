@@ -173,6 +173,14 @@ export function registerEditorActions(
             run: targeted((group) => manager.closeGroup(group.id)),
         },
         {
+            id: actionIDs.mergeGroups,
+            title: "workbench.editor.mergeGroups",
+            requires: ["multiple-groups"],
+            validate: groupArgs,
+            enabled: split,
+            run: targeted((group) => manager.mergeGroups(group.id)),
+        },
+        {
             id: actionIDs.focusTab,
             title: "workbench.tab.open",
             listed: false,

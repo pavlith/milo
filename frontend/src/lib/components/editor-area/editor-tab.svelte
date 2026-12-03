@@ -79,7 +79,7 @@
                 role="group"
                 aria-label={name}
                 class={cn(
-                    "flex h-full max-w-60 items-center border-t border-r border-t-transparent",
+                    "group/tab flex h-full max-w-60 items-center border-t border-r border-t-transparent",
                     active
                         ? focusedGroup
                             ? "border-t-primary bg-background"
@@ -98,6 +98,11 @@
                     data-editor-tab-button={tabId}
                     title={name}
                     ondblclick={onpromote}
+                    onauxclick={(event) => {
+                        if (event.button !== 1) return;
+                        event.preventDefault();
+                        onclose("self");
+                    }}
                     {onclick}
                 >
                     {#if Icon}<Icon size={15} class="text-muted-foreground shrink-0" />{/if}
@@ -108,7 +113,10 @@
                 </button>
                 <button
                     type="button"
-                    class="group/close text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm focus-visible:ring-1 focus-visible:outline-none"
+                    class={cn(
+                        "group/close text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm focus-visible:ring-1 focus-visible:outline-none",
+                        !active && !dirty && "opacity-0 group-hover/tab:opacity-100 group-focus-within/tab:opacity-100"
+                    )}
                     aria-label={$t("workbench.tab.close", name)}
                     onclick={() => onclose("self")}
                 >

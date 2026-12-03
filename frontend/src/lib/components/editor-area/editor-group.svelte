@@ -148,13 +148,19 @@
 
         <OpenEditorMenu
             {choices}
+            tabs={group.tabs}
+            activeId={group.activeId}
+            onselecttab={(id) => void actions.invoke({ id: actionIDs.focusTab, args: { tab: id } })}
             onopen={(choice) =>
                 void actions.invoke({ id: actionIDs.openEditor, args: { choice: choice.id, group: group.id } })}
-            onsplit={index === 0
+            onsplit={!split && index === 0
                 ? () => void actions.invoke({ id: actionIDs.split, args: { group: group.id } })
                 : undefined}
             onfocusother={split
                 ? () => void actions.invoke({ id: actionIDs.focusOther, args: { group: group.id } })
+                : undefined}
+            onmerge={split
+                ? () => void actions.invoke({ id: actionIDs.mergeGroups, args: { group: group.id } })
                 : undefined}
             onclosegroup={split
                 ? () => void actions.invoke({ id: actionIDs.closeGroup, args: { group: group.id } })
