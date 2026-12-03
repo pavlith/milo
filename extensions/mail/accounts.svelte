@@ -4,6 +4,7 @@
     import { dateFormatter, jobLabel, translator, type Label } from "./shared/i18n";
     import { paged } from "./shared/pages.svelte";
     import { observeStatus } from "./shared/status.svelte";
+    import SMTPForm from "./shared/smtp-form.svelte";
     import AccountForm from "./shared/account-form.svelte";
     import Button from "./shared/button.svelte";
 
@@ -93,6 +94,8 @@
         seen: "seenFailed",
         favorite: "favoriteFailed",
         move: "moveFailed",
+        smtp: "smtpFailed",
+        send: "sendFailed",
     };
     onMount(() => {
         void reload();
@@ -123,7 +126,7 @@
 
         {#if job.rejected && job.rejected !== "sync" && job.rejected !== "cancel"}
             <p class="mail-error" role="alert">{t(rejected[job.rejected])}</p>
-        {:else if job.current?.kind && job.current.kind !== "sync" && job.current.kind !== "seen" && job.current.kind !== "favorite" && job.current.kind !== "move"}
+        {:else if job.current?.kind && job.current.kind !== "sync" && job.current.kind !== "seen" && job.current.kind !== "favorite" && job.current.kind !== "move" && job.current.kind !== "send"}
             <p
                 class:mail-error={job.current.state === "failed"}
                 role={job.current.state === "failed" ? "alert" : "status"}
@@ -162,6 +165,10 @@
                             {/key}
                         </details>
                         {#if available}
+                            <details>
+                                <summary>{t("smtp")}</summary>
+                                <SMTPForm {client} {account} {t} disabled={job.busy} save={(args) => void job.start("smtp",args)} />
+                            </details>
                             <details>
                                 <summary>{t("changePassword")}</summary>
                                 <form novalidate autocomplete="off" onsubmit={(event) => replacePassword(event, account.id)}>

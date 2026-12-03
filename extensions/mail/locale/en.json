@@ -189,5 +189,10 @@
     "draftEmpty": "No local drafts or sent messages.",
     "draftOpenFailed": "Could not open draft.",
     "smtpPassword": "SMTP password (stored securely)",
-    "smtpFailed": "Could not save SMTP settings."
+    "smtpFailed": "Could not save SMTP settings.",
+    "smtpServer": "SMTP server",
+    "subject": "Subject",
+    "draftCloseHint": "Before closing, wait for Draft saved or save manually. Sending is never automatic.",
+    "draftSendRejected": "Could not start sending. Reopen or refresh the draft to check its state.",
+    "draftQuoteTooLong": "The original text is too long to quote. Start a new message or copy the needed excerpt."
 }
