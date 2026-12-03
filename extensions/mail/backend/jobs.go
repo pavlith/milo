@@ -141,7 +141,11 @@ func (j *accountJobs) action(current func() (*Store, error), kind string) func(c
 func (j *accountJobs) seenAction(current func() (*Store, error)) func(context.Context, map[string]string) error {
 	return func(ctx context.Context, args map[string]string) error {
 		folder, job, raw := args["folderId"], args["job"], args["ids"]
-		if len(args) != 4 || folder == "" || len(folder) > 128 || job == "" || len(job) > 64 || len(raw) > 512 || (args["unread"] != "true" && args["unread"] != "false") {
+		key := "unread"
+		if kind == "favorite" {
+			key = "favorite"
+		}
+		if len(args) != 4 || folder == "" || len(folder) > 128 || job == "" || len(job) > 64 || len(raw) > 512 || (args[key] != "true" && args[key] != "false") {
 			return invalidInput()
 		}
 		var ids []int64
@@ -162,8 +166,11 @@ func (j *accountJobs) seenAction(current func() (*Store, error)) func(context.Co
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		unread := args["unread"] == "true"
-		return j.start(job, "seen", "", func(ctx context.Context) (string, error) {
+		unread := args[key] == "true"
+		return j.start(job, kind, "", func(ctx context.Context) (string, error) {
+			if kind == "favorite" {
+				return folder, store.setFavorite(ctx, folder, ids, unread, j.credentials, nil)
+			}
 			return folder, store.setUnread(ctx, folder, ids, unread, j.credentials, nil)
 		})
 	}
@@ -246,7 +253,7 @@ func accountJobError(err error) (string, string) {
 		{ErrIMAPLogin, "loginFailed"},
 		{ErrIMAPInbox, "snapshotFailed"},
 		{ErrIMAPSyncRunning, "alreadyRunning"},
-		{ErrMessageFlags, "seenFailed"},
+		{ErrMessageFlags, "flagsFailed"},
 		{ErrMessageStale, "messageStale"},
 	} {
 		if errors.Is(err, known.err) {

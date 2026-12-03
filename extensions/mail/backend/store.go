@@ -56,6 +56,7 @@ type MessageSummary struct {
 	From       string
 	ReceivedAt int64 // Unix seconds
 	Unread     bool
+	Flagged    bool
 	Preview    string `json:",omitempty"`
 }
 
@@ -125,7 +126,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version < 0 || version > 3 {
+	if version < 0 || version > 4 {
 		return fmt.Errorf("unsupported mail schema version %d", version)
 	}
 	if version == 0 {
@@ -146,6 +147,18 @@ func (s *Store) migrate(ctx context.Context) error {
 			"ALTER TABLE imap_accounts ADD COLUMN reset_inbox INTEGER NOT NULL DEFAULT 0",
 			"CREATE TABLE mail_preferences (id TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)",
 			"PRAGMA user_version = 3",
+		} {
+			if _, err := tx.ExecContext(ctx, statement); err != nil {
+				return err
+			}
+		}
+	}
+	if version < 4 {
+		for _, statement := range []string{
+			"ALTER TABLE messages ADD COLUMN flagged INTEGER NOT NULL DEFAULT 0 CHECK(flagged IN (0,1))",
+			"CREATE INDEX messages_folder_unread ON messages(folder_id, id DESC) WHERE unread=1",
+			"CREATE INDEX messages_folder_flagged ON messages(folder_id, id DESC) WHERE flagged=1",
+			"PRAGMA user_version = 4",
 		} {
 			if _, err := tx.ExecContext(ctx, statement); err != nil {
 				return err
@@ -200,14 +213,21 @@ func (s *Store) searchMessages(ctx context.Context, folderID string, beforeID in
 }
 
 func (s *Store) filteredMessages(ctx context.Context, folderID string, beforeID int64, limit int, search string, unreadOnly bool) (Page, error) {
+	return s.filteredMailboxMessages(ctx, folderID, beforeID, limit, search, unreadOnly, false)
+}
+
+func (s *Store) filteredMailboxMessages(ctx context.Context, folderID string, beforeID int64, limit int, search string, unreadOnly, favoriteOnly bool) (Page, error) {
 	if folderID == "" || beforeID < 0 || limit < 1 || limit > MaxPageSize || len(search) > 256 {
 		return Page{}, errors.New("invalid mail page")
 	}
-	query := `SELECT id, folder_id, uid, subject, sender, received_at, unread, substr(text_body, 1, 120)
+	query := `SELECT id, folder_id, uid, subject, sender, received_at, unread, flagged, substr(text_body, 1, 120)
 		FROM messages WHERE folder_id = ?`
 	args := []any{folderID}
 	if unreadOnly {
 		query += " AND unread = 1"
+	}
+	if favoriteOnly {
+		query += " AND flagged = 1"
 	}
 	if term := strings.ToLower(strings.TrimSpace(search)); term != "" {
 		query += " AND (instr(milo_mail_lower(sender), ?) > 0 OR instr(milo_mail_lower(subject), ?) > 0)"
@@ -227,7 +247,7 @@ func (s *Store) filteredMessages(ctx context.Context, folderID string, beforeID 
 	page := Page{Messages: make([]MessageSummary, 0, limit)}
 	for rows.Next() {
 		var m MessageSummary
-		if err := rows.Scan(&m.ID, &m.FolderID, &m.UID, &m.Subject, &m.From, &m.ReceivedAt, &m.Unread, &m.Preview); err != nil {
+		if err := rows.Scan(&m.ID, &m.FolderID, &m.UID, &m.Subject, &m.From, &m.ReceivedAt, &m.Unread, &m.Flagged, &m.Preview); err != nil {
 			return Page{}, err
 		}
 		if len(page.Messages) == limit {
@@ -251,8 +271,8 @@ func (s *Store) ReadMessage(ctx context.Context, folderID string, id int64) (Mes
 		return m, errors.New("invalid mail message reference")
 	}
 	err := s.db.QueryRowContext(ctx, `SELECT id, folder_id, uid, subject, sender,
-		received_at, unread, text_body FROM messages WHERE folder_id = ? AND id = ?`,
-		folderID, id).Scan(&m.ID, &m.FolderID, &m.UID, &m.Subject, &m.From, &m.ReceivedAt, &m.Unread, &m.TextBody)
+		received_at, unread, flagged, text_body FROM messages WHERE folder_id = ? AND id = ?`,
+		folderID, id).Scan(&m.ID, &m.FolderID, &m.UID, &m.Subject, &m.From, &m.ReceivedAt, &m.Unread, &m.Flagged, &m.TextBody)
 	if err != nil {
 		return Message{}, err
 	}

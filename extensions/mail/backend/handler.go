@@ -107,7 +107,8 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 				jobs.changed()
 				return nil
 			},
-			ID + ".seen-set": jobs.seenAction(current),
+			ID + ".seen-set":     jobs.flagAction(current, "seen"),
+			ID + ".favorite-set": jobs.flagAction(current, "favorite"),
 			ID + ".density-set": func(ctx context.Context, args map[string]string) error {
 				density := args["density"]
 				if len(args) != 1 || (density != "compact" && density != "comfortable") {
@@ -185,6 +186,7 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 					BeforeID   int64  `json:"beforeId"`
 					Search     string `json:"search"`
 					UnreadOnly bool   `json:"unreadOnly"`
+					FavoriteOnly bool `json:"favoriteOnly"`
 					Limit      int    `json:"limit"`
 				}
 				if protocol.Decode(input, &req) != nil || req.FolderID == "" || len(req.FolderID) > 128 ||
@@ -195,7 +197,7 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 				if err != nil {
 					return nil, err
 				}
-				return s.filteredMessages(ctx, req.FolderID, req.BeforeID, req.Limit, req.Search, req.UnreadOnly)
+				return s.filteredMailboxMessages(ctx, req.FolderID, req.BeforeID, req.Limit, req.Search, req.UnreadOnly, req.FavoriteOnly)
 			},
 			ID + ".message": func(ctx context.Context, input json.RawMessage) (any, error) {
 				var req struct {

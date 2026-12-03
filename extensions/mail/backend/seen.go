@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net"
 	"strconv"
+	"slices"
 	"time"
 
 	"github.com/emersion/go-imap/v2"
@@ -23,6 +24,22 @@ var ErrMessageStale = errors.New("mailbox changed; synchronize before changing f
 // setUnread changes only the requested cached rows. For an IMAP account it
 // confirms the remote flag before updating SQLite; no offline success is faked.
 func (s *Store) setUnread(ctx context.Context, folder string, ids []int64, unread bool, credentials CredentialStore, roots *x509.CertPool) error {
+	return s.setMessageFlag(ctx, folder, ids, imap.FlagSeen, !unread, credentials, roots)
+}
+
+func (s *Store) setFavorite(ctx context.Context, folder string, ids []int64, favorite bool, credentials CredentialStore, roots *x509.CertPool) error {
+	return s.setMessageFlag(ctx, folder, ids, imap.FlagFlagged, favorite, credentials, roots)
+}
+
+func (s *Store) setMessageFlag(ctx context.Context, folder string, ids []int64, flag imap.Flag, enabled bool, credentials CredentialStore, roots *x509.CertPool) error {
+	column, value := "unread", !enabled
+	switch flag {
+	case imap.FlagSeen:
+	case imap.FlagFlagged:
+		column, value = "flagged", enabled
+	default:
+		return ErrMessageFlags
+	}
 	if folder == "" || len(ids) == 0 || len(ids) > maxSeenBatch {
 		return ErrMessageFlags
 	}
@@ -85,11 +102,11 @@ func (s *Store) setUnread(ctx context.Context, folder string, ids []int64, unrea
 		if err != nil || len(password) == 0 {
 			return ErrCredentialUnavailable
 		}
-		if err := storeSeen(ctx, config, string(password), roots, name, validity, uids, unread); err != nil {
+		if err := storeMessageFlag(ctx, config, string(password), roots, name, validity, uids, flag, enabled); err != nil {
 			return err
 		}
 	}
-	result, err := s.db.ExecContext(ctx, `UPDATE messages SET unread=? WHERE folder_id=? AND id IN (SELECT value FROM json_each(?))`, unread, folder, string(encoded))
+	result, err := s.db.ExecContext(ctx, `UPDATE messages SET `+column+`=? WHERE folder_id=? AND id IN (SELECT value FROM json_each(?))`, value, folder, string(encoded))
 	if err != nil {
 		return err
 	}
@@ -103,7 +120,7 @@ func (s *Store) setUnread(ctx context.Context, folder string, ids []int64, unrea
 	return nil
 }
 
-func storeSeen(ctx context.Context, config IMAPConfig, password string, roots *x509.CertPool, folder string, validity uint32, uids []uint32, unread bool) error {
+func storeMessageFlag(ctx context.Context, config IMAPConfig, password string, roots *x509.CertPool, folder string, validity uint32, uids []uint32, flag imap.Flag, enabled bool) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	dialer := net.Dialer{Timeout: 10*time.Second}
@@ -135,10 +152,10 @@ func storeSeen(ctx context.Context, config IMAPConfig, password string, roots *x
 		set.AddNum(imap.UID(uid))
 	}
 	op := imap.StoreFlagsAdd
-	if unread {
+	if !enabled {
 		op = imap.StoreFlagsDel
 	}
-	if err := client.Store(set,&imap.StoreFlags{Op:op,Flags:[]imap.Flag{imap.FlagSeen}},nil).Close(); err != nil {
+	if err := client.Store(set,&imap.StoreFlags{Op:op,Flags:[]imap.Flag{flag}},nil).Close(); err != nil {
 		return ErrMessageFlags
 	}
 	// STORE may succeed for an empty UID set on the server. Confirm every
@@ -147,9 +164,18 @@ func storeSeen(ctx context.Context, config IMAPConfig, password string, roots *x
 	defer fetch.Close()
 	confirmed := make(map[uint32]bool,len(uids))
 	for item := fetch.Next(); item != nil; item = fetch.Next() {
-		m := readIMAPMessage(item)
-		if m.Unread == unread && m.UID != 0 {
-			confirmed[m.UID] = true
+		var uid uint32
+		var valid bool
+		for data := item.Next(); data != nil; data = item.Next() {
+			switch data := data.(type) {
+			case imapclient.FetchItemDataUID:
+				uid = uint32(data.UID)
+			case imapclient.FetchItemDataFlags:
+				valid = slices.Contains(data.Flags, flag) == enabled
+			}
+		}
+		if uid != 0 && valid {
+			confirmed[uid] = true
 		}
 	}
 	if err := fetch.Close(); err != nil {

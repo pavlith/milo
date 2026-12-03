@@ -111,6 +111,12 @@
                 "title": "Change read status",
                 "acceptsArguments": true,
                 "titleKey": "metadata.seen"
+            },
+            {
+                "id": "pavlith.mail.favorite-set",
+                "title": "Change favorite status",
+                "acceptsArguments": true,
+                "titleKey": "metadata.favorite"
             }
         ],
         "settingsPages": [

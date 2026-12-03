@@ -125,5 +125,14 @@
     "selectPage": "Select first 20 shown",
     "selectMessage": "Select message",
     "openMessage": "Open message",
-    "closeActions": "Close actions"
+    "closeActions": "Close actions",
+    "favoriteFilter": "Starred",
+    "favoriteAdd": "Star message",
+    "favoriteRemove": "Unstar message",
+    "favoriteRunning": "Updating starred status…",
+    "favoriteDone": "Starred status updated.",
+    "favoriteFailed": "Could not change starred status.",
+    "flagsFailed": "Could not update message flags. Refresh or synchronize to retry.",
+    "noFavorites": "No starred messages.",
+    "metadata.favorite": "Change favorite status"
 }

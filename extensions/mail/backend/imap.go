@@ -148,6 +148,7 @@ func readIMAPMessage(data *imapclient.FetchMessageData) Message {
 			message.UID = uint32(item.UID)
 		case imapclient.FetchItemDataFlags:
 			message.Unread = !slices.Contains(item.Flags, imap.FlagSeen)
+			message.Flagged = slices.Contains(item.Flags, imap.FlagFlagged)
 		case imapclient.FetchItemDataInternalDate:
 			message.ReceivedAt = item.Time.Unix()
 		case imapclient.FetchItemDataEnvelope:
@@ -245,11 +246,11 @@ func (s *Store) saveInbox(ctx context.Context, accountID string, snapshot inboxS
 	}
 	uids := make([]uint32, 0, len(snapshot.messages))
 	for _, message := range snapshot.messages {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO messages (folder_id, uid, subject, sender, received_at, unread, text_body)
-			VALUES (?, ?, ?, ?, ?, ?, ?)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO messages (folder_id, uid, subject, sender, received_at, unread, flagged, text_body)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(folder_id, uid) DO UPDATE SET subject=excluded.subject, sender=excluded.sender,
-				received_at=excluded.received_at, unread=excluded.unread, text_body=excluded.text_body`,
-			folderID, message.UID, message.Subject, message.From, message.ReceivedAt, message.Unread, message.TextBody); err != nil {
+				received_at=excluded.received_at, unread=excluded.unread, flagged=excluded.flagged, text_body=excluded.text_body`,
+			folderID, message.UID, message.Subject, message.From, message.ReceivedAt, message.Unread, message.Flagged, message.TextBody); err != nil {
 			return err
 		}
 		uids = append(uids, message.UID)

@@ -125,5 +125,14 @@
     "selectPage": "Выбрать первые 20",
     "selectMessage": "Выбрать письмо",
     "openMessage": "Открыть письмо",
-    "closeActions": "Закрыть действия"
+    "closeActions": "Закрыть действия",
+    "favoriteFilter": "Избранные",
+    "favoriteAdd": "В избранное",
+    "favoriteRemove": "Убрать из избранного",
+    "favoriteRunning": "Обновление избранного…",
+    "favoriteDone": "Избранное обновлено.",
+    "favoriteFailed": "Не удалось изменить избранное.",
+    "flagsFailed": "Не удалось обновить флаги письма. Обновите данные или синхронизируйте ящик.",
+    "noFavorites": "Нет избранных писем.",
+    "metadata.favorite": "Изменить избранное"
 }
