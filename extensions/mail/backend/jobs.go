@@ -106,6 +106,7 @@ func (j *accountJobs) action(current func() (*Store, error), kind string) func(c
 					return invalidInput()
 				}
 			}
+			if kind == "sync" && args["folder"] != "" && len(args["folder"]) <= 128 { expected++ }
 			if account == "" || len(account) > 128 || len(args) != expected {
 				return invalidInput()
 			}
@@ -128,9 +129,10 @@ func (j *accountJobs) action(current func() (*Store, error), kind string) func(c
 				}
 				return "", nil
 			default:
-				if err := store.SyncInbox(ctx, account, j.credentials); err != nil {
+				if err := store.syncMailbox(ctx, account, args["folder"], j.credentials, nil); err != nil {
 					return "", err
 				}
+				if args["folder"] != "" { return args["folder"], nil }
 				return "imap-inbox-" + account, nil
 			}
 		})
@@ -256,6 +258,7 @@ func accountJobError(err error) (string, string) {
 		{ErrIMAPSyncRunning, "alreadyRunning"},
 		{ErrMessageFlags, "flagsFailed"},
 		{ErrMessageStale, "messageStale"},
+		{ErrFolderCatalog, "folderCatalogFailed"},
 	} {
 		if errors.Is(err, known.err) {
 			return known.err.Error(), known.key

@@ -126,7 +126,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version < 0 || version > 4 {
+	if version < 0 || version > 5 {
 		return fmt.Errorf("unsupported mail schema version %d", version)
 	}
 	if version == 0 {
@@ -159,6 +159,17 @@ func (s *Store) migrate(ctx context.Context) error {
 			"CREATE INDEX messages_folder_unread ON messages(folder_id, id DESC) WHERE unread=1",
 			"CREATE INDEX messages_folder_flagged ON messages(folder_id, id DESC) WHERE flagged=1",
 			"PRAGMA user_version = 4",
+		} {
+			if _, err := tx.ExecContext(ctx, statement); err != nil {
+				return err
+			}
+		}
+	}
+	if version < 5 {
+		for _, statement := range []string{
+			"CREATE TABLE folder_metadata (folder_id TEXT PRIMARY KEY REFERENCES folders(id) ON DELETE CASCADE, role TEXT NOT NULL DEFAULT '')",
+			"CREATE INDEX messages_received_page ON messages(received_at DESC,id DESC)",
+			"PRAGMA user_version = 5",
 		} {
 			if _, err := tx.ExecContext(ctx, statement); err != nil {
 				return err

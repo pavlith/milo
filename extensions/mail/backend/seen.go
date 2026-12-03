@@ -67,7 +67,7 @@ func (s *Store) setMessageFlag(ctx context.Context, folder string, ids []int64, 
 	if err != nil {
 		return err
 	}
-	if remote && (reset || name != inboxName) {
+	if remote && reset {
 		return ErrMessageStale
 	}
 	encoded, err := json.Marshal(ids)

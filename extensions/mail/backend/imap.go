@@ -44,6 +44,12 @@ func (s *Store) SyncInbox(ctx context.Context, accountID string, credentials Cre
 }
 
 func (s *Store) syncInbox(ctx context.Context, accountID string, credentials CredentialStore, roots *x509.CertPool) error {
+	return s.syncMailbox(ctx, accountID, "", credentials, roots)
+}
+
+// syncMailbox discovers selectable folders on account sync; a specific
+// folder sync loads only its bounded window.
+func (s *Store) syncMailbox(ctx context.Context, accountID, folderID string, credentials CredentialStore, roots *x509.CertPool) error {
 	if _, running := s.inboxSyncs.LoadOrStore(accountID, struct{}{}); running {
 		return ErrIMAPSyncRunning
 	}
@@ -69,22 +75,37 @@ func (s *Store) syncInbox(ctx context.Context, accountID string, credentials Cre
 	if err != nil || len(password) == 0 {
 		return ErrCredentialUnavailable
 	}
-	snapshot, err := fetchInbox(ctx, config, string(password), roots)
+	name := inboxName
+	if folderID != "" {
+		var reset bool
+		if err := s.db.QueryRowContext(ctx, `SELECT f.name,i.reset_inbox FROM folders f JOIN imap_accounts i ON i.account_id=f.account_id WHERE f.id=? AND f.account_id=?`, folderID, accountID).Scan(&name,&reset); err != nil {
+			return ErrMessageStale
+		}
+		if reset && name != inboxName {
+			return ErrMessageStale
+		}
+	}
+	snapshot, err := fetchMailbox(ctx, config, string(password), roots, name, folderID == "" || name == inboxName)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	if err != nil {
 		return err
 	}
-	return s.saveInbox(ctx, accountID, snapshot)
+	return s.saveMailbox(ctx, accountID, name, snapshot)
 }
 
 type inboxSnapshot struct {
 	uidValidity uint32
 	messages    []Message
+	folders     []remoteFolder
 }
 
 func fetchInbox(ctx context.Context, config IMAPConfig, password string, roots *x509.CertPool) (inboxSnapshot, error) {
+	return fetchMailbox(ctx, config, password, roots, inboxName, true)
+}
+
+func fetchMailbox(ctx context.Context, config IMAPConfig, password string, roots *x509.CertPool, name string, discover bool) (inboxSnapshot, error) {
 	var snapshot inboxSnapshot
 	dialer := net.Dialer{Timeout: 10 * time.Second}
 	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(config.Host, strconv.Itoa(int(config.Port))))
@@ -106,7 +127,14 @@ func fetchInbox(ctx context.Context, config IMAPConfig, password string, roots *
 	if err := client.Login(config.Username, password).Wait(); err != nil {
 		return snapshot, ErrIMAPLogin
 	}
-	selected, err := client.Select(inboxName, &imap.SelectOptions{ReadOnly: true}).Wait()
+	if discover {
+		folders, err := discoverFolders(client)
+		if err != nil {
+			return snapshot, err
+		}
+		snapshot.folders = folders
+	}
+	selected, err := client.Select(name, &imap.SelectOptions{ReadOnly: true}).Wait()
 	if err != nil || selected.UIDValidity == 0 {
 		return snapshot, ErrIMAPInbox
 	}
@@ -217,6 +245,10 @@ func boundedUTF8(value string, limit int) string {
 }
 
 func (s *Store) saveInbox(ctx context.Context, accountID string, snapshot inboxSnapshot) error {
+	return s.saveMailbox(ctx, accountID, inboxName, snapshot)
+}
+
+func (s *Store) saveMailbox(ctx context.Context, accountID, name string, snapshot inboxSnapshot) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -228,13 +260,27 @@ func (s *Store) saveInbox(ctx context.Context, accountID string, snapshot inboxS
 	if err := tx.QueryRowContext(ctx, "SELECT reset_inbox FROM imap_accounts WHERE account_id = ?", accountID).Scan(&reset); err != nil {
 		return err
 	}
-	err = tx.QueryRowContext(ctx, `SELECT id, uid_validity FROM folders WHERE account_id = ? AND name = ?`, accountID, inboxName).
+	if reset && name != inboxName {
+		return ErrMessageStale
+	}
+	if reset {
+		// Connection identity changed. No old remote UID may survive.
+		if _, err := tx.ExecContext(ctx, "DELETE FROM folders WHERE account_id=? AND name<>?", accountID, inboxName); err != nil {
+			return err
+		}
+	}
+	if snapshot.folders != nil {
+		if err := saveFolderCatalog(ctx, tx, accountID, snapshot.folders); err != nil {
+			return err
+		}
+	}
+	err = tx.QueryRowContext(ctx, `SELECT id, uid_validity FROM folders WHERE account_id = ? AND name = ?`, accountID, name).
 		Scan(&folderID, &validity)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		folderID = "imap-inbox-" + accountID
+		folderID = remoteFolderID(accountID, name)
 		_, err = tx.ExecContext(ctx, `INSERT INTO folders (id, account_id, name, uid_validity) VALUES (?, ?, ?, ?)`,
-			folderID, accountID, inboxName, snapshot.uidValidity)
+			folderID, accountID, name, snapshot.uidValidity)
 	case err == nil && (validity != snapshot.uidValidity || reset):
 		if _, err := tx.ExecContext(ctx, `DELETE FROM messages WHERE folder_id = ?`, folderID); err != nil {
 			return err
@@ -263,9 +309,11 @@ func (s *Store) saveInbox(ctx context.Context, accountID string, snapshot inboxS
 		folderID, string(encoded)); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, "UPDATE imap_accounts SET last_sync = ?, reset_inbox = 0 WHERE account_id = ?",
-		time.Now().Unix(), accountID); err != nil {
-		return err
+	if name == inboxName {
+		if _, err := tx.ExecContext(ctx, "UPDATE imap_accounts SET last_sync = ?, reset_inbox = 0 WHERE account_id = ?",
+			time.Now().Unix(), accountID); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
