@@ -8,7 +8,7 @@
         type ContributionSelection,
     } from "$lib/components/layout-visibility";
     import ContributionContent from "$lib/components/contribution-content.svelte";
-    import { ContributionRegistry, type ComponentView } from "$lib/contributions";
+    import type { ComponentView } from "$lib/contributions";
     import Command from "$lib/components/command.svelte";
     import CloseDialog, { EditorCloseDialog } from "$lib/components/editor-area/close-dialog.svelte";
     import WorkbenchLayout from "$lib/components/workbench-layout.svelte";
@@ -17,12 +17,11 @@
     import WorkbenchHeader, { paneIcons } from "$lib/components/workbench-header.svelte";
     import { connectDesktop } from "$lib/desktop";
     import { registerWelcome } from "$lib/editors/builtins";
-    import { EditorManager } from "$lib/editors/manager";
     import { activeTab } from "$lib/editors/model";
     import { t } from "$lib/i18n";
     import { actionLayer, focusFlags, provideActions } from "$lib/modules/action/context";
     import { actionIDs, welcomeEditor, workbenchOwner } from "$lib/modules/action/ids";
-    import { ActionRegistry, titleOf, type Action, type ContextFlag } from "$lib/modules/action/registry";
+    import { titleOf, type Action, type ContextFlag } from "$lib/modules/action/registry";
     import { bindShortcuts } from "$lib/modules/action/shortcuts";
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { registerSystemContributions } from "$lib/modules/contributions";
@@ -30,13 +29,13 @@
     import SystemFooter from "$lib/modules/footer.svelte";
     import SystemPanel from "$lib/modules/panel.svelte";
     import { registerBuiltinSearch } from "$lib/modules/search/builtins";
-    import { SearchRegistry } from "$lib/modules/search/registry";
     import { settings, settingsOpen } from "$lib/modules/settings/state";
     import SettingsTheme from "$lib/modules/settings/theme.svelte";
     import { loadWorkbench, workspacePersistence, type ResizableRegion } from "$lib/state";
     import { registerEditorActions } from "$lib/workbench-editor-actions";
     import { registerLayoutActions } from "$lib/workbench-layout-actions";
     import { registerWorkbenchMenu } from "$lib/workbench-menu";
+    import { createWorkbenchRuntime } from "$lib/workbench/shared/runtime";
     import { Columns2, Focus, Maximize2, MoveHorizontal, Redo2, RotateCcw, Search, Undo2, X } from "@lucide/svelte";
     import { Application } from "@wailsio/runtime";
     import { onMount } from "svelte";
@@ -52,8 +51,9 @@
     let customTitlebar = $state(false);
     let panelPreference = $state.raw(loadContributionSelection(panelStorageKey));
     const appName = "Milo";
-    const actions = new ActionRegistry(
-        () => {
+    const dialog = new EditorCloseDialog();
+    const { actions, searches, contributions, registry, manager } = createWorkbenchRuntime({
+        context: () => {
             focusedElement;
             const focused = document.activeElement;
             const layer = actionLayer(modal, paletteOpen, query);
@@ -64,16 +64,17 @@
             if (editor.groups.length > 1) flags.push("multiple-groups");
             return { layer, flags };
         },
-        (failure, id, title) => {
+        report: (failure, id, title) => {
             if (failure === "failed") console.error("Action failed", id);
             const label = title ? titleOf(title, $t) : id;
             toast.error($t("workbench.action." + failure, label));
-        }
-    );
+        },
+        registerEditors: registerWelcome,
+        loadWorkspace: (registry) => loadWorkbench(registry, { editorTypeId: welcomeEditor }),
+        editorFeedback: dialog,
+    });
     provideActions(actions);
-    const searches = new SearchRegistry();
-    const contributions = new ContributionRegistry(actions, searches);
-    const { editors: registry, activities, views, menus: menu, headerActions, panels, statusItems } = contributions;
+    const { activities, views, menus: menu, headerActions, panels, statusItems } = contributions;
     let panelView = $derived(selectedPanel($panels, panelPreference));
     function setPanelPreference(entry?: ContributionSelection) {
         panelPreference = entry && { id: entry.id, owner: entry.owner };
@@ -85,11 +86,7 @@
         setPanelPreference(entry);
         return true;
     }
-    registerWelcome(contributions);
     let choices = $state.raw(registry.listChoices());
-    const dialog = new EditorCloseDialog();
-    const manager = new EditorManager(registry, loadWorkbench(registry, { editorTypeId: welcomeEditor }), dialog);
-    contributions.bindEditorManager(manager);
     let editor = $state.raw(manager.state);
     let groupIndex = $derived(editor.groups.findIndex(({ id }) => id === editor.focusedGroupId));
     let active = $derived(activeTab(editor.groups[groupIndex]));

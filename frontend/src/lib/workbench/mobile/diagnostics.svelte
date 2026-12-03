@@ -2,6 +2,7 @@
     import { Call, Events } from "@wailsio/runtime";
     import { Button } from "$lib/components/ui/button";
     import { onMount } from "svelte";
+    import { createWorkbenchRuntime } from "$lib/workbench/shared/runtime";
 
     type Info = {
         version: string;
@@ -25,6 +26,18 @@
     let sequence = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
+    let actionError = $state("");
+    const owner = "milo.mobile.diagnostics";
+    const actionIds = { probe: owner + ".probe", event: owner + ".event", theme: owner + ".theme" };
+    const { actions, contributions } = createWorkbenchRuntime({
+        context: () => ({ layer: "workbench", flags: ["workbench"] }),
+        report: (failure, id) => { if (!disposed) actionError = id + ": " + failure; },
+    });
+
+    function invoke(id: string) {
+        actionError = "";
+        return actions.invoke({ id }, owner);
+    }
 
     function withTimeout<T>(promise: PromiseLike<T>): Promise<T> {
         return new Promise((resolve, reject) => {
@@ -100,11 +113,17 @@
         const off = Events.On(eventName, ({ data }) => {
             if (!disposed && pending && data === pending) finishEvent("Received");
         });
-        void probe();
+        const release = contributions.activate(owner, (add) => {
+            add("action", { id: actionIds.probe, title: "Test Go connection" }, { enabled: () => !testing, run: probe });
+            add("action", { id: actionIds.event, title: "Test Go event" }, { enabled: () => !waiting, run: testEvent });
+            add("action", { id: actionIds.theme, title: "Switch theme" }, { run: toggleTheme });
+        });
+        void invoke(actionIds.probe);
         return () => {
             disposed = true;
             off();
             clearTimeout(timer);
+            void release();
         };
     });
 </script>
@@ -117,7 +136,7 @@
         </header>
         <section class="space-y-2">
             <h1 class="text-3xl font-semibold tracking-tight">Mobile Foundation</h1>
-            <p class="text-base text-muted-foreground">M01 · Android diagnostic build</p>
+            <p class="text-base text-muted-foreground">M02.1 · Shared runtime diagnostic build</p>
         </section>
         <dl class="space-y-4 rounded-lg border bg-muted p-4 text-base" aria-live="polite">
             <div class="flex justify-between gap-4"><dt>Version</dt><dd>{info?.version ?? "—"}</dd></div>
@@ -126,18 +145,19 @@
             <div class="flex justify-between gap-4"><dt>Go runtime</dt><dd>{connection}</dd></div>
             <div class="flex justify-between gap-4"><dt>Private storage</dt><dd>{info ? (info.storageOK ? "Verified" : "Failed") : "Not tested"}</dd></div>
             <div class="flex justify-between gap-4"><dt>Go events</dt><dd>{eventStatus}</dd></div>
-            {#if connectionError || info?.storageError || eventError}
+            {#if connectionError || info?.storageError || eventError || actionError}
                 <div class="break-words text-sm text-destructive" role="alert">
                     {#if connectionError}<p>{connectionError}</p>{/if}
                     {#if info?.storageError}<p>{info.storageError}</p>{/if}
                     {#if eventError}<p>{eventError}</p>{/if}
+                    {#if actionError}<p>{actionError}</p>{/if}
                 </div>
             {/if}
         </dl>
         <div class="flex flex-col gap-3">
-            <Button class="h-12 text-base" onclick={probe} disabled={testing}>Test Go connection</Button>
-            <Button class="h-12 text-base" variant="outline" onclick={testEvent} disabled={waiting}>Test Go event</Button>
-            <Button class="h-12 text-base" variant="outline" onclick={toggleTheme}>Switch to {dark ? "light" : "dark"} theme</Button>
+            <Button class="h-12 text-base" onclick={() => void invoke(actionIds.probe)} disabled={testing}>Test Go connection</Button>
+            <Button class="h-12 text-base" variant="outline" onclick={() => void invoke(actionIds.event)} disabled={waiting}>Test Go event</Button>
+            <Button class="h-12 text-base" variant="outline" onclick={() => void invoke(actionIds.theme)}>Switch to {dark ? "light" : "dark"} theme</Button>
         </div>
         <p class="text-sm text-muted-foreground">Desktop extensions and system modules are not started by this experimental host.</p>
     </div>

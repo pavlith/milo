@@ -147,3 +147,18 @@ version, rotation/inset checks and logcat output were not supplied. No
 independent device run or broader compatibility claim is made. The x86_64
 emulator target and store signing remain unverified. M01's bounded ARM64 proof
 of concept is accepted.
+
+
+## M02 — Shared Workbench Runtime
+
+M02.1 extracts the registry graph into `workbench/shared/runtime.ts` and
+uses it from both the desktop shell and Android diagnostics. Android's
+three controls now dispatch through owner-scoped actions with their original
+native probe/event and theme implementations. The desktop workspace storage,
+focus/keyboard management and native services remain unchanged. Unit tests
+cover registry identity, editor registration before workspace restoration,
+and independent shell ownership and cleanup.
+
+This is the first M02 increment, not a mobile navigation implementation.
+CI and repeat phone smoke on the new build are required before M02.1 is
+accepted. The completed M01 acceptance applies to commit 5e8dfe5.

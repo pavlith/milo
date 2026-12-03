@@ -78,3 +78,20 @@ Android service does not require desktop-generated binding stubs. The future
 shared runtime and platform adapters belong to M02–M03. See [Mobile
 Foundation](MOBILE.md). ARM64 APK CI and owner-reported phone smoke passed on
 2026-12-03.
+
+
+## Shared Workbench Runtime (M02.1)
+
+`frontend/src/lib/workbench/shared/runtime.ts` creates one ActionRegistry,
+SearchRegistry, ContributionRegistry and bound EditorManager per shell.
+Context resolution, action failure reporting, editor registration before
+workspace restore, and editor feedback are injected by the shell. There are
+no native connections, storage reads or desktop components in this factory.
+
+Desktop `app.svelte` uses that graph with its existing Welcome editor,
+workspace persistence, focus context and close dialog. Desktop-specific
+window operations, shortcuts, system contributions and extension connections
+remain owned by the desktop shell. Android diagnostics use the same factory
+and owner-scoped action registration for the existing M01 probe, event and
+theme controls; no desktop Go service is connected. The shared runtime
+does not yet define the final mobile navigation or extension adapter.
