@@ -14,9 +14,7 @@ Use **Create demo mailbox** to insert a reserved synthetic account with two
 folders and three local messages. Activation never seeds data automatically.
 The demo action is idempotent and does not send anything.
 
-The initial UI uses the existing Hello World isolated Svelte/Tailwind and
-shadcn-svelte Button pattern. It supports bounded folder and message pages,
-plaintext reading, refresh and empty/error states. Folder tabs display the loaded folder name (localized for known roles). Message selection is
+The isolated UI uses portable Svelte components with Milo semantic tokens, inspired by the [shadcn-svelte Mail example](https://tw3.shadcn-svelte.com/examples/mail). It supports bounded folder and message pages, plaintext reading, refresh, search, unread filtering and empty/error states. The Comfortable density shows a short plaintext preview; Compact keeps the sender, subject and date. The filter is applied before pagination in SQLite, and previews are limited to 120 characters without fetching each message separately. The reader shows local initials and sender details when present in stored data. Desktop message tabs use the message subject. The reader can select sender or message text for normal system copying without granting clipboard permissions to the isolated iframe. Folder tabs display the loaded folder name (localized for known roles). Message selection is
 available in separate Workbench tabs on Linux and full-screen resources on
 Android. Use the Android App Bar Back control to return to the mailbox.
 

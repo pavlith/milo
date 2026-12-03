@@ -18,7 +18,7 @@
     import SearchInput from "../../../sdk/typescript/ui/search-input.svelte";
     import Segmented from "../../../sdk/typescript/ui/segmented.svelte";
     import MessageRow from "./mail-list-item.svelte";
-    import { listDate } from "./presentation";
+    import { listDateFormatter } from "./presentation";
 
     let {
         client,
@@ -39,6 +39,7 @@
     let t = $derived(translator(locale));
     let filter = $state<"all" | "unread">(untrack(() => memory?.unreadOnly ? "unread" : "all"));
     let now = $state(Date.now());
+    let listDate = $derived(listDateFormatter(locale, now));
     let filters = $derived([{ value: "all" as const, label: t("allMail") }, { value: "unread" as const, label: t("unreadFilter") }]);
     let search = $state(untrack(() => memory?.search ?? ""));
     let query = $state(untrack(() => search));
@@ -141,7 +142,11 @@
 
     onMount(() => {
         void refresh();
-        const clock = setInterval(() => { now = Date.now(); }, 60_000);
+        const clock = setInterval(() => {
+            // Relative labels change at the calendar-day boundary, not every minute.
+            const current = new Date();
+            if (current.toDateString() !== new Date(now).toDateString()) now = current.getTime();
+        }, 60_000);
         return () => {
             clearInterval(clock);
             disposed = true;
@@ -201,7 +206,7 @@
                     ? selectedMessage === JSON.stringify([folder.id, message.ID])
                     : selected === message.ID}
                 <li>
-                    <MessageRow {message} {locale} {active} comfortable={density === "comfortable"} time={listDate(locale, message.ReceivedAt, now)} {t} onclick={() => open(message)} onkeydown={navigate} />
+                    <MessageRow {message} {locale} {active} comfortable={density === "comfortable"} time={listDate(message.ReceivedAt)} {t} onclick={() => open(message)} onkeydown={navigate} />
                 </li>
             {/each}
         </ul>

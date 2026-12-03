@@ -26,8 +26,8 @@
     let message = $state.raw<Message>();
     let failed = $state(false);
     let sender = $derived(senderParts(message?.From ?? ""));
-    let body: HTMLParagraphElement | undefined;
-    let senderText: HTMLElement | undefined;
+    let body = $state<HTMLParagraphElement>();
+    let senderText = $state<HTMLElement>();
 
     function selectText(element: HTMLElement | undefined) {
         if (!element) return;

@@ -2,7 +2,7 @@
     let { value, label, clearLabel, maxlength = 64, change }: {
         value: string; label: string; clearLabel: string; maxlength?: number; change: (value: string) => void;
     } = $props();
-    let input: HTMLInputElement;
+    let input = $state<HTMLInputElement>();
 </script>
 <div class="milo-ui-search">
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
