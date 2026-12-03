@@ -14,9 +14,8 @@ mkdir -p "$dir"
     task --version
     wails3 version
 } > "$dir/build-summary.md"
-if [[ $platform == linux-amd64 ]]; then
-    node tools/perf.mjs > "$dir/performance.json"
-else
+node tools/perf.mjs > "$dir/performance.json"
+if [[ $platform != linux-amd64 ]]; then
     java -version >> "$dir/build-summary.md" 2>&1
     printf 'Android NDK: %s\n' "${ANDROID_NDK_VERSION:-not specified}" >> "$dir/build-summary.md"
 fi

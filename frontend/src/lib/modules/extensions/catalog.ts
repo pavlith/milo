@@ -51,3 +51,36 @@ export function extensionPollInterval(open: boolean, hasLive: boolean, failed: b
     if (failed) return 5_000;
     return hasLive ? (open ? 5_000 : 10_000) : 0;
 }
+
+// Only the presentation-side catalog belongs to the visibility scope.
+// Explicit activation/deactivation operations retain their shell lifetime.
+export function createExtensionRefreshScope(
+    connect: (signal: AbortSignal) => {
+        refresh: (invalidate?: boolean) => Promise<void>;
+        dispose: () => void;
+    },
+    lifetime: AbortSignal
+) {
+    let current: (ReturnType<typeof connect> & { controller: AbortController }) | undefined;
+    function suspend() {
+        const previous = current;
+        current = undefined;
+        previous?.controller.abort();
+        previous?.dispose();
+    }
+    lifetime.addEventListener("abort", suspend, { once: true });
+    return {
+        setVisible(visible: boolean) {
+            if (!visible || lifetime.aborted) {
+                suspend();
+                return;
+            }
+            if (current) return;
+            const controller = new AbortController();
+            current = { ...connect(controller.signal), controller };
+        },
+        refresh(invalidate = false) {
+            return current?.refresh(invalidate) ?? Promise.resolve();
+        },
+    };
+}

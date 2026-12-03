@@ -97,7 +97,7 @@ Successful builds retain versioned packages, checksums and separate per-platform
 
 The Android APK opens the Mobile Workbench with Home, Search, Settings and
 full-screen resources. Runtime diagnostics is available from the Workbench.
-Linux remains the supported release platform. [Mobile Foundation](docs/MOBILE.md)
+Linux remains the supported release platform. [Mobile Foundation](docs/MOBILE.md) · [Android Core 0.0.1 test package and acceptance](docs/stages/mobile/android-core.md)
 
 ## Repository and license
 

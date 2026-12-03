@@ -310,7 +310,8 @@ tasks:
       - task: deps
       - 'if [ "{{.MODE}}" = full ]; then task android:doctor && task android:plan ARCH={{.ARCH}}; fi'
       - task: frontend:check
-      - go test ./mobile
+      - go test ./mobile/... ./modules/extensions ./modules/system/...
+      - task: frontend:test
       - task: android:build
         vars:
           ARCH: '{{.ARCH}}'

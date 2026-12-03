@@ -15,3 +15,5 @@ Milo is a universal, extensible Linux-first desktop platform. The native host an
 
 - [Mobile Foundation](MOBILE.md) documents the experimental Android host, build tasks and verification status.
 - [Platform Abstraction Layer](stages/mobile/platform-abstraction.md) documents the Desktop and Android adapters, capabilities and acceptance checks.
+
+- [Android Core 0.0.1](stages/mobile/android-core.md) documents experimental package delivery and consolidated native acceptance.

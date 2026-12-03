@@ -3,7 +3,7 @@ import test from "node:test";
 import { get } from "svelte/store";
 import { ContributionRegistry } from "../src/lib/contributions.ts";
 import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
-import { extensionPollInterval, extensionRefresh } from "../src/lib/modules/extensions/catalog.ts";
+import { extensionPollInterval, createExtensionRefreshScope, extensionRefresh } from "../src/lib/modules/extensions/catalog.ts";
 import { applyLogChange, atLogBottom, copyText, fieldsText, filterLogs } from "../src/lib/modules/logger/records.ts";
 import { applyNotificationChange, filterNotifications, notificationDelivery } from "../src/lib/modules/notify/inbox.ts";
 import { runGuarded } from "../src/lib/modules/operation-guard.ts";
@@ -359,4 +359,62 @@ test("log snapshots retain immutable records and filtering after front eviction"
     assert.equal(after.records[0], second);
     assert.deepEqual(filterLogs(after.records, "", "", "RETRY"), [second]);
     assert.deepEqual(applyLogChange(after, { revision: 4, evicted: 3 }).records, [second]);
+});
+
+test("extension catalog cancels hidden reads and reconnects only once on resume", async () => {
+    const lifetime = new AbortController();
+    const requests = [];
+    const applied = [];
+    const errors = [];
+    let subscriptions = 0;
+    let connections = 0;
+    const catalog = createExtensionRefreshScope((signal) => {
+        connections++;
+        subscriptions++;
+        return {
+            refresh: extensionRefresh(
+                () => {
+                    const response = Promise.withResolvers();
+                    requests.push({ ...response, signal });
+                    return response.promise;
+                },
+                async (entries) => applied.push(entries),
+                (error) => errors.push(error),
+                signal
+            ),
+            dispose: () => subscriptions--,
+        };
+    }, lifetime.signal);
+
+    await catalog.refresh();
+    assert.equal(requests.length, 0);
+    catalog.setVisible(true);
+    catalog.setVisible(true);
+    assert.equal(connections, 1);
+    assert.equal(subscriptions, 1);
+    const stale = catalog.refresh();
+    await Promise.resolve();
+    assert.equal(requests.length, 1);
+    catalog.setVisible(false);
+    assert.equal(requests[0].signal.aborted, true);
+    assert.equal(subscriptions, 0);
+    await catalog.refresh(true);
+    assert.equal(requests.length, 1);
+    catalog.setVisible(true);
+    const fresh = catalog.refresh();
+    await Promise.resolve();
+    assert.equal(requests.length, 2);
+    requests[1].resolve("fresh");
+    await fresh;
+    requests[0].resolve("stale");
+    await stale;
+    assert.deepEqual(applied, ["fresh"]);
+    assert.deepEqual(errors, []);
+    assert.equal(subscriptions, 1);
+    lifetime.abort();
+    assert.equal(requests[1].signal.aborted, true);
+    assert.equal(subscriptions, 0);
+    catalog.setVisible(true);
+    await catalog.refresh();
+    assert.equal(connections, 2);
 });

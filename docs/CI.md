@@ -19,7 +19,7 @@ Ubuntu 24.04 amd64 is the build runner. [Setup toolchain](../.github/actions/set
 | Package extraction, checksum, metadata, icon/desktop checks and isolated portable install | Yes | Yes |
 | Host and SDK race tests | No | Yes |
 | APT installation/removal of system package on disposable hosted CI | No | Yes |
-| Android frontend check, mobile Go tests, AAB/APK, signature and metadata verification | Yes | Yes |
+| Android frontend check and tests, mobile/extension/system Go tests, AAB/APK, signature and metadata verification | Yes | Yes |
 | Android doctor and build plan | No | Yes |
 
 Quick: dev pushes and PRs targeting dev. Full: main pushes, PRs targeting main, manual CI dispatch and Linux release calls. Pushes limited to docs/ or root README are ignored; PR workflows always run, including documentation-only PRs, so future required PR checks can receive a result. Branch protection is not configured by these files. New runs cancel older runs of the same CI/ref group.
@@ -34,7 +34,7 @@ Local reproduction uses `task ci:linux`, `task ci:android ARCH=arm64`, `task and
 | milo-android-arm64-debug | milo-VERSION-android-arm64-debug.apk and checksum |
 | milo-hello-world-linux-amd64 | milo-hello-world-EXTENSION_VERSION-linux-amd64.tar.gz |
 | milo-build-report-linux-amd64 | build-summary.md and performance.json |
-| milo-build-report-android-arm64 | toolchain summary, APK contents, badging and signature reports |
+| milo-build-report-android-arm64 | toolchain summary, performance.json, APK contents, badging, signature and byte-size reports |
 
 GitHub artifact container names remain stable across versions; the contained packages include the product or extension version. Retention is 14 days. Android debug identifies test signing; it is not a public release. Signing keys can differ between runners.
 

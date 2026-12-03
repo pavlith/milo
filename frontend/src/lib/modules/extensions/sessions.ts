@@ -4,7 +4,7 @@ import { get, readable, writable, type Readable } from "svelte/store";
 import type { Activation, Package } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
 import { withSignal } from "../backend-catalog";
 import { runGuarded } from "../operation-guard";
-import { extensionPollInterval, extensionRefresh } from "./catalog";
+import { createExtensionRefreshScope, extensionPollInterval, extensionRefresh } from "./catalog";
 
 export interface Installed {
     token: string;
@@ -34,48 +34,54 @@ export function connectExtensionSessions(
     let poll: ReturnType<typeof setTimeout> | undefined;
     let pollDelay = 0;
 
-    const refreshCatalog = extensionRefresh(
-        async () => {
-            const server = await api();
-            return { server, packages: (await withSignal(lifetime.signal, server.List)) ?? [] };
-        },
-        async ({ server, packages }, current) => {
-            listError.set("");
-            const key = JSON.stringify(packages);
-            if (catalogKey !== key) {
-                catalogKey = key;
-                entries.set(packages);
-            }
-            liveCatalog = packages.some(({ state }) => state === "active" || state === "activating");
-            const live = new Set(packages.filter(({ state }) => state === "active").map(({ id }) => id));
-            for (const [id, session] of active) {
-                if (!current()) return;
-                if (live.has(id)) continue;
-                await runGuarded(busy, [id], async () => {
-                    if (await session.dispose()) active.delete(id);
-                });
-            }
-            for (const id of live) {
-                if (!current()) return;
-                if (active.has(id)) continue;
-                await runGuarded(busy, [id], async () => {
-                    const activation = await withSignal(lifetime.signal, () => server.Active(id)).catch(
-                        () => undefined
-                    );
-                    if (!activation || !current()) return;
-                    try {
-                        active.set(id, apply(activation));
-                    } catch (error) {
-                        await server.Reject(id, activation.session, String(error));
-                        // The backend event schedules reconciliation on rollback.
-                        throw error;
-                    }
-                });
-            }
-        },
-        (error) => listError.set(String(error)),
-        lifetime.signal
-    );
+    const catalog = createExtensionRefreshScope((signal) => {
+        const refreshCatalog = extensionRefresh(
+            async () => {
+                const server = await api();
+                return { server, packages: (await withSignal(signal, server.List)) ?? [] };
+            },
+            async ({ server, packages }, current) => {
+                listError.set("");
+                const key = JSON.stringify(packages);
+                if (catalogKey !== key) {
+                    catalogKey = key;
+                    entries.set(packages);
+                }
+                liveCatalog = packages.some(({ state }) => state === "active" || state === "activating");
+                const live = new Set(packages.filter(({ state }) => state === "active").map(({ id }) => id));
+                for (const [id, session] of active) {
+                    if (!current()) return;
+                    if (live.has(id)) continue;
+                    await runGuarded(busy, [id], async () => {
+                        if (await session.dispose()) active.delete(id);
+                    });
+                }
+                for (const id of live) {
+                    if (!current()) return;
+                    if (active.has(id)) continue;
+                    await runGuarded(busy, [id], async () => {
+                        const activation = await withSignal(signal, () => server.Active(id)).catch(
+                            () => undefined
+                        );
+                        if (!activation || !current()) return;
+                        try {
+                            active.set(id, apply(activation));
+                        } catch (error) {
+                            await server.Reject(id, activation.session, String(error));
+                            // The backend event schedules reconciliation on rollback.
+                            throw error;
+                        }
+                    });
+                }
+            },
+            (error) => listError.set(String(error)),
+            signal
+        );
+        return {
+            refresh: refreshCatalog,
+            dispose: nativeExtensions.onChanged(() => void refresh(true)),
+        };
+    }, lifetime.signal);
 
     function schedulePoll() {
         if (lifetime.signal.aborted || !get(visible)) {
@@ -97,7 +103,7 @@ export function connectExtensionSessions(
 
     async function refresh(invalidate = false) {
         if (!get(visible)) return;
-        await refreshCatalog(invalidate);
+        await catalog.refresh(invalidate);
         schedulePoll();
     }
 
@@ -165,9 +171,9 @@ export function connectExtensionSessions(
         });
     }
 
-    const off = nativeExtensions.onChanged(() => void refresh(true));
     const offOpen = open.subscribe(schedulePoll);
     const offVisibility = visible.subscribe((shown) => {
+        catalog.setVisible(shown);
         if (shown) void refresh(true);
         else schedulePoll();
     });
@@ -187,7 +193,6 @@ export function connectExtensionSessions(
             offVisibility();
             offOpen();
             clearTimeout(poll);
-            off();
         },
     };
 }

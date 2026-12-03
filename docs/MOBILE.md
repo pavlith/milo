@@ -108,3 +108,7 @@ Bundled Go and Svelte code ships with the APK. [Extension runtime](stages/mobile
 
 Notifications use the in-app inbox and toasts. Push, background sync, iOS
 and store publishing are outside the current Android build.
+
+## Android Core acceptance
+
+Use the [Android Core 0.0.1 package and device checklist](stages/mobile/android-core.md) for final test delivery. [M09 measurements](stages/mobile/performance-verification.md) distinguish build sizes, automated regression evidence and unmeasured native runtime metrics.

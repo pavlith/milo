@@ -57,10 +57,10 @@ Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `s
 | M04 | [Mobile Design System](stages/mobile/design-system.md) | Implemented; Linux/Android CI and browser smoke passed, native regression pending | M03 |
 | M05 | [Mobile Workbench & Navigation](stages/mobile/mobile-workbench.md) | Implemented; Linux/Android CI and browser smoke passed, native regression pending | M03, M04 |
 | M06 | [System Module Mobile UI](stages/mobile/system-modules.md) | Implemented; Linux/Android CI and browser smoke passed, native Android verification pending | M03–M05 |
-| M07 | [Mobile Extension Runtime](stages/mobile/extension-runtime.md) | Implemented; baseline Linux/Android CI passed, device acceptance and regression CI pending | M06 |
-| M08 | [Android Native Integration](stages/mobile/native-integration.md) | Implemented for supported capabilities; baseline Linux/Android CI passed, lifecycle regression CI and device acceptance pending | M03, M07 |
-| M09 | Performance & Verification | Planned | M05–M08 |
-| M10 | Android Core 0.0.1 | Planned | M09 |
+| M07 | [Mobile Extension Runtime](stages/mobile/extension-runtime.md) | Implemented; Linux/Android regression CI passed, device acceptance pending | M06 |
+| M08 | [Android Native Integration](stages/mobile/native-integration.md) | Implemented for supported capabilities; lifecycle regression CI passed, device acceptance pending | M03, M07 |
+| M09 | [Performance & Verification](stages/mobile/performance-verification.md) | Focused stabilization implemented; combined CI and device metrics pending | M05–M08 |
+| M10 | [Android Core 0.0.1](stages/mobile/android-core.md) | Test package preparation implemented; final CI and device acceptance pending | M09 |
 
 ## Developer experience
 
