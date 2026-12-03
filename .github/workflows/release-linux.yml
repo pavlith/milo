@@ -1,4 +1,5 @@
-name: Linux Release
+name: Release / Linux
+run-name: Linux release · ${{ github.ref_name }}
 
 on:
   push:
@@ -29,7 +30,9 @@ jobs:
 
   build:
     needs: validate
-    uses: ./.github/workflows/ci.yml
+    uses: ./.github/workflows/ci-linux.yml
+    with:
+      full: true
     permissions:
       contents: read
 

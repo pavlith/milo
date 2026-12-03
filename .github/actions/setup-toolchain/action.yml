@@ -1,0 +1,46 @@
+name: Setup Milo toolchain
+description: Install pinned shared build tools and platform host dependencies
+inputs:
+  platform:
+    description: linux or android
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v6
+      with:
+        go-version-file: .go-version
+        cache-dependency-path: go.sum
+    - uses: pnpm/action-setup@v4
+      with:
+        package_json_file: frontend/package.json
+    - uses: actions/setup-node@v6
+      with:
+        node-version-file: .node-version
+        cache: pnpm
+        cache-dependency-path: |
+          frontend/pnpm-lock.yaml
+          extensions/examples/hello-world/frontend/pnpm-lock.yaml
+    - name: Install host libraries
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+      run: |
+        set -euo pipefail
+        packages=(build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev)
+        case "$PLATFORM" in
+          linux) packages+=(desktop-file-utils dpkg-dev) ;;
+          android) packages+=(unzip) ;;
+          *) exit 2 ;;
+        esac
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends "${packages[@]}"
+        pkg-config --modversion gtk4 webkitgtk-6.0
+    - name: Install Task and Wails
+      shell: bash
+      run: |
+        set -euo pipefail
+        go install github.com/go-task/task/v3/cmd/task@v3.54.0
+        wails_version=$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)
+        go install "github.com/wailsapp/wails/v3/cmd/wails3@$wails_version"
+        echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"

@@ -1,0 +1,92 @@
+name: CI / Linux
+run-name: Linux amd64 · ${{ github.ref_name }} · ${{ github.event_name }}
+
+on:
+  push:
+    branches: [dev, main]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-linux-${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Linux / amd64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GOTOOLCHAIN: local
+      CGO_ENABLED: '1'
+      FULL: ${{ inputs.full || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.base_ref == 'main' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-toolchain
+        with:
+          platform: linux
+
+      - name: Verify and build
+        run: task linux:verify
+
+      - name: Race tests
+        if: env.FULL == 'true'
+        run: task ci:race
+
+      - name: Build Hello World
+        run: task ci:hello-world
+
+      - name: Package Linux
+        run: task linux:package
+
+      - name: Verify packages
+        run: |
+          mode=quick
+          if [[ "$FULL" == true ]]; then mode=full; fi
+          task linux:verify-package MODE="$mode"
+
+      - name: Build report
+        run: task ci:report PLATFORM=linux-amd64
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: milo-linux-amd64
+          path: |
+            dist/release/*.deb
+            dist/release/*.deb.sha256
+            dist/release/milo-*-linux-amd64.tar.gz
+            dist/release/milo-*-linux-amd64.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Hello World
+        uses: actions/upload-artifact@v4
+        with:
+          name: milo-hello-world-linux-amd64
+          path: dist/hello-world/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: milo-build-report-linux-amd64
+          path: dist/reports/linux-amd64/
+          if-no-files-found: error
+          retention-days: 14

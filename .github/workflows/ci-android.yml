@@ -1,0 +1,103 @@
+name: CI / Android
+run-name: Android arm64 · ${{ github.ref_name }} · ${{ github.event_name }}
+
+on:
+  push:
+    branches: [dev, main]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Android / arm64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GOTOOLCHAIN: local
+      WAILS_EXP_USE_WAKE: '1'
+      ANDROID_NDK_VERSION: '29.0.14206865'
+      ANDROID_BUILD_TOOLS: '36.0.0'
+      FULL: ${{ inputs.full || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.base_ref == 'main' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-toolchain
+        with:
+          platform: android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Bootstrap Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: 'true'
+          log-accepted-android-sdk-licenses: 'false'
+
+      - name: Install Android SDK and pinned NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -z "$sdk" || ! -d "$sdk" ]]; then
+            echo "::error::Android SDK setup did not provide a valid SDK root"
+            exit 1
+          fi
+          command -v sdkmanager
+          sdkmanager --sdk_root="$sdk" --install "platform-tools" "platforms;android-36" "build-tools;$ANDROID_BUILD_TOOLS" "ndk;$ANDROID_NDK_VERSION"
+          test -x "$sdk/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$sdk/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$sdk/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+          echo "$sdk/build-tools/$ANDROID_BUILD_TOOLS" >> "$GITHUB_PATH"
+          echo "$sdk/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Verify prerequisites
+        if: env.FULL == 'true'
+        run: |
+          task android:doctor
+          task android:plan
+
+      - name: Verify and build APK
+        run: task ci:android ARCH=arm64
+
+      - name: Build report
+        run: task ci:report PLATFORM=android-arm64
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: milo-android-arm64-debug
+          path: |
+            dist/android/arm64/*.apk
+            dist/android/arm64/*.apk.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: milo-build-report-android-arm64
+          path: |
+            dist/reports/android-arm64/
+            dist/android/arm64/*.txt
+            dist/android/arm64/build-summary.md
+          if-no-files-found: error
+          retention-days: 14

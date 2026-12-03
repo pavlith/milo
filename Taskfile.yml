@@ -208,6 +208,87 @@ tasks:
       - task: sdk:test
       - task: build
 
+  linux:build:
+    desc: Build the Linux production binary
+    cmds:
+      - task: build
+
+  linux:package:
+    desc: Package an existing Linux production binary
+    cmds:
+      - task: release:package
+
+  linux:verify:
+    desc: Verify Core and SDKs, build Linux, and check binding drift
+    cmds:
+      - task: verify
+      - git diff --exit-code -- frontend/bindings
+      - test -z "$(git ls-files --others --exclude-standard -- frontend/bindings)"
+
+  linux:verify-package:
+    desc: Verify Linux release files (MODE=quick or full on disposable hosted CI)
+    vars:
+      MODE: '{{default "quick" .MODE}}'
+    cmds:
+      - bash build/linux/verify-package.sh '{{.MODE}}'
+
+  ci:race:
+    desc: Run host and SDK race tests
+    cmds:
+      - task: test:race
+      - task: sdk:test:race
+
+  ci:hello-world:
+    desc: Build and archive the independent Hello World extension
+    cmds:
+      - task --dir extensions/examples/hello-world package
+      - bash build/ci/archive-example.sh
+
+  ci:linux:
+    desc: Reproduce Linux CI locally (MODE=quick; full APT smoke is hosted-only)
+    vars:
+      MODE: '{{default "quick" .MODE}}'
+    cmds:
+      - task: linux:verify
+      - 'if [ "{{.MODE}}" = full ]; then task ci:race; fi'
+      - task: ci:hello-world
+      - task: linux:package
+      - task: linux:verify-package
+        vars:
+          MODE: '{{.MODE}}'
+      - task: ci:report
+        vars:
+          PLATFORM: linux-amd64
+
+  android:verify:
+    desc: Validate and stage an existing test-signed APK
+    vars:
+      ARCH: '{{default "arm64" .ARCH}}'
+    cmds:
+      - bash build/android/verify-apk.sh '{{.ARCH}}'
+
+  ci:android:
+    desc: Reproduce Android CI build and validation
+    vars:
+      ARCH: '{{default "arm64" .ARCH}}'
+    cmds:
+      - task: deps
+      - task: frontend:check
+      - go test ./mobile
+      - task: android:build
+        vars:
+          ARCH: '{{.ARCH}}'
+      - task: android:verify
+        vars:
+          ARCH: '{{.ARCH}}'
+
+  ci:report:
+    desc: Record toolchain and build metadata
+    requires:
+      vars: [PLATFORM]
+    cmds:
+      - bash build/ci/report.sh '{{.PLATFORM}}'
+
   fmt:
     desc: Format Go and frontend code
     cmds:
