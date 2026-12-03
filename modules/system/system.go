@@ -1,0 +1,75 @@
+// Package system composes the trusted modules shared by the native hosts.
+package system
+
+import (
+	"context"
+	"log/slog"
+	"path/filepath"
+
+	"github.com/pavlith/milo/core"
+	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/modules/action"
+	"github.com/pavlith/milo/modules/logger"
+	"github.com/pavlith/milo/modules/notify"
+	"github.com/pavlith/milo/modules/search"
+	"github.com/pavlith/milo/modules/settings"
+	"github.com/pavlith/milo/modules/task"
+)
+
+const (
+	ActionCatalogEvent = "milo:action-catalog-changed"
+	SearchCatalogEvent = "milo:search-catalog-changed"
+	TaskEvent          = "milo:task-changed"
+	NotifyEvent        = "milo:notification-changed"
+	LoggerEvent        = "milo:log-changed"
+	SettingsEvent      = "milo:settings-changed"
+)
+
+type Modules struct {
+	Manager  *module.Manager
+	Logger   *logger.Service
+	Settings *settings.Service
+	Notify   *notify.Service
+	Tasks    *task.Service
+	Actions  *action.Service
+	Search   *search.Service
+}
+
+func New(paths core.Paths, console *slog.Logger, dispatch func(string, any)) (*Modules, error) {
+	logs := logger.New(console.Handler(), func(change logger.Change) { dispatch(LoggerEvent, change) })
+	logs.For("app").Debug("resolved application paths", "config", paths.Config, "data", paths.Data, "cache", paths.Cache)
+	manager := module.NewManager(logs.For("core"))
+	preferences := settings.New(filepath.Join(paths.Config, "settings.json"), logs.For(settings.ID),
+		func(change settings.Change) { dispatch(SettingsEvent, change) })
+	inbox := notify.New(func(change notify.Change) { dispatch(NotifyEvent, change) })
+	tasks := task.New(logs, inbox, func(change task.Change) { dispatch(TaskEvent, change) })
+	actions := action.New(logs.For(action.ID), func() { dispatch(ActionCatalogEvent, true) })
+	searches := search.New(logs.For(search.ID), func() { dispatch(SearchCatalogEvent, true) })
+
+	for _, definition := range []module.Definition{
+		preferences.Definition(), inbox.Definition(), actions.Definition(), searches.Definition(),
+		withRegistration(logs.Definition(preferences), action.ID, func(scope *module.Scope) error {
+			return logs.RegisterActions(scope, actions)
+		}),
+		withRegistration(tasks.Definition(), search.ID, func(scope *module.Scope) error {
+			return tasks.RegisterSearch(scope, searches)
+		}),
+	} {
+		if err := manager.Register(definition); err != nil {
+			return nil, err
+		}
+	}
+	return &Modules{manager, logs, preferences, inbox, tasks, actions, searches}, nil
+}
+
+func withRegistration(definition module.Definition, dependency string, register func(*module.Scope) error) module.Definition {
+	start := definition.Start
+	definition.Dependencies = append(definition.Dependencies, dependency)
+	definition.Start = func(ctx context.Context, scope *module.Scope) error {
+		if err := start(ctx, scope); err != nil {
+			return err
+		}
+		return register(scope)
+	}
+	return definition
+}

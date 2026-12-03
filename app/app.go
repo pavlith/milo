@@ -8,24 +8,14 @@ import (
 	"runtime"
 
 	"github.com/pavlith/milo/core"
-	"github.com/pavlith/milo/modules/logger"
-	"github.com/pavlith/milo/modules/notify"
-	"github.com/pavlith/milo/modules/settings"
-	"github.com/pavlith/milo/modules/task"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 const (
-	actionCatalogEvent = "milo:action-catalog-changed"
-	searchCatalogEvent = "milo:search-catalog-changed"
-	extensionsEvent    = "milo:extensions-changed"
-	taskEvent          = "milo:task-changed"
-	notifyEvent        = "milo:notification-changed"
-	loggerEvent        = "milo:log-changed"
-	settingsEvent      = "milo:settings-changed"
-	productName        = "Milo"
-	applicationID      = "io.github.pavlith.milo.platform"
+	extensionsEvent = "milo:extensions-changed"
+	productName     = "Milo"
+	applicationID   = "io.github.pavlith.milo.platform"
 )
 
 //go:embed icon.png
@@ -33,12 +23,6 @@ var appIcon []byte
 
 func Run(assets fs.FS) error {
 	application.RegisterEvent[int](closeRequestedEvent)
-	application.RegisterEvent[settings.Change](settingsEvent)
-	application.RegisterEvent[logger.Change](loggerEvent)
-	application.RegisterEvent[notify.Change](notifyEvent)
-	application.RegisterEvent[task.Change](taskEvent)
-	application.RegisterEvent[bool](actionCatalogEvent)
-	application.RegisterEvent[bool](searchCatalogEvent)
 	application.RegisterEvent[bool](extensionsEvent)
 	paths, err := core.UserPaths()
 	if err != nil {
