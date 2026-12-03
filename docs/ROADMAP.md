@@ -14,7 +14,7 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 06 | Action, Search and Command Palette | Completed | Unified dispatch, contextual shortcuts, cancellable provider search, notification actions and native Linux smoke |
 | 07 | Contribution registry | Completed | Live owner-scoped catalogs for all nine contribution kinds; protected editor cleanup and activation rollback; test module registers through the shared contract |
 | 08 | SDK and extension host | Completed | Versioned Go and TypeScript SDKs, explicit local package lifecycle, supervised JSON-RPC, owner-scoped permissions and native UI isolation |
-| 09 | Independent Hello World extension | Planned | Separate packaging/install, view and editor tab, action/search/log/notify, disable/re-enable/uninstall, failure isolation |
+| 09 | Independent Hello World extension | Completed | Separate frontend and backend artifacts, local install and reactivation, sidebar/editor/footer, actions and search, logging and notifications, failure isolation |
 | 10 | Core 0.0.1 | Planned | Linux build + native smoke; empty and installed profiles; docs, license notices, known limitations |
 | 11 | Mail extension migration | Planned | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
 | 12 | Marketplace and public distribution | Planned | Actual isolation/trust policy, package integrity, publisher validation, update rollback and registry UI |
@@ -187,3 +187,16 @@ The Extensions module installs local directories and supervises optional Go back
 | Focused native X11 spike | On Ubuntu 26.10 with GTK 4.24.1 and WebKitGTK 2.52.6, a temporary local package rendered isolated Sidebar and Editor frames. Both connected over the TypeScript SDK. Reading the parent DOM and fetching the Wails runtime endpoint failed. The privileged Wails globals were unavailable, the pinned native child-frame guard was present, and the bridge rejected an ungranted notification and a foreign action reference. Both frames and the Activity Bar contribution disappeared on deactivation. |
 
 A local package must be trusted by the user. Native subprocesses use the user's OS privileges. The UI spike covered X11 and the pinned WebKitGTK build. Full release and cross-platform verification remain Stage 10 work.
+
+
+## Stage 09 verification
+
+Hello World builds from `extensions/examples/hello-world` with its own Go module and frontend lockfile. It uses the public Go and TypeScript SDKs. The same HTML package renders a Primary Sidebar view, an interactive editor, and a footer status item. [Build and install instructions](../extensions/examples/hello-world/README.md)
+
+| Check | Result |
+| --- | --- |
+| `task build` in Milo and `task package` in Hello World | Built the Linux amd64 host, standalone Go backend and bundled Svelte 5 frontend. The example's Svelte check reported zero errors and warnings. |
+| Focused native X11 smoke | Installed and activated the local package. Rendered its activity, sidebar, editor and footer. Opened the editor through Help, the command palette and a Go-backed Search result. Sent a greeting from the editor, confirmed the owner-labelled Go log and received the notification. |
+| Lifecycle and failure in the same X11 session | Rebuilt and reinstalled the example while Milo stayed open. Deactivated and reactivated it and reopened its editor. Killed only the extension subprocess and verified that Milo stayed available, removed the extension surfaces and reported failure. Uninstall removed package files and preserved its data directory. |
+
+The example package targets Linux amd64. Editor input is transient. Full release verification belongs to Stage 10.

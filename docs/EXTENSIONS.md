@@ -43,7 +43,7 @@ Menus can contribute sections, groups, submenus, items and separators. A child c
 
 ## Go SDK and subprocess protocol
 
-Build the backend as a separate executable using [the Go SDK](../sdk/go/). When building against this checkout, use `github.com/pavlith/milo/sdk/go` with a local Go module replacement pointing to `sdk/go`. The SDK uses the standard library.
+Build the backend as a separate executable using [the Go SDK](../sdk/go/). When building against this checkout, use `github.com/pavlith/milo/sdk/go` with a local Go module replacement pointing to `sdk/go`. The SDK uses the standard library. See the [independent Hello World example](../extensions/examples/hello-world/README.md) for a buildable consumer.
 
 The process communicates via UTF-8 JSON-RPC 2.0 over stdin and stdout, with one JSON object per line, positive integer request IDs and a 256 KiB frame limit. Reserve stdout for protocol messages. Stderr is diagnostic output and the host does not ingest it as authorized Logger messages. The host sends `extension/initialize` with its API version, assigned session, package ID, granted permissions and data directory. The backend echoes the API version and session. After Workbench registration, the host sends `extension/activate`. The host dispatches `action/invoke`, `search/query` and `task/run` to SDK handlers. `$/cancelRequest` forwards cancellation to a handler context. Handshake, invocation, query and graceful shutdown have deadlines. On shutdown the host sends `extension/shutdown` and terminates the Linux process group if it remains running.
 

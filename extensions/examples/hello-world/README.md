@@ -1,0 +1,24 @@
+# Hello World for Milo
+
+Hello World is a separately built Linux amd64 developer extension. It uses Milo's public Go SDK for actions, search, logs and notifications, and the TypeScript SDK to connect its Svelte 5 and shadcn-svelte UI to Milo.
+
+## Build and install
+
+Use Go, Node.js, pnpm and Go Task from the [Milo prerequisites](../../../README.md#prerequisites). From this directory run:
+
+```sh
+task package
+```
+
+The example resolves the two SDKs from the checkout. The command builds the frontend into `frontend/dist/index.html`, the backend into `dist/backend/linux-amd64/hello-world`, and assembles the manifest and artifacts in `dist/package`. `task build` builds both artifacts, and `task frontend` and `task backend` build them individually.
+
+In Milo, open **Edit → Extensions**. Enter the absolute path to this example's `dist/package` directory and click **Install**. Review the displayed permissions and click **Activate**. To install a rebuilt copy, deactivate and uninstall the current copy, then install the new package directory. The extension and its dependencies can be rebuilt separately while using the existing Milo binary.
+
+## Try it
+
+- Click **Hello World** in the Activity Bar. Open the editor from the Primary Sidebar, the footer status item, **Help → Open Hello World**, or the command palette.
+- Enter a name and click **Send greeting**. The frame invokes `example.hello.greet` through the TypeScript SDK. The Go backend writes an Output log and publishes a notification with an **Open Hello World** action. The editor reports success after the backend responds.
+- Search for **hello** with **Ctrl+P** and choose **Hello World Extension** to open the editor from the backend's search result.
+- Return to Extensions to deactivate, reactivate, or uninstall the package. Deactivation removes the extension's sidebar, editor tab, menu entries, commands, search provider and footer item. The example's input is transient.
+
+[Host and SDK contract](../../../docs/EXTENSIONS.md)

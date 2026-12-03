@@ -45,7 +45,7 @@ Use **View → Split Editor Right** or **Ctrl+\** to split. Drag tabs between gr
 
 Open **Settings** from the Activity Bar, **Edit → Settings** or the command palette to search preferences, reset a category or switch between Light, Dark and System. **View → Output** and **View → Tasks** open the bottom Panel. The footer opens the Notification Center and shows active task progress. Task notifications include a **Tasks** action in the center and on live toasts. Launch with `task run:native` to use Linux system window decorations. [Workbench behavior](./docs/WORKBENCH.md)
 
-Open **Edit → Extensions** to install or activate a trusted local developer package.
+Open **Edit → Extensions** to install or activate a trusted local developer package. The [Hello World example](extensions/examples/hello-world/README.md) builds separately and exercises the Go and TypeScript SDKs.
 
 ## Generate and verify
 

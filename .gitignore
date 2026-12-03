@@ -30,3 +30,6 @@ dist-ssr
 
 # Go Task cache
 /.task/
+
+# Independently built extension examples
+/extensions/examples/*/frontend/build/
