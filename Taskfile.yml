@@ -39,8 +39,15 @@ tasks:
       - task: build
       - bash build/linux/release.sh '{{.BIN}}'
 
+  icon:install:
+    desc: Register Milo's user-local Linux icon and development launcher
+    platforms: [linux]
+    cmds:
+      - bash build/linux/install.sh --dev
+
   dev:
     desc: Start Wails development mode with the system backend
+    deps: [icon:install]
     env:
       WAILS_EXP_USE_WAKE: '1'
     cmds:
@@ -48,6 +55,7 @@ tasks:
 
   dev:x11:
     desc: Start Wails development mode using X11
+    deps: [icon:install]
     platforms: [linux]
     env:
       WAILS_EXP_USE_WAKE: '1'
@@ -57,6 +65,7 @@ tasks:
 
   dev:wayland:
     desc: Start Wails development mode using Wayland
+    deps: [icon:install]
     platforms: [linux]
     env:
       WAILS_EXP_USE_WAKE: '1'
@@ -66,11 +75,13 @@ tasks:
 
   run:
     desc: Run the existing production binary with the system backend
+    deps: [icon:install]
     cmds:
       - '{{.BIN}}'
 
   run:x11:
     desc: Run the existing production binary using X11 or XWayland
+    deps: [icon:install]
     platforms: [linux]
     env:
       GDK_BACKEND: x11
@@ -79,6 +90,7 @@ tasks:
 
   run:wayland:
     desc: Run the existing production binary using Wayland
+    deps: [icon:install]
     platforms: [linux]
     env:
       GDK_BACKEND: wayland
@@ -87,6 +99,7 @@ tasks:
 
   run:native:
     desc: Run with native Linux window decorations
+    deps: [icon:install]
     platforms: [linux]
     env:
       MILO_NATIVE_TITLEBAR: '1'
@@ -144,11 +157,18 @@ tasks:
       - task: frontend:check
       - task: go:vet
 
+  test:desktop:
+    desc: Verify Linux desktop resource registration in an isolated profile
+    platforms: [linux]
+    cmds:
+      - bash build/linux/test-install.sh
+
   test:
     desc: Run frontend and Go tests
     cmds:
       - task: frontend:test
       - task: go:test
+      - task: test:desktop
 
   test:race:
     desc: Run Go lifecycle and module tests with the race detector
