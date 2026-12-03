@@ -44,10 +44,6 @@
         }
     );
 
-    $effect(() => {
-        if (job.current?.kind === "add" && job.current.state === "done") addForm = false;
-    });
-
     async function loadDensity() {
         try {
             density = await client.density();

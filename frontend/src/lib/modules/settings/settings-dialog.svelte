@@ -248,13 +248,14 @@
                                             {#if schema.description}<p>
                                                     {@render highlight($t(schema.description))}
                                                 </p>{/if}
+                                            {#if overridden}
                                             <p class="mt-1 flex flex-wrap items-center gap-x-2">
-                                                {#if overridden}<span
-                                                        class="bg-selection text-selection-foreground rounded-sm px-1"
+                                                <span
+                                                        class="bg-muted text-foreground rounded-sm px-1"
                                                     >
                                                         {$t("settings.overridden")}
-                                                    </span>{/if}
-                                                {#if overridden}<span>
+                                                    </span>
+                                                <span>
                                                     {$t(
                                                         "settings.defaultValue",
                                                         schema.kind === "choice"
@@ -265,8 +266,9 @@
                                                                       : "settings.disabled"
                                                               )
                                                     )}
-                                                </span>{/if}
+                                                </span>
                                             </p>
+                                            {/if}
                                         </div>
                                     </div>
                                     <div class="milo-settings-actions">

@@ -72,3 +72,28 @@
     .milo-settings-content { padding-inline: 12px; }
     .milo-settings-actions { justify-content: flex-start; margin-inline-start: 0; }
 }
+
+/* Native Settings switches: keep both track and thumb visible in dark/light themes. */
+.milo-settings-content [data-slot="switch"] {
+    box-sizing: border-box;
+    width: 32px;
+    height: 20px;
+    border: 1px solid var(--input);
+    background: var(--muted);
+    padding: 1px;
+}
+.milo-settings-content [data-slot="switch"] [data-slot="switch-thumb"] {
+    width: 14px;
+    height: 14px;
+    background: var(--foreground);
+    translate: none;
+    transform: translateX(0);
+}
+.milo-settings-content [data-slot="switch"][aria-checked="true"] {
+    background: var(--primary);
+    border-color: var(--primary);
+}
+.milo-settings-content [data-slot="switch"][aria-checked="true"] [data-slot="switch-thumb"] {
+    background: var(--primary-foreground);
+    transform: translateX(12px);
+}
