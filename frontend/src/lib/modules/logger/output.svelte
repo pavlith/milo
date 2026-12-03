@@ -20,6 +20,8 @@
         severityClass,
         type LogLevel,
     } from "./records";
+    import type { Snapshot } from "../../../../bindings/github.com/pavlith/milo/modules/logger/models";
+    import type { ProjectionState } from "../projection";
     import { output } from "./state";
 
     let { toolbar, visible }: PanelProps = $props();
@@ -35,13 +37,22 @@
     let listWidth = $state(0);
     let scrollTop = 0;
     const selected = new SvelteSet<number>();
-    let records = $derived($output.status === "ready" ? ($output.value.records ?? []) : []);
+    let snapshot = $state.raw<ProjectionState<Snapshot>>({ status: "loading" });
+    // The Go logger retains its bounded history while this view is hidden.
+    // Reopening subscribes before loading a fresh snapshot through the projection.
+    $effect(() => {
+        if (visible) return output.subscribe((next) => (snapshot = next));
+    });
+    let records = $derived(snapshot.status === "ready" ? (snapshot.value.records ?? []) : []);
     let owners = $derived([...new Set(records.map(({ owner }) => owner))].sort());
     let matching = $derived(filterLogs(records, level, owner, query));
-    let canClear = $derived($actions.some(({ id }) => id === actionIDs.clearOutput));
+    let canClear = $derived.by(() => {
+        $actions;
+        return !!actions.lookup(actionIDs.clearOutput);
+    });
 
     $effect(() => {
-        if (!visible || $output.status !== "ready") return;
+        if (!visible || snapshot.status !== "ready") return;
         const oldest = records[0]?.id ?? Infinity;
         // Go assigns increasing IDs and only evicts from the front.
         untrack(() => {
@@ -50,15 +61,14 @@
     });
 
     $effect(() => {
-        if (!list || !listHeight || !listWidth) return;
-        if (following) {
-            matching;
-            list.scrollTop = list.scrollHeight;
-        } else list.scrollTop = scrollTop;
+        if (!visible || snapshot.status !== "ready" || !list || !listHeight || !listWidth) return;
+        matching;
+        if (following) list.scrollTop = list.scrollHeight;
+        else list.scrollTop = scrollTop;
     });
 
     function onScroll(event: Event & { currentTarget: HTMLDivElement }) {
-        if (!visible) return;
+        if (!visible || snapshot.status !== "ready") return;
         scrollTop = event.currentTarget.scrollTop;
         following = atLogBottom(event.currentTarget);
     }
@@ -88,10 +98,10 @@
             onscroll={onScroll}
             class="min-h-0 flex-1 overflow-auto [overflow-anchor:none]"
         >
-            {#if $output.status === "loading"}
+            {#if snapshot.status === "loading"}
                 <p class="text-muted-foreground px-3 py-2 text-xs" role="status">{$t("system.loading")}</p>
-            {:else if $output.status === "error"}
-                <p class="text-destructive px-3 py-2 text-xs" role="alert">{$t($output.error)}</p>
+            {:else if snapshot.status === "error"}
+                <p class="text-destructive px-3 py-2 text-xs" role="alert">{$t(snapshot.error)}</p>
             {:else if !matching.length}
                 <p class="text-muted-foreground px-3 py-2 text-xs" role="status">
                     {$t(records.length ? "output.empty" : "output.noLogs")}

@@ -156,7 +156,10 @@ export class SearchRegistry {
                     .filter((provider) => !scope || scope === provider.scope)
                     .toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.id < b.id ? -1 : a.id === b.id ? 0 : 1));
                 const groups = ordered.map((provider): SearchGroup => ({ provider, pending: true, results: [] }));
+                const resultKeys = new WeakMap<Result, string>();
+                let updateQueued = false;
                 const update = () => {
+                    if (current !== request || request.signal.aborted) return;
                     let remaining = 80;
                     const seen = new Set<string>();
                     publish(
@@ -164,10 +167,14 @@ export class SearchRegistry {
                             const results = group.results.filter((item) => {
                                 // Only collapse identical actionable results from the same owner.
                                 if (!item.action) return true;
-                                const key = JSON.stringify([
-                                    item.owner, item.title, item.description, item.resource, item.action.id,
-                                    Object.entries(item.action.args ?? {}).sort(([a], [b]) => a.localeCompare(b)),
-                                ]);
+                                let key = resultKeys.get(item);
+                                if (key === undefined) {
+                                    key = JSON.stringify([
+                                        item.owner, item.title, item.description, item.resource, item.action.id,
+                                        Object.entries(item.action.args ?? {}).sort(([a], [b]) => a.localeCompare(b)),
+                                    ]);
+                                    resultKeys.set(item, key);
+                                }
                                 if (seen.has(key)) return false;
                                 seen.add(key);
                                 return true;
@@ -177,12 +184,20 @@ export class SearchRegistry {
                         })
                     );
                 };
+                function scheduleUpdate() {
+                    if (updateQueued) return;
+                    updateQueued = true;
+                    queueMicrotask(() => {
+                        updateQueued = false;
+                        update();
+                    });
+                }
                 update();
                 for (const [index, provider] of ordered.entries()) {
                     const finish = (results: readonly Result[], error?: SearchGroup["error"]) => {
                         if (current !== request || request.signal.aborted) return;
                         groups[index] = { provider, results, error, pending: false };
-                        update();
+                        scheduleUpdate();
                     };
                     void this.#run(provider, query, request.signal).then(
                         (results) => finish(results),

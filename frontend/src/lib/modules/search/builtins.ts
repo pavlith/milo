@@ -70,14 +70,16 @@ export function registerBuiltinSearch(
                         }))
                     );
                     // An open editor is already reachable through its tab result.
-                    const tabs = groups.flatMap((group) => group.tabs);
+                    const openResources = new Map<string, Set<string | undefined>>();
+                    for (const { tabs } of groups) {
+                        for (const tab of tabs) {
+                            let resources = openResources.get(tab.editorTypeId);
+                            if (!resources) openResources.set(tab.editorTypeId, resources = new Set());
+                            resources.add(tab.resource);
+                        }
+                    }
                     const available = choices()
-                        .filter(
-                            (choice) =>
-                                !tabs.some(
-                                    (tab) => tab.editorTypeId === choice.editorTypeId && tab.resource === choice.resource
-                                )
-                        )
+                        .filter((choice) => !openResources.get(choice.editorTypeId)?.has(choice.resource))
                         .map((choice) => ({
                             id: "editor." + choice.id,
                             title: t(choice.title),

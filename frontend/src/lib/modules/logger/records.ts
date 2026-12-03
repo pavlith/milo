@@ -13,7 +13,9 @@ export function applyLogChange(snapshot: Snapshot, change: Change): Snapshot {
     const records = change.cleared
         ? []
         : change.evicted
-          ? previous.filter(({ id }) => id !== change.evicted)
+          ? previous[0]?.id === change.evicted
+              ? previous.slice(1)
+              : previous.filter(({ id }) => id !== change.evicted)
           : previous.slice();
     if (change.added) records.push(change.added);
     return { revision: change.revision, records };
@@ -29,6 +31,7 @@ const timestamp = new Intl.DateTimeFormat(undefined, {
 
 const displayTimes = new WeakMap<Record, string>();
 const serializedFields = new WeakMap<Record, string>();
+const searchableText = new WeakMap<Record, string>();
 
 export function logTime(record: Record) {
     let time = displayTimes.get(record);
@@ -48,6 +51,15 @@ export function fieldsText(record: Record) {
     return text;
 }
 
+function logSearchText(record: Record) {
+    let text = searchableText.get(record);
+    if (text === undefined) {
+        text = `${record.message} ${record.owner} ${fieldsText(record)}`.toLowerCase();
+        searchableText.set(record, text);
+    }
+    return text;
+}
+
 export function filterLogs(records: readonly Record[], level: LogLevel, owner: string, query: string) {
     const text = query.trim().toLowerCase();
     if (!level && !owner && !text) return records;
@@ -56,7 +68,7 @@ export function filterLogs(records: readonly Record[], level: LogLevel, owner: s
         (record) =>
             (!level || levels.indexOf(record.level as Exclude<LogLevel, "">) >= minimum) &&
             (!owner || record.owner === owner) &&
-            (!text || `${record.message} ${record.owner} ${fieldsText(record)}`.toLowerCase().includes(text))
+            (!text || logSearchText(record).includes(text))
     );
 }
 

@@ -4,7 +4,7 @@ import { get } from "svelte/store";
 import { ContributionRegistry } from "../src/lib/contributions.ts";
 import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
 import { extensionPollInterval, extensionRefresh } from "../src/lib/modules/extensions/catalog.ts";
-import { atLogBottom, copyText, fieldsText, filterLogs } from "../src/lib/modules/logger/records.ts";
+import { applyLogChange, atLogBottom, copyText, fieldsText, filterLogs } from "../src/lib/modules/logger/records.ts";
 import { applyNotificationChange, filterNotifications, notificationDelivery } from "../src/lib/modules/notify/inbox.ts";
 import { runGuarded } from "../src/lib/modules/operation-guard.ts";
 import { SearchRegistry } from "../src/lib/modules/search/registry.ts";
@@ -343,4 +343,20 @@ test("task and extension polling policies retain active fallbacks without idle c
     assert.equal(extensionPollInterval(false, true, false), 10000);
     assert.equal(extensionPollInterval(true, true, false), 5000);
     assert.equal(extensionPollInterval(false, false, true), 5000);
+});
+
+
+test("log snapshots retain immutable records and filtering after front eviction", () => {
+    const first = { id: 1, level: "info", owner: "milo", message: "Started" };
+    const second = { id: 2, level: "warn", owner: "extension", message: "Retry", fields: { count: 2 } };
+    const third = { id: 3, level: "error", owner: "milo", message: "Failed" };
+    const before = { revision: 2, records: [first, second] };
+    assert.deepEqual(filterLogs(before.records, "", "", "RETRY"), [second]);
+    assert.deepEqual(filterLogs(before.records, "", "", "count"), [second]);
+    const after = applyLogChange(before, { revision: 3, evicted: 1, added: third });
+    assert.deepEqual(after.records, [second, third]);
+    assert.deepEqual(before.records, [first, second]);
+    assert.equal(after.records[0], second);
+    assert.deepEqual(filterLogs(after.records, "", "", "RETRY"), [second]);
+    assert.deepEqual(applyLogChange(after, { revision: 4, evicted: 3 }).records, [second]);
 });
