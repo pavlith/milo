@@ -11,7 +11,7 @@
     } from "$lib/modules/task/tasks";
     import { untrack } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
-    import type { Task } from "../../../../../bindings/github.com/pavlith/milo/modules/task/models";
+    import type { Task } from "../../../../../bindings/github.com/pavlith/milo/services/task/models";
     import Section from "../components/section.svelte";
     import State from "../components/state.svelte";
     import { getMobileContext } from "../context";

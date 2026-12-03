@@ -2,7 +2,7 @@
 
 Use `dev` for development and `main` for stable releases. Check the branch and working tree before editing. Preserve unrelated changes and keep patches focused on the requested outcome. Follow [CONTRIBUTING.md](CONTRIBUTING.md) for project conventions.
 
-- `desktop/` composes the Wails desktop host, `core/` owns platform-neutral lifecycle and core services, and `modules/` and `services/` implement built-in services during A01 migration.
+- `desktop/` composes the Wails desktop host, `core/` owns platform-neutral lifecycle and core services, and `services/` implements built-in services.
 - `frontend/` contains the Svelte Workbench, shared runtime, and desktop and mobile UI. The host bridge lives in `frontend/bindings/`.
 - `sdk/` owns public Go and TypeScript extension contracts. `extensions/examples/` contains independent consumers. Keep application internals out of the SDK and domain features in extensions.
 - `host_android.go` and `mobile/` adapt the shared runtime to Android. `wails.yaml`, `build/`, and `.github/` own packaging and CI.

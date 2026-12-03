@@ -214,7 +214,7 @@ tasks:
   test:race:
     desc: Run Go lifecycle and module tests with the race detector
     cmds:
-      - go test -race ./core/lifecycle ./modules/... ./services/... ./desktop
+      - go test -race ./core/lifecycle ./services/... ./desktop
 
   sdk:check:
     desc: Check the independent Go and TypeScript SDKs
@@ -334,7 +334,7 @@ tasks:
       - task: deps
       - 'if [ "{{.MODE}}" = full ]; then task android:doctor && task android:plan ARCH={{.ARCH}}; fi'
       - task: frontend:check
-      - go test ./mobile/... ./modules/extensions ./modules/system/...
+      - go test ./mobile/... ./services/plugins ./services/system/...
       - task: mail:android-check
       - task: frontend:test
       - task: android:build

@@ -19,8 +19,8 @@ test("Git detection covers staged, unstaged, untracked, committed and renamed pa
     const run = (...args) => git(root, ...args);
     const write = (file, value = "content\n") => writeFileSync(join(root, file), value);
     run("init", "--quiet");
-    for (const dir of ["modules/task", "frontend", "docs"]) mkdirSync(join(root, dir), { recursive: true });
-    write("modules/task/workbench.go");
+    for (const dir of ["services/task", "frontend", "docs"]) mkdirSync(join(root, dir), { recursive: true });
+    write("services/task/workbench.go");
     write("frontend/old name.svelte");
     run("add", ".");
     const commit = message => run("-c", "user.name=AI test", "-c", "user.email=test@example.invalid",
@@ -29,14 +29,14 @@ test("Git detection covers staged, unstaged, untracked, committed and renamed pa
     write("docs/committed.md");
     run("add", ".");
     commit("second");
-    write("modules/task/workbench.go", "stage\n");
-    run("add", "modules/task/workbench.go");
-    write("modules/task/workbench.go", "worktree\n");
+    write("services/task/workbench.go", "stage\n");
+    run("add", "services/task/workbench.go");
+    write("services/task/workbench.go", "worktree\n");
     run("mv", "frontend/old name.svelte", "docs/new name.md");
     write("docs/odd\nname.md");
 
     const diff = new Map(changes(root, "HEAD^").map(file => [file.path, file]));
-    assert.deepEqual(diff.get("modules/task/workbench.go").sources, ["staged", "unstaged"]);
+    assert.deepEqual(diff.get("services/task/workbench.go").sources, ["staged", "unstaged"]);
     assert.deepEqual(diff.get("frontend/old name.svelte").sources, ["staged"]);
     assert.deepEqual(diff.get("docs/new name.md").sources, ["staged"]);
     assert.deepEqual(diff.get("docs/committed.md").sources, ["committed"]);
@@ -67,7 +67,7 @@ test("paths classify managed subsystems and cross-platform contracts", () => {
 test("quick, full and fallback plans select applicable read-only checks", () => {
     const repository = {
         exists: path => !path.includes("deleted"),
-        hasGo: dir => dir !== "modules/deleted",
+        hasGo: dir => dir !== "services/deleted",
         tracked: () => [".github/workflows/ci-linux.yml", "build/linux/install.sh"],
     };
     const plan = (paths, mode = "quick") => checks(paths.map(path => ({ path, areas: classify(path) })), mode, repository)
@@ -77,10 +77,10 @@ test("quick, full and fallback plans select applicable read-only checks", () => 
     assert.deepEqual(plan(["docs/ROADMAP.md"]), ["node tools/ai/validate.mjs docs docs/ROADMAP.md"]);
     assert.deepEqual(plan(["build/linux/INSTALL.md"]), ["node tools/ai/validate.mjs docs build/linux/INSTALL.md"]);
     assert.deepEqual(plan(["frontend/src/lib/components/command.svelte"]), [task("i18n:check"), task("frontend:check"), task("frontend:test")]);
-    assert.deepEqual(plan(["modules/task/task_test.go"]), ["go test ./modules/task", "go vet ./modules/task"]);
+    assert.deepEqual(plan(["services/task/task_test.go"]), ["go test ./services/task", "go vet ./services/task"]);
     assert.deepEqual(plan(["services/notification/notify_test.go"]), ["go test ./services/notification", "go vet ./services/notification"]);
     assert.deepEqual(plan(["core/lifecycle/manager.go"]), ["go test ./core/lifecycle ./desktop", "go vet ./core/lifecycle ./desktop"]);
-    assert.ok(plan(["modules/deleted/gone.go"]).includes(task("go:test")));
+    assert.ok(plan(["services/deleted/gone.go"]).includes(task("go:test")));
     assert.deepEqual(plan(["AGENTS.md", ".agents/skills/milo-ci/SKILL.md"]), [
         "node tools/ai/validate.mjs instructions", task("--offline --list-all --json"),
     ]);
@@ -90,7 +90,7 @@ test("quick, full and fallback plans select applicable read-only checks", () => 
     assert.ok(sdk.includes(task("i18n:check")));
     assert.ok(plan(["extensions/mail/locale/ru.json"]).includes(task("mail:verify")));
     assert.ok(sdk.includes(task("frontend:test")));
-    assert.ok(sdk.includes("go test ./modules/extensions"));
+    assert.ok(sdk.includes("go test ./services/plugins"));
     assert.ok(sdk.some(command => command.includes("hello-world/frontend exec svelte-check")));
     assert.ok(plan(["mobile/diagnostics.go"]).includes("go test ./mobile"));
     assert.ok(plan(["build/android/apk.sh"]).includes("bash -n -- build/android/apk.sh"));

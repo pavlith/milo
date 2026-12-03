@@ -20,7 +20,7 @@
         severityClass,
         type LogLevel,
     } from "./records";
-    import type { Snapshot } from "../../../../bindings/github.com/pavlith/milo/modules/logger/models";
+    import type { Snapshot } from "../../../../bindings/github.com/pavlith/milo/services/logger/models";
     import type { ProjectionState } from "../projection";
     import { useSystemState } from "$lib/modules/system-state";
     const { output } = useSystemState();

@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/pavlith/milo/core/lifecycle"
-	"github.com/pavlith/milo/modules/action"
+	"github.com/pavlith/milo/services/action"
 )
 
 const ID = "notify"

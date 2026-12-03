@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/pavlith/milo/core/lifecycle"
-	"github.com/pavlith/milo/modules/settings"
-	"github.com/pavlith/milo/modules/system"
-	"github.com/pavlith/milo/modules/task"
+	"github.com/pavlith/milo/services/settings"
+	"github.com/pavlith/milo/services/system"
+	"github.com/pavlith/milo/services/task"
 )
 
 func TestPrivatePathsAndSystemPersistence(t *testing.T) {

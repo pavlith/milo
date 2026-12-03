@@ -5,7 +5,7 @@ and Search. Home, Search and Settings remain the primary destinations.
 
 ## Android host
 
-`modules/system` composes the platform-independent Go graph with host-supplied
+`services/system` composes the platform-independent Go graph with host-supplied
 paths, logging and event dispatch. The Desktop host extends this manager
 with Extensions. Both hosts use the same Workbench facades, typed events,
 dependency ordering, startup rollback and scoped disposers.
@@ -80,7 +80,7 @@ The generated binding diff adds the Settings migration call.
 `task --exit-code ai:check BASE=0f5844a` passed documentation and DX01
 validation, binding discovery, Svelte diagnostics, 107 frontend tests,
 Go tests and vet. Its local Android plan reported a missing Java toolchain.
-`go test -race ./mobile ./app ./modules/settings ./modules/system/...`
+`go test -race ./mobile ./desktop ./services/settings ./services/system/...`
 passed. `task bindings` added only the migration method to the generated
 TypeScript facade.
 

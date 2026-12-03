@@ -1,7 +1,7 @@
 import type { SystemServices } from "$lib/platform/system";
 import type { MobileLifecycle } from "$lib/platform/types";
 import { SvelteSet } from "svelte/reactivity";
-import type { Setting, Snapshot } from "../../../../bindings/github.com/pavlith/milo/modules/settings/models";
+import type { Setting, Snapshot } from "../../../../bindings/github.com/pavlith/milo/services/settings/models";
 import { projectService } from "../backend-store";
 import { runGuarded } from "../operation-guard";
 import type { ProjectionState } from "../projection";

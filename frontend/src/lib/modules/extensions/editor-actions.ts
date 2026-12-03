@@ -1,7 +1,7 @@
 import type { RegisterContribution } from "$lib/contributions";
 import type { EditorInput } from "$lib/editors/model";
 import { nativeExtensions } from "$lib/platform/extensions";
-import type { Activation } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
+import type { Activation } from "../../../../bindings/github.com/pavlith/milo/services/plugins/models";
 import { withSignal } from "../backend-catalog";
 import { extensionText } from "./localization.ts";
 import { nativeCommandIcon } from "../command-icons";

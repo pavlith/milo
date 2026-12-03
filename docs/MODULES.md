@@ -12,7 +12,7 @@
 
 ## Common lifecycle
 
-The Go lifecycle manager in `core/lifecycle` runs explicit registrations from `modules/system`. Desktop adds Extensions to the same manager. Logger depends on Settings for its minimum level. Logger also depends on Action for the Output command. Task depends on Logger and Notify for diagnostics and outcomes and Search for task history. Settings, Notify, Action and Search have no declared dependencies.
+The Go lifecycle manager in `core/lifecycle` runs explicit registrations from `services/system`. Desktop adds Extensions to the same manager. Logger depends on Settings for its minimum level. Logger also depends on Action for the Output command. Task depends on Logger and Notify for diagnostics and outcomes and Search for task history. Settings, Notify, Action and Search have no declared dependencies.
 
 | `module.Definition` field | Contract |
 | --- | --- |
@@ -96,4 +96,4 @@ The Extensions module depends on Action, Search, Logger, Notify, Settings and Ta
 
 ## Verification
 
-The focused scenarios in `modules/*/*_test.go` and `services/*/*_test.go` cover settings persistence and recovery, notification publication and dismissal, structured logs, determinate and indeterminate progress, terminal outcomes, cancellation and owner cleanup. `desktop/modules_test.go` and `mobile/paths_test.go` exercise production registrations, private preferences, startup rollback and cooperative shutdown. The frontend suites exercise the dispatch contract, scoped keyboard routing, dirty-editor close, catalog synchronization, progressive search and stale response rejection. [Core 0.0.1 results](stages/desktop/core.md#stage-10-verification)
+The focused scenarios in `services/*/*_test.go` cover settings persistence and recovery, notification publication and dismissal, structured logs, determinate and indeterminate progress, terminal outcomes, cancellation and owner cleanup. `desktop/modules_test.go` and `mobile/paths_test.go` exercise production registrations, private preferences, startup rollback and cooperative shutdown. The frontend suites exercise the dispatch contract, scoped keyboard routing, dirty-editor close, catalog synchronization, progressive search and stale response rejection. [Core 0.0.1 results](stages/desktop/core.md#stage-10-verification)

@@ -1,4 +1,4 @@
-import type { Reference as WireReference } from "../../../bindings/github.com/pavlith/milo/modules/action/models";
+import type { Reference as WireReference } from "../../../bindings/github.com/pavlith/milo/services/action/models";
 import type { ContributionRegistry } from "../contributions.ts";
 import { actionErrorMessage } from "../platform/action-error.ts";
 import type { SystemServices } from "../platform/system.ts";

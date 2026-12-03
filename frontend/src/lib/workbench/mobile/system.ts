@@ -1,5 +1,5 @@
 import { get } from "svelte/store";
-import type { Setting } from "../../../../bindings/github.com/pavlith/milo/modules/settings/models";
+import type { Setting } from "../../../../bindings/github.com/pavlith/milo/services/settings/models";
 import type { ContributionRegistry } from "../../contributions.ts";
 import { actionIDs, workbenchOwner } from "../../modules/action/ids.ts";
 import type { ActionIcon } from "../../modules/action/registry.ts";

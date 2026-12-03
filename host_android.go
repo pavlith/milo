@@ -14,9 +14,9 @@ import (
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/mobile"
 	"github.com/pavlith/milo/mobile/bundled"
-	"github.com/pavlith/milo/modules/extensions"
-	"github.com/pavlith/milo/modules/system"
-	systemnative "github.com/pavlith/milo/modules/system/native"
+	"github.com/pavlith/milo/services/plugins"
+	"github.com/pavlith/milo/services/system"
+	systemnative "github.com/pavlith/milo/services/system/native"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -56,8 +56,8 @@ func runAndroid(assets fs.FS) error {
 		return err
 	}
 	host.manager = modules.Manager
-	extensionHost, err := extensions.NewBundled(paths.Data, modules.ExtensionServices(),
-		func() { publish(extensions.ChangedEvent, true) }, bundled.HelloWorld(), bundled.Mail())
+	extensionHost, err := plugins.NewBundled(paths.Data, modules.ExtensionServices(),
+		func() { publish(plugins.ChangedEvent, true) }, bundled.HelloWorld(), bundled.Mail())
 	if err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func runAndroid(assets fs.FS) error {
 		publish("milo:mobile-probe", nonce)
 	})
 	services := append([]application.Service{application.NewService(host)}, systemnative.Services(modules)...)
-	services = append(services, application.NewService(diagnostics), application.NewService(extensions.NewWorkbench(extensionHost)), application.NewService(&mobile.Native{}))
+	services = append(services, application.NewService(diagnostics), application.NewService(plugins.NewWorkbench(extensionHost)), application.NewService(&mobile.Native{}))
 	native := application.New(application.Options{
 		Name:        "Milo",
 		Description: "Milo Mobile Workbench",

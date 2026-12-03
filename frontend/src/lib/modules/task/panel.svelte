@@ -7,7 +7,7 @@
     import { Portal } from "bits-ui";
     import { untrack } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
-    import type { Task } from "../../../../bindings/github.com/pavlith/milo/modules/task/models";
+    import type { Task } from "../../../../bindings/github.com/pavlith/milo/services/task/models";
     import { acknowledgeTaskCancellations, percent, requestTaskCancellation, taskElapsed } from "./tasks";
     import { useSystemState } from "$lib/modules/system-state";
     const { taskAPI, tasks } = useSystemState();

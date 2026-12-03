@@ -12,7 +12,7 @@
     import { themeID } from "$lib/modules/settings/ids";
     import type { ThemeMode } from "$lib/platform/types";
     import { useSystemState } from "$lib/modules/system-state";
-    import type { Setting } from "../../../../../bindings/github.com/pavlith/milo/modules/settings/models";
+    import type { Setting } from "../../../../../bindings/github.com/pavlith/milo/services/settings/models";
     import ListItem from "../components/list-item.svelte";
     import SearchField from "../components/search-field.svelte";
     import Section from "../components/section.svelte";

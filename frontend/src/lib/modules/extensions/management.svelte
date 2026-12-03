@@ -15,7 +15,7 @@
     import { nativeExtensions } from "$lib/platform/desktop/services";
     import { SvelteMap } from "svelte/reactivity";
     import type { Readable } from "svelte/store";
-    import type { Package } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
+    import type { Package } from "../../../../bindings/github.com/pavlith/milo/services/plugins/models";
     import { extensionStates, filterExtensions } from "./catalog";
 
     let {

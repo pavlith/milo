@@ -4,7 +4,7 @@ import type {
     Level,
     Record,
     Snapshot,
-} from "../../../../bindings/github.com/pavlith/milo/modules/logger/models";
+} from "../../../../bindings/github.com/pavlith/milo/services/logger/models";
 
 export const levels = ["debug", "info", "warn", "error"] as const;
 export type LogLevel = (typeof levels)[number] | "";

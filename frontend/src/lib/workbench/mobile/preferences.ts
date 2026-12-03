@@ -1,5 +1,5 @@
 import { writable, type Readable } from "svelte/store";
-import type { Setting } from "../../../../bindings/github.com/pavlith/milo/modules/settings/models";
+import type { Setting } from "../../../../bindings/github.com/pavlith/milo/services/settings/models";
 import { themeID } from "../../modules/settings/ids.ts";
 import type { SettingsState } from "../../modules/settings/state.ts";
 import { normalizeTheme } from "../../platform/environment.ts";

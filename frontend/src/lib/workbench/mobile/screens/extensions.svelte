@@ -5,7 +5,7 @@
     import { extensionName, extensionText } from "$lib/modules/extensions/localization";
     import State from "../components/state.svelte";
     import { getMobileContext } from "../context";
-    import type { Package } from "../../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
+    import type { Package } from "../../../../../bindings/github.com/pavlith/milo/services/plugins/models";
 
     const { extensions } = getMobileContext();
     const { entries, listError, busy } = extensions;

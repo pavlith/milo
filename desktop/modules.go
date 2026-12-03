@@ -4,9 +4,9 @@ import (
 	"log/slog"
 
 	"github.com/pavlith/milo/core"
-	"github.com/pavlith/milo/modules/extensions"
-	"github.com/pavlith/milo/modules/system"
-	systemnative "github.com/pavlith/milo/modules/system/native"
+	"github.com/pavlith/milo/services/plugins"
+	"github.com/pavlith/milo/services/system"
+	systemnative "github.com/pavlith/milo/services/system/native"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -17,13 +17,13 @@ func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]appli
 	}
 	h.modules = builtin.Manager
 	h.logger = builtin.Logger.For("app")
-	extensionHost := extensions.New(paths.Data, builtin.ExtensionServices(),
-		func() { h.dispatchModuleEvent(extensions.ChangedEvent, true) })
+	extensionHost := plugins.New(paths.Data, builtin.ExtensionServices(),
+		func() { h.dispatchModuleEvent(plugins.ChangedEvent, true) })
 	if err := h.modules.Register(extensionHost.Definition()); err != nil {
 		return nil, err
 	}
 	services := append([]application.Service{application.NewService(h)}, systemnative.Services(builtin)...)
-	return append(services, application.NewService(extensions.NewWorkbench(extensionHost))), nil
+	return append(services, application.NewService(plugins.NewWorkbench(extensionHost))), nil
 }
 
 func (h *Host) dispatchModuleEvent(name string, data any) {

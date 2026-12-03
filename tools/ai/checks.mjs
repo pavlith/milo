@@ -47,7 +47,7 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
         if (paths.some(path => path.startsWith("extensions/mail/"))) plan.push(task("mail:verify"));
         if (includes("go") || nativeAndroid || includes("sdk")) {
             const packages = new Set(goPackages(files, hasGo));
-            if (includes("sdk")) packages.add("./modules/extensions");
+            if (includes("sdk")) packages.add("./services/plugins");
             if (nativeAndroid) packages.add("./mobile");
             if (files.some(file => file.path.startsWith("core/lifecycle/"))) packages.add("./desktop");
             if (binding || files.some(file => /^go\.(mod|sum)$/.test(file.path)) || !packages.size) {

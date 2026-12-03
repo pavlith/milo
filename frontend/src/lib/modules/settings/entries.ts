@@ -1,7 +1,7 @@
 import type { Translate } from "../../i18n.ts";
 import type { SettingsPage } from "../../contributions.ts";
 import type { PreferenceStorage } from "../../platform/types.ts";
-import type { Change, Setting, Snapshot } from "../../../../bindings/github.com/pavlith/milo/modules/settings/models";
+import type { Change, Setting, Snapshot } from "../../../../bindings/github.com/pavlith/milo/services/settings/models";
 
 export function applySettings(snapshot: Snapshot, change: Change): Snapshot {
     const entries = new Map(snapshot.entries?.map((entry) => [entry.schema.id, entry]));

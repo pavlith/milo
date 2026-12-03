@@ -9,7 +9,7 @@ import type { Component } from "svelte";
 import { derived, get } from "svelte/store";
 import type { LocalizedText } from "$lib/i18n";
 import type { ActiveResource, Surface } from "../../../../../sdk/typescript/index";
-import type { Activation } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
+import type { Activation } from "../../../../bindings/github.com/pavlith/milo/services/plugins/models";
 import type { Entry, Menu } from "../../../../bindings/github.com/pavlith/milo/sdk/go/protocol/models";
 import { workbenchOwner } from "../action/ids";
 import { validArguments, type Reference } from "../action/registry";

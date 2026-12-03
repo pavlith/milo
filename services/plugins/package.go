@@ -1,0 +1,307 @@
+package plugins
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"slices"
+	"strings"
+
+	"github.com/pavlith/milo/sdk/go/protocol"
+)
+
+const (
+	maxManifest = 64 << 10
+	maxFrontend = 1 << 20
+	maxPackage  = 64 << 20
+	maxFiles    = 512
+)
+
+var (
+	identifier  = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$`)
+	version     = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*)?$`)
+	permissions = []string{"action.register", "action.invoke", "search.register", "logger.write", "notify.publish", "settings.theme", "task.run", "data.query"}
+)
+
+func owns(owner, id string) bool {
+	return len(id) <= 128 && identifier.MatchString(id) && strings.HasPrefix(id, owner+".")
+}
+
+func packagePath(name string) bool {
+	return name != "." && fs.ValidPath(name) && !strings.ContainsAny(name, "\\:\x00")
+}
+
+func readBounded(root *os.Root, name string, limit int64) ([]byte, error) {
+	info, err := root.Lstat(name)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read package file %s: %w", name, err)
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("package file must be a regular file: %s", name)
+	}
+	file, err := root.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	info, err = file.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > limit {
+		return nil, fmt.Errorf("invalid file %s", name)
+	}
+	data, err := io.ReadAll(io.LimitReader(file, limit+1))
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("file too large: %s", name)
+	}
+	return data, err
+}
+
+func readPackage(dir, platform string) (protocol.Manifest, error) {
+	var manifest protocol.Manifest
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return manifest, err
+	}
+	defer root.Close()
+	data, err := readBounded(root, "manifest.json", maxManifest)
+	if err != nil {
+		return manifest, fmt.Errorf("select the built package directory containing manifest.json: %w", err)
+	}
+	if err = protocol.Decode(data, &manifest); err != nil {
+		return manifest, fmt.Errorf("invalid manifest: %w", err)
+	}
+	if err = loadDictionaries(&manifest, func(name string) ([]byte, error) {
+		return readPackageDictionary(root, name)
+	}); err != nil {
+		return manifest, err
+	}
+	if err = validateManifest(manifest, platform); err != nil {
+		return manifest, err
+	}
+	for _, name := range manifest.Entrypoints.Backend {
+		info, err := root.Lstat(name)
+		if err != nil {
+			return manifest, fmt.Errorf("cannot read backend %s: %w (select the built package, not the source directory)", name, err)
+		}
+		if !info.Mode().IsRegular() {
+			return manifest, fmt.Errorf("backend must be a regular file, not a symlink or directory: %s", name)
+		}
+		if info.Mode().Perm()&0111 == 0 {
+			return manifest, fmt.Errorf("backend has no execute permission: %s (rebuild the package)", name)
+		}
+	}
+	if name := manifest.Entrypoints.Frontend; name != "" {
+		// Discovery only needs entrypoint metadata. The Workbench document
+		// call bounds and reads the HTML for the active session.
+		info, err := root.Lstat(name)
+		if err != nil || !info.Mode().IsRegular() || info.Size() > maxFrontend {
+			return manifest, fmt.Errorf("invalid frontend entrypoint: %s", name)
+		}
+	}
+	return manifest, nil
+}
+
+func validateManifest(m protocol.Manifest, platform string) error {
+	if platform != "linux-amd64" && platform != "linux-arm64" {
+		return &protocol.Error{Code: protocol.Incompatible, Message: "extensions require Linux amd64 or arm64"}
+	}
+
+	backend := m.Entrypoints.Backend[platform]
+	frontend := m.Entrypoints.Frontend
+	for target, name := range m.Entrypoints.Backend {
+		if (target != "linux-amd64" && target != "linux-arm64") || !packagePath(name) {
+			return fmt.Errorf("invalid backend entrypoint for %s", target)
+		}
+	}
+	if len(m.Entrypoints.Backend) != 0 && backend == "" {
+		return &protocol.Error{Code: protocol.Incompatible, Message: "no backend for this platform"}
+	}
+	if frontend != "" && (!packagePath(frontend) || path.Ext(frontend) != ".html") {
+		return errors.New("frontend entrypoint must be a relative HTML file")
+	}
+	if frontend == "" && backend == "" {
+		return errors.New("extension needs an entrypoint")
+	}
+
+	return validateContributions(m, backend != "", frontend != "")
+}
+
+func validateContributions(m protocol.Manifest, backend, frontend bool) error {
+	if len(m.ID) > 90 || !identifier.MatchString(m.ID) || strings.HasPrefix(m.ID, "milo.") ||
+		len(m.Version) > 64 || !version.MatchString(m.Version) || strings.TrimSpace(m.Name) == "" || len(m.Name) > 100 || len(m.Description) > 500 {
+		return errors.New("invalid extension identity, version or name")
+	}
+	if m.APIVersion != protocol.Version {
+		return &protocol.Error{Code: protocol.Incompatible, Message: "incompatible extension API version"}
+	}
+	if err := validateTranslation(m, m.NameKey, 100); err != nil {
+		return err
+	}
+	if err := validateTranslation(m, m.DescriptionKey, 500); err != nil {
+		return err
+	}
+	grants := make(map[string]bool)
+	for _, grant := range m.Permissions {
+		if !slices.Contains(permissions, grant) || grants[grant] {
+			return fmt.Errorf("unknown or duplicate permission: %s", grant)
+		}
+		grants[grant] = true
+	}
+
+	if grants["data.query"] && !backend {
+		return errors.New("data.query requires a backend")
+	}
+
+	c := m.Contributes
+	seen := make(map[string]bool)
+	check := func(e protocol.Entry, titleRequired bool) error {
+		if len(seen) >= 100 || !owns(m.ID, e.ID) || seen[e.ID] || len(e.Title) > 160 || len(e.Description) > 500 ||
+			(titleRequired && strings.TrimSpace(e.Title) == "") || e.Order < -10000 || e.Order > 10000 ||
+			!slices.Contains([]string{"", "box", "file", "search", "terminal", "mail"}, e.Icon) {
+			return fmt.Errorf("invalid or duplicate contribution: %s", e.ID)
+		}
+		if err := validateTranslation(m, e.TitleKey, 160); err != nil {
+			return err
+		}
+		if err := validateTranslation(m, e.DescriptionKey, 500); err != nil {
+			return err
+		}
+		seen[e.ID] = true
+		return nil
+	}
+	activities := make(map[string]bool)
+	for _, item := range c.Activities {
+		if err := check(item, true); err != nil {
+			return err
+		}
+		activities[item.ID] = true
+	}
+	editors := make(map[string]protocol.Editor)
+	for _, item := range c.Editors {
+		if err := check(item.Entry, true); err != nil {
+			return err
+		}
+		editors[item.ID] = item
+	}
+	actions := make(map[string]bool)
+	for _, item := range c.Actions {
+		if err := check(item.Entry, true); err != nil {
+			return err
+		}
+		editor, owned := editors[item.Editor]
+		if !grants["action.register"] || (item.Editor == "" && !backend) ||
+			(item.Editor != "" && (!owned || item.AcceptsArguments != editor.Resource)) ||
+			(item.EditorPlacement != "" && (item.EditorPlacement != "beside" || !editor.Resource)) {
+			return fmt.Errorf("action requires a grant and a backend or owned editor: %s", item.ID)
+		}
+		actions[item.ID] = true
+	}
+	for _, item := range c.Views {
+		if err := check(item.Entry, true); err != nil {
+			return err
+		}
+		if (item.Region != "primary" || !activities[item.Activity]) &&
+			(item.Region != "secondary" || item.Activity != "") {
+			return fmt.Errorf("invalid view placement: %s", item.ID)
+		}
+	}
+	if !frontend && len(c.Editors)+len(c.Views)+len(c.Panels)+len(c.StatusItems)+len(c.SettingsPages) > 0 {
+		return errors.New("UI contributions require a frontend")
+	}
+	for _, items := range [][]protocol.Entry{c.Panels, c.StatusItems, c.SettingsPages} {
+		for _, item := range items {
+			if err := check(item, true); err != nil {
+				return err
+			}
+		}
+	}
+	for _, item := range c.HeaderActions {
+		if err := check(item.Entry, true); err != nil {
+			return err
+		}
+		if !actions[item.Action] {
+			return fmt.Errorf("invalid header action reference: %s", item.Action)
+		}
+	}
+	for _, item := range c.SearchProviders {
+		if err := check(item.Entry, true); err != nil {
+			return err
+		}
+		if !grants["search.register"] || !backend || (item.Scope != "" && !owns(m.ID, item.Scope)) {
+			return fmt.Errorf("invalid search provider or missing grant: %s", item.ID)
+		}
+	}
+	parents := map[string]string{
+		"milo.workbench.file": "section", "milo.workbench.edit": "section",
+		"milo.workbench.view": "section", "milo.workbench.help": "section",
+	}
+	// A parent must precede its children in the manifest, which also excludes cycles.
+	for _, item := range c.Menus {
+		if err := check(item.Entry, item.Kind != "separator" && item.Kind != "group" && item.Kind != "item"); err != nil {
+			return err
+		}
+		switch item.Kind {
+		case "section":
+			if item.Parent != "" || item.Action != "" {
+				return errors.New("a menu section cannot have a parent or action")
+			}
+		case "group", "submenu", "separator", "item":
+			parent := parents[item.Parent]
+			if !slices.Contains([]string{"section", "group", "submenu"}, parent) ||
+				(item.Kind == "item" && !actions[item.Action]) || (item.Kind != "item" && item.Action != "") {
+				return fmt.Errorf("invalid menu parent or action: %s", item.ID)
+			}
+		default:
+			return fmt.Errorf("invalid menu kind: %s", item.Kind)
+		}
+		parents[item.ID] = item.Kind
+	}
+	return nil
+}
+
+func copyPackage(source, destination string) error {
+	info, err := os.Lstat(source)
+	if err != nil || !info.IsDir() {
+		return errors.New("choose a local package directory")
+	}
+	src, err := os.OpenRoot(source)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	var files int
+	var remaining int64 = maxPackage
+	return fs.WalkDir(src.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || name == "." {
+			return err
+		}
+		files++
+		if files > maxFiles || !packagePath(name) {
+			return errors.New("package contains too many entries or an invalid path")
+		}
+		target := filepath.Join(destination, filepath.FromSlash(name))
+		if entry.IsDir() {
+			return os.Mkdir(target, 0700)
+		}
+		if !entry.Type().IsRegular() {
+			return fmt.Errorf("package must contain regular files and directories: %s", name)
+		}
+		data, err := readBounded(src, name, remaining)
+		if err != nil {
+			return err
+		}
+		remaining -= int64(len(data))
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(target, data, 0600|info.Mode().Perm()&0100)
+	})
+}
+
+func currentPlatform() string { return runtime.GOOS + "-" + runtime.GOARCH }

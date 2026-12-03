@@ -1,7 +1,7 @@
 import { nativeExtensions } from "$lib/platform/extensions";
 import { SvelteSet } from "svelte/reactivity";
 import { get, readable, writable, type Readable } from "svelte/store";
-import type { Activation, Package } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
+import type { Activation, Package } from "../../../../bindings/github.com/pavlith/milo/services/plugins/models";
 import { withSignal } from "../backend-catalog";
 import { runGuarded } from "../operation-guard";
 import { createExtensionRefreshScope, extensionPollInterval, extensionRefresh } from "./catalog";

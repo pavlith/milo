@@ -1,4 +1,4 @@
-import type { Package } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
+import type { Package } from "../../../../bindings/github.com/pavlith/milo/services/plugins/models";
 
 import type { Translate } from "../../i18n.ts";
 import { extensionName, extensionText } from "./localization.ts";
