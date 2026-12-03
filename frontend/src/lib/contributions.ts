@@ -47,11 +47,16 @@ export interface HeaderAction extends Labeled {
     action: Reference;
     controls?: string;
     pressed?: () => boolean;
+    mobileDestination?: string;
 }
 
 export type ContributionComponent<Props extends Record<string, unknown> = Record<string, never>> =
     | { component: Component<Props>; load?: never }
     | { component?: never; load: () => Promise<{ default: Component<Props> }> };
+
+export type MobileDestination = Labeled & {
+    placement: "primary" | "screen";
+} & ContributionComponent;
 
 export type PanelProps = { visible: boolean; toolbar?: HTMLDivElement };
 
@@ -78,6 +83,7 @@ type Definitions = {
     editor: Editor;
     menu: MenuRegistration;
     headerAction: HeaderAction;
+    mobileDestination: MobileDestination;
     panel: Panel;
     statusItem: StatusItem;
     action: ActionDefinition;
@@ -144,6 +150,7 @@ export class ContributionRegistry {
     readonly editors = new EditorRegistry();
     readonly menus = new MenuRegistry();
     readonly headerActions = orderedRegistry<HeaderAction>();
+    readonly mobileDestinations = orderedRegistry<MobileDestination>();
     readonly panels = orderedRegistry<Panel>();
     readonly statusItems = orderedRegistry<StatusItem>();
 
@@ -260,6 +267,8 @@ export class ContributionRegistry {
                 return this.menus.register({ ...metadata, ...runtime, owner } as MenuRegistration);
             case "headerAction":
                 return this.headerActions.register({ ...metadata, ...runtime, owner });
+            case "mobileDestination":
+                return this.mobileDestinations.register({ ...metadata, ...runtime, owner } as MobileDestination);
             case "panel":
                 return this.panels.register({ ...metadata, ...runtime, owner } as Panel);
             case "statusItem":
