@@ -11,9 +11,10 @@ export const validEditorResource = (resource: string) => resource.length > 0 && 
 export function registerExtensionEditorActions(
     add: RegisterContribution,
     { manifest, session }: Activation,
-    open: (input: EditorInput) => void | Promise<void>
+    open: (input: EditorInput, beside: boolean) => void | Promise<void>
 ) {
-    for (const { id, title, order, icon, editor, acceptsArguments } of manifest.contributes.actions ?? []) {
+    for (const { id, title, order, icon, editor, editorPlacement, acceptsArguments } of manifest.contributes.actions ??
+        []) {
         if (!editor) continue; // Backend actions arrive through the native catalog.
         add(
             "action",
@@ -29,7 +30,7 @@ export function registerExtensionEditorActions(
                         server.Call(manifest.id, session, "surface.open", JSON.stringify({ id: editor, args }))
                     );
                     if (result.error) throw new Error(result.error.message);
-                    if (!signal.aborted) await open({ editorTypeId: editor, resource });
+                    if (!signal.aborted) await open({ editorTypeId: editor, resource }, editorPlacement === "beside");
                 },
             }
         );

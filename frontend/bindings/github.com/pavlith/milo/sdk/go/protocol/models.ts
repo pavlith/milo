@@ -6,6 +6,7 @@ export interface Action {
     "title": string;
     "icon"?: string;
     "order"?: number;
+    "editorPlacement"?: string;
     "editor"?: string;
     "acceptsArguments"?: boolean;
 }

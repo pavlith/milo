@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { get, writable } from "svelte/store";
+import { derived, get, writable } from "svelte/store";
 import { actionIDs, workbenchOwner } from "../src/lib/modules/action/ids.ts";
 import { createAndroidAdapter } from "../src/lib/platform/mobile/adapter.ts";
 import { eventAction, registerMobileDiagnostics } from "../src/lib/workbench/mobile/diagnostics.ts";
@@ -46,9 +46,12 @@ function setup(t, { editorFeedback, dismiss = () => false, nativeBack = null, cr
             { describe: (resource) => ({ title: resource }), load: async () => ({ default: component }), createSession }
         );
     });
+    const destinations = derived([contributions.mobileDestinations, contributions.settingsPages], ([screens, pages]) => [
+        ...screens, ...pages.map((page) => ({ id: page.id, placement: "screen" })),
+    ]);
     const navigation = createMobileNavigation(
         manager,
-        contributions.mobileDestinations,
+        destinations,
         home,
         lifetime,
         nativeBack,
@@ -94,6 +97,24 @@ test("mobile destinations follow registration and Back works with unavailable na
     assert.equal(await navigation.back(), true);
     assert.equal(current().id, home);
     assert.equal(await navigation.back(), false);
+});
+
+test("Back and deactivation return from a contributed Settings page", async (t) => {
+    const { contributions, navigation, current } = setup(t);
+    const id = "fixture.extension.preferences";
+    const dispose = contributions.register(
+        "fixture.extension", "settingsPage", { id, title: "Test", extensionName: "Fixture" }, { component }
+    );
+    navigation.selectPrimary(settings);
+    navigation.openScreen(id, "add");
+    assert.deepEqual(current(), { kind: "screen", id, section: "add" });
+    navigation.openScreen(id);
+    assert.deepEqual(current(), { kind: "screen", id });
+    assert.equal(await navigation.back(), true);
+    assert.equal(current().id, settings);
+    navigation.openScreen(id);
+    await dispose();
+    assert.equal(current().id, settings);
 });
 
 test("shared editor opens and focuses the same resource and Back returns in mobile stack order", async (t) => {

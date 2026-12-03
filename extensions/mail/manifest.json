@@ -18,14 +18,14 @@
         "activities": [
             {
                 "id": "pavlith.mail.activity",
-                "title": "Mail",
-                "icon": "box"
+                "title": "mail.title",
+                "icon": "mail"
             }
         ],
         "views": [
             {
                 "id": "pavlith.mail.sidebar",
-                "title": "Mail",
+                "title": "mail.title",
                 "region": "primary",
                 "activity": "pavlith.mail.activity"
             }
@@ -33,12 +33,13 @@
         "editors": [
             {
                 "id": "pavlith.mail.inbox",
-                "title": "Mail",
-                "icon": "file"
+                "title": "mail.inbox",
+                "icon": "mail",
+                "resource": true
             },
             {
                 "id": "pavlith.mail.message-editor",
-                "title": "Message",
+                "title": "mail.message",
                 "icon": "file",
                 "resource": true
             }
@@ -46,38 +47,66 @@
         "actions": [
             {
                 "id": "pavlith.mail.open",
-                "title": "Open Mail",
-                "editor": "pavlith.mail.inbox"
+                "title": "mail.openFolder",
+                "editor": "pavlith.mail.inbox",
+                "acceptsArguments": true,
+                "icon": "mail"
             },
             {
                 "id": "pavlith.mail.open-message",
-                "title": "Open message",
+                "title": "mail.openMessage",
                 "editor": "pavlith.mail.message-editor",
-                "acceptsArguments": true
+                "acceptsArguments": true,
+                "editorPlacement": "beside"
             },
             {
                 "id": "pavlith.mail.demo",
-                "title": "Create Mail demo data"
+                "title": "mail.demo"
             },
             {
                 "id": "pavlith.mail.imap-add",
-                "title": "Add IMAP account",
+                "title": "mail.add",
                 "acceptsArguments": true
             },
             {
                 "id": "pavlith.mail.imap-password",
-                "title": "Update IMAP password",
+                "title": "mail.password",
                 "acceptsArguments": true
             },
             {
                 "id": "pavlith.mail.imap-sync",
-                "title": "Sync IMAP inbox",
+                "title": "mail.sync",
                 "acceptsArguments": true
             },
             {
                 "id": "pavlith.mail.imap-cancel",
-                "title": "Cancel IMAP sync",
+                "title": "mail.cancel",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.mail.imap-update",
+                "title": "mail.update",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.mail.density-set",
+                "title": "mail.density",
+                "acceptsArguments": true
+            }
+        ],
+        "settingsPages": [
+            {
+                "id": "pavlith.mail.settings",
+                "title": "mail.title",
+                "icon": "mail",
+                "order": 10
+            }
+        ],
+        "statusItems": [
+            {
+                "id": "pavlith.mail.status",
+                "title": "mail.syncStatus",
+                "order": 20
             }
         ]
     }

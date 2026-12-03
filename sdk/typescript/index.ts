@@ -14,9 +14,22 @@ export interface Notification {
 }
 
 export const colorTokens = [
-    "background", "foreground", "sidebar", "sidebar-foreground", "muted", "muted-foreground",
-    "border", "input", "selection", "selection-foreground", "accent", "accent-foreground",
-    "ring", "destructive", "primary", "primary-foreground",
+    "background",
+    "foreground",
+    "sidebar",
+    "sidebar-foreground",
+    "muted",
+    "muted-foreground",
+    "border",
+    "input",
+    "selection",
+    "selection-foreground",
+    "accent",
+    "accent-foreground",
+    "ring",
+    "destructive",
+    "primary",
+    "primary-foreground",
 ] as const;
 
 export interface Appearance {
@@ -30,6 +43,12 @@ export interface Surface {
     id: string;
     theme: "light" | "dark";
     resource?: string;
+    section?: string;
+}
+
+export interface ActiveResource {
+    id: string;
+    resource: string;
 }
 
 export class BridgeError extends Error {
@@ -43,7 +62,8 @@ export class BridgeError extends Error {
 export function connect(timeoutMS = 3000): Promise<{
     surface: Surface;
     onAppearance: (listener: (appearance: Appearance) => void) => () => void;
-    openSettings: (id: string) => Promise<boolean>;
+    onResources: (listener: (resources: readonly ActiveResource[]) => void) => () => void;
+    openSettings: (id: string, section?: string) => Promise<boolean>;
     log: (message: string, level?: "debug" | "info" | "warn" | "error") => Promise<void>;
     notify: (message: Notification) => Promise<string>;
     invoke: (reference: ActionReference) => Promise<boolean>;
@@ -57,6 +77,8 @@ export function connect(timeoutMS = 3000): Promise<{
     const pending = new Map<number, (event?: MessageEvent) => void>();
     const listeners = new Set<(appearance: Appearance) => void>();
     let appearance: Appearance;
+    let resources: readonly ActiveResource[] = [];
+    const resourceListeners = new Set<(resources: readonly ActiveResource[]) => void>();
     let connected = false;
     let closed = false;
     let next = 0;
@@ -66,6 +88,7 @@ export function connect(timeoutMS = 3000): Promise<{
         for (const resolve of pending.values()) resolve();
         pending.clear();
         listeners.clear();
+        resourceListeners.clear();
     };
     const call = <T>(method: string, params: unknown) =>
         new Promise<T>((resolve, reject) => {
@@ -97,6 +120,7 @@ export function connect(timeoutMS = 3000): Promise<{
                 connected = true;
                 clearTimeout(timer);
                 appearance = event.data.appearance ?? { theme: event.data.surface.theme, locale: "en", colors: {} };
+                resources = event.data.resources ?? [];
                 resolve({
                     surface: event.data.surface,
                     onAppearance(listener) {
@@ -105,7 +129,14 @@ export function connect(timeoutMS = 3000): Promise<{
                         listener(appearance);
                         return () => listeners.delete(listener);
                     },
-                    openSettings: (id) => call("settings.open", { id }),
+                    onResources(listener) {
+                        if (closed) return () => {};
+                        resourceListeners.add(listener);
+                        listener(resources);
+                        return () => resourceListeners.delete(listener);
+                    },
+                    openSettings: (id, section) =>
+                        call("settings.open", { id, args: section ? { section } : undefined }),
                     log: (message, level) => call("logger.write", { message, level }),
                     notify: (message) => call("notify.publish", message),
                     invoke: (reference) => call("action.invoke", reference),
@@ -118,6 +149,11 @@ export function connect(timeoutMS = 3000): Promise<{
             if (event.data?.type === "milo.appearance") {
                 appearance = event.data.appearance;
                 for (const listener of listeners) listener(appearance);
+                return;
+            }
+            if (event.data?.type === "milo.resources") {
+                resources = event.data.resources;
+                for (const listener of resourceListeners) listener(resources);
                 return;
             }
             const id = event.data?.id;

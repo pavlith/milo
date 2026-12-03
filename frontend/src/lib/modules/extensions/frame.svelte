@@ -2,17 +2,24 @@
     import { onMount } from "svelte";
     import { get } from "svelte/store";
     import { language, t } from "$lib/i18n";
-    import { colorTokens, type Appearance, type Surface } from "../../../../../sdk/typescript/index";
+    import {
+        colorTokens,
+        type ActiveResource,
+        type Appearance,
+        type Surface,
+    } from "../../../../../sdk/typescript/index";
 
     let {
         title,
         surface,
         documentSource,
+        subscribeResources,
         call,
     }: {
         title: string;
         surface: Omit<Surface, "theme">;
         documentSource: () => Promise<string>;
+        subscribeResources?: (publish: (resources: readonly ActiveResource[]) => void) => () => void;
         call: (method: string, params: unknown, signal: AbortSignal) => Promise<unknown>;
     } = $props();
 
@@ -37,6 +44,15 @@
         const inflight = new Set<number>();
         let port: MessagePort | undefined;
         let loads = 0;
+        let resources: readonly ActiveResource[] = [];
+        let resourcesKey = "[]";
+        const stopResources = subscribeResources?.((next) => {
+            const key = JSON.stringify(next);
+            if (key === resourcesKey || lifetime.signal.aborted) return;
+            resourcesKey = key;
+            resources = next;
+            port?.postMessage({ type: "milo.resources", resources });
+        });
         const root = document.documentElement;
         function appearance(): Appearance {
             const style = getComputedStyle(root);
@@ -45,7 +61,11 @@
                 const value = style.getPropertyValue("--" + token).trim();
                 if (value && value.length <= 96 && CSS.supports("color", value)) colors[token] = value;
             }
-            return { theme: root.classList.contains("dark") ? "dark" : "light", locale: get(language) === "ru" ? "ru" : "en", colors };
+            return {
+                theme: root.classList.contains("dark") ? "dark" : "light",
+                locale: get(language) === "ru" ? "ru" : "en",
+                colors,
+            };
         }
         let last = "";
         const updateAppearance = () => {
@@ -82,7 +102,14 @@
                     !Number.isSafeInteger(data.id) ||
                     data.id <= 0 ||
                     typeof data.method !== "string" ||
-                    !["logger.write", "notify.publish", "settings.theme", "action.invoke", "data.query", "settings.open"].includes(data.method) ||
+                    ![
+                        "logger.write",
+                        "notify.publish",
+                        "settings.theme",
+                        "action.invoke",
+                        "data.query",
+                        "settings.open",
+                    ].includes(data.method) ||
                     inflight.size >= 8 ||
                     inflight.has(data.id)
                 )
@@ -106,7 +133,13 @@
             };
             const value = appearance();
             last = JSON.stringify(value);
-            port.postMessage({ type: "milo.connected", version: "1", surface: { ...surface, theme: value.theme }, appearance: value });
+            port.postMessage({
+                type: "milo.connected",
+                version: "1",
+                surface: { ...surface, theme: value.theme },
+                appearance: value,
+                resources,
+            });
         };
         const loaded = () => {
             loads++;
@@ -128,6 +161,7 @@
             });
         return () => {
             lifetime.abort();
+            stopResources?.();
             observer.disconnect();
             unsubscribe();
             window.removeEventListener("message", connect);

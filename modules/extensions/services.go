@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -16,6 +17,8 @@ import (
 	"github.com/pavlith/milo/modules/task"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
+
+var settingsSection = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 
 func (a *session) grant(permission string) bool {
 	return slices.Contains(a.Manifest.Permissions, permission)
@@ -213,7 +216,8 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 			return nil, denied()
 		}
 		var req protocol.Reference
-		if protocol.Decode(params, &req) != nil || len(req.Args) != 0 || !owns(owner, req.ID) {
+		if protocol.Decode(params, &req) != nil || !owns(owner, req.ID) ||
+			(len(req.Args) != 0 && (len(req.Args) != 1 || !settingsSection.MatchString(req.Args["section"]))) {
 			return nil, invalid()
 		}
 		if !slices.ContainsFunc(a.Manifest.Contributes.SettingsPages, func(page protocol.Entry) bool { return page.ID == req.ID }) {

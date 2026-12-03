@@ -1,4 +1,4 @@
-import type { ContributionComponent, RegisterContribution } from "$lib/contributions";
+import type { ContributionComponent, RegisterContribution, SettingsPageProps } from "$lib/contributions";
 import type { EditorRenderer } from "$lib/editors/registry";
 import { workbenchOwner } from "$lib/modules/action/ids";
 import { nativeCommandIcon } from "$lib/modules/command-icons";
@@ -14,24 +14,26 @@ const owner = "milo.extensions";
 
 export interface BundledUI {
     editors?: Readonly<Record<string, () => Promise<{ default: EditorRenderer }>>>;
-    settingsPages?: Readonly<Record<string, NonNullable<ContributionComponent["load"]>>>;
+    settingsPages?: Readonly<Record<string, NonNullable<ContributionComponent<SettingsPageProps>["load"]>>>;
     headerTargets?: Readonly<Record<string, string>>;
     registerDestinations?: (add: RegisterContribution) => void;
 }
 
 const bundledUI: Readonly<Record<string, BundledUI>> = {
     "pavlith.mail": {
+        settingsPages: {
+            "pavlith.mail.settings": () => import("../../../../../extensions/mail/mobile/settings.svelte"),
+        },
         editors: {
-            "pavlith.mail.inbox": () => import("../../../../../extensions/mail/mobile/inbox.svelte"),
             "pavlith.mail.message-editor": () => import("../../../../../extensions/mail/mobile/message.svelte"),
         },
         registerDestinations(add) {
             add(
                 "mobileDestination",
-                { id: "pavlith.mail.mobile", title: "Mail", placement: "primary", order: 40 },
+                { id: "pavlith.mail.mobile", title: "mail.title", placement: "primary", order: 40 },
                 {
-                    icon: nativeCommandIcon("box"),
-                    load: () => import("../../../../../extensions/mail/mobile/destination.svelte"),
+                    icon: nativeCommandIcon("mail"),
+                    load: () => import("../../../../../extensions/mail/mobile/inbox.svelte"),
                 }
             );
         },
@@ -70,9 +72,14 @@ export function connectMobileExtensions(
                 for (const { id, title, order, icon } of manifest.contributes.settingsPages ?? []) {
                     const load = ui?.settingsPages?.[id];
                     if (!load) throw new Error(`Missing bundled settings renderer: ${id}`);
-                    add("settingsPage", { id, title, order, extensionName: manifest.name }, {
-                        load, icon: nativeCommandIcon(icon ?? ""),
-                    });
+                    add(
+                        "settingsPage",
+                        { id, title, order, extensionName: manifest.name },
+                        {
+                            load,
+                            icon: nativeCommandIcon(icon ?? ""),
+                        }
+                    );
                 }
                 for (const { id, title, order, icon, resource } of manifest.contributes.editors ?? []) {
                     const load = ui?.editors?.[id];
@@ -80,10 +87,14 @@ export function connectMobileExtensions(
                     const definition = { id, title, order, preview: false };
                     const runtime = { load, icon: icon ? nativeCommandIcon(icon) : undefined };
                     if (resource) {
-                        add("editor", { ...definition, kind: "resource" }, {
-                            ...runtime,
-                            describe: (ref) => validEditorResource(ref) ? { title } : undefined,
-                        });
+                        add(
+                            "editor",
+                            { ...definition, kind: "resource" },
+                            {
+                                ...runtime,
+                                describe: (ref) => (validEditorResource(ref) ? { title } : undefined),
+                            }
+                        );
                     } else {
                         add("editor", { ...definition, kind: "singleton" }, runtime);
                     }

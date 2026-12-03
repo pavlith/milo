@@ -4,11 +4,13 @@ import type { EditorManager } from "../../editors/manager.ts";
 import type { AndroidPlatform } from "../../platform/types.ts";
 import type { WorkbenchRuntime } from "../shared/runtime.ts";
 
-export type MobileRoute = { kind: "screen" | "resource"; id: string };
+type Destination = Pick<MobileDestination, "id" | "placement">;
+
+export type MobileRoute = { kind: "screen" | "resource"; id: string; section?: string };
 
 export function createMobileNavigation(
     manager: EditorManager,
-    destinations: Readable<readonly MobileDestination[]>,
+    destinations: Readable<readonly Destination[]>,
     homeId: string,
     lifetime: WorkbenchRuntime["lifetime"],
     nativeBack: AndroidPlatform["navigation"]["nativeBack"],
@@ -18,7 +20,7 @@ export function createMobileNavigation(
     let stack = [home];
     const current = () => stack[stack.length - 1];
     const { subscribe, set } = writable({ current: home, canGoBack: false });
-    let screens: readonly MobileDestination[] = [];
+    let screens: readonly Destination[] = [];
 
     function update(next: MobileRoute[]) {
         stack = next;
@@ -27,7 +29,8 @@ export function createMobileNavigation(
 
     function push(route: MobileRoute) {
         const match = (entry: MobileRoute) => entry.kind === route.kind && entry.id === route.id;
-        if (!match(current())) update([...stack.filter((entry) => !match(entry)), route]);
+        if (!match(current()) || current().section !== route.section)
+            update([...stack.filter((entry) => !match(entry)), route]);
     }
 
     function selectPrimary(id: string) {
@@ -43,9 +46,9 @@ export function createMobileNavigation(
         update(id === homeId ? [home] : [home, { kind: "screen", id }]);
     }
 
-    function openScreen(id: string) {
+    function openScreen(id: string, section?: string) {
         if (!lifetime.signal.aborted && screens.some((screen) => screen.id === id)) {
-            push({ kind: "screen", id });
+            push(section ? { kind: "screen", id, section } : { kind: "screen", id });
         }
     }
 

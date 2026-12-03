@@ -118,6 +118,12 @@ export class EditorManager {
         return tab;
     }
 
+    openBeside(input: EditorInput): EditorTab | undefined {
+        if (this.openingSuspended || this.closing || this.shuttingDown || !this.registry.resolve(input)) return;
+        const other = this.workspace.groups.find((group) => group.id !== this.workspace.focusedGroupId);
+        return this.open(input, { groupId: (other ?? this.addRightGroup()).id });
+    }
+
     focusGroup(id: string): void {
         if (this.group(id) && this.workspace.focusedGroupId !== id)
             this.update({ ...this.workspace, focusedGroupId: id });
@@ -414,7 +420,8 @@ export class EditorManager {
 
         const revisions = tabs.map(({ id }) => this.sessions.get(id)?.revision ?? 0);
         const unchanged = () =>
-            !this.unmounted && tabs.every(({ id }, index) => (this.sessions.get(id)?.revision ?? 0) === revisions[index]);
+            !this.unmounted &&
+            tabs.every(({ id }, index) => (this.sessions.get(id)?.revision ?? 0) === revisions[index]);
         this.closing = true;
         try {
             const saves: string[] = [];
@@ -484,7 +491,9 @@ export class EditorManager {
     // Only collapse groups that became empty as a result of this operation.
     private updateAfterRemoval(groups: readonly EditorGroup[], focusedGroupId = this.workspace.focusedGroupId): void {
         const remaining = groups.filter((group) => group.tabs.length || !this.group(group.id)?.tabs.length);
-        const retained = remaining.length ? remaining : [groups.find((group) => group.id === focusedGroupId) ?? groups[0]];
+        const retained = remaining.length
+            ? remaining
+            : [groups.find((group) => group.id === focusedGroupId) ?? groups[0]];
         const focus = retained.find((group) => group.id === focusedGroupId) ?? retained[0];
         this.update({ ...this.workspace, groups: retained, focusedGroupId: focus.id });
     }
@@ -538,8 +547,10 @@ export class EditorManager {
     }
 
     private update(workspace: EditorWorkspace): void {
-        if (workspace.maximizedGroupId &&
-            (workspace.groups.length !== 2 || workspace.maximizedGroupId !== workspace.focusedGroupId)) {
+        if (
+            workspace.maximizedGroupId &&
+            (workspace.groups.length !== 2 || workspace.maximizedGroupId !== workspace.focusedGroupId)
+        ) {
             workspace = { ...workspace };
             delete workspace.maximizedGroupId;
         }

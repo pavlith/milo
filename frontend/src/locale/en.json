@@ -282,5 +282,18 @@
     "task.progressNamed": "Progress for {0}",
     "task.status.succeeded": "Succeeded",
     "task.status.failed": "Failed",
-    "task.status.cancelled": "Cancelled"
+    "task.status.cancelled": "Cancelled",
+    "mail.title": "Mail",
+    "mail.inbox": "Inbox",
+    "mail.message": "Message",
+    "mail.openFolder": "Open folder",
+    "mail.openMessage": "Open message",
+    "mail.demo": "Create demo mailbox",
+    "mail.add": "Add IMAP account",
+    "mail.password": "Change password",
+    "mail.sync": "Sync Inbox",
+    "mail.cancel": "Cancel sync",
+    "mail.update": "Edit connection",
+    "mail.density": "Message list density",
+    "mail.syncStatus": "Mail synchronization"
 }

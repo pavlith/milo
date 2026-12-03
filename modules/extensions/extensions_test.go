@@ -188,6 +188,8 @@ func TestResourceEditorOpening(t *testing.T) {
 	check("surface.open", protocol.Reference{ID: singleton.ID, Args: args}, protocol.InvalidArguments)
 	check("surface.open", protocol.Reference{ID: "other.owner.message", Args: args}, protocol.InvalidArguments)
 	check("settings.open", protocol.Reference{ID: fixture + ".settings"}, 0)
+	check("settings.open", protocol.Reference{ID: fixture + ".settings", Args: map[string]string{"section": "accounts"}}, 0)
+	check("settings.open", protocol.Reference{ID: fixture + ".settings", Args: map[string]string{"section": "../general"}}, protocol.InvalidArguments)
 	check("settings.open", protocol.Reference{ID: fixture + ".unregistered"}, protocol.PermissionDenied)
 	check("settings.open", protocol.Reference{ID: "other.owner.settings"}, protocol.InvalidArguments)
 	check("settings.open", protocol.Reference{ID: fixture + ".settings", Args: args}, protocol.InvalidArguments)

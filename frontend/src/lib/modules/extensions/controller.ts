@@ -1,12 +1,13 @@
 import { focusActiveEditor } from "$lib/components/editor-area/focus";
-import type { ContributionRegistry, PanelProps, RegisterContribution } from "$lib/contributions";
+import type { ContributionRegistry, PanelProps, RegisterContribution, SettingsPageProps } from "$lib/contributions";
 import type { EditorManager } from "$lib/editors/manager";
+import { activeTab } from "$lib/editors/model";
 import type { EditorRendererProps } from "$lib/editors/registry";
 import { nativeExtensions } from "$lib/platform/desktop/services";
 import { Puzzle } from "@lucide/svelte";
 import type { Component } from "svelte";
 import { derived, get } from "svelte/store";
-import type { Surface } from "../../../../../sdk/typescript/index";
+import type { ActiveResource, Surface } from "../../../../../sdk/typescript/index";
 import type { Activation } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
 import type { Entry, Menu } from "../../../../bindings/github.com/pavlith/milo/sdk/go/protocol/models";
 import { workbenchOwner } from "../action/ids";
@@ -54,7 +55,10 @@ export function connectExtensions(
     navigation: SettingsNavigation,
     onUninstall: (owner: string) => void
 ) {
-    const open = derived([settingsOpen, navigation.selectedCategory], ([open, category]) => open && category === "extensions");
+    const open = derived(
+        [settingsOpen, navigation.selectedCategory],
+        ([open, category]) => open && category === "extensions"
+    );
     const installKey = "";
     const { entries, listError, busy, activate, deactivate, operate, release, currentState, refresh, signal, dispose } =
         connectExtensionSessions(apply, open);
@@ -66,12 +70,29 @@ export function connectExtensions(
         function component<Props extends Record<string, unknown> = Record<string, never>>(
             kind: Surface["kind"],
             { id, title }: Entry,
-            resource?: (props: Props) => string | undefined
+            details?: (props: Props) => Pick<Surface, "resource" | "section">
         ): Component<Props> {
             return (anchor, props) =>
                 ExtensionFrame(anchor, {
                     title,
-                    surface: { kind, id, resource: resource?.(props) },
+                    surface: { kind, id, ...details?.(props) },
+                    subscribeResources:
+                        kind === "view" || kind === "editor"
+                            ? (publish) =>
+                                  manager.subscribe((workspace) => {
+                                      const groups = [
+                                          workspace.groups.find(({ id }) => id === workspace.focusedGroupId),
+                                          ...workspace.groups.filter(({ id }) => id !== workspace.focusedGroupId),
+                                      ];
+                                      const resources: ActiveResource[] = [];
+                                      for (const group of groups) {
+                                          const tab = activeTab(group);
+                                          if (tab?.ownerId === owner && tab.resource)
+                                              resources.push({ id: tab.editorTypeId, resource: tab.resource });
+                                      }
+                                      publish(resources);
+                                  })
+                            : undefined,
                     documentSource: () => (documentRequest ??= api().then((server) => server.Document(owner, session))),
                     call: async (method, params, signal) => {
                         const server = await api();
@@ -83,10 +104,13 @@ export function connectExtensions(
                         if (reply.error)
                             throw Object.assign(new Error(reply.error.message), { code: reply.error.code });
                         if (method === "settings.open") {
-                            const { id } = JSON.parse(payload) as Reference;
-                            if (signal.aborted || !get(registry.settingsPages).some((page) => page.id === id && page.owner === owner))
+                            const { id, args } = JSON.parse(payload) as Reference;
+                            if (
+                                signal.aborted ||
+                                !get(registry.settingsPages).some((page) => page.id === id && page.owner === owner)
+                            )
                                 return false;
-                            navigation.openCategory(id);
+                            navigation.openCategory(id, args?.section);
                             return true;
                         }
                         if (method === "action.invoke") {
@@ -117,21 +141,43 @@ export function connectExtensions(
                     icon: nativeCommandIcon(entry.icon ?? ""),
                     load: async () => ({
                         default: component<Pick<EditorRendererProps, keyof EditorRendererProps>>(
-                            "editor", entry, (props) => props.tab.resource
+                            "editor",
+                            entry,
+                            (props) => ({ resource: props.tab.resource })
                         ),
                     }),
                 };
                 if (entry.resource) {
-                    add("editor", { ...definition, kind: "resource" }, {
-                        ...runtime,
-                        describe: (resource) => validEditorResource(resource) ? { title: entry.title } : undefined,
-                    });
+                    add(
+                        "editor",
+                        { ...definition, kind: "resource" },
+                        {
+                            ...runtime,
+                            describe: (resource) =>
+                                validEditorResource(resource) ? { title: entry.title } : undefined,
+                        }
+                    );
                 } else {
                     add("editor", { ...definition, kind: "singleton" }, runtime);
                 }
             }
-            registerExtensionEditorActions(add, { manifest, session }, async (input) => {
-                if (!manager.open(input)) throw new Error("Extension editor unavailable");
+            registerExtensionEditorActions(add, { manifest, session }, async (input, beside) => {
+                const existing =
+                    !beside && input.resource
+                        ? manager.state.groups.find((group) =>
+                              group.tabs.some(
+                                  (tab) => tab.editorTypeId === input.editorTypeId && tab.resource === input.resource
+                              )
+                          )
+                        : undefined;
+                const current =
+                    !beside && input.resource
+                        ? manager.state.groups.find((group) => activeTab(group)?.editorTypeId === input.editorTypeId)
+                        : undefined;
+                const opened = beside
+                    ? manager.openBeside(input)
+                    : manager.open(input, { groupId: (existing || current || undefined)?.id });
+                if (!opened) throw new Error("Extension editor unavailable");
                 await focusActiveEditor(manager);
             });
             for (const entry of c.menus ?? []) addMenu(add, entry);
@@ -143,10 +189,14 @@ export function connectExtensions(
                 );
             }
             for (const entry of c.settingsPages ?? []) {
-                add("settingsPage", { ...metadata(entry), extensionName: manifest.name }, {
-                    icon: nativeCommandIcon(entry.icon ?? ""),
-                    component: component<Record<string, never>>("settings", entry),
-                });
+                add(
+                    "settingsPage",
+                    { ...metadata(entry), extensionName: manifest.name },
+                    {
+                        icon: nativeCommandIcon(entry.icon ?? ""),
+                        component: component<SettingsPageProps>("settings", entry, ({ section }) => ({ section })),
+                    }
+                );
             }
             for (const entry of c.panels ?? []) {
                 add("panel", metadata(entry), {

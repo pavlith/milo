@@ -82,12 +82,12 @@
     const { mobileDestinations, headerActions, settingsPages } = contributions;
     const destinations = derived([mobileDestinations, settingsPages], ([screens, pages]) => [
         ...screens,
-        ...pages.map((page) => ({ ...page, placement: "screen" as const })),
+        ...pages.map((page) => ({ ...page, placement: "screen" as const, settingsPage: true as const })),
     ]);
-    function openSettingsPage(id: string) {
+    function openSettingsPage(id: string, section?: string) {
         if (!get(settingsPages).some((page) => page.id === id)) return;
-        navigation.openScreen(settingsId);
-        navigation.openScreen(id);
+        if (get(navigation).current.id !== id) navigation.openScreen(settingsId);
+        navigation.openScreen(id, section);
     }
     const navigation = createMobileNavigation(
         manager,
@@ -128,12 +128,20 @@
         const state = get(settings);
         return state.status === "ready" ? (state.value.entries?.filter(mobileSetting) ?? []) : [];
     }
-    registerMobileSystem(contributions, navigation.openScreen, settingsId, mobileSettings, settingsCategory.set, {
-        settings: SettingsIcon,
-        notifications: Bell,
-        tasks: ListTodo,
-        output: Terminal,
-    }, openSettingsPage);
+    registerMobileSystem(
+        contributions,
+        navigation.openScreen,
+        settingsId,
+        mobileSettings,
+        settingsCategory.set,
+        {
+            settings: SettingsIcon,
+            notifications: Bell,
+            tasks: ListTodo,
+            output: Terminal,
+        },
+        openSettingsPage
+    );
     const diagnostics = registerMobileDiagnostics(runtime, platform.diagnostics);
     const search = createMobileSearch(runtime);
     const choices = writable(registry.listChoices());
@@ -244,9 +252,7 @@
     );
 
     const route = $derived($navigation.current);
-    const screen = $derived(
-        route.kind === "screen" ? $destinations.find(({ id }) => id === route.id) : undefined
-    );
+    const screen = $derived(route.kind === "screen" ? $destinations.find(({ id }) => id === route.id) : undefined);
     const resource = $derived(
         route.kind === "resource"
             ? workspace.groups.flatMap(({ tabs }) => tabs).find(({ id }) => id === route.id)
@@ -327,14 +333,16 @@
                     })
                     .catch(() => {});
             };
-            lifetime.add(whileMobileVisible(presentation, () => {
-                refreshSystemBars();
-                window.addEventListener("resize", refreshSystemBars);
-                return () => {
-                    pending?.abort();
-                    window.removeEventListener("resize", refreshSystemBars);
-                };
-            }));
+            lifetime.add(
+                whileMobileVisible(presentation, () => {
+                    refreshSystemBars();
+                    window.addEventListener("resize", refreshSystemBars);
+                    return () => {
+                        pending?.abort();
+                        window.removeEventListener("resize", refreshSystemBars);
+                    };
+                })
+            );
         }
         void diagnostics.invoke(probeAction);
     });
@@ -378,7 +386,11 @@
                 <EditorRenderer tab={resource} {manager} onclose={() => void navigation.back()} />
             {:else if screen}
                 <svelte:boundary>
-                    <ContributionContent entry={screen} props={{}} />
+                    {#if "settingsPage" in screen}
+                        <ContributionContent entry={screen} props={{ section: route.section }} />
+                    {:else}
+                        <ContributionContent entry={screen} props={{}} />
+                    {/if}
                     {#snippet failed()}<State
                             state="error"
                             message={$t("workbench.contribution.unavailable")}

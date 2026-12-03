@@ -178,7 +178,8 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 		}
 		editor, owned := editors[item.Editor]
 		if !grants["action.register"] || (item.Editor == "" && !backend) ||
-			(item.Editor != "" && (!owned || item.AcceptsArguments != editor.Resource)) {
+			(item.Editor != "" && (!owned || item.AcceptsArguments != editor.Resource)) ||
+			(item.EditorPlacement != "" && (item.EditorPlacement != "beside" || !editor.Resource)) {
 			return fmt.Errorf("action requires a grant and a backend or owned editor: %s", item.ID)
 		}
 		actions[item.ID] = true

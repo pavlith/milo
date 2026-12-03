@@ -25,6 +25,6 @@ export const [getMobileContext, setMobileContext] = createContext<{
     diagnostics: ReturnType<typeof registerMobileDiagnostics>;
     search: ReturnType<typeof createMobileSearch>;
     choices: Readable<readonly EditorChoice[]>;
-    openSettingsPage: (id: string) => void;
+    openSettingsPage: (id: string, section?: string) => void;
     openResource: (choice: string) => Promise<boolean>;
 }>();

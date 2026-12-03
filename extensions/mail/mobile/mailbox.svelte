@@ -1,0 +1,155 @@
+<script lang="ts">
+    import { onMount, untrack } from "svelte";
+    import type { Account, Folder, Locale, MailClient } from "../shared/client";
+    import { jobLabel, translator } from "../shared/i18n";
+    import { paged } from "../shared/pages.svelte";
+    import { latestRequest } from "../shared/pagination";
+    import { observeStatus } from "../shared/status.svelte";
+    import Button from "../shared/button.svelte";
+    import FolderPicker from "../shared/folder-picker.svelte";
+    import Inbox from "../shared/inbox.svelte";
+    import type { MailView } from "./client";
+
+    let { client, locale, view }: { client: MailClient; locale: Locale; view: MailView } = $props();
+    let t = $derived(translator(locale));
+    let account = $state(untrack(() => view.account));
+    let remembered = $state.raw<Account>();
+    let folder = $state.raw<Folder>();
+    let restoring = $state(untrack(() => !!view.folder));
+    let settingsFailed = $state(false);
+    const restoringFolder = latestRequest();
+
+    const list = paged(
+        async (after) => {
+            const { accounts, next } = await client.accounts(after, false);
+            return { items: accounts, next };
+        },
+        "",
+        (item: Account) => item.id
+    );
+    let active = $derived(list.items.find(({ id }) => id === account) ?? remembered);
+    let options = $derived(
+        remembered && !list.items.some(({ id }) => id === remembered?.id) ? [remembered, ...list.items] : list.items
+    );
+    const job = observeStatus(
+        untrack(() => client),
+        () => void list.refresh()
+    );
+
+    function selectAccount(id: string) {
+        restoringFolder.invalidate();
+        restoring = false;
+        remembered = undefined;
+        account = view.account = id;
+        view.folder = "";
+        view.list = undefined;
+        folder = undefined;
+    }
+
+    function selectFolder(item: Folder) {
+        if (item.id !== view.folder) view.list = undefined;
+        view.folder = item.id;
+        view.list ??= { search: "", pages: 1, scroll: 0 };
+        folder = item;
+    }
+
+    async function restore() {
+        const current = restoringFolder.begin();
+        try {
+            if (view.folder) {
+                const previous = await client.folder(view.folder);
+                if (!current()) return;
+                if (previous?.accountId === account) {
+                    remembered = { id: account, address: previous.address };
+                    selectFolder(previous);
+                }
+            }
+        } catch {
+            // The folder picker can retry and select an available folder.
+        } finally {
+            if (current()) restoring = false;
+        }
+    }
+
+    async function settings(add = false) {
+        settingsFailed = false;
+        try {
+            await client.settings(add ? "add" : undefined);
+        } catch {
+            settingsFailed = true;
+        }
+    }
+
+    $effect(() => {
+        if (!restoring && list.loaded && !active && list.items.length) selectAccount(list.items[0].id);
+    });
+
+    onMount(() => {
+        void list.refresh();
+        void restore();
+        return () => {
+            restoringFolder.invalidate();
+            list.invalidate();
+        };
+    });
+</script>
+
+<div class="mail-ui mail-touch mail-stack">
+    <div class="mail-flex">
+        <Button variant="ghost" onclick={() => settings()}>{t("settings")}</Button>
+        {#if !list.items.length}<Button variant="ghost" onclick={() => settings(true)}>+ {t("add")}</Button>{/if}
+    </div>
+    {#if settingsFailed}<p class="mail-error" role="alert">{t("openFailed")}</p>{/if}
+    {#if list.failed}
+        <p class="mail-error" role="alert">{t("accountsFailed")}</p>
+        <div><Button onclick={() => list.refresh()}>{t("retry")}</Button></div>
+    {:else if !list.loaded || restoring}
+        <p class="mail-muted" role="status">{t("loading")}</p>
+    {:else if !options.length}
+        <p class="mail-muted">{t("noAccounts")}</p>
+    {/if}
+    {#if options.length}
+        <label class="mail-select-label">
+            {t("account")}
+            <select value={account} onchange={(event) => selectAccount(event.currentTarget.value)}>
+                {#each options as item (item.id)}<option value={item.id}>{item.address}</option>{/each}
+            </select>
+        </label>
+    {/if}
+    {#if list.next}
+        <div><Button disabled={list.loading} onclick={list.more}>{t("moreAccounts")}</Button></div>
+    {/if}
+    {#if active && !restoring}
+        {#key account}
+            <FolderPicker
+                {client}
+                {account}
+                {t}
+                mobile
+                selected={folder}
+                revision={job.current?.revision}
+                choose={selectFolder}
+            />
+        {/key}
+        {#if !folder && active.host}
+            <div class="mail-flex">
+                {#if job.current?.kind === "sync" && job.current.accountId === account && job.current.state === "running"}
+                    <Button disabled={!!job.pending} onclick={job.cancel}>{t("cancelSync")}</Button>
+                {:else}
+                    <Button disabled={job.busy} onclick={() => job.start("sync", { account })}>{t("sync")}</Button>
+                {/if}
+                {#if job.current?.kind === "sync" && job.current.accountId === account}
+                    <p class="mail-muted" role="status">{t(jobLabel(job.current))}</p>
+                {/if}
+                {#if job.rejected}<p class="mail-error" role="alert">
+                        {t(job.rejected === "cancel" ? "cancelFailed" : "syncStartFailed")}
+                    </p>{/if}
+            </div>
+        {/if}
+    {/if}
+    {#if folder}
+        {#key folder.id}
+            <Inbox {client} {locale} {folder} mobile memory={view.list} />
+        {/key}
+    {/if}
+</div>

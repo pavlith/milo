@@ -7,5 +7,18 @@
     "settings.category.workbench": "Рабочая область",
     "tab.settings": "Настройки",
     "extensions.title": "Расширения",
-    "system.loading": "Загрузка…"
+    "system.loading": "Загрузка…",
+    "mail.title": "Почта",
+    "mail.inbox": "Входящие",
+    "mail.message": "Письмо",
+    "mail.openFolder": "Открыть папку",
+    "mail.openMessage": "Открыть письмо",
+    "mail.demo": "Создать демонстрационный ящик",
+    "mail.add": "Добавить аккаунт IMAP",
+    "mail.password": "Изменить пароль",
+    "mail.sync": "Синхронизировать входящие",
+    "mail.cancel": "Отменить синхронизацию",
+    "mail.update": "Изменить подключение",
+    "mail.density": "Плотность списка писем",
+    "mail.syncStatus": "Синхронизация почты"
 }

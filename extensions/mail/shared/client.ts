@@ -1,0 +1,118 @@
+import type { ActionReference } from "../../../sdk/typescript/index";
+
+export const owner = "pavlith.mail";
+export const settingsId = owner + ".settings";
+export const inboxId = owner + ".inbox";
+export const messageId = owner + ".message-editor";
+
+export type Locale = "en" | "ru";
+export type Density = "compact" | "comfortable";
+
+export interface Account {
+    id: string;
+    address: string;
+    host?: string;
+    port?: number;
+    username?: string;
+    lastSync?: number;
+}
+
+export interface Folder {
+    id: string;
+    accountId: string;
+    address: string;
+    name: string;
+    remote: boolean;
+}
+
+export interface Summary {
+    ID: number;
+    FolderID: string;
+    Subject: string;
+    From: string;
+    ReceivedAt: number;
+    Unread: boolean;
+}
+
+export interface Message extends Summary {
+    TextBody: string;
+}
+
+export interface Status {
+    id?: string;
+    kind?: "add" | "update" | "password" | "sync";
+    state: "" | "running" | "done" | "failed" | "cancelled";
+    accountId?: string;
+    error?: string;
+    revision: number;
+}
+
+export type Operation = NonNullable<Status["kind"]>;
+
+interface Transport {
+    subscribeVisible?: (listener: (visible: boolean) => void) => () => void;
+    query: <T>(id: string, input: Record<string, unknown>) => Promise<T>;
+    invoke: (reference: ActionReference) => Promise<boolean>;
+    openSettings: (id: string, section?: string) => Promise<boolean>;
+}
+
+export type MailClient = ReturnType<typeof mailClient>;
+
+export function mailClient(transport: Transport) {
+    const query = <T>(method: string, input: Record<string, unknown> = {}) =>
+        transport.query<T>(owner + "." + method, input);
+    async function invoke(method: string, args?: Record<string, string>) {
+        if (!(await transport.invoke({ id: owner + "." + method, args }))) throw new Error("action rejected");
+    }
+    return {
+        subscribeVisible: transport.subscribeVisible,
+        accounts: (after: string, imapOnly: boolean) =>
+            query<{ accounts: Account[]; next: string; available: boolean }>(imapOnly ? "imap-accounts" : "mailboxes", {
+                after,
+            }),
+        folders: (account: string, after = "") =>
+            query<{ folders: Folder[]; next: string }>("folders", { account, after, limit: 20 }),
+        folder: (id: string) => query<Folder | null>("folder", { id }),
+        async messages(folderId: string, search: string, beforeId: number) {
+            const page = await query<{ Messages: Summary[]; NextBeforeID: number }>("messages", {
+                folderId,
+                search,
+                beforeId,
+                limit: 20,
+            });
+            return { items: page.Messages, next: page.NextBeforeID };
+        },
+        message: (resource: string | undefined) => query<Message>("message", messageQuery(resource)),
+        status: () => query<Status>("imap-status"),
+        density: () => query<Density>("density"),
+        setDensity: (density: Density) => invoke("density-set", { density }),
+        start: (kind: Operation, args: Record<string, string>) =>
+            invoke("imap-" + kind, {
+                ...args,
+                job: Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(36)).join("-"),
+            }),
+        cancel: (job: string) => invoke("imap-cancel", { job }),
+        demo: () => invoke("demo"),
+        openFolder: (id: string) => invoke("open", { resource: id }),
+        openMessage: ({ FolderID, ID }: Summary) =>
+            invoke("open-message", { resource: JSON.stringify([FolderID, ID]) }),
+        async settings(section?: string) {
+            if (!(await transport.openSettings(settingsId, section))) throw new Error("settings unavailable");
+        },
+    };
+}
+
+function messageQuery(resource: string | undefined) {
+    const ref: unknown = JSON.parse(resource ?? "null");
+    if (
+        !Array.isArray(ref) ||
+        ref.length !== 2 ||
+        typeof ref[0] !== "string" ||
+        !ref[0] ||
+        !Number.isSafeInteger(ref[1]) ||
+        ref[1] < 1
+    ) {
+        throw new Error("invalid message reference");
+    }
+    return { folderId: ref[0], id: ref[1] };
+}

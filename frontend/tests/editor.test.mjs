@@ -56,6 +56,19 @@ function fixture({ confirm = () => "cancel", save, discard, dispose, canRestore 
 
 const ids = (group) => group.tabs.map((tab) => tab.id);
 
+test("opening a message beside its Inbox preserves the source and reuses the message tab", () => {
+    const { editor } = fixture();
+    const inbox = editor.open(resource());
+    assert.equal(editor.openBeside(resource("missing")), undefined);
+    assert.equal(editor.state.groups.length, 1);
+    const message = editor.openBeside(resource("beta"));
+    assert.notEqual(message.groupId, inbox.groupId);
+    assert.equal(editor.state.groups[0].activeId, inbox.id);
+    editor.focusTab(inbox.id);
+    assert.equal(editor.openBeside(resource("beta")).id, message.id);
+    assert.equal(editor.state.groups[1].tabs.length, 1);
+});
+
 test("resource focus is group-scoped, new instances use distinct IDs, and singletons are workspace-wide", () => {
     const { editor } = fixture();
     const settings = editor.open(singleton);

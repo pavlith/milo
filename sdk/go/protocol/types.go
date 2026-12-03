@@ -60,6 +60,7 @@ type Entry struct {
 
 type Action struct {
 	Entry
+	EditorPlacement  string `json:"editorPlacement,omitempty"`
 	Editor           string `json:"editor,omitempty"`
 	AcceptsArguments bool   `json:"acceptsArguments,omitempty"`
 }
