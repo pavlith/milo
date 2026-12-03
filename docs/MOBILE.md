@@ -174,4 +174,17 @@ teardown wiring, aborts registered actions/search providers at unmount,
 and releases editor sessions without weakening normal guarded owner removal.
 New regression tests cover disposal order, dirty-editor cancellation, and
 in-flight action cancellation. Android pause/resume and native back
-navigation remain later work. CI and native regression are pending.
+navigation remain later work. M02.2 passed [Linux CI](https://github.com/pavlith/milo/actions/runs/47062131777) and [Android CI](https://github.com/pavlith/milo/actions/runs/47062131775) on 52cc2c0. Native regression is pending.
+
+
+### M02.3 — Shared Search and Navigation
+
+Android diagnostics now include inline search for the registered diagnostic
+commands and a read-only Runtime details resource. Search results dispatch
+through the existing owner-validated ActionRegistry. Opening and focusing
+resources uses shared editor navigation; Desktop keeps its original focus
+adapter and command-center history. The details screen is rendered through the
+EditorRegistry, with an explicit Back to diagnostics control. This is a
+technical proof, not the final mobile Workbench design. M02.4 will verify
+parity and regressions, including phone smoke. No native Android Back or
+system module migration is included.

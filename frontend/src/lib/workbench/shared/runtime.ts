@@ -4,7 +4,7 @@ import { EditorManager } from "../../editors/manager.ts";
 import type { EditorWorkspace } from "../../editors/model.ts";
 import type { EditorRegistry } from "../../editors/registry.ts";
 import { ActionRegistry, type ActionContext } from "../../modules/action/registry.ts";
-import { SearchRegistry } from "../../modules/search/registry.ts";
+import { SearchRegistry, type SearchGroup } from "../../modules/search/registry.ts";
 import { createWorkbenchLifetime } from "./lifetime.ts";
 
 export interface WorkbenchRuntimeOptions {
@@ -30,7 +30,19 @@ export function createWorkbenchRuntime(options: WorkbenchRuntimeOptions) {
     // These run after shell listeners/connections have been stopped.
     lifetime.add(() => contributions.releaseOnUnmount());
     lifetime.add(() => manager.releaseOnUnmount());
-    return { actions, searches, contributions, registry, manager, lifetime };
+    function createSearchSession(publish: (groups: readonly SearchGroup[]) => void) {
+        const session = searches.session((groups) => {
+            if (!lifetime.signal.aborted) publish(groups);
+        });
+        lifetime.add(session.cancel);
+        return {
+            query: (...args: Parameters<typeof session.query>) => {
+                if (!lifetime.signal.aborted) session.query(...args);
+            },
+            cancel: session.cancel,
+        };
+    }
+    return { actions, searches, contributions, registry, manager, lifetime, createSearchSession };
 }
 
 export type WorkbenchRuntime = ReturnType<typeof createWorkbenchRuntime>;

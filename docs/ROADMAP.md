@@ -43,8 +43,8 @@ Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `s
 | M01 | Android Bootstrap & APK Proof of Concept | Completed (ARM64 CI and owner-reported phone smoke) |
 | M02 | Shared Workbench Runtime | In progress |
 | M02.1 | Shared registry graph and shell-owned initialization | Implemented; Linux/Android CI passed, phone regression pending |
-| M02.2 | Shared contribution and runtime lifecycle | Implemented; CI and native regression pending |
-| M02.3 | Shared search and navigation contracts | Planned |
+| M02.2 | Shared contribution and runtime lifecycle | Implemented; Linux/Android CI passed, native regression pending |
+| M02.3 | Shared search and navigation contracts | Implemented; CI and native regression pending |
 | M02.4 | Runtime parity and verification | Planned |
 | M03 | Platform Abstraction Layer | Planned |
 | M04 | Mobile Design System | Planned |

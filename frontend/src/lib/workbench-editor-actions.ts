@@ -4,6 +4,7 @@ import type { EditorManager } from "./editors/manager";
 import { activeTab, type EditorGroup, type EditorWorkspace } from "./editors/model.ts";
 import { actionIDs, welcomeEditor } from "./modules/action/ids.ts";
 import type { Action, ActionIcon, Arguments } from "./modules/action/registry";
+import { createEditorNavigation } from "./workbench/shared/navigation.ts";
 
 export function registerEditorActions(
     add: RegisterContribution,
@@ -59,40 +60,16 @@ export function registerEditorActions(
             if (!target) return;
             return run(target);
         };
-    const getChoice = (id: string) => manager.registry.listChoices().find((choice) => choice.id === id);
-    const open = async (id: string, args: Arguments) => {
-        const choice = getChoice(id);
-        if (!choice) return;
-        const opened = manager.open(choice, {
-            groupId: args.group,
-            preview: args.preview === "true" && choice.preview,
-        });
-        if (opened && args.preview !== "true") await focusActiveEditor(manager);
-    };
-    const openArgs = (args: Arguments, allowed: readonly string[]) =>
-        Object.keys(args).every((key) => allowed.includes(key)) &&
-        !!findGroup(args) &&
-        (args.preview === undefined || args.preview === "true");
+    const navigation = createEditorNavigation(manager, workspace, () => focusActiveEditor(manager));
+    navigation.register(add);
     register({
         id: actionIDs.openWelcome,
         title: (t) => t("workbench.command.open", t("tab.welcome")),
-        icon: getChoice(welcomeEditor)?.icon,
+        icon: navigation.choice(welcomeEditor)?.icon,
         focus: false,
-        run: () => open(welcomeEditor, {}),
+        run: () => navigation.openChoice(welcomeEditor),
     });
     const commands: EditorAction[] = [
-        {
-            id: actionIDs.openEditor,
-            title: "workbench.tab.open",
-            listed: false,
-            focus: false,
-            validate: (args) => typeof args.choice === "string" && openArgs(args, ["choice", "group", "preview"]),
-            enabled: (_context, { choice }) => {
-                const input = getChoice(choice);
-                return !!input && !!manager.registry.resolve(input);
-            },
-            run: (args) => open(args.choice, args),
-        },
         {
             id: actionIDs.split,
             title: "workbench.editor.split",
@@ -189,17 +166,6 @@ export function registerEditorActions(
             validate: groupArgs,
             enabled: split,
             run: targeted((group) => manager.toggleMaximizeGroup(group.id)),
-        },
-        {
-            id: actionIDs.focusTab,
-            title: "workbench.tab.open",
-            listed: false,
-            validate: (args) => Object.keys(args).length === 1 && typeof args.tab === "string",
-            enabled: (_context, { tab }) => workspace().groups.some(({ tabs }) => tabs.some(({ id }) => id === tab)),
-            run: ({ tab }) => {
-                manager.focusTab(tab);
-                return true;
-            },
         },
     ];
     commands.forEach(register);

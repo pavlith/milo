@@ -15,6 +15,7 @@
     import { highlightMatch, rankMatches, searchTerms } from "$lib/modules/search/fuzzy";
     import type { SearchGroup, SearchRegistry } from "$lib/modules/search/registry";
     import { tick, untrack } from "svelte";
+    import { rankWorkbenchActions } from "$lib/workbench/shared/search";
 
     let {
         open = $bindable(false),
@@ -42,16 +43,7 @@
     let recentOrder = $derived(new Map(history.map((entry, index) => [commandKey(entry), index])));
     let commands = $derived.by(() => {
         if (!open || !commandMode) return [];
-        const candidates = $actions
-            .filter((action) => action.listed !== false && actions.status({ id: action.id }) === "enabled")
-            .map(({ id, owner, title, description, category, icon, binding }) => ({
-                id, owner, title: titleOf(title, $t),
-                description: description && $t(description),
-                category: category && $t(category), icon, binding,
-            }));
-        return rankMatches(candidates, terms, (item) => [
-            item.title, item.description, item.category, item.id,
-        ], (item) => {
+        return rankWorkbenchActions(actions, $actions, $t, terms, "", (item) => {
             const index = recentOrder.get(commandKey(item));
             return index === undefined ? 0 : 30 - index;
         });

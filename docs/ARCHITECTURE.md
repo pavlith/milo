@@ -107,3 +107,16 @@ normal owner deactivation and the native guarded close handshake. It does
 not authorize discarding user edits while a shell is mounted. Owner
 deactivation still goes through protected editor close. No Android
 background/resume lifecycle is introduced by this stage.
+
+
+### Shared search and navigation (M02.3)
+
+The shared Workbench search layer provides command ranking and built-in action
+and editor providers. Desktop's command center retains its history, keyboard
+handling and dialog behavior; Settings search remains a desktop module
+contribution. The shared editor navigation registers the existing open-editor
+and focus-tab actions with injected shell focus behavior. Runtime-bound search
+sessions cancel on terminal unmount. Android diagnostics use the same search
+providers and navigation to open a registered read-only runtime details editor;
+the mobile renderer and explicit Back control are shell-owned. No native back
+gesture, persistent mobile navigation stack or desktop module service is added.
