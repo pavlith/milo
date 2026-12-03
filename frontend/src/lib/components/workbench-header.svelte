@@ -132,12 +132,16 @@
         disabled={actionDisabled({ id })}
         onSelect={() => void actions.invoke({ id })}
     >
-        <span class="size-toolbar-icon grid place-items-center">
+        <span class="size-toolbar-icon grid shrink-0 place-items-center" aria-hidden="true">
             {#if checked}<Check />{/if}
         </span>
         <Icon />
-        {label}
-        {#if binding}<span class="text-muted-foreground ms-auto ps-4 text-xs">{formatShortcut(binding)}</span>{/if}
+        <span class="min-w-0 truncate" title={label}>{label}</span>
+        {#if binding}
+            <span class="text-muted-foreground ms-auto shrink-0 ps-4 text-xs whitespace-nowrap">
+                {formatShortcut(binding)}
+            </span>
+        {/if}
     </MenuPrimitive.CheckboxItem>
 {/snippet}
 
@@ -202,7 +206,7 @@
                             </Button>
                         {/snippet}
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" class="max-w-72">
+                    <DropdownMenuContent align="end" class="max-w-[min(18rem,calc(100vw-1rem))]">
                         {#each overflowActions as item (item.id)}
                             {#if item.pressed}
                                 <MenuPrimitive.CheckboxItem
@@ -240,7 +244,7 @@
                         </Button>
                     {/snippet}
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
+                <DropdownMenuContent align="end" class="min-w-[min(17.5rem,calc(100vw-1rem))]">
                     {#each layoutRegions as region (region)}
                         {@render layoutChoice(
                             paneAction(region),
@@ -255,9 +259,11 @@
                         disabled={actionDisabled({ id: actionIDs.resetLayout })}
                         onSelect={() => void actions.invoke({ id: actionIDs.resetLayout })}
                     >
-                        <span class="size-toolbar-icon"></span>
+                        <span class="size-toolbar-icon shrink-0" aria-hidden="true"></span>
                         <RotateCcw />
-                        {$t("workbench.layout.reset")}
+                        <span class="min-w-0 truncate" title={$t("workbench.layout.reset")}>
+                            {$t("workbench.layout.reset")}
+                        </span>
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>

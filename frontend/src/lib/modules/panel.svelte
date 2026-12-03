@@ -88,7 +88,10 @@
                             </Button>
                         {/snippet}
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" class="max-h-64 max-w-72 overflow-auto">
+                    <DropdownMenuContent
+                        align="end"
+                        class="max-h-64 max-w-[min(18rem,calc(100vw-1rem))] overflow-auto"
+                    >
                         {#each panels as entry (entry)}
                             <DropdownMenuItem onSelect={() => select(entry.id)}>
                                 {#if entry.icon}<entry.icon />{/if}

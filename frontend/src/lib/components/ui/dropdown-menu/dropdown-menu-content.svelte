@@ -8,6 +8,7 @@
         ref = $bindable(null),
         sideOffset = 4,
         align = "start",
+        collisionPadding = 8,
         portalProps,
         class: className,
         ...restProps
@@ -22,8 +23,9 @@
         data-slot="dropdown-menu-content"
         {sideOffset}
         {align}
+        {collisionPadding}
         class={cn(
-            "menu-surface max-h-(--bits-dropdown-menu-content-available-height) w-(--bits-dropdown-menu-anchor-width) min-w-32 overflow-x-hidden overflow-y-auto",
+            "menu-surface max-h-(--bits-dropdown-menu-content-available-height) w-max max-w-[calc(100vw-1rem)] min-w-[min(8rem,calc(100vw-1rem))] overflow-x-hidden overflow-y-auto",
             className
         )}
         {...restProps}
