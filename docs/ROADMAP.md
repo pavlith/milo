@@ -28,7 +28,8 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 10.3.6.2 | Frontend and rendering optimization | Implemented; native verification pending | Coalesced workspace persistence, visibility-scoped Output subscription and batched search publications |
 | 10.3.6.3 | Legacy and dependency cleanup | Implemented; verification pending | Removed obsolete drag-and-drop dependency, unused sidebar component and superseded search helper |
 | 10.3.6.4 | Linux desktop integration | Implemented; native verification pending | Embedded icon, XDG user-local registration, development and release launchers |
-| 10.3.6.5 | Final verification and Mail readiness | Planned | Full regression checks, actual before/after metrics and SDK limitations |
+| 10.3.6.5 | GitHub Actions & CI/CD | Implemented; first CI run pending | Linux verification, SDK and example checks, downloadable release artifacts, guarded tag publication |
+| 10.3.6.6 | Final verification and Mail readiness | Planned | Full regression checks, native icon and X11/Wayland verification, actual before/after metrics and SDK limitations |
 | 11 | Mail extension migration | Planned | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
 | 12 | Marketplace and public distribution | Planned | Actual isolation/trust policy, package integrity, publisher validation, update rollback and registry UI |
 
@@ -378,4 +379,15 @@ The existing M mark is retained as a white glyph on a charcoal rounded square. S
 | Desktop file validator | Not installed in the current environment; the test uses it automatically when available. |
 | Native GNOME X11/Wayland and release archive | Pending: full build, actual archive packaging, dock/Activities/Alt+Tab grouping, native titlebar icon and cache refresh must be checked on the target Linux host. |
 
-The development launcher refers to the current checkout; moving or removing that checkout requires re-registration or removal of the managed entry. Additional desktop environments and actual icon rendering remain native verification work in 10.3.6.5.
+The development launcher refers to the current checkout; moving or removing that checkout requires re-registration or removal of the managed entry. Additional desktop environments and actual icon rendering remain native verification work in 10.3.6.6.
+
+
+## Stage 10.3.6.5 implementation — first CI run pending
+
+[CI workflow](../.github/workflows/ci.yml) verifies pushes and pull requests targeting dev/main on a GitHub-hosted Ubuntu 24.04 amd64 runner. The toolchain uses Go 1.27.3, the repository Node version and pnpm package-manager pin, Task v3.54.0 and the Wails CLI version from go.mod. Go modules and both pnpm lockfiles are cached. Linux development packages include GTK4, WebKitGTK 6.0 and desktop-file-utils.
+
+The workflow runs the existing Taskfile verification, checks generated bindings for drift, runs host and SDK race tests, packages the independent Hello World extension and packages the verified production binary without a second production build. It checks archive checksums, the executable version and user-local installation in a temporary profile. Successful runs upload the Core archive, SHA-256, build-size metrics and a separate Hello World archive (retaining executable permissions).
+
+[Release workflow](../.github/workflows/release.yml) reuses the same verification on manual dispatch or version-tag push. Manual dispatch only creates artifacts. Publication requires a matching vMAJOR.MINOR.PATCH tag on a commit reachable from main and a successful build. Only the publish job receives contents-write permission. No tag, release, branch merge, required status check or repository setting was created or changed by this stage.
+
+The workflow files and Taskfile changes were committed to dev. At initial inspection GitHub returned no run for the workflow-introduction commit. Actual runner provisioning, CI results and publication are unverified. GUI startup, icon matching and interactive X11/Wayland smoke tests are not covered by this headless workflow and remain Stage 10.3.6.6 requirements.

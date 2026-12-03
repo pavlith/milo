@@ -112,10 +112,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Archive Hello World with executable permissions
+        run: tar -czf dist/release/hello-world-linux-amd64.tar.gz -C extensions/examples/hello-world/dist package
+
       - name: Upload Hello World package
         uses: actions/upload-artifact@v4
         with:
           name: milo-hello-world-linux-amd64
-          path: extensions/examples/hello-world/dist/package/
+          path: dist/release/hello-world-linux-amd64.tar.gz
           if-no-files-found: error
           retention-days: 14

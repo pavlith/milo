@@ -76,6 +76,12 @@ Use `task fmt` to format sources, `task version` to inspect the toolchain and `t
 
 `task release` packages the Linux amd64 production build in `dist/release/` with a user-local installer, SVG/PNG icon assets, installation instructions, license notices and a separate SHA-256 file. It checks that `milo --version` agrees with the frontend and Wails product version. API v1 and the Hello World package have their own version metadata. [Changelog](CHANGELOG.md) · [License notices](build/linux/NOTICES.md)
 
+## Continuous integration
+
+[GitHub Actions](https://github.com/pavlith/milo/actions) verifies pushes and pull requests to dev and main on Ubuntu 24.04 amd64. CI uses the Taskfile to run checks, tests, race tests, a production build, independent SDK and Hello World verification, and release installation checks. A successful run retains the Linux archive, checksum, performance size report and Hello World package as downloadable artifacts for 14 days.
+
+`task release:package` packages an existing production build without rebuilding; `task release` still builds first. The Linux Release workflow can be run manually after it is present on the default branch. Manual runs build artifacts without publishing; a pushed version tag matching the product version on a commit reachable from main triggers verification and then GitHub Release publication. Native X11/Wayland and performance measurements still require a desktop session.
+
 ## Repository and license
 
 Milo is hosted at `github.com/pavlith/milo`. Its Git history starts with the Stage 00 Workbench extraction from Slicer, whose earlier history remains at `github.com/pavlith/slicer`. The platform Go module is `github.com/pavlith/milo`. The separately buildable Go SDK uses `github.com/pavlith/milo/sdk/go` with checkout-local replacements in the host and example.
