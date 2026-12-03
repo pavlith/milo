@@ -95,12 +95,12 @@
 
     const isRegionOpen = (region: ResizableRegion) => layout?.isOpen(region) ?? false;
     const isFocusMode = () => layout?.isFocusMode() ?? false;
-    const openCenter = (mode: "command" | "search") => {
+    const openCenter = (mode: "command" | "search" | "shortcuts") => {
         if (!paletteOpen) {
             const focused = document.activeElement;
             paletteOrigin = focused instanceof HTMLElement ? focused : undefined;
         }
-        query = mode === "command" ? ">" : "";
+        query = mode === "command" ? ">" : mode === "shortcuts" ? "?" : "";
         paletteOpen = true;
     };
 
@@ -135,6 +135,11 @@
                 listed: false,
             },
             { available, icon: Search, run: () => openCenter("search") }
+        );
+        add(
+            "action",
+            { id: actionIDs.shortcuts, title: "workbench.shortcuts" },
+            { available, run: () => openCenter("shortcuts") }
         );
         add(
             "action",

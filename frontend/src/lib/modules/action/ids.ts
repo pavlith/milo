@@ -4,6 +4,7 @@ export const welcomeEditor = workbenchOwner + ".welcome";
 export const actionIDs = {
     commands: workbenchOwner + ".commands",
     search: workbenchOwner + ".search",
+    shortcuts: workbenchOwner + ".keyboard-shortcuts",
     quit: workbenchOwner + ".quit",
     settings: "milo.settings.open",
     output: "milo.logger.open",

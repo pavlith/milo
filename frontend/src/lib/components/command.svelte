@@ -11,7 +11,9 @@
     import { useActions } from "$lib/modules/action/context";
     import { titleOf, type ActionIcon, type Binding, type Reference } from "$lib/modules/action/registry";
     import { formatShortcut } from "$lib/modules/action/shortcuts";
-    import { matches, type SearchGroup, type SearchRegistry } from "$lib/modules/search/registry";
+    import { commandKey, loadCommandHistory, rememberCommand } from "$lib/modules/action/history";
+    import { highlightMatch, rankMatches, searchTerms } from "$lib/modules/search/fuzzy";
+    import type { SearchGroup, SearchRegistry } from "$lib/modules/search/registry";
     import { tick, untrack } from "svelte";
 
     let {
@@ -32,37 +34,61 @@
     let input = $state<HTMLInputElement | null>(null);
     let finishSelection: (() => void) | undefined;
     const session = untrack(() => searches.session((update) => (groups = update)));
+    let history = $state.raw(loadCommandHistory());
     let commandMode = $derived(query.startsWith(">"));
+    let shortcutMode = $derived(query.startsWith("?"));
+    let terms = $derived(searchTerms(commandMode || shortcutMode ? query.slice(1) : query));
+    let recentOrder = $derived(new Map(history.map((entry, index) => [commandKey(entry), index])));
     let commands = $derived.by(() => {
         if (!open || !commandMode) return [];
-        return $actions
+        const candidates = $actions
             .filter((action) => action.listed !== false && actions.status({ id: action.id }) === "enabled")
-            .map(({ id, title, description, category, icon, binding }) => ({
-                id,
-                title: titleOf(title, $t),
+            .map(({ id, owner, title, description, category, icon, binding }) => ({
+                id, owner, title: titleOf(title, $t),
                 description: description && $t(description),
-                category: category && $t(category),
-                icon,
-                binding,
-            }))
-            .filter(({ id, title, description, category }) =>
-                matches(query.slice(1), title, description, category, id)
-            );
+                category: category && $t(category), icon, binding,
+            }));
+        return rankMatches(candidates, terms, (item) => [
+            item.title, item.description, item.category, item.id,
+        ], (item) => {
+            const index = recentOrder.get(commandKey(item));
+            return index === undefined ? 0 : 30 - index;
+        });
     });
-    let loading = $derived(!commandMode && groups.some(({ pending }) => pending));
-    let hasResults = $derived(commandMode ? commands.length > 0 : groups.some(({ results }) => results.length));
+    let commandGroups = $derived.by(() => {
+        const grouped = new Map<string, typeof commands>();
+        for (const command of commands) {
+            const label = !terms.length && recentOrder.has(commandKey(command))
+                ? $t("workbench.command.recent")
+                : command.category || $t("workbench.command.other");
+            const group = grouped.get(label);
+            if (group) group.push(command);
+            else grouped.set(label, [command]);
+        }
+        return [...grouped].map(([label, items]) => ({ label, items }));
+    });
+    let shortcuts = $derived.by(() => {
+        if (!open || !shortcutMode) return [];
+        return rankMatches($actions.filter((action) => action.binding).map((action) => ({
+            id: action.id, title: titleOf(action.title, $t),
+            category: action.category && $t(action.category),
+            binding: formatShortcut(action.binding!),
+        })), terms, (item) => [item.title, item.binding, item.category, item.id]);
+    });
+    let loading = $derived(!commandMode && !shortcutMode && groups.some(({ pending }) => pending));
+    let hasResults = $derived(shortcutMode ? shortcuts.length > 0 : commandMode ? commands.length > 0 : groups.some(({ results }) => results.length));
 
     $effect(() => {
         const input = query;
-        if (!open || input.startsWith(">")) return;
+        if (!open || input.startsWith(">") || input.startsWith("?")) return;
         session.query(input, $searches);
         return session.cancel;
     });
 
     $effect(() => {
         // Keep the user's selection during progressive delivery if it still exists.
-        const ids = commandMode
-            ? commands.map(({ id }) => id)
+        const ids = shortcutMode ? [] : commandMode
+            ? commandGroups.flatMap(({ items }) => items.map(({ id }) => id))
             : groups.flatMap(({ results }) =>
                   results
                       .filter((result) => result.action && actions.status(result.action, result.owner) === "enabled")
@@ -77,6 +103,7 @@
 
     function select(ref: Reference, owner = "") {
         if (!open || finishSelection) return;
+        const action = actions.lookup(ref.id);
         void actions.invoke(ref, owner, {
             beforeRun: () =>
                 new Promise<void>((resolve) => {
@@ -84,6 +111,10 @@
                     session.cancel();
                     open = false;
                 }),
+        }).then((success) => {
+            if (success && action && action.listed !== false && !Object.keys(ref.args ?? {}).length) {
+                history = rememberCommand(history, action);
+            }
         });
     }
 
@@ -113,6 +144,12 @@
     }
 </script>
 
+{#snippet highlighted(value: string)}
+    {#each highlightMatch(value, terms) as part}
+        {#if part.match}<mark class="bg-transparent font-semibold text-current underline">{part.text}</mark>{:else}{part.text}{/if}
+    {/each}
+{/snippet}
+
 {#snippet item(
     key: string,
     title: string,
@@ -134,8 +171,8 @@
             {#if icon}{@const Icon = icon}<Icon />{/if}
         </span>
         <span class="min-w-0 flex-1 truncate">
-            {title}
-            {#if description}<span class="text-muted-foreground ms-2 text-xs">{description}</span>{/if}
+            {@render highlighted(title)}
+            {#if description}<span class="text-muted-foreground ms-2 text-xs">{@render highlighted(description)}</span>{/if}
         </span>
         {#if binding}
             <CommandShortcut
@@ -154,8 +191,8 @@
     shouldFilter={false}
     onOpenAutoFocus={focusInput}
     onCloseAutoFocus={restoreFocus}
-    title={$t(commandMode ? "workbench.command" : "workbench.search")}
-    description={$t(commandMode ? "workbench.command.description" : "workbench.search.description")}
+    title={$t(shortcutMode ? "workbench.shortcuts" : commandMode ? "workbench.command" : "workbench.search")}
+    description={$t(shortcutMode ? "workbench.shortcuts.description" : commandMode ? "workbench.command.description" : "workbench.search.description")}
     class={[
         "top-[min(12vh,6rem)]! sm:max-w-[32rem]",
         "[&_[data-slot=command]]:h-auto! [&_[data-slot=command]]:min-h-0 [&_[data-slot=command]]:p-0!",
@@ -168,22 +205,35 @@
         bind:ref={input}
         bind:value={query}
         maxlength={256}
-        aria-label={$t(commandMode ? "workbench.command.placeholder" : "workbench.search.placeholder")}
-        placeholder={$t(commandMode ? "workbench.command.placeholder" : "workbench.search.placeholder")}
+        aria-label={$t(shortcutMode ? "workbench.shortcuts.placeholder" : commandMode ? "workbench.command.placeholder" : "workbench.search.placeholder")}
+        placeholder={$t(shortcutMode ? "workbench.shortcuts.placeholder" : commandMode ? "workbench.command.placeholder" : "workbench.search.placeholder")}
     />
     <CommandList class="max-h-[min(22rem,calc(88dvh_-_5rem))] min-h-0 scroll-py-2 scrollbar-thin p-2">
-        {#if commandMode}
-            {#each commands as command (command.id)}
-                {@render item(command.id, command.title, command.icon, command.description, command.binding, {
-                    id: command.id,
-                })}
+        {#if shortcutMode}
+            <ul aria-label={$t("workbench.shortcuts")} class="divide-y">
+                {#each shortcuts as shortcut (shortcut.id)}
+                    <li class="flex min-h-9 items-center gap-3 px-3 py-1.5">
+                        <span class="min-w-0 flex-1 wrap-anywhere">{@render highlighted(shortcut.title)}</span>
+                        <kbd class="border-border shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs whitespace-nowrap">{shortcut.binding}</kbd>
+                    </li>
+                {/each}
+            </ul>
+        {:else if commandMode}
+            {#each commandGroups as group (group.label)}
+                <CommandGroup forceMount heading={group.label}>
+                    {#each group.items as command (command.id)}
+                        {@render item(command.id, command.title, command.icon, command.description, command.binding, {
+                            id: command.id,
+                        })}
+                    {/each}
+                </CommandGroup>
             {/each}
         {:else}
             {#each groups as group (group.provider.id)}
                 {#if group.results.length}
                     <CommandGroup forceMount heading={$t(group.provider.label)}>
                         {#each group.results as result (result.id)}
-                            {@const binding = $actions.find(({ id }) => id === result.action?.id)?.binding}
+                            {@const binding = result.action && actions.lookup(result.action.id)?.binding}
                             {@render item(
                                 resultKey(result),
                                 result.title,
@@ -207,7 +257,7 @@
             <p role="status" class="text-muted-foreground px-3 py-2 text-xs">{$t("system.loading")}</p>
         {:else if !hasResults}
             <p role="status" class="text-muted-foreground px-3 py-8">
-                {$t(commandMode ? "workbench.command.empty" : "workbench.search.empty")}
+                {$t(shortcutMode ? "workbench.shortcuts.empty" : commandMode ? "workbench.command.empty" : "workbench.search.empty")}
             </p>
         {/if}
     </CommandList>

@@ -2,9 +2,8 @@ import type { ContributionRegistry } from "$lib/contributions";
 import type { EditorChoice, EditorWorkspace } from "$lib/editors/model";
 import { actionIDs, workbenchOwner } from "../action/ids";
 import { titleOf, type Action, type Translate } from "../action/registry";
-import { filterSettings } from "../settings/entries";
 import type { SettingsState } from "../settings/state";
-import { matches } from "./registry";
+import { rankMatches, searchTerms } from "./fuzzy.ts";
 
 export function registerBuiltinSearch(
     registry: ContributionRegistry,
@@ -29,7 +28,7 @@ export function registerBuiltinSearch(
                 query: (query, limit) => {
                     const t = translate();
                     if (!query) return [];
-                    return actionList()
+                    const candidates = actionList()
                         .filter(
                             ({ id, listed }) => listed !== false && actions.status({ id }, workbenchOwner) === "enabled"
                         )
@@ -40,9 +39,10 @@ export function registerBuiltinSearch(
                             icon,
                             action: { id },
                             category: category && t(category),
-                        }))
-                        .filter((item) => matches(query, item.title, item.description, item.category, item.id))
-                        .slice(0, limit);
+                        }));
+                    return rankMatches(candidates, searchTerms(query), (item) => [
+                        item.title, item.description, item.category, item.id,
+                    ]).slice(0, limit);
                 },
             }
         );
@@ -86,10 +86,12 @@ export function registerBuiltinSearch(
                             resource: choice.resource,
                             action: { id: actionIDs.openEditor, args: { choice: choice.id } },
                         }));
-                    return [...open, ...available]
-                        .filter((item) => matches(query, item.title, item.description, item.resource))
-                        .filter((item) => actions.status(item.action, workbenchOwner) === "enabled")
-                        .slice(0, limit);
+                    const candidates = [...open, ...available].filter(
+                        (item) => actions.status(item.action, workbenchOwner) === "enabled"
+                    );
+                    return rankMatches(candidates, searchTerms(query), (item) => [
+                        item.title, item.description, item.resource,
+                    ], (item) => item.id.startsWith("tab.") ? 50 : 0).slice(0, limit);
                 },
             }
         );
@@ -109,15 +111,17 @@ export function registerBuiltinSearch(
                 const state = preferences();
                 if (state.status !== "ready" || !query) return [];
                 const t = translate();
-                return filterSettings(state.value.entries ?? [], query, t)
-                    .slice(0, limit)
-                    .map(({ schema }) => ({
-                        id: schema.id,
-                        title: t(schema.label),
-                        description: t("settings.category." + schema.category),
-                        resource: schema.id,
-                        action: { id: actionIDs.settings, args: { category: schema.category } },
-                    }));
+                const candidates = (state.value.entries ?? []).map(({ schema }) => ({
+                    id: schema.id,
+                    title: t(schema.label),
+                    description: t("settings.category." + schema.category),
+                    details: [t(schema.description ?? ""), ...(schema.options ?? []).map((option) => t("settings.option." + option))].join(" "),
+                    resource: schema.id,
+                    action: { id: actionIDs.settings, args: { category: schema.category } },
+                }));
+                return rankMatches(candidates, searchTerms(query), (item) => [
+                    item.title, item.description, item.details, item.resource,
+                ]).slice(0, limit).map(({ details: _details, ...item }) => item);
             },
         }
     );
