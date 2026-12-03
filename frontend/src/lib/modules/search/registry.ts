@@ -229,12 +229,3 @@ export interface SearchGroup {
     results: readonly Result[];
     error?: "timeout" | "failed";
 }
-
-export function matches(query: string, ...fields: (string | undefined)[]) {
-    const text = fields.join(" ").toLocaleLowerCase();
-    return query
-        .trim()
-        .toLocaleLowerCase()
-        .split(/\s+/)
-        .every((word) => text.includes(word));
-}
