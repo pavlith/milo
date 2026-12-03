@@ -14,6 +14,7 @@
     let client = $state.raw<MailClient>();
     let surface = $state.raw<Surface>();
     let resources = $state.raw<readonly ActiveResource[]>([]);
+    let subscribeRefresh = $state.raw<(listener: () => void) => () => void>();
     let locale = $state<Locale>("en");
     let failed = $state(false);
     let folder = $state.raw<Folder | null>();
@@ -51,6 +52,7 @@
                     }
                 });
                 bridge.onResources((value) => (resources = value));
+                subscribeRefresh = bridge.onRefresh;
                 surface = bridge.surface;
                 client = mailClient(bridge);
                 if (surface.kind === "editor" && surface.id === inboxId) void readFolder();
@@ -67,7 +69,7 @@
 
 {#if client && surface}
     {#if surface.kind === "view"}
-        <Sidebar {client} {locale} activeFolder={activeMailboxFolder(resources, inboxId, messageId)} />
+        <Sidebar {client} {locale} {subscribeRefresh} activeFolder={activeMailboxFolder(resources, inboxId, messageId)} />
     {:else if surface.kind === "settings"}
         <Accounts {client} {locale} section={surface.section} />
     {:else if surface.kind === "statusItem"}

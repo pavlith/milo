@@ -9,7 +9,7 @@ From the repository root:
 
 In a Milo Linux build with resource editor support, open **Edit → Extensions**, install the
 absolute path to `extensions/mail/dist/package`, review the permissions
-and activate Mail. Select Mail in the activity bar and open its editor.
+and activate Mail. Select Mail in the activity bar and open a folder from the account tree. The Primary Sidebar header refreshes local accounts and expanded folders without recreating the view. Account-level sync remains a separate action.
 Use **Create demo mailbox** to insert a reserved synthetic account with two
 folders and three local messages. Activation never seeds data automatically.
 The demo action is idempotent and does not send anything.

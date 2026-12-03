@@ -8,7 +8,12 @@
     import FolderPicker from "../../shared/folder-picker.svelte";
     import Icon from "../../shared/sidebar-icon.svelte";
 
-    let { client, locale, activeFolder }: { client: MailClient; locale: Locale; activeFolder?: string } = $props();
+    let { client, locale, activeFolder, subscribeRefresh }: {
+        client: MailClient;
+        locale: Locale;
+        activeFolder?: string;
+        subscribeRefresh?: (listener: () => void) => () => void;
+    } = $props();
     let t = $derived(translator(locale));
     let selected = $state.raw<Folder>();
     let error = $state(false);
@@ -38,7 +43,10 @@
         const first = list.items[0];
         if (!initialized && first) {
             initialized = true;
-            if (!activeFolder) expanded.add(first.id);
+            // A stale or unresolved active resource must not leave the only
+            // visible account collapsed on startup.
+            const preferred = untrack(() => selected?.accountId);
+            expanded.add(list.items.find(({ id }) => id === preferred)?.id ?? first.id);
         }
     });
 
@@ -59,6 +67,7 @@
     });
 
     function refreshLocal() {
+        if (list.loading) return;
         refreshVersion++;
         void list.refresh();
     }
@@ -80,7 +89,9 @@
 
     onMount(() => {
         void list.refresh();
+        const unsubscribe = subscribeRefresh?.(refreshLocal);
         return () => {
+            unsubscribe?.();
             navigationRequest++;
             list.invalidate();
         };
@@ -88,16 +99,7 @@
 </script>
 
 <nav class="mail-ui mail-sidebar" aria-label={t("mail")}>
-    <header class="mail-sidebar-toolbar">
-        <h2>{t("accounts")}</h2>
-        <div class="mail-sidebar-actions">
-            <button type="button" class="mail-sidebar-icon" title={t("refresh")} aria-label={t("refresh")} disabled={list.loading} onclick={refreshLocal}>
-                <Icon name="refresh" />
-            </button>
-        </div>
-    </header>
-
-    <div class="mail-sidebar-scroll" aria-busy={list.loading && !list.loaded}>
+    <div class="mail-sidebar-scroll" aria-busy={list.loading}>
         {#if error}<p class="mail-sidebar-note mail-error" role="alert">{t("openFailed")}</p>{/if}
         {#if list.failed}
             <p class="mail-sidebar-note mail-error" role="alert">{t("accountsFailed")}</p>
@@ -119,7 +121,7 @@
                 <div class="mail-sidebar-account-header">
                     <button class="mail-sidebar-account-toggle" type="button" aria-expanded={isOpen} title={account.address} onclick={() => toggle(account.id)}>
                         <span class="mail-sidebar-chevron" class:expanded={isOpen}><Icon name="chevron" /></span>
-                        <Icon name="mail" />
+                        <span class="mail-sidebar-account-icon"><Icon name="mail" /></span>
                         <span class="mail-clip">{account.address}</span>
                     </button>
                     {#if account.host}
@@ -153,5 +155,4 @@
             <button class="mail-sidebar-link" type="button" disabled={list.loading} onclick={list.more}>{t("moreAccounts")}</button>
         {/if}
     </div>
-
 </nav>

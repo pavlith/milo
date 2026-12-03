@@ -149,3 +149,7 @@ The Go SDK also accepts `protocol.MessageRef{Key: "greeting", Args: []string{"Mi
 ### Consistent settings layout
 
 The optional shared stylesheet `sdk/typescript/settings.css` provides semantic, responsive settings content, group, heading, row, copy, action and select classes. Bundle it into the extension frontend; do not rely on host DOM or stylesheet inheritance. Use the existing color tokens, extension-owned translations and platform-appropriate controls. Keep the page title in the host, organize extension content into groups, and retain touch-sized controls in bundled Android settings. The Mail extension demonstrates the shared layout. Active desktop extensions with registered settings pages expose shortcuts in Settings → Extensions.
+
+### Primary Sidebar refresh
+
+A desktop primary view can opt into the host header refresh button with `bridge.onRefresh(listener)`. Register the listener when the view mounts and call the returned unsubscribe during teardown. The Workbench shows the button only while a listener is registered on the authenticated view port. Refresh should reload local view data without resetting navigation or recreating the frame. It is not a request to synchronize remote data. Other surfaces and older packages remain compatible; they do not gain a refresh button automatically. Primary Sidebar visibility remains controlled by the activity bar and Workbench layout actions.

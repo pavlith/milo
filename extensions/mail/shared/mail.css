@@ -214,26 +214,12 @@
     background: var(--sidebar);
     color: var(--sidebar-foreground);
 }
-.mail-sidebar-toolbar,
 .mail-sidebar-account-header {
     display: flex;
     align-items: center;
     min-width: 0;
     gap: 2px;
 }
-.mail-sidebar-toolbar {
-    padding: 5px 8px;
-    flex: none;
-    justify-content: space-between;
-    border-bottom: 1px solid var(--border);
-}
-.mail-sidebar-toolbar h2 {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: .025em;
-    color: var(--muted-foreground);
-}
-.mail-sidebar-actions { display: flex; gap: 2px; }
 .mail-sidebar-icon {
     display: inline-flex;
     width: 26px;
@@ -256,10 +242,11 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 4px 5px;
+    padding: 2px 6px 6px;
+    scrollbar-width: thin;
 }
-.mail-sidebar-account { min-width: 0; margin-bottom: 3px; }
-.mail-sidebar-account-header { min-height: 30px; }
+.mail-sidebar-account { min-width: 0; margin-bottom: 2px; }
+.mail-sidebar-account-header { min-height: 28px; }
 .mail-sidebar-account-toggle,
 .mail-sidebar-link,
 .mail-folder {
@@ -277,20 +264,26 @@
 }
 .mail-sidebar-account-toggle {
     flex: 1;
-    padding: 4px;
+    padding: 3px 4px;
     min-height: 28px;
-    font-weight: 600;
+    font-weight: 500;
 }
 .mail-sidebar :is(svg, .mail-sidebar-chevron) { flex: none; }
-.mail-sidebar-chevron { display: inline-flex; color: var(--muted-foreground); }
+.mail-sidebar-chevron,
+.mail-sidebar-account-icon { display: inline-flex; color: var(--muted-foreground); }
+.mail-sidebar-account-icon { flex: none; }
 .mail-sidebar-chevron.expanded { transform: rotate(90deg); }
 .mail-folder {
     width: 100%;
-    min-height: 27px;
-    padding: 3px 6px 3px 25px;
+    min-height: 28px;
+    padding: 3px 6px 3px 26px;
 }
 .mail-folder > svg { color: var(--muted-foreground); }
 .mail-folder[data-selected] > svg { color: inherit; }
+.mail-sidebar .mail-folder[data-selected]:hover {
+    background: var(--selection);
+    color: var(--selection-foreground);
+}
 .mail-sidebar-note {
     padding: 6px 8px;
     font-size: 12px;
