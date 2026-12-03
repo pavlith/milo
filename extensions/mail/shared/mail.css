@@ -1,3 +1,5 @@
+@import "../../../sdk/typescript/settings.css";
+
 .mail-ui {
     min-width: 0;
     color: var(--foreground);
@@ -245,35 +247,58 @@
     overflow-wrap: anywhere;
 }
 .mail-settings {
-    max-width: 62ch;
-    margin-inline: auto;
-    padding: 12px;
-}
-.mail-settings > section {
-    display: grid;
-    gap: 8px;
-    padding-block: 10px;
-    border-bottom: 1px solid var(--border);
+    --mail-control: 32px;
+    min-height: 100%;
     overflow-wrap: anywhere;
 }
-.mail-settings > section:last-child {
-    border-bottom: 0;
+.mail-settings.mail-touch {
+    --mail-control: var(--mobile-touch, 48px);
+    min-height: auto;
+}
+.mail-settings > section { overflow-wrap: anywhere; }
+.mail-settings .milo-settings-heading h2 { font-size: 14px; }
+.mail-settings .milo-settings-row { align-items: center; }
+.mail-settings .milo-settings-row:last-child { padding-bottom: 0; }
+.mail-settings .milo-settings-select {
+    width: 10rem;
+    min-height: var(--mail-control);
 }
 .mail-settings form {
     display: grid;
-    gap: 8px;
-    max-width: 44ch;
+    gap: 10px;
+    max-width: 34rem;
 }
-.mail-settings form label,
-.mail-select-label {
+.mail-settings form label {
     display: grid;
-    gap: 3px;
+    gap: 4px;
     min-width: 0;
 }
+.mail-settings-form {
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    min-width: 0;
+}
+.mail-settings-empty {
+    padding: 12px;
+    color: var(--muted-foreground);
+    border: 1px dashed var(--border);
+    border-radius: 4px;
+}
 .mail-account {
-    padding-block: 7px;
     border-bottom: 1px solid var(--border);
 }
-.mail-account:last-child {
-    border-bottom: 0;
+.mail-account:last-child { border-bottom: 0; }
+.mail-account-summary {
+    display: flex;
+    list-style: none;
+    cursor: pointer;
 }
+.mail-account-summary::-webkit-details-marker { display: none; }
+.mail-account-summary .mail-stack { gap: 3px; }
+.mail-account-summary .mail-manage-label { margin-inline-start: auto; }
+.mail-account[open] .mail-disclosure { transform: rotate(180deg); }
+.mail-account > .mail-settings-form { margin-bottom: 10px; }
+.mail-touch .milo-settings-row .milo-settings-copy { flex-basis: 100%; }
+.mail-touch .milo-settings-actions { margin-inline-start: 0; justify-content: flex-start; }
+.mail-touch .milo-settings-select { font-size: 16px; }

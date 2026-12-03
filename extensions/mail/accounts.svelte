@@ -44,6 +44,10 @@
         }
     );
 
+    $effect(() => {
+        if (job.current?.kind === "add" && job.current.state === "done") addForm = false;
+    });
+
     async function loadDensity() {
         try {
             density = await client.density();
@@ -98,17 +102,24 @@
     });
 </script>
 
-<div class={["mail-ui mail-settings", mobile && "mail-touch"]}>
-    <section>
-        <h2>{t("accounts")}</h2>
+<div class={["mail-ui mail-settings milo-settings-content", mobile && "mail-touch"]}>
+    <section class="milo-settings-group">
+        <div class="milo-settings-heading">
+            <h2>{t("accounts")}</h2>
+            {#if available}
+                <button type="button" class="mail-button mail-button-primary" aria-expanded={addForm} aria-controls="mail-add-account" onclick={() => (addForm = !addForm)}>
+                    <span aria-hidden="true">{addForm ? "−" : "+"}</span>{t("add")}
+                </button>
+            {/if}
+        </div>
         {#if list.loading && !list.loaded}<p role="status">{t("loading")}</p>{/if}
         {#if list.failed}
             <p class="mail-error" role="alert">{t("accountsFailed")}</p>
             <div><Button onclick={reload}>{t("retry")}</Button></div>
         {:else if list.loaded}
-            <p class="mail-muted">{t(available ? "storageReady" : "storageUnavailable")}</p>
+            <p class={available ? "mail-muted" : "mail-error"} role={available ? "status" : "alert"}>{t(available ? "storageReady" : "storageUnavailable")}</p>
             {#if !available}<div><Button onclick={reload}>{t("retry")}</Button></div>{/if}
-            {#if !list.items.length}<p>{t("noAccounts")}</p>{/if}
+            {#if !list.items.length && !addForm}<p class="mail-settings-empty">{t("noAccounts")}</p>{/if}
         {/if}
 
         {#if job.rejected && job.rejected !== "sync" && job.rejected !== "cancel"}
@@ -123,19 +134,23 @@
         {/if}
 
         {#if available}
-            <details bind:open={addForm}>
-                <summary>{t("add")}</summary>
-                {#if addForm}<AccountForm {t} disabled={job.busy} save={(args) => void job.start("add", args)} />{/if}
-            </details>
+            <div id="mail-add-account" hidden={!addForm}>
+                {#if addForm}
+                    <div class="mail-settings-form"><AccountForm {t} disabled={job.busy} save={(args) => void job.start("add", args)} /></div>
+                {/if}
+            </div>
         {/if}
 
         {#each list.items as account (account.id)}
-            <div class="mail-account">
-                <strong>{account.address}</strong>
-                <p class="mail-muted">{account.host} · TLS {account.port} · {account.username}</p>
-                <details>
-                    <summary>{t("manage")}</summary>
-                    <div class="mail-stack">
+            <details class="mail-account">
+                <summary class="milo-settings-row mail-account-summary">
+                    <span class="milo-settings-copy mail-stack">
+                        <strong>{account.address}</strong>
+                        <span class="mail-muted">{account.host} · TLS {account.port} · {account.username}</span>
+                    </span>
+                    <span class="mail-button mail-button-outline mail-manage-label">{t("manage")} <span aria-hidden="true" class="mail-disclosure">⌄</span></span>
+                </summary>
+                <div class="mail-stack mail-settings-form">
                         <details>
                             <summary>{t("edit")}</summary>
                             {#key account.address + "|" + account.host + "|" + account.port + "|" + account.username}
@@ -168,16 +183,15 @@
                                 </form>
                             </details>
                         {/if}
-                    </div>
-                </details>
-            </div>
+                </div>
+            </details>
         {/each}
         {#if list.next}
             <div><Button disabled={list.loading} onclick={list.more}>{t("moreAccounts")}</Button></div>
         {/if}
     </section>
-    <section>
-        <h2>{t("synchronization")}</h2>
+    <section class="milo-settings-group">
+        <div class="milo-settings-heading"><h2>{t("synchronization")}</h2></div>
         <p class="mail-muted">{t("syncHelp")}</p>
         {#if job.unavailable || job.rejected === "sync" || job.rejected === "cancel"}
             <p class="mail-error" role="alert">{t(job.unavailable ? "statusFailed" : rejected[job.rejected!])}</p>
@@ -193,22 +207,21 @@
             </div>
         {/if}
         {#each list.items as account (account.id)}
-            <div class="mail-flex">
-                <Button disabled={!available || job.busy} onclick={() => job.start("sync", { account: account.id })}>
-                    {t("sync")} · {account.address}
-                </Button>
-                <span class="mail-muted">
-                    {account.lastSync ? t("lastSync") + " · " + date(account.lastSync) : t("noLastSync")}
-                </span>
+            <div class="milo-settings-row">
+                <div class="milo-settings-copy">
+                    <strong>{account.address}</strong>
+                    <p class="mail-muted">{account.lastSync ? t("lastSync") + " · " + date(account.lastSync) : t("noLastSync")}</p>
+                </div>
+                <div class="milo-settings-actions"><Button disabled={!available || job.busy} onclick={() => job.start("sync", { account: account.id })}>{t("sync")}</Button></div>
             </div>
         {/each}
     </section>
-    <section>
-        <h2>{t("appearance")}</h2>
+    <section class="milo-settings-group">
+        <div class="milo-settings-heading"><h2>{t("appearance")}</h2></div>
         {#if densityFailed}<p class="mail-error" role="alert">{t("densityFailed")}</p>{/if}
-        <label class="mail-select-label">
-            {t("density")}
-            <select
+        <div class="milo-settings-row">
+            <label class="milo-settings-copy" for="mail-density">{t("density")}</label>
+            <div class="milo-settings-actions"><select id="mail-density" class="milo-settings-select"
                 value={density}
                 disabled={!density || densityPending}
                 onchange={(event) => {
@@ -219,13 +232,15 @@
             >
                 <option value="compact">{t("compact")}</option>
                 <option value="comfortable">{t("comfortable")}</option>
-            </select>
-        </label>
+            </select></div>
+        </div>
     </section>
-    <section>
-        <h2>{t("developers")}</h2>
-        <p class="mail-muted">{t("demoHelp")}</p>
-        <div><Button disabled={demo === "running"} onclick={createDemo}>{t("demo")}</Button></div>
+    <section class="milo-settings-group">
+        <div class="milo-settings-heading"><h2>{t("developers")}</h2></div>
+        <div class="milo-settings-row">
+            <p class="mail-muted milo-settings-copy">{t("demoHelp")}</p>
+            <div class="milo-settings-actions"><Button disabled={demo === "running"} onclick={createDemo}>{t("demo")}</Button></div>
+        </div>
         {#if demo === "done"}<p role="status">{t("demoDone")}</p>{/if}
         {#if demo === "failed"}<p class="mail-error" role="alert">{t("demoFailed")}</p>{/if}
     </section>
