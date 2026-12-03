@@ -26,7 +26,7 @@
         documentSource: () => Promise<string>;
         subscribeResources?: (publish: (resources: readonly ActiveResource[]) => void) => () => void;
         attachRefresh?: (handler: () => void) => () => void;
-        setResourceTitle?: (value: unknown) => boolean;
+        setResourceTitle?: (value: unknown, icon?: unknown) => boolean;
         call: (method: string, params: unknown, signal: AbortSignal) => Promise<unknown>;
     } = $props();
 
@@ -125,7 +125,7 @@
                 if (lifetime.signal.aborted) return;
                 // UI-only metadata: identity is captured by the host, never sent by the frame.
                 if (data?.type === "milo.editor.title") {
-                    if (surface.kind === "editor") setResourceTitle?.(data.title);
+                    if (surface.kind === "editor") setResourceTitle?.(data.title, data.icon);
                     return;
                 }
                 // Optional UI-only capability on this already authenticated port.

@@ -107,7 +107,12 @@ export function connectExtensions(
                     documentSource,
                     attachRefresh,
                     setResourceTitle: kind === "editor" && tab?.resource && tab.ownerId === owner && tab.editorTypeId === entry.id
-                        ? (value) => manager.setResourceTitle(tab, value)
+                        ? (value, iconName) => {
+                            // Accept only host-owned icon identifiers, not markup or URLs.
+                            const icon = typeof iconName === "string" ? nativeCommandIcon(iconName) : undefined;
+                            if (iconName !== undefined && !icon) return false;
+                            return manager.setResourceTitle(tab, value, icon);
+                        }
                         : undefined,
                     call: async (method, params, signal) => {
                         const server = await api();

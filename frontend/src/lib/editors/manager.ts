@@ -122,7 +122,8 @@ export class EditorManager {
     // A renderer may rename only the resource tab to which the host bound it.
     setResourceTitle(
         identity: Pick<EditorTab, "id" | "ownerId" | "editorTypeId" | "resource">,
-        value: unknown
+        value: unknown,
+        icon?: EditorTab["icon"]
     ): boolean {
         if (this.shuttingDown || this.unmounted) return false;
         const tab = this.tab(identity.id);
@@ -133,8 +134,9 @@ export class EditorManager {
         const title = resourceTitle(value);
         if (!title) return false;
         const previous = tab.title;
-        if (typeof previous !== "string" && previous.en === title.en && previous.ru === title.ru) return true;
-        this.changeTab(tab.id, (item) => ({ ...item, title }));
+        const nextIcon = icon ?? tab.icon;
+        if (typeof previous !== "string" && previous.en === title.en && previous.ru === title.ru && tab.icon === nextIcon) return true;
+        this.changeTab(tab.id, (item) => ({ ...item, title, icon: nextIcon }));
         return true;
     }
 
