@@ -76,4 +76,5 @@ subprocesses on Android. No mobile extension compatibility is implied.
 The mobile diagnostic uses Wails' supported by-name binding API so the temporary
 Android service does not require desktop-generated binding stubs. The future
 shared runtime and platform adapters belong to M02–M03. See [Mobile
-Foundation](MOBILE.md). APK and native verification remain pending.
+Foundation](MOBILE.md). ARM64 APK CI and owner-reported phone smoke passed on
+2026-12-03.

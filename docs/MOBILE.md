@@ -2,8 +2,10 @@
 
 ## M01 — Android Bootstrap & APK Proof of Concept
 
-Status: source implementation; APK build, frontend checks and native verification
-pending. Linux remains the supported release target. Successful Android CI runs retain experimental APK artifacts; public release and native verification remain pending.
+Status: Completed for the M01 ARM64 proof of concept (2026-12-03). Android and
+Linux CI passed and the owner confirmed all seven phone smoke checklist items.
+Linux remains the supported release target; Android public distribution is
+outside M01.
 
 The existing Wails `v3.2.0-nightly.20261123` pin is unchanged. Android uses
 Wake, the existing Svelte/Vite frontend and Carbon-inspired shadcn components.
@@ -89,8 +91,8 @@ its local data). No signing credentials are stored in the repository.
 
 Linux CI and Linux Release remain independent. Android CI does not start an
 emulator and therefore cannot establish that the UI, Go bridge or events
-work on-device. First successful CI execution and the device smoke are
-still required.
+work on-device. The first successful CI execution and owner phone smoke are
+recorded below.
 
 ## Device smoke checklist
 
@@ -127,10 +129,21 @@ correlation validation. The two tested files were byte-identical to their Git
 blobs (verified by git hash-object). This tests the dependency-free diagnostic
 service, not the pinned Go 1.26 module build or native Wails event delivery.
 
-Full repository checkout, Android SDK/NDK, Wails CLI, pnpm and
-Go Task were unavailable in the editing environment. No APK build, APK
-signature inspection, full frontend check, Linux build or device smoke has
-been executed. Android CI has verified SDK/NDK installation and Wails doctor. The earlier
-production APK plan failed because Wake requires AAB in production mode. The
-AAB-to-APK conversion and the device runtime still require a successful run. M01 must not be marked Completed
-until the acceptance checks pass.
+### M01 acceptance — 2026-12-03
+
+Commit [5e8dfe5](https://github.com/pavlith/milo/commit/5e8dfe5c80d507ac6ae6ff9adf3d022061fac814)
+passed both [Android CI #47057512800](https://github.com/pavlith/milo/actions/runs/47057512800)
+and [Linux CI #47057512794](https://github.com/pavlith/milo/actions/runs/47057512794).
+Android CI passed prerequisites, frontend checks, Go diagnostic tests, Wake AAB
+build, Bundletool APK conversion, package/version/ABI/signature/checksum
+validation and artifact upload. The artifact `milo-android-arm64` was
+8,414,722 bytes (archive size).
+
+The owner confirmed all seven interactive phone smoke checklist items:
+APK install, launch without crash, Mobile Foundation screen, Go connection
+Connected, private storage Verified, Go event Received, light/dark theme switch.
+This is owner-reported physical-device verification; the device model, Android
+version, rotation/inset checks and logcat output were not supplied. No
+independent device run or broader compatibility claim is made. The x86_64
+emulator target and store signing remain unverified. M01's bounded ARM64 proof
+of concept is accepted.

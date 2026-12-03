@@ -28,7 +28,7 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 10.3.6.2 | Frontend and rendering optimization | Implemented; native verification pending | Coalesced workspace persistence, visibility-scoped Output subscription and batched search publications |
 | 10.3.6.3 | Legacy and dependency cleanup | Implemented; verification pending | Removed obsolete drag-and-drop dependency, unused sidebar component and superseded search helper |
 | 10.3.6.4 | Linux desktop integration | Implemented; native verification pending | Embedded icon, XDG user-local registration, development and release launchers |
-| 10.3.6.5 | GitHub Actions & CI/CD | Implemented; first CI run pending | Linux verification, SDK and example checks, downloadable release artifacts, guarded tag publication |
+| 10.3.6.5 | GitHub Actions & CI/CD | Implemented; Linux CI passed | Linux verification, SDK and example checks, downloadable release artifacts, guarded tag publication |
 | 10.3.6.6 | Final verification and Mail readiness | Planned | Full regression checks, native icon and X11/Wayland verification, actual before/after metrics and SDK limitations |
 | 11 | Mail extension migration | Planned | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
 | 12 | Marketplace and public distribution | Planned | Actual isolation/trust policy, package integrity, publisher validation, update rollback and registry UI |
@@ -39,7 +39,7 @@ Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `s
 
 | Stage | Scope | Status |
 | --- | --- | --- |
-| M01 | Android Bootstrap & APK Proof of Concept | Source and APK CI implemented; first successful APK build and native verification pending |
+| M01 | Android Bootstrap & APK Proof of Concept | Completed (ARM64 CI and owner-reported phone smoke) |
 | M02 | Shared Workbench Runtime | Planned |
 | M03 | Platform Abstraction Layer | Planned |
 | M04 | Mobile Design System | Planned |
@@ -409,7 +409,7 @@ The workflow runs the existing Taskfile verification, checks generated bindings 
 
 [Release workflow](../.github/workflows/release.yml) reuses the same verification on manual dispatch or version-tag push. Manual dispatch only creates artifacts. Publication requires a matching vMAJOR.MINOR.PATCH tag on a commit reachable from main and a successful build. Only the publish job receives contents-write permission. No tag, release, branch merge, required status check or repository setting was created or changed by this stage.
 
-The workflow files and Taskfile changes were committed to dev. At initial inspection GitHub returned no run for the workflow-introduction commit. Actual runner provisioning, CI results and publication are unverified. GUI startup, icon matching and interactive X11/Wayland smoke tests are not covered by this headless workflow and remain Stage 10.3.6.6 requirements.
+The workflow files and Taskfile changes were committed to dev. At initial inspection GitHub returned no run for the workflow-introduction commit. Subsequent [Linux CI #47057512794](https://github.com/pavlith/milo/actions/runs/47057512794) passed on 2026-12-03. Tagged release publication remains unverified. GUI startup, icon matching and interactive X11/Wayland smoke tests are not covered by this headless workflow and remain Stage 10.3.6.6 requirements.
 
 
 ### Debian package delivery
