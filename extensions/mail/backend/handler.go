@@ -110,6 +110,9 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 			ID + ".seen-set":     jobs.flagAction(current, "seen"),
 			ID + ".favorite-set": jobs.flagAction(current, "favorite"),
 			ID + ".move-message": jobs.moveAction(current),
+			ID + ".draft-save": jobs.draftSave(current),
+			ID + ".smtp-save": jobs.smtpSave(current),
+			ID + ".draft-send": jobs.sendDraft(current),
 			ID + ".density-set": func(ctx context.Context, args map[string]string) error {
 				density := args["density"]
 				if len(args) != 1 || (density != "compact" && density != "comfortable") {
@@ -130,6 +133,28 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 		Data: map[string]func(context.Context, json.RawMessage) (any, error){
 			ID + ".imap-accounts": listAccounts(true),
 			ID + ".mailboxes":     listAccounts(false),
+			ID + ".draft": func(ctx context.Context,input json.RawMessage)(any,error){
+				var req struct{ ID string `json:"id"` }
+				if protocol.Decode(input,&req)!=nil||req.ID==""||len(req.ID)>64{return nil,invalidInput()}
+				s,err:=current();if err!=nil{return nil,err}
+				d,err:=s.draft(ctx,req.ID)
+				if errors.Is(err,sql.ErrNoRows){return nil,nil}
+				return d,err
+			},
+			ID + ".drafts": func(ctx context.Context,input json.RawMessage)(any,error){
+				var req struct{ After string `json:"after"` }
+				if protocol.Decode(input,&req)!=nil||len(req.After)>64{return nil,invalidInput()}
+				s,err:=current();if err!=nil{return nil,err}
+				return s.drafts(ctx,req.After)
+			},
+			ID + ".smtp-settings": func(ctx context.Context,input json.RawMessage)(any,error){
+				var req struct{ Account string `json:"account"` }
+				if protocol.Decode(input,&req)!=nil||req.Account==""||len(req.Account)>128{return nil,invalidInput()}
+				s,err:=current();if err!=nil{return nil,err}
+				c,_,err:=s.smtpSettings(ctx,req.Account)
+				if errors.Is(err,sql.ErrNoRows){return nil,nil}
+				return c,err
+			},
 			ID + ".density": func(ctx context.Context, input json.RawMessage) (any, error) {
 				if protocol.Decode(input, &struct{}{}) != nil {
 					return nil, invalidInput()

@@ -101,3 +101,19 @@ The shared Mail backend and desktop/Android UI now support read/unread, automati
 ### 11.3 — real IMAP folders and Unified Inbox
 
 Added LIST-based folder discovery, per-folder manual synchronization, a virtual chronological Unified Inbox and a same-account reader destination picker. SPECIAL-USE roles are localized; UIDVALIDITY and stable local folder identities are preserved. Schema v5 stores folder metadata and a receipt-time index. Native UID MOVE is used only when advertised; no unsafe expunge fallback or permanent deletion. Remote destination caches refresh on explicit sync. The 50-message window per folder and 200 selectable-folder catalog limit remain. Cross-account bulk operations are intentionally unavailable in the unified view. Added regression tests for unified ordering, scoped mutations, catalog discovery and remote move. Compilation, full tests and Linux/Android visual acceptance remain pending.
+
+
+### 11.4 — Composer, Drafts and SMTP
+
+Implemented local versioned draft storage (schema v6), account-level SMTP
+settings with separate secure credentials, shared desktop/Android composer,
+draft and sent-history navigation, reply/forward from cached plaintext, and
+explicit SMTP submission with durable acceptance/uncertainty state. Resource
+editors can report dirty state to existing Workbench close protection.
+No automatic retry after uncertain delivery. Local sent history is not IMAP
+Sent; server-side drafts, reply-all/threading, attachments, rich text and
+OAuth2 remain separate work. The bounded action transport limits the body
+to 5,000 bytes and serialized draft to 8,192 bytes. Tests cover draft
+persistence, stale versions, restart recovery, Bcc omission, UTF-8
+transport and dirty state. Full platform builds and actual SMTP acceptance
+are not verified by this change.

@@ -215,9 +215,11 @@
         ondrop={contentDropTab}
     >
         {#if active}
-            {#key active.id}
-                <EditorRenderer {manager} tab={active} onclose={() => close("self", active.id)} />
-            {/key}
+            {#each group.tabs.filter(tab => tab.id === active?.id || tab.dirty) as tab (tab.id)}
+                <div class={["h-full min-h-0", tab.id !== active.id && "hidden"]} inert={tab.id !== active.id}>
+                    <EditorRenderer {manager} {tab} onclose={() => close("self", tab.id)} />
+                </div>
+            {/each}
         {:else}
             <div class="flex h-full flex-col items-center justify-center gap-3 p-3 text-center">
                 <p class="text-muted-foreground text-sm">{$t("pane.empty.title")}</p>

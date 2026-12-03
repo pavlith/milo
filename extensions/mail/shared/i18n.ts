@@ -31,7 +31,7 @@ const jobErrors: Readonly<Record<string, Label>> = {
 
 export function jobLabel(status: Status | undefined): Label {
     if (!status?.kind || !status.state) return "syncIdle";
-    if (status.state === "running") return status.kind === "sync" ? "syncRunning" : status.kind === "seen" ? "seenRunning" : status.kind === "favorite" ? "favoriteRunning" : status.kind === "move" ? "moveRunning" : "saving";
+    if (status.state === "running") return status.kind === "sync" ? "syncRunning" : status.kind === "seen" ? "seenRunning" : status.kind === "favorite" ? "favoriteRunning" : status.kind === "move" ? "moveRunning" : status.kind === "send" ? "sendRunning" : status.kind === "smtp" ? "smtpRunning" : "saving";
     if (status.state === "cancelled") return "syncCancelled";
     if (status.state === "failed") {
         return (
@@ -45,6 +45,8 @@ export function jobLabel(status: Status | undefined): Label {
                 seen: "seenFailed",
                 favorite: "favoriteFailed",
                 move: "moveFailed",
+                smtp: "smtpFailed",
+                send: "sendFailed",
             }[status.kind] as Label)
         );
     }
@@ -56,6 +58,8 @@ export function jobLabel(status: Status | undefined): Label {
         seen: "seenDone",
         favorite: "favoriteDone",
         move: "moveDone",
+        smtp: "smtpSaved",
+        send: "sendDone",
     } as const;
     return completed[status.kind];
 }

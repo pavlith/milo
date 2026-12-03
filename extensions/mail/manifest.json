@@ -46,6 +46,13 @@
                 "icon": "file",
                 "resource": true,
                 "titleKey": "metadata.message"
+            },
+            {
+                "id": "pavlith.mail.composer",
+                "title": "Compose",
+                "icon": "mail",
+                "resource": true,
+                "titleKey": "compose"
             }
         ],
         "actions": [
@@ -123,6 +130,31 @@
                 "title": "Move message",
                 "acceptsArguments": true,
                 "titleKey": "metadata.move"
+            },
+            {
+                "id": "pavlith.mail.open-draft",
+                "title": "Open draft",
+                "editor": "pavlith.mail.composer",
+                "acceptsArguments": true,
+                "titleKey": "compose"
+            },
+            {
+                "id": "pavlith.mail.draft-save",
+                "title": "Save draft",
+                "acceptsArguments": true,
+                "titleKey": "saveDraft"
+            },
+            {
+                "id": "pavlith.mail.smtp-save",
+                "title": "Save SMTP settings",
+                "acceptsArguments": true,
+                "titleKey": "smtp"
+            },
+            {
+                "id": "pavlith.mail.draft-send",
+                "title": "Send draft",
+                "acceptsArguments": true,
+                "titleKey": "sendMail"
             }
         ],
         "settingsPages": [

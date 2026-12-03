@@ -6,6 +6,7 @@
     import { latestRequest } from "../shared/pagination";
     import { observeStatus } from "../shared/status.svelte";
     import Button from "../shared/button.svelte";
+    import DraftNavigation from "../shared/draft-navigation.svelte";
     import FolderPicker from "../shared/folder-picker.svelte";
     import Inbox from "../shared/inbox.svelte";
     import type { MailView } from "./client";
@@ -112,6 +113,7 @@
         <Button variant="ghost" onclick={() => settings()}>{t("settings")}</Button>
         {#if !list.items.length}<Button variant="ghost" onclick={() => settings(true)}>+ {t("add")}</Button>{/if}
     </div>
+    <DraftNavigation {client} {locale} mobile />
     {#if settingsFailed}<p class="mail-error" role="alert">{t("openFailed")}</p>{/if}
     {#if list.failed}
         <p class="mail-error" role="alert">{t("accountsFailed")}</p>

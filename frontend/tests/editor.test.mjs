@@ -639,3 +639,20 @@ test("resource icons update independently and survive title-only changes", () =>
     assert.equal(editor.setResourceTitle({ ...sent, ownerId: "other.extension" }, { en: "Wrong" }, sentIcon), false);
     assert.equal(tab(sent.id).icon, inboxIcon);
 });
+
+test("resource dirty state stays scoped and protects a resource tab from close", async () => {
+    const { editor, tab, close, prompts } = fixture();
+    const draft = editor.open(resource(), { preview: true });
+    const other = editor.open(resource("beta"));
+    assert.equal(editor.setResourceDirty(draft, true), true);
+    assert.equal(tab(draft.id).dirty, true);
+    assert.equal(tab(draft.id).preview, false);
+    assert.equal(tab(other.id).dirty, false);
+    assert.equal(editor.setResourceDirty({...draft, ownerId:"other"}, false), false);
+    assert.equal(editor.setResourceDirty({...draft, resource:"other"}, false), false);
+    assert.equal(editor.setResourceDirty(draft, "false"), false);
+    assert.equal(await close(draft.id), false);
+    assert.equal(prompts.length, 1);
+    assert.equal(editor.setResourceDirty(draft, false), true);
+    assert.equal(await close(draft.id), true);
+});
