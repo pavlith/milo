@@ -19,6 +19,7 @@
 
     let {
         open,
+        restoreFocus,
         entries,
         listError,
         busy,
@@ -29,6 +30,7 @@
         deactivate,
     }: {
         open: Writable<boolean>;
+        restoreFocus: (event: Event) => void;
         entries: Readable<readonly Package[] | undefined>;
         listError: Readable<string>;
         busy: ReadonlySet<string>;
@@ -40,6 +42,7 @@
     } = $props();
 
     let directory = $state("");
+    let pathInput = $state<HTMLInputElement | null>(null);
     let choosing = $state(false);
     let query = $state("");
     let stateFilter = $state("");
@@ -79,9 +82,21 @@
 </script>
 
 <Dialog.Root bind:open={$open}>
-    <Dialog.Content class="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
-        <Dialog.Header class="gap-1 border-b px-3 py-2.5 pe-12">
-            <Dialog.Title class="text-sm">{$t("extensions.title")}</Dialog.Title>
+    <Dialog.Content
+        showCloseButton={false}
+        onCloseAutoFocus={restoreFocus}
+        onOpenAutoFocus={(event) => {
+            if (!pathInput) return;
+            event.preventDefault();
+            pathInput.focus({ preventScroll: true });
+        }}
+        class="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+    >
+        <Dialog.Header class="gap-1 border-b px-3 py-2.5">
+            <div class="flex items-center justify-between gap-2">
+                <Dialog.Title class="text-sm">{$t("extensions.title")}</Dialog.Title>
+                <Dialog.Close label={$t("workbench.layout.close", $t("extensions.title"))} />
+            </div>
             <Dialog.Description class="text-xs">{$t("extensions.trust")}</Dialog.Description>
         </Dialog.Header>
         <form
@@ -99,6 +114,7 @@
             <label class="min-w-0 flex-[1_1_12rem] space-y-0.5 text-xs">
                 <span>{$t("extensions.directory")}</span>
                 <Input
+                    bind:ref={pathInput}
                     bind:value={directory}
                     disabled={installing}
                     class="h-7"
@@ -273,7 +289,13 @@
                     </AlertDialog.Header>
                     <AlertDialog.Footer>
                         <AlertDialog.Cancel>{$t("system.cancel")}</AlertDialog.Cancel>
-                        <AlertDialog.Action onclick={() => void perform(target.id, () => uninstall(target.id))}>
+                        <AlertDialog.Action
+                            onclick={() => {
+                                const id = target.id;
+                                removal = undefined;
+                                void perform(id, () => uninstall(id));
+                            }}
+                        >
                             {$t("extensions.uninstall")}
                         </AlertDialog.Action>
                     </AlertDialog.Footer>

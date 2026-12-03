@@ -1,3 +1,4 @@
+export { default as Close } from "./dialog-close.svelte";
 export { default as Content } from "./dialog-content.svelte";
 export { default as Description } from "./dialog-description.svelte";
 export { default as Header } from "./dialog-header.svelte";

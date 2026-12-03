@@ -6,7 +6,7 @@ import type { Action } from "./action/registry";
 import NotificationCenter from "./notify/center.svelte";
 import { notificationCenterOpen } from "./notify/state";
 import SettingsDialog from "./settings/settings-dialog.svelte";
-import { selectSettingsCategory, settings, settingsOpen } from "./settings/state";
+import { selectSettingsCategory, settings, settingsFocus, settingsOpen } from "./settings/state";
 import TaskProgress from "./task/footer.svelte";
 
 const output = "milo.logger.output";
@@ -32,7 +32,12 @@ export function registerSystemContributions(registry: ContributionRegistry, show
         );
         add(
             "action",
-            { id: actionIDs.settings, title: "tab.settings", delegates: [workbenchOwner] },
+            {
+                id: actionIDs.settings,
+                title: "tab.settings",
+                delegates: [workbenchOwner],
+                binding: { key: ",", code: "Comma", editable: true },
+            },
             {
                 icon: Settings,
                 formatTitle: (t) => t("workbench.command.open", t("tab.settings")),
@@ -48,6 +53,7 @@ export function registerSystemContributions(registry: ContributionRegistry, show
                 },
                 run: ({ category }) => {
                     if (category) selectSettingsCategory(category);
+                    settingsFocus.capture();
                     settingsOpen.set(true);
                 },
             }

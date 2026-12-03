@@ -15,6 +15,7 @@
         selectSettingsCategory,
         settingPending,
         settings,
+        settingsFocus,
         settingsOpen,
         updateSetting,
     } from "./state";
@@ -26,6 +27,7 @@
         workbench: PanelsTopLeft,
     };
     let query = $state("");
+    let search = $state<HTMLInputElement | null>(null);
     let confirmation = $state<string>();
     let error = $state("");
     $effect(() => {
@@ -76,11 +78,19 @@
 
 <Dialog.Root bind:open={$settingsOpen}>
     <Dialog.Content
+        showCloseButton={false}
+        onCloseAutoFocus={settingsFocus.restore}
+        onOpenAutoFocus={(event) => {
+            if (!search) return;
+            event.preventDefault();
+            search.focus({ preventScroll: true });
+        }}
         class="@container/settings flex h-[min(34rem,calc(100dvh-2rem))] max-w-[min(48rem,calc(100vw-2rem))] flex-col gap-0 overflow-hidden rounded-lg p-0 sm:max-w-[min(48rem,calc(100vw-2rem))]"
     >
         <Dialog.Description class="sr-only">{$t("settings.description")}</Dialog.Description>
-        <header class="flex h-11 shrink-0 items-center border-b px-3 pe-12">
+        <header class="flex h-11 shrink-0 items-center justify-between gap-2 border-b px-3">
             <Dialog.Title class="text-sm font-semibold">{$t("tab.settings")}</Dialog.Title>
+            <Dialog.Close label={$t("workbench.layout.close", $t("tab.settings"))} />
         </header>
         <div class="flex min-h-0 flex-1 flex-col @xl/settings:flex-row">
             <nav
@@ -114,6 +124,7 @@
                             class="text-muted-foreground pointer-events-none absolute start-2 top-1/2 size-4 -translate-y-1/2"
                         />
                         <Input
+                            bind:ref={search}
                             bind:value={query}
                             type="search"
                             class="h-8 ps-8"
@@ -265,13 +276,16 @@
                     <AlertDialog.Footer>
                         <AlertDialog.Cancel>{$t("system.cancel")}</AlertDialog.Cancel>
                         <AlertDialog.Action
-                            onclick={() =>
+                            onclick={() => {
+                                const category = target;
+                                confirmation = undefined;
                                 void change(() =>
                                     resetSettingsCategory(
-                                        target,
-                                        all.filter(({ schema }) => schema.category === target)
+                                        category,
+                                        all.filter(({ schema }) => schema.category === category)
                                     )
-                                )}
+                                );
+                            }}
                         >
                             {$t("settings.reset")}
                         </AlertDialog.Action>

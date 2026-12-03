@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { dialogFocus } from "../src/lib/components/ui/dialog/dialog-focus.ts";
 import { ContributionRegistry } from "../src/lib/contributions.ts";
 import { EditorManager } from "../src/lib/editors/manager.ts";
+import { actionLayer } from "../src/lib/modules/action/context.ts";
 import { actionIDs } from "../src/lib/modules/action/ids.ts";
 import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
 import { bindShortcuts, resolveShortcut } from "../src/lib/modules/action/shortcuts.ts";
@@ -365,4 +367,106 @@ test("native catalog invalidation discards a stale snapshot and disposes project
     reads[3].resolve([{ id: "late" }]);
     await pause();
     assert.equal(projected.size, 0);
+});
+
+test("modal action availability follows the open state as focus moves or outlives a dialog", async () => {
+    let modal = true;
+    let palette = false;
+    const context = () => {
+        const layer = actionLayer(modal, palette, ">Settings");
+        return { layer, flags: [layer] };
+    };
+    const actions = new ActionRegistry(context, () => {});
+    const ref = { id: actionIDs.settings };
+    let invoked = 0;
+    actions.register({
+        ...ref,
+        owner: "milo.settings",
+        title: "Settings",
+        binding: { key: ",", code: "Comma", editable: true },
+        available: ({ layer }) => layer !== "modal",
+        run: () => invoked++,
+    });
+    const shortcut = () => resolveShortcut(actions, key({ key: ",", code: "Comma" }), context(), false, true);
+
+    assert.equal(actions.status(ref), "unavailable");
+    assert.equal(await actions.invoke(ref), false);
+    assert.equal(shortcut(), undefined);
+    palette = true;
+    assert.equal(context().layer, "modal");
+    modal = false;
+    assert.equal(context().layer, "command");
+    assert.equal(actions.status(ref), "enabled");
+    assert.equal(shortcut(), undefined);
+    palette = false;
+    assert.equal(shortcut(), ref.id);
+    assert.equal(await actions.invoke(ref), true);
+    assert.equal(invoked, 1);
+});
+
+test("dialog focus returns to the menu trigger after its portaled item is removed", async (t) => {
+    const savedDocument = globalThis.document;
+    const savedElement = globalThis.HTMLElement;
+    t.after(() => {
+        if (savedDocument === undefined) delete globalThis.document;
+        else globalThis.document = savedDocument;
+        if (savedElement === undefined) delete globalThis.HTMLElement;
+        else globalThis.HTMLElement = savedElement;
+    });
+
+    class Element {
+        isConnected = true;
+        disabled = false;
+        menu;
+        modal = false;
+        closest(selector) {
+            if (selector === '[data-slot="menubar-content"]') return this.menu;
+            if (selector === '[aria-modal="true"][data-state="open"]') return this.modal ? this : null;
+            return null;
+        }
+        matches() {
+            return this.disabled;
+        }
+        focus() {
+            document.activeElement = this;
+        }
+    }
+
+    globalThis.HTMLElement = Element;
+    const body = new Element();
+    const item = new Element();
+    const trigger = new Element();
+    const fallback = new Element();
+    item.menu = { getAttribute: () => "edit-menu" };
+    globalThis.document = {
+        body,
+        activeElement: item,
+        getElementById: (id) => (id === "edit-menu" ? trigger : null),
+        querySelector: () => fallback,
+    };
+
+    const focus = dialogFocus("[data-command-center]");
+    focus.capture();
+    item.isConnected = false;
+    document.activeElement = body;
+    const event = new Event("close", { cancelable: true });
+    focus.restore(event);
+    assert.equal(event.defaultPrevented, true);
+    await pause();
+    assert.equal(document.activeElement, trigger);
+
+    focus.capture();
+    trigger.disabled = true;
+    document.activeElement = body;
+    focus.restore(new Event("close"));
+    await pause();
+    assert.equal(document.activeElement, fallback);
+
+    focus.capture();
+    const nextDialog = new Element();
+    nextDialog.modal = true;
+    document.activeElement = nextDialog;
+    focus.restore(new Event("close"));
+    await pause();
+    assert.equal(document.activeElement, nextDialog);
 });

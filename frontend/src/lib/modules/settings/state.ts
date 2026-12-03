@@ -1,3 +1,4 @@
+import { dialogFocus } from "$lib/components/ui/dialog/dialog-focus";
 import { Events } from "@wailsio/runtime";
 import { SvelteSet } from "svelte/reactivity";
 import { writable } from "svelte/store";
@@ -13,6 +14,7 @@ export const toastsID = "settings.general.notification-toasts";
 export const editorStatusID = "settings.workbench.editor-status";
 
 export const settingsOpen = writable(false);
+export const settingsFocus = dialogFocus("[data-command-center]");
 export const selectedSettingsCategory = writable(loadSettingsCategory());
 
 export function selectSettingsCategory(category: string) {

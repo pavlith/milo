@@ -1,4 +1,5 @@
 import { focusActiveEditor } from "$lib/components/editor-area/focus";
+import { dialogFocus } from "$lib/components/ui/dialog/dialog-focus";
 import type { ContributionRegistry, PanelProps, RegisterContribution } from "$lib/contributions";
 import type { EditorManager } from "$lib/editors/manager";
 import type { EditorRendererProps } from "$lib/editors/registry";
@@ -6,7 +7,7 @@ import { Box, FileText, Puzzle, Search, Terminal } from "@lucide/svelte";
 import { Events } from "@wailsio/runtime";
 import type { Component } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
-import { get, writable } from "svelte/store";
+import { get, writable, type Writable } from "svelte/store";
 import type { Surface } from "../../../../../sdk/typescript/index";
 import { MiloExtensionsChanged } from "../../../../bindings/events";
 import type { Activation, Package } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
@@ -62,10 +63,11 @@ interface Installed {
 export function connectExtensions(
     registry: ContributionRegistry,
     manager: EditorManager,
+    open: Writable<boolean>,
     onUninstall: (owner: string) => void
 ) {
     const entries = writable<readonly Package[] | undefined>(undefined);
-    const open = writable(false);
+    const focus = dialogFocus("[data-command-center]");
     const listError = writable("");
     const active = new Map<string, Installed>();
     const busy = new SvelteSet<string>();
@@ -269,6 +271,7 @@ export function connectExtensions(
     const controls: Component = (anchor) =>
         Management(anchor, {
             open,
+            restoreFocus: focus.restore,
             entries,
             listError,
             busy,
@@ -293,6 +296,7 @@ export function connectExtensions(
                 icon: Puzzle,
                 available: ({ layer }) => layer !== "modal",
                 run: () => {
+                    focus.capture();
                     open.set(true);
                     void refresh();
                 },
@@ -325,6 +329,7 @@ export function connectExtensions(
     }, 5000);
     return () => {
         lifetime.abort();
+        open.set(false);
         clearInterval(poll);
         off();
         void disposeControls();

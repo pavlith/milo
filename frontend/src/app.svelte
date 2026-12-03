@@ -18,15 +18,9 @@
     import { EditorManager } from "$lib/editors/manager";
     import { activeTab } from "$lib/editors/model";
     import { t } from "$lib/i18n";
-    import { focusFlags, provideActions } from "$lib/modules/action/context";
+    import { actionLayer, focusFlags, provideActions } from "$lib/modules/action/context";
     import { actionIDs, welcomeEditor, workbenchOwner } from "$lib/modules/action/ids";
-    import {
-        ActionRegistry,
-        titleOf,
-        type Action,
-        type ActionLayer,
-        type ContextFlag,
-    } from "$lib/modules/action/registry";
+    import { ActionRegistry, titleOf, type Action, type ContextFlag } from "$lib/modules/action/registry";
     import { bindShortcuts } from "$lib/modules/action/shortcuts";
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { registerSystemContributions } from "$lib/modules/contributions";
@@ -44,10 +38,12 @@
     import { Columns2, Focus, Maximize2, MoveHorizontal, Redo2, RotateCcw, Search, Undo2, X } from "@lucide/svelte";
     import { Application } from "@wailsio/runtime";
     import { onMount } from "svelte";
+    import { writable } from "svelte/store";
     import { toast } from "svelte-sonner";
 
     let layout: ReturnType<typeof WorkbenchLayout> | undefined = $state();
     let paletteOpen = $state(false);
+    const extensionsOpen = writable(false);
     let query = $state("");
     let paletteOrigin = $state.raw<HTMLElement>();
     let focusedElement = $state.raw<Element | null>(null);
@@ -56,18 +52,9 @@
     const appName = "Milo";
     const actions = new ActionRegistry(
         () => {
-            // Modal availability must also update when focus leaves a portaled dialog.
             focusedElement;
             const focused = document.activeElement;
-            const layer: ActionLayer =
-                modal ||
-                (!paletteOpen && !!focused?.closest('[role="dialog"][aria-modal="true"], [role="alertdialog"]'))
-                    ? "modal"
-                    : paletteOpen
-                      ? query.startsWith(">")
-                          ? "command"
-                          : "search"
-                      : "workbench";
+            const layer = actionLayer(modal, paletteOpen, query);
             const flags: ContextFlag[] = [layer, ...focusFlags(focused)];
             if (layer === "command" || layer === "search") flags.push("workbench");
             if (groupIndex >= 0) flags.push("group");
@@ -104,7 +91,7 @@
     let editor = $state.raw(manager.state);
     let groupIndex = $derived(editor.groups.findIndex(({ id }) => id === editor.focusedGroupId));
     let active = $derived(activeTab(editor.groups[groupIndex]));
-    let modal = $derived($settingsOpen || !!(dialog.prompt || dialog.failure));
+    let modal = $derived($settingsOpen || $extensionsOpen || !!(dialog.prompt || dialog.failure));
 
     const isRegionOpen = (region: ResizableRegion) => layout?.isOpen(region) ?? false;
     const isFocusMode = () => layout?.isFocusMode() ?? false;
@@ -189,7 +176,7 @@
         document.addEventListener("focusout", settleFocus);
         const disconnectDesktop = connectDesktop(manager, (titlebar) => (customTitlebar = titlebar));
         const disconnect = connectCommandBackend(contributions);
-        const disconnectExtensions = connectExtensions(contributions, manager, (owner) => {
+        const disconnectExtensions = connectExtensions(contributions, manager, extensionsOpen, (owner) => {
             layout?.forgetActivity(owner);
             if (panelPreference?.owner === owner) setPanelPreference();
         });
