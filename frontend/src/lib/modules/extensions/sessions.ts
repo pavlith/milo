@@ -146,7 +146,8 @@ export function connectExtensionSessions(
                 lifetime.signal.throwIfAborted();
                 if (!mountAfterCommit) installed = apply(lease);
                 await server.Commit(id, lease.session);
-                if (!lifetime.signal.aborted) active.set(id, installed ?? apply(lease));
+                lifetime.signal.throwIfAborted();
+                active.set(id, installed ?? apply(lease));
             } catch (error) {
                 try {
                     if (installed) await installed.dispose();

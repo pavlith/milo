@@ -19,6 +19,7 @@ import { settingsOpen, type SettingsNavigation } from "../settings/dialog";
 import { registerExtensionEditorActions, validEditorResource } from "./editor-actions";
 import { extensionName, extensionText } from "./localization";
 import ExtensionFrame from "./frame.svelte";
+import { createDocumentLoader } from "./document-loader";
 import Management from "./management.svelte";
 import { connectExtensionSessions, type Installed } from "./sessions";
 
@@ -64,14 +65,14 @@ export function connectExtensions(
     );
     const installKey = "";
     const { entries, listError, busy, activate, deactivate, operate, release, currentState, refresh, signal, dispose } =
-        connectExtensionSessions(apply, open);
+        connectExtensionSessions(apply, open, { mountAfterCommit: true });
 
     function apply({ manifest, session, dictionaries }: Activation): Installed {
         const owner = manifest.id;
         const c = manifest.contributes;
         const titleOf = ({ title, titleKey }: Entry) => extensionText(dictionaries, titleKey, title);
         const metadata = (entry: Entry) => ({ id: entry.id, title: titleOf(entry), order: entry.order });
-        let documentRequest: Promise<string> | undefined;
+        const documentSource = createDocumentLoader(() => api().then((server) => server.Document(owner, session)));
         function component<Props extends Record<string, unknown> = Record<string, never>>(
             kind: Surface["kind"],
             entry: Entry,
@@ -98,7 +99,7 @@ export function connectExtensions(
                                       publish(resources);
                                   })
                             : undefined,
-                    documentSource: () => (documentRequest ??= api().then((server) => server.Document(owner, session))),
+                    documentSource,
                     call: async (method, params, signal) => {
                         const server = await api();
                         // Params are JSON data only. Go decodes the method-specific
