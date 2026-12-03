@@ -1,20 +1,18 @@
 # Built-in Modules
 
-Core MVP implements seven trusted host modules.
-
-| Module | Status | Workbench contributions |
+| Module | Linux Workbench | Android Workbench |
 | --- | --- | --- |
-| Settings | Available | Settings dialog |
-| Logger | Available | Output tab in the bottom Panel |
-| Notify | Available | Toasts, Footer badge and Notification Center |
-| Task | Available | Tasks tab in the bottom Panel and Footer progress |
-| Action | Available | Command Palette, menus and shortcuts |
-| Search | Available | Provider search in the Workbench |
-| Extensions | Implemented | Local packages, activation, supervised backend processes and isolated Workbench UI |
+| Settings | Settings dialog | Schema-driven Settings screen |
+| Logger | Output tab | Output screen |
+| Notify | Toasts, Status Bar badge and Notification Center | In-app toasts, Home count and Notification Center |
+| Task | Tasks tab and Status Bar progress | Tasks screen and Home count |
+| Action | Command Palette, menus and shortcuts | Search, system destinations and contextual actions |
+| Search | Provider search in the Command Center | Provider search in the Search screen |
+| Extensions | Local packages, activation, supervised backend processes and isolated Workbench UI | Desktop only |
 
 ## Common lifecycle
 
-The Go Module Manager in `core/module` runs explicit registrations from the composition root. Logger depends on Settings for its minimum level. Logger also depends on Action for the Output command. Task depends on Logger and Notify for diagnostics and outcomes and Search for task history. Settings, Notify, Action and Search have no declared dependencies.
+The Go Module Manager in `core/module` runs explicit registrations from `modules/system`. Desktop adds Extensions to the same manager. Logger depends on Settings for its minimum level. Logger also depends on Action for the Output command. Task depends on Logger and Notify for diagnostics and outcomes and Search for task history. Settings, Notify, Action and Search have no declared dependencies.
 
 | `module.Definition` field | Contract |
 | --- | --- |
@@ -39,14 +37,13 @@ Settings binds schemas and observers to scopes. Cleanup removes live registratio
 
 ### Settings
 
-`Register(scope, owner, schemas...)` validates a batch of owner-namespaced schemas. Supported kinds are enumerated choices and booleans. A schema declares an ID, category, label, description, default and the allowed choices when applicable. `Get` and `List` return copies of effective values and override flags. `Set`, `Reset` and `ResetCategory` check ownership, validate values and commit before publishing changes. Trusted consumers can use `Observe(scope, id, fn)`. The observer receives the initial and subsequent values in order. It must return promptly and avoid reentering Settings. The trusted Settings dialog can write the Settings and Logger schemas.
+`Register(scope, owner, schemas...)` validates a batch of owner-namespaced schemas. Supported kinds are enumerated choices and booleans. A schema declares an ID, category, label, description, default and the allowed choices when applicable. `Get` and `List` return copies of effective values and override flags. `Set`, `Reset` and `ResetCategory` check ownership, validate values and commit before publishing changes. Trusted consumers can use `Observe(scope, id, fn)`. The observer receives the initial and subsequent values in order. It must return promptly and avoid reentering Settings. The trusted Settings facade can write the Settings and Logger schemas.
 
-Preferences live in `${XDG_CONFIG_HOME:-$HOME/.config}/milo-platform/settings.json`. The version 1 document holds durable overrides.
+The version 1 document holds durable overrides. Linux uses `${XDG_CONFIG_HOME:-$HOME/.config}/milo-platform/settings.json`. Android uses `milo/config/settings.json` inside the app-private files directory. Android may persist the optional `mobileThemeMigrated` marker in the same document. [Theme migration](stages/mobile/system-modules.md#theme-migration)
 
 ```json
 {
   "version": 1,
-  "themeMigrated": true,
   "values": {
     "settings.appearance.theme": { "text": "dark" },
     "settings.general.notification-toasts": { "enabled": false }
@@ -72,7 +69,7 @@ Producers can attach up to five action references with optional string arguments
 
 `AttachOwner(scope, id)` binds one trusted activation to a task owner. `Owner.Start(Options, Operation)` starts a Go goroutine with a cancellation context and a progress reporter. `Options.ID` is relative to the owner. Each execution also has a run number so a stale UI command cannot cancel a later run that reuses the ID. Duplicate active IDs, invalid progress and updates after the operation exits are rejected. Report a fraction between zero and one, or `nil` for indeterminate work. Frequent progress updates coalesce on a 50 ms interval.
 
-`List()` returns active and completed snapshots. The module tracks up to 64 concurrent operations and 50 recent terminal outcomes. `Owner.Cancel(id, run)` scopes cancellation to the owning activation. The trusted Workbench can request cancellation of any active cancellable task. Cancellation signals the context and leaves the task Running until the operation returns. If cancellation wins before finalization, the task ends Cancelled. Otherwise it ends Succeeded or Failed exactly once. Failure reports a safe summary and logs the error type. Failures notify the user, successful runs can opt in, and routine progress stays in the Tasks view. The Tasks tab filters status and updates elapsed time only while visible. A cancel request remains pending until the Go projection acknowledges it or the run ends. Snapshot reconciliation remains active for the Status Bar.
+`List()` returns active and completed snapshots. The module tracks up to 64 concurrent operations and 50 recent terminal outcomes. `Owner.Cancel(id, run)` scopes cancellation to the owning activation. The trusted Workbench can request cancellation of any active cancellable task. Cancellation signals the context and leaves the task Running until the operation returns. If cancellation wins before finalization, the task ends Cancelled. Otherwise it ends Succeeded or Failed exactly once. Failure reports a safe summary and logs the error type. Failures notify the user, successful runs can opt in, and routine progress stays in the Tasks view. The Tasks tab filters status and updates elapsed time only while visible. A cancel request remains pending until the Go projection acknowledges it or the run ends. Snapshot reconciliation stays active while the Desktop Status Bar or the Mobile Home or Tasks screen subscribes.
 
 `Owner.Stop(ctx)` closes the owner immediately and joins its operations within the caller's budget. Owner activation can be reattached after its previous operations release their resources. Shutdown is cooperative. A Go operation that ignores cancellation can continue running after the deadline expires.
 
@@ -82,7 +79,7 @@ The Workbench's Tasks projection periodically reconciles with the Go snapshot wh
 
 Register an owner-namespaced ID, localized title, optional description, icon, category and shortcut binding. Actions can require context flags and provide availability, enablement and argument validators. The registry exposes lookup, list, invocation, individual disposal and owner cleanup. Duplicate IDs fail registration. Local presentation can resolve titles from live state, as with pane toggles.
 
-A reference carries an ID and an optional string-to-string argument map. Dispatch limits it to 16 keys and 512 UTF-8 bytes per value. An action without a validator accepts no arguments. The trusted Workbench can dispatch a user-selected action directly. Menu, activity, search and notification references carry their producer owner and must match the target owner or an explicit delegate. The Tasks navigation action allows references from any owner so task producers can link to that panel. Go rechecks its action state, context and arguments before running the handler. Cancellation uses the invocation or owner lifetime. Go routes handler failures to Logger with a safe error for the Workbench. The Workbench reports action failures through a Sonner toast. Use Task for long-running operations.
+A reference carries an ID and an optional string-to-string argument map. Dispatch limits it to 16 keys and 512 UTF-8 bytes per value. An action without a validator accepts no arguments. The trusted Workbench can dispatch a user-selected action directly. Menu, activity, search and notification references carry their producer owner and must match the target owner or an explicit delegate. The Tasks navigation action allows references from any owner so task producers can open Tasks on either Workbench. Go rechecks its action state, context and arguments before running the handler. Cancellation uses the invocation or owner lifetime. Go routes handler failures to Logger with a safe error for the Workbench. The Workbench reports action failures in the current shell. Use Task for long-running operations.
 
 Go producer registration and cleanup stay inside the host. The generated Action facade exposes `List` and `Invoke`. Go metadata carries icon identifiers, localization keys and binding data. Frontend components and executable handlers remain local. [Shortcut routing](WORKBENCH.md#groups-and-keyboard)
 
@@ -90,7 +87,7 @@ Go producer registration and cleanup stay inside the host. The generated Action 
 
 Register an owner-namespaced provider ID, localization key for its label, optional scope, maximum results and timeout. A query handler receives the bounded limit and cancellation context. Results have stable IDs within the provider, titles and optional descriptions, icon and resource references, and action references with data arguments. The registry stamps owner and provider IDs and validates the result envelope. The Action dispatcher validates the target's argument schema when selected.
 
-The Workbench has local Actions, Editors and Settings providers. Settings reuses its dialog filter and opens the matching category. Editor results use the existing Editor Manager. The Go Tasks provider searches the bounded in-memory Task service. Search exposes native provider metadata and one cancellable call per Go provider through generated bindings. The Workbench debounces native queries by 120 ms and merges provider groups as calls complete. Groups sort by provider ID and preserve provider result order. Each group has at most 25 results and the displayed batch has at most 80. A timeout or provider failure affects only its group. Changing the query or closing the dialog aborts existing calls and invalidates the request. Provider removal cancels owned queries. Go providers must observe cancellation to release their own work promptly.
+The Workbench has local Actions, Editors and Settings providers. Settings results open the matching category. Android filters out the Desktop editor status preference. Editor results use the existing Editor Manager. The Go Tasks provider searches the bounded in-memory Task service. Search exposes native provider metadata and one cancellable call per Go provider through generated bindings. The Workbench debounces native queries by 120 ms and merges provider groups as calls complete. Groups sort by provider ID and preserve provider result order. Each group has at most 25 results and the displayed batch has at most 80. A timeout or provider failure affects only its group. Changing the query or closing the dialog aborts existing calls and invalidates the request. Provider removal cancels owned queries. Go providers must observe cancellation to release their own work promptly.
 
 ### Extensions
 
@@ -98,4 +95,4 @@ The Extensions module depends on Action, Search, Logger, Notify, Settings and Ta
 
 ## Verification
 
-The focused scenarios in `modules/*/*_test.go` cover settings persistence and recovery, notification publication and dismissal, structured logs, determinate and indeterminate progress, terminal outcomes, cancellation and owner cleanup. `app/modules_test.go` exercises the production registrations and lifecycle. The frontend suites exercise the dispatch contract, scoped keyboard routing, dirty-editor close, catalog synchronization, progressive search and stale response rejection. [Core 0.0.1 results](stages/desktop/core.md#stage-10-verification)
+The focused scenarios in `modules/*/*_test.go` cover settings persistence and recovery, notification publication and dismissal, structured logs, determinate and indeterminate progress, terminal outcomes, cancellation and owner cleanup. `app/modules_test.go` and `mobile/paths_test.go` exercise production registrations, private preferences, startup rollback and cooperative shutdown. The frontend suites exercise the dispatch contract, scoped keyboard routing, dirty-editor close, catalog synchronization, progressive search and stale response rejection. [Core 0.0.1 results](stages/desktop/core.md#stage-10-verification)

@@ -5,7 +5,7 @@
 ## Active work
 
 - Desktop 10.3.6 covers final cleanup, measurements and native X11/Wayland regression. Implemented increments with pending checks are listed below.
-- Mobile M04 and M05 introduce the Android Workbench. See the [verification record](stages/mobile/mobile-workbench.md#verification) for build and native smoke status.
+- Mobile M06 connects the Android Workbench to the shared Go system modules. See the [verification record](stages/mobile/system-modules.md#verification) for build and device status.
 
 ## Desktop
 
@@ -56,8 +56,8 @@ Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `s
 | M03 | [Platform Abstraction Layer](stages/mobile/platform-abstraction.md) | Implemented; Linux/Android CI passed, native regression pending | M02 |
 | M04 | [Mobile Design System](stages/mobile/design-system.md) | Implemented; Linux/Android CI and browser smoke passed, native regression pending | M03 |
 | M05 | [Mobile Workbench & Navigation](stages/mobile/mobile-workbench.md) | Implemented; Linux/Android CI and browser smoke passed, native regression pending | M03, M04 |
-| M06 | System Module Mobile UI | Planned | M05 |
-| M07 | Mobile Extension Runtime | Planned | M03, M05 |
+| M06 | [System Module Mobile UI](stages/mobile/system-modules.md) | Implemented, Linux/Android CI and browser smoke passed, native Android verification pending | M03–M05 |
+| M07 | Mobile Extension Runtime | Planned | M06 |
 | M08 | Android Native Integration | Planned | M03 |
 | M09 | Performance & Verification | Planned | M05–M08 |
 | M10 | Android Core 0.0.1 | Planned | M09 |

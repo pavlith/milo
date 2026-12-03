@@ -67,6 +67,13 @@ Navigation. Nested screens and editor resources use the full screen.
 Shared editor navigation opens and focuses resources, and Back closes
 them through EditorManager. The mobile shell owns the screen history and
 uses the shared search providers in a dedicated Search screen.
+
+Home links to Notifications and Tasks and shows their counts when the Go
+snapshots arrive. Settings shows the Android-compatible preference schemas
+and opens Output, About Milo and Runtime diagnostics. Action and Search can
+open these system destinations. Task results and authorized notification
+actions use the same Tasks action. [Mobile system modules](stages/mobile/system-modules.md)
+
 [Mobile design system](stages/mobile/design-system.md) · [Mobile navigation](stages/mobile/mobile-workbench.md)
 
 ## Unified Header
@@ -142,6 +149,8 @@ The `milo.workbench` key stores version 3 and an `editor` object with `focusedGr
 The workspace snapshot contains metadata. Dirty state, drafts, renderer state, MRU history, maximization and close history stay in the current session. Durable preferences, including theme, are stored by Settings. API v1 extension editors have transient state and open in a session after activation. Switching to another tab can still recreate an extension iframe and lose local component state; group maximization alone keeps mounted renderers. No persistent iframe cache or SDK change is introduced.
 
 ## System modules
+
+### Desktop presentation
 
 - **Settings** opens as a modal from the Activity Bar, Edit menu, Command Center or **Ctrl+,**. Closing it returns focus to the control that opened it when that control is still available. Category navigation switches to a horizontal strip at narrow widths. The last category is saved in the WebKit profile, with a fallback while its settings are unavailable. Search spans all registered categories and shows highlighted matches and a result count. Rows show defaults and overrides. Reset an individual row directly or confirm a category reset. Changes apply through the Go projection as soon as they commit.
 - **Output** filters retained logs by minimum visible severity, owner and text, including structured fields. Select rows to copy specific records or copy all matching rows. Scrolling away from the bottom pauses following new records. Returning to the bottom or using **Scroll to Bottom** resumes it.

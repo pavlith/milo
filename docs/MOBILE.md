@@ -1,15 +1,17 @@
 # Milo Mobile Foundation
 
 Android opens the Mobile Workbench with Home, Search and Settings. Home
-shows the runtime connection and registered resources. Runtime diagnostics
-opens from Home, Settings or Search and includes the Go connection, version,
-platform, architecture, private storage and correlated event test. Theme
-mode is stored in the Android WebView profile. [Design system](stages/mobile/design-system.md) · [Navigation and verification](stages/mobile/mobile-workbench.md)
+shows the Go runtime connection, unread notifications, active tasks and
+registered resources. Tap Notifications or Tasks on Home, or open Output
+from Settings. Search includes system actions, preferences and native task
+history. Settings also links to About Milo and Runtime diagnostics.
+[Design system](stages/mobile/design-system.md) · [Navigation](stages/mobile/mobile-workbench.md)
 
-Android uses Wails `v3.2.0-nightly.20261123`, Wake and the same embedded
-Svelte/Vite frontend as Desktop. The Android Go host registers the isolated
-diagnostic service. The M01 proof of concept passed ARM64 CI and the owner's
-phone smoke. Linux remains the supported release platform. [M01 acceptance](stages/mobile/bootstrap.md#verification)
+Android uses Wails `v3.2.0-nightly.20261123`, Wake and the shared Svelte/Vite
+frontend. The host starts Settings, Logger, Notify, Task, Action and Search
+alongside Runtime diagnostics. Go stores preferences, including theme, in
+app-private storage. Linux remains the supported release platform.
+[System modules and verification](stages/mobile/system-modules.md) · [M01 acceptance](stages/mobile/bootstrap.md#verification)
 
 ## Prerequisites
 
@@ -93,12 +95,12 @@ successful CI execution and owner phone smoke are recorded with [M01](stages/mob
 ## Scope and known limitations
 
 Android is experimental in the pinned Wails release. The App Bar Back
-control handles resource close protection. System Back remains with the
-host. Physical verification of M02–M05 on the Workbench APK is pending.
-See the [current device checks](stages/mobile/mobile-workbench.md#verification)
-and the [M01 checklist](stages/mobile/bootstrap.md#device-smoke-checklist) for
-the native service checks.
+control handles resource close protection, and the host handles system Back.
+The inbox and toasts are delivered inside the Workbench. The Android Wails
+pin keeps the Go application alive across Activity recreation. Physical
+regression checks include backgrounding, resuming, closing and reopening the
+Activity. [M06 device checklist](stages/mobile/system-modules.md#device-checks)
 
-M06 covers system module mobile UI and M07 covers the Android extension
-runtime. The Linux subprocess host runs on Desktop. Background sync, push,
-iOS and store publishing remain outside the current Android build.
+Extensions and their Linux subprocess host run on Desktop. M07 tracks the
+Android extension runtime. OS notifications, push, background sync, iOS and
+store publishing remain outside the current Android build.

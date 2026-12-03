@@ -29,15 +29,31 @@ Built-in service code lives in `modules/`. Public extension contracts and client
 
 ## Built-in module lifecycle
 
-`app.Run` creates one `core/module.Manager` per desktop host. The pinned Wails 3 nightly orders services by registration and supplies an application-lifetime context. Milo uses the existing Host service as the single entry point for module startup and shutdown. The manager adds graph validation, deterministic dependency traversal, partial-start rollback and per-module resource disposal. Its inventory is a Go API within the trusted host. Workbench readiness continues to use the existing generated call and window-scoped event. [Module contract](MODULES.md#common-lifecycle)
-
-The native close and quit gates still wait for the Workbench's dirty-editor decision. Approved shutdown reaches `Host.ServiceShutdown` with a fresh deadline because Wails cancels the application context before shutdown hooks run. Cancelled close leaves the modules running.
+Each native host creates one `core/module.Manager` through `modules/system`.
+The first Wails service starts the graph with the application context and
+shuts it down with a fresh five-second deadline. The manager validates the
+graph, starts modules in dependency order and rolls back partial startup
+with owner-scoped resource disposal. Desktop adds Extensions before
+startup. Approved Desktop close routes through the Workbench's dirty-editor
+decision before Wails calls the host shutdown hook.
+[Module lifecycle](MODULES.md#common-lifecycle)
 
 ## System module data and events
 
-The composition root registers Settings, Logger, Notify, Task, Action, Search and Extensions in one Module Manager. Logger depends on Settings and Action. Task depends on Logger, Notify and Search. Action and Search own their registries and have independent lifecycles. Only the Host has Wails lifecycle hooks. Each module provides a small Workbench facade for generated bindings, while producer methods such as task execution, notification publication and logging stay in Go. [Module APIs](MODULES.md#implemented-services)
+The shared graph registers Settings, Logger, Notify, Task, Action and Search.
+Logger depends on Settings and Action. Task depends on Logger, Notify and
+Search. Each module exposes its Go Workbench facade through generated Wails
+bindings. Task execution, notification publication and log production stay
+inside Go. [Module APIs](MODULES.md#implemented-services)
 
-Settings stores versioned JSON under the XDG config root. Logger, Notify and Task keep bounded in-memory histories. The Workbench maintains one projection per service. It listens for revisioned deltas before requesting the snapshot, discards covered updates, and refreshes the snapshot when it detects a revision gap. The host dispatches module events through the Workbench window's bounded Wails queue. Projection recovery retries stalled revisions with bounded backoff and avoids publishing unchanged snapshots. The Tasks projection supplements revisioned events with adaptive periodic snapshot reconciliation. [Background policy](PERFORMANCE.md#background-policy) Svelte components share projections and release subscriptions when the last view unmounts. PaneForge and the editor workspace persist to the WebKit profile. Settings opens in a modal backed by the same Go projection. [Workspace storage](WORKBENCH.md#workspace-storage)
+Settings uses versioned JSON in each host's configuration location. Logger,
+Notify and Task retain bounded histories in memory. Each mounted Workbench
+shares one projection per data service. Projections subscribe before
+requesting a snapshot, apply consecutive revisions and recover gaps through a
+snapshot with bounded retry backoff. Both hosts send module events through the
+Workbench window's bounded Wails queue. Tasks supplement events with
+adaptive snapshot reconciliation. Output releases its subscription when
+hidden. [Background policy](PERFORMANCE.md#background-policy)
 
 ## Action and Search boundary
 
@@ -63,12 +79,13 @@ Extensions are installed from local directories and require explicit activation.
 
 ## Experimental Android host
 
-Mutually exclusive Go build constraints select the host. `host_desktop.go`
-delegates to `app.Run`. `host_android.go` registers the bounded
-`mobile.Service` and obtains private files storage from Wails' native Mobile
-manager. Both embed the same Vite frontend. Android lazily loads the Mobile
-Workbench and registers Runtime diagnostics as a resource. Desktop modules
-and extension subprocesses run in the desktop host. [Mobile development](MOBILE.md)
+Mutually exclusive build constraints select `host_desktop.go` and
+`host_android.go`. Android uses Wails Mobile's private files directory for the
+configuration, data and cache paths. Wails installs its JNI bridge before
+the Go entry point and starts the graph before serving the embedded
+Workbench. Android keeps the diagnostic service and shares the six system
+modules. Desktop owns the native window protocol and the Extensions
+subprocess host. [Storage, startup and shutdown](stages/mobile/system-modules.md#android-host)
 
 ## Shared Workbench Runtime
 
@@ -86,8 +103,10 @@ owns resource sessions and their guarded close flow. [Mobile navigation](stages/
 The bootstrap uses Wails metadata and the Android bridge to select the shell
 and instantiate its adapter. The platform contract exposes supported lifecycle,
 window, navigation and native service capabilities together with theme and
-preference storage. Desktop binds its existing native services at typed Wails
-boundaries. Android exposes the diagnostic operations of its isolated Go host.
+preference storage. Both adapters expose typed Settings, Logger, Notify,
+Task, Action and Search bindings. Android uses Wails' JavaScriptInterface
+transport and also exposes diagnostics. Native catalogs synchronize into
+the same contribution, action and search registries on both platforms.
 
 Terminal teardown aborts the Workbench lifetime and disposes native
 subscriptions and the adapter. Normal extension deactivation still closes
