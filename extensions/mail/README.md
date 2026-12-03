@@ -30,3 +30,13 @@ backend. Activate it via Settings → Extensions, then select Mail and open
 its editor. Resource editor registration and native acceptance remain pending. Build and install verification must be recorded separately.
 
 The mobile composition uses the Core shadcn-svelte Button and a touch-oriented layout. It uses the active owner session and existing Workbench call boundary, not a second mail service. The Android APK and Linux package need CI and device smoke verification.
+
+## Installation diagnostics
+
+The package task prints the absolute installation directory after verifying
+its three required files. Select that directory, not `extensions/mail`,
+`extensions/mail/dist` or the frontend build directory. If installing fails,
+run `task --dir extensions/mail verify-package` to check the assembled files
+without rebuilding. If the backend lacks execute permissions, rebuild on a
+Linux filesystem that supports Unix modes. Reinstallation requires deactivating
+and uninstalling the old package first; its private data is retained.

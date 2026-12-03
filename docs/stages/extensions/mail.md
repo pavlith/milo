@@ -63,3 +63,5 @@ Added a local Linux amd64 manifest and package task, an isolated Svelte/Tailwind
 ### 11.1 fourth increment — trusted Android arm64 registration
 
 Mail is registered in the Android composition with an owned destination, singleton editor and the same Go handler and private storage as Linux. The mobile UI uses the active Workbench session and the existing owner-scoped data query API. It supports explicit demo creation, folder/message paging, and local plaintext reading. The prior independent backend cross-compilation passed on a813add; this new bundled APK integration still needs a fresh CI build and physical-device smoke test. The Linux package build is now part of the hosted Linux verification task. Separate resource tabs and real accounts remain open.
+
+The Linux package task now checks required files and execute permission and prints the absolute installation directory. The host distinguishes missing package files from invalid types and permissions. Added a focused diagnostic regression test; CI verification pending.

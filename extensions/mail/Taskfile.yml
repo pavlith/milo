@@ -34,6 +34,7 @@ tasks:
       GOARCH: amd64
       CGO_ENABLED: '0'
     cmds:
+      - mkdir -p dist/backend/linux-amd64
       - go build -trimpath -o dist/backend/linux-amd64/mail ./cmd/mail
 
   package:
@@ -44,3 +45,22 @@ tasks:
       - cp manifest.json dist/package/manifest.json
       - install -m 755 dist/backend/linux-amd64/mail dist/package/backend/linux-amd64/mail
       - cp frontend/dist/index.html dist/package/frontend/index.html
+      - task: verify-package
+
+  verify-package:
+    desc: Check package layout and print the absolute installation directory
+    cmds:
+      - |
+        set -eu
+        package=dist/package
+        for file in manifest.json backend/linux-amd64/mail frontend/index.html; do
+          if [ ! -f "$package/$file" ] || [ -L "$package/$file" ] || [ ! -s "$package/$file" ]; then
+            echo "Missing, empty or non-regular Mail package file: $package/$file" >&2
+            exit 1
+          fi
+        done
+        if [ ! -x "$package/backend/linux-amd64/mail" ]; then
+          echo "Mail backend is not executable; rebuild on a Linux filesystem." >&2
+          exit 1
+        fi
+        printf 'Install Mail from this directory: %s\n' "$(cd "$package" && pwd -P)"

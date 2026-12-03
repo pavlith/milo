@@ -39,8 +39,11 @@ func packagePath(name string) bool {
 
 func readBounded(root *os.Root, name string, limit int64) ([]byte, error) {
 	info, err := root.Lstat(name)
-	if err != nil || !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("invalid file %s", name)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read package file %s: %w", name, err)
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("package file must be a regular file: %s", name)
 	}
 	file, err := root.Open(name)
 	if err != nil {
@@ -67,7 +70,7 @@ func readPackage(dir, platform string) (protocol.Manifest, error) {
 	defer root.Close()
 	data, err := readBounded(root, "manifest.json", maxManifest)
 	if err != nil {
-		return manifest, err
+		return manifest, fmt.Errorf("select the built package directory containing manifest.json: %w", err)
 	}
 	if err = protocol.Decode(data, &manifest); err != nil {
 		return manifest, fmt.Errorf("invalid manifest: %w", err)
@@ -77,8 +80,14 @@ func readPackage(dir, platform string) (protocol.Manifest, error) {
 	}
 	for _, name := range manifest.Entrypoints.Backend {
 		info, err := root.Lstat(name)
-		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
-			return manifest, fmt.Errorf("backend must be an executable regular file: %s", name)
+		if err != nil {
+			return manifest, fmt.Errorf("cannot read backend %s: %w (select the built package, not the source directory)", name, err)
+		}
+		if !info.Mode().IsRegular() {
+			return manifest, fmt.Errorf("backend must be a regular file, not a symlink or directory: %s", name)
+		}
+		if info.Mode().Perm()&0111 == 0 {
+			return manifest, fmt.Errorf("backend has no execute permission: %s (rebuild the package)", name)
 		}
 	}
 	if name := manifest.Entrypoints.Frontend; name != "" {
