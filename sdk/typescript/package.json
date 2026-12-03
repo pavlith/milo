@@ -4,7 +4,8 @@
     "type": "module",
     "exports": {
         ".": "./index.ts",
-        "./settings.css": "./settings.css"
+        "./settings.css": "./settings.css",
+        "./ui/*": "./ui/*"
     },
     "imports": {
         "#i18n": "./i18n.ts"

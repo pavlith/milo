@@ -1,4 +1,5 @@
 @import "../../../sdk/typescript/settings.css";
+@import "../../../sdk/typescript/ui/styles.css";
 
 .mail-ui {
     min-width: 0;
@@ -15,43 +16,7 @@
     outline: 2px solid var(--ring);
     outline-offset: -2px;
 }
-.mail-button {
-    display: inline-flex;
-    min-height: var(--mail-control);
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 3px 9px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    color: inherit;
-    background: transparent;
-    font: inherit;
-    text-align: center;
-    cursor: pointer;
-}
-.mail-button:hover,
-.mail-row:hover,
-.mail-folder:hover {
-    background: var(--accent);
-    color: var(--accent-foreground);
-}
-.mail-button:disabled {
-    opacity: 0.55;
-    cursor: default;
-}
-.mail-button-primary {
-    background: var(--primary);
-    color: var(--primary-foreground);
-    border-color: transparent;
-}
-.mail-button-primary:hover {
-    background: color-mix(in srgb, var(--primary) 88%, var(--foreground));
-    color: var(--primary-foreground);
-}
-.mail-button-ghost {
-    border-color: transparent;
-}
+.mail-row:hover, .mail-folder:hover { background: var(--accent); color: var(--accent-foreground); }
 .mail-ui :is(input, select) {
     width: 100%;
     min-height: var(--mail-control);
