@@ -52,7 +52,7 @@
     let panelPreference = $state.raw(loadContributionSelection(panelStorageKey));
     const appName = "Milo";
     const dialog = new EditorCloseDialog();
-    const { actions, searches, contributions, registry, manager, lifetime } = createWorkbenchRuntime({
+    const runtime = createWorkbenchRuntime({
         context: () => {
             focusedElement;
             const focused = document.activeElement;
@@ -73,6 +73,7 @@
         loadWorkspace: (registry) => loadWorkbench(registry, { editorTypeId: welcomeEditor }),
         editorFeedback: dialog,
     });
+    const { actions, contributions, registry, manager, lifetime } = runtime;
     provideActions(actions);
     const { activities, views, menus: menu, headerActions, panels, statusItems } = contributions;
     let panelView = $derived(selectedPanel($panels, panelPreference));
@@ -268,7 +269,7 @@
     />
 </div>
 
-<Command bind:open={paletteOpen} bind:query {searches} origin={paletteOrigin} />
+<Command bind:open={paletteOpen} bind:query {runtime} origin={paletteOrigin} />
 
 {#each overlays as entry (entry.id)}
     <ContributionContent {entry} props={{}} />

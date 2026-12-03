@@ -18,10 +18,11 @@ test("shared search opens and focuses a registered resource without desktop UI",
     const runtime = create();
     runtime.contributions.register(owner, "editor", { id, title: "Runtime details", kind: "singleton" },
         { load: async () => ({ default: () => {} }) });
-    const navigation = createEditorNavigation(runtime.manager);
+    let focused = 0;
+    const navigation = createEditorNavigation(runtime.manager, undefined, () => focused++);
     runtime.contributions.activate(workbenchOwner, navigation.register);
     registerWorkbenchSearch(runtime.contributions, () => runtime.actions.list(),
-        () => runtime.registry.listChoices(), () => runtime.manager.state, (key) => key);
+        () => runtime.registry.listChoices(), () => runtime.manager.state, () => (key) => key);
     let groups = [];
     const session = runtime.createSearchSession((update) => groups = update);
     session.query("runtime", get(runtime.searches), "editors");
@@ -29,10 +30,16 @@ test("shared search opens and focuses a registered resource without desktop UI",
     const result = groups.flatMap((group) => group.results)[0];
     assert.equal(result.action.id, actionIDs.openEditor);
     assert.equal(await runtime.actions.invoke(result.action, result.owner), true);
-    assert.equal(runtime.manager.focusedGroup.tabs[0].editorTypeId, id);
+    const [tab] = runtime.manager.focusedGroup.tabs;
+    assert.equal(tab.editorTypeId, id);
     session.query("runtime", get(runtime.searches), "editors");
     await delay();
-    assert.equal(groups.flatMap((group) => group.results)[0].action.id, actionIDs.focusTab);
+    const openResult = groups.flatMap((group) => group.results)[0];
+    assert.equal(openResult.action.id, actionIDs.focusTab);
+    assert.equal(await runtime.actions.invoke(openResult.action, openResult.owner), true);
+    assert.equal(focused, 2);
+    assert.equal(await runtime.manager.close(tab.groupId, "self", tab.id), true);
+    assert.deepEqual(runtime.manager.focusedGroup.tabs, []);
     await runtime.lifetime.dispose();
 });
 

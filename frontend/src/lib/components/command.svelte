@@ -13,19 +13,20 @@
     import { formatShortcut } from "$lib/modules/action/shortcuts";
     import { commandKey, loadCommandHistory, rememberCommand } from "$lib/modules/action/history";
     import { highlightMatch, rankMatches, searchTerms } from "$lib/modules/search/fuzzy";
-    import type { SearchGroup, SearchRegistry } from "$lib/modules/search/registry";
-    import { tick, untrack } from "svelte";
+    import type { SearchGroup } from "$lib/modules/search/registry";
+    import type { WorkbenchRuntime } from "$lib/workbench/shared/runtime";
+    import { onDestroy, tick, untrack } from "svelte";
     import { rankWorkbenchActions } from "$lib/workbench/shared/search";
 
     let {
         open = $bindable(false),
         query = $bindable(""),
-        searches,
+        runtime,
         origin,
     }: {
         open: boolean;
         query: string;
-        searches: SearchRegistry;
+        runtime: WorkbenchRuntime;
         origin?: HTMLElement;
     } = $props();
 
@@ -35,7 +36,13 @@
     let input = $state<HTMLInputElement | null>(null);
     let shortcutList = $state<HTMLDivElement>();
     let finishSelection: (() => void) | undefined;
-    const session = untrack(() => searches.session((update) => (groups = update)));
+    const { searches, createSearchSession, lifetime } = untrack(() => runtime);
+    const session = createSearchSession((update) => (groups = update));
+    onDestroy(() => {
+        session.cancel();
+        finishSelection?.();
+        finishSelection = undefined;
+    });
     let history = $state.raw(loadCommandHistory());
     let commandMode = $derived(query.startsWith(">"));
     let shortcutMode = $derived(query.startsWith("?"));
@@ -99,6 +106,7 @@
         if (!open || finishSelection) return;
         const action = actions.lookup(ref.id);
         void actions.invoke(ref, owner, {
+            signal: lifetime.signal,
             beforeRun: () =>
                 new Promise<void>((resolve) => {
                     finishSelection = resolve;
@@ -106,7 +114,7 @@
                     open = false;
                 }),
         }).then((success) => {
-            if (success && action && action.listed !== false && !Object.keys(ref.args ?? {}).length) {
+            if (success && !lifetime.signal.aborted && action && action.listed !== false && !Object.keys(ref.args ?? {}).length) {
                 history = rememberCommand(history, action);
             }
         });
@@ -125,7 +133,7 @@
     function focusInput(event: Event) {
         event.preventDefault();
         void tick().then(() => {
-            if (!open || !input?.isConnected) return;
+            if (lifetime.signal.aborted || !open || !input?.isConnected) return;
             input.focus({ preventScroll: true });
             input.setSelectionRange(input.value.length, input.value.length);
         });
@@ -137,7 +145,7 @@
         const trigger = origin;
         finishSelection = undefined;
         queueMicrotask(() => {
-            if (!open) {
+            if (!lifetime.signal.aborted && !open) {
                 (trigger?.isConnected && trigger !== document.body
                     ? trigger
                     : document.querySelector<HTMLElement>("[data-command-center]")

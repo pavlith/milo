@@ -37,10 +37,18 @@ through the existing owner-validated ActionRegistry. Opening and focusing
 resources uses shared editor navigation; Desktop keeps its original focus
 adapter and command-center history. The details screen is rendered through the
 EditorRegistry, with an explicit Back to diagnostics control. This is a
-technical proof, not the final mobile Workbench design. M02.4 will verify
-parity and regressions, including phone smoke. No native Android Back or
-system module migration is included.
+technical proof that uses an explicit Back control. The diagnostics pass a
+translation accessor to the same search contract used by Desktop.
 
-## Next stage
+### M02.4 — Runtime parity and verification
 
-M02.4 covers runtime parity and regression verification for the shared increments, including the [phone smoke](bootstrap.md#device-smoke-checklist).
+Both shells create isolated instances of the shared runtime. Desktop Command
+Center and Android diagnostics bind search sessions to the terminal lifetime.
+Terminal teardown cancels actions and search and releases editor sessions.
+Normal owner removal and guarded desktop close continue to protect dirty
+editors. Desktop workspace persistence keeps its version 3 format.
+
+`task --exit-code ai:check BASE=dc94da8` passed the frontend checks and tests,
+including owner-validated search, resource opening and focusing, returning to
+diagnostics and cancellation on teardown. Native regression remains pending.
+[Phone smoke](bootstrap.md#device-smoke-checklist)
