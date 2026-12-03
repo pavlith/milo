@@ -37,6 +37,11 @@ func TestServeNegotiatesAndDispatches(t *testing.T) {
 					return nil
 				},
 			},
+			Data: map[string]func(context.Context, json.RawMessage) (any, error){
+				owner + ".read": func(_ context.Context, _ json.RawMessage) (any, error) {
+					return map[string]int{"count": 2}, nil
+				},
+			},
 			Deactivate: func(context.Context) error {
 				close(stopped)
 				return nil
@@ -79,6 +84,15 @@ func TestServeNegotiatesAndDispatches(t *testing.T) {
 	}
 	if err := peer.Call(ctx, "action/invoke", action, nil); err != nil {
 		t.Fatal(err)
+	}
+	var data map[string]int
+	request := protocol.DataRequest{ID: owner + ".read", Input: json.RawMessage("{}")}
+	if err := peer.Call(ctx, "data/query", request, &data); err != nil || data["count"] != 2 {
+		t.Fatalf("data query: %v, %v", data, err)
+	}
+	request.ID = "other.owner.read"
+	if err := peer.Call(ctx, "data/query", request, &data); !errors.As(err, &failure) || failure.Code != protocol.InvalidArguments {
+		t.Fatalf("foreign data query: %v", err)
 	}
 	if err := peer.Call(ctx, "extension/shutdown", nil, nil); err != nil {
 		t.Fatal(err)

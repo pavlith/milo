@@ -168,3 +168,7 @@ func (b *bundledBackend) runTask(ctx context.Context, task protocol.Task) error 
 	}
 	return unavailable()
 }
+
+func (b *bundledBackend) queryData(ctx context.Context, req protocol.DataRequest) (json.RawMessage, error) {
+	return b.handler.QueryData(ctx, b.init.ID, req)
+}

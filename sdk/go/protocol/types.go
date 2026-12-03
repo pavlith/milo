@@ -118,6 +118,25 @@ type Manifest struct {
 	Contributes Contributions `json:"contributes"`
 }
 
+const (
+	MaxDataRequest = 16 << 10
+	MaxDataReply   = 64 << 10
+)
+
+// DataRequest addresses an owner-scoped, read-only extension operation.
+// Input must be a JSON object; individual handlers validate its fields.
+type DataRequest struct {
+	ID    string          `json:"id"`
+	Input json.RawMessage `json:"input"`
+}
+
+func (r DataRequest) Valid() bool {
+	input := bytes.TrimSpace(r.Input)
+	return len(r.ID) > 0 && len(r.ID) <= 128 &&
+		len(input) > 0 && len(input) <= MaxDataRequest &&
+		input[0] == '{' && json.Valid(input)
+}
+
 type Reference struct {
 	ID   string            `json:"id"`
 	Args map[string]string `json:"args,omitempty"`

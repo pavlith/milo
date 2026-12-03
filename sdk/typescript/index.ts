@@ -32,6 +32,7 @@ export function connect(timeoutMS = 3000): Promise<{
     log: (message: string, level?: "debug" | "info" | "warn" | "error") => Promise<void>;
     notify: (message: Notification) => Promise<string>;
     invoke: (reference: ActionReference) => Promise<boolean>;
+    query: <T>(id: string, input: Record<string, unknown>) => Promise<T>;
     themePreference: () => Promise<"light" | "dark" | "system">;
     close: () => void;
 }> {
@@ -82,6 +83,7 @@ export function connect(timeoutMS = 3000): Promise<{
                     log: (message, level) => call("logger.write", { message, level }),
                     notify: (message) => call("notify.publish", message),
                     invoke: (reference) => call("action.invoke", reference),
+                    query: (id, input) => call("data.query", { id, input }),
                     themePreference: () => call("settings.theme", null),
                     close,
                 });

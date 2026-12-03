@@ -2,6 +2,7 @@ package extensions
 
 import (
 	"context"
+	"encoding/json"
 	"path/filepath"
 	"time"
 
@@ -16,6 +17,7 @@ type backend interface {
 	invoke(context.Context, protocol.Reference) error
 	query(context.Context, protocol.Query) ([]protocol.Result, error)
 	runTask(context.Context, protocol.Task) error
+	queryData(context.Context, protocol.DataRequest) (json.RawMessage, error)
 }
 
 type subprocessBackend struct{ *process }
@@ -34,6 +36,12 @@ func (p subprocessBackend) query(ctx context.Context, query protocol.Query) ([]p
 }
 func (p subprocessBackend) runTask(ctx context.Context, task protocol.Task) error {
 	return p.peer.Call(ctx, "task/run", task, nil)
+}
+
+func (p subprocessBackend) queryData(ctx context.Context, req protocol.DataRequest) (json.RawMessage, error) {
+	var value json.RawMessage
+	err := p.peer.Call(ctx, "data/query", req, &value)
+	return value, err
 }
 
 func (h *Host) initializeSubprocess(parent context.Context, a *session, init protocol.Init) error {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,6 +20,7 @@ type Handler struct {
 	Actions    map[string]func(context.Context, map[string]string) error
 	Search     map[string]func(context.Context, protocol.Query) ([]protocol.Result, error)
 	Tasks      map[string]func(context.Context) error
+	Data       map[string]func(context.Context, json.RawMessage) (any, error)
 }
 
 type Client struct {
@@ -141,6 +143,13 @@ func ServeStreams(ctx context.Context, input io.Reader, output io.Writer, handle
 			if query := handler.Search[req.ID]; query != nil {
 				return result(query(ctx, req))
 			}
+		case "data/query":
+			var req protocol.DataRequest
+			if protocol.Decode(params, &req) != nil || len(params) > protocol.MaxDataRequest {
+				return nil, invalid()
+			}
+			value, err := handler.QueryData(ctx, identity.ID, req)
+			return result(value, err)
 		case "task/run":
 			var req protocol.Task
 			if protocol.Decode(params, &req) != nil {
@@ -161,6 +170,32 @@ func ServeStreams(ctx context.Context, input io.Reader, output io.Writer, handle
 		return err
 	}
 	return nil
+}
+
+// QueryData shares validation and response limits across both transports.
+func (h Handler) QueryData(ctx context.Context, owner string, req protocol.DataRequest) (json.RawMessage, error) {
+	if !req.Valid() || !strings.HasPrefix(req.ID, owner+".") || owner == "" {
+		return nil, invalid()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	query := h.Data[req.ID]
+	if query == nil {
+		return nil, unavailable()
+	}
+	value, err := query(ctx, req.Input)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	encoded, err := json.Marshal(value)
+	if err != nil || len(encoded) > protocol.MaxDataReply {
+		return nil, &protocol.Error{Code: protocol.Internal, Message: "invalid or oversized data result"}
+	}
+	return encoded, nil
 }
 
 func result(value any, err error) (any, *protocol.Error) {

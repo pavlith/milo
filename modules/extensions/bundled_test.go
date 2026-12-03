@@ -2,6 +2,7 @@ package extensions
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -173,4 +174,50 @@ func TestBundledRollbackAndOwnerCleanup(t *testing.T) {
 	if dataDir != filepath.Join(host.data, fixture) || stops != 2 {
 		t.Fatalf("unexpected data dir or cleanup: %s (%d stops)", dataDir, stops)
 	}
+}
+
+func TestBundledDataQuery(t *testing.T) {
+	bundle := testBundle()
+	bundle.Manifest.Permissions = []string{"data.query"}
+	bundle.Backend = func() milo.Handler {
+		return milo.Handler{Data: map[string]func(context.Context, json.RawMessage) (any, error){
+			fixture + ".read": func(context.Context, json.RawMessage) (any, error) {
+				return map[string]int{"count": 2}, nil
+			},
+		}}
+	}
+	host, _ := testHost(t, func(dir string, services Services) *Host {
+		h, err := newBundled(dir, services, nil, "android-arm64", []Bundle{bundle})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	})
+	w := NewWorkbench(host)
+	lease, err := w.Prepare(t.Context(), fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload := `{"id":"` + fixture + `.read","input":{}}`
+	assertCode := func(reply Reply, code int) {
+		t.Helper()
+		if reply.Error == nil || reply.Error.Code != code {
+			t.Fatalf("wanted %d: %+v", code, reply)
+		}
+	}
+	assertCode(w.Call(t.Context(), fixture, lease.Session, "data.query", payload), protocol.Unavailable)
+	if err := w.Commit(t.Context(), fixture, lease.Session); err != nil {
+		t.Fatal(err)
+	}
+	reply := w.Call(t.Context(), fixture, lease.Session, "data.query", payload)
+	if reply.Error != nil || reply.JSON != `{"count":2}` {
+		t.Fatalf("data query: %+v", reply)
+	}
+	assertCode(w.Call(t.Context(), fixture, lease.Session, "data.query", `{"id":"other.owner.read","input":{}}`), protocol.PermissionDenied)
+	assertCode(w.Call(t.Context(), fixture, lease.Session, "data.query", `{"id":"`+fixture+`.read","input":[]}`), protocol.InvalidArguments)
+	if _, failure := host.call(t.Context(), host.find(fixture, lease.Session), false, "data.query", json.RawMessage(payload)); failure == nil || failure.Code != protocol.PermissionDenied {
+		t.Fatal("backend could call UI-only data query")
+	}
+	w.Deactivate(fixture, lease.Session)
+	assertCode(w.Call(t.Context(), fixture, lease.Session, "data.query", payload), protocol.Unavailable)
 }

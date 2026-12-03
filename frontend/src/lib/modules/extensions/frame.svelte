@@ -59,7 +59,7 @@
                     !Number.isSafeInteger(data.id) ||
                     data.id <= 0 ||
                     typeof data.method !== "string" ||
-                    !["logger.write", "notify.publish", "settings.theme", "action.invoke"].includes(data.method) ||
+                    !["logger.write", "notify.publish", "settings.theme", "action.invoke", "data.query"].includes(data.method) ||
                     inflight.size >= 8 ||
                     inflight.has(data.id)
                 )

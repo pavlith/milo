@@ -26,7 +26,7 @@ const (
 var (
 	identifier  = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$`)
 	version     = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*)?$`)
-	permissions = []string{"action.register", "action.invoke", "search.register", "logger.write", "notify.publish", "settings.theme", "task.run"}
+	permissions = []string{"action.register", "action.invoke", "search.register", "logger.write", "notify.publish", "settings.theme", "task.run", "data.query"}
 )
 
 func owns(owner, id string) bool {
@@ -131,6 +131,10 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 			return fmt.Errorf("unknown or duplicate permission: %s", grant)
 		}
 		grants[grant] = true
+	}
+
+	if grants["data.query"] && !backend {
+		return errors.New("data.query requires a backend")
 	}
 
 	c := m.Contributes

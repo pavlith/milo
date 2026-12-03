@@ -205,6 +205,48 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 			return nil, invalid()
 		}
 		return true, nil
+	case "data.query":
+		if !ui || !a.grant(method) {
+			return nil, denied()
+		}
+		var req protocol.DataRequest
+		if len(params) > protocol.MaxDataRequest || protocol.Decode(params, &req) != nil || !req.Valid() {
+			return nil, invalid()
+		}
+		if !owns(owner, req.ID) {
+			return nil, denied()
+		}
+		if a.backend == nil || !a.backend.available() {
+			return nil, unavailable()
+		}
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		stop := context.AfterFunc(a.ctx, cancel)
+		defer stop()
+		value, err := a.backend.queryData(ctx, req)
+		if ctx.Err() != nil || a.ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return nil, &protocol.Error{Code: protocol.Cancelled, Message: "request cancelled"}
+		}
+		if err != nil {
+			var failure *protocol.Error
+			if errors.As(err, &failure) {
+				switch failure.Code {
+				case protocol.InvalidArguments:
+					return nil, invalid()
+				case protocol.PermissionDenied:
+					return nil, denied()
+				case protocol.Unavailable:
+					return nil, unavailable()
+				case protocol.Cancelled:
+					return nil, &protocol.Error{Code: protocol.Cancelled, Message: "request cancelled"}
+				}
+			}
+			return nil, &protocol.Error{Code: protocol.Internal, Message: "extension data query failed"}
+		}
+		if len(value) > protocol.MaxDataReply || !json.Valid(value) {
+			return nil, &protocol.Error{Code: protocol.Internal, Message: "invalid or oversized data result"}
+		}
+		return value, nil
 	case "task.run":
 		if ui || !a.grant(method) {
 			return nil, denied()

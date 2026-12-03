@@ -60,6 +60,7 @@ The process communicates via UTF-8 JSON-RPC 2.0 over stdin and stdout, with one 
 | `notify.publish` | Publish in-app notifications with optional references to owned actions. |
 | `settings.theme` | Read Milo's theme preference. |
 | `task.run` | Start a cancellable Go task handled by the extension backend. API v1 reports indeterminate progress. |
+| `data.query` | Read structured JSON data from an owned backend handler. UI only; request and response limits are 16 KiB and 64 KiB. |
 
 The host derives ownership from the connection or the Workbench activation and verifies grants and arguments per call. Stable errors include incompatible (`-32001`), permission denied (`-32002`), unavailable (`-32003`), invalid arguments (`-32602`), cancelled (`-32800`) and internal (`-32603`). The Go Action and Search registries remain authoritative for native registrations. The Workbench consumes their existing catalogs and uses the Contribution Registry for UI registrations.
 
@@ -74,3 +75,7 @@ Use [the TypeScript SDK](../sdk/typescript/) to connect once for each rendered s
 ## Future extensions
 
 Marketplace distribution, archive packaging, remote installs, automatic updates, and OS-level sandboxing are later work. Mail will be a separate package using the Milo mail-client donor and opaque resource references. Mail authentication, protocol logic and data belong to that package. Contacts and Calendar also remain separate extensions.
+
+### Owner-scoped data queries
+
+A package with a backend may opt into `data.query`. UI calls use `bridge.query<T>(id, input)` with a JSON object and an operation ID starting with the extension ID and a dot. The host checks the active session, permission, owner prefix and request size; only registered SDK `Handler.Data` handlers can respond. The same contract applies to Linux JSON-RPC (`data/query`) and trusted bundled calls. A query is read-only by convention (trusted backend code enforces domain semantics). Responses are limited to 64 KiB of JSON and errors are sanitized by the host. Calls have the Workbench deadline and are cancelled on session teardown. Large messages need a paginated or chunked operation rather than a larger wire frame. The existing API version stays at 1; older hosts do not implement this optional grant.

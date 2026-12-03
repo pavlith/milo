@@ -2,7 +2,12 @@ module github.com/pavlith/milo/extensions/mail
 
 go 1.26.0
 
-require modernc.org/sqlite v1.44.3
+require (
+	github.com/pavlith/milo/sdk/go v0.0.0
+	modernc.org/sqlite v1.44.3
+)
+
+replace github.com/pavlith/milo/sdk/go => ../../sdk/go
 
 require (
 	github.com/dustin/go-humanize v1.0.1 // indirect
