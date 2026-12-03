@@ -86,7 +86,7 @@ tasks:
     env:
       WAILS_EXP_USE_WAKE: '1'
     cmds:
-      - wails3 dev
+      - bash build/linux/dev.sh
 
   dev:x11:
     desc: Start Wails development mode using X11
@@ -96,7 +96,7 @@ tasks:
       WAILS_EXP_USE_WAKE: '1'
       GDK_BACKEND: x11
     cmds:
-      - wails3 dev
+      - bash build/linux/dev.sh
 
   dev:wayland:
     desc: Start Wails development mode using Wayland
@@ -106,7 +106,7 @@ tasks:
       WAILS_EXP_USE_WAKE: '1'
       GDK_BACKEND: wayland
     cmds:
-      - wails3 dev
+      - bash build/linux/dev.sh
 
   run:
     desc: Run the existing production binary with the system backend
