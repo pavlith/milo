@@ -24,6 +24,7 @@ export interface Folder {
     name: string;
     role?: "inbox" | "sent";
     remote: boolean;
+    unread?: number;
 }
 
 export interface Summary {
@@ -42,12 +43,13 @@ export interface Message extends Summary {
 
 export interface Status {
     id?: string;
-    kind?: "add" | "update" | "password" | "sync";
+    kind?: "add" | "update" | "password" | "sync" | "seen";
     state: "" | "running" | "done" | "failed" | "cancelled";
     accountId?: string;
     error?: string;
     errorKey?: string;
     revision: number;
+    folderId?: string;
 }
 
 export type Operation = NonNullable<Status["kind"]>;
@@ -90,11 +92,11 @@ export function mailClient(transport: Transport) {
         status: () => query<Status>("imap-status"),
         density: () => query<Density>("density"),
         setDensity: (density: Density) => invoke("density-set", { density }),
-        start: (kind: Operation, args: Record<string, string>) =>
-            invoke("imap-" + kind, {
-                ...args,
-                job: Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(36)).join("-"),
-            }),
+        async start(kind: Operation, args: Record<string, string>) {
+            const job = Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(36)).join("-");
+            await invoke(kind === "seen" ? "seen-set" : "imap-" + kind, { ...args, job });
+            return job;
+        },
         cancel: (job: string) => invoke("imap-cancel", { job }),
         demo: () => invoke("demo"),
         openFolder: (id: string) => invoke("open", { resource: id }),

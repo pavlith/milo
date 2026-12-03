@@ -75,7 +75,7 @@
             }}
         >
             {#each options as folder (folder.id)}
-                <option value={folder.id}>{folderLabel(t, folder)}</option>
+                <option value={folder.id}>{folderLabel(t, folder)}{folder.unread ? ` (${folder.unread})` : ""}</option>
             {/each}
         </select>
     </label>
@@ -87,11 +87,12 @@
                     class="mail-folder"
                     data-selected={accountFolder?.id === folder.id || undefined}
                     aria-current={accountFolder?.id === folder.id ? "page" : undefined}
-                    title={folderLabel(t, folder)}
+                    title={folder.unread ? `${folderLabel(t, folder)} · ${t("cachedUnread")}: ${folder.unread}` : folderLabel(t, folder)}
                     onclick={() => choose(folder)}
                 >
                     <Icon name={folderIcon(folder)} />
-                    <span class="mail-clip">{folderLabel(t, folder)}</span>
+                    <span class="mail-clip mail-folder-label">{folderLabel(t, folder)}</span>
+                    {#if folder.unread}<span class="mail-unread-count" aria-label={`${t("cachedUnread")}: ${folder.unread}`}>{folder.unread}</span>{/if}
                 </button>
             </li>
         {/each}

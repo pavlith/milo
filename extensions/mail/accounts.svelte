@@ -90,6 +90,7 @@
         update: "connectionFailed",
         password: "passwordFailed",
         cancel: "cancelFailed",
+        seen: "seenFailed",
     };
     onMount(() => {
         void reload();
@@ -120,7 +121,7 @@
 
         {#if job.rejected && job.rejected !== "sync" && job.rejected !== "cancel"}
             <p class="mail-error" role="alert">{t(rejected[job.rejected])}</p>
-        {:else if job.current?.kind && job.current.kind !== "sync"}
+        {:else if job.current?.kind && job.current.kind !== "sync" && job.current.kind !== "seen"}
             <p
                 class:mail-error={job.current.state === "failed"}
                 role={job.current.state === "failed" ? "alert" : "status"}

@@ -6,6 +6,7 @@ export function observeStatus(client: MailClient, changed?: () => void) {
     let unavailable = $state(false);
     let pending = $state<Operation | "cancel">();
     let rejected = $state<Operation | "cancel">();
+    let lastStarted = $state<string>();
     let refresh = () => Promise.resolve();
 
     onMount(() => {
@@ -52,12 +53,13 @@ export function observeStatus(client: MailClient, changed?: () => void) {
         };
     });
 
-    async function run(kind: Operation | "cancel", work: () => Promise<void>) {
+    async function run(kind: Operation | "cancel", work: () => Promise<string | void>) {
         if (pending || (kind !== "cancel" && current?.state === "running")) return false;
         pending = kind;
         rejected = undefined;
         try {
-            await work();
+            const id = await work();
+            if (id) lastStarted = id;
             await refresh();
             return true;
         } catch {
@@ -69,6 +71,9 @@ export function observeStatus(client: MailClient, changed?: () => void) {
     }
 
     return {
+        get lastStarted() {
+            return lastStarted;
+        },
         get current() {
             return current;
         },

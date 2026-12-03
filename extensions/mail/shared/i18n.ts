@@ -31,7 +31,7 @@ const jobErrors: Readonly<Record<string, Label>> = {
 
 export function jobLabel(status: Status | undefined): Label {
     if (!status?.kind || !status.state) return "syncIdle";
-    if (status.state === "running") return status.kind === "sync" ? "syncRunning" : "saving";
+    if (status.state === "running") return status.kind === "sync" ? "syncRunning" : status.kind === "seen" ? "seenRunning" : "saving";
     if (status.state === "cancelled") return "syncCancelled";
     if (status.state === "failed") {
         return (
@@ -42,6 +42,7 @@ export function jobLabel(status: Status | undefined): Label {
                 add: "saveFailed",
                 update: "connectionFailed",
                 password: "passwordFailed",
+                seen: "seenFailed",
             }[status.kind] as Label)
         );
     }
@@ -50,6 +51,7 @@ export function jobLabel(status: Status | undefined): Label {
         add: "accountSaved",
         update: "connectionSaved",
         password: "passwordSaved",
+        seen: "seenDone",
     } as const;
     return completed[status.kind];
 }

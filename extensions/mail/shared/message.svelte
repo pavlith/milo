@@ -1,5 +1,7 @@
 <script lang="ts">
-    import { onMount } from "svelte";
+    import { onMount, untrack } from "svelte";
+    import { observeStatus } from "./status.svelte";
+    import { jobLabel } from "./i18n";
     import type { Locale, MailClient, Message } from "./client";
     import { dateFormatter, translator } from "./i18n";
     import { latestRequest } from "./pagination";
@@ -25,6 +27,14 @@
     let date = $derived(dateFormatter(locale));
     let message = $state.raw<Message>();
     let failed = $state(false);
+    let seenError = $state(false);
+    let disposed = false;
+    let loading = false;
+    let autoAttempted = false;
+    const job = observeStatus(untrack(() => client), () => {
+        if (message && !loading) void load(false);
+    });
+    let ownJob = $derived(job.lastStarted && job.current?.id === job.lastStarted && job.current.kind === "seen" ? job.current : undefined);
     let sender = $derived(senderParts(message?.From ?? ""));
     let body = $state<HTMLParagraphElement>();
     let senderText = $state<HTMLElement>();
@@ -40,32 +50,54 @@
     }
     const request = latestRequest();
 
-    async function load() {
+    async function mark(unread: boolean) {
+        if (!message || disposed) return;
+        seenError = false;
+        const ok = await job.start("seen", { folderId: message.FolderID, ids: JSON.stringify([message.ID]), unread: String(unread) });
+        if (!disposed && !ok) seenError = true;
+    }
+
+    async function load(auto = true) {
         const current = request.begin();
         failed = false;
+        loading = true;
         try {
             const result = await client.message(resource);
             if (current()) {
                 message = result;
                 onLoaded?.(result);
+                // Only on the first successful open, not on revision refresh or
+                // after the user deliberately marks this open message unread.
+                if (auto && !autoAttempted) {
+                    autoAttempted = true;
+                    if (result.Unread) void mark(false);
+                }
             }
         } catch {
             if (current()) failed = true;
+        } finally {
+            if (current()) loading = false;
         }
     }
 
     onMount(() => {
         void load();
-        return request.invalidate;
+        return () => { disposed = true; request.invalidate(); };
     });
 </script>
 
 <div class={["mail-ui mail-reading", mobile && "mail-touch"]}>
     {#if message}
         <div class="mail-reader-toolbar">
+            <Button variant="ghost" disabled={job.busy} onclick={() => mark(!message!.Unread)}>{t(message.Unread ? "markRead" : "markUnread")}</Button>
             <Button variant="ghost" onclick={() => selectText(senderText)} disabled={!message.From}>{t("selectSender")}</Button>
             <Button variant="ghost" onclick={() => selectText(body)} disabled={!message.TextBody}>{t("selectText")}</Button>
         </div>
+        {#if seenError || ownJob?.state === "failed"}
+            <p class="mail-chrome mail-error" role="alert">{t(seenError ? "seenFailed" : jobLabel(ownJob))}</p>
+        {:else if job.pending === "seen" || ownJob?.state === "running"}
+            <p class="mail-chrome mail-muted" role="status">{t("seenRunning")}</p>
+        {/if}
         <article>
             <header>
                 <h1>{message.Subject || t("noSubject")}</h1>
@@ -91,7 +123,7 @@
     {:else if failed}
         <div class="mail-chrome mail-stack">
             <p class="mail-error" role="alert">{t("messageFailed")}</p>
-            <div><Button onclick={load}>{t("retry")}</Button></div>
+            <div><Button onclick={() => load()}>{t("retry")}</Button></div>
         </div>
     {:else}
         <p class="mail-chrome mail-muted" role="status">{t("loading")}</p>
