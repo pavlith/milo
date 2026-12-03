@@ -226,6 +226,11 @@ tasks:
     cmds:
       - go -C sdk/go test -race ./...
 
+  mail:package:
+    desc: Build the standalone Linux Mail extension package
+    cmds:
+      - task --dir extensions/mail package
+
   mail:verify:
     desc: Verify the independent Mail module
     cmds:
@@ -298,6 +303,7 @@ tasks:
       - task: linux:verify
       - 'if [ "{{.MODE}}" = full ]; then task ci:race; fi'
       - task: ci:hello-world
+      - task: mail:package
       - task: linux:package
       - task: linux:verify-package
         vars:

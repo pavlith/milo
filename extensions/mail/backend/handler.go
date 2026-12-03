@@ -56,7 +56,33 @@ func Handler() milo.Handler {
 			}
 			return nil
 		},
+		Actions: map[string]func(context.Context, map[string]string) error{
+			ID + ".demo": func(ctx context.Context, args map[string]string) error {
+				if len(args) != 0 {
+					return invalidInput()
+				}
+				s, err := current()
+				if err != nil {
+					return err
+				}
+				return s.SeedDemo(ctx)
+			},
+		},
 		Data: map[string]func(context.Context, json.RawMessage) (any, error){
+			ID + ".folders": func(ctx context.Context, input json.RawMessage) (any, error) {
+				var req struct {
+					After string `json:"after"`
+					Limit int    `json:"limit"`
+				}
+				if protocol.Decode(input, &req) != nil || len(req.After) > 128 || req.Limit < 1 || req.Limit > MaxPageSize {
+					return nil, invalidInput()
+				}
+				s, err := current()
+				if err != nil {
+					return nil, err
+				}
+				return s.ListFolders(ctx, req.After, req.Limit)
+			},
 			ID + ".messages": func(ctx context.Context, input json.RawMessage) (any, error) {
 				var req struct {
 					FolderID string `json:"folderId"`

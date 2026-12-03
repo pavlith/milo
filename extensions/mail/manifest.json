@@ -1,0 +1,52 @@
+{
+    "id": "pavlith.mail",
+    "name": "Mail",
+    "version": "0.1.0",
+    "apiVersion": "1",
+    "entrypoints": {
+        "backend": {
+            "linux-amd64": "backend/linux-amd64/mail"
+        },
+        "frontend": "frontend/index.html"
+    },
+    "permissions": [
+        "action.register",
+        "action.invoke",
+        "data.query"
+    ],
+    "contributes": {
+        "activities": [
+            {
+                "id": "pavlith.mail.activity",
+                "title": "Mail",
+                "icon": "box"
+            }
+        ],
+        "views": [
+            {
+                "id": "pavlith.mail.sidebar",
+                "title": "Mail",
+                "region": "primary",
+                "activity": "pavlith.mail.activity"
+            }
+        ],
+        "editors": [
+            {
+                "id": "pavlith.mail.inbox",
+                "title": "Mail",
+                "icon": "file"
+            }
+        ],
+        "actions": [
+            {
+                "id": "pavlith.mail.open",
+                "title": "Open Mail",
+                "editor": "pavlith.mail.inbox"
+            },
+            {
+                "id": "pavlith.mail.demo",
+                "title": "Create Mail demo data"
+            }
+        ]
+    }
+}
