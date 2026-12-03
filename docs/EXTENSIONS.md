@@ -72,9 +72,9 @@ A trusted bundled backend uses the same Go SDK handler and client. The host call
 
 ## Isolated TypeScript UI on Linux
 
-Bundle HTML, JavaScript and CSS into one frontend HTML document. Resources can be inlined, with data URLs for images and fonts. Milo renders the document in an iframe with `sandbox="allow-scripts"` and an opaque origin. The document's CSP permits inline scripts and styles and blocks network fetches, external script loads, forms and nested frames. The iframe has no host DOM access. The pinned Wails Linux guard blocks reserved native messages from child frames.
+Bundle HTML, JavaScript and CSS into one frontend HTML document. Resources can be inlined, with data URLs for images and fonts. Milo renders the document in an iframe with `sandbox="allow-scripts allow-forms"` and an opaque origin. The document's CSP permits inline scripts and styles and blocks network fetches, external script loads, form navigation and nested frames. Form submit handlers run inside the isolated document. The iframe has no host DOM access. The pinned Wails Linux guard blocks reserved native messages from child frames.
 
-Use [the TypeScript SDK](../sdk/typescript/) to connect once for each rendered surface. Milo accepts a transferred MessagePort only from the expected frame, with an opaque origin and the per-document nonce. It then sends the surface kind, ID and current light or dark theme on that port. The bridge accepts bounded, validated requests for logging, notifications, theme preference and owned action invocation. The extension never receives the privileged Wails bindings or backend session token. The channel closes when the surface unmounts or navigates. External UI packages are local and trusted even with the DOM and bridge boundaries in place.
+Use [the TypeScript SDK](../sdk/typescript/) to connect once for each rendered surface. Milo accepts a transferred MessagePort only from the expected frame, with an opaque origin and the per-document nonce. It then sends the surface kind, ID and current theme and locale on that port. The bridge accepts bounded, validated requests for logging, notifications, theme preference and owned action invocation. The extension never receives the privileged Wails bindings or backend session token. The channel closes when the surface unmounts or navigates. External UI packages are local and trusted even with the DOM and bridge boundaries in place.
 
 ## Future extensions
 
@@ -83,3 +83,65 @@ Marketplace distribution, archive packaging, remote installs, automatic updates,
 ### Owner-scoped data queries
 
 A package with a backend may opt into `data.query`. UI calls use `bridge.query<T>(id, input)` with a JSON object and an operation ID starting with the extension ID and a dot. The host checks the active session, permission, owner prefix and request size; only registered SDK `Handler.Data` handlers can respond. The same contract applies to Linux JSON-RPC (`data/query`) and trusted bundled calls. A query is read-only by convention (trusted backend code enforces domain semantics). Responses are limited to 64 KiB of JSON and errors are sanitized by the host. Calls have the Workbench deadline and are cancelled on session teardown. Large messages need a paginated or chunked operation rather than a larger wire frame. The existing API version stays at 1; older hosts do not implement this optional grant.
+
+## Localizing an extension
+
+Milo supplies the active locale, `en` or `ru`. Each extension owns its dictionaries. First-party extensions ship both languages. A third-party extension can ship only English, and a missing Russian key falls back to English.
+
+1. Create `locale/en.json` and optionally `locale/ru.json`. Use matching keys and positional placeholders in both files.
+
+   ```json
+   {
+       "name": "Hello World",
+       "open": "Open Hello World",
+       "greeting": "Hello, {0}!"
+   }
+   ```
+
+2. Add `localization` to an API v1 manifest. Reference dictionary keys with `nameKey`, `descriptionKey`, or a contribution's `titleKey` or `descriptionKey`. Keep the existing English text fields. IDs still identify contributions and editor resources.
+
+   ```json
+   {
+       "id": "example.hello",
+       "name": "Hello World",
+       "nameKey": "name",
+       "version": "0.1.0",
+       "apiVersion": "1",
+       "entrypoints": { "frontend": "frontend/index.html" },
+       "localization": { "en": "locale/en.json", "ru": "locale/ru.json" },
+       "permissions": ["action.register"],
+       "contributes": {
+           "editors": [{ "id": "example.hello.editor", "title": "Hello World", "titleKey": "name" }],
+           "actions": [{
+               "id": "example.hello.open",
+               "title": "Open Hello World",
+               "titleKey": "open",
+               "editor": "example.hello.editor"
+           }]
+       }
+   }
+   ```
+
+3. Import the dictionaries into the isolated frontend bundle. Read the initial value from `bridge.surface.locale` or subscribe with `bridge.onLocale`, which immediately delivers the current value and then delivers changes. Existing `onAppearance` listeners also receive `locale`. The bridge keeps the same surface and resource during a language change.
+
+   ```ts
+   import { connect, createTranslator } from "@milo-platform/extension-ui";
+   import en from "../locale/en.json";
+   import ru from "../locale/ru.json";
+
+   const translate = createTranslator(en, ru);
+   const bridge = await connect();
+   const unsubscribe = bridge.onLocale((locale) => {
+       document.documentElement.lang = locale;
+       document.querySelector("h1")!.textContent = translate(locale)("greeting", "Milo");
+   });
+   // On unmount:
+   // unsubscribe();
+   // bridge.close();
+   ```
+
+4. Include the manifest, dictionaries and isolated HTML in the Linux package. The frontend imports its translations at build time. The host reads dictionary files only for package metadata and backend message references. Each declared dictionary is a UTF-8 JSON object with unique string keys and nonempty string values, up to 64 KiB, under a relative package path. The usual package containment and size limits apply. Validate first-party sources with `task i18n:check` or run `node tools/ai/i18n.mjs --package DIRECTORY` against a developer package.
+
+5. For a trusted APK bundle, embed the same manifest and dictionaries in the Go extension package and pass them through `extensions.Bundle`. Register the trusted renderer as usual and read the shared `locale` store from its mobile Workbench context. The first-party bottom-navigation destinations use the localized extension name. See the [Hello World example](../extensions/examples/hello-world/README.md).
+
+The Go SDK also accepts `protocol.MessageRef{Key: "greeting", Args: []string{"Milo"}}` in the optional `TitleMessage` and `DescriptionMessage` fields of notifications and search results. Tasks support `TitleMessage`. Keep the literal fields for consumers that use them. Third-party packages using legacy fields alone continue to work. Milo resolves references within the calling package and preserves the parameter values, including user-entered names. Technical errors and log messages retain their existing contract.

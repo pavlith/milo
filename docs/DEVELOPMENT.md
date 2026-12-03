@@ -8,6 +8,8 @@ Start a fresh session for independent tasks. Select the skills for the areas bei
 - `task ai:check [BASE=<ref>]` defaults to quick, which selects checks for the detected changes. `MODE=full` also runs the shared host, Workbench, and SDK checks and tests. Both modes use existing dependencies. Check failures retain a bounded excerpt and a private log under `logs/ai/`. Use `task --exit-code ai:check` to receive the failing command's exit code.
 - Shared binding changes include a Wails dry run, consumer checks, and an Android build plan. Use `task linux:verify` in a disposable checkout for byte-level binding drift and a production build. See platform commands for APKs and artifacts. [Taskfile](../Taskfile.yml) · [CI/CD](CI.md)
 
+Run `task i18n:check` after changing Core or first-party extension translations. It checks dictionary keys, placeholders and references. The task is included in `task check` and localization-related `task ai:check` runs. [Extension localization](EXTENSIONS.md#localizing-an-extension)
+
 ## Token baseline
 
 For a future comparison, choose one concrete task each for a small Workbench edit, a Go module change, an Android UI adaptation, and a CI failure diagnosis. Use equivalent clean worktrees, identical prompts and acceptance checks, and the same CLI version, model, reasoning level and toolchain. Start each run independently.

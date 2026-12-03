@@ -35,10 +35,14 @@ Mail caches bounded plaintext previews and read flags locally. Sync is manual an
 
 The mobile composition uses the Core shadcn-svelte Button and a touch-oriented layout. It reads messages through the active owner session and Workbench call boundary.
 
+## Localization
+
+Mail uses `locale/en.json` and `locale/ru.json` for desktop, Android and manifest metadata. The independent package bundles those translations into its HTML and includes the JSON files for Milo. Android embeds the same dictionaries with the bundled manifest. The active application language is available immediately and live changes preserve the open mailbox, message, and account form. Standard folders show translated labels when Mail knows their roles. Message content, sender names, addresses and custom folder names remain as supplied. [Extension localization](../../docs/EXTENSIONS.md#localizing-an-extension)
+
 ## Installation diagnostics
 
 The package task prints the absolute installation directory after verifying
-its three required files. Select that directory, not `extensions/mail`,
+the manifest, locale dictionaries, isolated HTML and executable. Select that directory, not `extensions/mail`,
 `extensions/mail/dist` or the frontend build directory. If installing fails,
 run `task --dir extensions/mail verify-package` to check the assembled files
 without rebuilding. If the backend lacks execute permissions, rebuild on a

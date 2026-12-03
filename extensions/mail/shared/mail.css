@@ -7,7 +7,7 @@
 }
 .mail-touch {
     font-size: 14px;
-    --mail-control: 44px;
+    --mail-control: var(--mobile-touch, 48px);
 }
 .mail-ui :is(button, input, select, summary):focus-visible {
     outline: 2px solid var(--ring);

@@ -11,4 +11,6 @@ Use the [Taskfile](Taskfile.yml) as the development entry point. Start with `tas
 
 Load only the [local skills](.agents/skills/) relevant to the task. Reuse existing components, services, and architectural patterns. Read the smallest relevant set of source and documentation. Skip routine exploration of generated bindings, dependencies, caches, artifacts, and lockfiles. Open them when the task needs the generated contract, package resolution, or build output.
 
+Milo supports English and Russian. Add both translations for every new user-facing Core or Workbench string. Extensions own their dictionaries, and first-party extensions require both languages. Reuse the existing translation helpers for UI strings. Use the existing lightweight helpers without adding a localization framework. [Extension localization](docs/EXTENSIONS.md#localizing-an-extension)
+
 Choose the smallest verification that covers the change and its affected consumers. `task ai:check` selects checks from the Git diff, with `BASE` available for committed work. Expand coverage when a shared contract or platform boundary changes. Record actual verification and remaining work with stage updates. Keep implementation reports concise. [Codex workflow and baseline](docs/DEVELOPMENT.md)

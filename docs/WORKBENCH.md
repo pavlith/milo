@@ -150,6 +150,8 @@ The workspace snapshot contains metadata. Dirty state, drafts, renderer state, M
 
 ## System modules
 
+Milo renders the Workbench in English or Russian. **Settings → General → Language** uses shared Settings storage on desktop and Android. The default **System** follows the device locale and falls back to English for other languages. Changing or resetting the preference applies immediately and keeps open editors and extension sessions. The active locale also controls UI date, time and number formatting. [Extension localization](EXTENSIONS.md#localizing-an-extension)
+
 ### Desktop presentation
 
 - **Settings** opens as a modal from the Activity Bar, Edit menu, Command Center or **Ctrl+,**. Closing it returns focus to the control that opened it when that control is still available. Category navigation switches to a horizontal strip at narrow widths. The last category is saved in the WebKit profile, with a fallback while its settings are unavailable. Search spans all registered categories and shows highlighted matches and a result count. Rows show defaults and overrides. Reset an individual row directly or confirm a category reset. Changes apply through the Go projection as soon as they commit.
