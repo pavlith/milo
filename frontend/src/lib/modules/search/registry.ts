@@ -158,9 +158,20 @@ export class SearchRegistry {
                 const groups = ordered.map((provider): SearchGroup => ({ provider, pending: true, results: [] }));
                 const update = () => {
                     let remaining = 80;
+                    const seen = new Set<string>();
                     publish(
                         groups.map((group) => {
-                            const results = group.results.slice(0, remaining);
+                            const results = group.results.filter((item) => {
+                                // Only collapse identical actionable results from the same owner.
+                                if (!item.action) return true;
+                                const key = JSON.stringify([
+                                    item.owner, item.title, item.description, item.resource, item.action.id,
+                                    Object.entries(item.action.args ?? {}).sort(([a], [b]) => a.localeCompare(b)),
+                                ]);
+                                if (seen.has(key)) return false;
+                                seen.add(key);
+                                return true;
+                            }).slice(0, remaining);
                             remaining -= results.length;
                             return { ...group, results };
                         })

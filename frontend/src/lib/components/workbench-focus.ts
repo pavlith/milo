@@ -18,13 +18,16 @@ function visibleControl(element: HTMLElement) {
 const focusable = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 function regionTarget(region: HTMLElement, name: WorkbenchRegion) {
-    const preferred = name === "header" ? "[data-command-center]"
-        : name === "editor" ? '[data-editor-group][data-focused="true"] [data-editor-tab-button][aria-current="page"], [data-editor-group][data-focused="true"] [data-editor-tab-button][aria-pressed="true"], [data-editor-group][data-focused="true"] [data-editor-tab-button], [data-editor-group][data-focused="true"] [data-open-tab]'
-        : name === "panel" ? '[role="tab"][aria-selected="true"]'
-        : name === "primary" || name === "secondary" ? '[data-workbench-focus]'
-        : undefined;
-    if (preferred) {
-        const target = Array.from(region.querySelectorAll<HTMLElement>(preferred)).find(visibleControl);
+    const preferred = name === "header" ? ["[data-command-center]"]
+        : name === "editor" ? [
+            '[data-editor-group][data-focused="true"] [data-editor-tab-button][aria-pressed="true"]',
+            '[data-editor-group][data-focused="true"] [data-open-tab]',
+        ]
+        : name === "panel" ? ['[role="tab"][aria-selected="true"]']
+        : name === "primary" || name === "secondary" ? ['[data-workbench-focus]']
+        : [];
+    for (const selector of preferred) {
+        const target = Array.from(region.querySelectorAll<HTMLElement>(selector)).find(visibleControl);
         if (target) return target;
     }
     return Array.from(region.querySelectorAll<HTMLElement>(focusable)).find(visibleControl);

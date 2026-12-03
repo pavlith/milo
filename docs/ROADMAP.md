@@ -22,6 +22,8 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 10.3.2 | Header, Activity Bar and layout management | Completed | Responsive Header overflow, durable activity selection, shared layout actions and temporary Focus Mode |
 | 10.3.3 | Bottom Panel, Output, Tasks and Status Bar | Completed | Transient panel maximization, durable tab selection, scroll-aware Output, task filters and cancellation, and compact Status Bar controls |
 | 10.3.4 | Settings, Extensions and Notification Center | Completed | Remembered Settings categories, guarded local extension management, and inbox filters with Do Not Disturb |
+| 10.3.5 | Command Center and keyboard navigation | Implemented; verification pending | Fuzzy search, ranked commands, bounded recents, shortcut reference and visible-region navigation |
+| 10.3.6 | Performance, final cleanup and verification | Planned | Comparable measurements, comprehensive checks, native X11/Wayland regression and release readiness |
 | 11 | Mail extension migration | Planned | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
 | 12 | Marketplace and public distribution | Planned | Actual isolation/trust policy, package integrity, publisher validation, update rollback and registry UI |
 
@@ -313,3 +315,10 @@ Settings retains the last category and applies committed preferences through the
 | Focused Chromium check | With simulated Wails responses, verified highlighted search, category restoration, immediate theme changes, the shared Do Not Disturb setting, toast dismissal, continued inbox delivery, severity filtering, and the directory chooser request and returned path. |
 
 Comprehensive native testing and performance measurements are deferred to Stage 10.3.6.
+
+
+## Stage 10.3.5 implementation — verification pending
+
+The existing fuzzy matcher, bounded owner-scoped command history and function-key binding model are integrated into the Workbench. Built-in providers rank matches; extension providers retain their own search semantics and cancellation. The Command Center highlights matches, groups commands and remembers successful listed argument-free invocations from the center. Type `?` in Search or select Keyboard Shortcuts in the Command Palette for a read-only searchable reference. Ctrl+1/2 focuses an existing editor group, restoring a maximized Bottom Panel if necessary. F6/Shift+F6 cycles available host regions, including the focused editor group, without opening hidden panes. Host keyboard shortcuts do not cross the isolated extension iframe boundary.
+
+Focused regression tests cover fuzzy matching, history, function keys, region order, live context revalidation and owner-aware result deduplication. The connector editing environment cannot run the repository's pinned Go/Node/pnpm/Wails toolchain or native smoke tests. Run `task check`, `task test`, `task build` and focused native X11 checks of keyboard navigation, Command Center and repeated Settings opening before marking this stage completed. Comprehensive Wayland and performance verification remain in Stage 10.3.6.

@@ -161,3 +161,10 @@ Trusted Workbench code registers contributions through `frontend/src/lib/contrib
 Activity, Menu, Editor, Action and Search retain their existing registries. Native action and provider registrations remain in Go and reach the Workbench through the existing catalog projection. The shell reads live catalogs and renders contributions in order. Equal orders preserve registration order, with Search providers using ID order to keep result groups stable. An empty catalog leaves the editor area available.
 
 `removeOwner(owner)` releases all contributions registered under that exact owner. Disposing a registration batch releases only its own entries. Before either operation removes editor types, the Editor Manager closes affected tabs through its existing dirty-state flow, including pinned tabs. Cancellation or an unsuccessful save leaves the contributions active. The test-only fixture registers each kind and exercises cleanup without shell changes. The local extension host binds the owner to the activation and uses sandboxed frames for external UI. [Extension contracts](EXTENSIONS.md)
+
+
+### Command Center and keyboard navigation
+
+Use **Ctrl+P** for Search, **Ctrl+Shift+P** for commands, and **Ctrl+,** for Settings. Built-in search ranks fuzzy matches, highlights matching title and description text, and prioritizes open editors. The empty Command Palette places recent successful commands first, with a bounded owner-scoped history of listed argument-free invocations from the center. Search providers retain their cancellation, timeouts and ownership checks. Type **?** in Search or run **Keyboard Shortcuts** to filter a read-only list of registered bindings.
+
+**Ctrl+1 / Ctrl+2** focuses an existing editor group; a maximized Bottom Panel is restored when necessary. **F6 / Shift+F6** cycles the visible, available host regions. Hidden or collapsed panes are skipped. These commands do not change saved layout geometry. The isolated extension iframe remains a separate focus boundary. Native text editing, IME handling and modal isolation remain in effect.

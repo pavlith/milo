@@ -6,7 +6,10 @@ import { EditorManager } from "../src/lib/editors/manager.ts";
 import { actionLayer } from "../src/lib/modules/action/context.ts";
 import { actionIDs } from "../src/lib/modules/action/ids.ts";
 import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
-import { bindShortcuts, resolveShortcut } from "../src/lib/modules/action/shortcuts.ts";
+import { bindShortcuts, formatShortcut, resolveShortcut } from "../src/lib/modules/action/shortcuts.ts";
+import { commandHistoryKey, commandHistoryLimit, loadCommandHistory, rememberCommand } from "../src/lib/modules/action/history.ts";
+import { fuzzyScore, highlightMatch, rankMatches, searchTerms } from "../src/lib/modules/search/fuzzy.ts";
+import { nextRegion } from "../src/lib/components/workbench-focus.ts";
 import { connectCatalog } from "../src/lib/modules/backend-catalog.ts";
 import { SearchRegistry } from "../src/lib/modules/search/registry.ts";
 import { registerEditorActions } from "../src/lib/workbench-editor-actions.ts";
@@ -469,4 +472,88 @@ test("dialog focus returns to the menu trigger after its portaled item is remove
     focus.restore(new Event("close"));
     await pause();
     assert.equal(document.activeElement, nextDialog);
+});
+
+
+test("fuzzy ranking prioritizes exact titles, supports accents and highlights original characters", () => {
+    const terms = searchTerms("SET");
+    const items = [{ id: "c", title: "Reset layout" }, { id: "a", title: "Settings" }, { id: "b", title: "Set" }];
+    assert.deepEqual(rankMatches(items, terms, (item) => [item.title]).map(({ id }) => id), ["b", "a", "c"]);
+    assert.notEqual(fuzzyScore(searchTerms("stng"), ["Settings"]), undefined);
+    assert.equal(fuzzyScore(searchTerms("xyz"), ["Settings"]), undefined);
+    assert.deepEqual(highlightMatch("Éditeur", searchTerms("edi")), [
+        { text: "Édi", match: true }, { text: "teur", match: false },
+    ]);
+    assert.deepEqual(highlightMatch("e\u0301", searchTerms("e")), [{ text: "e\u0301", match: true }]);
+});
+
+test("command history is bounded, owner-scoped, deduplicated and survives invalid storage", () => {
+    const data = new Map();
+    const storage = { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) };
+    data.set(commandHistoryKey, "{");
+    assert.deepEqual(loadCommandHistory(storage), []);
+    let history = [];
+    for (let index = 0; index < commandHistoryLimit + 2; index++) {
+        history = rememberCommand(history, { id: "test.command" + index, owner: "test" }, storage);
+    }
+    assert.equal(history.length, commandHistoryLimit);
+    const oldest = history.at(-1);
+    history = rememberCommand(history, oldest, storage);
+    assert.deepEqual(history[0], oldest);
+    assert.equal(history.length, commandHistoryLimit);
+    assert.deepEqual(loadCommandHistory(storage), history);
+    data.set(commandHistoryKey, JSON.stringify([{ id: "test.command", owner: "foreign" }, ...history]));
+    assert.deepEqual(loadCommandHistory(storage), history);
+});
+
+test("function-key shortcuts are distinct from primary shortcuts and respect modal isolation", () => {
+    const actions = new ActionRegistry(() => workbench, assert.fail);
+    actions.register(entry("next-region", { binding: { key: "F6", noPrimary: true, editable: true } }));
+    actions.register(entry("previous-region", { binding: { key: "F6", noPrimary: true, shift: true, editable: true } }));
+    actions.register(entry("primary-region", { binding: { key: "F6" } }));
+    const resolve = (options, context = workbench) => resolveShortcut(actions, key(options), context, false, false);
+    assert.equal(resolve({ key: "F6", ctrlKey: false }), "test.next-region");
+    assert.equal(resolve({ key: "F6", ctrlKey: false, shiftKey: true }), "test.previous-region");
+    assert.equal(resolve({ key: "F6", ctrlKey: true }), "test.primary-region");
+    assert.equal(resolve({ key: "F6", ctrlKey: false }, { layer: "modal", flags: ["modal"] }), undefined);
+    assert.equal(formatShortcut({ key: "F6", noPrimary: true, shift: true }, false), "Shift+F6");
+    assert.equal(resolve({ key: "a", ctrlKey: false }), undefined);
+});
+
+test("region navigation wraps and skips regions excluded from the visible list", () => {
+    const visible = ["header", "editor", "footer"];
+    assert.equal(nextRegion(visible, "header", 1), "editor");
+    assert.equal(nextRegion(visible, "footer", 1), "header");
+    assert.equal(nextRegion(visible, "header", -1), "footer");
+    assert.equal(nextRegion(visible, "panel", -1), "footer");
+    assert.equal(nextRegion([], undefined, 1), undefined);
+});
+
+test("dispatch revalidates the live context after the command center closes", async () => {
+    let context = { layer: "command", flags: ["command", "workbench"] };
+    let runs = 0;
+    const actions = new ActionRegistry(() => context, () => {});
+    actions.register(entry("open", { available: ({ layer }) => layer !== "modal", run: () => runs++ }));
+    const invoke = (next) => actions.invoke({ id: "test.open" }, "", { beforeRun: async () => { context = next; } });
+    assert.equal(await invoke({ layer: "modal", flags: ["modal"] }), false);
+    assert.equal(runs, 0);
+    context = { layer: "command", flags: ["command", "workbench"] };
+    assert.equal(await invoke(workbench), true);
+    assert.equal(runs, 1);
+});
+
+test("progressive search collapses identical results but preserves different owners and resources", async () => {
+    const registry = new SearchRegistry();
+    const item = { id: "one", title: "Open", resource: "a", action: { id: "test.open" } };
+    registry.register(provider("a", () => [item]));
+    registry.register(provider("b", () => [{ ...item, id: "two" }]));
+    registry.register(provider("c", () => [{ ...item, resource: "b" }]));
+    registry.register({ ...provider("d", () => [item]), id: "other.d", owner: "other" });
+    let groups = [];
+    const session = registry.session((value) => { groups = value; });
+    session.query("open", ["test.a", "test.b", "test.c", "other.d"].map((id) => registry.lookup(id)));
+    await pause();
+    assert.equal(groups.flatMap(({ results }) => results).length, 3);
+    assert.equal(groups.find(({ provider }) => provider.id === "test.b").results.length, 0);
+    session.cancel();
 });

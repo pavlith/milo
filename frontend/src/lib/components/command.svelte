@@ -32,6 +32,7 @@
     let groups = $state.raw<readonly SearchGroup[]>([]);
     let selected = $state("");
     let input = $state<HTMLInputElement | null>(null);
+    let shortcutList = $state<HTMLDivElement>();
     let finishSelection: (() => void) | undefined;
     const session = untrack(() => searches.session((update) => (groups = update)));
     let history = $state.raw(loadCommandHistory());
@@ -87,6 +88,7 @@
 
     $effect(() => {
         // Keep the user's selection during progressive delivery if it still exists.
+        $actions;
         const ids = shortcutMode ? [] : commandMode
             ? commandGroups.flatMap(({ items }) => items.map(({ id }) => id))
             : groups.flatMap(({ results }) =>
@@ -116,6 +118,16 @@
                 history = rememberCommand(history, action);
             }
         });
+    }
+
+    function scrollShortcuts(event: KeyboardEvent) {
+        if (!shortcutMode || !shortcutList || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        const distance = event.key === "ArrowDown" ? 36 : event.key === "ArrowUp" ? -36
+            : event.key === "PageDown" ? shortcutList.clientHeight : event.key === "PageUp" ? -shortcutList.clientHeight : 0;
+        if (!distance) return;
+        event.preventDefault();
+        event.stopPropagation();
+        shortcutList.scrollTop += distance;
     }
 
     function focusInput(event: Event) {
@@ -204,21 +216,28 @@
     <CommandInput
         bind:ref={input}
         bind:value={query}
+        onkeydown={scrollShortcuts}
         maxlength={256}
         aria-label={$t(shortcutMode ? "workbench.shortcuts.placeholder" : commandMode ? "workbench.command.placeholder" : "workbench.search.placeholder")}
         placeholder={$t(shortcutMode ? "workbench.shortcuts.placeholder" : commandMode ? "workbench.command.placeholder" : "workbench.search.placeholder")}
     />
-    <CommandList class="max-h-[min(22rem,calc(88dvh_-_5rem))] min-h-0 scroll-py-2 scrollbar-thin p-2">
-        {#if shortcutMode}
+    {#if shortcutMode}
+        <div bind:this={shortcutList} class="max-h-[min(22rem,calc(88dvh_-_5rem))] min-h-0 overflow-y-auto scrollbar-thin p-2">
             <ul aria-label={$t("workbench.shortcuts")} class="divide-y">
                 {#each shortcuts as shortcut (shortcut.id)}
                     <li class="flex min-h-9 items-center gap-3 px-3 py-1.5">
                         <span class="min-w-0 flex-1 wrap-anywhere">{@render highlighted(shortcut.title)}</span>
-                        <kbd class="border-border shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs whitespace-nowrap">{shortcut.binding}</kbd>
+                        <kbd class="border-border shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs whitespace-nowrap">{@render highlighted(shortcut.binding)}</kbd>
                     </li>
                 {/each}
             </ul>
-        {:else if commandMode}
+            {#if !hasResults}
+                <p role="status" class="text-muted-foreground px-3 py-8">{$t("workbench.shortcuts.empty")}</p>
+            {/if}
+        </div>
+    {:else}
+    <CommandList class="max-h-[min(22rem,calc(88dvh_-_5rem))] min-h-0 scroll-py-2 scrollbar-thin p-2">
+        {#if commandMode}
             {#each commandGroups as group (group.label)}
                 <CommandGroup forceMount heading={group.label}>
                     {#each group.items as command (command.id)}
@@ -257,8 +276,9 @@
             <p role="status" class="text-muted-foreground px-3 py-2 text-xs">{$t("system.loading")}</p>
         {:else if !hasResults}
             <p role="status" class="text-muted-foreground px-3 py-8">
-                {$t(shortcutMode ? "workbench.shortcuts.empty" : commandMode ? "workbench.command.empty" : "workbench.search.empty")}
+                {$t(commandMode ? "workbench.command.empty" : "workbench.search.empty")}
             </p>
         {/if}
     </CommandList>
+    {/if}
 </CommandDialog>
