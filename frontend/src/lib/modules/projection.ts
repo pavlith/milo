@@ -12,7 +12,8 @@ export function connectProjection<T extends Revision, D extends Revision>(
     listen: (receive: (delta: D) => void) => () => void,
     apply: (current: T, delta: D) => T,
     update: (state: ProjectionState<T>) => void,
-    applied?: (delta: D) => void
+    applied?: (delta: D) => void,
+    reconcileEveryMS = 0
 ) {
     let current: T | undefined;
     let loading = false;
@@ -34,15 +35,15 @@ export function connectProjection<T extends Revision, D extends Revision>(
         if (current.revision < newest) void refresh();
     }
 
-    async function refresh() {
+    async function refresh(background = false) {
         if (loading || stopped) return;
         loading = true;
         try {
             const snapshot = await load();
-            if (stopped) return;
+            if (stopped || (background && current && snapshot.revision <= current.revision && !pending.size)) return;
             if (!current || snapshot.revision >= current.revision) current = snapshot;
         } catch (error) {
-            if (!stopped) update({ status: "error", error: String(error) });
+            if (!stopped && (!background || !current)) update({ status: "error", error: String(error) });
             return;
         } finally {
             loading = false;
@@ -61,8 +62,10 @@ export function connectProjection<T extends Revision, D extends Revision>(
         }
     });
     void refresh();
+    const reconcile = reconcileEveryMS > 0 ? setInterval(() => void refresh(true), reconcileEveryMS) : undefined;
 
     return () => {
+        clearInterval(reconcile);
         stopped = true;
         pending.clear();
         unsubscribe();

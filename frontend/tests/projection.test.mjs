@@ -52,3 +52,30 @@ test("a missing revision triggers a fresh snapshot", async () => {
     assert.equal(value.revision, 3);
     stop();
 });
+
+test(
+    "periodic reconciliation recovers a terminal update when there is no later event",
+    { timeout: 1000 },
+    async (t) => {
+        let snapshot = { revision: 1, active: ["task"], completed: [] };
+        const seen = [];
+        let complete;
+        const updated = new Promise((resolve) => (complete = resolve));
+        const stop = connectProjection(
+            async () => snapshot,
+            () => () => {},
+            (_, delta) => delta,
+            ({ value }) => {
+                seen.push(value.revision);
+                if (value.revision === 2) complete(value);
+            },
+            undefined,
+            5
+        );
+        t.after(stop);
+        await flush();
+        snapshot = { revision: 2, active: [], completed: ["task"] };
+        assert.deepEqual(await updated, snapshot);
+        assert.deepEqual(seen, [1, 2]);
+    }
+);

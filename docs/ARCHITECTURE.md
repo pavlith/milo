@@ -1,6 +1,6 @@
 # Milo architecture
 
-## Implemented through Stage 09
+## Implemented through Stage 10
 
 - `main.go` starts the native application. `app/` composes the window and the `Host` Wails service. Wails runs startup and shutdown hooks, serves embedded production assets, and uses the loopback Vite dev server during development.
 - The mounted Workbench invokes the generated `WorkbenchReady` binding. The host sends the typed, window-scoped `milo:host-ready` event with the product name. Generated TypeScript lives in `frontend/bindings/`. The host uses Go `slog` for lifecycle messages.
@@ -37,7 +37,7 @@ The native close and quit gates still wait for the Workbench's dirty-editor deci
 
 The composition root registers Settings, Logger, Notify, Task, Action, Search and Extensions in one Module Manager. Logger depends on Settings and Action. Task depends on Logger, Notify and Search. Action and Search own their registries and have independent lifecycles. Only the Host has Wails lifecycle hooks. Each module provides a small Workbench facade for generated bindings, while producer methods such as task execution, notification publication and logging stay in Go. [Module APIs](MODULES.md#implemented-services)
 
-Settings stores versioned JSON under the XDG config root. Logger, Notify and Task keep bounded in-memory histories. The Workbench maintains one projection per service. It listens for revisioned deltas before requesting the snapshot, discards covered updates, and refreshes the snapshot when it detects a revision gap. The host dispatches module events through the Workbench window's bounded Wails queue. Svelte components share projections and release subscriptions when the last view unmounts. PaneForge and the editor workspace persist to the WebKit profile. Settings opens in a modal backed by the same Go projection. [Workspace storage](WORKBENCH.md#workspace-storage)
+Settings stores versioned JSON under the XDG config root. Logger, Notify and Task keep bounded in-memory histories. The Workbench maintains one projection per service. It listens for revisioned deltas before requesting the snapshot, discards covered updates, and refreshes the snapshot when it detects a revision gap. The host dispatches module events through the Workbench window's bounded Wails queue. The Tasks projection supplements revisioned events with periodic snapshot reconciliation. Svelte components share projections and release subscriptions when the last view unmounts. PaneForge and the editor workspace persist to the WebKit profile. Settings opens in a modal backed by the same Go projection. [Workspace storage](WORKBENCH.md#workspace-storage)
 
 ## Action and Search boundary
 

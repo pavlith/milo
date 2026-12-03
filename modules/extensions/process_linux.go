@@ -4,10 +4,12 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/pavlith/milo/sdk/go/protocol"
+	"golang.org/x/sys/unix"
 )
 
 type process struct {
@@ -40,10 +42,27 @@ func startProcess(executable, directory string, handler protocol.Handler) (*proc
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	p := &process{peer: protocol.NewPeer(ctx, outRead, inWrite, handler), done: make(chan struct{}), stdin: inWrite}
-	p.kill = func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	var terminate sync.Once
+	p.kill = func() {
+		terminate.Do(func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) })
+	}
 	go func() {
+		// Hold the leader's PID until the group has been signaled. Once it
+		// is reaped, the numeric process group ID can be reused.
+		var status unix.Siginfo
+		for {
+			err := unix.Waitid(unix.P_PID, cmd.Process.Pid, &status, unix.WEXITED|unix.WNOWAIT, nil)
+			if err == unix.EINTR {
+				continue
+			}
+			if err == nil {
+				p.kill()
+			} else {
+				terminate.Do(func() {})
+			}
+			break
+		}
 		_ = cmd.Wait()
-		p.kill()
 		cancel()
 		outRead.Close()
 		inWrite.Close()

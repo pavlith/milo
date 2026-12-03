@@ -76,6 +76,8 @@ Producers can attach up to five action references with optional string arguments
 
 `Owner.Stop(ctx)` closes the owner immediately and joins its operations within the caller's budget. Owner activation can be reattached after its previous operations release their resources. Shutdown is cooperative. A Go operation that ignores cancellation can continue running after the deadline expires.
 
+The Workbench's Tasks projection periodically reconciles with the Go snapshot while subscribed. This covers delayed or missing final updates when no later event exposes a revision gap.
+
 ### Action
 
 Register an owner-namespaced ID, localized title, optional description, icon, category and shortcut binding. Actions can require context flags and provide availability, enablement and argument validators. The registry exposes lookup, list, invocation, individual disposal and owner cleanup. Duplicate IDs fail registration. Local presentation can resolve titles from live state, as with pane toggles.
@@ -90,16 +92,10 @@ Register an owner-namespaced provider ID, localization key for its label, option
 
 The Workbench has local Actions, Editors and Settings providers. Settings reuses its dialog filter and opens the matching category. Editor results use the existing Editor Manager. The Go Tasks provider searches the bounded in-memory Task service. Search exposes native provider metadata and one cancellable call per Go provider through generated bindings. The Workbench debounces native queries by 120 ms and merges provider groups as calls complete. Groups sort by provider ID and preserve provider result order. Each group has at most 25 results and the displayed batch has at most 80. A timeout or provider failure affects only its group. Changing the query or closing the dialog aborts existing calls and invalidates the request. Provider removal cancels owned queries. Go providers must observe cancellation to release their own work promptly.
 
-## Planned contracts
+### Extensions
 
-### extensions
-Manage package metadata and lifecycle via host facade. Local trusted development install is MVP; network marketplace later. UI reflects installed, disabled, starting, active, failed and incompatible states. It must not imply third-party sandboxing unless implemented and verified.
+The Extensions module depends on Action, Search, Logger, Notify, Settings and Task. It supervises local backend processes and binds native registrations and task owners to a Go scope for each activation. The Workbench installs and activates packages through the Extensions dialog and registers their UI through the existing Contribution Registry. Approved deactivation releases that activation's resources. The module stops active sessions during host shutdown. [Package, SDK and permissions](EXTENSIONS.md)
 
 ## Verification
 
-The focused scenarios in `modules/*/*_test.go` cover settings persistence and recovery, notification publication and dismissal, structured logs, determinate and indeterminate progress, terminal outcomes, cancellation and owner cleanup. `app/modules_test.go` exercises the production registrations and lifecycle. The frontend suites exercise the dispatch contract, scoped keyboard routing, dirty-editor close, catalog synchronization, progressive search and stale response rejection. [Stage 06 results](ROADMAP.md#stage-06-verification)
-
-
-## Extensions
-
-The Extensions module depends on Action, Search, Logger, Notify, Settings and Task. It supervises local backend processes and binds native registrations and task owners to a Go scope for each activation. The Workbench installs and activates packages through the Extensions dialog and registers their UI through the existing Contribution Registry. Approved deactivation releases that activation's resources. The module stops active sessions during host shutdown. [Package, SDK and permissions](EXTENSIONS.md)
+The focused scenarios in `modules/*/*_test.go` cover settings persistence and recovery, notification publication and dismissal, structured logs, determinate and indeterminate progress, terminal outcomes, cancellation and owner cleanup. `app/modules_test.go` exercises the production registrations and lifecycle. The frontend suites exercise the dispatch contract, scoped keyboard routing, dirty-editor close, catalog synchronization, progressive search and stale response rejection. [Core 0.0.1 results](ROADMAP.md#stage-10-verification)

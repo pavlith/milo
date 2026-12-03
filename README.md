@@ -2,6 +2,10 @@
 
 Milo is a universal, extensible Linux-first desktop platform built with Go, Wails 3, Svelte 5 and shadcn-svelte. The native Workbench includes up to two editor groups and seven built-in modules. The Settings dialog manages durable preferences, Output shows structured logs, Notifications keeps an in-app inbox, and Tasks tracks cancellable Go operations. See the [documentation](./docs/README.md) and [roadmap](./docs/ROADMAP.md).
 
+## Install the Linux amd64 release
+
+Unpack the Core 0.0.1 archive, verify its SHA-256 checksum, and run `milo` from the extracted directory. The archive includes a per-user installation recipe and the GTK and WebKitGTK runtime requirements. [Installation instructions](build/linux/INSTALL.md)
+
 ## Prerequisites
 
 Install Go 1.26 or newer, Node.js from `.node-version`, and pnpm 10.19.0 as pinned in `frontend/package.json`. Linux builds use a C compiler, `pkg-config`, GTK4 and WebKitGTK 6.0. On Debian and Ubuntu releases that provide this stack, install `build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev`.
@@ -55,18 +59,24 @@ task check
 task test
 task build
 task test:race
+task sdk:check
+task sdk:test
+task sdk:test:race
 task verify
+task release
 ```
 
 The generated bindings are checked in for frontend-only checks. Regenerate them when Go service methods or Wails events change. The Wails build also generates bindings before compiling the frontend.
 
 Run `task test:race` for lifecycle and concurrency coverage. Focused scenarios exercise module lifecycle, editor close protection, action dispatch, shortcut conflicts, and progressive search with cancellation and isolated provider failures. [Module contract](./docs/MODULES.md#common-lifecycle)
 
-Use `task fmt` to format sources, `task version` to inspect the toolchain and `task version:binary` to inspect the built binary. `task clean` removes generated build outputs only. `task verify` installs locked dependencies, regenerates bindings, runs checks and tests, and builds the production binary.
+Use `task fmt` to format sources, `task version` to inspect the toolchain and `task version:binary` to inspect the built binary. `task clean` removes generated build outputs only. `task verify` installs locked dependencies, regenerates bindings, checks the independent SDKs and Workbench, runs the Go and frontend tests, and builds the production binary.
+
+`task release` packages the Linux amd64 production build in `dist/release/` with installation instructions, license notices and a separate SHA-256 file. It checks that `milo --version` agrees with the frontend and Wails product version. API v1 and the Hello World package have their own version metadata. [Changelog](CHANGELOG.md) · [License notices](build/linux/NOTICES.md)
 
 ## Repository and license
 
-Milo is hosted at `github.com/pavlith/milo`. Its Git history starts with the Stage 00 Workbench extraction from Slicer, whose earlier history remains at `github.com/pavlith/slicer`. The platform uses the provisional checkout-local Go module path `milo.local/platform`. A public Go namespace remains to be chosen before publishing Go modules or SDK packages.
+Milo is hosted at `github.com/pavlith/milo`. Its Git history starts with the Stage 00 Workbench extraction from Slicer, whose earlier history remains at `github.com/pavlith/slicer`. The platform uses the provisional checkout-local Go module path `milo.local/platform`. The separately buildable Go SDK uses `github.com/pavlith/milo/sdk/go` with checkout-local replacements in the host and example.
 
 Milo is licensed under the [MIT License](./LICENSE). The retained editor theme credits `@uiw/codemirror-theme-github`. [Editor theme source](./frontend/src/lib/components/editor/theme.ts)
 

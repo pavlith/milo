@@ -15,7 +15,7 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 07 | Contribution registry | Completed | Live owner-scoped catalogs for all nine contribution kinds; protected editor cleanup and activation rollback; test module registers through the shared contract |
 | 08 | SDK and extension host | Completed | Versioned Go and TypeScript SDKs, explicit local package lifecycle, supervised JSON-RPC, owner-scoped permissions and native UI isolation |
 | 09 | Independent Hello World extension | Completed | Separate frontend and backend artifacts, local install and reactivation, sidebar/editor/footer, actions and search, logging and notifications, failure isolation |
-| 10 | Core 0.0.1 | Planned | Linux build + native smoke; empty and installed profiles; docs, license notices, known limitations |
+| 10 | Core 0.0.1 | Completed | Linux amd64 archive and SHA-256; native X11 and Wayland smoke; empty and installed profiles; release docs, attribution and known limitations |
 | 11 | Mail extension migration | Planned | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
 | 12 | Marketplace and public distribution | Planned | Actual isolation/trust policy, package integrity, publisher validation, update rollback and registry UI |
 
@@ -200,3 +200,22 @@ Hello World builds from `extensions/examples/hello-world` with its own Go module
 | Lifecycle and failure in the same X11 session | Rebuilt and reinstalled the example while Milo stayed open. Deactivated and reactivated it and reopened its editor. Killed only the extension subprocess and verified that Milo stayed available, removed the extension surfaces and reported failure. Uninstall removed package files and preserved its data directory. |
 
 The example package targets Linux amd64. Editor input is transient. Full release verification belongs to Stage 10.
+
+
+## Stage 10 verification
+
+The Core 0.0.1 Linux amd64 archive contains the production binary, desktop launcher, installation instructions, changelog and third-party notices. `task release` checks the binary, frontend and Wails product version and writes the archive and SHA-256 file under `dist/release/`. [Install instructions](../build/linux/INSTALL.md) · [Changelog](../CHANGELOG.md)
+
+| Check | Result |
+| --- | --- |
+| `task verify` and final frontend checks | Locked dependencies, bindings, Go vet, all Go packages and production build passed. After the Tasks projection correction, Svelte reported zero errors and warnings and all 41 frontend tests passed. |
+| `task test:race`, `task sdk:check`, `task sdk:test`, `task sdk:test:race` | Host and module race checks passed. Independent Go SDK tests passed with and without race detection, and the TypeScript SDK passed strict checking. |
+| Hello World `task package` | Built the separate Linux amd64 Go backend and Svelte frontend and assembled the local package. |
+| `task release` | Verified the archive SHA-256, desktop entry and executable metadata. The extracted binary reported `Milo 0.0.1` and launched from a separate directory. |
+| Native X11, empty profile | On Ubuntu 26.10, GTK 4.24.1 and WebKitGTK 2.52.6 under Xvfb, verified the seven Workbench regions, Action dispatch, Go Search, editor split, Settings theme, Output and Notification Center, task cancellation, Hello World installation and UI-to-Go messaging. Cancel preserved a dirty editor when closing the window. Discard allowed a clean shutdown of the active extension and host. |
+| Native X11, extension permissions and UI | The disposable probe loaded Sidebar and Editor frames with opaque origins. DOM access and a Wails runtime request were blocked. The pinned child-frame guard was present, and the SDK bridge denied an ungranted notification and a foreign action reference. Removing the probe released its UI. |
+| Native Wayland, installed profile | Weston 16 headless restored Settings dark mode, the editor split and tabs, and the visible panel. Hello World was installed and disabled at startup. Activation, deactivation and reactivation rendered and cleared its UI. After forced backend exit, Milo removed the contributions, exposed a diagnostic and supported reactivation. Uninstall preserved the extension data directory. The host shut down cleanly. |
+
+The X11 smoke exposed a delayed terminal task update. Tasks now reconcile the Go snapshot while subscribed, and the cancellation smoke passed with the corrected build. Linux process-group cleanup signals the group before reaping the leader, and status frames use a compact footer width.
+
+The release targets Linux amd64 and depends on system GTK4 and WebKitGTK 6.0. Native packages are trusted and run with the user's OS privileges. API v1 UI uses a single bundled document and transient singleton editors. Wayland smoke ran in a headless compositor. The pinned Wails CGo dependency still emits GTK X11 deprecation warnings during race compilation.

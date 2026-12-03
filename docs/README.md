@@ -9,3 +9,4 @@ Milo is a universal, extensible Linux-first desktop platform. The native host an
 - [Extensions](EXTENSIONS.md) documents the SDK, lifecycle, trust boundary and local package format.
 - [Codex guide](CODEX.md) describes how to implement and verify a stage.
 - [Hello World example](../extensions/examples/hello-world/README.md) shows how to build, install and exercise an independent extension.
+- [Linux installation](../build/linux/INSTALL.md) covers the Core archive, checksum and per-user launcher.

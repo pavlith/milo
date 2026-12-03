@@ -32,6 +32,13 @@ tasks:
     cmds:
       - wails3 build
 
+  release:
+    desc: Build and package the Linux amd64 Core release
+    platforms: [linux/amd64]
+    cmds:
+      - task: build
+      - bash build/linux/release.sh '{{.BIN}}'
+
   dev:
     desc: Start Wails development mode with the system backend
     env:
@@ -148,13 +155,31 @@ tasks:
     cmds:
       - go test -race ./core/module ./modules/... ./app
 
+  sdk:check:
+    desc: Check the independent Go and TypeScript SDKs
+    cmds:
+      - go -C sdk/go vet ./...
+      - pnpm -C frontend exec tsc --project ../sdk/typescript/tsconfig.json
+
+  sdk:test:
+    desc: Run the independent Go SDK tests
+    cmds:
+      - go -C sdk/go test ./...
+
+  sdk:test:race:
+    desc: Run the independent Go SDK tests with the race detector
+    cmds:
+      - go -C sdk/go test -race ./...
+
   verify:
-    desc: Install dependencies, regenerate bindings, check, test and build
+    desc: Verify the host, Workbench and SDKs, then build
     cmds:
       - task: deps
       - task: bindings
       - task: check
       - task: test
+      - task: sdk:check
+      - task: sdk:test
       - task: build
 
   fmt:

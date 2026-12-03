@@ -11,6 +11,7 @@ export default defineConfig({
         strictPort: true,
     },
     build: {
+        license: true,
         sourcemap: "hidden",
         rolldownOptions: {
             checks: {

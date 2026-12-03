@@ -122,9 +122,9 @@
         sandbox="allow-scripts"
         referrerpolicy="no-referrer"
         class={[
-            "w-full border-0",
+            "border-0",
             surface.kind === "view" && "min-h-40 flex-1",
-            surface.kind === "statusItem" && "h-5 w-28",
+            surface.kind === "statusItem" ? "h-5 w-28" : "w-full",
             (surface.kind === "editor" || surface.kind === "panel") && "h-full min-h-0",
         ]}
     ></iframe>
