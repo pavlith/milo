@@ -97,7 +97,7 @@ test("quick, full and fallback plans select applicable read-only checks", () => 
 
     const binding = plan(["frontend/bindings/events/index.ts"]);
     for (const command of [task("frontend:check"), task("go:test"), task("android:plan ARCH=arm64"),
-        "wails3 generate bindings -ts -i -dry"]) {
+        "wails3 generate bindings -ts -i -dry -clean=false"]) {
         assert.ok(binding.includes(command), command);
     }
     const full = plan(["mobile/diagnostics.go"], "full");

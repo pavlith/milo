@@ -37,7 +37,8 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
     if (includes("ci") || includes("ai") || fallback) plan.push(task("--offline", "--list-all", "--json"));
     if (yaml.length) plan.push(validate("yaml", ...yaml));
     for (const script of scripts) plan.push(["bash", "-n", "--", script]);
-    if (binding) plan.push(["wails3", "generate", "bindings", "-ts", "-i", "-dry"]);
+    // The pinned generator cleans the output directory even during a dry run.
+    if (binding) plan.push(["wails3", "generate", "bindings", "-ts", "-i", "-dry", "-clean=false"]);
     if (full) {
         plan.push(task("verify:checks"));
     } else {
