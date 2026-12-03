@@ -1,6 +1,7 @@
 <script lang="ts">
     import { Button } from "$lib/components/ui/button";
     import type { EditorRendererProps } from "$lib/editors/registry";
+    import { actionIDs } from "$lib/modules/action/ids";
     import { t } from "$lib/i18n";
     import { getMobileContext } from "$lib/workbench/mobile/context";
 
@@ -15,17 +16,25 @@
     let sent = $state(false);
     let sending = $state(false);
 
+    const signal = AbortSignal.any([screen.signal, lifetime.signal]);
+
     function invoke(action: string, args?: Record<string, string>) {
         return actions.invoke({ id: "example.hello." + action, args }, "example.hello", {
-            signal: AbortSignal.any([screen.signal, lifetime.signal]),
+            signal,
         });
+    }
+
+    async function startTask() {
+        if ((await invoke("start-task")) && !signal.aborted) {
+            await actions.invoke({ id: actionIDs.tasks }, "example.hello", { signal });
+        }
     }
 
     async function send() {
         sending = true;
         sent = false;
         const ok = await invoke("greet", { name: name.trim() || "World" });
-        if (screen.signal.aborted) return;
+        if (signal.aborted) return;
         sent = ok;
         sending = false;
     }
@@ -45,7 +54,7 @@
     </label>
     <div class="flex flex-wrap gap-2">
         <Button type="submit" disabled={sending}>{$t("mobile.hello.greet")}</Button>
-        <Button variant="outline" type="button" onclick={() => void invoke("start-task")}>
+        <Button variant="outline" type="button" onclick={() => void startTask()}>
             {$t("mobile.hello.task")}
         </Button>
     </div>

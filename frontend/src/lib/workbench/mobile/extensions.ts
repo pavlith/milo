@@ -80,7 +80,7 @@ export function connectMobileExtensions(
             return { token: session, dispose };
         },
         open,
-        visible
+        { visible, mountAfterCommit: true }
     );
 
     contributions.activate(owner, (add) => {

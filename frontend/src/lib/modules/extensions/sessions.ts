@@ -14,7 +14,13 @@ export interface Installed {
 export function connectExtensionSessions(
     apply: (lease: Activation) => Installed,
     open: Readable<boolean>,
-    visible: Readable<boolean> = readable(true)
+    {
+        visible = readable(true),
+        mountAfterCommit = false,
+    }: {
+        visible?: Readable<boolean>;
+        mountAfterCommit?: boolean;
+    } = {}
 ) {
     const api = nativeExtensions.connect;
     const entries = writable<readonly Package[] | undefined>(undefined);
@@ -132,9 +138,9 @@ export function connectExtensionSessions(
             try {
                 lease = await server.Prepare(id);
                 lifetime.signal.throwIfAborted();
-                installed = apply(lease);
+                if (!mountAfterCommit) installed = apply(lease);
                 await server.Commit(id, lease.session);
-                if (!lifetime.signal.aborted) active.set(id, installed);
+                if (!lifetime.signal.aborted) active.set(id, installed ?? apply(lease));
             } catch (error) {
                 try {
                     if (installed) await installed.dispose();
