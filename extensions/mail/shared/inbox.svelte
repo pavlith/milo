@@ -11,7 +11,7 @@
 
 <script lang="ts">
     import { onMount, tick, untrack } from "svelte";
-    import type { Density, Folder, Locale, MailClient, Summary } from "./client";
+    import { unifiedInboxId, type Density, type Folder, type Locale, type MailClient, type Summary } from "./client";
     import { folderLabel, jobLabel, translator } from "./i18n";
     import { paged } from "./pages.svelte";
     import { observeStatus } from "./status.svelte";
@@ -39,6 +39,7 @@
     } = $props();
 
     let t = $derived(translator(locale));
+    let unified = $derived(folder.id === unifiedInboxId);
     let filter = $state<"all" | "unread" | "favorite">(untrack(() => memory?.favoriteOnly ? "favorite" : memory?.unreadOnly ? "unread" : "all"));
     let now = $state(Date.now());
     let listDate = $derived(listDateFormatter(locale, now));
@@ -90,10 +91,10 @@
         else if (checked.length < maxSelection) checked = [...checked, id];
     }
 
-    async function mark(ids: number[], unread: boolean) {
+    async function mark(ids: number[], unread: boolean, source = folder.id) {
         if (!ids.length || ids.length > maxSelection) return;
         actionFailed = undefined;
-        const ok = await job.start("seen", { folderId: folder.id, ids: JSON.stringify(ids), unread: String(unread) });
+        const ok = await job.start("seen", { folderId: source, ids: JSON.stringify(ids), unread: String(unread) });
         if (disposed) return;
         if (!ok) actionFailed = "seenFailed";
         else contextId = undefined;
@@ -101,7 +102,7 @@
 
     async function favorite(message: Summary) {
         actionFailed = undefined;
-        const ok = await job.start("favorite", { folderId: folder.id, ids: JSON.stringify([message.ID]), favorite: String(!message.Flagged) });
+        const ok = await job.start("favorite", { folderId: message.FolderID, ids: JSON.stringify([message.ID]), favorite: String(!message.Flagged) });
         if (!disposed && !ok) actionFailed = "favoriteFailed";
     }
 
@@ -214,7 +215,7 @@
         <div class="mail-flex">
             <Segmented options={filters} value={filter} label={t("messageFilter")} change={changeFilter} />
             <div class="mail-flex">
-                <Button variant="ghost" aria-pressed={selectionMode} disabled={job.busy} onclick={() => selectionMode ? clearSelection() : selectionMode = true}>{t(selectionMode ? "clearSelection" : "selectMessages")}</Button>
+                {#if !unified}<Button variant="ghost" aria-pressed={selectionMode} disabled={job.busy} onclick={() => selectionMode ? clearSelection() : selectionMode = true}>{t(selectionMode ? "clearSelection" : "selectMessages")}</Button>{/if}
                 <Button variant="ghost" size="icon" title={t("refresh")} aria-label={t("refresh")} disabled={messages.loading} onclick={refresh}>
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 7A5.5 5.5 0 0 0 4 3.8L2 6m0 0V2m0 4h4m-3.5 3A5.5 5.5 0 0 0 12 12.2l2-2.2m0 0v4m0-4h-4"/></svg>
                 </Button>
@@ -222,8 +223,8 @@
                     {#if job.current?.kind === "sync" && job.current.accountId === folder.accountId && job.current.state === "running"}
                         <Button disabled={!!job.pending} onclick={job.cancel}>{t("cancelSync")}</Button>
                     {:else}
-                        <Button disabled={job.busy} onclick={() => job.start("sync", { account: folder.accountId })}>
-                            {t("sync")}
+                        <Button disabled={job.busy} onclick={() => job.start("sync", { account: folder.accountId, folder: folder.id })}>
+                            {t("syncFolder")}
                         </Button>
                     {/if}
                 {/if}
@@ -267,7 +268,7 @@
         <ul>
             {#each messages.items as message (message.ID)}
                 {@const active = selectedMessage
-                    ? selectedMessage === JSON.stringify([folder.id, message.ID])
+                    ? selectedMessage === JSON.stringify([message.FolderID, message.ID])
                     : selected === message.ID}
                 <li class="mail-message-item">
                     <div class="mail-message-line">
@@ -294,7 +295,7 @@
                     </div>
                     {#if contextId === message.ID}
                         <div class="mail-message-actions" role="group" aria-label={t("messageActions")}>
-                            <Button variant="ghost" disabled={job.busy} onclick={() => mark([message.ID], !message.Unread)}>{t(message.Unread ? "markRead" : "markUnread")}</Button>
+                            <Button variant="ghost" disabled={job.busy} onclick={() => mark([message.ID], !message.Unread, message.FolderID)}>{t(message.Unread ? "markRead" : "markUnread")}</Button>
                             <Button variant="ghost" onclick={() => open(message)}>{t("openMessage")}</Button>
                             <Button variant="ghost" onclick={() => contextId = undefined}>{t("closeActions")}</Button>
                         </div>

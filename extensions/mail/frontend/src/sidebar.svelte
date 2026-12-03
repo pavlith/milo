@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount, untrack } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
-    import type { Account, Folder, Locale, MailClient } from "../../shared/client";
+    import { unifiedInboxId, type Account, type Folder, type Locale, type MailClient } from "../../shared/client";
     import { jobLabel, translator } from "../../shared/i18n";
     import { paged } from "../../shared/pages.svelte";
     import { observeStatus } from "../../shared/status.svelte";
@@ -16,6 +16,7 @@
     } = $props();
     let t = $derived(translator(locale));
     let selected = $state.raw<Folder>();
+    let unified = $state.raw<Folder>();
     let error = $state(false);
     let navigationRequest = 0;
     let refreshVersion = $state(0);
@@ -34,6 +35,7 @@
         untrack(() => client),
         () => {
             if (list.loaded) void list.refresh();
+            void refreshUnified();
         }
     );
 
@@ -58,7 +60,7 @@
             void client.folder(id).then((folder) => {
                 if (!current) return;
                 selected = folder ?? undefined;
-                if (folder) expanded.add(folder.accountId);
+                if (folder?.accountId) expanded.add(folder.accountId);
             }).catch(() => {
                 // A failed lookup must not keep an unrelated folder selected.
             });
@@ -66,10 +68,15 @@
         return () => { current = false; };
     });
 
+    async function refreshUnified() {
+        try { unified = (await client.folder(unifiedInboxId)) ?? undefined; } catch { unified = undefined; }
+    }
+
     function refreshLocal() {
         if (list.loading) return;
         refreshVersion++;
         void list.refresh();
+        void refreshUnified();
     }
 
     function toggle(id: string) {
@@ -89,6 +96,7 @@
 
     onMount(() => {
         void list.refresh();
+        void refreshUnified();
         const unsubscribe = subscribeRefresh?.(refreshLocal);
         return () => {
             unsubscribe?.();
@@ -112,6 +120,14 @@
                 <p>{t("noAccounts")}</p>
                 <p>{t("accountsSettingsHint")}</p>
             </div>
+        {/if}
+
+        {#if unified && list.items.length}
+            <button type="button" class="mail-folder mail-unified-folder" data-selected={activeFolder === unifiedInboxId || undefined} aria-current={activeFolder === unifiedInboxId ? "page" : undefined} onclick={() => open(unified!)} title={t("unified")}>
+                <Icon name="inbox" />
+                <span class="mail-clip mail-folder-label">{t("unified")}</span>
+                {#if unified.unread}<span class="mail-unread-count" aria-label={t("cachedUnread") + ": " + unified.unread}>{unified.unread}</span>{/if}
+            </button>
         {/if}
 
         {#each list.items as account (account.id)}

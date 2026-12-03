@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount, untrack } from "svelte";
-    import type { Account, Folder, Locale, MailClient } from "../shared/client";
+    import { unifiedInboxId, type Account, type Folder, type Locale, type MailClient } from "../shared/client";
     import { jobLabel, translator } from "../shared/i18n";
     import { paged } from "../shared/pages.svelte";
     import { latestRequest } from "../shared/pagination";
@@ -33,8 +33,16 @@
     );
     const job = observeStatus(
         untrack(() => client),
-        () => void list.refresh()
+        () => { void list.refresh(); if (account === unifiedInboxId) void loadUnified(); }
     );
+
+    async function loadUnified() {
+        const current = restoringFolder.begin();
+        try {
+            const item = await client.folder(unifiedInboxId);
+            if (current() && account === unifiedInboxId && item) selectFolder(item);
+        } catch { /* a later refresh can retry */ }
+    }
 
     function selectAccount(id: string) {
         restoringFolder.invalidate();
@@ -44,6 +52,7 @@
         view.folder = "";
         view.list = undefined;
         folder = undefined;
+        if (id === unifiedInboxId) void loadUnified();
     }
 
     function selectFolder(item: Folder) {
@@ -59,7 +68,8 @@
             if (view.folder) {
                 const previous = await client.folder(view.folder);
                 if (!current()) return;
-                if (previous?.accountId === account) {
+                if (account === unifiedInboxId && previous?.id === unifiedInboxId) selectFolder(previous);
+                else if (previous?.accountId === account) {
                     remembered = { id: account, address: previous.address };
                     selectFolder(previous);
                 }
@@ -81,7 +91,7 @@
     }
 
     $effect(() => {
-        if (!restoring && list.loaded && !active && list.items.length) selectAccount(list.items[0].id);
+        if (!restoring && list.loaded && account !== unifiedInboxId && !active && list.items.length) selectAccount(list.items[0].id);
     });
 
     onMount(() => {
@@ -112,6 +122,7 @@
         <label class="mail-select-label">
             {t("account")}
             <select value={account} onchange={(event) => selectAccount(event.currentTarget.value)}>
+                <option value={unifiedInboxId}>{t("unified")}</option>
                 {#each options as item (item.id)}<option value={item.id}>{item.address}</option>{/each}
             </select>
         </label>
@@ -119,7 +130,7 @@
     {#if list.next}
         <div><Button disabled={list.loading} onclick={list.more}>{t("moreAccounts")}</Button></div>
     {/if}
-    {#if active && !restoring}
+    {#if active && !restoring && account !== unifiedInboxId}
         {#key account}
             <FolderPicker
                 {client}

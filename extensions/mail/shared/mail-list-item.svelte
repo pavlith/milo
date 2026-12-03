@@ -19,6 +19,7 @@
     {#if message.ReceivedAt}
         <time class="mail-muted" datetime={new Date(message.ReceivedAt * 1000).toISOString()} title={dateFormatter(locale)(message.ReceivedAt)}>{time}</time>
     {/if}
+    {#if message.AccountAddress}<span class="mail-message-account mail-clip" title={message.AccountAddress}>{message.AccountAddress}</span>{/if}
     <span class="mail-subject mail-clip">{message.Subject || t("noSubject")}</span>
     {#if comfortable && message.Preview}<span class="mail-preview">{message.Preview}</span>{/if}
 </button>

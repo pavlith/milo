@@ -403,3 +403,7 @@
 .mail-message-line:has(.mail-row[data-selected]) .mail-starred { color: var(--selection-foreground); }
 .mail-message-line .mail-message-menu:hover:not(:disabled) { background: var(--accent); color: var(--accent-foreground); }
 .mail-touch .mail-message-menu { width: 44px; min-height: 44px; }
+
+.mail-unified-folder { margin-bottom: 4px; padding-inline-start: 5px; }
+.mail-message-account { grid-column: 1 / -1; padding-inline-start: 12px; font-size: 11px; color: var(--muted-foreground); }
+.mail-row[data-selected] .mail-message-account { color: inherit; opacity: .8; }
