@@ -59,3 +59,7 @@ The independent Mail tests and static checks are now part of Linux verification,
 ### 11.1 third increment — Linux developer package and local Inbox
 
 Added a local Linux amd64 manifest and package task, an isolated Svelte/Tailwind frontend following the Hello World shadcn-svelte Button pattern, paginated folder and message reads, and an explicit idempotent demo action. The demo account uses reserved IDs and example.invalid addresses; nothing is inserted on activation or transmitted to a server. Message content is rendered as plaintext within the singleton Mail editor. The first package is not yet a full resource editor or Android bundle. Build, install, activation and native smoke verification are pending. Do not mark Stage 11.1 complete until transport tests and both platform build paths are verified.
+
+### 11.1 fourth increment — trusted Android arm64 registration
+
+Mail is registered in the Android composition with an owned destination, singleton editor and the same Go handler and private storage as Linux. The mobile UI uses the active Workbench session and the existing owner-scoped data query API. It supports explicit demo creation, folder/message paging, and local plaintext reading. The prior independent backend cross-compilation passed on a813add; this new bundled APK integration still needs a fresh CI build and physical-device smoke test. The Linux package build is now part of the hosted Linux verification task. Separate resource tabs and real accounts remain open.

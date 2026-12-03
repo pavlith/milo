@@ -273,6 +273,7 @@ tasks:
     desc: Verify Core and SDKs, build Linux, and check binding drift
     cmds:
       - task: verify
+      - task: mail:package
       - git diff --exit-code -- frontend/bindings
       - test -z "$(git ls-files --others --exclude-standard -- frontend/bindings)"
 
@@ -303,7 +304,6 @@ tasks:
       - task: linux:verify
       - 'if [ "{{.MODE}}" = full ]; then task ci:race; fi'
       - task: ci:hello-world
-      - task: mail:package
       - task: linux:package
       - task: linux:verify-package
         vars:

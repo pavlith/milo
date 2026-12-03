@@ -25,5 +25,8 @@ been imported. The standalone command uses stdin/stdout JSON-RPC and the
 same `backend.Handler()` intended for Android. The SQLite schema is
 extension-private; the credential contract has no platform implementation yet.
 `task mail:android-check` attempts to cross-compile the backend for Android
-arm64. Android bundling, resource editor registration and native acceptance
-remain pending. Build and install verification must be recorded separately.
+arm64. Android arm64 now has a trusted bundled Mail registration using the same
+backend. Activate it via Settings → Extensions, then select Mail and open
+its editor. Resource editor registration and native acceptance remain pending. Build and install verification must be recorded separately.
+
+The mobile composition uses the Core shadcn-svelte Button and a touch-oriented layout. It uses the active owner session and existing Workbench call boundary, not a second mail service. The Android APK and Linux package need CI and device smoke verification.

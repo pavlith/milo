@@ -19,6 +19,21 @@ export interface BundledUI {
 }
 
 const bundledUI: Readonly<Record<string, BundledUI>> = {
+    "pavlith.mail": {
+        editors: {
+            "pavlith.mail.inbox": () => import("../../../../../extensions/mail/mobile/inbox.svelte"),
+        },
+        registerDestinations(add) {
+            add(
+                "mobileDestination",
+                { id: "pavlith.mail.mobile", title: "Mail", placement: "primary", order: 40 },
+                {
+                    icon: nativeCommandIcon("box"),
+                    load: () => import("../../../../../extensions/mail/mobile/destination.svelte"),
+                }
+            );
+        },
+    },
     "example.hello": {
         editors: {
             "example.hello.editor": () => import("../../../../../extensions/examples/hello-world/mobile/hello.svelte"),
