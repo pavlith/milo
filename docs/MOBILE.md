@@ -3,8 +3,7 @@
 ## M01 — Android Bootstrap & APK Proof of Concept
 
 Status: source implementation; APK build, frontend checks and native verification
-pending. Linux remains the supported release target. No APK is published by M01
-until the build and smoke succeed.
+pending. Linux remains the supported release target. Successful Android CI runs retain experimental APK artifacts; public release and native verification remain pending.
 
 The existing Wails `v3.2.0-nightly.20261123` pin is unchanged. Android uses
 Wake, the existing Svelte/Vite frontend and Carbon-inspired shadcn components.
@@ -57,6 +56,31 @@ The pinned Wails documentation describes debug-keystore signing when no
 release credentials are configured. Verify the actual APK signature locally.
 The run command selects a development APK for the selected device architecture.
 Use `--emulator AVD_NAME` instead of `--device SERIAL` for an AVD.
+
+## Continuous integration
+
+The independent [Android CI workflow](../.github/workflows/android-ci.yml)
+runs for dev/main pushes and pull requests, or manual dispatch. It uses
+the existing Go, Node, pnpm, Task and Wails pins, JDK 21, SDK 36,
+build-tools 36.0.0 and NDK 29.0.14206865. It builds arm64 through
+`task android:build`, checks the APK archive, application ID, version,
+ABI and signature, then stages:
+
+- `milo-<version>-android-arm64.apk`
+- matching SHA-256 checksum
+- APK contents, badging and signature reports
+
+Download the `milo-android-arm64` artifact from a successful Android CI run
+on GitHub Actions (14-day retention), extract the archive and install the
+APK with adb or the Android package installer. This is a test-signed build,
+not a public release. Debug signing keys may vary between runners, so a
+later build may require uninstalling the previous test APK (which deletes
+its local data). No signing credentials are stored in the repository.
+
+Linux release workflows remain independent. Android CI does not start an
+emulator and therefore cannot establish that the UI, Go bridge or events
+work on-device. First successful CI execution and the device smoke are
+still required.
 
 ## Device smoke checklist
 

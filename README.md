@@ -84,6 +84,9 @@ Use `task fmt` to format sources, `task version` to inspect the toolchain and `t
 
 ## Experimental Android support
 
+[Android CI](https://github.com/pavlith/milo/actions/workflows/android-ci.yml) builds an experimental arm64 APK independently of Linux CI on pushes and pull requests to dev/main. Successful runs retain `milo-android-arm64` (APK, SHA-256 and inspection reports) for 14 days. The APK uses test signing, is not a Play Store release, and still requires device smoke verification.
+
+
 M01 introduces an isolated diagnostic host, not the full Mobile Workbench.
 See [Mobile Foundation](docs/MOBILE.md) for prerequisites, Wake APK tasks,
 device verification and current limitations. The Android build and device

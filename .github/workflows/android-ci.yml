@@ -1,0 +1,138 @@
+name: Android CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Android arm64 / APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GOTOOLCHAIN: local
+      WAILS_EXP_USE_WAKE: '1'
+      ANDROID_NDK_VERSION: '29.0.14206865'
+      ANDROID_BUILD_TOOLS: '36.0.0'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.3'
+          cache-dependency-path: go.sum
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev unzip
+          pkg-config --modversion gtk4 webkitgtk-6.0
+
+      - name: Install Android SDK and pinned NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -d "$sdk"
+          command -v sdkmanager
+          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;$ANDROID_BUILD_TOOLS" "ndk;$ANDROID_NDK_VERSION"
+          test -x "$sdk/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$sdk/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$sdk/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+          echo "$sdk/build-tools/$ANDROID_BUILD_TOOLS" >> "$GITHUB_PATH"
+          echo "$sdk/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Install pinned development tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          go install github.com/go-task/task/v3/cmd/task@v3.54.0
+          wails_version=$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)
+          go install "github.com/wailsapp/wails/v3/cmd/wails3@$wails_version"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Verify Android prerequisites and plan
+        run: |
+          task deps
+          task android:doctor
+          task android:plan
+
+      - name: Check shared frontend and mobile service
+        run: |
+          task frontend:check
+          go test ./mobile
+
+      - name: Build Android arm64 APK
+        run: task android:build ARCH=arm64
+
+      - name: Validate and stage APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' apks < <(find bin -type f -name '*.apk' -print0)
+          if (( ${#apks[@]} != 1 )); then
+            printf 'Expected one APK under bin; found %s\n' "${#apks[@]}" >&2
+            find bin -type f -print >&2
+            exit 1
+          fi
+          apk="${apks[0]}"
+          version=$(node -p 'require("./frontend/package.json").version')
+          mkdir -p dist/android
+          unzip -Z1 "$apk" > dist/android/apk-contents.txt
+          grep -Fx 'AndroidManifest.xml' dist/android/apk-contents.txt
+          grep -Fx 'classes.dex' dist/android/apk-contents.txt
+          grep -Fx 'lib/arm64-v8a/libwails.so' dist/android/apk-contents.txt
+          aapt dump badging "$apk" > dist/android/apk-badging.txt
+          grep -F "package: name='io.github.pavlith.milo.platform'" dist/android/apk-badging.txt
+          grep -F "versionName='$version'" dist/android/apk-badging.txt
+          apksigner verify --verbose --print-certs "$apk" > dist/android/apk-signature.txt
+          cp "$apk" "dist/android/milo-$version-android-arm64.apk"
+          (
+            cd dist/android
+            sha256sum "milo-$version-android-arm64.apk" > "milo-$version-android-arm64.apk.sha256"
+            sha256sum -c "milo-$version-android-arm64.apk.sha256"
+          )
+          {
+            echo "### Android APK"
+            echo "Package: io.github.pavlith.milo.platform"
+            echo "Version: $version"
+            echo "ABI: arm64-v8a"
+            echo "Size: $(stat -c %s "$apk") bytes"
+            echo "APK signature and archive checks passed. Device smoke remains pending."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: milo-android-arm64
+          path: dist/android/
+          if-no-files-found: error
+          retention-days: 14
