@@ -76,7 +76,7 @@ test("quick, full and fallback plans select applicable read-only checks", () => 
     assert.deepEqual(plan([]), []);
     assert.deepEqual(plan(["docs/ROADMAP.md"]), ["node tools/ai/validate.mjs docs docs/ROADMAP.md"]);
     assert.deepEqual(plan(["build/linux/INSTALL.md"]), ["node tools/ai/validate.mjs docs build/linux/INSTALL.md"]);
-    assert.deepEqual(plan(["frontend/src/lib/components/command.svelte"]), [task("frontend:check"), task("frontend:test")]);
+    assert.deepEqual(plan(["frontend/src/lib/components/command.svelte"]), [task("i18n:check"), task("frontend:check"), task("frontend:test")]);
     assert.deepEqual(plan(["modules/task/task_test.go"]), ["go test ./modules/task", "go vet ./modules/task"]);
     assert.deepEqual(plan(["core/module/manager.go"]), ["go test ./core/module ./app", "go vet ./core/module ./app"]);
     assert.ok(plan(["modules/deleted/gone.go"]).includes(task("go:test")));
@@ -86,6 +86,8 @@ test("quick, full and fallback plans select applicable read-only checks", () => 
 
     const sdk = plan(["sdk/typescript/index.ts"]);
     assert.ok(sdk.includes(task("sdk:check")));
+    assert.ok(sdk.includes(task("i18n:check")));
+    assert.ok(plan(["extensions/mail/locale/ru.json"]).includes(task("mail:verify")));
     assert.ok(sdk.includes(task("frontend:test")));
     assert.ok(sdk.includes("go test ./modules/extensions"));
     assert.ok(sdk.some(command => command.includes("hello-world/frontend exec svelte-check")));

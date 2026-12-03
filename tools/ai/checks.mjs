@@ -42,7 +42,9 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
     if (full) {
         plan.push(task("verify:checks"));
     } else {
+        if (includes("frontend") || includes("sdk") || paths.includes("tools/ai/i18n.mjs")) plan.push(task("i18n:check"));
         if (includes("frontend") || includes("sdk")) plan.push(task("frontend:check"), task("frontend:test"));
+        if (paths.some(path => path.startsWith("extensions/mail/"))) plan.push(task("mail:verify"));
         if (includes("go") || nativeAndroid || includes("sdk")) {
             const packages = new Set(goPackages(files, hasGo));
             if (includes("sdk")) packages.add("./modules/extensions");

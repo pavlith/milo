@@ -185,3 +185,34 @@ func TestSettingsWithoutStorageExposeReadOnlyDefaults(t *testing.T) {
 		}
 	}
 }
+
+func TestLanguagePreferencePersistenceAndRecovery(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	first := startSettings(t, path)
+	if err := first.Set(ID, Theme, Value{Text: "dark"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.Set(ID, Language, Value{Text: "ru"}); err != nil {
+		t.Fatal(err)
+	}
+	second := startSettings(t, path)
+	if setting, err := second.Get(Language); err != nil || setting.Value.Text != "ru" || !setting.Overridden {
+		t.Fatalf("unexpected persisted language: %+v, %v", setting, err)
+	}
+	if err := second.ResetCategory(ID, "general"); err != nil {
+		t.Fatal(err)
+	}
+	third := startSettings(t, path)
+	if setting, _ := third.Get(Language); setting.Value.Text != "system" || setting.Overridden {
+		t.Fatalf("language reset did not persist: %+v", setting)
+	}
+	if setting, _ := third.Get(Theme); setting.Value.Text != "dark" {
+		t.Fatal("language reset changed the theme")
+	}
+	if err := os.WriteFile(path, []byte(`{"version":1,"values":{"settings.general.language":{"text":"obsolete"}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if setting, _ := startSettings(t, path).Get(Language); setting.Value.Text != "system" || setting.Overridden {
+		t.Fatalf("invalid persisted language did not fall back: %+v", setting)
+	}
+}

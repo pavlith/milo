@@ -186,9 +186,15 @@ tasks:
     cmds:
       - go vet ./...
 
-  check:
-    desc: Run frontend type checks and Go static analysis
+  i18n:check:
+    desc: Validate the English and Russian dictionaries and localization references
     cmds:
+      - node tools/ai/i18n.mjs
+
+  check:
+    desc: Run localization, frontend type checks and Go static analysis
+    cmds:
+      - task: i18n:check
       - task: frontend:check
       - task: go:vet
 
