@@ -1,6 +1,7 @@
 package app
 
 import (
+	_ "embed"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -24,7 +25,11 @@ const (
 	loggerEvent        = "milo:log-changed"
 	settingsEvent      = "milo:settings-changed"
 	productName        = "Milo"
+	applicationID      = "io.github.pavlith.milo.platform"
 )
+
+//go:embed icon.png
+var appIcon []byte
 
 func Run(assets fs.FS) error {
 	application.RegisterEvent[int](closeRequestedEvent)
@@ -49,9 +54,10 @@ func Run(assets fs.FS) error {
 	desktop := application.New(application.Options{
 		Name:        productName,
 		Description: "Milo desktop platform",
+		Icon:        appIcon,
 		Logger:      console,
 		ShouldQuit:  host.requestClose,
-		Linux:       application.LinuxOptions{ApplicationID: "io.github.pavlith.milo.platform"},
+		Linux:       application.LinuxOptions{ApplicationID: applicationID, ProgramName: applicationID},
 		Services:    services,
 		Flags:       map[string]any{"milo.customTitlebar": customTitlebar},
 		Assets: application.AssetOptions{
@@ -67,6 +73,7 @@ func Run(assets fs.FS) error {
 		MinHeight: 480,
 		Frameless: customTitlebar,
 		URL:       "/",
+		Linux:     application.LinuxWindow{Icon: appIcon},
 	})
 	host.window = window
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {

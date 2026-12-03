@@ -4,5 +4,7 @@ Name=Milo
 Comment=Extensible desktop platform
 Exec=milo
 TryExec=milo
+Icon=io.github.pavlith.milo.platform
+StartupWMClass=io.github.pavlith.milo.platform
 Terminal=false
 Categories=Utility;
