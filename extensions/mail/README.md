@@ -52,3 +52,41 @@ and uninstalling the old package first; its private data is retained.
 The account catalog is obtained via IMAP LIST (up to 200 selectable folders). SPECIAL-USE attributes identify Sent, Archive, Trash, Drafts and Junk when supplied by the server; other names are displayed verbatim. Folder identities are stable and each cached mailbox has its own UIDVALIDITY. A successful account sync reconciles its complete catalog, removing cached folders no longer present. Connection identity changes invalidate previous folder caches on successful account sync. Unified Inbox merges cached INBOX rows across accounts, shows the source address and orders by receipt time plus row ID. It is not a real IMAP mailbox; single-message operations target the original folder, while cross-account bulk selection is intentionally disabled. If a cursor row was evicted, refresh the list to restart pagination.
 
 The reader offers a same-account destination picker. Selecting Trash or Archive is a move, not permanent deletion. Remote moves require native UID MOVE; no COPY/STORE/EXPUNGE fallback is permitted. After confirmation the source row is removed, and the destination is loaded by explicit folder synchronization. If the result is uncertain, synchronize both folders before retrying. Local demo moves require no network. Full server history, hierarchical folder grouping, offline mutation queues, permanent deletion and cross-account moves are not implemented.
+
+
+## Composer, drafts and SMTP
+
+Open Settings → Mail → Accounts → Outgoing mail (SMTP) for a real account.
+Set the SMTP host, port, username, encryption mode (implicit TLS or STARTTLS)
+and password. The SMTP password is stored under a separate opaque key in the
+existing platform credential store, never in SQLite. Configuration does not
+test connectivity or send a message.
+
+Use New message in Mail, or Reply / Forward from a cached message. The shared
+plain-text composer supports To, Cc, Bcc, subject and body. A draft is stored
+locally after edits settle (450 ms), or by Save draft. Draft versions prevent
+silent overwrites from multiple editor instances. Wait for the saved indicator
+before closing or moving a tab. Desktop dirty resource editors use the Workbench
+close confirmation and stay mounted in their group until autosave succeeds;
+the Android composer also reports dirty state. This is not a guarantee against
+process termination or relocating a dirty editor between groups.
+
+The draft list includes local sent history. Only explicit Send starts SMTP.
+Submission requires verified TLS and PLAIN authentication. To/Cc/Bcc are used
+for the SMTP envelope; Bcc is omitted from the MIME headers. The backend checks
+the saved draft version and records sending before the network operation.
+A positive final DATA acknowledgement records sent. A failure before DATA
+returns to draft; loss of confirmation during/after DATA records uncertain.
+A process restart turns interrupted sending records into uncertain. No
+automatic retries or duplicate-send recovery is attempted. A sent message
+means accepted by the submission server, not guaranteed final delivery.
+
+Schema v6 adds SMTP settings and versioned drafts. Sent history is local only:
+IMAP APPEND to Sent and server-side drafts are not implemented. Reply uses
+the cached From address, and Forward quotes cached plaintext; original
+To/Cc, Reply-To and message threading headers are not yet stored. Reply all,
+HTML, attachments, OAuth2 and other SMTP authentication methods remain future
+work. The current action transport is bounded to 16 arguments of 512 UTF-8 bytes
+each: drafts have at most 5,000 bytes of body and 512 bytes per header field,
+with the combined serialized JSON constrained by that transport. Longer
+quoted messages are rejected rather than silently truncated.

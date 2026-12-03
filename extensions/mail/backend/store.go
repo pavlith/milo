@@ -181,7 +181,7 @@ func (s *Store) migrate(ctx context.Context) error {
 		for _, statement := range []string{
 			"CREATE TABLE smtp_accounts (account_id TEXT PRIMARY KEY REFERENCES imap_accounts(account_id) ON DELETE CASCADE, host TEXT NOT NULL, port INTEGER NOT NULL, username TEXT NOT NULL, mode TEXT NOT NULL, secret_id TEXT NOT NULL)",
 			"CREATE TABLE mail_drafts (id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, recipients TEXT NOT NULL, cc TEXT NOT NULL, bcc TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'draft', updated INTEGER NOT NULL, version INTEGER NOT NULL DEFAULT 1)",
-			"CREATE INDEX mail_drafts_page ON mail_drafts(updated DESC,id)",
+			"CREATE INDEX mail_drafts_page ON mail_drafts(updated DESC,id DESC)",
 			"PRAGMA user_version = 6",
 		} {
 			if _, err := tx.ExecContext(ctx, statement); err != nil { return err }

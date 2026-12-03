@@ -163,3 +163,15 @@ The optional second argument to `bridge.setResourceTitle(title, icon)` changes t
 ### Portable UI primitives
 
 Extensions can use the dependency-free Svelte components under `sdk/typescript/ui/` (Button, SearchInput, Segmented, Avatar), exported through `@milo-platform/extension-ui/ui/*`. Import `@milo-platform/extension-ui/ui/styles.css` into the extension bundle. Components use the host semantic theme tokens and optional `--milo-control` for control sizing. Labels are supplied by the extension, not embedded in the components. Use native accessible button states and localized tooltips for icon-only controls. These are small shadcn-inspired primitives, not a second complete shadcn-svelte registry. Mail shares the same components across desktop and Android. The isolated renderer does not gain access to clipboard APIs or the host DOM.
+
+
+### Dirty resource editors
+
+A resource editor can report `bridge.setResourceDirty(true)` while it has
+unsaved changes, then report false only after durable save acknowledgement.
+The authenticated frame can affect only its own resource tab; no arbitrary
+tab identifier is accepted. Desktop Workbench retains dirty editor renderers
+within the same editor group while another tab is focused and uses its
+existing close confirmation. This API does not expose a remote Save/Discard
+handler; the extension must save its own content and report success.
+It does not guarantee persistence on process termination or renderer relocation.
