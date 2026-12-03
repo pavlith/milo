@@ -226,6 +226,17 @@ tasks:
     cmds:
       - go -C sdk/go test -race ./...
 
+  mail:verify:
+    desc: Verify the independent Mail module
+    cmds:
+      - task --dir extensions/mail check
+      - task --dir extensions/mail test
+
+  mail:android-check:
+    desc: Cross-compile the Mail backend for Android arm64 without bundling it
+    cmds:
+      - task --dir extensions/mail android-check
+
   verify:checks:
     desc: Run host, Workbench and SDK checks and tests with existing dependencies
     cmds:
@@ -233,6 +244,7 @@ tasks:
       - task: test
       - task: sdk:check
       - task: sdk:test
+      - task: mail:verify
 
   verify:
     desc: Verify the host, Workbench and SDKs, then build
@@ -311,6 +323,7 @@ tasks:
       - 'if [ "{{.MODE}}" = full ]; then task android:doctor && task android:plan ARCH={{.ARCH}}; fi'
       - task: frontend:check
       - go test ./mobile/... ./modules/extensions ./modules/system/...
+      - task: mail:android-check
       - task: frontend:test
       - task: android:build
         vars:

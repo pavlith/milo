@@ -10,3 +10,12 @@ tasks:
     desc: Check Mail Go code
     cmds:
       - go vet ./...
+
+  android-check:
+    desc: Cross-compile the shared Go backend for Android arm64
+    env:
+      GOOS: android
+      GOARCH: arm64
+      CGO_ENABLED: '0'
+    cmds:
+      - go build ./backend

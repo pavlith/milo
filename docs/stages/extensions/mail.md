@@ -53,3 +53,5 @@ An independent `extensions/mail/` Go module now defines Mail's initial account/f
 ### 11.1 second increment — bounded data transport and Mail handler
 
 Added the opt-in owner-scoped `data.query` permission, a 16 KiB request and 64 KiB JSON response boundary, shared Go SDK dispatch for subprocess and bundled transports, and the Linux MessagePort UI SDK query helper. Mail has a shared backend handler and standalone command for private storage reads. API v1 and the existing Hello World declarations are unchanged. Added protocol and bundled host tests; execution remains pending CI. The Mail module is not yet attached to the Android application or packaged for Linux; account/folder listing, fixture UI, resource editor registration, and native compilation remain open. No credentials or real mail are provisioned.
+
+The independent Mail tests and static checks are now part of Linux verification, and Android CI explicitly cross-compiles the Go backend for arm64. Added a handler lifecycle and fixture integration test. These are verification gates, not recorded passing results; the Android application still does not bundle Mail.

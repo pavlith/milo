@@ -41,7 +41,7 @@ Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `s
 | 10.3.6.5 | [GitHub Actions & CI/CD](stages/desktop/delivery.md#stage-10365-implementation--first-ci-run-pending) | Implemented; Linux CI passed | 10, 10.3.6.4 |
 | 10.3.6.5.1 | [CI/CD consolidation and artifact standardization](stages/desktop/delivery.md#stage-103651-implementation--refactored-ci-verification-pending) | Implemented; refactored CI verification pending | 10.3.6.5 |
 | 10.3.6.6 | [Final verification and Mail readiness](stages/desktop/delivery.md#acceptance-criteria) | Planned | 10.3.6.1–10.3.6.5.1 |
-| 11 | [Cross-platform Mail extension](stages/extensions/mail.md) | 11.0 prepared; 11.1 private storage foundation implemented, verification and SDK integration pending | 10.3.6.6, M07–M10, 08 |
+| 11 | [Cross-platform Mail extension](stages/extensions/mail.md) | 11.0 prepared; 11.1 storage and SDK data queries implemented; verification, resource editors and packaging pending | 10.3.6.6, M07–M10, 08 |
 | 12 | [Marketplace and public distribution](stages/desktop/delivery.md#acceptance-criteria) | Planned | 08 |
 
 ## Mobile Foundation (parallel roadmap)
