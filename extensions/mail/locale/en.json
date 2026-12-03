@@ -109,5 +109,17 @@
     "clearSearch": "Clear search",
     "noUnread": "No unread messages.",
     "selectSender": "Select sender",
-    "selectText": "Select message text"
+    "selectText": "Select message text",
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "seenFailed": "Could not change read status.",
+    "messageStale": "Mailbox changed. Synchronize before changing read status.",
+    "seenDone": "Read status updated.",
+    "seenRunning": "Updating read status…",
+    "cachedUnread": "Unread cached messages",
+    "selectMessages": "Select messages",
+    "clearSelection": "Clear selection",
+    "selectedMessages": "Selected messages: {0}",
+    "messageActions": "Message actions",
+    "metadata.seen": "Change read status"
 }

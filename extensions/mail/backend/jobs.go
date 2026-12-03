@@ -136,6 +136,39 @@ func (j *accountJobs) action(current func() (*Store, error), kind string) func(c
 	}
 }
 
+// Use the existing activation-owned job lifetime: a remote STORE can take
+// longer than the action RPC deadline. Account changes and sync cannot race it.
+func (j *accountJobs) seenAction(current func() (*Store, error)) func(context.Context, map[string]string) error {
+	return func(ctx context.Context, args map[string]string) error {
+		folder, job, raw := args["folderId"], args["job"], args["ids"]
+		if len(args) != 4 || folder == "" || len(folder) > 128 || job == "" || len(job) > 64 || len(raw) > 512 || (args["unread"] != "true" && args["unread"] != "false") {
+			return invalidInput()
+		}
+		var ids []int64
+		if json.Unmarshal([]byte(raw), &ids) != nil || len(ids) == 0 || len(ids) > maxSeenBatch {
+			return invalidInput()
+		}
+		unique := make(map[int64]bool, len(ids))
+		for _, id := range ids {
+			if id <= 0 || unique[id] {
+				return invalidInput()
+			}
+			unique[id] = true
+		}
+		store, err := current()
+		if err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		unread := args["unread"] == "true"
+		return j.start(job, "seen", "", func(ctx context.Context) (string, error) {
+			return folder, store.setUnread(ctx, folder, ids, unread, j.credentials, nil)
+		})
+	}
+}
+
 func (j *accountJobs) add(ctx context.Context, store *Store, config IMAPConfig, password []byte) error {
 	id := rand.Text()
 	err := j.credentials.Set(ctx, id, password)
@@ -213,6 +246,8 @@ func accountJobError(err error) (string, string) {
 		{ErrIMAPLogin, "loginFailed"},
 		{ErrIMAPInbox, "snapshotFailed"},
 		{ErrIMAPSyncRunning, "alreadyRunning"},
+		{ErrMessageFlags, "seenFailed"},
+		{ErrMessageStale, "messageStale"},
 	} {
 		if errors.Is(err, known.err) {
 			return known.err.Error(), known.key

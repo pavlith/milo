@@ -105,6 +105,12 @@
                 "title": "Message list density",
                 "acceptsArguments": true,
                 "titleKey": "metadata.density"
+            },
+            {
+                "id": "pavlith.mail.seen-set",
+                "title": "Change read status",
+                "acceptsArguments": true,
+                "titleKey": "metadata.seen"
             }
         ],
         "settingsPages": [
