@@ -1,0 +1,74 @@
+/* Shared settings layout for Workbench and independently bundled extension UI.
+ * Only semantic host colors are used; no host DOM or runtime imports required. */
+.milo-settings-content {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    padding: 0 16px 16px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+.milo-settings-group {
+    display: grid;
+    gap: 8px;
+    padding-block: 14px;
+    border-bottom: 1px solid var(--border);
+    min-width: 0;
+}
+.milo-settings-group:last-child { border-bottom: 0; }
+.milo-settings-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.milo-settings-heading :is(h2,h3) {
+    font-size: 14px;
+    line-height: 1.4;
+    font-weight: 600;
+    margin: 0;
+}
+.milo-settings-row {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    min-width: 0;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--border);
+}
+.milo-settings-row:last-child { border-bottom: 0; }
+.milo-settings-copy {
+    flex: 1 1 13rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.milo-settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-inline-start: auto;
+    max-width: 100%;
+}
+.milo-settings-select {
+    box-sizing: border-box;
+    width: 10rem;
+    max-width: 100%;
+    min-height: 32px;
+    border: 1px solid var(--input);
+    border-radius: 4px;
+    padding: 4px 8px;
+    background: var(--background);
+    color: var(--foreground);
+    font: inherit;
+}
+.milo-settings-select:disabled { opacity: .55; }
+.milo-settings-select:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+@media (max-width: 420px) {
+    .milo-settings-content { padding-inline: 12px; }
+    .milo-settings-actions { justify-content: flex-start; margin-inline-start: 0; }
+}

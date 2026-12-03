@@ -1,4 +1,5 @@
 <script lang="ts">
+    import "../../../../../sdk/typescript/settings.css";
     import ContributionContent from "$lib/components/contribution-content.svelte";
     import type { SettingsPage } from "$lib/contributions";
     import type { Readable } from "svelte/store";
@@ -117,7 +118,7 @@
             <nav
                 use:horizontalScroll
                 aria-label={$t("settings.categories")}
-                class="bg-sidebar flex shrink-0 scrollbar-thin gap-1 overflow-x-auto border-b p-1.5 @xl/settings:w-40 @xl/settings:flex-col @xl/settings:overflow-y-auto @xl/settings:border-e @xl/settings:border-b-0"
+                class="bg-sidebar flex shrink-0 scrollbar-thin gap-1 overflow-x-auto border-b p-1.5 @xl/settings:w-44 @xl/settings:flex-col @xl/settings:overflow-y-auto @xl/settings:border-e @xl/settings:border-b-0"
             >
                 {#each categories as item (item)}
                     {@const Icon = categoryIcons[item] ?? Settings}
@@ -138,7 +139,7 @@
                     </Button>
                 {/each}
                 {#if $pages.length}
-                    <span class="text-muted-foreground shrink-0 self-center px-2 text-xs @xl/settings:self-start">
+                    <span class="text-muted-foreground shrink-0 self-center px-2 pt-3 pb-1 text-xs font-medium @xl/settings:self-start">
                         {$t("settings.extensionPages")}
                     </span>
                     {#each $pages as item (item.id)}
@@ -164,7 +165,7 @@
                 {/if}
             </nav>
             <section class="flex min-h-0 min-w-0 flex-1 flex-col">
-                <div class="shrink-0 border-b px-3 py-2">
+                <div class="shrink-0 border-b px-4 py-2.5">
                     <div class="relative">
                         <Search
                             class="text-muted-foreground pointer-events-none absolute start-2 top-1/2 size-4 -translate-y-1/2"
@@ -179,13 +180,26 @@
                         />
                     </div>
                 </div>
+                <header class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-baseline gap-2">
+                            <h2 class="text-sm font-semibold">{terms.length ? $t("settings.results") : page ? $t(page.title) : categoryLabel(category)}</h2>
+                            {#if terms.length}<span class="text-muted-foreground text-xs tabular-nums" role="status">{$t("settings.resultCount", results.length + pageResults.length)}</span>{/if}
+                        </div>
+                        {#if !terms.length && page?.description && $t(page.description)}
+                            <p class="text-muted-foreground mt-1 text-xs">{$t(page.description)}</p>
+                        {/if}
+                    </div>
+                    {#if !terms.length && !page && category !== "extensions" && $settings.status === "ready"}
+                        <Button size="xs" variant="ghost" disabled={!canReset} onclick={() => (confirmation = category)}>
+                            <RotateCcw />{$t("settings.resetCategory")}
+                        </Button>
+                    {/if}
+                </header>
                 {#if !terms.length && page}
                     {#key page}
                         {#key $selectedSection}
                             <div class="flex min-h-0 flex-1 flex-col">
-                                {#if page.description && $t(page.description)}
-                                    <p class="text-muted-foreground px-3 py-2 text-xs">{$t(page.description)}</p>
-                                {/if}
                                 <ContributionContent entry={page} props={{ section: $selectedSection }} />
                             </div>
                         {/key}
@@ -196,7 +210,7 @@
                         <Management />
                     {/if}
                 {:else}
-                    <div class="min-h-0 flex-1 scrollbar-thin overflow-auto px-3 text-xs">
+                    <div class="milo-settings-content min-h-0 flex-1 scrollbar-thin overflow-auto">
                         {#each pageResults as item (item.id)}
                             <Button
                                 variant="ghost"
@@ -216,32 +230,11 @@
                             <p role="alert" class="text-destructive py-2">{$t($settings.error)}</p>
                         {:else}
                             {#if error}<p role="alert" class="text-destructive py-2 wrap-anywhere" title={error}>{$t("settings.saveError")}</p>{/if}
-                            <div class="flex min-h-9 flex-wrap items-center justify-between gap-x-2 border-b py-1">
-                                <div class="flex items-baseline gap-2">
-                                    <h2 class="text-sm font-semibold">
-                                        {terms.length ? $t("settings.results") : categoryLabel(category)}
-                                    </h2>
-                                    <span class="text-muted-foreground tabular-nums" role="status">
-                                        {$t("settings.resultCount", results.length + pageResults.length)}
-                                    </span>
-                                </div>
-                                {#if !terms.length}
-                                    <Button
-                                        size="xs"
-                                        variant="ghost"
-                                        disabled={!canReset}
-                                        onclick={() => (confirmation = category)}
-                                    >
-                                        <RotateCcw />
-                                        {$t("settings.resetCategory")}
-                                    </Button>
-                                {/if}
-                            </div>
                             {#each results as { schema, value, overridden } (schema.id)}
                                 {@const busy = settingPending(schema)}
                                 {@const descriptionID = schema.id + "-description"}
-                                <div class="flex flex-wrap items-start gap-x-4 gap-y-2 border-b py-2.5 last:border-b-0">
-                                    <div class="min-w-0 flex-[1_1_13rem] space-y-0.5 wrap-anywhere">
+                                <div class="milo-settings-row">
+                                    <div class="milo-settings-copy space-y-1">
                                         {#if terms.length}
                                             <p class="text-muted-foreground">
                                                 {@render highlight(categoryLabel(schema.category))}
@@ -251,7 +244,7 @@
                                         <label for={schema.id} class="text-sm font-medium">
                                             {@render highlight($t(schema.label))}
                                         </label>
-                                        <div id={descriptionID} class="text-muted-foreground">
+                                        <div id={descriptionID} class="text-muted-foreground text-xs">
                                             {#if schema.description}<p>
                                                     {@render highlight($t(schema.description))}
                                                 </p>{/if}
@@ -261,7 +254,7 @@
                                                     >
                                                         {$t("settings.overridden")}
                                                     </span>{/if}
-                                                <span>
+                                                {#if overridden}<span>
                                                     {$t(
                                                         "settings.defaultValue",
                                                         schema.kind === "choice"
@@ -272,17 +265,17 @@
                                                                       : "settings.disabled"
                                                               )
                                                     )}
-                                                </span>
+                                                </span>{/if}
                                             </p>
                                         </div>
                                     </div>
-                                    <div class="ms-auto flex items-center gap-1">
+                                    <div class="milo-settings-actions">
                                         {#if schema.kind === "choice"}
                                             <select
                                                 id={schema.id}
                                                 aria-describedby={descriptionID}
                                                 disabled={busy}
-                                                class="ui-focus border-input bg-background h-7 w-28 max-w-full rounded border px-1.5 text-xs disabled:opacity-50"
+                                                class="milo-settings-select ui-focus"
                                                 value={value.text}
                                                 onchange={(event) => {
                                                     const select = event.currentTarget;

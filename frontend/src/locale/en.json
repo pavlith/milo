@@ -11,6 +11,8 @@
     "mobile.extensions.bundled": "These extensions come with the APK. Removing them requires a different APK.",
     "extensions.title": "Extensions",
     "extensions.trust": "Install and activate trusted local developer packages only. Native backends run with your user account’s access.",
+    "extensions.installLocal": "Install local extension",
+    "extensions.installed": "Installed extensions",
     "extensions.directory": "Local package directory",
     "extensions.install": "Install",
     "extensions.browse": "Choose Folder",

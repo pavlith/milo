@@ -10,7 +10,8 @@
     import { Input } from "$lib/components/ui/input";
     import { t } from "$lib/i18n";
     import { extensionName, extensionText } from "$lib/modules/extensions/localization";
-    import { Ellipsis, FolderOpen } from "@lucide/svelte";
+    import type { SettingsPage } from "$lib/contributions";
+    import { Ellipsis, FolderOpen, Settings } from "@lucide/svelte";
     import { nativeExtensions } from "$lib/platform/desktop/services";
     import { SvelteMap } from "svelte/reactivity";
     import type { Readable } from "svelte/store";
@@ -26,6 +27,8 @@
         uninstall,
         activate,
         deactivate,
+        pages,
+        openSettings,
     }: {
         entries: Readable<readonly Package[] | undefined>;
         listError: Readable<string>;
@@ -35,6 +38,8 @@
         uninstall: (id: string) => Promise<void>;
         activate: (id: string) => Promise<void>;
         deactivate: (id: string) => Promise<void>;
+        pages: Readable<readonly SettingsPage[]>;
+        openSettings: (id: string) => void;
     } = $props();
 
     let directory = $state("");
@@ -71,10 +76,12 @@
     }
 </script>
 
-<div class="flex min-h-0 flex-1 flex-col overflow-auto">
-    <p class="text-muted-foreground border-b px-3 py-2 text-xs">{$t("extensions.trust")}</p>
+<div class="milo-settings-content min-h-0 flex-1 overflow-auto">
+    <section class="milo-settings-group">
+        <div class="milo-settings-heading"><h2>{$t("extensions.installLocal")}</h2></div>
+        <p class="text-muted-foreground text-xs">{$t("extensions.trust")}</p>
     <form
-        class="flex shrink-0 flex-wrap items-end gap-1.5 border-b p-3"
+        class="flex flex-wrap items-end gap-2"
         onsubmit={(event) => {
             event.preventDefault();
             const path = directory.trim();
@@ -90,7 +97,7 @@
             <Input
                 bind:value={directory}
                 disabled={installing}
-                class="h-7"
+                class="h-8"
                 placeholder="/path/to/extension"
                 required
             />
@@ -106,18 +113,21 @@
             <p class="text-destructive w-full text-xs wrap-anywhere" role="alert" title={errors.get(installKey)}>{$t(errors.get(installKey) === "extensions.browseFailed" ? "extensions.browseFailed" : "extensions.operationFailed")}</p>
         {/if}
     </form>
-    <div class="flex shrink-0 flex-wrap gap-2 border-b px-3 py-2">
+    </section>
+    <section class="milo-settings-group">
+        <div class="milo-settings-heading"><h2>{$t("extensions.installed")}</h2></div>
+    <div class="flex flex-wrap gap-2">
         <Input
             bind:value={query}
             type="search"
-            class="h-7 min-w-24 flex-1 text-xs"
+            class="h-8 min-w-24 flex-1 text-xs"
             aria-label={$t("extensions.search")}
             placeholder={$t("extensions.search")}
         />
         <select
             bind:value={stateFilter}
             aria-label={$t("extensions.filterState")}
-            class="ui-focus border-input bg-background h-7 rounded border px-1.5 text-xs"
+            class="milo-settings-select ui-focus"
         >
             <option value="">{$t("extensions.allStates")}</option>
             {#each extensionStates as option (option)}
@@ -126,12 +136,13 @@
         </select>
     </div>
     {#if $listError}<p class="text-destructive px-3 py-2 text-xs wrap-anywhere" role="alert">{$t("extensions.listFailed")}</p>{/if}
-    <ul class="min-h-0 scrollbar-thin divide-y overflow-auto px-3">
+    <ul class="min-w-0 divide-y">
         {#each results as item (item.id)}
             {@const updating = busy.has(item.id) || item.state === "activating"}
             {@const description = $t(extensionText(item.dictionaries, item.manifest.descriptionKey, item.manifest.description))}
             {@const name = $t(extensionName(item)) || item.id}
-            <li class="py-2.5">
+            {@const settingsPages = $pages.filter((page) => page.owner === item.id)}
+            <li class="py-3">
                 <div class="flex flex-wrap items-start gap-2">
                     <div class="min-w-0 flex-[1_1_13rem]">
                         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -140,7 +151,7 @@
                                 class={[
                                     "rounded-sm px-1.5 py-0.5 text-xs",
                                     item.state === "active"
-                                        ? "bg-selection text-selection-foreground"
+                                        ? "bg-muted text-foreground"
                                         : item.state === "failed" || item.state === "incompatible"
                                           ? "bg-destructive/10 text-destructive"
                                           : "bg-muted text-muted-foreground",
@@ -157,7 +168,14 @@
                                 </span>{/if}
                         </div>
                     </div>
-                    <div class="ms-auto flex items-center gap-1">
+                    <div class="milo-settings-actions">
+                        {#if item.state === "active"}
+                            {#each settingsPages as page (page.id)}
+                                <Button size="sm" variant="outline" onclick={() => openSettings(page.id)} title={$t(page.title)}>
+                                    <Settings />{settingsPages.length === 1 ? $t("tab.settings") : $t(page.title)}
+                                </Button>
+                            {/each}
+                        {/if}
                         {#if item.state === "active"}
                             <Button
                                 size="xs"
@@ -207,7 +225,7 @@
                     <p class="text-destructive my-1 text-xs wrap-anywhere" role="alert">{$t("extensions.operationFailed")}</p>
                 {/if}
                 {#if item.manifest.apiVersion}
-                    <details class="text-muted-foreground mt-1 text-xs">
+                    <details class="text-muted-foreground mt-2 text-xs">
                         <summary class="ui-focus hover:text-foreground w-fit cursor-pointer">
                             {$t("extensions.details")}
                         </summary>
@@ -247,6 +265,7 @@
                 </li>{/if}
         {/each}
     </ul>
+    </section>
     <AlertDialog.Root
         open={removal !== undefined}
         onOpenChange={(open) => {

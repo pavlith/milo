@@ -232,6 +232,8 @@ export function connectExtensions(
             installKey,
             activate,
             deactivate,
+            pages: registry.settingsPages,
+            openSettings: (id) => navigation.openCategory(id),
             install: (directory) => operate(installKey, async () => (await api()).Install(directory)),
             uninstall: (id) =>
                 operate(id, async () => {
