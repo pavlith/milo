@@ -18,7 +18,7 @@
             const page=await client.drafts(more?next:"");
             if(!current())return;
             const visible=page.slice(0,20);
-            items=more?[...items,...visible]:visible;
+            items=more?[...items,...visible.filter(item=>!items.some(old=>old.id===item.id))]:visible;
             next=page.length>20?visible[visible.length-1].id:"";
         }catch{if(current())failed=true;}finally{if(current())loading=false;}
     }

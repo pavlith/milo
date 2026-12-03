@@ -56,7 +56,7 @@ export function blankDraft(id: string, account = ""): Draft {
 }
 export function draftArgs(draft: Draft): Record<string,string> {
     const encoder = new TextEncoder();
-    if (encoder.encode(draft.body).length > 5000) throw new Error("draft limit");
+    if (encoder.encode(draft.body).length > 5000 || [draft.to,draft.cc,draft.bcc,draft.subject].some(value=>encoder.encode(value).length>512)) throw new Error("draft limit");
     const result: Record<string,string> = {};
     let part = "", size = 0, index = 0;
     for (const char of JSON.stringify(draft)) {

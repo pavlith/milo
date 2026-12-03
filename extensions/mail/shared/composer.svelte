@@ -32,6 +32,7 @@
             const value=await client.draft(id);
             if(!alive)return;
             draft=value??blankDraft(id,accounts[0]?.id);
+            sendRejected=false;
             baseline=fingerprint(draft);loaded=true;loadFailed=false;
             title(draft.subject);
         }catch{if(alive)loadFailed=true;}
@@ -70,6 +71,11 @@
             untrack(()=>void (async()=>{try{await load();}finally{sending=false;}})());
         }
     });
+    // A completed send may be replaced by another global job before polling.
+    $effect(()=>{
+        if(!sending || !job.lastStarted || !job.current || job.current.id===job.lastStarted || job.busy) return;
+        untrack(()=>void (async()=>{try{await load();}finally{sending=false;}})());
+    });
     onMount(()=>{
         void more().then(load);
         return()=>{alive=false;};
@@ -87,8 +93,9 @@
         {#if own&&own.state!=="running"}<p class:mail-error={own.state==="failed"} role="status">{t(jobLabel(own))}</p>{/if}
         {#if failed}<p class="mail-error" role="alert">{t("draftFailed")}</p>{/if}
         {#if limit}<p class="mail-error" role="alert">{t("draftLimit")}</p>{/if}
-        {#if sendRejected}<p class="mail-error" role="alert">{t("draftSendRejected")}</p>{/if}
+        {#if sendRejected}<p class="mail-error" role="alert">{t("draftSendRejected")}</p><Button disabled={job.busy} onclick={load}>{t("retry")}</Button>{/if}
         {#if draft.state==="uncertain"}<p role="alert">{t("sendUncertain")}</p>{/if}
+        {#if !accounts.length}<p class="mail-muted">{t("noAccounts")} <Button variant="ghost" onclick={()=>client.settings("add").catch(()=>{loadFailed=true;})}>{t("settings")}</Button></p>{/if}
         <label>{t("account")}
             <select bind:value={draft.account} disabled={locked} onchange={edited}>
                 <option value="">{t("account")}</option>

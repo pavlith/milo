@@ -83,8 +83,10 @@
         }
     });
 
+    let composing = $state(false);
     async function composeResponse(forward: boolean) {
-        if(!message || disposed) return;
+        if(!message || disposed || composing) return;
+        composing=true;
         actionError=undefined;
         try {
             const source=await client.folder(message.FolderID);
@@ -98,6 +100,7 @@
             await client.saveDraft(draft);
             await client.openDraft(draft.id);
         }catch{if(!disposed)actionError="draftOpenFailed";}
+        finally{composing=false;}
     }
 
     async function chooseDestination(more = false) {
@@ -185,8 +188,8 @@
         <div class="mail-reader-toolbar">
             <Button variant="ghost" size="icon" class={message.Flagged ? "mail-starred" : ""} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-pressed={!!message.Flagged} disabled={job.busy || moved || failed} onclick={favorite}><Star filled={!!message.Flagged} /></Button>
             <Button variant="ghost" disabled={job.busy || moved || failed} onclick={() => mark(!message!.Unread)}>{t(message.Unread ? "markRead" : "markUnread")}</Button>
-            <Button variant="ghost" disabled={moved||failed} onclick={()=>composeResponse(false)}>{t("reply")}</Button>
-            <Button variant="ghost" disabled={moved||failed} onclick={()=>composeResponse(true)}>{t("forward")}</Button>
+            <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse(false)}>{t("reply")}</Button>
+            <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse(true)}>{t("forward")}</Button>
             <Button variant="ghost" disabled={job.busy || moved || failed} onclick={() => chooseDestination()}>{t("move")}</Button>
             <Button variant="ghost" onclick={() => selectText(senderText)} disabled={!message.From}>{t("selectSender")}</Button>
             <Button variant="ghost" onclick={() => selectText(body)} disabled={!message.TextBody}>{t("selectText")}</Button>
