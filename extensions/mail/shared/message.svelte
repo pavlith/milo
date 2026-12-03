@@ -41,7 +41,7 @@
     let loading = false;
     let autoAttempted = false;
     const job = observeStatus(untrack(() => client), () => {
-        if (message && !loading && !moved && job.current?.kind !== "move") void load(false);
+        if (message && !loading && !moved && !(job.current?.kind === "move" && job.current.id === job.lastStarted)) void load(false);
     });
     let ownJob = $derived(job.lastStarted && job.current?.id === job.lastStarted && (job.current.kind === "seen" || job.current.kind === "favorite" || job.current.kind === "move") ? job.current : undefined);
     let sender = $derived(senderParts(message?.From ?? ""));
@@ -77,7 +77,7 @@
     $effect(() => {
         // If a sync is running, defer the first automatic read until the job
         // slot is free. Never start a second automatic mark for this mount.
-        if (autoWanted && message && !job.busy && job.current && !job.unavailable) {
+        if (autoWanted && message && !failed && !moved && !job.busy && job.current && !job.unavailable) {
             autoWanted = false;
             if (message.Unread) untrack(() => void mark(false));
         }

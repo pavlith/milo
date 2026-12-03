@@ -27,7 +27,7 @@ func remoteFolderID(account, name string) string {
 	if name == inboxName {
 		return "imap-inbox-" + account
 	}
-	return fmt.Sprintf("imap-folder-%x", sha256.Sum256([]byte(account+"\x00"+name)))
+	return fmt.Sprintf("imap-mailbox-%x", sha256.Sum256([]byte(account+"\x00"+name)))
 }
 
 func specialFolderRole(name string, attrs []imap.MailboxAttr) string {

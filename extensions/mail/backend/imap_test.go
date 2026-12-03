@@ -375,3 +375,48 @@ func appendFixture(t *testing.T, user *imapmemserver.User, subject string) {
 		t.Fatal(err)
 	}
 }
+
+func TestIMAPFolderDiscoveryAndMove(t *testing.T) {
+	ctx:=t.Context()
+	store,err:=Open(ctx,t.TempDir())
+	if err!=nil { t.Fatal(err) }
+	defer store.Close()
+	listener,roots:=fixtureTLS(t)
+	config:=fixtureConfig(listener)
+	user:=imapmemserver.NewUser(fixtureUser,fixturePassword)
+	for _,name:=range []string{inboxName,"Projects"} {
+		if err:=user.Create(name,nil); err!=nil { t.Fatal(err) }
+	}
+	appendFixture(t,user,"Move fixture")
+	mem:=imapmemserver.New()
+	mem.AddUser(user)
+	server:=imapserver.New(&imapserver.Options{
+		Caps: imap.CapSet{imap.CapIMAP4rev1:{},imap.CapMove:{},imap.CapUIDPlus:{}},
+		NewSession:func(*imapserver.Conn)(imapserver.Session,*imapserver.GreetingData,error){return mem.NewSession(),nil,nil},
+	})
+	go func(){if err:=server.Serve(listener);err!=nil&&!errors.Is(err,net.ErrClosed){t.Errorf("fixture: %v",err)}}()
+	t.Cleanup(func(){_ = server.Close()})
+	account,err:=store.AddIMAPAccount(ctx,config)
+	if err!=nil {t.Fatal(err)}
+	credentials:=fixtureSecret{id:account,password:fixturePassword}
+	if err:=store.syncInbox(ctx,account,credentials,roots);err!=nil {t.Fatal(err)}
+	folders,err:=store.listFolders(ctx,account,"",20)
+	if err!=nil||len(folders.Folders)!=2 {t.Fatalf("catalog: %+v, %v",folders,err)}
+	source,target:=remoteFolderID(account,inboxName),remoteFolderID(account,"Projects")
+	if folders.Folders[0].ID!=source {t.Fatalf("INBOX not first: %+v",folders)}
+	page,err:=store.ListMessages(ctx,source,0,20)
+	if err!=nil||len(page.Messages)!=1 {t.Fatalf("source: %+v, %v",page,err)}
+	id:=page.Messages[0].ID
+	if err:=store.moveMessage(ctx,source,target,id,credentials,roots);err!=nil {t.Fatal(err)}
+	if _,err:=store.ReadMessage(ctx,source,id);!errors.Is(err,sql.ErrNoRows){t.Fatalf("source cached after move: %v",err)}
+	if err:=store.syncMailbox(ctx,account,target,credentials,roots);err!=nil {t.Fatal(err)}
+	page,err=store.ListMessages(ctx,target,0,20)
+	if err!=nil||len(page.Messages)!=1||page.Messages[0].Subject!="Move fixture" {t.Fatalf("destination: %+v, %v",page,err)}
+	if err:=store.setUnread(ctx,target,[]int64{page.Messages[0].ID},false,credentials,roots);err!=nil {t.Fatal(err)}
+	if err:=store.syncMailbox(ctx,account,target,credentials,roots);err!=nil {t.Fatal(err)}
+	page,err=store.ListMessages(ctx,target,0,20)
+	if err!=nil||len(page.Messages)!=1||page.Messages[0].Unread {t.Fatalf("folder read flag: %+v, %v",page,err)}
+	if err:=store.syncInbox(ctx,account,credentials,roots);err!=nil {t.Fatal(err)}
+	page,err=store.ListMessages(ctx,source,0,20)
+	if err!=nil||len(page.Messages)!=0 {t.Fatalf("remote source: %+v, %v",page,err)}
+}
