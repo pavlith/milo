@@ -82,6 +82,13 @@ Use `task fmt` to format sources, `task version` to inspect the toolchain and `t
 
 `task release:package` packages an existing production build without rebuilding; `task release` still builds first. The Linux Release workflow can be run manually after it is present on the default branch. Manual runs build artifacts without publishing; a pushed version tag matching the product version on a commit reachable from main triggers verification and then GitHub Release publication. Native X11/Wayland and performance measurements still require a desktop session.
 
+## Experimental Android support
+
+M01 introduces an isolated diagnostic host, not the full Mobile Workbench.
+See [Mobile Foundation](docs/MOBILE.md) for prerequisites, Wake APK tasks,
+device verification and current limitations. The Android build and device
+smoke are pending verification; Linux remains the supported release platform.
+
 ## Repository and license
 
 Milo is hosted at `github.com/pavlith/milo`. Its Git history starts with the Stage 00 Workbench extraction from Slicer, whose earlier history remains at `github.com/pavlith/slicer`. The platform Go module is `github.com/pavlith/milo`. The separately buildable Go SDK uses `github.com/pavlith/milo/sdk/go` with checkout-local replacements in the host and example.

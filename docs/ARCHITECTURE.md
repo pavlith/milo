@@ -59,3 +59,21 @@ Extensions are installed from local directories and require explicit activation.
 | --- | --- |
 | PaneForge layout keys, version 3 `milo.workbench` storage and Go-owned durable settings | Move restorable workspace metadata to host persistence as its contract matures. |
 | Owner-scoped Contribution Registry and protected editor cleanup | The local extension host binds owners to activations. Public distribution will require a stronger isolation and trust policy. |
+
+
+## Experimental Android host (M01)
+
+The root entrypoint delegates through mutually exclusive Go build constraints:
+`host_desktop.go` retains the existing `app.Run`, while
+`host_android.go` composes a minimal Wails application. Android embeds the
+same Vite frontend and registers only the bounded `mobile.Service` diagnostic
+binding. It obtains private files storage from Wails' native Mobile manager.
+The frontend uses Wails platform detection and lazily mounts a mobile diagnostic
+screen instead of the desktop Workbench. M01 intentionally does not start
+desktop modules, editor sessions, native window controls or extension
+subprocesses on Android. No mobile extension compatibility is implied.
+
+The mobile diagnostic uses Wails' supported by-name binding API so the temporary
+Android service does not require desktop-generated binding stubs. The future
+shared runtime and platform adapters belong to M02–M03. See [Mobile
+Foundation](MOBILE.md). APK and native verification remain pending.

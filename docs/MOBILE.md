@@ -1,0 +1,101 @@
+# Milo Mobile Foundation
+
+## M01 — Android Bootstrap & APK Proof of Concept
+
+Status: source implementation; APK build, frontend checks and native verification
+pending. Linux remains the supported release target. No APK is published by M01
+until the build and smoke succeed.
+
+The existing Wails `v3.2.0-nightly.20261123` pin is unchanged. Android uses
+Wake, the existing Svelte/Vite frontend and Carbon-inspired shadcn components.
+The root Android host registers only a small diagnostic Go service. The desktop
+host and its module graph are not started on Android. The frontend mounts the
+diagnostic screen rather than the desktop Workbench. The Android assets are
+embedded in the Go library, including development APKs; no external web server
+or Vite session is required.
+
+## Prerequisites
+
+Follow the pinned Wails [Android guide](https://github.com/wailsapp/wails/blob/v3.2.0-nightly.20261123/v3/ANDROID.md).
+Install Go and Node/pnpm as in the main README, Go Task, the matching Wails
+CLI, JDK 21, Android command-line tools, platform-tools, Android SDK 36,
+build-tools 36.0.0 and NDK 29.0.14206865. Gradle is managed by the Wails
+Android build. Set `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) and, if needed,
+`JAVA_HOME` and `ANDROID_NDK_HOME`. Ensure adb and sdkmanager are on PATH.
+
+Example SDK package installation after setting up the command-line tools:
+
+```sh
+sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"
+sdkmanager --licenses
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261123
+task deps
+task android:doctor
+```
+
+Install an emulator and appropriate system image separately if no physical
+Android device is available. USB debugging must be authorized on a phone.
+
+## Build and deploy
+
+```sh
+task android:plan
+task android:build
+task android:build ARCH=amd64
+task android:devices
+task android:run -- --device SERIAL
+# Alternatively, install a specific APK printed by the build:
+task android:install -- --apk /absolute/path/to/milo.apk --device SERIAL
+task android:logs -- -s SERIAL
+```
+
+The default build target is android/arm64 (arm64-v8a); android/amd64 is the
+x86_64 emulator target. The manifest keeps its existing `bin` output root.
+The exact APK path is reported by the Wake plan/build; it has not yet been
+confirmed by executing the build. Do not assume a particular APK filename.
+The pinned Wails documentation describes debug-keystore signing when no
+release credentials are configured. Verify the actual APK signature locally.
+The run command selects a development APK for the selected device architecture.
+Use `--emulator AVD_NAME` instead of `--device SERIAL` for an AVD.
+
+## Device smoke checklist
+
+- Build the APK and inspect it with apkanalyzer or unzip; confirm the expected
+  native ABI and embedded frontend; verify the signature with apksigner.
+- Install and start with no Vite server running.
+- Verify that Mobile Foundation is displayed, not the desktop Workbench.
+- Press Test Go connection. Confirm real Android OS, architecture, application
+  version and a successful private storage create/write/read/delete probe.
+- Press Test Go event. The status must change to Received only after the
+  matching correlation ID returns through the native Wails event bus.
+- Switch between light and dark themes. Check portrait/landscape, insets,
+  scrolling, and absence of fatal startup errors.
+- Run the existing Linux build and frontend checks; ensure the desktop shell,
+  system modules and extensions are unaffected.
+
+## Scope and known limitations
+
+Android is experimental in the pinned Wails release. The diagnostic uses
+Wails Call.ByName and a correlated event; the final shared service binding
+contract is deferred to M02–M03. The current desktop extension host supervises
+Linux subprocesses; this is deliberately not started on Android. Installed
+extensions, Mail, Contacts, Calendar, background sync, push, iOS and store
+publishing are outside M01. A bundled mobile extension model is a later design
+decision; no Android executable-loading workaround is implemented.
+
+## Verification
+
+The source implementation was based on the pinned Wails mobile example,
+Android guide, Wake CLI definitions and the official Mobile.StoragePath
+interface. Three isolated Go tests passed on Linux/amd64 with Go 1.23.2: private file
+round trip and cleanup, invalid/unavailable storage, and event callback with
+correlation validation. The two tested files were byte-identical to their Git
+blobs (verified by git hash-object). This tests the dependency-free diagnostic
+service, not the pinned Go 1.26 module build or native Wails event delivery.
+
+Full repository checkout, Android SDK/NDK, Wails CLI, pnpm and
+Go Task were unavailable in the editing environment. No APK build, APK
+signature inspection, full frontend check, Linux build or device smoke has
+been executed. The Android build configuration and runtime behavior require
+verification on the development machine. M01 must not be marked Completed
+until the acceptance checks pass.

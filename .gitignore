@@ -32,3 +32,11 @@ dist-ssr
 
 # Independently built extension examples
 /extensions/examples/*/frontend/build/
+
+# Android local build configuration and artifacts
+*.apk
+*.aab
+*.jks
+*.keystore
+local.properties
+.gradle/

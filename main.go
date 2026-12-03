@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-
-	"github.com/pavlith/milo/app"
 )
 
 //go:embed frontend/package.json
@@ -25,7 +23,7 @@ func main() {
 		fmt.Println("Milo " + product.Version)
 		return
 	}
-	if err := app.Run(assets); err != nil {
+	if err := runMilo(assets); err != nil {
 		slog.Error("Milo exited with an error", "error", err)
 		os.Exit(1)
 	}

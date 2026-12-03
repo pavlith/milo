@@ -7,6 +7,10 @@ project:
   version: 0.0.1
 linux:
   desktop_entry: build/linux/io.github.pavlith.milo.platform.desktop
+android:
+  application_id: io.github.pavlith.milo.platform
+  display_name: Milo
+  icon: app/icon.png
 frontend:
   directory: frontend
   install: [pnpm, install, --frozen-lockfile]

@@ -234,3 +234,57 @@ tasks:
     desc: Remove generated build outputs without deleting user data or dependencies
     cmds:
       - rm -rf bin frontend/dist .wails
+
+  android:doctor:
+    desc: Check Wails and Android development prerequisites
+    env:
+      WAILS_EXP_USE_WAKE: '1'
+    cmds:
+      - wails3 doctor
+      - java -version
+      - adb version
+      - 'test -d "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"'
+
+  android:plan:
+    desc: Show the Wake Android APK plan without building (ARCH=arm64 or amd64)
+    env:
+      WAILS_EXP_USE_WAKE: '1'
+    vars:
+      ARCH: '{{default "arm64" .ARCH}}'
+    cmds:
+      - wails3 build --targets android/{{.ARCH}} --formats apk --plan
+
+  android:build:
+    desc: Build an Android APK with Wake (ARCH=arm64 or amd64)
+    env:
+      WAILS_EXP_USE_WAKE: '1'
+    vars:
+      ARCH: '{{default "arm64" .ARCH}}'
+    cmds:
+      - wails3 build --targets android/{{.ARCH}} --formats apk
+
+  android:devices:
+    desc: List Android devices and emulators
+    env:
+      WAILS_EXP_USE_WAKE: '1'
+    cmds:
+      - wails3 android devices
+
+  android:install:
+    desc: Install an existing APK without launching (pass --apk PATH after --)
+    env:
+      WAILS_EXP_USE_WAKE: '1'
+    cmds:
+      - wails3 android run --no-launch {{.CLI_ARGS}}
+
+  android:run:
+    desc: Build a development APK, install and launch it on a selected Android target
+    env:
+      WAILS_EXP_USE_WAKE: '1'
+    cmds:
+      - wails3 android run {{.CLI_ARGS}}
+
+  android:logs:
+    desc: Stream Wails and Android runtime logs (optional adb selector after --)
+    cmds:
+      - adb {{.CLI_ARGS}} logcat -s Wails AndroidRuntime

@@ -35,6 +35,25 @@ The table records shipped stages and the acceptance criteria for planned work. S
 
 Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `settings`, `notify`, `logger`, `task`, `search`, `action` and `extensions`. Mail, Contacts and Calendar are independent follow-up extensions. Public third-party distribution depends on the isolation and trust requirements in Stage 12.
 
+## Mobile Foundation (parallel roadmap)
+
+| Stage | Scope | Status |
+| --- | --- | --- |
+| M01 | Android Bootstrap & APK Proof of Concept | Source implementation; APK and native verification pending |
+| M02 | Shared Workbench Runtime | Planned |
+| M03 | Platform Abstraction Layer | Planned |
+| M04 | Mobile Design System | Planned |
+| M05 | Mobile Workbench & Navigation | Planned |
+| M06 | System Module Mobile UI | Planned |
+| M07 | Mobile Extension Runtime | Planned |
+| M08 | Android Native Integration | Planned |
+| M09 | Performance & Verification | Planned |
+| M10 | Android Core 0.0.1 | Planned |
+
+M01 requires a successful APK build, a device or emulator smoke, a genuine
+Go binding and correlated event, private storage verification and an unchanged
+Linux build. See [MOBILE.md](MOBILE.md) for commands and remaining checks.
+
 ## Stage 00 verification
 
 Commit `013444b` extracted the domain-neutral shell from Slicer and is the first commit in Milo. It retained reusable pane resizing, one editor group with three lazy local views, tab metadata and theme persistence, shadcn-svelte primitives and reusable CodeMirror components. The extraction removed Java analysis, decompilers, JDK and workspace search, remote imports and sharing, and the script runtime and its SDK.
