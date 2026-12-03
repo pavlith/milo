@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sync"
+	"time"
 
 	milo "github.com/pavlith/milo/sdk/go"
 	"github.com/pavlith/milo/sdk/go/protocol"
@@ -30,6 +31,32 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 		}
 		return store, nil
 	}
+	listAccounts := func(onlyIMAP bool) func(context.Context, json.RawMessage) (any, error) {
+		return func(ctx context.Context, input json.RawMessage) (any, error) {
+			var req struct {
+				After string `json:"after"`
+			}
+			if protocol.Decode(input, &req) != nil || len(req.After) > 128 {
+				return nil, invalidInput()
+			}
+			s, err := current()
+			if err != nil {
+				return nil, err
+			}
+			entries, next, err := s.listAccounts(ctx, req.After, onlyIMAP)
+			available := credentials != nil
+			if probe, ok := credentials.(interface{ Available(context.Context) bool }); ok && onlyIMAP && req.After == "" {
+				probeContext, cancel := context.WithTimeout(ctx, 1200*time.Millisecond)
+				defer cancel()
+				available = probe.Available(probeContext)
+			}
+			return struct {
+				Accounts  []imapAccountEntry `json:"accounts"`
+				Next      string             `json:"next"`
+				Available bool               `json:"available"`
+			}{entries, next, available}, err
+		}
+	}
 	return milo.Handler{
 		Activate: func(ctx context.Context, _ *milo.Client, init protocol.Init) error {
 			if init.ID != ID {
@@ -48,8 +75,8 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 			store = s
 			return nil
 		},
-		Deactivate: func(context.Context) error {
-			jobs.stop()
+		Deactivate: func(ctx context.Context) error {
+			jobs.shutdown(ctx)
 			mu.Lock()
 			stopped = true
 			s := store
@@ -62,6 +89,7 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 		},
 		Actions: map[string]func(context.Context, map[string]string) error{
 			ID + ".imap-add":      jobs.action(current, "add"),
+			ID + ".imap-update":   jobs.action(current, "update"),
 			ID + ".imap-password": jobs.action(current, "password"),
 			ID + ".imap-sync":     jobs.action(current, "sync"),
 			ID + ".imap-cancel":   jobs.cancelSync,
@@ -73,27 +101,41 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 				if err != nil {
 					return err
 				}
-				return s.SeedDemo(ctx)
+				if err := s.SeedDemo(ctx); err != nil {
+					return err
+				}
+				jobs.changed()
+				return nil
+			},
+			ID + ".density-set": func(ctx context.Context, args map[string]string) error {
+				density := args["density"]
+				if len(args) != 1 || (density != "compact" && density != "comfortable") {
+					return invalidInput()
+				}
+				s, err := current()
+				if err != nil {
+					return err
+				}
+				_, err = s.db.ExecContext(ctx, `INSERT INTO mail_preferences(id,value) VALUES ('density',?)
+					ON CONFLICT(id) DO UPDATE SET value=excluded.value`, density)
+				if err == nil {
+					jobs.changed()
+				}
+				return err
 			},
 		},
 		Data: map[string]func(context.Context, json.RawMessage) (any, error){
-			ID + ".imap-accounts": func(ctx context.Context, input json.RawMessage) (any, error) {
-				var req struct {
-					After string `json:"after"`
-				}
-				if protocol.Decode(input, &req) != nil || len(req.After) > 128 {
+			ID + ".imap-accounts": listAccounts(true),
+			ID + ".mailboxes":     listAccounts(false),
+			ID + ".density": func(ctx context.Context, input json.RawMessage) (any, error) {
+				if protocol.Decode(input, &struct{}{}) != nil {
 					return nil, invalidInput()
 				}
 				s, err := current()
 				if err != nil {
 					return nil, err
 				}
-				entries, next, err := s.listIMAPAccounts(ctx, req.After)
-				return struct {
-					Accounts  []imapAccountEntry `json:"accounts"`
-					Next      string             `json:"next"`
-					Available bool               `json:"available"`
-				}{entries, next, credentials != nil}, err
+				return s.density(ctx)
 			},
 			ID + ".imap-status": func(ctx context.Context, input json.RawMessage) (any, error) {
 				if protocol.Decode(input, &struct{}{}) != nil {
@@ -106,33 +148,52 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 			},
 			ID + ".folders": func(ctx context.Context, input json.RawMessage) (any, error) {
 				var req struct {
-					After string `json:"after"`
-					Limit int    `json:"limit"`
+					Account string `json:"account"`
+					After   string `json:"after"`
+					Limit   int    `json:"limit"`
 				}
-				if protocol.Decode(input, &req) != nil || len(req.After) > 128 || req.Limit < 1 || req.Limit > MaxPageSize {
+				if protocol.Decode(input, &req) != nil || len(req.Account) > 128 || len(req.After) > 128 || req.Limit < 1 || req.Limit > MaxPageSize {
 					return nil, invalidInput()
 				}
 				s, err := current()
 				if err != nil {
 					return nil, err
 				}
-				return s.ListFolders(ctx, req.After, req.Limit)
+				return s.listFolders(ctx, req.Account, req.After, req.Limit)
+			},
+			ID + ".folder": func(ctx context.Context, input json.RawMessage) (any, error) {
+				var req struct {
+					ID string `json:"id"`
+				}
+				if protocol.Decode(input, &req) != nil || req.ID == "" || len(req.ID) > 128 {
+					return nil, invalidInput()
+				}
+				s, err := current()
+				if err != nil {
+					return nil, err
+				}
+				folder, err := s.readFolder(ctx, req.ID)
+				if errors.Is(err, sql.ErrNoRows) {
+					return nil, nil
+				}
+				return folder, err
 			},
 			ID + ".messages": func(ctx context.Context, input json.RawMessage) (any, error) {
 				var req struct {
 					FolderID string `json:"folderId"`
 					BeforeID int64  `json:"beforeId"`
+					Search   string `json:"search"`
 					Limit    int    `json:"limit"`
 				}
 				if protocol.Decode(input, &req) != nil || req.FolderID == "" || len(req.FolderID) > 128 ||
-					req.BeforeID < 0 || req.Limit < 1 || req.Limit > MaxPageSize {
+					req.BeforeID < 0 || len(req.Search) > 256 || req.Limit < 1 || req.Limit > MaxPageSize {
 					return nil, invalidInput()
 				}
 				s, err := current()
 				if err != nil {
 					return nil, err
 				}
-				return s.ListMessages(ctx, req.FolderID, req.BeforeID, req.Limit)
+				return s.searchMessages(ctx, req.FolderID, req.BeforeID, req.Limit, req.Search)
 			},
 			ID + ".message": func(ctx context.Context, input json.RawMessage) (any, error) {
 				var req struct {

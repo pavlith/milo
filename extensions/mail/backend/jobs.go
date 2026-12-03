@@ -13,11 +13,13 @@ import (
 )
 
 type accountJob struct {
-	ID       string `json:"id,omitempty"`
-	Kind     string `json:"kind,omitempty"`
-	State    string `json:"state"`
-	Error    string `json:"error,omitempty"`
-	FolderID string `json:"folderId,omitempty"`
+	ID        string `json:"id,omitempty"`
+	Kind      string `json:"kind,omitempty"`
+	AccountID string `json:"accountId,omitempty"`
+	Revision  uint64 `json:"revision"`
+	State     string `json:"state"`
+	Error     string `json:"error,omitempty"`
+	FolderID  string `json:"folderId,omitempty"`
 }
 
 // Account operations can outlive an action RPC. Their lifetime belongs to the
@@ -29,6 +31,8 @@ type accountJobs struct {
 	mu          sync.Mutex
 	job         accountJob
 	cancel      context.CancelFunc
+	done        chan struct{}
+	revision    uint64
 }
 
 func newAccountJobs(credentials CredentialStore) *accountJobs {
@@ -39,12 +43,33 @@ func newAccountJobs(credentials CredentialStore) *accountJobs {
 func (j *accountJobs) snapshot() accountJob {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	return j.job
+	job := j.job
+	job.Revision = j.revision
+	return job
+}
+
+func (j *accountJobs) changed() {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.revision++
+}
+
+func (j *accountJobs) shutdown(ctx context.Context) {
+	j.stop()
+	j.mu.Lock()
+	done := j.done
+	j.mu.Unlock()
+	if done != nil {
+		select {
+		case <-ctx.Done():
+		case <-done:
+		}
+	}
 }
 
 func (j *accountJobs) action(current func() (*Store, error), kind string) func(context.Context, map[string]string) error {
 	return func(ctx context.Context, args map[string]string) error {
-		if j.credentials == nil {
+		if j.credentials == nil && kind != "update" {
 			return &protocol.Error{Code: protocol.Unavailable, Message: ErrCredentialUnavailable.Error()}
 		}
 		store, err := current()
@@ -60,15 +85,16 @@ func (j *accountJobs) action(current func() (*Store, error), kind string) func(c
 		account, password := args["account"], args["password"]
 		validPassword := password != "" && len(password) <= 512 && !strings.ContainsAny(password, "\x00\r\n")
 		var config IMAPConfig
+		var validation error
 		switch kind {
-		case "add":
+		case "add", "update":
 			port, err := strconv.ParseUint(args["port"], 10, 16)
-			if len(args) != 6 || !validPassword || err != nil || port == 0 {
+			if len(args) != 6 || (kind == "add" && !validPassword) || (kind == "update" && (account == "" || len(account) > 128)) {
 				return invalidInput()
 			}
-			config, err = normalizeIMAPConfig(IMAPConfig{Address: args["address"], Host: args["host"], Port: uint16(port), Username: args["username"]})
-			if err != nil {
-				return invalidInput()
+			config, validation = normalizeIMAPConfig(IMAPConfig{Address: args["address"], Host: args["host"], Port: uint16(port), Username: args["username"]})
+			if err != nil || port == 0 {
+				validation = ErrInvalidIMAPAccount
 			}
 		case "password", "sync":
 			expected := 2
@@ -82,10 +108,15 @@ func (j *accountJobs) action(current func() (*Store, error), kind string) func(c
 				return invalidInput()
 			}
 		}
-		return j.start(args["job"], kind, func(ctx context.Context) (string, error) {
+		return j.start(args["job"], kind, account, func(ctx context.Context) (string, error) {
+			if validation != nil {
+				return "", validation
+			}
 			switch kind {
 			case "add":
 				return "", j.add(ctx, store, config, []byte(password))
+			case "update":
+				return "", store.updateAccount(ctx, account, config)
 			case "password":
 				if err := store.checkIMAPAccount(ctx, account); err != nil {
 					return "", err
@@ -120,7 +151,7 @@ func (j *accountJobs) add(ctx context.Context, store *Store, config IMAPConfig, 
 	return err
 }
 
-func (j *accountJobs) start(id, kind string, run func(context.Context) (string, error)) error {
+func (j *accountJobs) start(id, kind, account string, run func(context.Context) (string, error)) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.lifetime.Err() != nil || j.cancel != nil {
@@ -128,8 +159,11 @@ func (j *accountJobs) start(id, kind string, run func(context.Context) (string, 
 	}
 	ctx, cancel := context.WithTimeout(j.lifetime, 35*time.Second)
 	j.cancel = cancel
-	j.job = accountJob{ID: id, Kind: kind, State: "running"}
+	done := make(chan struct{})
+	j.done = done
+	j.job = accountJob{ID: id, Kind: kind, AccountID: account, State: "running"}
 	go func() {
+		defer close(done)
 		folder, err := run(ctx)
 		state, message := "done", ""
 		if err != nil {
@@ -143,7 +177,10 @@ func (j *accountJobs) start(id, kind string, run func(context.Context) (string, 
 		cancel()
 		j.mu.Lock()
 		defer j.mu.Unlock()
-		j.job = accountJob{ID: id, Kind: kind, State: state, Error: message, FolderID: folder}
+		j.job = accountJob{ID: id, Kind: kind, AccountID: account, State: state, Error: message, FolderID: folder}
+		if state == "done" {
+			j.revision++
+		}
 		j.cancel = nil
 	}()
 	return nil
@@ -162,7 +199,7 @@ func (j *accountJobs) cancelSync(_ context.Context, args map[string]string) erro
 }
 
 func accountJobError(err error) string {
-	for _, known := range []error{ErrIMAPAccountExists, ErrIMAPAccountMissing, ErrCredentialUnavailable,
+	for _, known := range []error{ErrInvalidIMAPAccount, ErrIMAPAccountExists, ErrIMAPAccountMissing, ErrCredentialUnavailable,
 		ErrIMAPConnection, ErrIMAPLogin, ErrIMAPInbox, ErrIMAPSyncRunning} {
 		if errors.Is(err, known) {
 			return known.Error()

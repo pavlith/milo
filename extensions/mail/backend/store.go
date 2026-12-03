@@ -4,17 +4,26 @@ package backend
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
 )
 
 const MaxPageSize = 100
+
+func init() {
+	sqlite.MustRegisterDeterministicScalarFunction("milo_mail_lower", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		value, _ := args[0].(string)
+		return strings.ToLower(value), nil
+	})
+}
 
 // CredentialStore is implemented by a platform-specific secure storage adapter.
 // Account IDs are opaque and local to this extension. No credentials are stored
@@ -115,7 +124,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version < 0 || version > 2 {
+	if version < 0 || version > 3 {
 		return fmt.Errorf("unsupported mail schema version %d", version)
 	}
 	if version == 0 {
@@ -129,8 +138,17 @@ func (s *Store) migrate(ctx context.Context) error {
 		if _, err := tx.ExecContext(ctx, schemaV2); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "PRAGMA user_version = 2"); err != nil {
-			return err
+	}
+	if version < 3 {
+		for _, statement := range []string{
+			"ALTER TABLE imap_accounts ADD COLUMN last_sync INTEGER NOT NULL DEFAULT 0",
+			"ALTER TABLE imap_accounts ADD COLUMN reset_inbox INTEGER NOT NULL DEFAULT 0",
+			"CREATE TABLE mail_preferences (id TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)",
+			"PRAGMA user_version = 3",
+		} {
+			if _, err := tx.ExecContext(ctx, statement); err != nil {
+				return err
+			}
 		}
 	}
 	return tx.Commit()
@@ -173,12 +191,20 @@ const schemaV2 = `CREATE TABLE imap_accounts (
 // ListMessages returns a bounded page, excluding message bodies. The stable
 // cursor is the local row ID; a zero cursor starts at the newest inserted row.
 func (s *Store) ListMessages(ctx context.Context, folderID string, beforeID int64, limit int) (Page, error) {
-	if folderID == "" || beforeID < 0 || limit < 1 || limit > MaxPageSize {
+	return s.searchMessages(ctx, folderID, beforeID, limit, "")
+}
+
+func (s *Store) searchMessages(ctx context.Context, folderID string, beforeID int64, limit int, search string) (Page, error) {
+	if folderID == "" || beforeID < 0 || limit < 1 || limit > MaxPageSize || len(search) > 256 {
 		return Page{}, errors.New("invalid mail page")
 	}
 	query := `SELECT id, folder_id, uid, subject, sender, received_at, unread
 		FROM messages WHERE folder_id = ?`
 	args := []any{folderID}
+	if term := strings.ToLower(strings.TrimSpace(search)); term != "" {
+		query += " AND (instr(milo_mail_lower(sender), ?) > 0 OR instr(milo_mail_lower(subject), ?) > 0)"
+		args = append(args, term, term)
+	}
 	if beforeID != 0 {
 		query += " AND id < ?"
 		args = append(args, beforeID)

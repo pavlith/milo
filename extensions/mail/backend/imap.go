@@ -223,6 +223,10 @@ func (s *Store) saveInbox(ctx context.Context, accountID string, snapshot inboxS
 	defer tx.Rollback()
 	var folderID string
 	var validity uint32
+	var reset bool
+	if err := tx.QueryRowContext(ctx, "SELECT reset_inbox FROM imap_accounts WHERE account_id = ?", accountID).Scan(&reset); err != nil {
+		return err
+	}
 	err = tx.QueryRowContext(ctx, `SELECT id, uid_validity FROM folders WHERE account_id = ? AND name = ?`, accountID, inboxName).
 		Scan(&folderID, &validity)
 	switch {
@@ -230,7 +234,7 @@ func (s *Store) saveInbox(ctx context.Context, accountID string, snapshot inboxS
 		folderID = "imap-inbox-" + accountID
 		_, err = tx.ExecContext(ctx, `INSERT INTO folders (id, account_id, name, uid_validity) VALUES (?, ?, ?, ?)`,
 			folderID, accountID, inboxName, snapshot.uidValidity)
-	case err == nil && validity != snapshot.uidValidity:
+	case err == nil && (validity != snapshot.uidValidity || reset):
 		if _, err := tx.ExecContext(ctx, `DELETE FROM messages WHERE folder_id = ?`, folderID); err != nil {
 			return err
 		}
@@ -256,6 +260,10 @@ func (s *Store) saveInbox(ctx context.Context, accountID string, snapshot inboxS
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM messages WHERE folder_id = ? AND uid NOT IN (SELECT value FROM json_each(?))`,
 		folderID, string(encoded)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "UPDATE imap_accounts SET last_sync = ?, reset_inbox = 0 WHERE account_id = ?",
+		time.Now().Unix(), accountID); err != nil {
 		return err
 	}
 	return tx.Commit()

@@ -57,6 +57,7 @@ type FolderEntry struct {
 	AccountID string `json:"accountId"`
 	Address   string `json:"address"`
 	Name      string `json:"name"`
+	Remote    bool   `json:"remote"`
 }
 
 type FolderPage struct {
@@ -65,12 +66,18 @@ type FolderPage struct {
 }
 
 func (s *Store) ListFolders(ctx context.Context, after string, limit int) (FolderPage, error) {
+	return s.listFolders(ctx, "", after, limit)
+}
+
+const folderSelect = `SELECT f.id,f.account_id,a.address,f.name,i.account_id IS NOT NULL
+	FROM folders f JOIN accounts a ON a.id=f.account_id LEFT JOIN imap_accounts i ON i.account_id=a.id`
+
+func (s *Store) listFolders(ctx context.Context, account, after string, limit int) (FolderPage, error) {
 	if len(after) > 128 || limit < 1 || limit > MaxPageSize {
 		return FolderPage{}, errors.New("invalid folder page")
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT f.id,f.account_id,a.address,f.name
-		FROM folders f JOIN accounts a ON a.id=f.account_id
-		WHERE f.id > ? ORDER BY f.id LIMIT ?`, after, limit+1)
+	rows, err := s.db.QueryContext(ctx, folderSelect+
+		" WHERE f.id > ? AND (? = '' OR f.account_id = ?) ORDER BY f.id LIMIT ?", after, account, account, limit+1)
 	if err != nil {
 		return FolderPage{}, err
 	}
@@ -78,7 +85,7 @@ func (s *Store) ListFolders(ctx context.Context, after string, limit int) (Folde
 	page := FolderPage{Folders: make([]FolderEntry, 0, limit)}
 	for rows.Next() {
 		var item FolderEntry
-		if err := rows.Scan(&item.ID, &item.AccountID, &item.Address, &item.Name); err != nil {
+		if err := rows.Scan(&item.ID, &item.AccountID, &item.Address, &item.Name, &item.Remote); err != nil {
 			return FolderPage{}, err
 		}
 		if len(page.Folders) == limit {
@@ -88,4 +95,11 @@ func (s *Store) ListFolders(ctx context.Context, after string, limit int) (Folde
 		page.Folders = append(page.Folders, item)
 	}
 	return page, rows.Err()
+}
+
+func (s *Store) readFolder(ctx context.Context, id string) (FolderEntry, error) {
+	var item FolderEntry
+	err := s.db.QueryRowContext(ctx, folderSelect+" WHERE f.id = ?", id).
+		Scan(&item.ID, &item.AccountID, &item.Address, &item.Name, &item.Remote)
+	return item, err
 }

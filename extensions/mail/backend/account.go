@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"errors"
 	"net/mail"
 	"net/netip"
@@ -94,16 +95,20 @@ func (s *Store) insertIMAPAccount(ctx context.Context, id string, config IMAPCon
 }
 
 type imapAccountEntry struct {
-	ID      string `json:"id"`
-	Address string `json:"address"`
-	Host    string `json:"host"`
-	Port    uint16 `json:"port"`
+	ID       string `json:"id"`
+	Address  string `json:"address"`
+	Host     string `json:"host,omitempty"`
+	Port     uint16 `json:"port,omitempty"`
+	Username string `json:"username,omitempty"`
+	LastSync int64  `json:"lastSync,omitempty"`
 }
 
-func (s *Store) listIMAPAccounts(ctx context.Context, after string) ([]imapAccountEntry, string, error) {
-	const limit = 30
-	rows, err := s.db.QueryContext(ctx, `SELECT a.id, a.address, i.host, i.port FROM imap_accounts i
-		JOIN accounts a ON a.id=i.account_id WHERE i.account_id > ? ORDER BY i.account_id LIMIT ?`, after, limit+1)
+func (s *Store) listAccounts(ctx context.Context, after string, onlyIMAP bool) ([]imapAccountEntry, string, error) {
+	const limit = 20
+	rows, err := s.db.QueryContext(ctx, `SELECT a.id, a.address, COALESCE(i.host, ''), COALESCE(i.port, 0),
+		COALESCE(i.username, ''), COALESCE(i.last_sync, 0) FROM accounts a
+		LEFT JOIN imap_accounts i ON a.id=i.account_id
+		WHERE a.id > ? AND (NOT ? OR i.account_id IS NOT NULL) ORDER BY a.id LIMIT ?`, after, onlyIMAP, limit+1)
 	if err != nil {
 		return nil, "", err
 	}
@@ -114,12 +119,58 @@ func (s *Store) listIMAPAccounts(ctx context.Context, after string) ([]imapAccou
 			return entries, entries[limit-1].ID, nil
 		}
 		var entry imapAccountEntry
-		if err := rows.Scan(&entry.ID, &entry.Address, &entry.Host, &entry.Port); err != nil {
+		if err := rows.Scan(&entry.ID, &entry.Address, &entry.Host, &entry.Port, &entry.Username, &entry.LastSync); err != nil {
 			return nil, "", err
 		}
 		entries = append(entries, entry)
 	}
 	return entries, "", rows.Err()
+}
+
+func (s *Store) updateAccount(ctx context.Context, id string, config IMAPConfig) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var conflict bool
+	err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM imap_accounts
+		WHERE account_id <> ? AND host = ? AND port = ? AND username = ?)`, id, config.Host, config.Port, config.Username).Scan(&conflict)
+	if err != nil {
+		return err
+	}
+	if conflict {
+		return ErrIMAPAccountExists
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE imap_accounts SET
+		reset_inbox = reset_inbox OR host <> ? OR port <> ? OR username <> ?,
+		last_sync = CASE WHEN host = ? AND port = ? AND username = ? THEN last_sync ELSE 0 END,
+		host = ?, port = ?, username = ? WHERE account_id = ?`,
+		config.Host, config.Port, config.Username, config.Host, config.Port, config.Username,
+		config.Host, config.Port, config.Username, id)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return ErrIMAPAccountMissing
+	}
+	if _, err := tx.ExecContext(ctx, "UPDATE accounts SET address = ? WHERE id = ?", config.Address, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *Store) density(ctx context.Context) (string, error) {
+	var density string
+	err := s.db.QueryRowContext(ctx, "SELECT value FROM mail_preferences WHERE id = 'density'").Scan(&density)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "compact", nil
+	}
+	return density, err
 }
 
 func (s *Store) checkIMAPAccount(ctx context.Context, id string) error {

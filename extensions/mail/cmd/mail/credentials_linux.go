@@ -27,6 +27,24 @@ type secretValue struct {
 
 func platformCredentials() backend.CredentialStore { return secretService{} }
 
+func (secretService) Available(ctx context.Context) bool {
+	conn, err := dbus.ConnectSessionBus()
+	if err != nil {
+		return false
+	}
+	defer conn.Close()
+	var collection dbus.ObjectPath
+	err = conn.Object(secretBus, secretPath).CallWithContext(ctx, service+".ReadAlias", 0, "default").Store(&collection)
+	if err != nil || collection == "/" {
+		return false
+	}
+	var locked dbus.Variant
+	err = conn.Object(secretBus, collection).CallWithContext(ctx, "org.freedesktop.DBus.Properties.Get", 0,
+		"org.freedesktop.Secret.Collection", "Locked").Store(&locked)
+	value, ok := locked.Value().(bool)
+	return err == nil && ok && !value
+}
+
 func (secretService) Get(ctx context.Context, id string) ([]byte, error) {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
