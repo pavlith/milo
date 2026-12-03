@@ -5,6 +5,7 @@
     import { inboxId, mailClient, messageId, type Folder, type Locale, type MailClient } from "../../shared/client";
     import { translator } from "../../shared/i18n";
     import Sidebar from "./sidebar.svelte";
+    import { activeMailboxFolder } from "../../shared/sidebar-selection";
     import StatusBar from "./status-bar.svelte";
     import Button from "../../shared/button.svelte";
     import Inbox from "../../shared/inbox.svelte";
@@ -66,7 +67,7 @@
 
 {#if client && surface}
     {#if surface.kind === "view"}
-        <Sidebar {client} {locale} activeFolder={resources.find(({ id }) => id === inboxId)?.resource} />
+        <Sidebar {client} {locale} activeFolder={activeMailboxFolder(resources, inboxId, messageId)} />
     {:else if surface.kind === "settings"}
         <Accounts {client} {locale} section={surface.section} />
     {:else if surface.kind === "statusItem"}

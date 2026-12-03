@@ -9,6 +9,7 @@
         client,
         account,
         revision,
+        refreshVersion,
         selected,
         mobile = false,
         t,
@@ -17,6 +18,7 @@
         client: MailClient;
         account: string;
         revision?: number;
+        refreshVersion?: number;
         selected?: Folder;
         mobile?: boolean;
         t: Translate;
@@ -40,6 +42,7 @@
 
     $effect(() => {
         revision;
+        refreshVersion;
         void list.refresh();
         return () => list.invalidate();
     });

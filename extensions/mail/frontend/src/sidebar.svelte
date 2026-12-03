@@ -13,6 +13,7 @@
     let selected = $state.raw<Folder>();
     let error = $state(false);
     let navigationRequest = 0;
+    let refreshVersion = $state(0);
     const expanded = new SvelteSet<string>();
     let initialized = false;
 
@@ -57,6 +58,11 @@
         return () => { current = false; };
     });
 
+    function refreshLocal() {
+        refreshVersion++;
+        void list.refresh();
+    }
+
     function toggle(id: string) {
         if (expanded.has(id)) expanded.delete(id);
         else expanded.add(id);
@@ -89,7 +95,7 @@
             <button type="button" class="mail-sidebar-icon" title={t("add")} aria-label={t("add")} onclick={() => open(undefined, "add")}>
                 <Icon name="plus" />
             </button>
-            <button type="button" class="mail-sidebar-icon" title={t("refresh")} aria-label={t("refresh")} disabled={list.loading} onclick={() => list.refresh()}>
+            <button type="button" class="mail-sidebar-icon" title={t("refresh")} aria-label={t("refresh")} disabled={list.loading} onclick={refreshLocal}>
                 <Icon name="refresh" />
             </button>
         </div>
@@ -135,10 +141,10 @@
                     {/if}
                 </div>
                 {#if isOpen}
-                    <FolderPicker {client} account={account.id} revision={job.current?.revision} {selected} {t} choose={(folder) => void open(folder)} />
+                    <FolderPicker {client} account={account.id} revision={job.current?.revision} {refreshVersion} {selected} {t} choose={(folder) => void open(folder)} />
                 {/if}
                 {#if job.current?.kind === "sync" && job.current.accountId === account.id && job.current.state !== "done"}
-                    <p class="mail-sidebar-note mail-account-status" class:mail-error={job.current.state === "failed"} role={job.current.state === "failed" ? "alert" : "status"}>
+                    <p class="mail-sidebar-note mail-account-status" class:mail-error={job.current.state === "failed"} class:mail-muted={job.current.state !== "failed"} role={job.current.state === "failed" ? "alert" : "status"}>
                         {t(jobLabel(job.current))}
                     </p>
                 {/if}
