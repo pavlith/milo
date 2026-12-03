@@ -68,12 +68,11 @@
         else expanded.add(id);
     }
 
-    async function open(folder?: Folder, section?: string) {
+    async function open(folder: Folder) {
         const request = ++navigationRequest;
         error = false;
         try {
-            if (folder) await client.openFolder(folder.id);
-            else await client.settings(section);
+            await client.openFolder(folder.id);
         } catch {
             if (request === navigationRequest) error = true;
         }
@@ -92,9 +91,6 @@
     <header class="mail-sidebar-toolbar">
         <h2>{t("accounts")}</h2>
         <div class="mail-sidebar-actions">
-            <button type="button" class="mail-sidebar-icon" title={t("add")} aria-label={t("add")} onclick={() => open(undefined, "add")}>
-                <Icon name="plus" />
-            </button>
             <button type="button" class="mail-sidebar-icon" title={t("refresh")} aria-label={t("refresh")} disabled={list.loading} onclick={refreshLocal}>
                 <Icon name="refresh" />
             </button>
@@ -112,9 +108,7 @@
             <div class="mail-sidebar-empty">
                 <Icon name="mail" />
                 <p>{t("noAccounts")}</p>
-                <button class="mail-button mail-button-primary" type="button" onclick={() => open(undefined, "add")}>
-                    <Icon name="plus" />{t("add")}
-                </button>
+                <p>{t("accountsSettingsHint")}</p>
             </div>
         {/if}
 
@@ -160,9 +154,4 @@
         {/if}
     </div>
 
-    <footer class="mail-sidebar-footer">
-        <button class="mail-sidebar-link" type="button" onclick={() => open()}>
-            <Icon name="settings" /><span class="mail-clip">{t("settings")}</span>
-        </button>
-    </footer>
 </nav>

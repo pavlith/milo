@@ -27,7 +27,7 @@ cross-compiles the Go backend for Android arm64.
 
 ## Set up an IMAP account
 
-1. In the Mail sidebar, select **Add account** (the plus button), or open **Settings → Mail → Accounts**. Enter the email address, IMAP server, TLS port and password. The username defaults to the email address and the TLS port defaults to 993.
+1. Open **Settings → Mail → Accounts** and select **Add account**. Enter the email address, IMAP server, TLS port and password. The username defaults to the email address and the TLS port defaults to 993.
 2. Select **Save account**. Linux uses the unlocked default collection of the desktop Secret Service. Android uses Wails encrypted storage backed by Android Keystore.
 3. Select **Sync Inbox** for the account. Mail reads the latest 50 messages over verified implicit TLS. Use **Cancel sync** to interrupt it or **Change password** to replace the saved password.
 

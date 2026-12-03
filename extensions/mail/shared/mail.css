@@ -311,11 +311,6 @@
     padding: 12px 8px;
     color: var(--muted-foreground);
 }
-.mail-sidebar-footer {
-    flex: none;
-    border-top: 1px solid var(--border);
-    padding: 4px 5px;
-}
 .mail-reading {
     min-width: 0;
     height: 100%;

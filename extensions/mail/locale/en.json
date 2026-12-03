@@ -25,6 +25,7 @@
     "storageReady": "System password storage is available.",
     "storageUnavailable": "System password storage is unavailable or locked.",
     "noAccounts": "No accounts configured.",
+    "accountsSettingsHint": "Add accounts in Settings → Mail.",
     "noFolders": "No cached folders. Synchronize this account to load Inbox.",
     "folderMissing": "This folder is unavailable.",
     "noMessages": "This folder is empty.",
