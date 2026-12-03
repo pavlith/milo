@@ -39,7 +39,7 @@ task run:wayland
 
 Use `task start:x11` or `task start:wayland` to rebuild first, and `task dev:x11` or `task dev:wayland` for development with a specific backend. X11 can be useful on NVIDIA systems where WebKitGTK is less responsive under Wayland. These tasks do not change system settings or force a backend for all users.
 
-Dev mode serves frontend updates via Vite on loopback. End a dev session with **Ctrl+C** in the terminal. The production binary embeds `frontend/dist/` and runs from any working directory. Closing the last native window stops the host and runs the Wails service shutdown hook. The Linux desktop entry expects `milo` on `PATH`.
+Dev mode serves frontend updates via Vite on loopback. End a dev session with **Ctrl+C** in the terminal. The production binary embeds `frontend/dist/` and runs from any working directory. Closing the last native window stops the host and runs the Wails service shutdown hook. On Linux, `task dev` and `task run` (including backend-specific variants) register the user-local Milo icon and desktop entry automatically. Run `task icon:install` to register them independently. The development launcher points to `bin/milo` in the current checkout; it does not start Vite or HMR. An existing non-development launcher is preserved. If an older launcher has no icon, update its `Icon=io.github.pavlith.milo.platform` or reinstall the release. The archive's `install.sh` registers a launcher pointing to the installed binary using its absolute path.
 
 Click **Search** in the Header or press **Ctrl+P** to find open tabs, editor choices, settings, commands and tasks. Press **Ctrl+Shift+P** or type **>** in Search to switch to commands. Use the arrow keys and Enter to select a result, and Escape to return focus to the Workbench.
 
@@ -70,11 +70,11 @@ task release
 
 The generated bindings are checked in for frontend-only checks. Regenerate them when Go service methods or Wails events change. The Wails build also generates bindings before compiling the frontend.
 
-Run `task test:race` for lifecycle and concurrency coverage. Focused scenarios exercise module lifecycle, editor close protection, action dispatch, shortcut conflicts, and progressive search with cancellation and isolated provider failures. [Module contract](./docs/MODULES.md#common-lifecycle)
+Run `task test:desktop` for isolated Linux launcher and icon registration tests, and `task test:race` for lifecycle and concurrency coverage. Focused scenarios exercise module lifecycle, editor close protection, action dispatch, shortcut conflicts, and progressive search with cancellation and isolated provider failures. [Module contract](./docs/MODULES.md#common-lifecycle)
 
 Use `task fmt` to format sources, `task version` to inspect the toolchain and `task version:binary` to inspect the built binary. `task clean` removes generated build outputs only. `task verify` installs locked dependencies, regenerates bindings, checks the independent SDKs and Workbench, runs the Go and frontend tests, and builds the production binary.
 
-`task release` packages the Linux amd64 production build in `dist/release/` with installation instructions, license notices and a separate SHA-256 file. It checks that `milo --version` agrees with the frontend and Wails product version. API v1 and the Hello World package have their own version metadata. [Changelog](CHANGELOG.md) · [License notices](build/linux/NOTICES.md)
+`task release` packages the Linux amd64 production build in `dist/release/` with a user-local installer, SVG/PNG icon assets, installation instructions, license notices and a separate SHA-256 file. It checks that `milo --version` agrees with the frontend and Wails product version. API v1 and the Hello World package have their own version metadata. [Changelog](CHANGELOG.md) · [License notices](build/linux/NOTICES.md)
 
 ## Repository and license
 

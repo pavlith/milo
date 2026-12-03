@@ -12,15 +12,27 @@ cd milo-0.0.1-linux-amd64
 ./milo
 ```
 
-For a per-user installation, copy the binary to a directory on your `PATH`. Optionally register a desktop launcher:
+For a per-user installation, run from the extracted archive:
 
 ```sh
-install -Dm755 milo "$HOME/.local/bin/milo"
-install -Dm644 io.github.pavlith.milo.platform.desktop \
-    "${XDG_DATA_HOME:-$HOME/.local/share}/applications/io.github.pavlith.milo.platform.desktop"
+./install.sh
 ```
 
-The desktop session must have `$HOME/.local/bin` on its `PATH` for this launcher. To remove Milo, delete the installed binary and launcher. Settings, workspace metadata and extension files remain in the Milo directories under your XDG profile.
+The installer copies the executable to `$HOME/.local/bin/milo`, registers the desktop entry in `${XDG_DATA_HOME:-$HOME/.local/share}/applications/`, and installs SVG and PNG icons under `icons/hicolor/scalable/apps/` and `icons/hicolor/256x256/apps/` in the same XDG data directory. No root privileges are needed. Re-running the installer updates the user-local installation; the launcher uses an absolute executable path, so the desktop session does not need `$HOME/.local/bin` on its PATH.
+
+The application ID, desktop filename, icon name and GTK program name are all `io.github.pavlith.milo.platform`. On some desktops the shell may need to refresh before it displays a newly registered icon.
+
+To remove Milo without deleting its settings, workspace or extensions:
+
+```sh
+data_home=${XDG_DATA_HOME:-$HOME/.local/share}
+case "$data_home" in /*) ;; *) data_home=$HOME/.local/share ;; esac
+id=io.github.pavlith.milo.platform
+rm -f -- "$HOME/.local/bin/milo" \
+    "$data_home/applications/$id.desktop" \
+    "$data_home/icons/hicolor/scalable/apps/$id.svg" \
+    "$data_home/icons/hicolor/256x256/apps/$id.png"
+```
 
 Use `GDK_BACKEND=x11 ./milo` or `GDK_BACKEND=wayland ./milo` to select the windowing backend. With `MILO_NATIVE_TITLEBAR=1`, Milo uses system window decorations.
 

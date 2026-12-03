@@ -27,7 +27,7 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 10.3.6.1 | Baseline and background performance | Implemented; native verification pending | Adaptive task and extension reconciliation, bounded retry, reproducible measurements |
 | 10.3.6.2 | Frontend and rendering optimization | Implemented; native verification pending | Coalesced workspace persistence, visibility-scoped Output subscription and batched search publications |
 | 10.3.6.3 | Legacy and dependency cleanup | Implemented; verification pending | Removed obsolete drag-and-drop dependency, unused sidebar component and superseded search helper |
-| 10.3.6.4 | Linux desktop integration | Planned | Application icon, desktop entry and release packaging |
+| 10.3.6.4 | Linux desktop integration | Implemented; native verification pending | Embedded icon, XDG user-local registration, development and release launchers |
 | 10.3.6.5 | Final verification and Mail readiness | Planned | Full regression checks, actual before/after metrics and SDK limitations |
 | 11 | Mail extension migration | Planned | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
 | 12 | Marketplace and public distribution | Planned | Actual isolation/trust policy, package integrity, publisher validation, update rollback and registry UI |
@@ -363,3 +363,19 @@ Native checks must include reopening Output after hidden logging, scrolling/copy
 A targeted source review of the Workbench UI, editor drag-and-drop path, system views and search implementation removed the unused `svelte-dnd-action` package and its three lockfile entries, the unreferenced Sidebar GroupLabel wrapper and barrel export, and the old substring-based search helper superseded by Stage 10.3.5 fuzzy matching. Native drag-and-drop, existing shadcn-svelte components, SDK contracts and Hello World packaging remain unchanged.
 
 Direct frontend dependency count: 24 → 23. The cleanup commit `bfb64f8` removes 56 lines across five files (including manifest and lockfile), with one source file deleted. A static comparison confirmed that all 23 direct dependency specifiers match the lockfile importer, with no remaining entries for the removed package. Frozen-lockfile installation and full type checking, tests and build were not run: the native toolchain is unavailable in this environment. The full repository-wide dead-code and generated-CSS audit was limited by connector request limits; potentially dynamic translation keys, animation utilities, transitive dependencies and public APIs were deliberately retained rather than removed without sufficient evidence. Further confirmed unused code may be removed during final verification.
+
+
+## Stage 10.3.6.4 implementation — native verification pending
+
+The existing M mark is retained as a white glyph on a charcoal rounded square. SVG and 256×256 PNG assets share the same design; the PNG is embedded through the pinned Wails application and Linux window icon options. The GTK ProgramName, ApplicationID, desktop filename, StartupWMClass and icon name use the existing identifier `io.github.pavlith.milo.platform`. The Wails nightly source at the pinned tag was checked for the supported fields; no Wails upgrade or new configuration schema fields were needed.
+
+`task icon:install` registers resources in user-local XDG directories. All Linux development and run tasks invoke it automatically. Managed development launchers use the checkout's absolute `bin/milo` path and do not start HMR; they never replace a non-development launcher. An old launcher without an icon is preserved with a warning and can be upgraded through the release installer or manually. Release packaging includes both icon assets and the shared `install.sh` script, which installs the binary in `$HOME/.local/bin` and registers a launcher with an absolute executable path. No sudo, new dependencies or user profile deletion.
+
+| Check | Result |
+| --- | --- |
+| Shell syntax and isolated desktop integration tests | Passed: custom/default XDG data home, paths with spaces and percent signs, repeat registration, byte-identical assets, explicit release install and preservation of the installed launcher. Git blob hashes for both scripts, icon assets and desktop template matched the tested files. The test release uses a stub executable. |
+| Embedded PNG decode | Passed with Go 1.23.2 using the icon test and a standalone embed declaration; decoded 256×256 PNG. The full Wails application was not compiled. |
+| Desktop file validator | Not installed in the current environment; the test uses it automatically when available. |
+| Native GNOME X11/Wayland and release archive | Pending: full build, actual archive packaging, dock/Activities/Alt+Tab grouping, native titlebar icon and cache refresh must be checked on the target Linux host. |
+
+The development launcher refers to the current checkout; moving or removing that checkout requires re-registration or removal of the managed entry. Additional desktop environments and actual icon rendering remain native verification work in 10.3.6.5.
