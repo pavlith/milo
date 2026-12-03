@@ -621,3 +621,21 @@ test("resource title updates preserve tab identity and remain owner and resource
     await close(sent.id);
     assert.equal(editor.setResourceTitle(sent, { en: "Stale" }), false);
 });
+
+test("resource icons update independently and survive title-only changes", () => {
+    const { editor, tab } = fixture();
+    const inbox = editor.open(resource());
+    const sent = editor.open(resource("beta"));
+    const inboxIcon = () => {};
+    const sentIcon = () => {};
+    assert.equal(editor.setResourceTitle(inbox, { en: "Inbox" }, inboxIcon), true);
+    assert.equal(editor.setResourceTitle(sent, { en: "Sent" }, sentIcon), true);
+    assert.equal(tab(inbox.id).icon, inboxIcon);
+    assert.equal(tab(sent.id).icon, sentIcon);
+    assert.equal(editor.setResourceTitle(sent, { en: "Sent", ru: "Отправленные" }), true);
+    assert.equal(tab(sent.id).icon, sentIcon);
+    assert.equal(editor.setResourceTitle(sent, { en: "Sent", ru: "Отправленные" }, inboxIcon), true);
+    assert.equal(tab(sent.id).icon, inboxIcon);
+    assert.equal(editor.setResourceTitle({ ...sent, ownerId: "other.extension" }, { en: "Wrong" }, sentIcon), false);
+    assert.equal(tab(sent.id).icon, inboxIcon);
+});

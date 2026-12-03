@@ -4,6 +4,7 @@
     import { paged } from "./pages.svelte";
     import Button from "./button.svelte";
     import Icon from "./sidebar-icon.svelte";
+    import { folderIcon } from "./folder-icon";
 
     let {
         client,
@@ -89,7 +90,7 @@
                     title={folderLabel(t, folder)}
                     onclick={() => choose(folder)}
                 >
-                    <Icon name={folder.role === "sent" ? "sent" : folder.role === "inbox" || folder.name === "INBOX" ? "inbox" : "folder"} />
+                    <Icon name={folderIcon(folder)} />
                     <span class="mail-clip">{folderLabel(t, folder)}</span>
                 </button>
             </li>

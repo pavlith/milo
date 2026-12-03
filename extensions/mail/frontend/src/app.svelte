@@ -1,9 +1,10 @@
 <script lang="ts">
-    import { colorTokens, connect, type ActiveResource, type Surface } from "@milo-platform/extension-ui";
+    import { colorTokens, connect, type ActiveResource, type ResourceIcon, type Surface } from "@milo-platform/extension-ui";
     import { onMount } from "svelte";
     import Accounts from "../../accounts.svelte";
     import { inboxId, mailClient, messageId, type Folder, type Locale, type MailClient } from "../../shared/client";
     import { folderLabel, translator } from "../../shared/i18n";
+    import { folderIcon } from "../../shared/folder-icon";
     import Sidebar from "./sidebar.svelte";
     import { activeMailboxFolder } from "../../shared/sidebar-selection";
     import StatusBar from "./status-bar.svelte";
@@ -15,7 +16,7 @@
     let surface = $state.raw<Surface>();
     let resources = $state.raw<readonly ActiveResource[]>([]);
     let subscribeRefresh = $state.raw<(listener: () => void) => () => void>();
-    let setResourceTitle: ((title: { en: string; ru?: string }) => void) | undefined;
+    let setResourceTitle: ((title: { en: string; ru?: string }, icon?: ResourceIcon) => void) | undefined;
     let locale = $state<Locale>("en");
     let failed = $state(false);
     let folder = $state.raw<Folder | null>();
@@ -32,7 +33,7 @@
                 const label = (language: Locale) =>
                     folderLabel(translator(language), folder!).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 160) ||
                     translator(language)("folder");
-                setResourceTitle?.({ en: label("en"), ru: label("ru") });
+                setResourceTitle?.({ en: label("en"), ru: label("ru") }, folderIcon(folder));
             }
         } catch {
             folderFailed = true;
