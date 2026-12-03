@@ -5,6 +5,7 @@ import type { EditorWorkspace } from "../../editors/model.ts";
 import type { EditorRegistry } from "../../editors/registry.ts";
 import { ActionRegistry, type ActionContext } from "../../modules/action/registry.ts";
 import { SearchRegistry } from "../../modules/search/registry.ts";
+import { createWorkbenchLifetime } from "./lifetime.ts";
 
 export interface WorkbenchRuntimeOptions {
     context: () => ActionContext;
@@ -25,7 +26,11 @@ export function createWorkbenchRuntime(options: WorkbenchRuntimeOptions) {
     options.registerEditors?.(contributions);
     const manager = new EditorManager(registry, options.loadWorkspace?.(registry), options.editorFeedback);
     contributions.bindEditorManager(manager);
-    return { actions, searches, contributions, registry, manager };
+    const lifetime = createWorkbenchLifetime();
+    // These run after shell listeners/connections have been stopped.
+    lifetime.add(() => contributions.releaseOnUnmount());
+    lifetime.add(() => manager.releaseOnUnmount());
+    return { actions, searches, contributions, registry, manager, lifetime };
 }
 
 export type WorkbenchRuntime = ReturnType<typeof createWorkbenchRuntime>;

@@ -149,6 +149,7 @@ export class ContributionRegistry {
 
     #owners = new Map<string, Set<Handle>>();
     #busy = new Set<string>();
+    #unmounted = false;
     #editorManager?: EditorManager;
 
     readonly actions: ActionRegistry;
@@ -170,7 +171,7 @@ export class ContributionRegistry {
     }
 
     activate(owner: string, setup: (add: RegisterContribution) => void): Dispose {
-        if (!validID(owner) || this.#busy.has(owner)) throw new Error(`Unavailable contribution owner: ${owner}`);
+        if (this.#unmounted || !validID(owner) || this.#busy.has(owner)) throw new Error(`Unavailable contribution owner: ${owner}`);
         const handles: Handle[] = [];
         this.#busy.add(owner);
         let accepting = true;
@@ -205,19 +206,30 @@ export class ContributionRegistry {
         return () => this.#dispose(owner, handles);
     }
 
+    // Only the terminal shell teardown may use this method. Normal owner
+    // deactivation continues to protect dirty editors via closeMatching.
+    releaseOnUnmount(): void {
+        if (this.#unmounted) return;
+        this.#unmounted = true;
+        const handles = [...this.#owners.values()].flatMap((owned) => [...owned]);
+        for (const owned of this.#owners.values()) owned.clear();
+        this.#owners.clear();
+        for (const handle of handles.reverse()) handle.release();
+    }
+
     removeOwner(owner: string): Promise<boolean> {
         return this.#dispose(owner, [...(this.#owners.get(owner) ?? [])]);
     }
 
     async #dispose(owner: string, handles: readonly Handle[]): Promise<boolean> {
+        if (this.#unmounted) return true;
         if (this.#busy.has(owner)) return false;
         const owned = this.#owners.get(owner);
         const live = handles.filter((handle) => owned?.has(handle));
         if (!owned || !live.length) return true;
         const release = () => {
             for (const handle of live.toReversed()) {
-                owned.delete(handle);
-                handle.release();
+                if (owned.delete(handle)) handle.release();
             }
             if (!owned.size) this.#owners.delete(owner);
         };

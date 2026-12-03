@@ -33,6 +33,7 @@ export class EditorManager {
     private closing = false;
     private openingSuspended = false;
     private shuttingDown = false;
+    private unmounted = false;
     private recentTabs: string[] = [];
     private navigation?: { groupId: string; order: string[]; index: number };
     private navigating = false;
@@ -287,6 +288,17 @@ export class EditorManager {
         });
     }
 
+    // Final view destruction is not a request to discard a draft. The native
+    // close handshake must already have run for ordinary user-initiated quit.
+    releaseOnUnmount(): void {
+        if (this.unmounted) return;
+        this.unmounted = true;
+        this.shuttingDown = true;
+        this.listeners.clear();
+        this.endNavigation();
+        for (const id of this.sessions.keys()) this.disposeSession(id);
+    }
+
     requestShutdown(closeWindow: () => Promise<unknown>): Promise<boolean> {
         return this.protectClose(
             this.workspace.groups.flatMap((group) => group.tabs),
@@ -295,7 +307,7 @@ export class EditorManager {
                 try {
                     await closeWindow();
                 } catch (error) {
-                    this.shuttingDown = false;
+                    this.shuttingDown = this.unmounted;
                     throw error;
                 }
                 for (const id of this.sessions.keys()) this.disposeSession(id);
@@ -309,6 +321,7 @@ export class EditorManager {
     }
 
     context(id: string): EditorContext {
+        if (this.unmounted) throw new Error("Editor manager is unmounted");
         const existing = this.sessions.get(id);
         if (existing) return existing.context;
         const tab = this.tab(id);
@@ -401,7 +414,7 @@ export class EditorManager {
 
         const revisions = tabs.map(({ id }) => this.sessions.get(id)?.revision ?? 0);
         const unchanged = () =>
-            tabs.every(({ id }, index) => (this.sessions.get(id)?.revision ?? 0) === revisions[index]);
+            !this.unmounted && tabs.every(({ id }, index) => (this.sessions.get(id)?.revision ?? 0) === revisions[index]);
         this.closing = true;
         try {
             const saves: string[] = [];
@@ -420,6 +433,7 @@ export class EditorManager {
             for (const id of discards) {
                 if (!(await this.perform(id, "discard")) || !unchanged()) return false;
             }
+            if (this.unmounted) return false;
             await finish();
             return true;
         } finally {

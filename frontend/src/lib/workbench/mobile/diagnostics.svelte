@@ -25,13 +25,12 @@
     let pending = "";
     let sequence = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let disposed = false;
     let actionError = $state("");
     const owner = "milo.mobile.diagnostics";
     const actionIds = { probe: owner + ".probe", event: owner + ".event", theme: owner + ".theme" };
-    const { actions, contributions } = createWorkbenchRuntime({
+    const { actions, contributions, lifetime } = createWorkbenchRuntime({
         context: () => ({ layer: "workbench", flags: ["workbench"] }),
-        report: (failure, id) => { if (!disposed) actionError = id + ": " + failure; },
+        report: (failure, id) => { if (!lifetime.signal.aborted) actionError = id + ": " + failure; },
     });
 
     function invoke(id: string) {
@@ -57,7 +56,7 @@
         info = undefined;
         try {
             const response: unknown = await withTimeout(Call.ByName(service + ".Probe"));
-            if (disposed) return;
+            if (lifetime.signal.aborted) return;
             if (typeof response !== "object" || response === null) throw new Error("Invalid Go response");
             const result = response as Partial<Info>;
             if (result.os !== "android" || typeof result.version !== "string" ||
@@ -67,12 +66,12 @@
             info = result as Info;
             connection = "Connected";
         } catch (error) {
-            if (!disposed) {
+            if (!lifetime.signal.aborted) {
                 connection = "Failed";
                 connectionError = String(error);
             }
         } finally {
-            if (!disposed) testing = false;
+            if (!lifetime.signal.aborted) testing = false;
         }
     }
 
@@ -98,7 +97,7 @@
         try {
             await withTimeout(Call.ByName(service + ".EmitProbe", nonce));
         } catch (error) {
-            if (!disposed && pending === nonce) finishEvent("Failed", String(error));
+            if (!lifetime.signal.aborted && pending === nonce) finishEvent("Failed", String(error));
         }
     }
 
@@ -111,20 +110,17 @@
         dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
         document.documentElement.classList.toggle("dark", dark);
         const off = Events.On(eventName, ({ data }) => {
-            if (!disposed && pending && data === pending) finishEvent("Received");
+            if (!lifetime.signal.aborted && pending && data === pending) finishEvent("Received");
         });
-        const release = contributions.activate(owner, (add) => {
+        lifetime.add(off);
+        lifetime.add(() => clearTimeout(timer));
+        contributions.activate(owner, (add) => {
             add("action", { id: actionIds.probe, title: "Test Go connection" }, { enabled: () => !testing, run: probe });
             add("action", { id: actionIds.event, title: "Test Go event" }, { enabled: () => !waiting, run: testEvent });
             add("action", { id: actionIds.theme, title: "Switch theme" }, { run: toggleTheme });
         });
         void invoke(actionIds.probe);
-        return () => {
-            disposed = true;
-            off();
-            clearTimeout(timer);
-            void release();
-        };
+        return () => { void lifetime.dispose(); };
     });
 </script>
 
@@ -136,7 +132,7 @@
         </header>
         <section class="space-y-2">
             <h1 class="text-3xl font-semibold tracking-tight">Mobile Foundation</h1>
-            <p class="text-base text-muted-foreground">M02.1 · Shared runtime diagnostic build</p>
+            <p class="text-base text-muted-foreground">M02.2 · Shared runtime lifecycle</p>
         </section>
         <dl class="space-y-4 rounded-lg border bg-muted p-4 text-base" aria-live="polite">
             <div class="flex justify-between gap-4"><dt>Version</dt><dd>{info?.version ?? "—"}</dd></div>

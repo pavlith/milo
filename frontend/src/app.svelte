@@ -52,7 +52,7 @@
     let panelPreference = $state.raw(loadContributionSelection(panelStorageKey));
     const appName = "Milo";
     const dialog = new EditorCloseDialog();
-    const { actions, searches, contributions, registry, manager } = createWorkbenchRuntime({
+    const { actions, searches, contributions, registry, manager, lifetime } = createWorkbenchRuntime({
         context: () => {
             focusedElement;
             const focused = document.activeElement;
@@ -104,7 +104,7 @@
     };
 
     const available: Action["available"] = ({ layer }) => layer !== "modal";
-    const disposeWorkbench = contributions.activate(workbenchOwner, (add) => {
+    contributions.activate(workbenchOwner, (add) => {
         registerEditorActions(add, manager, () => editor, {
             [actionIDs.split]: Columns2,
             [actionIDs.focusOther]: MoveHorizontal,
@@ -184,10 +184,10 @@
             maximizePanel: Maximize2,
         });
     });
-    const disposeSystem = registerSystemContributions(contributions, (id) => {
+    registerSystemContributions(contributions, (id) => {
         if (selectPanel(id)) layout?.setOpen("panel", true);
     });
-    const disposeSearch = registerBuiltinSearch(
+    registerBuiltinSearch(
         contributions,
         () => $actions,
         () => choices,
@@ -195,57 +195,52 @@
         () => $settings,
         () => $t
     );
-    const disposeMenu = registerWorkbenchMenu(contributions, isRegionOpen, isFocusMode);
+    registerWorkbenchMenu(contributions, isRegionOpen, isFocusMode);
 
     let overlays = $derived($views.filter((view): view is ComponentView => view.region === "overlay"));
 
     const persistence = workspacePersistence(registry);
+    lifetime.add(() => persistence.dispose());
 
     onMount(() => {
         const syncFocus = () => (focusedElement = document.activeElement);
         const settleFocus = () => queueMicrotask(syncFocus);
         document.addEventListener("focusin", syncFocus);
+        lifetime.add(() => document.removeEventListener("focusin", syncFocus));
         document.addEventListener("focusout", settleFocus);
+        lifetime.add(() => document.removeEventListener("focusout", settleFocus));
         const disconnectDesktop = connectDesktop(manager, (titlebar) => (customTitlebar = titlebar), () => persistence.flush(manager.state));
+        lifetime.add(disconnectDesktop);
         const disconnect = connectCommandBackend(contributions);
+        lifetime.add(disconnect);
         const disconnectExtensions = connectExtensions(contributions, manager, extensionsOpen, (owner) => {
             layout?.forgetActivity(owner);
             if (panelPreference?.owner === owner) setPanelPreference();
         });
+        lifetime.add(disconnectExtensions);
         const unbind = bindShortcuts(actions);
+        lifetime.add(unbind);
         const endNavigation = () => manager.endNavigation();
         const releaseNavigation = (event: KeyboardEvent) => {
             if (event.key === "Control" || event.key === "Meta") endNavigation();
         };
         window.addEventListener("keyup", releaseNavigation);
+        lifetime.add(() => window.removeEventListener("keyup", releaseNavigation));
         window.addEventListener("blur", endNavigation);
+        lifetime.add(() => window.removeEventListener("blur", endNavigation));
         window.addEventListener("pointerdown", endNavigation);
+        lifetime.add(() => window.removeEventListener("pointerdown", endNavigation));
         const unsubscribeChoices = registry.subscribe(() => (choices = registry.listChoices()));
+        lifetime.add(unsubscribeChoices);
         const unsubscribe = manager.subscribe((workspace) => {
             editor = workspace;
             persistence.schedule(workspace);
         });
+        lifetime.add(unsubscribe);
         const flushWorkspace = () => persistence.flush(manager.state);
         window.addEventListener("pagehide", flushWorkspace);
-        return () => {
-            document.removeEventListener("focusin", syncFocus);
-            document.removeEventListener("focusout", settleFocus);
-            disconnectDesktop();
-            disconnectExtensions();
-            disconnect();
-            unbind();
-            window.removeEventListener("keyup", releaseNavigation);
-            window.removeEventListener("blur", endNavigation);
-            window.removeEventListener("pointerdown", endNavigation);
-            unsubscribe();
-            window.removeEventListener("pagehide", flushWorkspace);
-            persistence.dispose();
-            unsubscribeChoices();
-            disposeMenu();
-            disposeSearch();
-            disposeSystem();
-            void disposeWorkbench();
-        };
+        lifetime.add(() => window.removeEventListener("pagehide", flushWorkspace));
+        return () => { void lifetime.dispose(); };
     });
 </script>
 

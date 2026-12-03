@@ -95,3 +95,15 @@ remain owned by the desktop shell. Android diagnostics use the same factory
 and owner-scoped action registration for the existing M01 probe, event and
 theme controls; no desktop Go service is connected. The shared runtime
 does not yet define the final mobile navigation or extension adapter.
+
+
+### Runtime lifetime (M02.2)
+
+Each mounted shell owns an abortable, terminal lifetime. Disposers start in
+reverse registration order, cleanup is idempotent, and shell subscriptions,
+native connections and persistence are stopped before editor sessions and
+contribution registrations are released. Final unmount is distinct from
+normal owner deactivation and the native guarded close handshake. It does
+not authorize discarding user edits while a shell is mounted. Owner
+deactivation still goes through protected editor close. No Android
+background/resume lifecycle is introduced by this stage.

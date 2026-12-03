@@ -162,3 +162,16 @@ and independent shell ownership and cleanup.
 This is the first M02 increment, not a mobile navigation implementation.
 CI and repeat phone smoke on the new build are required before M02.1 is
 accepted. The completed M01 acceptance applies to commit 5e8dfe5.
+
+
+### M02.2 — Contribution and Runtime Lifecycle
+
+M02.1 passed [Linux CI](https://github.com/pavlith/milo/actions/runs/47060116460)
+and [Android CI](https://github.com/pavlith/milo/actions/runs/47060116499)
+on 8949e87. Phone regression on the M02 build has not been reported.
+M02.2 adds a shared terminal lifetime for both shells, removes their duplicated
+teardown wiring, aborts registered actions/search providers at unmount,
+and releases editor sessions without weakening normal guarded owner removal.
+New regression tests cover disposal order, dirty-editor cancellation, and
+in-flight action cancellation. Android pause/resume and native back
+navigation remain later work. CI and native regression are pending.
