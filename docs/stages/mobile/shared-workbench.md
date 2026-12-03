@@ -36,9 +36,8 @@ commands and a read-only Runtime details resource. Search results dispatch
 through the existing owner-validated ActionRegistry. Opening and focusing
 resources uses shared editor navigation; Desktop keeps its original focus
 adapter and command-center history. The details screen is rendered through the
-EditorRegistry, with an explicit Back to diagnostics control. This is a
-technical proof that uses an explicit Back control. The diagnostics pass a
-translation accessor to the same search contract used by Desktop.
+EditorRegistry, with an explicit Back to diagnostics control. The diagnostics
+pass a translation accessor to the same search contract used by Desktop.
 
 ### M02.4 — Runtime parity and verification
 
@@ -49,6 +48,8 @@ Normal owner removal and guarded desktop close continue to protect dirty
 editors. Desktop workspace persistence keeps its version 3 format.
 
 `task --exit-code ai:check BASE=dc94da8` passed the frontend checks and tests,
-including owner-validated search, resource opening and focusing, returning to
-diagnostics and cancellation on teardown. Native regression remains pending.
-[Phone smoke](bootstrap.md#device-smoke-checklist)
+including owner-validated search, resource opening and focusing, editor close
+and cancellation on teardown. Commit `18fb5f9` passed
+[Linux CI](https://github.com/pavlith/milo/actions/runs/47066633276) and
+[Android CI](https://github.com/pavlith/milo/actions/runs/47066632990).
+Native regression remains pending. [Phone smoke](bootstrap.md#device-smoke-checklist)

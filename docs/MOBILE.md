@@ -96,9 +96,9 @@ successful CI execution and owner phone smoke are recorded with [M01](stages/mob
 
 ## Scope and known limitations
 
-Android is experimental in the pinned Wails release. The diagnostic uses
-Wails Call.ByName and a correlated event; the final shared service binding
-contract is deferred to M02–M03. The current desktop extension host supervises
+Android is experimental in the pinned Wails release. The Android adapter
+uses the isolated Go diagnostic service to verify the runtime, private
+storage and correlated event delivery. [Platform capabilities](stages/mobile/platform-abstraction.md) The current desktop extension host supervises
 Linux subprocesses; this is deliberately not started on Android. Installed
 extensions, Mail, Contacts, Calendar, background sync, push, iOS and store
 publishing are outside M01. A bundled mobile extension model is a later design

@@ -6,7 +6,7 @@
 - The mounted Workbench invokes the generated `WorkbenchReady` binding. The binding acknowledges Workbench readiness so the host can deliver any pending close request. Generated TypeScript lives in `frontend/bindings/`. The host uses Go `slog` for lifecycle messages.
 - `core/` resolves Linux application paths under the XDG config, data and cache roots with the `milo-platform` suffix. It resolves paths without creating directories. GTK uses `io.github.pavlith.milo.platform` for desktop integration, and WebKit uses that identifier for its Linux data and cache profile.
 - `frontend/` contains the Svelte Workbench and the pnpm workspace. It renders seven regions and one or two editor groups. The unified Header hosts the application menu, Command Center and layout and window controls. Nested PaneForge groups store layout in the WebKit profile. Workbench storage version 3 retains validated editor group and tab metadata. [App Shell](WORKBENCH.md#app-shell)
-- On Linux the host configures Wails frameless mode and exposes its choice through Wails flags. The Header calls window operations through the official runtime and observes native maximize/restore events. System decorations are available as a launch option. [Unified Header](WORKBENCH.md#unified-header)
+- On Linux the host configures Wails frameless mode and exposes its choice through Wails flags. The Header uses platform window controls and observes native maximize/restore events. System decorations are available as a launch option. [Unified Header](WORKBENCH.md#unified-header)
 - The local typed Menu Registry owns application menu composition. Items reference the same actions as the palette, keyboard shortcuts and Workbench controls. [Menu Registry](WORKBENCH.md#menu-registry)
 - The typed Editor Registry resolves owner-scoped editor types and lazily imports Svelte renderers. The Editor Manager owns tab instances, independent group state, transient maximization, MRU navigation and editor sessions. It collapses groups emptied by close or move and supports merging without disposal. Svelte mounts the active renderer in each group and creates its session when the renderer is rendered. A single Workbench dialog handles dirty close decisions and lifecycle failures. [Editor contracts](WORKBENCH.md#tab-and-editor-model)
 - Wails intercepts native close and application quit. The host sends a scoped close request to the live Workbench and resumes close after the editor manager approves it. The editor layout stays available for workspace restoration. [Dirty-state lifecycle](WORKBENCH.md#dirty-state-and-close)
@@ -61,62 +61,34 @@ Extensions are installed from local directories and require explicit activation.
 | Owner-scoped Contribution Registry and protected editor cleanup | The local extension host binds owners to activations. Public distribution will require a stronger isolation and trust policy. |
 
 
-## Experimental Android host (M01)
+## Experimental Android host
 
-The root entrypoint delegates through mutually exclusive Go build constraints:
-`host_desktop.go` retains the existing `app.Run`, while
-`host_android.go` composes a minimal Wails application. Android embeds the
-same Vite frontend and registers only the bounded `mobile.Service` diagnostic
-binding. It obtains private files storage from Wails' native Mobile manager.
-The frontend uses Wails platform detection and lazily mounts a mobile diagnostic
-screen instead of the desktop Workbench. M01 intentionally does not start
-desktop modules, editor sessions, native window controls or extension
-subprocesses on Android. No mobile extension compatibility is implied.
+Mutually exclusive Go build constraints select the host. `host_desktop.go`
+delegates to `app.Run`. `host_android.go` registers the bounded
+`mobile.Service` and obtains private files storage from Wails' native Mobile
+manager. Both embed the same Vite frontend. Android loads the diagnostics
+shell and its read-only Runtime details editor. Desktop modules and extension
+subprocesses run only in the desktop host. [Mobile development](MOBILE.md)
 
-The mobile diagnostic uses Wails' supported by-name binding API so the temporary
-Android service does not require desktop-generated binding stubs. The future
-shared runtime and platform adapters belong to M02–M03. See [Mobile
-Foundation](MOBILE.md). ARM64 APK CI and owner-reported phone smoke passed on
-2026-12-03.
+## Shared Workbench Runtime
 
+`workbench/shared/runtime.ts` creates an independent registry graph and editor
+manager for each shell. Search sessions and contribution registrations follow
+the runtime lifetime. Shared search and navigation resolve resources through
+the Editor Registry and dispatch owner-validated actions. The shells supply
+workspace persistence, focus behavior, layout, and native connections.
+[Runtime acceptance](stages/mobile/shared-workbench.md)
 
-## Shared Workbench Runtime (M02.1)
+## Frontend platform adapters
 
-`frontend/src/lib/workbench/shared/runtime.ts` creates one ActionRegistry,
-SearchRegistry, ContributionRegistry and bound EditorManager per shell.
-Context resolution, action failure reporting, editor registration before
-workspace restore, and editor feedback are injected by the shell. There are
-no native connections, storage reads or desktop components in this factory.
+The bootstrap uses Wails metadata and the Android bridge to select the shell
+and instantiate its adapter. The platform contract exposes supported lifecycle,
+window, navigation and native service capabilities together with theme and
+preference storage. Desktop binds its existing native services at typed Wails
+boundaries. Android exposes the diagnostic operations of its isolated Go host.
 
-Desktop `app.svelte` uses that graph with its existing Welcome editor,
-workspace persistence, focus context and close dialog. Desktop-specific
-window operations, shortcuts, system contributions and extension connections
-remain owned by the desktop shell. Android diagnostics use the same factory
-and owner-scoped action registration for the existing M01 probe, event and
-theme controls; no desktop Go service is connected. The shared runtime
-does not yet define the final mobile navigation or extension adapter.
-
-
-### Runtime lifetime (M02.2)
-
-Each mounted shell owns an abortable, terminal lifetime. Disposers start in
-reverse registration order, cleanup is idempotent, and shell subscriptions,
-native connections and persistence are stopped before editor sessions and
-contribution registrations are released. Final unmount is distinct from
-normal owner deactivation and the native guarded close handshake. It does
-not authorize discarding user edits while a shell is mounted. Owner
-deactivation still goes through protected editor close. No Android
-background/resume lifecycle is introduced by this stage.
-
-
-### Shared search and navigation (M02.3)
-
-The shared Workbench search layer provides command ranking and built-in action
-and editor providers. Desktop's command center retains its history, keyboard
-handling and dialog behavior; Settings search remains a desktop module
-contribution. The shared editor navigation registers the existing open-editor
-and focus-tab actions with injected shell focus behavior. Runtime-bound search
-sessions cancel on terminal unmount. Android diagnostics use the same search
-providers and navigation to open a registered read-only runtime details editor;
-the mobile renderer and explicit Back control are shell-owned. No native back
-gesture, persistent mobile navigation stack or desktop module service is added.
+Terminal teardown aborts the Workbench lifetime and disposes native
+subscriptions and the adapter. Normal extension deactivation still closes
+owned editors through the guarded flow. Native Desktop close uses the editor
+manager's shutdown decision and flushes the workspace before approving the
+host's request. [Capabilities and verification](stages/mobile/platform-abstraction.md)

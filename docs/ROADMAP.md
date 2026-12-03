@@ -5,7 +5,7 @@
 ## Active work
 
 - Desktop 10.3.6 covers final cleanup, measurements and native X11/Wayland regression. Implemented increments with pending checks are listed below.
-- Mobile M02 covers the shared runtime. M02.3 awaits CI and native regression, followed by M02.4 parity verification.
+- Mobile M02 and M03 passed Linux and Android CI. Native regression continues with the packaged builds.
 
 ## Desktop
 
@@ -48,13 +48,13 @@ Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `s
 | Stage | Scope | Status | Depends on |
 | --- | --- | --- | --- |
 | M01 | [Android Bootstrap & APK Proof of Concept](stages/mobile/bootstrap.md) | Completed (ARM64 CI and owner-reported phone smoke) | 01 |
-| M02 | [Shared Workbench Runtime](stages/mobile/shared-workbench.md) | In progress | M01 |
+| M02 | [Shared Workbench Runtime](stages/mobile/shared-workbench.md) | Implemented; Linux/Android CI passed, native regression pending | M01 |
 | M02.1 | [Shared registry graph and shell-owned initialization](stages/mobile/shared-workbench.md) | Implemented; Linux/Android CI passed, phone regression pending | M01 |
 | M02.2 | [Shared contribution and runtime lifecycle](stages/mobile/shared-workbench.md#m022--contribution-and-runtime-lifecycle) | Implemented; Linux/Android CI passed, native regression pending | M02.1 |
-| M02.3 | [Shared search and navigation contracts](stages/mobile/shared-workbench.md#m023--shared-search-and-navigation) | Implemented; CI and native regression pending | M02.2 |
-| M02.4 | [Runtime parity and verification](stages/mobile/shared-workbench.md#next-stage) | Planned | M02.3 |
-| M03 | Platform Abstraction Layer | Planned | M02 |
-| M04 | Mobile Design System | Planned | M02 |
+| M02.3 | [Shared search and navigation contracts](stages/mobile/shared-workbench.md#m023--shared-search-and-navigation) | Implemented; Linux/Android CI passed, native regression pending | M02.2 |
+| M02.4 | [Runtime parity and verification](stages/mobile/shared-workbench.md#m024--runtime-parity-and-verification) | Implemented; Linux/Android CI passed, native regression pending | M02.3 |
+| M03 | [Platform Abstraction Layer](stages/mobile/platform-abstraction.md) | Implemented; Linux/Android CI passed, native regression pending | M02 |
+| M04 | Mobile Design System | Planned | M03 |
 | M05 | Mobile Workbench & Navigation | Planned | M03, M04 |
 | M06 | System Module Mobile UI | Planned | M05 |
 | M07 | Mobile Extension Runtime | Planned | M03, M05 |
