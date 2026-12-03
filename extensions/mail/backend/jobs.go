@@ -277,6 +277,9 @@ func accountJobError(err error) (string, string) {
 		{ErrFolderCatalog, "folderCatalogFailed"},
 		{ErrMoveUnavailable, "moveUnsupported"},
 		{ErrMoveFailed, "moveFailed"},
+		{ErrSMTPConfig,"smtpInvalid"},
+		{ErrSMTPFailed,"sendFailed"},
+		{ErrSMTPUncertain,"sendUncertain"},
 	} {
 		if errors.Is(err, known.err) {
 			return known.err.Error(), known.key

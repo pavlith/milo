@@ -127,7 +127,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version < 0 || version > 5 {
+	if version < 0 || version > 6 {
 		return fmt.Errorf("unsupported mail schema version %d", version)
 	}
 	if version == 0 {
@@ -177,6 +177,18 @@ func (s *Store) migrate(ctx context.Context) error {
 			}
 		}
 	}
+	if version < 6 {
+		for _, statement := range []string{
+			"CREATE TABLE smtp_accounts (account_id TEXT PRIMARY KEY REFERENCES imap_accounts(account_id) ON DELETE CASCADE, host TEXT NOT NULL, port INTEGER NOT NULL, username TEXT NOT NULL, mode TEXT NOT NULL, secret_id TEXT NOT NULL)",
+			"CREATE TABLE mail_drafts (id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, recipients TEXT NOT NULL, cc TEXT NOT NULL, bcc TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'draft', updated INTEGER NOT NULL, version INTEGER NOT NULL DEFAULT 1)",
+			"CREATE INDEX mail_drafts_page ON mail_drafts(updated DESC,id)",
+			"PRAGMA user_version = 6",
+		} {
+			if _, err := tx.ExecContext(ctx, statement); err != nil { return err }
+		}
+	}
+	// A process may have stopped after SMTP accepted DATA. Never retry automatically.
+	if _, err := tx.ExecContext(ctx, "UPDATE mail_drafts SET state='uncertain' WHERE state='sending'"); err != nil { return err }
 	return tx.Commit()
 }
 
