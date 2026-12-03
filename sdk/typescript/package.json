@@ -9,5 +9,8 @@
     },
     "imports": {
         "#i18n": "./i18n.ts"
+    },
+    "peerDependencies": {
+        "svelte": "^5.0.0"
     }
 }

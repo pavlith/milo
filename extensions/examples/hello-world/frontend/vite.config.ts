@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
     plugins: [svelte(), tailwindcss()],
+    resolve: { dedupe: ["svelte"] },
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
     build: {
         outDir: "build",

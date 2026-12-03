@@ -22,6 +22,7 @@ export default defineConfig({
         },
     },
     resolve: {
+        dedupe: ["svelte"],
         alias: {
             $lib: resolve("./src/lib"),
         },
