@@ -7,6 +7,7 @@ import (
 )
 
 const demoAccount = "milo-demo-account"
+const unifiedInboxID = "milo-unified-inbox"
 
 // SeedDemo inserts only the reserved synthetic account, once, on explicit
 // request. It never writes credentials or changes existing mail.
@@ -103,6 +104,11 @@ func (s *Store) listFolders(ctx context.Context, account, after string, limit in
 }
 
 func (s *Store) readFolder(ctx context.Context, id string) (FolderEntry, error) {
+	if id == unifiedInboxID {
+		item := FolderEntry{ID: id, Name: "Unified Inbox", Role: "unified"}
+		err := s.db.QueryRowContext(ctx,`SELECT COUNT(*) FROM messages m JOIN folders f ON f.id=m.folder_id WHERE f.name='INBOX' AND m.unread=1`).Scan(&item.Unread)
+		return item,err
+	}
 	var item FolderEntry
 	err := s.db.QueryRowContext(ctx, folderSelect+" WHERE f.id = ?", id).
 		Scan(&item.ID, &item.AccountID, &item.Address, &item.Name, &item.Remote, &item.Unread, &item.Role)

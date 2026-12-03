@@ -4,6 +4,7 @@ export const owner = "pavlith.mail";
 export const settingsId = owner + ".settings";
 export const inboxId = owner + ".inbox";
 export const messageId = owner + ".message-editor";
+export const unifiedInboxId = "milo-unified-inbox";
 
 export type { Locale } from "../../../sdk/typescript/i18n";
 export type Density = "compact" | "comfortable";
@@ -22,7 +23,7 @@ export interface Folder {
     accountId: string;
     address: string;
     name: string;
-    role?: "inbox" | "sent";
+    role?: "inbox" | "sent" | "trash" | "archive" | "drafts" | "junk" | "unified";
     remote: boolean;
     unread?: number;
 }
@@ -36,6 +37,7 @@ export interface Summary {
     Unread: boolean;
     Flagged?: boolean;
     Preview?: string;
+    AccountAddress?: string;
 }
 
 export interface Message extends Summary {

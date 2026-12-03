@@ -58,6 +58,7 @@ type MessageSummary struct {
 	Unread     bool
 	Flagged    bool
 	Preview    string `json:",omitempty"`
+	AccountAddress string `json:",omitempty"`
 }
 
 type Message struct {
@@ -234,6 +235,12 @@ func (s *Store) filteredMailboxMessages(ctx context.Context, folderID string, be
 	query := `SELECT id, folder_id, uid, subject, sender, received_at, unread, flagged, substr(text_body, 1, 120)
 		FROM messages WHERE folder_id = ?`
 	args := []any{folderID}
+	unified := folderID == unifiedInboxID
+	if unified {
+		query = `SELECT m.id,m.folder_id,m.uid,m.subject,m.sender,m.received_at,m.unread,m.flagged,substr(m.text_body,1,120),a.address
+			FROM messages m JOIN folders f ON m.folder_id=f.id JOIN accounts a ON f.account_id=a.id WHERE f.name='INBOX'`
+		args = nil
+	}
 	if unreadOnly {
 		query += " AND unread = 1"
 	}
@@ -244,11 +251,19 @@ func (s *Store) filteredMailboxMessages(ctx context.Context, folderID string, be
 		query += " AND (instr(milo_mail_lower(sender), ?) > 0 OR instr(milo_mail_lower(subject), ?) > 0)"
 		args = append(args, term, term)
 	}
-	if beforeID != 0 {
-		query += " AND id < ?"
-		args = append(args, beforeID)
+	if unified {
+		if beforeID != 0 {
+			query += " AND (m.received_at,m.id) < (SELECT received_at,id FROM messages WHERE id=?)"
+			args = append(args,beforeID)
+		}
+		query += " ORDER BY m.received_at DESC,m.id DESC LIMIT ?"
+	} else {
+		if beforeID != 0 {
+			query += " AND id < ?"
+			args = append(args,beforeID)
+		}
+		query += " ORDER BY id DESC LIMIT ?"
 	}
-	query += " ORDER BY id DESC LIMIT ?"
 	args = append(args, limit+1)
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -258,7 +273,9 @@ func (s *Store) filteredMailboxMessages(ctx context.Context, folderID string, be
 	page := Page{Messages: make([]MessageSummary, 0, limit)}
 	for rows.Next() {
 		var m MessageSummary
-		if err := rows.Scan(&m.ID, &m.FolderID, &m.UID, &m.Subject, &m.From, &m.ReceivedAt, &m.Unread, &m.Flagged, &m.Preview); err != nil {
+		fields := []any{&m.ID, &m.FolderID, &m.UID, &m.Subject, &m.From, &m.ReceivedAt, &m.Unread, &m.Flagged, &m.Preview}
+		if unified { fields = append(fields,&m.AccountAddress) }
+		if err := rows.Scan(fields...); err != nil {
 			return Page{}, err
 		}
 		if len(page.Messages) == limit {

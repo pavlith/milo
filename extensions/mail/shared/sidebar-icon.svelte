@@ -1,5 +1,5 @@
 <script lang="ts">
-    let { name }: { name: "mail" | "plus" | "refresh" | "stop" | "chevron" | "inbox" | "sent" | "folder" | "settings" } = $props();
+    let { name }: { name: "mail" | "plus" | "refresh" | "stop" | "chevron" | "inbox" | "sent" | "folder" | "trash" | "settings" } = $props();
 </script>
 
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -17,6 +17,8 @@
         <path d="M2 9 4.5 3h7L14 9v4H2V9Zm0 0h3.5l1 2h3l1-2H14" />
     {:else if name === "sent"}
         <path d="m2 7 12-5-5 12-2-5-5-2Zm5 2 7-7" />
+    {:else if name === "trash"}
+        <path d="M3 4h10M6 4V2h4v2M4.5 4l.7 10h5.6l.7-10M7 7v4M9 7v4" />
     {:else if name === "folder"}
         <path d="M2 4h5l1.5 2H14v7H2V4Z" />
     {:else}
