@@ -1,8 +1,13 @@
 import type { ContributionRegistry } from "./contributions.ts";
 import { actionIDs, editorMenuActions, paneAction, workbenchOwner } from "./modules/action/ids.ts";
 import type { ResizableRegion } from "./state.ts";
+import { layoutRegions } from "./workbench-layout-actions.ts";
 
-export function registerWorkbenchMenu(registry: ContributionRegistry, isOpen: (region: ResizableRegion) => boolean) {
+export function registerWorkbenchMenu(
+    registry: ContributionRegistry,
+    isOpen: (region: ResizableRegion) => boolean,
+    isFocusMode: () => boolean
+) {
     const owner = workbenchOwner;
     const file = owner + ".file";
     const edit = owner + ".edit";
@@ -21,7 +26,7 @@ export function registerWorkbenchMenu(registry: ContributionRegistry, isOpen: (r
             { kind: "item", id: actionIDs.quit + ".menu", parent: file, action: actionIDs.quit, order: 910 },
             {}
         );
-        for (const region of ["primary", "panel", "secondary"] as const) {
+        for (const region of layoutRegions) {
             const action = paneAction(region);
             add(
                 "menu",
@@ -29,6 +34,22 @@ export function registerWorkbenchMenu(registry: ContributionRegistry, isOpen: (r
                 { checked: () => isOpen(region) }
             );
         }
+        add(
+            "menu",
+            {
+                kind: "item",
+                id: actionIDs.resetLayout + ".menu",
+                parent: view,
+                action: actionIDs.resetLayout,
+                order: 10,
+            },
+            {}
+        );
+        add(
+            "menu",
+            { kind: "item", id: actionIDs.focusMode + ".menu", parent: view, action: actionIDs.focusMode, order: 20 },
+            { checked: isFocusMode }
+        );
         add("menu", { kind: "separator", id: view + ".editor-separator", parent: view, order: 100 }, {});
         for (const [index, action] of editorMenuActions.entries()) {
             add("menu", { kind: "item", id: action + ".menu", parent: view, action, order: 110 + index }, {});

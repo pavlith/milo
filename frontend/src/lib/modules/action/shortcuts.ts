@@ -3,9 +3,11 @@ import type { ActionContext, ActionRegistry, Binding } from "./registry.ts";
 
 const isMac = () => /Macintosh|Mac OS/.test(navigator.userAgent);
 
-export function formatShortcut({ key, shift }: Binding, mac = isMac()): string {
+export function formatShortcut({ key, shift, alt }: Binding, mac = isMac()): string {
     const label = key.toLowerCase() === "tab" ? "Tab" : key.toUpperCase();
-    return mac ? `⌘${shift ? "⇧" : ""}${label}` : `Ctrl+${shift ? "Shift+" : ""}${label}`;
+    return mac
+        ? `⌘${alt ? "⌥" : ""}${shift ? "⇧" : ""}${label}`
+        : `Ctrl+${alt ? "Alt+" : ""}${shift ? "Shift+" : ""}${label}`;
 }
 
 export function resolveShortcut(
@@ -15,13 +17,19 @@ export function resolveShortcut(
     mac: boolean,
     editable: boolean
 ) {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat || event.altKey) return;
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
     if (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) return;
 
     let best: string | undefined;
     let score = -1;
     for (const { id, binding } of actions.list()) {
-        if (!binding || event.shiftKey !== !!binding.shift || (editable && !binding.editable)) continue;
+        if (
+            !binding ||
+            event.shiftKey !== !!binding.shift ||
+            !!event.altKey !== !!binding.alt ||
+            (editable && !binding.editable)
+        )
+            continue;
         if (context.layer !== "workbench" && binding.context !== context.layer) continue;
         if (binding.context && !context.flags.includes(binding.context)) continue;
         const key = event.key.toLowerCase() === binding.key.toLowerCase();

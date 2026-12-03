@@ -22,6 +22,8 @@ export const actionIDs = {
     reopenTab: workbenchOwner + ".reopen-tab",
     closeGroup: workbenchOwner + ".close-editor-group",
     mergeGroups: workbenchOwner + ".merge-editor-groups",
+    resetLayout: workbenchOwner + ".reset-layout",
+    focusMode: workbenchOwner + ".focus-mode",
     maximizeGroup: workbenchOwner + ".toggle-maximize-editor-group",
 } as const;
 

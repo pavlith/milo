@@ -1,7 +1,7 @@
 <script lang="ts">
     import AppMenu from "$lib/components/app-menu.svelte";
     import ContributionContent from "$lib/components/contribution-content.svelte";
-    import { ContributionRegistry, type Activity, type ComponentView } from "$lib/contributions";
+    import { ContributionRegistry, type ComponentView } from "$lib/contributions";
     import Command from "$lib/components/command.svelte";
     import CloseDialog, { EditorCloseDialog } from "$lib/components/editor-area/close-dialog.svelte";
     import WorkbenchLayout from "$lib/components/workbench-layout.svelte";
@@ -12,7 +12,7 @@
     import { activeTab } from "$lib/editors/model";
     import { t } from "$lib/i18n";
     import { focusFlags, provideActions } from "$lib/modules/action/context";
-    import { actionIDs, paneAction, welcomeEditor, workbenchOwner } from "$lib/modules/action/ids";
+    import { actionIDs, welcomeEditor, workbenchOwner } from "$lib/modules/action/ids";
     import {
         ActionRegistry,
         titleOf,
@@ -32,8 +32,9 @@
     import SettingsTheme from "$lib/modules/settings/theme.svelte";
     import { loadWorkbench, saveWorkbench, type ResizableRegion } from "$lib/state";
     import { registerEditorActions } from "$lib/workbench-editor-actions";
+    import { registerLayoutActions } from "$lib/workbench-layout-actions";
     import { registerWorkbenchMenu } from "$lib/workbench-menu";
-    import { Columns2, LayoutGrid, MoveHorizontal, Redo2, Search, Undo2, X } from "@lucide/svelte";
+    import { Columns2, Focus, MoveHorizontal, Redo2, RotateCcw, Search, Undo2, X } from "@lucide/svelte";
     import { Application } from "@wailsio/runtime";
     import { onMount } from "svelte";
     import { toast } from "svelte-sonner";
@@ -75,7 +76,6 @@
     const contributions = new ContributionRegistry(actions, searches);
     const { editors: registry, activities, views, menus: menu, headerActions, panels, statusItems } = contributions;
     registerWelcome(contributions);
-    const welcome = registry.listChoices()[0];
     let choices = $state.raw(registry.listChoices());
     const dialog = new EditorCloseDialog();
     const manager = new EditorManager(registry, loadWorkbench(registry, { editorTypeId: welcomeEditor }), dialog);
@@ -86,6 +86,7 @@
     let modal = $derived($settingsOpen || !!(dialog.prompt || dialog.failure));
 
     const isRegionOpen = (region: ResizableRegion) => layout?.isOpen(region) ?? false;
+    const isFocusMode = () => layout?.isFocusMode() ?? false;
     const openCenter = (mode: "command" | "search") => {
         if (!paletteOpen) {
             const focused = document.activeElement;
@@ -136,43 +137,7 @@
                 run: () => Application.Quit(),
             }
         );
-        for (const [order, region] of (["primary", "panel", "secondary"] as const).entries()) {
-            const id = paneAction(region);
-            const title = "workbench." + region;
-            const icon = paneIcons[region];
-            add(
-                "action",
-                { id, title },
-                {
-                    available,
-                    icon,
-                    formatTitle: (t) =>
-                        t(isRegionOpen(region) ? "workbench.command.hide" : "workbench.command.show", t(title)),
-                    enabled: () => !!layout,
-                    run: () => layout?.toggle(region),
-                }
-            );
-            add(
-                "headerAction",
-                { id: id + ".header", title, action: { id }, controls: region, order },
-                {
-                    icon,
-                    pressed: () => isRegionOpen(region),
-                }
-            );
-        }
-        const activity = workbenchOwner + ".views";
-        add("activity", { id: activity, title: "workbench.views" }, { icon: LayoutGrid });
-        add(
-            "view",
-            {
-                id: welcomeEditor + ".navigation",
-                title: welcome.title,
-                activity,
-                action: { id: actionIDs.openWelcome },
-            },
-            { icon: welcome.icon, isActive: () => active?.editorTypeId === welcomeEditor }
-        );
+        registerLayoutActions(add, () => layout, { ...paneIcons, focusMode: Focus, reset: RotateCcw });
     });
     const disposeSystem = registerSystemContributions(contributions, (id) => {
         if (!$panels.some((entry) => entry.id === id)) return;
@@ -187,29 +152,18 @@
         () => $settings,
         () => $t
     );
-    const disposeMenu = registerWorkbenchMenu(contributions, isRegionOpen);
+    const disposeMenu = registerWorkbenchMenu(contributions, isRegionOpen, isFocusMode);
 
-    let selectedActivityId = $state<string>();
-    let activity = $derived(
-        $activities.find(({ id }) => id === selectedActivityId) ??
-            $activities.find(({ placement }) => placement !== "footer")
-    );
     let overlays = $derived($views.filter((view): view is ComponentView => view.region === "overlay"));
-    const selectActivity = (selected: Activity) => {
-        if (selected.action) {
-            void actions.invoke(selected.action, selected.owner);
-            return;
-        }
-        selectedActivityId = selected.id;
-        if ($views.some(({ activity }) => activity === selected.id)) layout?.setOpen("primary", true);
-    };
 
     $effect(() => saveWorkbench(editor, registry));
 
     onMount(() => {
         const disconnectDesktop = connectDesktop(manager, (titlebar) => (customTitlebar = titlebar));
         const disconnect = connectCommandBackend(contributions);
-        const disconnectExtensions = connectExtensions(contributions, manager);
+        const disconnectExtensions = connectExtensions(contributions, manager, (owner) =>
+            layout?.forgetActivity(owner)
+        );
         const unbind = bindShortcuts(actions);
         const endNavigation = () => manager.endNavigation();
         const releaseNavigation = (event: KeyboardEvent) => {
@@ -244,20 +198,11 @@
 <SettingsTheme />
 
 <div class="contents" inert={paletteOpen}>
-    <WorkbenchHeader {appName} {customTitlebar} items={$headerActions}>
+    <WorkbenchHeader {appName} {customTitlebar} items={$headerActions} {isRegionOpen} {isFocusMode}>
         {#snippet applicationMenu()}<AppMenu {menu} />{/snippet}
     </WorkbenchHeader>
 
-    <WorkbenchLayout
-        bind:this={layout}
-        activities={$activities}
-        {activity}
-        views={$views}
-        {selectActivity}
-        {manager}
-        {editor}
-        {choices}
-    >
+    <WorkbenchLayout bind:this={layout} activities={$activities} views={$views} {manager} {editor} {choices}>
         {#snippet panel(open)}<SystemPanel panels={$panels} bind:view={panelView} {open} />{/snippet}
     </WorkbenchLayout>
 

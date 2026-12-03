@@ -4,21 +4,33 @@
     import type { Activity } from "$lib/contributions";
     import LeftSidebar from "$lib/components/left-sidebar.svelte";
     import EditorArea from "$lib/components/editor-area/editor-area.svelte";
+    import { Button } from "$lib/components/ui/button";
     import * as Sidebar from "$lib/components/ui/sidebar";
     import { ResizableHandle, ResizablePane, ResizablePaneGroup } from "$lib/components/ui/resizable";
     import type { EditorManager } from "$lib/editors/manager";
     import type { EditorChoice, EditorWorkspace } from "$lib/editors/model";
+    import { paneAction } from "$lib/modules/action/ids";
     import { useActions } from "$lib/modules/action/context";
     import { t } from "$lib/i18n";
     import { paneDefaults, type ResizableRegion } from "$lib/state";
-    import { type Snippet } from "svelte";
+    import { layoutRegions } from "$lib/workbench-layout-actions";
+    import { X } from "@lucide/svelte";
+    import type { Snippet } from "svelte";
 
     import { collapseInitially } from "./initial-pane-layout";
+    import {
+        activityClickOpens,
+        hasActivityViews,
+        loadActivitySelection,
+        paneVisible,
+        resetPane,
+        saveActivitySelection,
+        selectedActivity,
+        type ActivitySelection,
+    } from "./layout-visibility";
 
     interface Props {
         activities: readonly Activity[];
-        selectActivity: (activity: Activity) => void;
-        activity?: Activity;
         views: readonly View[];
         manager: EditorManager;
         editor: EditorWorkspace;
@@ -26,8 +38,15 @@
         panel: Snippet<[open: boolean]>;
     }
 
-    let { activities, selectActivity, activity, views, manager, editor, choices, panel }: Props = $props();
+    let { activities, views, manager, editor, choices, panel }: Props = $props();
     const actions = useActions();
+    const actionDisabled = (action: NavigationView["action"], owner: string) => {
+        $actions;
+        return actions.status(action, owner) !== "enabled";
+    };
+    let selection = $state.raw(loadActivitySelection());
+    let activity = $derived(selectedActivity(activities, selection));
+    let firstWithViews = $derived(activities.find(({ id, action }) => !action && hasActivityViews(views, id)));
     let navigation = $derived(
         views.filter((view): view is NavigationView => view.action !== undefined && view.activity === activity?.id)
     );
@@ -41,9 +60,11 @@
     let bottom: Pane | undefined = $state();
     let panelMounted = $state(false);
     let panelReady = $state(false);
-    let primaryOpen = $derived(primary?.isExpanded() ?? false);
-    let secondaryOpen = $derived(secondary?.isExpanded() ?? false);
-    let panelOpen = $derived(bottom?.isExpanded() ?? false);
+    let focusMode = $state(false);
+    let primaryHasContent = $derived(navigation.length > 0 || primaryViews.length > 0);
+    let primaryOpen = $derived(paneVisible(primary, focusMode, primaryHasContent));
+    let secondaryOpen = $derived(paneVisible(secondary, focusMode, secondaryViews.length > 0));
+    let panelOpen = $derived(paneVisible(bottom, focusMode));
     const groups = {
         primary: "milo.workbench.body",
         panel: "milo.workbench.workspace",
@@ -80,15 +101,64 @@
         if (panelReady && panelOpen) panelMounted = true;
     });
 
+    function saveSelection(selected?: ActivitySelection) {
+        selection = selected && { id: selected.id, owner: selected.owner };
+        saveActivitySelection(selection);
+    }
+
+    export function forgetActivity(owner: string) {
+        if (selection?.owner === owner) saveSelection();
+    }
+
+    function selectActivity(selected: Activity) {
+        if (selected.action) {
+            void actions.invoke(selected.action, selected.owner);
+            return;
+        }
+        const hasViews = hasActivityViews(views, selected.id);
+        const open = activityClickOpens(activity?.id === selected.id, primaryOpen, hasViews);
+        saveSelection(selected);
+        if (hasViews) setOpen("primary", open);
+    }
+
+    export function canToggle(region: ResizableRegion) {
+        if (!getPane(region)) return false;
+        if (region === "primary") return !!firstWithViews;
+        if (region === "secondary") return secondaryViews.length > 0;
+        return panelReady;
+    }
+
     export function setOpen(region: ResizableRegion, open: boolean) {
         const pane = getPane(region);
-        if (!pane || isOpen(region) === open) return;
-        if (open) pane.expand();
-        else pane.collapse();
+        if (!pane || !canToggle(region)) return;
+        if (open) {
+            if (region === "primary" && !primaryHasContent) saveSelection(firstWithViews);
+            focusMode = false;
+            if (!pane.isExpanded()) pane.expand();
+        } else if (pane.isExpanded()) {
+            pane.collapse();
+        }
     }
 
     export function toggle(region: ResizableRegion) {
         setOpen(region, !isOpen(region));
+    }
+
+    export function isFocusMode() {
+        return focusMode;
+    }
+
+    export function toggleFocusMode() {
+        // Keep the panes mounted and their PaneForge layouts intact, including saved sizes.
+        focusMode = !focusMode;
+    }
+
+    export function reset() {
+        focusMode = false;
+        for (const region of layoutRegions) {
+            const pane = getPane(region);
+            if (pane) resetPane(pane, region);
+        }
     }
 
     function syncSidebarSize(pane: Pane | undefined, divider: HTMLElement) {
@@ -108,7 +178,10 @@
 </script>
 
 {#snippet sidebarDivider(region: "primary" | "secondary", pane: Pane | undefined)}
+    {@const disabled = focusMode || (region === "primary" ? !primaryHasContent : !secondaryViews.length)}
     <ResizableHandle
+        class={disabled ? "hidden" : undefined}
+        {disabled}
         id={`resize-${region}`}
         aria-label={$t(`workbench.resize.${region}`)}
         onmousedowncapture={(event) => {
@@ -121,12 +194,27 @@
     />
 {/snippet}
 
+{#snippet sidebarHeader(region: "primary" | "secondary", title: string)}
+    <div class="h-editor-tab flex shrink-0 items-center justify-between gap-1 border-b ps-3 pe-1">
+        <h2 id={`${region}-title`} class="min-w-0 truncate text-sm font-medium">{title}</h2>
+        <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={$t("workbench.layout.close", title)}
+            onclick={() => void actions.invoke({ id: paneAction(region) })}
+        >
+            <X />
+        </Button>
+    </div>
+{/snippet}
+
 <Sidebar.Provider data-region="body" class="h-auto flex-1 overflow-hidden">
     <LeftSidebar
         {activities}
         activeId={activity?.id}
+        {primaryOpen}
         select={selectActivity}
-        hasViews={(id) => views.some((view) => view.activity === id)}
+        hasViews={(id) => hasActivityViews(views, id)}
     />
     <ResizablePaneGroup
         id={groups.primary}
@@ -140,7 +228,7 @@
             bind:this={primary}
             id="primary"
             data-region="primary"
-            class="workbench-sidebar"
+            class={["workbench-sidebar", (focusMode || !primaryHasContent) && "hidden"]}
             order={1}
             defaultSize={paneDefaults.primary.size}
             minSize={paneDefaults.primary.min}
@@ -148,10 +236,10 @@
             collapsible
         >
             <Sidebar.Root class="w-full overflow-hidden" inert={!primaryOpen}>
-                {#if activity}
+                {#if activity && primaryHasContent}
+                    {@render sidebarHeader("primary", $t(activity.title))}
                     <Sidebar.Content>
-                        <Sidebar.Group role="navigation" aria-label={$t(activity.title)}>
-                            <Sidebar.GroupLabel>{$t(activity.title)}</Sidebar.GroupLabel>
+                        <Sidebar.Group role="navigation" aria-labelledby="primary-title">
                             <Sidebar.GroupContent>
                                 <Sidebar.Menu>
                                     {#each navigation as item (item.id)}
@@ -160,8 +248,7 @@
                                             <Sidebar.MenuButton
                                                 {isActive}
                                                 aria-current={isActive ? "page" : undefined}
-                                                disabled={!$actions.some(({ id }) => id === item.action.id) ||
-                                                    actions.status(item.action, item.owner) !== "enabled"}
+                                                disabled={actionDisabled(item.action, item.owner)}
                                                 onclick={() => void actions.invoke(item.action, item.owner)}
                                             >
                                                 {#if item.icon}<item.icon />{/if}
@@ -206,11 +293,17 @@
                                 <EditorArea {manager} workspace={editor} {choices} />
                             </main>
                         </ResizablePane>
-                        <ResizableHandle id="resize-panel" aria-label={$t("workbench.resize.panel")} />
+                        <ResizableHandle
+                            class={focusMode ? "hidden" : undefined}
+                            disabled={focusMode}
+                            id="resize-panel"
+                            aria-label={$t("workbench.resize.panel")}
+                        />
                         <ResizablePane
                             bind:this={bottom}
                             id="panel"
                             data-region="panel"
+                            class={focusMode ? "hidden" : undefined}
                             order={2}
                             defaultSize={paneDefaults.panel.size}
                             minSize={paneDefaults.panel.min}
@@ -230,7 +323,7 @@
                     bind:this={secondary}
                     id="secondary"
                     data-region="secondary"
-                    class="workbench-sidebar"
+                    class={["workbench-sidebar", (focusMode || !secondaryViews.length) && "hidden"]}
                     order={2}
                     defaultSize={paneDefaults.secondary.size}
                     minSize={paneDefaults.secondary.min}
@@ -238,17 +331,15 @@
                     collapsible
                 >
                     <div class="h-full min-w-0 overflow-hidden" inert={!secondaryOpen}>
-                        <aside aria-labelledby="secondary-title" class="bg-sidebar h-full overflow-auto">
-                            <h2 id="secondary-title" class="px-3 pt-3 pb-2 text-xs font-semibold">
-                                {$t("workbench.secondary")}
-                            </h2>
-                            {#each secondaryViews as entry (entry.id)}
-                                <section aria-label={$t(entry.title)}>
-                                    <ContributionContent {entry} props={{}} />
-                                </section>
-                            {:else}
-                                <p class="text-muted-foreground px-3 text-sm">{$t("workbench.secondary.empty")}</p>
-                            {/each}
+                        <aside aria-labelledby="secondary-title" class="bg-sidebar flex h-full flex-col">
+                            {@render sidebarHeader("secondary", $t("workbench.secondary"))}
+                            <div class="flex-1 overflow-auto">
+                                {#each secondaryViews as entry (entry.id)}
+                                    <section aria-label={$t(entry.title)}>
+                                        <ContributionContent {entry} props={{}} />
+                                    </section>
+                                {/each}
+                            </div>
                         </aside>
                     </div>
                 </ResizablePane>

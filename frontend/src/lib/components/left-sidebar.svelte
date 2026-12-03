@@ -1,26 +1,55 @@
 <script lang="ts">
     import type { Activity } from "$lib/contributions";
-    import * as Popover from "$lib/components/ui/popover";
     import * as Sidebar from "$lib/components/ui/sidebar";
     import { useActions } from "$lib/modules/action/context";
     import { t } from "$lib/i18n";
-    import { LayoutGrid, UserRound } from "@lucide/svelte";
+    import { LayoutGrid } from "@lucide/svelte";
 
     let {
         activities,
         activeId,
+        primaryOpen,
         hasViews,
         select,
     }: {
         activities: readonly Activity[];
         activeId?: string;
+        primaryOpen: boolean;
         hasViews: (id: string) => boolean;
         select: (activity: Activity) => void;
     } = $props();
     const actions = useActions();
+    const actionDisabled = (action: NonNullable<Activity["action"]>, owner: string) => {
+        $actions;
+        return actions.status(action, owner) !== "enabled";
+    };
     const buttonClass = "relative h-8 justify-center p-0";
-    const activityButtonClass = `${buttonClass} data-active:before:bg-primary data-active:before:absolute data-active:before:inset-y-2 data-active:before:start-0 data-active:before:w-0.5 data-active:before:rounded-full`;
+    const activityButtonClass = `${buttonClass} aria-[current=true]:before:bg-primary aria-[current=true]:before:absolute aria-[current=true]:before:inset-y-2 aria-[current=true]:before:start-0 aria-[current=true]:before:w-0.5 aria-[current=true]:before:rounded-full`;
 </script>
+
+{#snippet activityButton(activity: Activity)}
+    {@const Icon = activity.icon ?? LayoutGrid}
+    {@const label = $t(activity.title)}
+    {@const selected = activeId === activity.id}
+    {@const ref = activity.action}
+    {@const controlsView = !ref && hasViews(activity.id)}
+    <Sidebar.MenuItem>
+        <Sidebar.MenuButton
+            class={ref ? buttonClass : activityButtonClass}
+            isActive={selected && primaryOpen}
+            aria-current={selected ? "true" : undefined}
+            aria-expanded={controlsView ? selected && primaryOpen : undefined}
+            aria-controls={controlsView ? "primary" : undefined}
+            aria-haspopup={ref ? "dialog" : undefined}
+            aria-label={label}
+            tooltipContent={label}
+            disabled={ref && actionDisabled(ref, activity.owner)}
+            onclick={() => select(activity)}
+        >
+            <Icon class="size-activity-icon" />
+        </Sidebar.MenuButton>
+    </Sidebar.MenuItem>
+{/snippet}
 
 <Sidebar.Root data-region="left" class="w-activity-bar shrink-0 border-e">
     <Sidebar.Content>
@@ -28,21 +57,7 @@
             <Sidebar.GroupContent>
                 <Sidebar.Menu class="gap-1">
                     {#each activities.filter(({ placement }) => placement !== "footer") as activity (activity.id)}
-                        {@const Icon = activity.icon ?? LayoutGrid}
-                        {@const label = $t(activity.title)}
-                        <Sidebar.MenuItem>
-                            <Sidebar.MenuButton
-                                class={activityButtonClass}
-                                isActive={activeId === activity.id}
-                                aria-pressed={activeId === activity.id}
-                                aria-controls={hasViews(activity.id) ? "primary" : undefined}
-                                aria-label={label}
-                                tooltipContent={label}
-                                onclick={() => select(activity)}
-                            >
-                                <Icon class="size-activity-icon" />
-                            </Sidebar.MenuButton>
-                        </Sidebar.MenuItem>
+                        {@render activityButton(activity)}
                     {/each}
                 </Sidebar.Menu>
             </Sidebar.GroupContent>
@@ -50,49 +65,8 @@
     </Sidebar.Content>
     <Sidebar.Footer class="shrink-0 px-1.5 py-2">
         <Sidebar.Menu class="gap-1">
-            <Sidebar.MenuItem>
-                <Popover.Popover>
-                    <Popover.PopoverTrigger>
-                        {#snippet child({ props })}
-                            <Sidebar.MenuButton
-                                {...props}
-                                class={buttonClass}
-                                aria-label={$t("workbench.userSpace")}
-                                tooltipContent={$t("workbench.userSpace")}
-                            >
-                                <UserRound class="size-activity-icon" />
-                            </Sidebar.MenuButton>
-                        {/snippet}
-                    </Popover.PopoverTrigger>
-                    <Popover.PopoverContent
-                        side="right"
-                        align="end"
-                        sideOffset={8}
-                        class="w-auto gap-1 px-3 py-2 text-sm"
-                    >
-                        <p class="font-medium">{$t("workbench.userSpace")}</p>
-                        <p class="text-muted-foreground">{$t("workbench.guest")}</p>
-                    </Popover.PopoverContent>
-                </Popover.Popover>
-            </Sidebar.MenuItem>
             {#each activities.filter(({ placement }) => placement === "footer") as activity (activity.id)}
-                {@const Icon = activity.icon ?? LayoutGrid}
-                {@const label = $t(activity.title)}
-                {@const ref = activity.action}
-                <Sidebar.MenuItem>
-                    <Sidebar.MenuButton
-                        class={buttonClass}
-                        aria-label={label}
-                        aria-haspopup={ref ? "dialog" : undefined}
-                        tooltipContent={label}
-                        disabled={ref &&
-                            (!$actions.some(({ id }) => id === ref.id) ||
-                                actions.status(ref, activity.owner) !== "enabled")}
-                        onclick={() => select(activity)}
-                    >
-                        <Icon class="size-activity-icon" />
-                    </Sidebar.MenuButton>
-                </Sidebar.MenuItem>
+                {@render activityButton(activity)}
             {/each}
         </Sidebar.Menu>
     </Sidebar.Footer>

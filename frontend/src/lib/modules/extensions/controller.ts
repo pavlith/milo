@@ -56,7 +56,11 @@ interface Installed {
     dispose: () => Promise<boolean>;
 }
 
-export function connectExtensions(registry: ContributionRegistry, manager: EditorManager) {
+export function connectExtensions(
+    registry: ContributionRegistry,
+    manager: EditorManager,
+    onUninstall: (owner: string) => void
+) {
     const entries = writable<readonly Package[]>([]);
     const open = writable(false);
     const listError = writable("");
@@ -246,6 +250,7 @@ export function connectExtensions(registry: ContributionRegistry, manager: Edito
             },
             uninstall: async (id) => {
                 await (await api()).Uninstall(id);
+                onUninstall(id);
                 await refresh();
             },
         });

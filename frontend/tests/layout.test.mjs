@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+    activityClickOpens,
+    activityStorageKey,
+    hasActivityViews,
+    loadActivitySelection,
+    paneVisible,
+    resetPane,
+    saveActivitySelection,
+    selectedActivity,
+} from "../src/lib/components/layout-visibility.ts";
+import { ContributionRegistry } from "../src/lib/contributions.ts";
+import { actionIDs, paneAction, workbenchOwner } from "../src/lib/modules/action/ids.ts";
+import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
+import { formatShortcut, resolveShortcut } from "../src/lib/modules/action/shortcuts.ts";
+import { SearchRegistry } from "../src/lib/modules/search/registry.ts";
+import { paneDefaults } from "../src/lib/state.ts";
+import { layoutRegions, registerLayoutActions } from "../src/lib/workbench-layout-actions.ts";
+
+test("the activity preference survives deferred contributions and never selects a missing or foreign item", () => {
+    const data = new Map();
+    const storage = {
+        getItem: (key) => data.get(key),
+        setItem: (key, value) => data.set(key, value),
+        removeItem: (key) => data.delete(key),
+    };
+    const activity = { id: "local.example.view", owner: "local.example" };
+    saveActivitySelection(activity, storage);
+    const saved = loadActivitySelection(storage);
+    assert.deepEqual(saved, activity);
+    assert.equal(selectedActivity([], saved), undefined);
+    assert.equal(selectedActivity([{ ...activity, owner: "local" }], saved), undefined);
+    assert.equal(selectedActivity([activity], saved), activity);
+
+    const nav = { activity: activity.id, action: { id: "local.example.open" } };
+    const hasView = hasActivityViews([nav], activity.id);
+    assert.equal(activityClickOpens(false, false, hasView), true);
+    assert.equal(activityClickOpens(true, true, hasView), false);
+    assert.equal(activityClickOpens(true, false, hasView), true);
+    assert.equal(activityClickOpens(false, false, hasActivityViews([], activity.id)), false);
+
+    saveActivitySelection(undefined, storage);
+    assert.equal(loadActivitySelection(storage), undefined);
+    data.set(activityStorageKey, JSON.stringify({ ...activity, owner: "foreign" }));
+    assert.equal(loadActivitySelection(storage), undefined);
+    data.set(activityStorageKey, "{");
+    assert.equal(loadActivitySelection(storage), undefined);
+});
+
+test("Focus Mode masks PaneForge visibility without changing live or remembered sizes", () => {
+    const makePane = (size, remembered) => ({
+        size,
+        remembered,
+        isExpanded() {
+            return this.size > 0;
+        },
+        resize(next) {
+            this.size = next;
+        },
+        collapse() {
+            if (this.size > 0) this.remembered = this.size;
+            this.size = 0;
+        },
+    });
+    const panes = {
+        primary: makePane(31, 24),
+        panel: makePane(39, 26),
+        secondary: makePane(0, 27),
+    };
+    const geometry = () => layoutRegions.map((region) => [panes[region].size, panes[region].remembered]);
+    const visible = (focus) => layoutRegions.map((region) => paneVisible(panes[region], focus));
+    const before = geometry();
+    assert.deepEqual(visible(false), [true, true, false]);
+    assert.deepEqual(visible(true), [false, false, false]);
+    assert.deepEqual(visible(false), [true, true, false]);
+    assert.deepEqual(geometry(), before);
+    assert.equal(paneVisible(panes.primary, false, false), false);
+
+    for (const region of layoutRegions) resetPane(panes[region], region);
+    assert.deepEqual(geometry(), [
+        [paneDefaults.primary.size, 24],
+        [0, paneDefaults.panel.size],
+        [0, paneDefaults.secondary.size],
+    ]);
+});
+
+test("layout actions use distinct shortcuts and preserve owner and modal isolation", async () => {
+    let layer = "workbench";
+    let secondaryAvailable = true;
+    const context = () => ({ layer, flags: [layer] });
+    const actions = new ActionRegistry(context, () => {});
+    const contributions = new ContributionRegistry(actions, new SearchRegistry());
+    const calls = [];
+    contributions.activate(workbenchOwner, (add) =>
+        registerLayoutActions(add, () => ({
+            isOpen: () => false,
+            canToggle: (region) => region !== "secondary" || secondaryAvailable,
+            toggle: (region) => calls.push(region),
+            reset: () => calls.push("reset"),
+            toggleFocusMode: () => calls.push("focus"),
+        }))
+    );
+    const shortcut = (key, altKey = false) =>
+        resolveShortcut(
+            actions,
+            { key, code: "Key" + key.toUpperCase(), ctrlKey: true, shiftKey: false, altKey },
+            context(),
+            false,
+            true
+        );
+    assert.equal(shortcut("b"), paneAction("primary"));
+    assert.equal(shortcut("j"), paneAction("panel"));
+    assert.equal(shortcut("b", true), paneAction("secondary"));
+    assert.equal(formatShortcut(actions.lookup(paneAction("secondary")).binding, false), "Ctrl+Alt+B");
+    assert.equal(shortcut("j", true), undefined);
+    await actions.invoke({ id: shortcut("b") });
+    await actions.invoke({ id: shortcut("j") });
+    await actions.invoke({ id: shortcut("b", true) });
+    secondaryAvailable = false;
+    assert.equal(shortcut("b", true), undefined);
+    assert.equal(await actions.invoke({ id: actionIDs.resetLayout }, "local.example"), false);
+    layer = "modal";
+    assert.equal(shortcut("b"), undefined);
+    assert.equal(await actions.invoke({ id: actionIDs.focusMode }), false);
+    layer = "command";
+    await actions.invoke({ id: actionIDs.resetLayout });
+    await actions.invoke({ id: actionIDs.focusMode });
+    assert.deepEqual(calls, ["primary", "panel", "secondary", "reset", "focus"]);
+});

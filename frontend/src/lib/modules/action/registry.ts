@@ -13,6 +13,7 @@ export interface Binding {
     key: string;
     code?: string;
     shift?: boolean;
+    alt?: boolean;
     context?: ContextFlag;
     editable?: boolean;
 }

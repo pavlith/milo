@@ -43,9 +43,11 @@ Dev mode serves frontend updates via Vite on loopback. End a dev session with **
 
 Click **Search** in the Header or press **Ctrl+P** to find open tabs, editor choices, settings, commands and tasks. Press **Ctrl+Shift+P** or type **>** in Search to switch to commands. Use the arrow keys and Enter to select a result, and Escape to return focus to the Workbench.
 
-Select **Views** in the Activity Bar to open Welcome. Installed extensions can add activities, views and editor types. Use **Open tab** or Search to find editors. The tab context menu offers pinning, reordering, moving between groups and closing. Editors that provide editable sessions participate in save, discard and dirty-close confirmation.
+Open Welcome from **Help → Welcome**, **Open tab** or Search. Installed extensions can add activities, views and editor types. Click a selected activity again to close or reopen its Primary Sidebar. The tab context menu offers pinning, reordering, moving between groups and closing. Editors that provide editable sessions participate in save, discard and dirty-close confirmation.
 
 Use the group toolbar, **View → Split Editor Right** or **Ctrl+\** to split. Each split group has its own close button and an ellipsis menu for open tabs, merge and maximize/restore. Drag tabs between groups; double-click the divider to reset the split. Groups emptied by closing or moving their last tab collapse automatically. **Ctrl+Tab** and **Ctrl+Shift+Tab** cycle recently used tabs. **Ctrl+W** closes the active tab or an empty split group, and **Ctrl+Shift+T** reopens a closed tab. Pane visibility and tab layout are restored from the WebKit profile. Go stores the theme and other durable preferences in `${XDG_CONFIG_HOME:-$HOME/.config}/milo-platform/settings.json`.
+
+Use **Customize Layout** or **View** to toggle panes, enter Focus Mode or reset pane sizes. **Ctrl+B**, **Ctrl+J** and **Ctrl+Alt+B** toggle the Primary Sidebar, Bottom Panel and Secondary Sidebar. The sidebars are available when they have contributed content.
 
 Open **Settings** from the Activity Bar, **Edit → Settings** or the command palette to search preferences, reset a category or switch between Light, Dark and System. **View → Output** and **View → Tasks** open the bottom Panel. The footer opens the Notification Center. Click the active task progress indicator to open the Tasks tab directly. Task notifications include a **Tasks** action in the center and on live toasts. Launch with `task run:native` to use Linux system window decorations. [Workbench behavior](./docs/WORKBENCH.md)
 

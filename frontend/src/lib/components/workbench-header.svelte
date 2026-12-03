@@ -6,13 +6,23 @@
 
 <script lang="ts">
     import { Button } from "$lib/components/ui/button";
+    import {
+        DropdownMenu,
+        DropdownMenuContent,
+        DropdownMenuItem,
+        DropdownMenuSeparator,
+        DropdownMenuTrigger,
+    } from "$lib/components/ui/dropdown-menu";
+    import { DropdownMenu as MenuPrimitive } from "bits-ui";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import { useActions } from "$lib/modules/action/context";
-    import { actionIDs } from "$lib/modules/action/ids";
+    import { actionIDs, paneAction } from "$lib/modules/action/ids";
     import { formatShortcut } from "$lib/modules/action/shortcuts";
     import { t } from "$lib/i18n";
     import type { HeaderAction } from "$lib/contributions";
-    import { Copy, Minus, Search, Square, X } from "@lucide/svelte";
+    import type { ResizableRegion } from "$lib/state";
+    import { layoutRegions } from "$lib/workbench-layout-actions";
+    import { Check, Copy, Ellipsis, Focus, Minus, PanelsTopLeft, RotateCcw, Search, Square, X } from "@lucide/svelte";
     import { Events, Window } from "@wailsio/runtime";
     import type { Snippet } from "svelte";
     import mark from "./milo-mark.svg";
@@ -22,14 +32,23 @@
         customTitlebar: boolean;
         applicationMenu: Snippet;
         items: readonly HeaderAction[];
+        isRegionOpen: (region: ResizableRegion) => boolean;
+        isFocusMode: () => boolean;
     }
 
-    let { appName, customTitlebar, applicationMenu, items }: Props = $props();
+    let { appName, customTitlebar, applicationMenu, items, isRegionOpen, isFocusMode }: Props = $props();
     const actions = useActions();
     let searchBinding = $derived($actions.find(({ id }) => id === actionIDs.search)?.binding);
     let searchShortcut = $derived(searchBinding ? formatShortcut(searchBinding) : "");
     let header = $state<HTMLElement>();
     let maximized = $state(false);
+    let headerWidth = $state(0);
+    let inlineActions = $derived(headerWidth >= 960 ? items.filter((item) => item.icon).slice(0, 2) : []);
+    let overflowActions = $derived(items.filter((item) => !inlineActions.includes(item)));
+    const actionDisabled = (id: HeaderAction["action"], owner?: string) => {
+        $actions;
+        return actions.status(id, owner) !== "enabled";
+    };
 
     const tooltip = Tooltip.createTether<string>();
     const report = (error: unknown) => console.error("Could not control the window", error);
@@ -105,18 +124,36 @@
     </Tooltip.Trigger>
 {/snippet}
 
+{#snippet layoutChoice(id: string, label: string, Icon: NonNullable<HeaderAction["icon"]>, checked: boolean)}
+    {@const binding = $actions.find((action) => action.id === id)?.binding}
+    <MenuPrimitive.CheckboxItem
+        class="menu-row"
+        {checked}
+        disabled={actionDisabled({ id })}
+        onSelect={() => void actions.invoke({ id })}
+    >
+        <span class="size-toolbar-icon grid place-items-center">
+            {#if checked}<Check />{/if}
+        </span>
+        <Icon />
+        {label}
+        {#if binding}<span class="text-muted-foreground ms-auto ps-4 text-xs">{formatShortcut(binding)}</span>{/if}
+    </MenuPrimitive.CheckboxItem>
+{/snippet}
+
 <Tooltip.Provider>
     <header
         bind:this={header}
+        bind:clientWidth={headerWidth}
         data-region="header"
         class:frameless={customTitlebar}
-        class="bg-sidebar h-workbench-header grid shrink-0 grid-cols-[1fr_minmax(0,18rem)_1fr] items-center gap-2 border-b px-2 select-none"
+        class="bg-sidebar h-workbench-header grid shrink-0 grid-cols-[auto_minmax(0,18rem)_auto] items-center justify-between gap-2 border-b px-2 select-none"
     >
-        <div class="flex min-w-max items-center gap-1.5">
+        <div class="flex max-w-[40vw] min-w-0 items-center gap-1.5">
             <div class="bg-foreground grid size-5 shrink-0 place-items-center rounded-sm">
                 <img src={mark} alt={appName} class="size-5 invert dark:invert-0" />
             </div>
-            <div data-header-control>
+            <div class="min-w-0 scrollbar-none overflow-x-auto" data-header-control>
                 {@render applicationMenu()}
             </div>
         </div>
@@ -128,6 +165,7 @@
                     variant="outline"
                     size="xs"
                     class="min-w-0 justify-center gap-2"
+                    aria-label={$t("workbench.search")}
                     aria-haspopup="dialog"
                     data-command-center
                     onclick={() => void actions.invoke({ id: actionIDs.search })}
@@ -138,37 +176,114 @@
                 </Button>
             {/snippet}
         </Tooltip.Trigger>
-        <div class="flex min-w-max items-center gap-0.5 justify-self-end" data-header-control>
-            {#each items as item (item.id)}
-                {@const enabled =
-                    $actions.some(({ id }) => id === item.action.id) &&
-                    actions.status(item.action, item.owner) === "enabled"}
+        <div class="flex items-center gap-0.5 justify-self-end" data-header-control>
+            {#each inlineActions as item (item.id)}
                 {@render control(
                     $t(item.title),
                     item.icon,
                     () => void actions.invoke(item.action, item.owner),
                     item.controls,
                     item.pressed?.(),
-                    !enabled
+                    actionDisabled(item.action, item.owner)
                 )}
             {/each}
+            {#if overflowActions.length}
+                <DropdownMenu>
+                    <DropdownMenuTrigger>
+                        {#snippet child({ props })}
+                            <Button
+                                {...props}
+                                variant="ghost"
+                                size="icon-xs"
+                                class="size-7"
+                                aria-label={$t("workbench.header.moreActions")}
+                            >
+                                <Ellipsis />
+                            </Button>
+                        {/snippet}
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" class="max-w-72">
+                        {#each overflowActions as item (item.id)}
+                            {#if item.pressed}
+                                <MenuPrimitive.CheckboxItem
+                                    class="menu-row"
+                                    checked={item.pressed()}
+                                    disabled={actionDisabled(item.action, item.owner)}
+                                    onSelect={() => void actions.invoke(item.action, item.owner)}
+                                >
+                                    <span class="size-toolbar-icon grid place-items-center">
+                                        {#if item.pressed()}<Check />{/if}
+                                    </span>
+                                    {#if item.icon}<item.icon />{/if}
+                                    <span class="min-w-0 truncate">{$t(item.title)}</span>
+                                </MenuPrimitive.CheckboxItem>
+                            {:else}
+                                <DropdownMenuItem
+                                    disabled={actionDisabled(item.action, item.owner)}
+                                    onSelect={() => void actions.invoke(item.action, item.owner)}
+                                >
+                                    {#if item.icon}<item.icon />{/if}
+                                    <span class="min-w-0 truncate">{$t(item.title)}</span>
+                                </DropdownMenuItem>
+                            {/if}
+                        {/each}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            {/if}
+
+            <DropdownMenu>
+                <DropdownMenuTrigger>
+                    {#snippet child({ props })}
+                        <Button {...props} variant="ghost" size="xs" aria-label={$t("workbench.layout.customize")}>
+                            <PanelsTopLeft />
+                            <span class="hidden min-[860px]:inline">{$t("workbench.layout.customize")}</span>
+                        </Button>
+                    {/snippet}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    {#each layoutRegions as region (region)}
+                        {@render layoutChoice(
+                            paneAction(region),
+                            $t("workbench." + region),
+                            paneIcons[region],
+                            isRegionOpen(region)
+                        )}
+                    {/each}
+                    <DropdownMenuSeparator />
+                    {@render layoutChoice(actionIDs.focusMode, $t("workbench.layout.focus"), Focus, isFocusMode())}
+                    <DropdownMenuItem
+                        disabled={actionDisabled({ id: actionIDs.resetLayout })}
+                        onSelect={() => void actions.invoke({ id: actionIDs.resetLayout })}
+                    >
+                        <span class="size-toolbar-icon"></span>
+                        <RotateCcw />
+                        {$t("workbench.layout.reset")}
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
             {#if customTitlebar}
                 {@const maximizeLabel = $t(maximized ? "workbench.window.restore" : "workbench.window.maximize")}
-                {@render control($t("workbench.window.minimize"), Minus, () => void Window.Minimise().catch(report))}
-                {@render control(
-                    maximizeLabel,
-                    maximized ? Copy : Square,
-                    () => void Window.ToggleMaximise().catch(report)
-                )}
-                {@render control(
-                    $t("workbench.window.close"),
-                    X,
-                    () => void Window.Close().catch(report),
-                    undefined,
-                    undefined,
-                    false,
-                    true
-                )}
+                <div class="ms-1 flex items-center gap-0.5 border-s ps-1">
+                    {@render control(
+                        $t("workbench.window.minimize"),
+                        Minus,
+                        () => void Window.Minimise().catch(report)
+                    )}
+                    {@render control(
+                        maximizeLabel,
+                        maximized ? Copy : Square,
+                        () => void Window.ToggleMaximise().catch(report)
+                    )}
+                    {@render control(
+                        $t("workbench.window.close"),
+                        X,
+                        () => void Window.Close().catch(report),
+                        undefined,
+                        undefined,
+                        false,
+                        true
+                    )}
+                </div>
             {/if}
         </div>
     </header>

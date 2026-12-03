@@ -30,33 +30,35 @@ Settings Dialog
 
 | Region | Role | Behavior |
 | --- | --- | --- |
-| Header | Milo mark, application menu, Command Center, pane and window controls | Fixed at 36 CSS pixels. Wails owns window operations and system decorations. |
-| Left Sidebar | Activity selection, mock User Space and Settings | Fixed at 44 CSS pixels. Visible and icon-only at every window size. |
-| Primary Sidebar | Context navigation from the selected activity | Starts at 20% of the body group. Open range 12–36%. |
-| Secondary Sidebar | Contextual views | Starts collapsed. First opening uses 22% of the workspace width. Open range 12–36%. |
+| Header | Milo mark, application menu, Command Center, contributed actions, Customize Layout and window controls | Fixed at 36 CSS pixels. Wails owns window operations and system decorations. |
+| Left Sidebar | Contributed activity selection and Settings | Fixed at 44 CSS pixels. Visible and icon-only at every window size. |
+| Primary Sidebar | Context navigation from the selected activity | Requires content. Default width is 20% of the body group. Open range 12–36%. |
+| Secondary Sidebar | Contextual views | Starts collapsed and requires content. First opening uses 22% of the workspace width. Open range 12–36%. |
 | Editor Area | Editor tabs, editors and optional split | Always available, with 32 CSS pixel tab strips. The split starts at 50/50 and gives each group at least 25%. |
 | Bottom Panel | Output and Tasks beneath the editor and between the sidebars | Starts collapsed. First opening uses 26% of the workspace. Open range 16–60%. |
 | Status Bar | Editor status, notifications and task progress | Fixed at 24 CSS pixels. |
 
 ### PaneForge integration
 
-The Workbench body owns the fixed Activity Bar and the nested PaneForge groups. Each group, pane and divider has a stable ID. PaneForge owns geometry, keyboard step size and the last expanded size. The Header, View menu and palette read the pane's expanded state through PaneForge. These controls and activity selection use the same imperative API to change visibility. The PaneForge 1.0.2 patch records sizes when a divider collapses a pane and sends Enter through the same collapse and expand methods as the Header.
+The Workbench body owns the fixed Activity Bar and the nested PaneForge groups. Each group, pane and divider has a stable ID. PaneForge owns geometry, keyboard step size and the last expanded size. The Header, View menu and palette use the same layout actions. PaneForge supplies the expanded state, which the Workbench combines with content availability and Focus Mode to report visibility. The PaneForge 1.0.2 patch records sizes when a divider collapses a pane and sends Enter through the same collapse and expand methods as the Header.
 
 Each group saves its layout and remembered expanded sizes using `autoSaveId` in the WebKit profile. PaneForge starts the Workbench at its configured defaults when a group has no saved layout. The Sidebar Provider supplies CSS tokens and a shared tooltip provider. Primary width follows its PaneForge parent. [PaneForge persistence](https://paneforge.com/docs/examples/persistent-layouts)
 
 When both sidebars are open, each can use up to half the width left after reserving 360 pixels for the editor and room for the dividers. Widening the window restores the preferred pane widths. Pointer and keyboard resizing start from the displayed width.
 
+**Ctrl+B**, **Ctrl+J** and **Ctrl+Alt+B** toggle the Primary Sidebar, Bottom Panel and Secondary Sidebar. **Focus Mode** hides both sidebars and the Bottom Panel, including their dividers, while keeping PaneForge geometry and persisted preferences intact. Leaving Focus Mode restores visibility and dimensions. Opening a pane explicitly also leaves Focus Mode. **Reset Layout** leaves Focus Mode, restores the configured sizes, and closes the Secondary Sidebar and Bottom Panel. The Primary Sidebar is visible after reset when the selected activity has content. Both commands keep the editor workspace intact.
+
 ### Sidebar responsibilities
 
-The Activity Bar follows the fixed icon sidebar from `sidebar-09` and the content and footer structure in `sidebar-16`. The active Activity uses the shared blue selection colors. An activity selection displays that activity's navigation and reopens the Primary Sidebar when it has items. Hiding the Primary Sidebar keeps the Activity Bar available. User Space is a mock guest popover. Settings opens the application dialog from the next button. [Official sidebar blocks](https://www.shadcn-svelte.com/blocks/sidebar)
+The Activity Bar follows the fixed icon sidebar from `sidebar-09` and the content and footer structure in `sidebar-16`. The selected activity has a blue marker. Its button is filled while its Primary Sidebar is visible. Clicking the selected activity toggles the sidebar. Clicking another selects it and shows its views when available. The selected ID and its owner are stored in the WebKit profile and restored when the contribution returns. Deactivation hides its views and removes the active marker. Uninstall through Milo clears that owner’s selection. Both sidebars have close controls and remain hidden when they have no content. Settings opens the application dialog from the Activity Bar footer. Welcome is available through Help, Open Tab and Search. [Official sidebar blocks](https://www.shadcn-svelte.com/blocks/sidebar)
 
 ## Unified Header
 
 Milo uses Wails 3 frameless mode on Linux. Empty Header space uses Wails drag regions, and the menu, Command Center and buttons opt out of dragging. A double-click on empty Header space toggles maximize/restore. The window buttons call the Wails runtime for minimize, maximize/restore and close. The maximize button reads the initial native state and follows Wails window events, including changes from the window manager. Wails handles edge resize and the host sets a minimum window size of 720 × 480. Launch with `task run:native` to use system decorations on Linux. Use `task run:x11` or `task run:wayland` to select a graphics backend for the current launch. Other platforms use system decorations by default. The Workbench Header stays available with system decorations and in browser previews. [Wails frameless windows](https://v3.wails.io/features/windows/frameless/)
 
-The Header Command Center opens Search and displays its registered shortcut. Search and Command Palette share one dialog. File opens the palette and can quit the native app. Edit opens Settings. View controls the three panes and exposes editor operations, including split, navigation, focus and close. It also opens Output, Tasks and the Notification Center. Help opens Welcome. Menubar supports keyboard navigation and View exposes each pane's open state as a checkmark.
+The Header Command Center opens Search and displays its registered shortcut. Search and Command Palette share one dialog. File opens the palette and can quit the native app. Edit opens Settings. View controls the three panes, offers Focus Mode and Reset Layout, and exposes editor operations including split, navigation, focus and close. It also opens Output, Tasks and the Notification Center. Help opens Welcome. Menubar supports keyboard navigation and View exposes each pane's open state as a checkmark.
 
-The Command Center, pane controls and window controls use the shared 200 ms tooltip delay. Buttons and menus give immediate visual feedback.
+Customize Layout offers the same layout commands as View and the Command Palette, with checked states for pane visibility and Focus Mode. A divider separates layout controls from native window buttons. At widths below 960 CSS pixels all contributed Header Actions appear in the overflow menu. At wider widths up to two icon actions appear inline, with the remaining actions in overflow. The Command Center and window controls use the shared 200 ms tooltip delay. Buttons and menus give immediate visual feedback.
 
 ## Menu Registry
 
