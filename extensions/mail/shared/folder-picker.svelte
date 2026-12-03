@@ -3,6 +3,7 @@
     import { folderLabel, type Translate } from "./i18n";
     import { paged } from "./pages.svelte";
     import Button from "./button.svelte";
+    import Icon from "./sidebar-icon.svelte";
 
     let {
         client,
@@ -79,18 +80,23 @@
         {#each options as folder (folder.id)}
             <li>
                 <button
-                    class="mail-folder mail-clip"
+                    class="mail-folder"
                     data-selected={accountFolder?.id === folder.id || undefined}
                     aria-current={accountFolder?.id === folder.id ? "page" : undefined}
                     title={folderLabel(t, folder)}
                     onclick={() => choose(folder)}
                 >
-                    {folderLabel(t, folder)}
+                    <Icon name={folder.role === "sent" ? "sent" : folder.role === "inbox" || folder.name === "INBOX" ? "inbox" : "folder"} />
+                    <span class="mail-clip">{folderLabel(t, folder)}</span>
                 </button>
             </li>
         {/each}
     </ul>
 {/if}
 {#if list.next}
-    <div><Button variant="ghost" disabled={list.loading} onclick={list.more}>{t("moreFolders")}</Button></div>
+    {#if mobile}
+        <div><Button variant="ghost" disabled={list.loading} onclick={list.more}>{t("moreFolders")}</Button></div>
+    {:else}
+        <button class="mail-sidebar-link mail-sidebar-more-folders" type="button" disabled={list.loading} onclick={list.more}>{t("moreFolders")}</button>
+    {/if}
 {/if}
