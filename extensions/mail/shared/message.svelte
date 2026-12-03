@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount, untrack } from "svelte";
     import { observeStatus } from "./status.svelte";
-    import type { Folder, Locale, MailClient, Message } from "./client";
+    import { blankDraft, draftArgs, newDraftId, type Folder, type Locale, type MailClient, type Message } from "./client";
     import { dateFormatter, folderLabel, jobLabel, translator } from "./i18n";
     import { latestRequest } from "./pagination";
     import Button from "./button.svelte";
@@ -27,7 +27,7 @@
     let date = $derived(dateFormatter(locale));
     let message = $state.raw<Message>();
     let failed = $state(false);
-    let actionError = $state<"seenFailed" | "favoriteFailed" | "moveFailed" | "moveLoadFailed">();
+    let actionError = $state<"seenFailed" | "favoriteFailed" | "moveFailed" | "moveLoadFailed" | "draftOpenFailed" | "draftQuoteTooLong">();
     let moving = $state(false);
     let moved = $state(false);
     let destinations = $state.raw<Folder[]>([]);
@@ -82,6 +82,23 @@
             if (message.Unread) untrack(() => void mark(false));
         }
     });
+
+    async function composeResponse(forward: boolean) {
+        if(!message || disposed) return;
+        actionError=undefined;
+        try {
+            const source=await client.folder(message.FolderID);
+            if(!source?.accountId || !source.remote) throw new Error("account unavailable");
+            const draft=blankDraft(newDraftId(),source.accountId);
+            draft.to=forward ? "" : senderParts(message.From).address;
+            const subject=(message.Subject || t("noSubject")).replace(/[\u0000-\u001f\u007f]/g," ");
+            draft.subject=(forward ? "Fwd: " : /^re:/i.test(subject) ? "" : "Re: ")+subject;
+            draft.body="\n\n"+message.TextBody.split(/\r?\n/).map(line=>"> "+line).join("\n");
+            try{draftArgs(draft);}catch{actionError="draftQuoteTooLong";return;}
+            await client.saveDraft(draft);
+            await client.openDraft(draft.id);
+        }catch{if(!disposed)actionError="draftOpenFailed";}
+    }
 
     async function chooseDestination(more = false) {
         if (!message || loadingDestinations || moved) return;
@@ -168,6 +185,8 @@
         <div class="mail-reader-toolbar">
             <Button variant="ghost" size="icon" class={message.Flagged ? "mail-starred" : ""} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-pressed={!!message.Flagged} disabled={job.busy || moved || failed} onclick={favorite}><Star filled={!!message.Flagged} /></Button>
             <Button variant="ghost" disabled={job.busy || moved || failed} onclick={() => mark(!message!.Unread)}>{t(message.Unread ? "markRead" : "markUnread")}</Button>
+            <Button variant="ghost" disabled={moved||failed} onclick={()=>composeResponse(false)}>{t("reply")}</Button>
+            <Button variant="ghost" disabled={moved||failed} onclick={()=>composeResponse(true)}>{t("forward")}</Button>
             <Button variant="ghost" disabled={job.busy || moved || failed} onclick={() => chooseDestination()}>{t("move")}</Button>
             <Button variant="ghost" onclick={() => selectText(senderText)} disabled={!message.From}>{t("selectSender")}</Button>
             <Button variant="ghost" onclick={() => selectText(body)} disabled={!message.TextBody}>{t("selectText")}</Button>

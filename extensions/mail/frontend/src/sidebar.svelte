@@ -5,6 +5,7 @@
     import { jobLabel, translator } from "../../shared/i18n";
     import { paged } from "../../shared/pages.svelte";
     import { observeStatus } from "../../shared/status.svelte";
+    import DraftNavigation from "../../shared/draft-navigation.svelte";
     import FolderPicker from "../../shared/folder-picker.svelte";
     import Icon from "../../shared/sidebar-icon.svelte";
 
@@ -122,6 +123,7 @@
             </div>
         {/if}
 
+        <DraftNavigation {client} {locale} />
         {#if unified && list.items.length}
             <button type="button" class="mail-folder mail-unified-folder" data-selected={activeFolder === unifiedInboxId || undefined} aria-current={activeFolder === unifiedInboxId ? "page" : undefined} onclick={() => open(unified!)} title={t("unified")}>
                 <Icon name="inbox" />

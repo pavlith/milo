@@ -50,6 +50,7 @@ export interface Draft {
     state: "draft" | "sending" | "sent" | "uncertain"; updated: number; version: number;
 }
 export interface SMTPSettings { host: string; port: number; username: string; mode: "tls" | "starttls"; }
+export function newDraftId(): string { return Array.from(crypto.getRandomValues(new Uint32Array(4)), word=>word.toString(16).padStart(8,"0")).join(""); }
 export function blankDraft(id: string, account = ""): Draft {
     return { id, account, to:"", cc:"", bcc:"", subject:"", body:"", state:"draft", updated:0, version:0 };
 }
@@ -103,7 +104,7 @@ export function mailClient(transport: Transport) {
         saveDraft: (draft: Draft) => invoke("draft-save", draftArgs(draft)),
         smtpSettings: (account: string) => query<SMTPSettings | null>("smtp-settings", {account}),
         openDraft: (id: string) => invoke("open-draft", {resource:id}),
-        newDraft: () => invoke("open-draft", {resource:crypto.randomUUID()}),
+        newDraft: () => invoke("open-draft", {resource:newDraftId()}),
         accounts: (after: string, imapOnly: boolean) =>
             query<{ accounts: Account[]; next: string; available: boolean }>(imapOnly ? "imap-accounts" : "mailboxes", {
                 after,

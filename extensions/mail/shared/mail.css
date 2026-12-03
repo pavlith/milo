@@ -414,3 +414,8 @@
 .mail-composer label { display:grid; gap:4px; }
 .mail-compose-body textarea { box-sizing:border-box; width:100%; min-height:180px; resize:vertical; font:inherit; background:var(--background); color:var(--foreground); border:1px solid var(--input); border-radius:4px; padding:10px; }
 .mail-compose-body textarea:focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }
+
+.mail-draft-navigation { display:grid; gap:4px; padding:4px 2px 6px; }
+.mail-draft-navigation > .milo-ui-button { justify-content:center; }
+.mail-draft-item { display:grid; text-align:start; padding-inline-start:5px; }
+.mail-draft-item > .mail-muted { font-size:11px; }
