@@ -1,4 +1,4 @@
-package notify
+package notification
 
 type Workbench struct{ notify *Service }
 

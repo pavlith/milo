@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/pavlith/milo/modules/notify"
+	"github.com/pavlith/milo/services/notification"
 )
 
 const defaultFailure = "The background operation failed. See Output for diagnostics."
@@ -24,11 +24,11 @@ func (o *Owner) execute(ctx context.Context, run *execution, options Options, op
 		case Succeeded:
 			log.Info("background task succeeded")
 			if options.NotifyOnSuccess {
-				o.notify(notify.Success, outcome.Title, outcome.TitleRU, "", "")
+				o.notify(notification.Success, outcome.Title, outcome.TitleRU, "", "")
 			}
 		case Failed:
 			log.Error("background task failed", "error_type", fmt.Sprintf("%T", err), "panic", panicked)
-			o.notify(notify.Error, outcome.Title, outcome.TitleRU, outcome.ErrorSummary, outcome.ErrorSummaryKey)
+			o.notify(notification.Error, outcome.Title, outcome.TitleRU, outcome.ErrorSummary, outcome.ErrorSummaryKey)
 		case Cancelled:
 			log.Info("background task cancelled")
 		}
@@ -83,10 +83,10 @@ func (o *Owner) finish(ctx context.Context, run *execution, summary string, fail
 	return run.Task
 }
 
-func (o *Owner) notify(severity notify.Severity, title, titleRU, description, descriptionKey string) {
-	_, err := o.service.inbox.Publish(o.id, notify.Message{
+func (o *Owner) notify(severity notification.Severity, title, titleRU, description, descriptionKey string) {
+	_, err := o.service.inbox.Publish(o.id, notification.Message{
 		Severity: severity, Title: title, TitleRU: titleRU, Description: description, DescriptionKey: descriptionKey,
-		Actions: []notify.ActionRef{{ID: OpenActionID}},
+		Actions: []notification.ActionRef{{ID: OpenActionID}},
 	})
 	if err != nil {
 		o.service.logs.For(o.id).Warn("could not publish task notification", "error", err)

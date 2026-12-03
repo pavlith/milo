@@ -14,12 +14,12 @@ import (
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/modules/action"
 	"github.com/pavlith/milo/modules/logger"
-	"github.com/pavlith/milo/modules/notify"
 	"github.com/pavlith/milo/modules/search"
 	"github.com/pavlith/milo/modules/settings"
 	"github.com/pavlith/milo/modules/task"
-	milo "github.com/pavlith/milo/sdk/go"
 	"github.com/pavlith/milo/sdk/go/protocol"
+	milo "github.com/pavlith/milo/sdk/go"
+	"github.com/pavlith/milo/services/notification"
 )
 
 const fixture = "fixture.extension"
@@ -354,7 +354,7 @@ func testHost(t *testing.T, construct func(string, Services) *Host) (*Host, Serv
 	log := slog.New(slog.DiscardHandler)
 	logs := logger.New(log.Handler(), nil)
 	preferences := settings.New(filepath.Join(dir, "settings.json"), log, nil)
-	inbox := notify.New(nil)
+	inbox := notification.New(nil)
 	tasks := task.New(logs, inbox, nil)
 	actions := action.New(log, nil)
 	searches := search.New(log, nil)

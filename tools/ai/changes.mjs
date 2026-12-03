@@ -44,9 +44,10 @@ export function changes(root, base) {
 
 export function isBinding(path) {
     return path.startsWith("frontend/bindings/") ||
-        /^(desktop\/(app|close|host|modules)\.go|modules\/[^/]+\/workbench\.go)$/.test(path) ||
+        /^(desktop\/(app|close|host|modules)\.go|(?:modules|services)\/[^/]+\/workbench\.go)$/.test(path) ||
         // These packages' service models are exposed through their Workbench adapters.
-        /^modules\/(action\/action|extensions\/(host|package|services)|logger\/logger|notify\/notify|search\/search|settings\/settings|task\/task)\.go$/.test(path);
+        /^modules\/(action\/action|extensions\/(host|package|services)|logger\/logger|search\/search|settings\/settings|task\/task)\.go$/.test(path) ||
+        /^services\/notification\/notify\.go$/.test(path);
 }
 
 export function classify(path) {
@@ -55,7 +56,7 @@ export function classify(path) {
     if (path === "Taskfile.yml") return ["ai", "ci"];
 
     const touched = [];
-    if (/^(desktop|core|modules|mobile)\//.test(path) || /^[^/]+\.go$/.test(path) || /^go\.(mod|sum)$/.test(path)) touched.push("go");
+    if (/^(desktop|core|modules|services|mobile)\//.test(path) || /^[^/]+\.go$/.test(path) || /^go\.(mod|sum)$/.test(path)) touched.push("go");
     if (path.startsWith("frontend/")) touched.push("frontend");
     if (/^(sdk|extensions)\//.test(path) || /^modules\/extensions\//.test(path) || /^frontend\/src\/lib\/modules\/extensions\//.test(path)) touched.push("sdk");
     if (/^(mobile\/|host_android\.go$|build\/android\/|frontend\/src\/lib\/workbench\/mobile\/|\.github\/workflows\/ci-android\.yml$)/.test(path)) touched.push("android");

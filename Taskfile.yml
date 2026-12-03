@@ -214,7 +214,7 @@ tasks:
   test:race:
     desc: Run Go lifecycle and module tests with the race detector
     cmds:
-      - go test -race ./core/lifecycle ./modules/... ./desktop
+      - go test -race ./core/lifecycle ./modules/... ./services/... ./desktop
 
   sdk:check:
     desc: Check the independent Go and TypeScript SDKs

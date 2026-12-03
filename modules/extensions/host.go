@@ -17,11 +17,11 @@ import (
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/modules/action"
 	"github.com/pavlith/milo/modules/logger"
-	"github.com/pavlith/milo/modules/notify"
 	"github.com/pavlith/milo/modules/search"
 	"github.com/pavlith/milo/modules/settings"
 	"github.com/pavlith/milo/modules/task"
 	"github.com/pavlith/milo/sdk/go/protocol"
+	"github.com/pavlith/milo/services/notification"
 )
 
 const (
@@ -33,7 +33,7 @@ type Services struct {
 	Actions  *action.Service
 	Search   *search.Service
 	Logger   *logger.Service
-	Notify   *notify.Service
+	Notify   *notification.Service
 	Settings *settings.Service
 	Tasks    *task.Service
 }
@@ -89,7 +89,7 @@ func New(data string, services Services, changed func()) *Host {
 
 func (h *Host) Definition() lifecycle.Definition {
 	return lifecycle.Definition{
-		ID: ID, Dependencies: []string{action.ID, search.ID, logger.ID, notify.ID, settings.ID, task.ID},
+		ID: ID, Dependencies: []string{action.ID, search.ID, logger.ID, notification.ID, settings.ID, task.ID},
 		Start: func(ctx context.Context, _ *lifecycle.Scope) error {
 			h.mu.Lock()
 			defer h.mu.Unlock()

@@ -1,5 +1,5 @@
-// Package notify keeps the in-app notification inbox and its live updates.
-package notify
+// Package notification keeps the in-app notification inbox and its live updates.
+package notification
 
 import (
 	"context"

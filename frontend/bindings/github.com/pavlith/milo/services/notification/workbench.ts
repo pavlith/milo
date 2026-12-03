@@ -10,21 +10,21 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 export function Clear(): $CancellablePromise<void> {
-    return $Call.ByID(1495266910);
+    return $Call.ByID(3264190673);
 }
 
 export function Dismiss(id: string): $CancellablePromise<void> {
-    return $Call.ByID(150039231, id);
+    return $Call.ByID(703630824, id);
 }
 
 export function List(): $CancellablePromise<$models.Snapshot> {
-    return $Call.ByID(2120896405);
+    return $Call.ByID(3062634020);
 }
 
 export function MarkAllRead(): $CancellablePromise<void> {
-    return $Call.ByID(2425924907);
+    return $Call.ByID(3501714824);
 }
 
 export function MarkRead(id: string): $CancellablePromise<void> {
-    return $Call.ByID(3739092048, id);
+    return $Call.ByID(3153514773, id);
 }

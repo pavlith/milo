@@ -5,11 +5,11 @@ import (
 	"github.com/pavlith/milo/modules/action"
 	"github.com/pavlith/milo/modules/extensions"
 	"github.com/pavlith/milo/modules/logger"
-	"github.com/pavlith/milo/modules/notify"
 	"github.com/pavlith/milo/modules/search"
 	"github.com/pavlith/milo/modules/settings"
 	"github.com/pavlith/milo/modules/system"
 	"github.com/pavlith/milo/modules/task"
+	"github.com/pavlith/milo/services/notification"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -17,7 +17,7 @@ func init() {
 	application.RegisterEvent[bool](extensions.ChangedEvent)
 	application.RegisterEvent[settings.Change](system.SettingsEvent)
 	application.RegisterEvent[logger.Change](system.LoggerEvent)
-	application.RegisterEvent[notify.Change](system.NotifyEvent)
+	application.RegisterEvent[notification.Change](system.NotifyEvent)
 	application.RegisterEvent[task.Change](system.TaskEvent)
 	application.RegisterEvent[bool](system.ActionCatalogEvent)
 	application.RegisterEvent[bool](system.SearchCatalogEvent)
@@ -27,7 +27,7 @@ func Services(m *system.Modules) []application.Service {
 	return []application.Service{
 		application.NewService(settings.NewWorkbench(m.Settings, logger.ID)),
 		application.NewService(logger.NewWorkbench(m.Logger)),
-		application.NewService(notify.NewWorkbench(m.Notify)),
+		application.NewService(notification.NewWorkbench(m.Notify)),
 		application.NewService(task.NewWorkbench(m.Tasks)),
 		application.NewService(action.NewWorkbench(m.Actions)),
 		application.NewService(search.NewWorkbench(m.Search)),

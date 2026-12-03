@@ -12,10 +12,10 @@ import (
 	"github.com/pavlith/milo/modules/action"
 	"github.com/pavlith/milo/modules/extensions"
 	"github.com/pavlith/milo/modules/logger"
-	"github.com/pavlith/milo/modules/notify"
 	"github.com/pavlith/milo/modules/search"
 	"github.com/pavlith/milo/modules/settings"
 	"github.com/pavlith/milo/modules/task"
+	"github.com/pavlith/milo/services/notification"
 )
 
 const (
@@ -31,7 +31,7 @@ type Modules struct {
 	Manager  *lifecycle.Manager
 	Logger   *logger.Service
 	Settings *settings.Service
-	Notify   *notify.Service
+	Notify   *notification.Service
 	Tasks    *task.Service
 	Actions  *action.Service
 	Search   *search.Service
@@ -50,7 +50,7 @@ func New(paths core.Paths, console *slog.Logger, dispatch func(string, any)) (*M
 	manager := lifecycle.NewManager(logs.For("core"))
 	preferences := settings.New(settingsPath, logs.For(settings.ID),
 		func(change settings.Change) { dispatch(SettingsEvent, change) })
-	inbox := notify.New(func(change notify.Change) { dispatch(NotifyEvent, change) })
+	inbox := notification.New(func(change notification.Change) { dispatch(NotifyEvent, change) })
 	tasks := task.New(logs, inbox, func(change task.Change) { dispatch(TaskEvent, change) })
 	actions := action.New(logs.For(action.ID), func() { dispatch(ActionCatalogEvent, true) })
 	searches := search.New(logs.For(search.ID), func() { dispatch(SearchCatalogEvent, true) })

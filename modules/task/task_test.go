@@ -14,21 +14,21 @@ import (
 
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/modules/logger"
-	"github.com/pavlith/milo/modules/notify"
 	"github.com/pavlith/milo/modules/search"
 	"github.com/pavlith/milo/modules/settings"
+	"github.com/pavlith/milo/services/notification"
 )
 
 type harness struct {
 	*Service
 	*lifecycle.Manager
 	logs  *logger.Service
-	inbox *notify.Service
+	inbox *notification.Service
 }
 
 func start(t *testing.T, emit func(Change)) harness {
 	t.Helper()
-	inbox := notify.New(nil)
+	inbox := notification.New(nil)
 	logs := logger.New(nil, nil)
 	service := New(logs, inbox, emit)
 	prefs := settings.New(filepath.Join(t.TempDir(), "settings.json"), logs.For(settings.ID), nil)
@@ -202,18 +202,18 @@ func TestTaskOutcomesRetentionAndDiagnostics(t *testing.T) {
 		results[0].Action == nil || results[0].Action.ID != OpenActionID {
 		t.Fatalf("unexpected task search results: %+v, %v", results, err)
 	}
-	notified := make(map[string]notify.Severity, len(items))
+	notified := make(map[string]notification.Severity, len(items))
 	for _, item := range items {
 		if len(item.Actions) != 1 || item.Actions[0].ID != OpenActionID || item.Owner != "test" {
 			t.Fatalf("unexpected task action reference: %+v", item)
 		}
 		notified[item.Title] = item.Severity
-		if item.Severity == notify.Error && item.Description != "Check the input." {
+		if item.Severity == notification.Error && item.Description != "Check the input." {
 			t.Fatalf("unsafe notification: %+v", item)
 		}
 	}
-	if len(items) != 3 || notified["Job 0"] != notify.Success ||
-		notified["Job 1"] != notify.Error || notified["Job 2"] != notify.Error {
+	if len(items) != 3 || notified["Job 0"] != notification.Success ||
+		notified["Job 1"] != notification.Error || notified["Job 2"] != notification.Error {
 		t.Fatalf("wrong actionable notifications: %+v", items)
 	}
 	for _, record := range h.logs.List(logger.Filter{Owner: "test"}).Records {

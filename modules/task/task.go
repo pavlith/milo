@@ -14,7 +14,7 @@ import (
 
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/modules/logger"
-	"github.com/pavlith/milo/modules/notify"
+	"github.com/pavlith/milo/services/notification"
 )
 
 const ID = "task"
@@ -85,7 +85,7 @@ var (
 type Service struct {
 	mu        sync.Mutex
 	logs      *logger.Service
-	inbox     *notify.Service
+	inbox     *notification.Service
 	emit      func(Change)
 	lifetime  context.Context
 	owners    map[string]*Owner
@@ -113,13 +113,13 @@ type Owner struct {
 	runs    map[*execution]struct{}
 }
 
-func New(logs *logger.Service, inbox *notify.Service, emit func(Change)) *Service {
+func New(logs *logger.Service, inbox *notification.Service, emit func(Change)) *Service {
 	return &Service{logs: logs, inbox: inbox, emit: emit, owners: make(map[string]*Owner), active: make(map[string]*execution)}
 }
 
 func (s *Service) Definition() lifecycle.Definition {
 	return lifecycle.Definition{
-		ID: ID, Dependencies: []string{logger.ID, notify.ID},
+		ID: ID, Dependencies: []string{logger.ID, notification.ID},
 		Start: func(ctx context.Context, _ *lifecycle.Scope) error {
 			s.mu.Lock()
 			defer s.mu.Unlock()

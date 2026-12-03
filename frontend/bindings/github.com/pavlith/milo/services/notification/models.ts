@@ -3,7 +3,7 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as action$0 from "../action/models.js";
+import * as action$0 from "../../modules/action/models.js";
 
 /**
  * ActionRef contains only a registered ID and data arguments.

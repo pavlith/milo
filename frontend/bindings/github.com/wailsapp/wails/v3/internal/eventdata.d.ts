@@ -10,13 +10,13 @@ import type { Events } from "@wailsio/runtime";
 import type * as logger$0 from "../../../../pavlith/milo/modules/logger/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import type * as notify$0 from "../../../../pavlith/milo/modules/notify/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import type * as settings$0 from "../../../../pavlith/milo/modules/settings/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import type * as task$0 from "../../../../pavlith/milo/modules/task/models.js";
+import type * as notification$0 from "../../../../pavlith/milo/services/notification/models.js";
 
 declare module "@wailsio/runtime" {
     namespace Events {
@@ -25,7 +25,7 @@ declare module "@wailsio/runtime" {
             "milo:close-requested": number;
             "milo:extensions-changed": boolean;
             "milo:log-changed": logger$0.Change;
-            "milo:notification-changed": notify$0.Change;
+            "milo:notification-changed": notification$0.Change;
             "milo:search-catalog-changed": boolean;
             "milo:settings-changed": settings$0.Change;
             "milo:task-changed": task$0.Change;
