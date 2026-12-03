@@ -1,5 +1,5 @@
 import { readable } from "svelte/store";
-import { connectProjection, type ProjectionState } from "./projection";
+import { connectProjection, type ProjectionState, type ReconcileInterval } from "./projection";
 
 export function backendStore<T extends { revision: number }, D extends { revision: number }>(
     connect: () => Promise<{
@@ -8,7 +8,7 @@ export function backendStore<T extends { revision: number }, D extends { revisio
     }>,
     apply: (current: T, delta: D) => T,
     applied?: (delta: D) => void,
-    reconcileEveryMS = 0
+    reconcileEveryMS: ReconcileInterval<T> = 0
 ) {
     return readable<ProjectionState<T>>({ status: "loading" }, (update) => {
         let disposed = false;

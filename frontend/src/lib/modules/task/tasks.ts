@@ -48,3 +48,9 @@ export function acknowledgeTaskCancellations(active: readonly Task[], pending: S
         if (!active.some((item) => item.run === run && !item.cancellationRequested)) pending.delete(run);
     }
 }
+
+// Live events are authoritative for responsiveness. Keep a fallback for missed
+// terminal events, and a slower fallback for a missed task start while idle.
+export function taskReconcileInterval(snapshot: Snapshot | undefined) {
+    return !snapshot || snapshot.active?.length ? 1_000 : 15_000;
+}

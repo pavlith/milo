@@ -2,7 +2,7 @@ import { Events } from "@wailsio/runtime";
 import { MiloTaskChanged } from "../../../../bindings/events";
 import type { Change, Snapshot } from "../../../../bindings/github.com/pavlith/milo/modules/task/models";
 import { backendStore } from "../backend-store";
-import { applyTaskChange } from "./tasks";
+import { applyTaskChange, taskReconcileInterval } from "./tasks";
 
 export const taskAPI = () => import("../../../../bindings/github.com/pavlith/milo/modules/task/workbench");
 
@@ -13,5 +13,5 @@ export const tasks = backendStore<Snapshot, Change>(
     },
     applyTaskChange,
     undefined,
-    1_000
+    taskReconcileInterval
 );
