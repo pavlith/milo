@@ -1,0 +1,241 @@
+.mobile-shell {
+    --mobile-touch: 48px;
+    --mobile-app-bar: 56px;
+    --mobile-bottom-nav: 64px;
+    --mobile-icon: 24px;
+    --mobile-icon-small: 20px;
+    --mobile-body: 14px;
+    --mobile-input: 16px;
+    --mobile-caption: 12px;
+    --mobile-title: 18px;
+    --mobile-heading: 28px;
+    --mobile-gap: 8px;
+    --mobile-padding: 16px;
+    --mobile-section-gap: 24px;
+    --mobile-radius: 6px;
+    --mobile-border: 1px solid var(--border);
+    --mobile-top: env(safe-area-inset-top, 0px);
+    --mobile-right: env(safe-area-inset-right, 0px);
+    --mobile-bottom: env(safe-area-inset-bottom, 0px);
+    --mobile-left: env(safe-area-inset-left, 0px);
+    --mobile-pressed: var(--pressed);
+    --mobile-selected: var(--selection);
+    --mobile-selected-text: var(--selection-foreground);
+    --mobile-content-width: 42rem;
+
+    display: flex;
+    flex-direction: column;
+    inline-size: 100%;
+    block-size: min(100%, var(--mobile-visible-height, 100dvh));
+    overflow: hidden;
+    background: var(--muted);
+    color: var(--foreground);
+    font-size: var(--mobile-body);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-shell :is(button, a) {
+    touch-action: manipulation;
+}
+
+.mobile-shell [data-slot="button"],
+.mobile-shell [data-slot="alert-dialog-cancel"] {
+    min-block-size: var(--mobile-touch);
+    min-inline-size: var(--mobile-touch);
+}
+
+.mobile-shell :is(.mobile-icon-button, .mobile-destination) svg {
+    inline-size: var(--mobile-icon);
+    block-size: var(--mobile-icon);
+}
+
+.mobile-shell :is(.mobile-icon-button, .mobile-destination, .mobile-row):active:not(:disabled) {
+    background: var(--mobile-pressed);
+}
+
+@media (hover: none) {
+    .mobile-shell :is(.mobile-icon-button, .mobile-destination, .mobile-row):hover:not(:active) {
+        background: transparent;
+    }
+}
+
+.mobile-app-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--mobile-gap);
+    min-block-size: calc(var(--mobile-app-bar) + var(--mobile-top));
+    padding: var(--mobile-top) calc(var(--mobile-right) + 4px) 0 calc(var(--mobile-left) + 4px);
+    border-block-end: var(--mobile-border);
+    background: var(--background);
+}
+
+.mobile-title {
+    margin-inline-start: var(--mobile-gap);
+    font-size: var(--mobile-title);
+    font-weight: 600;
+}
+
+.mobile-mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: 32px;
+    block-size: 32px;
+    margin-inline-start: var(--mobile-gap);
+    border-radius: var(--mobile-radius);
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 23px;
+    font-weight: 700;
+    line-height: 1;
+    padding-block-end: 3px;
+}
+
+.mobile-navigation {
+    flex: none;
+    padding: 0 var(--mobile-right) var(--mobile-bottom) var(--mobile-left);
+    border-block-start: var(--mobile-border);
+    background: var(--background);
+}
+
+.mobile-destinations {
+    display: flex;
+    max-inline-size: var(--mobile-content-width);
+    min-block-size: var(--mobile-bottom-nav);
+    margin-inline: auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.mobile-destinations button.mobile-destination {
+    flex: 1 0 64px;
+    flex-direction: column;
+    block-size: auto;
+    min-inline-size: 0;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 0;
+    color: var(--muted-foreground);
+    font-size: var(--mobile-caption);
+}
+
+.mobile-destination-icon {
+    display: grid;
+    place-items: center;
+    inline-size: 48px;
+    block-size: 30px;
+    border-radius: var(--mobile-radius);
+}
+
+.mobile-destination[aria-current="page"] {
+    color: var(--mobile-selected-text);
+    font-weight: 700;
+}
+
+.mobile-destination[aria-current="page"] .mobile-destination-icon {
+    background: var(--mobile-selected);
+    color: var(--mobile-selected-text);
+}
+
+.mobile-screen {
+    flex: 1;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--mobile-padding);
+    padding: var(--mobile-padding) calc(var(--mobile-padding) + var(--mobile-right)) var(--mobile-padding)
+        calc(var(--mobile-padding) + var(--mobile-left));
+}
+
+.mobile-screen[data-full-screen] {
+    padding-block-end: calc(var(--mobile-padding) + var(--mobile-bottom));
+}
+
+.mobile-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mobile-section-gap);
+    max-inline-size: var(--mobile-content-width);
+    margin-inline: auto;
+}
+
+.mobile-panel {
+    border: var(--mobile-border);
+    border-radius: var(--mobile-radius);
+    background: var(--background);
+}
+
+.mobile-section {
+    display: grid;
+    gap: var(--mobile-gap);
+}
+
+.mobile-section h2 {
+    font-size: var(--mobile-body);
+    font-weight: 600;
+}
+
+.mobile-section > ul > li + li {
+    border-block-start: var(--mobile-border);
+}
+
+.mobile-shell button.mobile-row {
+    display: flex;
+    min-block-size: calc(var(--mobile-touch) + 8px);
+    block-size: auto;
+    inline-size: 100%;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: var(--mobile-gap) 12px;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.mobile-row svg.mobile-row-icon {
+    inline-size: var(--mobile-icon-small);
+    block-size: var(--mobile-icon-small);
+    color: var(--muted-foreground);
+}
+
+.mobile-state {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: var(--mobile-padding);
+}
+
+.mobile-state[data-state="error"] {
+    color: var(--destructive);
+}
+
+.mobile-shell .mobile-action-sheet {
+    inset: auto var(--mobile-right) var(--mobile-obscured-bottom, 0px) var(--mobile-left);
+    max-inline-size: var(--mobile-content-width);
+    inline-size: auto;
+    max-block-size: var(--mobile-visible-height, 100dvh);
+    overflow: auto;
+    margin-inline: auto;
+    padding: var(--mobile-padding) var(--mobile-padding) calc(var(--mobile-padding) + var(--mobile-bottom));
+    gap: var(--mobile-gap);
+    translate: none;
+    border-radius: var(--mobile-radius) var(--mobile-radius) 0 0;
+    box-shadow: none;
+}
+
+.mobile-shell [data-slot="alert-dialog-content"] {
+    max-inline-size: min(32rem, calc(100% - var(--mobile-left) - var(--mobile-right) - 2 * var(--mobile-padding)));
+    max-block-size: calc(var(--mobile-visible-height, 100dvh) - var(--mobile-top) - var(--mobile-bottom));
+    overflow: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mobile-shell *,
+    .mobile-shell *::before,
+    .mobile-shell *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+}
