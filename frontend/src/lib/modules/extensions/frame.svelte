@@ -1,7 +1,8 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import { t } from "$lib/i18n";
-    import type { Surface } from "../../../../../sdk/typescript/index";
+    import { get } from "svelte/store";
+    import { language, t } from "$lib/i18n";
+    import { colorTokens, type Appearance, type Surface } from "../../../../../sdk/typescript/index";
 
     let {
         title,
@@ -36,6 +37,28 @@
         const inflight = new Set<number>();
         let port: MessagePort | undefined;
         let loads = 0;
+        const root = document.documentElement;
+        function appearance(): Appearance {
+            const style = getComputedStyle(root);
+            const colors: Appearance["colors"] = {};
+            for (const token of colorTokens) {
+                const value = style.getPropertyValue("--" + token).trim();
+                if (value && value.length <= 96 && CSS.supports("color", value)) colors[token] = value;
+            }
+            return { theme: root.classList.contains("dark") ? "dark" : "light", locale: get(language) === "ru" ? "ru" : "en", colors };
+        }
+        let last = "";
+        const updateAppearance = () => {
+            if (!port || lifetime.signal.aborted) return;
+            const value = appearance();
+            const key = JSON.stringify(value);
+            if (last === key) return;
+            last = key;
+            port.postMessage({ type: "milo.appearance", appearance: value });
+        };
+        const observer = new MutationObserver(updateAppearance);
+        observer.observe(root, { attributes: true, attributeFilter: ["class", "style"] });
+        const unsubscribe = language.subscribe(updateAppearance);
 
         const connect = (event: MessageEvent) => {
             if (
@@ -59,7 +82,7 @@
                     !Number.isSafeInteger(data.id) ||
                     data.id <= 0 ||
                     typeof data.method !== "string" ||
-                    !["logger.write", "notify.publish", "settings.theme", "action.invoke", "data.query"].includes(data.method) ||
+                    !["logger.write", "notify.publish", "settings.theme", "action.invoke", "data.query", "settings.open"].includes(data.method) ||
                     inflight.size >= 8 ||
                     inflight.has(data.id)
                 )
@@ -81,8 +104,9 @@
                     )
                     .finally(() => inflight.delete(id));
             };
-            const theme = document.documentElement.classList.contains("dark") ? "dark" : "light";
-            port.postMessage({ type: "milo.connected", version: "1", surface: { ...surface, theme } });
+            const value = appearance();
+            last = JSON.stringify(value);
+            port.postMessage({ type: "milo.connected", version: "1", surface: { ...surface, theme: value.theme }, appearance: value });
         };
         const loaded = () => {
             loads++;
@@ -104,6 +128,8 @@
             });
         return () => {
             lifetime.abort();
+            observer.disconnect();
+            unsubscribe();
             window.removeEventListener("message", connect);
             port?.close();
         };
@@ -125,7 +151,7 @@
             "border-0",
             surface.kind === "view" && "min-h-40 flex-1",
             surface.kind === "statusItem" ? "h-5 w-28" : "w-full",
-            (surface.kind === "editor" || surface.kind === "panel") && "h-full min-h-0",
+            (surface.kind === "editor" || surface.kind === "panel" || surface.kind === "settings") && "h-full min-h-0",
         ]}
     ></iframe>
 {/if}

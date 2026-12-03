@@ -107,6 +107,32 @@ func TestManifestValidation(t *testing.T) {
 	}
 }
 
+func TestSettingsPageValidation(t *testing.T) {
+	m := basicManifest()
+	page := protocol.Entry{ID: fixture + ".settings", Title: "Settings", Icon: "mail"}
+	m.Contributes.SettingsPages = []protocol.Entry{page}
+	if err := validateManifest(m, "linux-amd64"); err != nil {
+		t.Fatal(err)
+	}
+	for name, modify := range map[string]func(*protocol.Manifest){
+		"duplicate across kinds": func(m *protocol.Manifest) { m.Contributes.Panels = []protocol.Entry{page} },
+		"foreign page": func(m *protocol.Manifest) {
+			m.Contributes.SettingsPages = []protocol.Entry{{ID: "other.owner.settings", Title: "Settings"}}
+		},
+		"missing frontend": func(m *protocol.Manifest) {
+			m.Entrypoints = protocol.EntryPoints{Backend: map[string]string{"linux-amd64": "backend"}}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			candidate := m
+			modify(&candidate)
+			if err := validateManifest(candidate, "linux-amd64"); err == nil {
+				t.Fatal("invalid settings page accepted")
+			}
+		})
+	}
+}
+
 func TestResourceEditorOpening(t *testing.T) {
 	h, _ := newTestHost(t)
 	m := basicManifest()
@@ -114,6 +140,7 @@ func TestResourceEditorOpening(t *testing.T) {
 	singleton := protocol.Entry{ID: fixture + ".inbox", Title: "Inbox"}
 	resource := protocol.Entry{ID: fixture + ".message", Title: "Message"}
 	open := protocol.Entry{ID: fixture + ".open", Title: "Open message"}
+	m.Contributes.SettingsPages = []protocol.Entry{{ID: fixture + ".settings", Title: "Settings"}}
 	m.Contributes.Editors = []protocol.Editor{{Entry: singleton}, {Entry: resource, Resource: true}}
 	m.Contributes.Actions = []protocol.Action{{Entry: open, Editor: resource.ID}}
 	if err := validateManifest(m, "linux-amd64"); err == nil {
@@ -160,7 +187,12 @@ func TestResourceEditorOpening(t *testing.T) {
 	check("surface.open", protocol.Reference{ID: singleton.ID}, 0)
 	check("surface.open", protocol.Reference{ID: singleton.ID, Args: args}, protocol.InvalidArguments)
 	check("surface.open", protocol.Reference{ID: "other.owner.message", Args: args}, protocol.InvalidArguments)
+	check("settings.open", protocol.Reference{ID: fixture + ".settings"}, 0)
+	check("settings.open", protocol.Reference{ID: fixture + ".unregistered"}, protocol.PermissionDenied)
+	check("settings.open", protocol.Reference{ID: "other.owner.settings"}, protocol.InvalidArguments)
+	check("settings.open", protocol.Reference{ID: fixture + ".settings", Args: args}, protocol.InvalidArguments)
 	w.Deactivate(fixture, lease.Session)
+	check("settings.open", protocol.Reference{ID: fixture + ".settings"}, protocol.Unavailable)
 	check("surface.open", protocol.Reference{ID: resource.ID, Args: args}, protocol.Unavailable)
 }
 

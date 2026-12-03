@@ -8,7 +8,7 @@
     import SearchIcon from "@lucide/svelte/icons/search";
     import SettingsIcon from "@lucide/svelte/icons/settings";
     import { onDestroy, onMount, untrack } from "svelte";
-    import { get, readable, writable } from "svelte/store";
+    import { derived, get, readable, writable } from "svelte/store";
     import ContributionContent from "$lib/components/contribution-content.svelte";
     import CloseDialog, { EditorCloseDialog } from "$lib/components/editor-area/close-dialog.svelte";
     import EditorRenderer from "$lib/components/editor-area/editor-renderer.svelte";
@@ -79,10 +79,19 @@
     lifetime.add(() => dialog.dismiss());
     onDestroy(() => void lifetime.dispose());
 
-    const { mobileDestinations, headerActions } = contributions;
+    const { mobileDestinations, headerActions, settingsPages } = contributions;
+    const destinations = derived([mobileDestinations, settingsPages], ([screens, pages]) => [
+        ...screens,
+        ...pages.map((page) => ({ ...page, placement: "screen" as const })),
+    ]);
+    function openSettingsPage(id: string) {
+        if (!get(settingsPages).some((page) => page.id === id)) return;
+        navigation.openScreen(settingsId);
+        navigation.openScreen(id);
+    }
     const navigation = createMobileNavigation(
         manager,
-        mobileDestinations,
+        destinations,
         homeId,
         lifetime,
         platform.navigation.nativeBack,
@@ -124,7 +133,7 @@
         notifications: Bell,
         tasks: ListTodo,
         output: Terminal,
-    });
+    }, openSettingsPage);
     const diagnostics = registerMobileDiagnostics(runtime, platform.diagnostics);
     const search = createMobileSearch(runtime);
     const choices = writable(registry.listChoices());
@@ -166,6 +175,7 @@
         search,
         choices,
         openResource,
+        openSettingsPage,
     });
 
     contributions.activate(mobileOwner, (add) => {
@@ -235,7 +245,7 @@
 
     const route = $derived($navigation.current);
     const screen = $derived(
-        route.kind === "screen" ? $mobileDestinations.find(({ id }) => id === route.id) : undefined
+        route.kind === "screen" ? $destinations.find(({ id }) => id === route.id) : undefined
     );
     const resource = $derived(
         route.kind === "resource"

@@ -1,4 +1,7 @@
 <script lang="ts">
+    import ContributionContent from "$lib/components/contribution-content.svelte";
+    import type { SettingsPage } from "$lib/contributions";
+    import type { Readable } from "svelte/store";
     import { horizontalScroll } from "$lib/components/horizontal-scroll";
     import * as AlertDialog from "$lib/components/ui/alert-dialog";
     import { Button } from "$lib/components/ui/button";
@@ -6,19 +9,20 @@
     import { Input } from "$lib/components/ui/input";
     import { Switch } from "$lib/components/ui/switch";
     import { t } from "$lib/i18n";
-    import { PanelsTopLeft, RotateCcw, Search, Settings, SunMoon } from "@lucide/svelte";
+    import { PanelsTopLeft, Puzzle, RotateCcw, Search, Settings, SunMoon } from "@lucide/svelte";
     import { onDestroy } from "svelte";
-    import { availableSettingsCategory, filterSettings, highlightSettingMatch, settingsSearchTerms } from "./entries";
+    import { availableSettingsCategory, filterSettings, filterSettingsPages, highlightSettingMatch, settingsSearchTerms } from "./entries";
     import { useSystemState } from "../system-state";
     import { type SettingsNavigation, settingsFocus, settingsOpen } from "./dialog";
 
     const { settings, settingPending, updateSetting, resetSettingsCategory } = useSystemState();
-    let { selectedCategory, selectCategory }: SettingsNavigation = $props();
+    let { selectedCategory, selectCategory, management, pages }: SettingsNavigation & { pages: Readable<readonly SettingsPage[]> } = $props();
     onDestroy(() => settingsOpen.set(false));
     const categoryIcons: Record<string, typeof Settings> = {
         general: Settings,
         appearance: SunMoon,
         workbench: PanelsTopLeft,
+        extensions: Puzzle,
     };
     let query = $state("");
     let search = $state<HTMLInputElement | null>(null);
@@ -33,7 +37,17 @@
     });
     let terms = $derived(settingsSearchTerms(query));
     let all = $derived($settings.status === "ready" ? ($settings.value.entries ?? []) : []);
-    let categories = $derived([...new Set(all.map(({ schema }) => schema.category))]);
+    let categories = $derived([...new Set(all.map(({ schema }) => schema.category)), "extensions"]);
+    let page = $derived($pages.find(({ id }) => id === $selectedCategory));
+    let pageResults = $derived(terms.length ? filterSettingsPages($pages, query, $t) : []);
+    let previousPage: string | undefined;
+    $effect(() => {
+        if (previousPage === $selectedCategory && !page) {
+            selectCategory(availableSettingsCategory(categories, "general"));
+            if ($settingsOpen) search?.focus({ preventScroll: true });
+        }
+        previousPage = page?.id;
+    });
     let category = $derived(availableSettingsCategory(categories, $selectedCategory));
     let categoryEntries = $derived(all.filter(({ schema }) => schema.category === category));
     let results = $derived(terms.length ? filterSettings(all, query, $t) : categoryEntries);
@@ -42,6 +56,7 @@
             !categoryEntries.some(({ schema }) => settingPending(schema))
     );
     const categoryLabel = (category: string) => {
+        if (category === "extensions") return $t("extensions.title");
         const key = "settings.category." + category;
         const label = $t(key);
         return label === key ? category : label;
@@ -79,7 +94,7 @@
             event.preventDefault();
             search.focus({ preventScroll: true });
         }}
-        class="@container/settings flex h-[min(34rem,calc(100dvh-2rem))] max-w-[min(48rem,calc(100vw-2rem))] flex-col gap-0 overflow-hidden rounded-lg p-0 sm:max-w-[min(48rem,calc(100vw-2rem))]"
+        class="@container/settings flex h-[min(40rem,calc(100dvh-2rem))] max-w-[min(60rem,calc(100vw-2rem))] flex-col gap-0 overflow-hidden rounded-lg p-0 sm:max-w-[min(60rem,calc(100vw-2rem))]"
     >
         <Dialog.Description class="sr-only">{$t("settings.description")}</Dialog.Description>
         <header class="flex h-11 shrink-0 items-center justify-between gap-2 border-b px-3">
@@ -94,7 +109,7 @@
             >
                 {#each categories as item (item)}
                     {@const Icon = categoryIcons[item] ?? Settings}
-                    {@const active = item === category && !terms.length}
+                    {@const active = !page && item === category && !terms.length}
                     <Button
                         variant="ghost"
                         size="xs"
@@ -110,6 +125,21 @@
                         <span class="truncate">{categoryLabel(item)}</span>
                     </Button>
                 {/each}
+                {#if $pages.length}
+                    <span class="text-muted-foreground self-center shrink-0 px-2 text-xs @xl/settings:self-start">
+                        {$t("settings.extensionPages")}
+                    </span>
+                    {#each $pages as item (item.id)}
+                        {@const Icon = item.icon ?? Puzzle}
+                        <Button variant="ghost" size="xs" class={["max-w-full justify-start", page?.id === item.id && !terms.length && "bg-selection text-selection-foreground"]}
+                            aria-current={page?.id === item.id && !terms.length ? "page" : undefined}
+                            title={$t(item.title)}
+                            onclick={() => { selectCategory(item.id); query = ""; }}>
+                            <Icon />
+                            <span class="truncate">{$t(item.title)}</span>
+                        </Button>
+                    {/each}
+                {/if}
             </nav>
             <section class="flex min-h-0 min-w-0 flex-1 flex-col">
                 <div class="shrink-0 border-b px-3 py-2">
@@ -127,7 +157,25 @@
                         />
                     </div>
                 </div>
+                {#if !terms.length && page}
+                    {#key page}
+                        <div class="min-h-0 flex-1">
+                            <ContributionContent entry={page} props={{}} />
+                        </div>
+                    {/key}
+                {:else if !terms.length && category === "extensions"}
+                    {#if $management}
+                        {@const Management = $management}
+                        <Management />
+                    {/if}
+                {:else}
                 <div class="min-h-0 flex-1 scrollbar-thin overflow-auto px-3 text-xs">
+                    {#each pageResults as item (item.id)}
+                        <Button variant="ghost" class="w-full justify-start border-b" onclick={() => { selectCategory(item.id); query = ""; }}>
+                            {@render highlight($t(item.title))}
+                            <span class="text-muted-foreground truncate">{item.owner}</span>
+                        </Button>
+                    {/each}
                     {#if $settings.status === "loading"}
                         <p class="py-2" role="status">{$t("system.loading")}</p>
                     {:else if $settings.status === "error"}
@@ -140,7 +188,7 @@
                                     {terms.length ? $t("settings.results") : categoryLabel(category)}
                                 </h2>
                                 <span class="text-muted-foreground tabular-nums" role="status">
-                                    {$t("settings.resultCount", results.length)}
+                                    {$t("settings.resultCount", results.length + pageResults.length)}
                                 </span>
                             </div>
                             {#if !terms.length}
@@ -246,10 +294,11 @@
                                 </div>
                             </div>
                         {:else}
-                            <p class="text-muted-foreground py-3">{$t("settings.empty")}</p>
+                            {#if !pageResults.length}<p class="text-muted-foreground py-3">{$t("settings.empty")}</p>{/if}
                         {/each}
                     {/if}
                 </div>
+                {/if}
             </section>
         </div>
         <AlertDialog.Root

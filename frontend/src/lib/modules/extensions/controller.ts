@@ -1,18 +1,19 @@
 import { focusActiveEditor } from "$lib/components/editor-area/focus";
-import { dialogFocus } from "$lib/components/ui/dialog/dialog-focus";
 import type { ContributionRegistry, PanelProps, RegisterContribution } from "$lib/contributions";
 import type { EditorManager } from "$lib/editors/manager";
 import type { EditorRendererProps } from "$lib/editors/registry";
 import { nativeExtensions } from "$lib/platform/desktop/services";
-import { Box, FileText, Puzzle, Search, Terminal } from "@lucide/svelte";
+import { Puzzle } from "@lucide/svelte";
 import type { Component } from "svelte";
-import type { Writable } from "svelte/store";
+import { derived, get } from "svelte/store";
 import type { Surface } from "../../../../../sdk/typescript/index";
 import type { Activation } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
 import type { Entry, Menu } from "../../../../bindings/github.com/pavlith/milo/sdk/go/protocol/models";
 import { workbenchOwner } from "../action/ids";
-import { validArguments, type ActionIcon, type Reference } from "../action/registry";
+import { validArguments, type Reference } from "../action/registry";
 import { withSignal } from "../backend-catalog";
+import { nativeCommandIcon } from "../command-icons";
+import { settingsOpen, type SettingsNavigation } from "../settings/dialog";
 import { registerExtensionEditorActions, validEditorResource } from "./editor-actions";
 import ExtensionFrame from "./frame.svelte";
 import Management from "./management.svelte";
@@ -20,12 +21,6 @@ import { connectExtensionSessions, type Installed } from "./sessions";
 
 const actionID = "milo.extensions.manage";
 const extensionOwner = "milo.extensions";
-const icons: Readonly<Record<string, ActionIcon | undefined>> = {
-    box: Box,
-    file: FileText,
-    terminal: Terminal,
-    search: Search,
-};
 const api = nativeExtensions.connect;
 
 function metadata({ id, title, order }: Entry) {
@@ -56,10 +51,10 @@ function addMenu(add: RegisterContribution, { kind, id, order, title, action, pa
 export function connectExtensions(
     registry: ContributionRegistry,
     manager: EditorManager,
-    open: Writable<boolean>,
+    navigation: SettingsNavigation,
     onUninstall: (owner: string) => void
 ) {
-    const focus = dialogFocus("[data-command-center]");
+    const open = derived([settingsOpen, navigation.selectedCategory], ([open, category]) => open && category === "extensions");
     const installKey = "";
     const { entries, listError, busy, activate, deactivate, operate, release, currentState, refresh, signal, dispose } =
         connectExtensionSessions(apply, open);
@@ -87,6 +82,13 @@ export function connectExtensions(
                         const reply = await withSignal(signal, () => server.Call(owner, session, method, payload));
                         if (reply.error)
                             throw Object.assign(new Error(reply.error.message), { code: reply.error.code });
+                        if (method === "settings.open") {
+                            const { id } = JSON.parse(payload) as Reference;
+                            if (signal.aborted || !get(registry.settingsPages).some((page) => page.id === id && page.owner === owner))
+                                return false;
+                            navigation.openCategory(id);
+                            return true;
+                        }
                         if (method === "action.invoke") {
                             const ref = JSON.parse(payload) as Reference;
                             if (!ref.args || validArguments(ref.args))
@@ -99,10 +101,10 @@ export function connectExtensions(
         }
         const dispose = registry.activate(owner, (add) => {
             for (const entry of c.activities ?? []) {
-                add("activity", metadata(entry), { icon: icons[entry.icon ?? ""] });
+                add("activity", metadata(entry), { icon: nativeCommandIcon(entry.icon ?? "") });
             }
             for (const entry of c.views ?? []) {
-                const runtime = { component: component("view", entry), icon: icons[entry.icon ?? ""] };
+                const runtime = { component: component("view", entry), icon: nativeCommandIcon(entry.icon ?? "") };
                 if (entry.region === "primary" && entry.activity) {
                     add("view", { ...metadata(entry), region: "primary", activity: entry.activity }, runtime);
                 } else {
@@ -112,7 +114,7 @@ export function connectExtensions(
             for (const entry of c.editors ?? []) {
                 const definition = { ...metadata(entry), preview: false };
                 const runtime = {
-                    icon: icons[entry.icon ?? ""],
+                    icon: nativeCommandIcon(entry.icon ?? ""),
                     load: async () => ({
                         default: component<Pick<EditorRendererProps, keyof EditorRendererProps>>(
                             "editor", entry, (props) => props.tab.resource
@@ -137,12 +139,18 @@ export function connectExtensions(
                 add(
                     "headerAction",
                     { ...metadata(entry), action: { id: entry.action } },
-                    { icon: icons[entry.icon ?? ""] }
+                    { icon: nativeCommandIcon(entry.icon ?? "") }
                 );
+            }
+            for (const entry of c.settingsPages ?? []) {
+                add("settingsPage", { ...metadata(entry), extensionName: manifest.name }, {
+                    icon: nativeCommandIcon(entry.icon ?? ""),
+                    component: component<Record<string, never>>("settings", entry),
+                });
             }
             for (const entry of c.panels ?? []) {
                 add("panel", metadata(entry), {
-                    icon: icons[entry.icon ?? ""],
+                    icon: nativeCommandIcon(entry.icon ?? ""),
                     component: component<PanelProps>("panel", entry),
                 });
             }
@@ -157,8 +165,6 @@ export function connectExtensions(
 
     const controls: Component = (anchor) =>
         Management(anchor, {
-            open,
-            restoreFocus: focus.restore,
             entries,
             listError,
             busy,
@@ -182,11 +188,7 @@ export function connectExtensions(
             {
                 icon: Puzzle,
                 available: ({ layer }) => layer !== "modal",
-                run: () => {
-                    focus.capture();
-                    open.set(true);
-                    void refresh();
-                },
+                run: () => navigation.openCategory("extensions"),
             }
         );
         add(
@@ -200,18 +202,16 @@ export function connectExtensions(
             },
             {}
         );
-        add(
-            "view",
-            { id: "milo.extensions.dialog", title: "extensions.title", region: "overlay" },
-            {
-                component: controls,
-            }
-        );
+    });
+    navigation.management.set(controls);
+    const stop = open.subscribe((visible) => {
+        if (visible) void refresh();
     });
 
     return () => {
+        stop();
         dispose();
-        open.set(false);
+        navigation.management.set(undefined);
         void disposeControls();
     };
 }

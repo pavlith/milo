@@ -1,3 +1,4 @@
+import { get } from "svelte/store";
 import type { ContributionRegistry } from "$lib/contributions";
 import type { EditorChoice, EditorWorkspace } from "$lib/editors/model";
 import { actionIDs } from "../action/ids";
@@ -28,9 +29,9 @@ export function registerBuiltinSearch(
         {
             query: (query, limit) => {
                 const state = preferences();
-                if (state.status !== "ready" || !query) return [];
+                if (!query) return [];
                 const t = translate();
-                const candidates = (state.value.entries ?? []).map(({ schema }) => ({
+                const candidates = (state.status === "ready" ? state.value.entries ?? [] : []).map(({ schema }) => ({
                     id: schema.id,
                     title: t(schema.label),
                     description: t("settings.category." + schema.category),
@@ -38,7 +39,15 @@ export function registerBuiltinSearch(
                     resource: schema.id,
                     action: { id: actionIDs.settings, args: { category: schema.category } },
                 }));
-                return rankMatches(candidates, searchTerms(query), (item) => [
+                const pages = get(registry.settingsPages).map((page) => ({
+                    id: page.id,
+                    title: t(page.title),
+                    description: t("settings.extensionPages"),
+                    details: [page.title, page.owner, page.extensionName].join(" "),
+                    resource: page.id,
+                    action: { id: actionIDs.settings, args: { page: page.id } },
+                }));
+                return rankMatches([...candidates, ...pages], searchTerms(query), (item) => [
                     item.title, item.description, item.details, item.resource,
                 ]).slice(0, limit).map(({ details: _details, ...item }) => item);
             },

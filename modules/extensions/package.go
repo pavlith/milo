@@ -151,7 +151,7 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 	check := func(e protocol.Entry, titleRequired bool) error {
 		if len(seen) >= 100 || !owns(m.ID, e.ID) || seen[e.ID] || len(e.Title) > 160 ||
 			(titleRequired && strings.TrimSpace(e.Title) == "") || e.Order < -10000 || e.Order > 10000 ||
-			!slices.Contains([]string{"", "box", "file", "search", "terminal"}, e.Icon) {
+			!slices.Contains([]string{"", "box", "file", "search", "terminal", "mail"}, e.Icon) {
 			return fmt.Errorf("invalid or duplicate contribution: %s", e.ID)
 		}
 		seen[e.ID] = true
@@ -192,10 +192,10 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 			return fmt.Errorf("invalid view placement: %s", item.ID)
 		}
 	}
-	if !frontend && len(c.Editors)+len(c.Views)+len(c.Panels)+len(c.StatusItems) > 0 {
+	if !frontend && len(c.Editors)+len(c.Views)+len(c.Panels)+len(c.StatusItems)+len(c.SettingsPages) > 0 {
 		return errors.New("UI contributions require a frontend")
 	}
-	for _, items := range [][]protocol.Entry{c.Panels, c.StatusItems} {
+	for _, items := range [][]protocol.Entry{c.Panels, c.StatusItems, c.SettingsPages} {
 		for _, item := range items {
 			if err := check(item, true); err != nil {
 				return err

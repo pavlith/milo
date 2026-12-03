@@ -13,18 +13,32 @@ const translate =
 
 const locales = import.meta.glob<Locale>(["../locale/*.json", "!../locale/en.json"], { import: "default" });
 
-export const t = readable(translate(), (set) => {
-    const language = navigator.language.split("-")[0];
-    const load = locales[`../locale/${language}.json`];
-    if (!load) return;
+const browserLanguage = () => navigator.language.split("-")[0];
 
-    let active = true;
-    load()
-        .then((locale) => {
-            if (active) set(translate(locale));
-        })
-        .catch(() => {
-            // The English dictionary is available even if a locale chunk fails to load.
+export const language = readable(browserLanguage(), (set) => {
+    const update = () => set(browserLanguage());
+    window.addEventListener("languagechange", update);
+    update();
+    return () => window.removeEventListener("languagechange", update);
+});
+
+export const t = readable(translate(), (set) => {
+    let revision = 0;
+    const unsubscribe = language.subscribe((language) => {
+        const request = ++revision;
+        const load = locales[`../locale/${language}.json`];
+        if (!load) {
+            set(translate());
+            return;
+        }
+        void load().then((locale) => {
+            if (request === revision) set(translate(locale));
+        }).catch(() => {
+            if (request === revision) set(translate());
         });
-    return () => (active = false);
+    });
+    return () => {
+        revision++;
+        unsubscribe();
+    };
 });

@@ -99,6 +99,7 @@ type Contributions struct {
 	Menus           []Menu           `json:"menus,omitempty"`
 	HeaderActions   []HeaderAction   `json:"headerActions,omitempty"`
 	Panels          []Entry          `json:"panels,omitempty"`
+	SettingsPages   []Entry          `json:"settingsPages,omitempty"`
 	StatusItems     []Entry          `json:"statusItems,omitempty"`
 	Actions         []Action         `json:"actions,omitempty"`
 	SearchProviders []SearchProvider `json:"searchProviders,omitempty"`

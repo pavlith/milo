@@ -50,7 +50,6 @@
     const { preferences, window: windowControls, lifecycle } = platform;
     let layout: ReturnType<typeof WorkbenchLayout> | undefined = $state();
     let paletteOpen = $state(false);
-    const extensionsOpen = writable(false);
     let query = $state("");
     let paletteOrigin = $state.raw<HTMLElement>();
     let focusedElement = $state.raw<Element | null>(null);
@@ -102,7 +101,7 @@
     let editor = $state.raw(manager.state);
     let groupIndex = $derived(editor.groups.findIndex(({ id }) => id === editor.focusedGroupId));
     let active = $derived(activeTab(editor.groups[groupIndex]));
-    let modal = $derived($settingsOpen || $extensionsOpen || !!(dialog.prompt || dialog.failure));
+    let modal = $derived($settingsOpen || !!(dialog.prompt || dialog.failure));
 
     const isRegionOpen = (region: ResizableRegion) => layout?.isOpen(region) ?? false;
     const isFocusMode = () => layout?.isFocusMode() ?? false;
@@ -196,9 +195,10 @@
             maximizePanel: Maximize2,
         });
     });
-    registerSystemContributions(contributions, (id) => {
+    const systemContributions = registerSystemContributions(contributions, (id) => {
         if (selectPanel(id)) layout?.setOpen("panel", true);
     }, preferences, settings);
+    lifetime.add(systemContributions.dispose);
     registerBuiltinSearch(
         contributions,
         () => $actions,
@@ -236,7 +236,7 @@
             toast.error($t("workbench.command.catalogError"));
         }, nativeCommandIcon);
         lifetime.add(disconnect);
-        const disconnectExtensions = connectExtensions(contributions, manager, extensionsOpen, (owner) => {
+        const disconnectExtensions = connectExtensions(contributions, manager, systemContributions.navigation, (owner) => {
             layout?.forgetActivity(owner);
             if (panelPreference?.owner === owner) setPanelPreference();
         });

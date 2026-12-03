@@ -17,6 +17,7 @@ export interface Contributions {
     "menus"?: Menu[] | null;
     "headerActions"?: HeaderAction[] | null;
     "panels"?: Entry[] | null;
+    "settingsPages"?: Entry[] | null;
     "statusItems"?: Entry[] | null;
     "actions"?: Action[] | null;
     "searchProviders"?: SearchProvider[] | null;

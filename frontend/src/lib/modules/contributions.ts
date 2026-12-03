@@ -8,7 +8,7 @@ import type { Action } from "./action/registry";
 import NotificationCenter from "./notify/center.svelte";
 import { notificationCenterOpen } from "./notify/desktop";
 import SettingsDialog from "./settings/settings-dialog.svelte";
-import { createSettingsNavigation, settingsFocus, settingsOpen } from "./settings/dialog";
+import { createSettingsNavigation } from "./settings/dialog";
 import type { createSettingsState } from "./settings/state";
 import TaskProgress from "./task/footer.svelte";
 
@@ -23,7 +23,7 @@ export function registerSystemContributions(
     settings: ReturnType<typeof createSettingsState>["settings"]
 ) {
     const navigation = createSettingsNavigation(preferences);
-    const settingsDialog: Component = (anchor) => SettingsDialog(anchor, navigation);
+    const settingsDialog: Component = (anchor) => SettingsDialog(anchor, { ...navigation, pages: registry.settingsPages });
     const disposeSettings = registry.activate("milo.settings", (add) => {
         add(
             "activity",
@@ -54,6 +54,8 @@ export function registerSystemContributions(
                 available,
                 validate: (args) => {
                     if (!Object.keys(args).length) return true;
+                    if (Object.keys(args).length !== 1) return false;
+                    if (args.page) return get(registry.settingsPages).some(({ id }) => id === args.page);
                     const state = get(settings);
                     return (
                         Object.keys(args).length === 1 &&
@@ -61,11 +63,7 @@ export function registerSystemContributions(
                         !!state.value.entries?.some(({ schema }) => schema.category === args.category)
                     );
                 },
-                run: ({ category }) => {
-                    if (category) navigation.selectCategory(category);
-                    settingsFocus.capture();
-                    settingsOpen.set(true);
-                },
+                run: ({ category, page }) => navigation.openCategory(page || category),
             }
         );
     });
@@ -128,7 +126,10 @@ export function registerSystemContributions(
         );
     });
 
-    return () => {
-        for (const dispose of [disposeNotify, disposeTasks, disposeLogger, disposeSettings]) void dispose();
+    return {
+        navigation,
+        dispose() {
+            for (const dispose of [disposeNotify, disposeTasks, disposeLogger, disposeSettings]) void dispose();
+        },
     };
 }

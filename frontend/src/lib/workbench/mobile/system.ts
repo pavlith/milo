@@ -1,3 +1,4 @@
+import { get } from "svelte/store";
 import type { Setting } from "../../../../bindings/github.com/pavlith/milo/modules/settings/models";
 import type { ContributionRegistry } from "../../contributions.ts";
 import { actionIDs, workbenchOwner } from "../../modules/action/ids.ts";
@@ -18,7 +19,8 @@ export function registerMobileSystem(
     settingsId: string,
     settings: () => readonly Setting[],
     selectCategory: (category: string | undefined) => void,
-    icons: Partial<Record<"settings" | "notifications" | "tasks" | "output", ActionIcon>>
+    icons: Partial<Record<"settings" | "notifications" | "tasks" | "output", ActionIcon>>,
+    openSettingsPage: (id: string) => void
 ) {
     const available = ({ layer }: { layer: string }) => layer !== "modal";
     registry.register(
@@ -30,8 +32,11 @@ export function registerMobileSystem(
             available,
             validate: (args) =>
                 !Object.keys(args).length ||
-                (Object.keys(args).length === 1 && settings().some(({ schema }) => schema.category === args.category)),
-            run: ({ category }) => {
+                (Object.keys(args).length === 1 && (args.page
+                    ? get(registry.settingsPages).some(({ id }) => id === args.page)
+                    : settings().some(({ schema }) => schema.category === args.category))),
+            run: ({ category, page }) => {
+                if (page) return openSettingsPage(page);
                 selectCategory(category);
                 open(settingsId);
             },

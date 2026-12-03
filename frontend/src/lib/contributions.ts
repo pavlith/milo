@@ -77,7 +77,10 @@ export type StatusItem = Labeled & {
 
 type Editor = EditorRegistration & Entry;
 type ActionDefinition = Omit<Action, "title"> & { title: string; formatTitle?: Exclude<Action["title"], string> };
+export type SettingsPage = Labeled & { extensionName: string } & ContributionComponent;
+
 type Definitions = {
+    settingsPage: SettingsPage;
     activity: Activity;
     view: View;
     editor: Editor;
@@ -124,10 +127,10 @@ interface Handle {
     release: () => void;
 }
 
-function orderedRegistry<T extends Entry>() {
+function orderedRegistry<T extends Entry>(compareTies = (_a: T, _b: T) => 0) {
     const entries = new Map<string, T>();
     const { subscribe, set } = writable<readonly T[]>([]);
-    const publish = () => set([...entries.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
+    const publish = () => set([...entries.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || compareTies(a, b)));
     return {
         subscribe,
         register(definition: T) {
@@ -145,6 +148,7 @@ function orderedRegistry<T extends Entry>() {
 }
 
 export class ContributionRegistry {
+    readonly settingsPages = orderedRegistry<SettingsPage>((a, b) => a.id < b.id ? -1 : Number(a.id !== b.id));
     readonly activities = orderedRegistry<Activity>();
     readonly views = orderedRegistry<View>();
     readonly editors = new EditorRegistry();
@@ -257,6 +261,8 @@ export class ContributionRegistry {
     #register(owner: string, registration: Registration): () => void {
         const [kind, metadata, runtime] = registration;
         switch (kind) {
+            case "settingsPage":
+                return this.settingsPages.register({ ...metadata, ...runtime, owner });
             case "activity":
                 return this.activities.register({ ...metadata, ...runtime, owner });
             case "view":

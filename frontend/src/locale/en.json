@@ -217,6 +217,7 @@
     "settings.defaultValue": "Default value ({0})",
     "settings.enabled": "On",
     "settings.disabled": "Off",
+    "settings.extensionPages": "Extension Settings",
     "settings.categories": "Settings categories",
     "settings.reset": "Reset",
     "settings.resetNamed": "Reset {0}",

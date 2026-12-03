@@ -13,8 +13,20 @@ export interface Notification {
     actions?: ActionReference[];
 }
 
+export const colorTokens = [
+    "background", "foreground", "sidebar", "sidebar-foreground", "muted", "muted-foreground",
+    "border", "input", "selection", "selection-foreground", "accent", "accent-foreground",
+    "ring", "destructive", "primary", "primary-foreground",
+] as const;
+
+export interface Appearance {
+    theme: "light" | "dark";
+    locale: "en" | "ru";
+    colors: Partial<Record<(typeof colorTokens)[number], string>>;
+}
+
 export interface Surface {
-    kind: "view" | "editor" | "panel" | "statusItem";
+    kind: "view" | "editor" | "panel" | "statusItem" | "settings";
     id: string;
     theme: "light" | "dark";
     resource?: string;
@@ -30,6 +42,8 @@ export class BridgeError extends Error {
 
 export function connect(timeoutMS = 3000): Promise<{
     surface: Surface;
+    onAppearance: (listener: (appearance: Appearance) => void) => () => void;
+    openSettings: (id: string) => Promise<boolean>;
     log: (message: string, level?: "debug" | "info" | "warn" | "error") => Promise<void>;
     notify: (message: Notification) => Promise<string>;
     invoke: (reference: ActionReference) => Promise<boolean>;
@@ -41,6 +55,8 @@ export function connect(timeoutMS = 3000): Promise<{
     if (!nonce || window.parent === window) return Promise.reject(new Error("Milo extension frame required"));
     const { port1: port, port2: remote } = new MessageChannel();
     const pending = new Map<number, (event?: MessageEvent) => void>();
+    const listeners = new Set<(appearance: Appearance) => void>();
+    let appearance: Appearance;
     let connected = false;
     let closed = false;
     let next = 0;
@@ -49,6 +65,7 @@ export function connect(timeoutMS = 3000): Promise<{
         port.close();
         for (const resolve of pending.values()) resolve();
         pending.clear();
+        listeners.clear();
     };
     const call = <T>(method: string, params: unknown) =>
         new Promise<T>((resolve, reject) => {
@@ -79,8 +96,16 @@ export function connect(timeoutMS = 3000): Promise<{
                 if (event.data?.type !== "milo.connected" || event.data.version !== apiVersion) return;
                 connected = true;
                 clearTimeout(timer);
+                appearance = event.data.appearance ?? { theme: event.data.surface.theme, locale: "en", colors: {} };
                 resolve({
                     surface: event.data.surface,
+                    onAppearance(listener) {
+                        if (closed) return () => {};
+                        listeners.add(listener);
+                        listener(appearance);
+                        return () => listeners.delete(listener);
+                    },
+                    openSettings: (id) => call("settings.open", { id }),
                     log: (message, level) => call("logger.write", { message, level }),
                     notify: (message) => call("notify.publish", message),
                     invoke: (reference) => call("action.invoke", reference),
@@ -88,6 +113,11 @@ export function connect(timeoutMS = 3000): Promise<{
                     themePreference: () => call("settings.theme", null),
                     close,
                 });
+                return;
+            }
+            if (event.data?.type === "milo.appearance") {
+                appearance = event.data.appearance;
+                for (const listener of listeners) listener(appearance);
                 return;
             }
             const id = event.data?.id;

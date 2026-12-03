@@ -8,7 +8,7 @@
     import { Switch } from "$lib/components/ui/switch";
     import { t } from "$lib/i18n";
     import { actionIDs, workbenchOwner } from "$lib/modules/action/ids";
-    import { availableSettingsCategory, filterSettings } from "$lib/modules/settings/entries";
+    import { availableSettingsCategory, filterSettings, filterSettingsPages } from "$lib/modules/settings/entries";
     import { themeID } from "$lib/modules/settings/ids";
     import type { ThemeMode } from "$lib/platform/types";
     import { useSystemState } from "$lib/modules/system-state";
@@ -26,7 +26,8 @@
     const {
         preferences,
         settingsCategory,
-        runtime: { actions, lifetime },
+        runtime: { actions, contributions: { settingsPages }, lifetime },
+        openSettingsPage,
         openResource,
     } = getMobileContext();
     const { settings, settingPending, updateSetting, resetSettingsCategory } = useSystemState();
@@ -38,6 +39,7 @@
     const categoryEntries = $derived(entries.filter(({ schema }) => schema.category === category));
     const searching = $derived(!!query.trim());
     const results = $derived(searching ? filterSettings(entries, query, $t) : categoryEntries);
+    const pages = $derived(filterSettingsPages($settingsPages, query, $t));
     const themeEntry = $derived(entries.find(({ schema }) => schema.id === themeID));
 
     async function change(run: () => PromiseLike<unknown> | undefined, sessionTheme?: ThemeMode | "reset") {
@@ -206,6 +208,14 @@
             {$t("settings.resetCategory")}
         </Button>
     {/if}
+{/if}
+
+{#if pages.length}
+    <Section title={$t("settings.extensionPages")}>
+        {#each pages as page (page.id)}
+            <ListItem title={$t(page.title)} icon={page.icon ?? Puzzle} navigates onclick={() => openSettingsPage(page.id)} />
+        {/each}
+    </Section>
 {/if}
 
 <Section title={$t("mobile.system.title")}>

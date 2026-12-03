@@ -1,4 +1,4 @@
-import type { RegisterContribution } from "$lib/contributions";
+import type { ContributionComponent, RegisterContribution } from "$lib/contributions";
 import type { EditorRenderer } from "$lib/editors/registry";
 import { workbenchOwner } from "$lib/modules/action/ids";
 import { nativeCommandIcon } from "$lib/modules/command-icons";
@@ -14,6 +14,7 @@ const owner = "milo.extensions";
 
 export interface BundledUI {
     editors?: Readonly<Record<string, () => Promise<{ default: EditorRenderer }>>>;
+    settingsPages?: Readonly<Record<string, NonNullable<ContributionComponent["load"]>>>;
     headerTargets?: Readonly<Record<string, string>>;
     registerDestinations?: (add: RegisterContribution) => void;
 }
@@ -66,6 +67,13 @@ export function connectMobileExtensions(
             const ui = bundledUI[manifest.id];
             const dispose = contributions.activate(manifest.id, (add) => {
                 ui?.registerDestinations?.(add);
+                for (const { id, title, order, icon } of manifest.contributes.settingsPages ?? []) {
+                    const load = ui?.settingsPages?.[id];
+                    if (!load) throw new Error(`Missing bundled settings renderer: ${id}`);
+                    add("settingsPage", { id, title, order, extensionName: manifest.name }, {
+                        load, icon: nativeCommandIcon(icon ?? ""),
+                    });
+                }
                 for (const { id, title, order, icon, resource } of manifest.contributes.editors ?? []) {
                     const load = ui?.editors?.[id];
                     if (!load) throw new Error(`Missing bundled editor: ${id}`);

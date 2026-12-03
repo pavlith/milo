@@ -25,6 +25,7 @@ function createRegistry() {
 
 function activateFixture(registry, run = () => {}) {
     return registry.activate(owner, (add) => {
+        add("settingsPage", { id: id("settings"), title, extensionName: title }, { load });
         add("activity", { id: id("activity"), title }, {});
         add("view", { id: id("view"), title, activity: id("activity"), action }, {});
         add("editor", { id: id("editor"), title, kind: "singleton" }, { load });
@@ -49,6 +50,7 @@ test("a trusted fixture registers each contribution and owner cleanup releases o
     const dispose = activateFixture(registry, () => calls++);
 
     assert.deepEqual(updates.at(-1), [otherOwner + ".panel", id("panel")]);
+    assert.equal(get(registry.settingsPages)[0].id, id("settings"));
     assert.equal(get(registry.activities)[0].id, id("activity"));
     assert.deepEqual(get(registry.views)[0].action, action);
     const editor = registry.editors.get(id("editor"));
@@ -63,6 +65,7 @@ test("a trusted fixture registers each contribution and owner cleanup releases o
 
     assert.equal(await registry.removeOwner(owner), true);
     assert.deepEqual(updates.at(-1), [otherOwner + ".panel"]);
+    assert.deepEqual(get(registry.settingsPages), []);
     assert.deepEqual(get(registry.activities), []);
     assert.deepEqual(get(registry.views), []);
     assert.deepEqual(registry.editors.listChoices(), []);
@@ -148,4 +151,18 @@ test("dirty editor cancellation keeps the owner active and individual disposal c
     assert.equal(registry.actions.lookup(action.id), undefined);
     assert.equal(await registry.removeOwner(owner), true);
     assert.deepEqual(manager.focusedGroup.tabs, []);
+});
+
+test("settings pages sort by order and ID and roll back atomically", async () => {
+    const registry = createRegistry();
+    const meta = { title, extensionName: title };
+    registry.register(owner, "settingsPage", { ...meta, id: id("z") }, { load });
+    registry.register(owner, "settingsPage", { ...meta, id: id("a") }, { load });
+    assert.throws(() => registry.activate(owner, (add) => {
+        add("settingsPage", { ...meta, id: id("temporary"), order: -1 }, { load });
+        add("settingsPage", { ...meta, id: id("z") }, { load });
+    }), /duplicate/i);
+    assert.deepEqual(get(registry.settingsPages).map(({ id }) => id), [id("a"), id("z")]);
+    await registry.removeOwner(owner);
+    assert.deepEqual(get(registry.settingsPages), []);
 });

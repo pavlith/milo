@@ -1,0 +1,11 @@
+{
+    "settings.extensionPages": "Настройки расширений",
+    "settings.search": "Поиск настроек",
+    "settings.categories": "Категории",
+    "settings.category.general": "Общие",
+    "settings.category.appearance": "Внешний вид",
+    "settings.category.workbench": "Рабочая область",
+    "tab.settings": "Настройки",
+    "extensions.title": "Расширения",
+    "system.loading": "Загрузка…"
+}

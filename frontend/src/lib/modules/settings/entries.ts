@@ -1,3 +1,4 @@
+import type { SettingsPage } from "../../contributions.ts";
 import type { PreferenceStorage } from "../../platform/types.ts";
 import type { Change, Setting, Snapshot } from "../../../../bindings/github.com/pavlith/milo/modules/settings/models";
 
@@ -65,4 +66,12 @@ export function availableSettingsCategory(categories: readonly string[], selecte
         : categories.includes("general")
           ? "general"
           : (categories[0] ?? "general");
+}
+
+export function filterSettingsPages(pages: readonly SettingsPage[], query: string, translate: (key: string) => string) {
+    const terms = settingsSearchTerms(query);
+    return pages.filter(({ id, title, owner, extensionName }) => {
+        const text = [translate(title), title, id, owner, extensionName].join(" ").toLowerCase();
+        return terms.every((term) => text.includes(term));
+    });
 }

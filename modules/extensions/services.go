@@ -208,6 +208,18 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 		default:
 			return nil, unavailable()
 		}
+	case "settings.open":
+		if !ui {
+			return nil, denied()
+		}
+		var req protocol.Reference
+		if protocol.Decode(params, &req) != nil || len(req.Args) != 0 || !owns(owner, req.ID) {
+			return nil, invalid()
+		}
+		if !slices.ContainsFunc(a.Manifest.Contributes.SettingsPages, func(page protocol.Entry) bool { return page.ID == req.ID }) {
+			return nil, denied()
+		}
+		return true, nil
 	case "surface.open":
 		if !ui {
 			return nil, denied()
