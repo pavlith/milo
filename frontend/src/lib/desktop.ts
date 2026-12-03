@@ -2,7 +2,11 @@ import { Events, Flags } from "@wailsio/runtime";
 import { MiloCloseRequested } from "../../bindings/events";
 import type { EditorManager } from "./editors/manager";
 
-export function connectDesktop(manager: EditorManager, onReady: (customTitlebar: boolean) => void): () => void {
+export function connectDesktop(
+    manager: EditorManager,
+    onReady: (customTitlebar: boolean) => void,
+    beforeClose: () => void
+): () => void {
     let disposed = false;
     let pending: number | undefined;
     let unsubscribe: (() => void) | undefined;
@@ -16,7 +20,10 @@ export function connectDesktop(manager: EditorManager, onReady: (customTitlebar:
                 pending = data;
                 const resolve = (approved: boolean) => ResolveWindowClose(data, approved);
                 void manager
-                    .requestShutdown(() => resolve(true))
+                    .requestShutdown(() => {
+                        beforeClose();
+                        return resolve(true);
+                    })
                     .then((approved) => (approved ? undefined : resolve(false)))
                     .catch(async (error: unknown) => {
                         report(error);

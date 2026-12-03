@@ -33,7 +33,7 @@
     import { SearchRegistry } from "$lib/modules/search/registry";
     import { settings, settingsOpen } from "$lib/modules/settings/state";
     import SettingsTheme from "$lib/modules/settings/theme.svelte";
-    import { loadWorkbench, saveWorkbench, type ResizableRegion } from "$lib/state";
+    import { loadWorkbench, workspacePersistence, type ResizableRegion } from "$lib/state";
     import { registerEditorActions } from "$lib/workbench-editor-actions";
     import { registerLayoutActions } from "$lib/workbench-layout-actions";
     import { registerWorkbenchMenu } from "$lib/workbench-menu";
@@ -202,14 +202,14 @@
 
     let overlays = $derived($views.filter((view): view is ComponentView => view.region === "overlay"));
 
-    $effect(() => saveWorkbench(editor, registry));
+    const persistence = workspacePersistence(registry);
 
     onMount(() => {
         const syncFocus = () => (focusedElement = document.activeElement);
         const settleFocus = () => queueMicrotask(syncFocus);
         document.addEventListener("focusin", syncFocus);
         document.addEventListener("focusout", settleFocus);
-        const disconnectDesktop = connectDesktop(manager, (titlebar) => (customTitlebar = titlebar));
+        const disconnectDesktop = connectDesktop(manager, (titlebar) => (customTitlebar = titlebar), () => persistence.flush(manager.state));
         const disconnect = connectCommandBackend(contributions);
         const disconnectExtensions = connectExtensions(contributions, manager, extensionsOpen, (owner) => {
             layout?.forgetActivity(owner);
@@ -224,7 +224,12 @@
         window.addEventListener("blur", endNavigation);
         window.addEventListener("pointerdown", endNavigation);
         const unsubscribeChoices = registry.subscribe(() => (choices = registry.listChoices()));
-        const unsubscribe = manager.subscribe((workspace) => (editor = workspace));
+        const unsubscribe = manager.subscribe((workspace) => {
+            editor = workspace;
+            persistence.schedule(workspace);
+        });
+        const flushWorkspace = () => persistence.flush(manager.state);
+        window.addEventListener("pagehide", flushWorkspace);
         return () => {
             document.removeEventListener("focusin", syncFocus);
             document.removeEventListener("focusout", settleFocus);
@@ -236,6 +241,8 @@
             window.removeEventListener("blur", endNavigation);
             window.removeEventListener("pointerdown", endNavigation);
             unsubscribe();
+            window.removeEventListener("pagehide", flushWorkspace);
+            persistence.dispose();
             unsubscribeChoices();
             disposeMenu();
             disposeSearch();

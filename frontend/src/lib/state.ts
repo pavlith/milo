@@ -37,13 +37,47 @@ export function loadWorkbench(registry: EditorRegistry, defaultEditor: EditorInp
     return restoreWorkbench(saved, registry, defaultEditor);
 }
 
-export function saveWorkbench(workspace: EditorWorkspace, registry: EditorRegistry) {
+// Coalesce bursts of editor changes. Serialize the latest workspace only when
+// the timer fires, and keep the last successful write for equality checks.
+export function workspacePersistence(
+    registry: EditorRegistry,
+    storage?: Pick<Storage, "getItem" | "setItem">,
+    delay = 250
+) {
+    let pending: EditorWorkspace | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let last: string | null = null;
     try {
-        localStorage.setItem(
-            workbenchStorageKey,
-            JSON.stringify({ version: workspaceVersion, editor: serializeEditorWorkspace(workspace, registry) })
-        );
+        last = (storage ?? localStorage).getItem(workbenchStorageKey);
     } catch {
-        // Keep the current session usable when storage is unavailable.
+        // Storage can be unavailable.
     }
+
+    function flush(workspace?: EditorWorkspace) {
+        clearTimeout(timer);
+        timer = undefined;
+        const latest = workspace ?? pending;
+        pending = undefined;
+        if (!latest) return;
+        try {
+            const value = JSON.stringify({ version: workspaceVersion, editor: serializeEditorWorkspace(latest, registry) });
+            if (value === last) return;
+            (storage ?? localStorage).setItem(workbenchStorageKey, value);
+            last = value;
+        } catch {
+            // Keep the session usable and allow a subsequent flush to retry.
+        }
+    }
+
+    return {
+        schedule(workspace: EditorWorkspace) {
+            pending = workspace;
+            clearTimeout(timer);
+            timer = setTimeout(() => flush(), delay);
+        },
+        flush,
+        dispose() {
+            flush();
+        },
+    };
 }
