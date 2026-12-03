@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mailClient } from "../../extensions/mail/shared/client.ts";
+import { mailClient } from "../../plugins/mail/shared/client.ts";
 
 test("mail filters are sent to the backend before pagination", async () => {
     const calls = [];

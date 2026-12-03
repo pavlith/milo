@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { folderIcon } from "../../extensions/mail/shared/folder-icon.ts";
+import { folderIcon } from "../../plugins/mail/shared/folder-icon.ts";
 
 test("sidebar and editor tabs use the same semantic folder icons", () => {
     assert.equal(folderIcon({ role: "inbox", name: "Incoming" }), "inbox");

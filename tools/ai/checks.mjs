@@ -4,7 +4,7 @@ import { areas, git, goPackages, isBinding } from "./changes.mjs";
 
 const validate = (kind, ...files) => ["node", "tools/ai/validate.mjs", kind, ...files];
 const task = (...args) => ["task", "--exit-code", ...args];
-const example = "extensions/examples/hello-world";
+const example = "examples/hello-world";
 
 export function checks(files, mode, { exists, hasGo, tracked }) {
     const selected = new Set(files.flatMap(file => file.areas));
@@ -44,7 +44,7 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
     } else {
         if (includes("frontend") || includes("sdk") || paths.includes("tools/ai/i18n.mjs")) plan.push(task("i18n:check"));
         if (includes("frontend") || includes("sdk")) plan.push(task("frontend:check"), task("frontend:test"));
-        if (paths.some(path => path.startsWith("extensions/mail/"))) plan.push(task("mail:verify"));
+        if (paths.some(path => path.startsWith("plugins/mail/"))) plan.push(task("mail:verify"));
         if (includes("go") || nativeAndroid || includes("sdk")) {
             const packages = new Set(goPackages(files, hasGo));
             if (includes("sdk")) packages.add("./services/plugins");

@@ -3,8 +3,8 @@ package bundled
 import (
 	"context"
 
-	"github.com/pavlith/milo/extensions/mail"
-	"github.com/pavlith/milo/extensions/mail/backend"
+	"github.com/pavlith/milo/plugins/mail"
+	"github.com/pavlith/milo/plugins/mail/backend"
 	"github.com/pavlith/milo/services/plugins"
 	milo "github.com/pavlith/milo/sdk/go"
 	"github.com/wailsapp/wails/v3/pkg/application"

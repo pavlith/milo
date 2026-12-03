@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@source "../../extensions/mail/accounts.svelte";
+@source "../../plugins/mail/accounts.svelte";
 
 @custom-variant dark (&:is(.dark *));
 

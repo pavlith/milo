@@ -37,7 +37,7 @@ The donor currently uses modernc.org/sqlite, emersion IMAP/message/SASL packages
 | 11.4 | Drafts, composer, SMTP delivery and attachment handling. Dirty-close protection, correct recipient/identity selection, explicit send confirmation and failure recovery. |
 | 11.5 | Foreground sync, task progress/cancellation, notifications and scoped performance/compatibility verification. Consolidate real device and Desktop acceptance. |
 
-Prefer a separately buildable `extensions/mail/` module, using the existing independent Hello World and bundled registration pattern. The final package name, exported types, migration shape and any additional SDK method names should be selected with the first concrete vertical slice, not specified speculatively in Core.
+Prefer a separately buildable `plugins/mail/` module, using the existing independent Hello World and bundled registration pattern. The final package name, exported types, migration shape and any additional SDK method names should be selected with the first concrete vertical slice, not specified speculatively in Core.
 
 ## Acceptance and current limitations
 
@@ -48,7 +48,7 @@ The first Mail release should establish a real read/write mail workflow through 
 
 ### 11.1 first increment — private storage foundation
 
-An independent `extensions/mail/` Go module now defines Mail's initial account/folder/message schema, cancellable bounded list reads, a plaintext message read and an explicit credential storage interface. Synthetic tests cover pagination, scope, persistence, cancellation and schema rejection. The SQLite dependency is selected from the donor, without importing donor source or attaching it to Core. Verification of dependency resolution, tests, and Android compatibility is pending. The manifest, secure credential adapter, bounded SDK data transport and resource registration remain open; 11.1 is not complete. No new runtime contribution is enabled while the Core Android CI baseline remains unconfirmed.
+An independent `plugins/mail/` Go module now defines Mail's initial account/folder/message schema, cancellable bounded list reads, a plaintext message read and an explicit credential storage interface. Synthetic tests cover pagination, scope, persistence, cancellation and schema rejection. The SQLite dependency is selected from the donor, without importing donor source or attaching it to Core. Verification of dependency resolution, tests, and Android compatibility is pending. The manifest, secure credential adapter, bounded SDK data transport and resource registration remain open; 11.1 is not complete. No new runtime contribution is enabled while the Core Android CI baseline remains unconfirmed.
 
 ### 11.1 second increment — bounded data transport and Mail handler
 

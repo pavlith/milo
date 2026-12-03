@@ -1,6 +1,6 @@
 # Mail extension
 
-Mail uses extension-private storage and a shared Go backend for Linux and Android. [Migration plan](../../docs/stages/extensions/mail.md)
+Mail uses extension-private storage and a shared Go backend for Linux and Android. [Migration plan](../../docs/stages/plugins/mail.md)
 
 From the repository root:
 
@@ -8,7 +8,7 @@ From the repository root:
     task mail:package
 
 In a Milo Linux build with resource editor support, open **Edit → Extensions**, install the
-absolute path to `extensions/mail/dist/package`, review the permissions
+absolute path to `plugins/mail/dist/package`, review the permissions
 and activate Mail. Select Mail in the activity bar and open a folder from the account tree. The Primary Sidebar header refreshes local accounts and expanded folders without recreating the view. Account-level sync remains a separate action.
 Use **Create demo mailbox** to insert a reserved synthetic account with two
 folders and three local messages. Activation never seeds data automatically.
@@ -29,7 +29,7 @@ cross-compiles the Go backend for Android arm64.
 2. Select **Save account**. Linux uses the unlocked default collection of the desktop Secret Service. Android uses Wails encrypted storage backed by Android Keystore.
 3. Select **Sync account**. Mail discovers selectable IMAP folders and reads the latest 50 INBOX messages over verified implicit TLS. Use **Cancel sync** to interrupt it or **Change password** to replace the saved password.
 
-Mail caches bounded plaintext previews and read/starred flags locally. Sync is manual. Account sync discovers folders and refreshes INBOX; open another folder and select Sync folder to fetch its latest 50 messages. Opening an unread message schedules an automatic read update after any active operation. The reader and message list support marking read/unread and starring, and the list supports selecting up to 20 cached messages in one folder for a bulk read-state change. All/Unread/Starred filters run in SQLite before pagination. Folder counts are counts of **cached unread messages**, not the entire remote folder. Remote flag writes use verified implicit TLS, UIDVALIDITY and UID-scoped IMAP STORE followed by FETCH confirmation; local state changes only after confirmation. The demo works without credentials. Flag operations are activation-owned jobs, serialized with account changes and sync. Offline flag writes are not queued. If the server changes flags but confirmation fails, resynchronize to reconcile the cache. Schema v4 adds starred flags and partial indexes. Schema v5 adds folder metadata and a chronological message index; existing accounts and messages are preserved. SMTP, OAuth, STARTTLS and attachment handling are future work. [11.2 verification](../../docs/stages/extensions/mail.md#112-second-increment--workbench-account-setup-and-manual-sync)
+Mail caches bounded plaintext previews and read/starred flags locally. Sync is manual. Account sync discovers folders and refreshes INBOX; open another folder and select Sync folder to fetch its latest 50 messages. Opening an unread message schedules an automatic read update after any active operation. The reader and message list support marking read/unread and starring, and the list supports selecting up to 20 cached messages in one folder for a bulk read-state change. All/Unread/Starred filters run in SQLite before pagination. Folder counts are counts of **cached unread messages**, not the entire remote folder. Remote flag writes use verified implicit TLS, UIDVALIDITY and UID-scoped IMAP STORE followed by FETCH confirmation; local state changes only after confirmation. The demo works without credentials. Flag operations are activation-owned jobs, serialized with account changes and sync. Offline flag writes are not queued. If the server changes flags but confirmation fails, resynchronize to reconcile the cache. Schema v4 adds starred flags and partial indexes. Schema v5 adds folder metadata and a chronological message index; existing accounts and messages are preserved. SMTP, OAuth, STARTTLS and attachment handling are future work. [11.2 verification](../../docs/stages/plugins/mail.md#112-second-increment--workbench-account-setup-and-manual-sync)
 
 The mobile composition uses the Core shadcn-svelte Button and a touch-oriented layout. It reads messages through the active owner session and Workbench call boundary.
 
@@ -40,9 +40,9 @@ Mail uses `locale/en.json` and `locale/ru.json` for desktop, Android and manifes
 ## Installation diagnostics
 
 The package task prints the absolute installation directory after verifying
-the manifest, locale dictionaries, isolated HTML and executable. Select that directory, not `extensions/mail`,
-`extensions/mail/dist` or the frontend build directory. If installing fails,
-run `task --dir extensions/mail verify-package` to check the assembled files
+the manifest, locale dictionaries, isolated HTML and executable. Select that directory, not `plugins/mail`,
+`plugins/mail/dist` or the frontend build directory. If installing fails,
+run `task --dir plugins/mail verify-package` to check the assembled files
 without rebuilding. If the backend lacks execute permissions, rebuild on a
 Linux filesystem that supports Unix modes. Reinstallation requires deactivating
 and uninstalling the old package first; its private data is retained.

@@ -53,7 +53,7 @@ Use **Customize Layout** or **View** to toggle panes, enter Focus Mode or reset 
 
 Open **Settings** from the Activity Bar, **Edit → Settings** or the command palette to search preferences, reset a category, choose a color theme or select English, Russian or System under General → Language. **View → Output** opens the Bottom Panel. Select **Tasks** in its tab strip or use the Command Palette. The panel header can maximize, restore or close the panel. Double-click its divider to reset the height. The Status Bar opens the Notification Center. Click the active task progress indicator to open the Tasks tab directly. Task notifications include a **Tasks** action in the center and on live toasts. Launch with `task run:native` to use Linux system window decorations. [Workbench behavior](./docs/WORKBENCH.md)
 
-Open **Edit → Extensions** to choose a trusted local package folder, review its permissions and activate it explicitly. The Notification Center supports unread and severity filters and a Do Not Disturb toggle. The [Hello World example](extensions/examples/hello-world/README.md) builds separately and exercises the Go and TypeScript SDKs.
+Open **Edit → Extensions** to choose a trusted local package folder, review its permissions and activate it explicitly. The Notification Center supports unread and severity filters and a Do Not Disturb toggle. The [Hello World example](examples/hello-world/README.md) builds separately and exercises the Go and TypeScript SDKs.
 
 ## Generate and verify
 

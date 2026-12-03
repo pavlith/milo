@@ -88,7 +88,7 @@ test("quick, full and fallback plans select applicable read-only checks", () => 
     const sdk = plan(["sdk/typescript/index.ts"]);
     assert.ok(sdk.includes(task("sdk:check")));
     assert.ok(sdk.includes(task("i18n:check")));
-    assert.ok(plan(["extensions/mail/locale/ru.json"]).includes(task("mail:verify")));
+    assert.ok(plan(["plugins/mail/locale/ru.json"]).includes(task("mail:verify")));
     assert.ok(sdk.includes(task("frontend:test")));
     assert.ok(sdk.includes("go test ./services/plugins"));
     assert.ok(sdk.some(command => command.includes("hello-world/frontend exec svelte-check")));

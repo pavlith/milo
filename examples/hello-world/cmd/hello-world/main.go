@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/pavlith/milo/extensions/examples/hello-world/backend"
+	"github.com/pavlith/milo/examples/hello-world/backend"
 	milo "github.com/pavlith/milo/sdk/go"
 )
 

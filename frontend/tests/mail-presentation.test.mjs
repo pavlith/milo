@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { senderParts, senderInitials, listDate } from "../../extensions/mail/shared/presentation.ts";
+import { senderParts, senderInitials, listDate } from "../../plugins/mail/shared/presentation.ts";
 
 test("sender presentation uses stored data without inventing a display name", () => {
     assert.deepEqual(senderParts("person@example.invalid"), { name: "", address: "person@example.invalid" });

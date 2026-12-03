@@ -208,7 +208,7 @@ try {
                 if (!Object.hasOwn(en, key)) fail(join(core, "locale/en.json"), `unknown translation "${key}"`);
             }
         }
-        for (const extension of ["extensions/mail", "extensions/examples/hello-world"]) {
+        for (const extension of ["plugins/mail", "examples/hello-world"]) {
             const dir = join(root, extension);
             const translations = checkManifest(dir, true);
             for (const folder of ["frontend/src", "mobile"])

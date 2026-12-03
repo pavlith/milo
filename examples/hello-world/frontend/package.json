@@ -8,7 +8,7 @@
         "build": "svelte-check --tsconfig ./tsconfig.json && vite build && node bundle.mjs"
     },
     "dependencies": {
-        "@milo-platform/extension-ui": "link:../../../../sdk/typescript",
+        "@milo-platform/extension-ui": "link:../../../sdk/typescript",
         "svelte": "5.59.1",
         "tailwind-merge": "3.7.1",
         "tailwind-variants": "4.0.2"

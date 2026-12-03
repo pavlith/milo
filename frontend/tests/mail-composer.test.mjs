@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { blankDraft, draftArgs, mailClient } from "../../extensions/mail/shared/client.ts";
+import { blankDraft, draftArgs, mailClient } from "../../plugins/mail/shared/client.ts";
 
 test("draft arguments preserve Unicode and obey the existing action bounds", () => {
     const draft = {...blankDraft("draft","account"), subject:"Привет", body:"я🙂".repeat(700)};

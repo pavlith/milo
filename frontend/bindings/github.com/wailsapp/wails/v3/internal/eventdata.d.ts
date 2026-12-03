@@ -13,13 +13,10 @@ import type * as logger$0 from "../../../../pavlith/milo/services/logger/models.
 import type * as notification$0 from "../../../../pavlith/milo/services/notification/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import type * as settings$0 from "../../../../pavlith/milo/services/settings/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import type * as task$0 from "../../../../pavlith/milo/services/task/models.js";
-import type * as notification$0 from "../../../../pavlith/milo/services/notification/models.js";
 
 declare module "@wailsio/runtime" {
     namespace Events {

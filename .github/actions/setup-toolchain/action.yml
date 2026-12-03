@@ -20,7 +20,7 @@ runs:
         cache: pnpm
         cache-dependency-path: |
           frontend/pnpm-lock.yaml
-          extensions/examples/hello-world/frontend/pnpm-lock.yaml
+          examples/hello-world/frontend/pnpm-lock.yaml
     - name: Install host libraries
       shell: bash
       env:

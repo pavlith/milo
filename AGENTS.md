@@ -4,7 +4,7 @@ Use `dev` for development and `main` for stable releases. Check the branch and w
 
 - `desktop/` composes the Wails desktop host, `core/` owns platform-neutral lifecycle and core services, and `services/` implements built-in services.
 - `frontend/` contains the Svelte Workbench, shared runtime, and desktop and mobile UI. The host bridge lives in `frontend/bindings/`.
-- `sdk/` owns public Go and TypeScript extension contracts. `extensions/examples/` contains independent consumers. Keep application internals out of the SDK and domain features in extensions.
+- `sdk/` owns public Go and TypeScript extension contracts. `examples/` contains independent consumers. Keep application internals out of the SDK and domain features in `plugins/`.
 - `host_android.go` and `mobile/` adapt the shared runtime to Android. `wails.yaml`, `build/`, and `.github/` own packaging and CI.
 
 Use the [Taskfile](Taskfile.yml) as the development entry point. Start with `task ai:context` or `task ai:status` when you need orientation. Follow the [roadmap](docs/ROADMAP.md) to the relevant stage and the [documentation index](docs/README.md) to the contract you are changing.

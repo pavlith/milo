@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { activeMailboxFolder } from "../../extensions/mail/shared/sidebar-selection.ts";
+import { activeMailboxFolder } from "../../plugins/mail/shared/sidebar-selection.ts";
 
 const inbox = "pavlith.mail.inbox";
 const message = "pavlith.mail.message-editor";

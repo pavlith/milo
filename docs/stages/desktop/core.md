@@ -190,7 +190,7 @@ A local package must be trusted by the user. Native subprocesses use the user's 
 
 ## Stage 09 verification
 
-Hello World builds from `extensions/examples/hello-world` with its own Go module and frontend lockfile. It uses the public Go and TypeScript SDKs. The same HTML package renders a Primary Sidebar view, an interactive editor, and a footer status item. [Build and install instructions](../../../extensions/examples/hello-world/README.md)
+Hello World builds from `examples/hello-world` with its own Go module and frontend lockfile. It uses the public Go and TypeScript SDKs. The same HTML package renders a Primary Sidebar view, an interactive editor, and a footer status item. [Build and install instructions](../../../examples/hello-world/README.md)
 
 | Check | Result |
 | --- | --- |

@@ -10,7 +10,7 @@ const read = (file) => readFileSync(resolve(root, file));
 const files = git("ls-files", "-z").split("\0").filter(Boolean);
 const sources = files.filter((file) =>
     /\.(go|ts|svelte|css|mjs)$/.test(file) &&
-    (/^(desktop|core|services|mobile|frontend\/src|sdk|extensions)\//.test(file) || /^host_(android|desktop)\.go$/.test(file)) &&
+    (/^(desktop|core|services|mobile|frontend\/src|sdk|plugins|examples)\//.test(file) || /^host_(android|desktop)\.go$/.test(file)) &&
     !/(?:^|\/)(?:bindings|dist|node_modules|tests)\//.test(file) &&
     !/(?:_test\.go|\.test\.[^/]+|\.d\.ts)$/.test(file)
 );

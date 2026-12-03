@@ -4,7 +4,7 @@ Hello World is a separately built Linux amd64 developer extension. It uses Milo'
 
 ## Build and install
 
-Use Go, Node.js, pnpm and Go Task from the [Milo prerequisites](../../../README.md#prerequisites). From this directory run:
+Use Go, Node.js, pnpm and Go Task from the [Milo prerequisites](../../README.md#prerequisites). From this directory run:
 
 ```sh
 task package
@@ -32,10 +32,10 @@ same screen.
 
 The Linux Go executable and Android bundle use the shared handlers in
 `backend/`. On Linux, run **Start Hello World Demo Task** from the command
-palette and view the run in Tasks. [Bundled registration](../../../docs/stages/mobile/extension-runtime.md)
+palette and view the run in Tasks. [Bundled registration](../../docs/stages/mobile/extension-runtime.md)
 
 ## Localization
 
-The `locale/` directory contains English and Russian dictionaries for manifest metadata, the Svelte UI and backend messages. The isolated UI reads `bridge.surface.locale` and uses `onLocale` to update the greeting form without losing its contents. Android uses the same translator with the trusted Workbench locale store. Try sending a greeting with a name, switch languages, and open the Notifications and Tasks screens to see the translated labels. [Build a localized extension](../../../docs/EXTENSIONS.md#localizing-an-extension)
+The `locale/` directory contains English and Russian dictionaries for manifest metadata, the Svelte UI and backend messages. The isolated UI reads `bridge.surface.locale` and uses `onLocale` to update the greeting form without losing its contents. Android uses the same translator with the trusted Workbench locale store. Try sending a greeting with a name, switch languages, and open the Notifications and Tasks screens to see the translated labels. [Build a localized extension](../../docs/EXTENSIONS.md#localizing-an-extension)
 
-[Host and SDK contract](../../../docs/EXTENSIONS.md)
+[Host and SDK contract](../../docs/EXTENSIONS.md)

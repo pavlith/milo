@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { latestRequest, mergePage, readPages } from "../../extensions/mail/shared/pagination.ts";
+import { latestRequest, mergePage, readPages } from "../../plugins/mail/shared/pagination.ts";
 
 const key = (item) => item.id;
 

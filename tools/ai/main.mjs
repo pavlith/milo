@@ -28,7 +28,7 @@ function context() {
     console.log(`Repository
   desktop/, core/, services/  Go host, lifecycle and built-in services
   frontend/              Svelte Workbench, shared runtime and bindings
-  sdk/, extensions/      Public extension contracts and independent example
+  sdk/, plugins/, examples/  Public plugin contracts and implementations
   mobile/, host_android.go, build/android/  Android host and packaging
   build/linux/, wails.yaml, .github/          Linux packaging and platform CI
   .agents/skills/, tools/ai/                 Codex workflows and tooling

@@ -2,8 +2,8 @@
 package bundled
 
 import (
-	hello "github.com/pavlith/milo/extensions/examples/hello-world"
-	"github.com/pavlith/milo/extensions/examples/hello-world/backend"
+	hello "github.com/pavlith/milo/examples/hello-world"
+	"github.com/pavlith/milo/examples/hello-world/backend"
 	"github.com/pavlith/milo/services/plugins"
 )
 

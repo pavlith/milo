@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@milo-platform/extension-ui':
-        specifier: link:../../../../sdk/typescript
-        version: link:../../../../sdk/typescript
+        specifier: link:../../../sdk/typescript
+        version: link:../../../sdk/typescript
       svelte:
         specifier: 5.59.1
         version: 5.59.1

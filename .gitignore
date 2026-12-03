@@ -31,8 +31,8 @@ dist-ssr
 /.task/
 
 # Independently built extension frontends
-/extensions/examples/*/frontend/build/
-/extensions/mail/frontend/build/
+/examples/*/frontend/build/
+/plugins/mail/frontend/build/
 
 # Android local build configuration and artifacts
 *.apk

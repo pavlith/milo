@@ -1,4 +1,4 @@
-module github.com/pavlith/milo/extensions/mail
+module github.com/pavlith/milo/plugins/mail
 
 go 1.26.0
 

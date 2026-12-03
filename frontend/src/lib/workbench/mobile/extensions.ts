@@ -24,11 +24,11 @@ export interface BundledUI {
 const bundledUI: Readonly<Record<string, BundledUI>> = {
     "pavlith.mail": {
         settingsPages: {
-            "pavlith.mail.settings": () => import("../../../../../extensions/mail/mobile/settings.svelte"),
+            "pavlith.mail.settings": () => import("../../../../../plugins/mail/mobile/settings.svelte"),
         },
         editors: {
-            "pavlith.mail.composer": () => import("../../../../../extensions/mail/mobile/composer.svelte"),
-            "pavlith.mail.message-editor": () => import("../../../../../extensions/mail/mobile/message.svelte"),
+            "pavlith.mail.composer": () => import("../../../../../plugins/mail/mobile/composer.svelte"),
+            "pavlith.mail.message-editor": () => import("../../../../../plugins/mail/mobile/message.svelte"),
         },
         registerDestinations(add, title) {
             add(
@@ -36,14 +36,14 @@ const bundledUI: Readonly<Record<string, BundledUI>> = {
                 { id: "pavlith.mail.mobile", title, placement: "primary", order: 40 },
                 {
                     icon: nativeCommandIcon("mail"),
-                    load: () => import("../../../../../extensions/mail/mobile/inbox.svelte"),
+                    load: () => import("../../../../../plugins/mail/mobile/inbox.svelte"),
                 }
             );
         },
     },
     "example.hello": {
         editors: {
-            "example.hello.editor": () => import("../../../../../extensions/examples/hello-world/mobile/hello.svelte"),
+            "example.hello.editor": () => import("../../../../../examples/hello-world/mobile/hello.svelte"),
         },
         headerTargets: { "example.hello.task-header": "example.hello.editor" },
         registerDestinations(add, title) {
@@ -52,7 +52,7 @@ const bundledUI: Readonly<Record<string, BundledUI>> = {
                 { id: "example.hello.mobile", title, placement: "primary", order: 30 },
                 {
                     icon: nativeCommandIcon("box"),
-                    load: () => import("../../../../../extensions/examples/hello-world/mobile/destination.svelte"),
+                    load: () => import("../../../../../examples/hello-world/mobile/destination.svelte"),
                 }
             );
         },

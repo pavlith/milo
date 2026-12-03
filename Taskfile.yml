@@ -235,18 +235,18 @@ tasks:
   mail:package:
     desc: Build the standalone Linux Mail extension package
     cmds:
-      - task --dir extensions/mail package
+      - task --dir plugins/mail package
 
   mail:verify:
     desc: Verify the independent Mail module
     cmds:
-      - task --dir extensions/mail check
-      - task --dir extensions/mail test
+      - task --dir plugins/mail check
+      - task --dir plugins/mail test
 
   mail:android-check:
     desc: Cross-compile the Mail backend for Android arm64 without bundling it
     cmds:
-      - task --dir extensions/mail android-check
+      - task --dir plugins/mail android-check
 
   verify:checks:
     desc: Run host, Workbench and SDK checks and tests with existing dependencies
@@ -299,7 +299,7 @@ tasks:
   ci:hello-world:
     desc: Build and archive the independent Hello World extension
     cmds:
-      - task --dir extensions/examples/hello-world package
+      - task --dir examples/hello-world package
       - bash build/ci/archive-example.sh
 
   ci:linux:
@@ -404,7 +404,7 @@ tasks:
     vars:
       ARCH: '{{default "arm64" .ARCH}}'
     cmds:
-      # Wake fingerprints frontend/ while the Android bundle imports UI from extensions/.
+      # Wake fingerprints frontend/ while the Android bundle imports UI from plugins/ and examples/.
       - wails3 build --targets android/{{.ARCH}} --formats aab --force
 
   android:build:
