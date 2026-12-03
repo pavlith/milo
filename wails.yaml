@@ -11,6 +11,7 @@ android:
   application_id: io.github.pavlith.milo.platform
   display_name: Milo
   icon: app/icon.png
+  manifest: build/android/AndroidManifest.xml
 frontend:
   directory: frontend
   install: [pnpm, install, --frozen-lockfile]

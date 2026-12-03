@@ -13,7 +13,7 @@ Android Core 0.0.1 is an experimental test-signed build, not a Play Store releas
 - CI publishes `milo-android-arm64-debug` containing the versioned APK and SHA-256, with inspection reports separately.
 - Debug signing keys can differ between runners. Do not uninstall a previous APK to work around a signature mismatch without backing up needed data: uninstall deletes the app profile.
 
-The [last verified baseline APK](https://github.com/pavlith/milo/actions/runs/47083897092/artifacts/15708825333) was built from `4ac2062`. Final M09–M10 package CI remains pending. No new release or device acceptance is claimed until evidence is recorded.
+The [last verified baseline APK](https://github.com/pavlith/milo/actions/runs/47083897092/artifacts/15708825333) was built from `4ac2062`. The first M09–M10 Android run (`f0da3f2`) passed all 115 frontend tests and built the AAB and APK, but failed the added `Milo` label assertion. The previous APK badging report confirms that the pinned Wake generator left the default label `Wails App` despite the configured display name. The repository-owned Android manifest now uses the supported `android.manifest` replacement with the same upstream Activity, provider, service and permissions, changing only the label. The strict APK label check remains in place. Corrected package CI remains pending. No new release or device acceptance is claimed until evidence is recorded.
 
 ## Device acceptance
 

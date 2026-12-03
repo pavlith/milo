@@ -5,7 +5,7 @@
 ## Active work
 
 - Desktop 10.3.6 covers final cleanup, measurements and native X11/Wayland regression. Implemented increments with pending checks are listed below.
-- Mobile M06 connects the Android Workbench to the shared Go system modules. See the [verification record](stages/mobile/system-modules.md#verification) for build and device status.
+- Mobile M09–M10 stabilize Android Core 0.0.1. See the [performance record](stages/mobile/performance-verification.md) and [package/device acceptance](stages/mobile/android-core.md).
 
 ## Desktop
 
@@ -59,8 +59,8 @@ Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `s
 | M06 | [System Module Mobile UI](stages/mobile/system-modules.md) | Implemented; Linux/Android CI and browser smoke passed, native Android verification pending | M03–M05 |
 | M07 | [Mobile Extension Runtime](stages/mobile/extension-runtime.md) | Implemented; Linux/Android regression CI passed, device acceptance pending | M06 |
 | M08 | [Android Native Integration](stages/mobile/native-integration.md) | Implemented for supported capabilities; lifecycle regression CI passed, device acceptance pending | M03, M07 |
-| M09 | [Performance & Verification](stages/mobile/performance-verification.md) | Focused stabilization implemented; combined CI and device metrics pending | M05–M08 |
-| M10 | [Android Core 0.0.1](stages/mobile/android-core.md) | Test package preparation implemented; final CI and device acceptance pending | M09 |
+| M09 | [Performance & Verification](stages/mobile/performance-verification.md) | Implemented; Linux CI and Android tests passed; device metrics pending | M05–M08 |
+| M10 | [Android Core 0.0.1](stages/mobile/android-core.md) | Implemented; Android label correction, package CI and device acceptance pending | M09 |
 
 ## Developer experience
 

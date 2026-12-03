@@ -112,3 +112,5 @@ and store publishing are outside the current Android build.
 ## Android Core acceptance
 
 Use the [Android Core 0.0.1 package and device checklist](stages/mobile/android-core.md) for final test delivery. [M09 measurements](stages/mobile/performance-verification.md) distinguish build sizes, automated regression evidence and unmeasured native runtime metrics.
+
+The pinned Wake generator leaves the default Android application label in its resource template. `android.manifest` selects the repository-owned [Android manifest](../build/android/AndroidManifest.xml), based on the pinned Wails manifest with only the application label changed to Milo. Package verification still requires the correct label, application ID, version, ABI and signature. Reconcile this small replacement with upstream when changing the Wails pin.
