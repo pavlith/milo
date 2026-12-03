@@ -26,7 +26,7 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 10.3.6 | Performance, final cleanup and verification | In progress | Comparable measurements, comprehensive checks, native X11/Wayland regression and release readiness |
 | 10.3.6.1 | Baseline and background performance | Implemented; native verification pending | Adaptive task and extension reconciliation, bounded retry, reproducible measurements |
 | 10.3.6.2 | Frontend and rendering optimization | Implemented; native verification pending | Coalesced workspace persistence, visibility-scoped Output subscription and batched search publications |
-| 10.3.6.3 | Legacy and dependency cleanup | Planned | Remove confirmed unused code, dependencies and styles |
+| 10.3.6.3 | Legacy and dependency cleanup | Implemented; verification pending | Removed obsolete drag-and-drop dependency, unused sidebar component and superseded search helper |
 | 10.3.6.4 | Linux desktop integration | Planned | Application icon, desktop entry and release packaging |
 | 10.3.6.5 | Final verification and Mail readiness | Planned | Full regression checks, actual before/after metrics and SDK limitations |
 | 11 | Mail extension migration | Planned | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
@@ -356,3 +356,10 @@ Output subscribes to the Go-backed projection only while visible, requesting a f
 | Svelte type checks, production build and native smoke | Pending; pinned toolchain and dependency installation are unavailable here. |
 
 Native checks must include reopening Output after hidden logging, scrolling/copying/selection with front eviction, rapid workspace changes followed by approved or cancelled close, and progressive search with slow and cancelled providers. The reduced write/request and rendering workload follows from the implementation; actual latency, startup, CPU and memory improvements have not been measured.
+
+
+## Stage 10.3.6.3 implementation — verification pending
+
+A targeted source review of the Workbench UI, editor drag-and-drop path, system views and search implementation removed the unused `svelte-dnd-action` package and its three lockfile entries, the unreferenced Sidebar GroupLabel wrapper and barrel export, and the old substring-based search helper superseded by Stage 10.3.5 fuzzy matching. Native drag-and-drop, existing shadcn-svelte components, SDK contracts and Hello World packaging remain unchanged.
+
+Direct frontend dependency count: 24 → 23. The cleanup commit `bfb64f8` removes 56 lines across five files (including manifest and lockfile), with one source file deleted. A static comparison confirmed that all 23 direct dependency specifiers match the lockfile importer, with no remaining entries for the removed package. Frozen-lockfile installation and full type checking, tests and build were not run: the native toolchain is unavailable in this environment. The full repository-wide dead-code and generated-CSS audit was limited by connector request limits; potentially dynamic translation keys, animation utilities, transitive dependencies and public APIs were deliberately retained rather than removed without sufficient evidence. Further confirmed unused code may be removed during final verification.
