@@ -6,14 +6,14 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/modules/action"
 	"github.com/pavlith/milo/modules/search"
 )
 
 const OpenActionID = "milo.task.open"
 
-func (s *Service) RegisterSearch(scope *module.Scope, searches *search.Service) error {
+func (s *Service) RegisterSearch(scope *lifecycle.Scope, searches *search.Service) error {
 	return searches.Register(scope, search.Provider{
 		Metadata: search.Metadata{
 			ID: ID + ".history", Owner: ID, Label: "task.title", Scope: "tasks", Limit: 12, TimeoutMS: 800,

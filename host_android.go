@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/mobile"
 	"github.com/pavlith/milo/mobile/bundled"
 	"github.com/pavlith/milo/modules/extensions"
@@ -96,7 +96,7 @@ func runAndroid(assets fs.FS) error {
 
 // Wails runs the first service's startup hook before exposing the WebView.
 type AndroidModules struct {
-	manager  *module.Manager
+	manager  *lifecycle.Manager
 	stopping atomic.Bool
 }
 

@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/modules/action"
 	"github.com/pavlith/milo/modules/logger"
 	"github.com/pavlith/milo/modules/notify"
@@ -57,7 +57,7 @@ type session struct {
 	Activation
 	dir     string
 	backend backend
-	scope   module.Scope
+	scope   lifecycle.Scope
 	tasks   *task.Owner
 	op      sync.Mutex
 	active  atomic.Bool
@@ -87,10 +87,10 @@ func New(data string, services Services, changed func()) *Host {
 		services: services, changed: changed, platform: currentPlatform(), sessions: make(map[string]*session), failures: make(map[string]string)}
 }
 
-func (h *Host) Definition() module.Definition {
-	return module.Definition{
+func (h *Host) Definition() lifecycle.Definition {
+	return lifecycle.Definition{
 		ID: ID, Dependencies: []string{action.ID, search.ID, logger.ID, notify.ID, settings.ID, task.ID},
-		Start: func(ctx context.Context, _ *module.Scope) error {
+		Start: func(ctx context.Context, _ *lifecycle.Scope) error {
 			h.mu.Lock()
 			defer h.mu.Unlock()
 			h.ctx = ctx

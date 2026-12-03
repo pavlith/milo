@@ -7,12 +7,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 type Host struct {
-	modules  *module.Manager
+	modules  *lifecycle.Manager
 	logger   *slog.Logger
 	window   *application.WebviewWindow
 	stopping atomic.Bool

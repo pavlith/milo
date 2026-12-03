@@ -6,13 +6,13 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 )
 
 func TestProviderIsolationAndLimits(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	searches := New(log, nil)
-	manager := module.NewManager(log)
+	manager := lifecycle.NewManager(log)
 	if err := manager.Register(searches.Definition()); err != nil {
 		t.Fatal(err)
 	}
@@ -27,9 +27,9 @@ func TestProviderIsolationAndLimits(t *testing.T) {
 		Query: func(context.Context, string, int) ([]Result, error) {
 			panic("internal bug")
 		}}
-	if err := manager.Register(module.Definition{
+	if err := manager.Register(lifecycle.Definition{
 		ID: "owner", Dependencies: []string{ID},
-		Start: func(_ context.Context, scope *module.Scope) error {
+		Start: func(_ context.Context, scope *lifecycle.Scope) error {
 			if err := searches.Register(scope, good); err != nil {
 				return err
 			}
@@ -66,7 +66,7 @@ func TestProviderIsolationAndLimits(t *testing.T) {
 
 func TestProviderDeadlineAndCancellation(t *testing.T) {
 	searches := New(slog.New(slog.DiscardHandler), nil)
-	if err := searches.Definition().Start(t.Context(), &module.Scope{}); err != nil {
+	if err := searches.Definition().Start(t.Context(), &lifecycle.Scope{}); err != nil {
 		t.Fatal(err)
 	}
 	release := make(chan struct{})
@@ -82,7 +82,7 @@ func TestProviderDeadlineAndCancellation(t *testing.T) {
 			<-ctx.Done()
 			return nil, ctx.Err()
 		}}
-	if err := searches.Register(&module.Scope{}, def); err != nil {
+	if err := searches.Register(&lifecycle.Scope{}, def); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := searches.Query(t.Context(), def.ID, "deadline", 1); !errors.Is(err, context.DeadlineExceeded) {
@@ -90,7 +90,7 @@ func TestProviderDeadlineAndCancellation(t *testing.T) {
 	}
 	searches.Unregister(def.ID)
 	def.TimeoutMS = 3000
-	if err := searches.Register(&module.Scope{}, def); err != nil {
+	if err := searches.Register(&lifecycle.Scope{}, def); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/modules/settings"
 	"github.com/pavlith/milo/modules/system"
 	"github.com/pavlith/milo/modules/task"
@@ -45,7 +45,7 @@ func TestPrivatePathsAndSystemPersistence(t *testing.T) {
 	graph := start()
 	var ids []string
 	for _, entry := range graph.Manager.Inventory() {
-		if entry.State != module.Running {
+		if entry.State != lifecycle.Running {
 			t.Fatalf("%s did not start: %s", entry.ID, entry.State)
 		}
 		ids = append(ids, entry.ID)
@@ -75,9 +75,9 @@ func TestSystemShutdownCancelsOwnedRun(t *testing.T) {
 	}
 	started := make(chan struct{})
 	ran := make(chan struct{})
-	if err := graph.Manager.Register(module.Definition{
+	if err := graph.Manager.Register(lifecycle.Definition{
 		ID: "test.owner", Dependencies: []string{"task"},
-		Start: func(_ context.Context, scope *module.Scope) error {
+		Start: func(_ context.Context, scope *lifecycle.Scope) error {
 			owner, err := graph.Tasks.AttachOwner(scope, "test.owner")
 			if err != nil {
 				return err
@@ -128,7 +128,7 @@ func TestSystemRollsBackOnSettingsStartupFailure(t *testing.T) {
 		t.Fatal("startup succeeded with an unreadable settings file")
 	}
 	action, _ := graph.Manager.Lookup("action")
-	if action.State != module.Stopped {
+	if action.State != lifecycle.Stopped {
 		t.Fatalf("startup did not roll back Action: %+v", action)
 	}
 	if _, err := graph.Settings.List(); err == nil || len(graph.Actions.List()) != 0 {

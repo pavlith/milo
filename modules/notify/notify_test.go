@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 )
 
 func TestNotificationLifecycleAndRetention(t *testing.T) {
@@ -15,7 +15,7 @@ func TestNotificationLifecycleAndRetention(t *testing.T) {
 	if _, err := service.Publish("test", message); err == nil {
 		t.Fatal("published before start")
 	}
-	manager := module.NewManager(slog.New(slog.DiscardHandler))
+	manager := lifecycle.NewManager(slog.New(slog.DiscardHandler))
 	if err := manager.Register(service.Definition()); err != nil {
 		t.Fatal(err)
 	}

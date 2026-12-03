@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/modules/settings"
 )
 
@@ -68,10 +68,10 @@ type Service struct {
 // receives the redacted records as well and must be independent of this handler.
 func New(sink slog.Handler, emit func(Change)) *Service { return &Service{sink: sink, emit: emit} }
 
-func (s *Service) Definition(preferences *settings.Service) module.Definition {
-	return module.Definition{
+func (s *Service) Definition(preferences *settings.Service) lifecycle.Definition {
+	return lifecycle.Definition{
 		ID: ID, Dependencies: []string{settings.ID},
-		Start: func(_ context.Context, scope *module.Scope) error {
+		Start: func(_ context.Context, scope *lifecycle.Scope) error {
 			schema := settings.Schema{
 				ID: LevelSetting, Category: "general", Label: "settings.logLevel",
 				Description: "settings.logLevel.description", Kind: settings.Choice,

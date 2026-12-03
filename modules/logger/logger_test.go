@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/modules/settings"
 )
 
@@ -64,8 +64,8 @@ func TestLoggerUsesLiveSettingsAndEmitsIncrementalRecords(t *testing.T) {
 	log := service.For("test")
 	log.Info("bootstrap")
 	prefs := settings.New(filepath.Join(t.TempDir(), "settings.json"), log, nil)
-	manager := module.NewManager(log)
-	for _, definition := range []module.Definition{service.Definition(prefs), prefs.Definition()} {
+	manager := lifecycle.NewManager(log)
+	for _, definition := range []lifecycle.Definition{service.Definition(prefs), prefs.Definition()} {
 		if err := manager.Register(definition); err != nil {
 			t.Fatal(err)
 		}

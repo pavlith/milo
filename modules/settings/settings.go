@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 )
 
 const ID = "settings"
@@ -89,10 +89,10 @@ func New(path string, logger *slog.Logger, emit func(Change)) *Service {
 	return &Service{path: path, logger: logger, emit: emit, schemas: make(map[string]Schema), owners: make(map[string]string), observers: make(map[int]observer)}
 }
 
-func (s *Service) Definition() module.Definition {
-	return module.Definition{
+func (s *Service) Definition() lifecycle.Definition {
+	return lifecycle.Definition{
 		ID: ID,
-		Start: func(_ context.Context, scope *module.Scope) error {
+		Start: func(_ context.Context, scope *lifecycle.Scope) error {
 			builtins := []Schema{
 				{Theme, "appearance", "settings.theme", "settings.theme.description", Choice, []string{"light", "dark", "system"}, Value{Text: "system"}},
 				{Language, "general", "settings.language", "settings.language.description", Choice, []string{"system", "en", "ru"}, Value{Text: "system"}},
@@ -117,7 +117,7 @@ var namespace = regexp.MustCompile(`^[a-z0-9_-]+(\.[a-z0-9_-]+)*$`)
 
 // Register installs a batch owned by a single scope. Disposal leaves overrides
 // on disk so a later registration of the same setting can restore them.
-func (s *Service) Register(scope *module.Scope, owner string, schemas ...Schema) error {
+func (s *Service) Register(scope *lifecycle.Scope, owner string, schemas ...Schema) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	batch := make(map[string]Schema, len(schemas))
@@ -165,7 +165,7 @@ func (s *Service) Register(scope *module.Scope, owner string, schemas ...Schema)
 
 // Observe seeds and updates a trusted consumer in revision order. A callback
 // must return promptly and must not call the settings service.
-func (s *Service) Observe(scope *module.Scope, id string, notify func(Value)) error {
+func (s *Service) Observe(scope *lifecycle.Scope, id string, notify func(Value)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.running || s.schemas[id].ID == "" || notify == nil {

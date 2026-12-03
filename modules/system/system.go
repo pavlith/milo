@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/pavlith/milo/core"
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/modules/action"
 	"github.com/pavlith/milo/modules/extensions"
 	"github.com/pavlith/milo/modules/logger"
@@ -28,7 +28,7 @@ const (
 )
 
 type Modules struct {
-	Manager  *module.Manager
+	Manager  *lifecycle.Manager
 	Logger   *logger.Service
 	Settings *settings.Service
 	Notify   *notify.Service
@@ -47,7 +47,7 @@ func New(paths core.Paths, console *slog.Logger, dispatch func(string, any)) (*M
 	}
 	logs := logger.New(console.Handler(), func(change logger.Change) { dispatch(LoggerEvent, change) })
 	logs.For("app").Debug("resolved application paths", "config", paths.Config, "data", paths.Data, "cache", paths.Cache)
-	manager := module.NewManager(logs.For("core"))
+	manager := lifecycle.NewManager(logs.For("core"))
 	preferences := settings.New(settingsPath, logs.For(settings.ID),
 		func(change settings.Change) { dispatch(SettingsEvent, change) })
 	inbox := notify.New(func(change notify.Change) { dispatch(NotifyEvent, change) })
@@ -55,12 +55,12 @@ func New(paths core.Paths, console *slog.Logger, dispatch func(string, any)) (*M
 	actions := action.New(logs.For(action.ID), func() { dispatch(ActionCatalogEvent, true) })
 	searches := search.New(logs.For(search.ID), func() { dispatch(SearchCatalogEvent, true) })
 
-	for _, definition := range []module.Definition{
+	for _, definition := range []lifecycle.Definition{
 		preferences.Definition(), inbox.Definition(), actions.Definition(), searches.Definition(),
-		withRegistration(logs.Definition(preferences), action.ID, func(scope *module.Scope) error {
+		withRegistration(logs.Definition(preferences), action.ID, func(scope *lifecycle.Scope) error {
 			return logs.RegisterActions(scope, actions)
 		}),
-		withRegistration(tasks.Definition(), search.ID, func(scope *module.Scope) error {
+		withRegistration(tasks.Definition(), search.ID, func(scope *lifecycle.Scope) error {
 			return tasks.RegisterSearch(scope, searches)
 		}),
 	} {
@@ -71,10 +71,10 @@ func New(paths core.Paths, console *slog.Logger, dispatch func(string, any)) (*M
 	return &Modules{manager, logs, preferences, inbox, tasks, actions, searches}, nil
 }
 
-func withRegistration(definition module.Definition, dependency string, register func(*module.Scope) error) module.Definition {
+func withRegistration(definition lifecycle.Definition, dependency string, register func(*lifecycle.Scope) error) lifecycle.Definition {
 	start := definition.Start
 	definition.Dependencies = append(definition.Dependencies, dependency)
-	definition.Start = func(ctx context.Context, scope *module.Scope) error {
+	definition.Start = func(ctx context.Context, scope *lifecycle.Scope) error {
 		if err := start(ctx, scope); err != nil {
 			return err
 		}

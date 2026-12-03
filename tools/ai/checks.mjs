@@ -49,7 +49,7 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
             const packages = new Set(goPackages(files, hasGo));
             if (includes("sdk")) packages.add("./modules/extensions");
             if (nativeAndroid) packages.add("./mobile");
-            if (files.some(file => file.path.startsWith("core/module/"))) packages.add("./app");
+            if (files.some(file => file.path.startsWith("core/lifecycle/"))) packages.add("./app");
             if (binding || files.some(file => /^go\.(mod|sum)$/.test(file.path)) || !packages.size) {
                 plan.push(task("go:test"), task("go:vet"));
             } else {

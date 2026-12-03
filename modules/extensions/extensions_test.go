@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/modules/action"
 	"github.com/pavlith/milo/modules/logger"
 	"github.com/pavlith/milo/modules/notify"
@@ -360,8 +360,8 @@ func testHost(t *testing.T, construct func(string, Services) *Host) (*Host, Serv
 	searches := search.New(log, nil)
 	svcs := Services{Actions: actions, Search: searches, Logger: logs, Notify: inbox, Settings: preferences, Tasks: tasks}
 	h := construct(dir, svcs)
-	manager := module.NewManager(log)
-	for _, def := range []module.Definition{preferences.Definition(), logs.Definition(preferences),
+	manager := lifecycle.NewManager(log)
+	for _, def := range []lifecycle.Definition{preferences.Definition(), logs.Definition(preferences),
 		inbox.Definition(), tasks.Definition(), actions.Definition(), searches.Definition(), h.Definition()} {
 		if err := manager.Register(def); err != nil {
 			t.Fatal(err)

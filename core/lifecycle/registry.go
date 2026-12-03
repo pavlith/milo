@@ -1,5 +1,5 @@
-// Package module manages the trusted built-in services of a Milo host.
-package module
+// Package lifecycle manages the trusted built-in services of a Milo host.
+package lifecycle
 
 import (
 	"context"

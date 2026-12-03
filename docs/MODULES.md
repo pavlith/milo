@@ -12,7 +12,7 @@
 
 ## Common lifecycle
 
-The Go Module Manager in `core/module` runs explicit registrations from `modules/system`. Desktop adds Extensions to the same manager. Logger depends on Settings for its minimum level. Logger also depends on Action for the Output command. Task depends on Logger and Notify for diagnostics and outcomes and Search for task history. Settings, Notify, Action and Search have no declared dependencies.
+The Go lifecycle manager in `core/lifecycle` runs explicit registrations from `modules/system`. Desktop adds Extensions to the same manager. Logger depends on Settings for its minimum level. Logger also depends on Action for the Output command. Task depends on Logger and Notify for diagnostics and outcomes and Search for task history. Settings, Notify, Action and Search have no declared dependencies.
 
 | `module.Definition` field | Contract |
 | --- | --- |

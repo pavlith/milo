@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/pavlith/milo/core"
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -17,12 +17,12 @@ func TestHostRunsBuiltinModulesAndOwnerDisposers(t *testing.T) {
 		t.Fatalf("configure host: %d services, %v", len(services), err)
 	}
 	disposed := false
-	if err := host.modules.Register(module.Definition{
+	if err := host.modules.Register(lifecycle.Definition{
 		ID: "test.owner", Dependencies: []string{"task"},
-		Start: func(_ context.Context, scope *module.Scope) error {
+		Start: func(_ context.Context, scope *lifecycle.Scope) error {
 			return scope.Add(func(context.Context) error {
 				task, _ := host.modules.Lookup("task")
-				if task.State != module.Running {
+				if task.State != lifecycle.Running {
 					t.Error("task dependency stopped before its owner cleaned up")
 				}
 				disposed = true
@@ -37,7 +37,7 @@ func TestHostRunsBuiltinModulesAndOwnerDisposers(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"settings", "logger", "notify", "task", "action", "search", "extensions", "test.owner"} {
-		if entry, ok := host.modules.Lookup(id); !ok || entry.State != module.Running {
+		if entry, ok := host.modules.Lookup(id); !ok || entry.State != lifecycle.Running {
 			t.Fatalf("module %s did not start: %+v", id, entry)
 		}
 	}
@@ -48,7 +48,7 @@ func TestHostRunsBuiltinModulesAndOwnerDisposers(t *testing.T) {
 		t.Fatal("owner disposer was not called")
 	}
 	for _, entry := range host.modules.Inventory() {
-		if entry.State != module.Stopped {
+		if entry.State != lifecycle.Stopped {
 			t.Fatalf("module %s did not stop: %s", entry.ID, entry.State)
 		}
 	}

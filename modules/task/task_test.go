@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/modules/logger"
 	"github.com/pavlith/milo/modules/notify"
 	"github.com/pavlith/milo/modules/search"
@@ -21,7 +21,7 @@ import (
 
 type harness struct {
 	*Service
-	*module.Manager
+	*lifecycle.Manager
 	logs  *logger.Service
 	inbox *notify.Service
 }
@@ -32,8 +32,8 @@ func start(t *testing.T, emit func(Change)) harness {
 	logs := logger.New(nil, nil)
 	service := New(logs, inbox, emit)
 	prefs := settings.New(filepath.Join(t.TempDir(), "settings.json"), logs.For(settings.ID), nil)
-	manager := module.NewManager(slog.New(slog.DiscardHandler))
-	for _, def := range []module.Definition{service.Definition(), inbox.Definition(), logs.Definition(prefs), prefs.Definition()} {
+	manager := lifecycle.NewManager(slog.New(slog.DiscardHandler))
+	for _, def := range []lifecycle.Definition{service.Definition(), inbox.Definition(), logs.Definition(prefs), prefs.Definition()} {
 		if err := manager.Register(def); err != nil {
 			t.Fatal(err)
 		}
@@ -51,7 +51,7 @@ func start(t *testing.T, emit func(Change)) harness {
 
 func attach(t *testing.T, service *Service, id string) *Owner {
 	t.Helper()
-	owner, err := service.AttachOwner(&module.Scope{}, id)
+	owner, err := service.AttachOwner(&lifecycle.Scope{}, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,10 +191,10 @@ func TestTaskOutcomesRetentionAndDiagnostics(t *testing.T) {
 	}
 	items := h.inbox.List().Items
 	searches := search.New(h.logs.For(search.ID), nil)
-	if err := searches.Definition().Start(t.Context(), &module.Scope{}); err != nil {
+	if err := searches.Definition().Start(t.Context(), &lifecycle.Scope{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.RegisterSearch(&module.Scope{}, searches); err != nil {
+	if err := h.RegisterSearch(&lifecycle.Scope{}, searches); err != nil {
 		t.Fatal(err)
 	}
 	results, err := searches.Query(t.Context(), ID+".history", "succeeded job 4", 1)

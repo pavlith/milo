@@ -7,14 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 )
 
 func TestScopedActionInvocation(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
-	manager := module.NewManager(log)
+	manager := lifecycle.NewManager(log)
 	actions := New(log, nil)
-	var scope *module.Scope
+	var scope *lifecycle.Scope
 	enabled := true
 	calls := 0
 	meta := Metadata{ID: "example.run", Owner: "example", Title: "example.title", Requires: []string{"editor"}, Delegates: []string{"producer"}}
@@ -27,9 +27,9 @@ func TestScopedActionInvocation(t *testing.T) {
 	if err := manager.Register(actions.Definition()); err != nil {
 		t.Fatal(err)
 	}
-	if err := manager.Register(module.Definition{
+	if err := manager.Register(lifecycle.Definition{
 		ID: "example", Dependencies: []string{ID},
-		Start: func(_ context.Context, ownerScope *module.Scope) error {
+		Start: func(_ context.Context, ownerScope *lifecycle.Scope) error {
 			scope = ownerScope
 			return actions.Register(scope, def)
 		},
@@ -81,7 +81,7 @@ func TestScopedActionInvocation(t *testing.T) {
 func TestActionRemovalCancelsRunningHandlerAndKeepsOtherOwners(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	actions := New(log, nil)
-	if err := actions.Definition().Start(t.Context(), &module.Scope{}); err != nil {
+	if err := actions.Definition().Start(t.Context(), &lifecycle.Scope{}); err != nil {
 		t.Fatal(err)
 	}
 	started := make(chan struct{})
@@ -97,7 +97,7 @@ func TestActionRemovalCancelsRunningHandlerAndKeepsOtherOwners(t *testing.T) {
 			return errors.New("private implementation detail")
 		}},
 	} {
-		if err := actions.Register(&module.Scope{}, definition); err != nil {
+		if err := actions.Register(&lifecycle.Scope{}, definition); err != nil {
 			t.Fatal(err)
 		}
 	}

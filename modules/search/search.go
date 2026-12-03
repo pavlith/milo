@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/modules/action"
 )
 
@@ -75,10 +75,10 @@ func New(log *slog.Logger, changed func()) *Service {
 	return &Service{entries: make(map[string]*registration), log: log, changed: changed}
 }
 
-func (s *Service) Definition() module.Definition {
-	return module.Definition{
+func (s *Service) Definition() lifecycle.Definition {
+	return lifecycle.Definition{
 		ID: ID,
-		Start: func(ctx context.Context, _ *module.Scope) error {
+		Start: func(ctx context.Context, _ *lifecycle.Scope) error {
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			s.ctx = ctx
@@ -97,7 +97,7 @@ func (s *Service) Definition() module.Definition {
 	}
 }
 
-func (s *Service) Register(scope *module.Scope, provider Provider) error {
+func (s *Service) Register(scope *lifecycle.Scope, provider Provider) error {
 	if scope == nil || !action.ValidID(provider.ID) || !action.ValidID(provider.Owner) ||
 		!strings.HasPrefix(provider.ID, provider.Owner+".") || provider.Label == "" || provider.Query == nil ||
 		provider.Limit < 1 || provider.Limit > MaxResults || provider.TimeoutMS < 1 || provider.TimeoutMS > 5000 {

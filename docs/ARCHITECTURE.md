@@ -29,7 +29,7 @@ Built-in service code lives in `modules/`. Public extension contracts and client
 
 ## Built-in module lifecycle
 
-Each native host creates one `core/module.Manager` through `modules/system`.
+Each native host creates one `core/lifecycle.Manager` through `modules/system`.
 The first Wails service starts the graph with the application context and
 shuts it down with a fresh five-second deadline. The manager validates the
 graph, starts modules in dependency order and rolls back partial startup

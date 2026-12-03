@@ -1,4 +1,4 @@
-package module_test
+package lifecycle_test
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 )
 
 func definition(id string, deps ...string) module.Definition {

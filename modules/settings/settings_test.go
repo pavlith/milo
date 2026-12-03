@@ -7,14 +7,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 )
 
-func startSettings(t *testing.T, path string, extra ...module.Definition) *Service {
+func startSettings(t *testing.T, path string, extra ...lifecycle.Definition) *Service {
 	t.Helper()
 	service := New(path, slog.New(slog.DiscardHandler), nil)
-	manager := module.NewManager(slog.New(slog.DiscardHandler))
-	for _, definition := range append([]module.Definition{service.Definition()}, extra...) {
+	manager := lifecycle.NewManager(slog.New(slog.DiscardHandler))
+	for _, definition := range append([]lifecycle.Definition{service.Definition()}, extra...) {
 		if err := manager.Register(definition); err != nil {
 			t.Fatal(err)
 		}
@@ -81,7 +81,7 @@ func TestSettingsRecovery(t *testing.T) {
 
 func TestSettingsOwnerIsolationAndCopies(t *testing.T) {
 	service := startSettings(t, filepath.Join(t.TempDir(), "settings.json"))
-	owner, other := &module.Scope{}, &module.Scope{}
+	owner, other := &lifecycle.Scope{}, &lifecycle.Scope{}
 	schema := func(id string) Schema {
 		return Schema{ID: id, Category: "general", Label: id, Kind: Boolean, Default: Flag(true)}
 	}

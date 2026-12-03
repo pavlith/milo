@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/modules/action"
 )
 
@@ -86,10 +86,10 @@ type Service struct {
 
 func New(emit func(Change)) *Service { return &Service{emit: emit} }
 
-func (s *Service) Definition() module.Definition {
-	return module.Definition{
+func (s *Service) Definition() lifecycle.Definition {
+	return lifecycle.Definition{
 		ID: ID,
-		Start: func(context.Context, *module.Scope) error {
+		Start: func(context.Context, *lifecycle.Scope) error {
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			s.running = true

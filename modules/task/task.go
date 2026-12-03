@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/modules/logger"
 	"github.com/pavlith/milo/modules/notify"
 )
@@ -117,10 +117,10 @@ func New(logs *logger.Service, inbox *notify.Service, emit func(Change)) *Servic
 	return &Service{logs: logs, inbox: inbox, emit: emit, owners: make(map[string]*Owner), active: make(map[string]*execution)}
 }
 
-func (s *Service) Definition() module.Definition {
-	return module.Definition{
+func (s *Service) Definition() lifecycle.Definition {
+	return lifecycle.Definition{
 		ID: ID, Dependencies: []string{logger.ID, notify.ID},
-		Start: func(ctx context.Context, _ *module.Scope) error {
+		Start: func(ctx context.Context, _ *lifecycle.Scope) error {
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			s.lifetime = ctx
@@ -132,7 +132,7 @@ func (s *Service) Definition() module.Definition {
 
 var qualifiedID = regexp.MustCompile(`^[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)*$`)
 
-func (s *Service) AttachOwner(scope *module.Scope, id string) (*Owner, error) {
+func (s *Service) AttachOwner(scope *lifecycle.Scope, id string) (*Owner, error) {
 	if len(id) > 100 || !qualifiedID.MatchString(id) {
 		return nil, errors.New("invalid task owner ID")
 	}

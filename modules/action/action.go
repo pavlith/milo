@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/core/lifecycle"
 )
 
 const ID = "action"
@@ -93,10 +93,10 @@ func New(log *slog.Logger, changed func()) *Service {
 	return &Service{entries: make(map[string]*registration), log: log, changed: changed}
 }
 
-func (s *Service) Definition() module.Definition {
-	return module.Definition{
+func (s *Service) Definition() lifecycle.Definition {
+	return lifecycle.Definition{
 		ID: ID,
-		Start: func(ctx context.Context, _ *module.Scope) error {
+		Start: func(ctx context.Context, _ *lifecycle.Scope) error {
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			s.ctx = ctx
@@ -115,7 +115,7 @@ func (s *Service) Definition() module.Definition {
 	}
 }
 
-func (s *Service) Register(scope *module.Scope, definition Definition) error {
+func (s *Service) Register(scope *lifecycle.Scope, definition Definition) error {
 	if scope == nil || !ValidID(definition.ID) || !ValidID(definition.Owner) ||
 		!strings.HasPrefix(definition.ID, definition.Owner+".") || definition.Title == "" || definition.Run == nil {
 		return errors.New("invalid action registration")
