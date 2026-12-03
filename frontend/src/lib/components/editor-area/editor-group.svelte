@@ -17,13 +17,14 @@
         choices: readonly EditorChoice[];
         focused: boolean;
         split: boolean;
+        maximized: boolean;
         index: number;
         dragging: string | undefined;
         ondragtab: (id: string | undefined) => void;
     }
 
     const dragType = "application/x-milo-editor-tab";
-    let { manager, group, choices, focused, split, index, dragging, ondragtab }: Props = $props();
+    let { manager, group, choices, focused, split, maximized, index, dragging, ondragtab }: Props = $props();
 
     const actions = useActions();
     let active = $derived(activeTab(group));
@@ -197,6 +198,10 @@
                 : undefined}
             onfocusother={split
                 ? () => void actions.invoke({ id: actionIDs.focusOther, args: { group: group.id } })
+                : undefined}
+            {maximized}
+            onmaximize={split
+                ? () => void actions.invoke({ id: actionIDs.maximizeGroup, args: { group: group.id } })
                 : undefined}
             onmerge={split
                 ? () => void actions.invoke({ id: actionIDs.mergeGroups, args: { group: group.id } })

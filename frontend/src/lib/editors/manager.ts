@@ -206,6 +206,15 @@ export class EditorManager {
         this.updateAfterRemoval(groups, targetId);
     }
 
+    toggleMaximizeGroup(id: string): boolean {
+        if (this.closing || this.shuttingDown || this.workspace.groups.length !== 2 || !this.group(id)) return false;
+        const next = { ...this.workspace, focusedGroupId: id };
+        if (next.maximizedGroupId === id) delete next.maximizedGroupId;
+        else next.maximizedGroupId = id;
+        this.update(next);
+        return true;
+    }
+
     mergeGroups(targetId = this.workspace.focusedGroupId): boolean {
         if (this.closing || this.shuttingDown) return false;
         const target = this.group(targetId);
@@ -515,6 +524,11 @@ export class EditorManager {
     }
 
     private update(workspace: EditorWorkspace): void {
+        if (workspace.maximizedGroupId &&
+            (workspace.groups.length !== 2 || workspace.maximizedGroupId !== workspace.focusedGroupId)) {
+            workspace = { ...workspace };
+            delete workspace.maximizedGroupId;
+        }
         const previous = this.workspace;
         const previousActive = this.focusedGroup.activeId;
         this.workspace = workspace;

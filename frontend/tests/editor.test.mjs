@@ -564,3 +564,27 @@ test("MRU navigation skips closed tabs and stays within the focused group", asyn
     assert.notEqual(editor.focusedGroup.activeId, d.id);
     assert.notEqual(editor.focusedGroup.activeId, a.id);
 });
+
+test("group maximization is temporary, preserves tabs and clears when the other group receives focus", () => {
+    const { editor, registry } = fixture();
+    const left = editor.open(singleton);
+    editor.splitRight();
+    const right = editor.open(resource());
+    const session = editor.context(right.id);
+    assert.equal(editor.toggleMaximizeGroup(right.groupId), true);
+    assert.equal(editor.state.maximizedGroupId, right.groupId);
+    assert.equal(editor.state.groups.length, 2);
+    assert.strictEqual(editor.context(right.id), session);
+    assert.doesNotMatch(JSON.stringify(serializeEditorWorkspace(editor.state, registry)), /maximizedGroupId/);
+    assert.equal(editor.toggleMaximizeGroup(right.groupId), true);
+    assert.equal(editor.state.maximizedGroupId, undefined);
+    editor.toggleMaximizeGroup(right.groupId);
+    editor.focusTab(left.id);
+    assert.equal(editor.state.maximizedGroupId, undefined);
+    editor.toggleMaximizeGroup(left.groupId);
+    editor.mergeGroups();
+    assert.equal(editor.state.maximizedGroupId, undefined);
+    assert.equal(editor.state.groups.length, 1);
+    assert.equal(editor.toggleMaximizeGroup(left.groupId), false);
+    assert.strictEqual(editor.context(right.id), session);
+});

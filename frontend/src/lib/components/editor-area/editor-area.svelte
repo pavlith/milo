@@ -15,6 +15,10 @@
     let dragging = $state<string>();
     let left: ReturnType<typeof ResizablePane> | undefined = $state();
     const groupId = "milo.workbench.editors";
+    function paneClass(group: EditorGroup) {
+        if (!workspace.maximizedGroupId) return undefined;
+        return workspace.maximizedGroupId === group.id ? "milo-editor-maximized" : "milo-editor-hidden";
+    }
 </script>
 
 {#snippet editorGroup(group: EditorGroup, index: number)}
@@ -27,6 +31,7 @@
         ondragtab={(id) => (dragging = id)}
         focused={group.id === workspace.focusedGroupId}
         split={workspace.groups.length === 2}
+        maximized={workspace.maximizedGroupId === group.id}
     />
 {/snippet}
 
@@ -36,7 +41,14 @@
     direction="horizontal"
     keyboardResizeBy={2}
 >
-    <ResizablePane bind:this={left} id="editor-left" order={1} defaultSize={50} minSize={splitMinSize}>
+    <ResizablePane
+        bind:this={left}
+        id="editor-left"
+        order={1}
+        defaultSize={50}
+        minSize={splitMinSize}
+        class={paneClass(workspace.groups[0])}
+    >
         {@render editorGroup(workspace.groups[0], 0)}
     </ResizablePane>
     {#if workspace.groups[1]}
@@ -44,10 +56,28 @@
             id="resize-editor"
             aria-label={$t("workbench.editor.resizeGroups")}
             data-editor-resizer
+            class={workspace.maximizedGroupId ? "milo-editor-hidden" : undefined}
             ondblclick={() => left?.resize(50)}
         />
-        <ResizablePane id="editor-right" order={2} defaultSize={50} minSize={splitMinSize}>
+        <ResizablePane
+            id="editor-right"
+            order={2}
+            defaultSize={50}
+            minSize={splitMinSize}
+            class={paneClass(workspace.groups[1])}
+        >
             {@render editorGroup(workspace.groups[1], 1)}
         </ResizablePane>
     {/if}
 </ResizablePaneGroup>
+
+<style>
+    /* Maximization is a transient presentation state, not a persisted PaneForge layout. */
+    :global(.milo-editor-hidden) {
+        display: none !important;
+    }
+    :global(.milo-editor-maximized) {
+        flex: 1 1 0% !important;
+        min-width: 0 !important;
+    }
+</style>

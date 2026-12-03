@@ -9,7 +9,7 @@
     } from "$lib/components/ui/dropdown-menu";
     import type { EditorChoice, EditorTab } from "$lib/editors/model";
     import { t } from "$lib/i18n";
-    import { Check, Columns2, Ellipsis, Merge, MoveHorizontal, Plus, X } from "@lucide/svelte";
+    import { Check, Columns2, Ellipsis, Maximize2, Merge, Minimize2, MoveHorizontal, Plus, X } from "@lucide/svelte";
 
     interface Props {
         choices: readonly EditorChoice[];
@@ -20,10 +20,12 @@
         onsplit?: () => void;
         onfocusother?: () => void;
         onmerge?: () => void;
+        onmaximize?: () => void;
+        maximized?: boolean;
         onclosegroup?: () => void;
     }
 
-    let { choices, tabs, activeId, onopen, onselecttab, onsplit, onfocusother, onmerge, onclosegroup }: Props = $props();
+    let { choices, tabs, activeId, onopen, onselecttab, onsplit, onfocusother, onmerge, onmaximize, maximized = false, onclosegroup }: Props = $props();
     const triggerClass = buttonVariants({ variant: "ghost", size: "icon-sm", class: "m-0.5 shrink-0 transition-none" });
 </script>
 
@@ -78,6 +80,12 @@
                 {#if onfocusother}
                     <DropdownMenuItem onSelect={onfocusother}>
                         <MoveHorizontal />{$t("workbench.editor.focusOther")}
+                    </DropdownMenuItem>
+                {/if}
+                {#if onmaximize}
+                    <DropdownMenuItem onSelect={onmaximize}>
+                        {#if maximized}<Minimize2 />{:else}<Maximize2 />{/if}
+                        {$t(maximized ? "workbench.editor.restoreGroup" : "workbench.editor.maximizeGroup")}
                     </DropdownMenuItem>
                 {/if}
                 {#if onmerge}

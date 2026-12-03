@@ -22,11 +22,7 @@
         attempt;
         const entry = registration;
         if (!entry) return;
-        const id = tabId;
-        return manager.registry.resolveRenderer(entry).then((Renderer) => ({
-            Renderer,
-            context: manager.context(id),
-        }));
+        return manager.registry.resolveRenderer(entry);
     });
 </script>
 
@@ -44,9 +40,9 @@
     {#key attempt}
         {#await renderer}
             <p class="text-muted-foreground p-4 text-sm" role="status">{$t("pane.loading")}</p>
-        {:then { Renderer, context }}
+        {:then Renderer}
             <svelte:boundary>
-                <Renderer {tab} {context} />
+                <Renderer {tab} context={manager.context(tabId)} />
                 {#snippet failed()}
                     {@render unavailable(true)}
                 {/snippet}

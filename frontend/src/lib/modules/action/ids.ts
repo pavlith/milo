@@ -22,6 +22,7 @@ export const actionIDs = {
     reopenTab: workbenchOwner + ".reopen-tab",
     closeGroup: workbenchOwner + ".close-editor-group",
     mergeGroups: workbenchOwner + ".merge-editor-groups",
+    maximizeGroup: workbenchOwner + ".toggle-maximize-editor-group",
 } as const;
 
 export const paneAction = (region: string) => workbenchOwner + ".toggle-" + region;
@@ -36,4 +37,5 @@ export const editorMenuActions = [
     actionIDs.reopenTab,
     actionIDs.closeGroup,
     actionIDs.mergeGroups,
+    actionIDs.maximizeGroup,
 ];

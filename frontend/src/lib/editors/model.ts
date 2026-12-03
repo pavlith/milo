@@ -28,6 +28,7 @@ export interface EditorGroup {
 export interface EditorWorkspace {
     groups: readonly EditorGroup[];
     focusedGroupId: string;
+    maximizedGroupId?: string;
 }
 
 export interface EditorInput {

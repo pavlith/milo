@@ -181,6 +181,14 @@ export function registerEditorActions(
             run: targeted((group) => manager.mergeGroups(group.id)),
         },
         {
+            id: actionIDs.maximizeGroup,
+            title: (t) => t(workspace().maximizedGroupId ? "workbench.editor.restoreGroup" : "workbench.editor.maximizeGroup"),
+            requires: ["multiple-groups"],
+            validate: groupArgs,
+            enabled: split,
+            run: targeted((group) => manager.toggleMaximizeGroup(group.id)),
+        },
+        {
             id: actionIDs.focusTab,
             title: "workbench.tab.open",
             listed: false,
