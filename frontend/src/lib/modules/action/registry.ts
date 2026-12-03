@@ -14,6 +14,7 @@ export interface Binding {
     code?: string;
     shift?: boolean;
     alt?: boolean;
+    noPrimary?: boolean;
     context?: ContextFlag;
     editable?: boolean;
 }
@@ -71,6 +72,7 @@ export const validArguments = (args: Arguments) =>
 
 export class ActionRegistry {
     #entries = new Map<string, { action: Readonly<Action>; lifetime: AbortController }>();
+    #ordered: readonly Action[] = [];
     #catalog = writable<readonly Action[]>([]);
     readonly subscribe = this.#catalog.subscribe;
 
@@ -110,7 +112,7 @@ export class ActionRegistry {
     }
 
     list(): readonly Action[] {
-        return [...this.#entries.values()].map(({ action }) => action).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        return this.#ordered;
     }
 
     unregister(id: string) {
@@ -156,35 +158,41 @@ export class ActionRegistry {
         owner = "",
         { signal, beforeRun }: { signal?: AbortSignal; beforeRun?: () => Promise<void> } = {}
     ): Promise<boolean> {
-        const entry = this.#entries.get(ref.id);
+        const { id } = ref;
+        const entry = this.#entries.get(id);
         try {
-            const context = this.context();
+            let context = this.context();
             const status = this.status(ref, owner, context);
             if (signal?.aborted) return false;
             if (status !== "enabled" || !entry) {
-                this.#report(status === "enabled" ? "missing" : status, ref.id, entry?.action.title);
+                this.#report(status === "enabled" ? "missing" : status, id, entry?.action.title);
                 return false;
             }
             const lifetime = signal ? AbortSignal.any([signal, entry.lifetime.signal]) : entry.lifetime.signal;
             if (lifetime.aborted) return false;
             const args = ref.args === undefined ? emptyArgs : Object.freeze({ ...ref.args });
             if (beforeRun) {
+                const fromCenter = context.layer === "search" || context.layer === "command";
                 await beforeRun();
                 if (lifetime.aborted) return false;
-                const current = this.status({ id: ref.id, args }, owner, context);
+                context = this.context();
+                if (fromCenter && context.layer !== "workbench") throw new ActionRejection("unavailable");
+                const current = this.status({ id, args }, owner, context);
                 if (current !== "enabled") throw new ActionRejection(current);
             }
             await entry.action.run(args, lifetime, context, owner);
             return !lifetime.aborted;
         } catch (error) {
             if (!signal?.aborted && !entry?.lifetime.signal.aborted) {
-                this.#report(error instanceof ActionRejection ? error.failure : "failed", ref.id, entry?.action.title);
+                this.#report(error instanceof ActionRejection ? error.failure : "failed", id, entry?.action.title);
             }
             return false;
         }
     }
 
     #publish() {
-        this.#catalog.set(this.list());
+        this.#ordered = Object.freeze([...this.#entries.values()].map(({ action }) => action)
+            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
+        this.#catalog.set(this.#ordered);
     }
 }

@@ -44,11 +44,12 @@ func ValidArguments(args map[string]string) bool {
 }
 
 type Binding struct {
-	Key      string `json:"key"`
-	Code     string `json:"code,omitempty"`
-	Shift    bool   `json:"shift,omitempty"`
-	Context  string `json:"context,omitempty"`
-	Editable bool   `json:"editable,omitempty"`
+	Key       string `json:"key"`
+	Code      string `json:"code,omitempty"`
+	Shift     bool   `json:"shift,omitempty"`
+	NoPrimary bool   `json:"noPrimary,omitempty"`
+	Context   string `json:"context,omitempty"`
+	Editable  bool   `json:"editable,omitempty"`
 }
 
 type Metadata struct {

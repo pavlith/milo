@@ -5,6 +5,7 @@ export interface Binding {
     "key": string;
     "code"?: string;
     "shift"?: boolean;
+    "noPrimary"?: boolean;
     "context"?: string;
     "editable"?: boolean;
 }

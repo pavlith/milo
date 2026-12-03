@@ -40,6 +40,7 @@ export class EditorRegistry {
     private entries = new Map<string, EditorRegistration>();
     private renderers = new Map<EditorRegistration, Promise<EditorRenderer>>();
     private listeners = new Set<() => void>();
+    private choices?: readonly EditorChoice[];
 
     subscribe(listener: () => void): () => void {
         this.listeners.add(listener);
@@ -65,13 +66,13 @@ export class EditorRegistry {
     }
 
     listChoices(): readonly EditorChoice[] {
-        return [...this.entries.values()]
+        return (this.choices ??= [...this.entries.values()]
             .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
             .flatMap((entry) => {
                 const choices =
                     entry.choices ?? (entry.kind === "singleton" ? [{ id: entry.id, title: entry.title }] : []);
                 return choices.map((choice) => ({ ...choice, editorTypeId: entry.id, icon: entry.icon }));
-            });
+            }));
     }
 
     get(id: string): EditorRegistration | undefined {
@@ -132,6 +133,7 @@ export class EditorRegistry {
     }
 
     private notify(): void {
+        this.choices = undefined;
         for (const listener of this.listeners) listener();
     }
 }
