@@ -33,14 +33,14 @@ tasks:
       - wails3 build
 
   release:
-    desc: Build and package the Linux amd64 Core release
+    desc: Build and package the Linux amd64 Core release (deb and tar.gz)
     platforms: [linux/amd64]
     cmds:
       - task: build
       - task: release:package
 
   release:package:
-    desc: Package an existing Linux amd64 production build without rebuilding
+    desc: Package an existing Linux amd64 production build as deb and tar.gz without rebuilding
     platforms: [linux/amd64]
     cmds:
       - bash build/linux/release.sh '{{.BIN}}'

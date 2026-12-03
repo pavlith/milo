@@ -410,3 +410,8 @@ The workflow runs the existing Taskfile verification, checks generated bindings 
 [Release workflow](../.github/workflows/release.yml) reuses the same verification on manual dispatch or version-tag push. Manual dispatch only creates artifacts. Publication requires a matching vMAJOR.MINOR.PATCH tag on a commit reachable from main and a successful build. Only the publish job receives contents-write permission. No tag, release, branch merge, required status check or repository setting was created or changed by this stage.
 
 The workflow files and Taskfile changes were committed to dev. At initial inspection GitHub returned no run for the workflow-introduction commit. Actual runner provisioning, CI results and publication are unverified. GUI startup, icon matching and interactive X11/Wayland smoke tests are not covered by this headless workflow and remain Stage 10.3.6.6 requirements.
+
+
+### Debian package delivery
+
+Linux release packaging now produces `milo_VERSION_amd64.deb` alongside the portable tar.gz, using the same validated binary and license staging directory. Debian packaging uses dpkg-deb and dpkg-shlibdeps (dpkg-dev required), explicit GTK4/WebKitGTK 6.0 and hicolor runtime dependencies, a system desktop entry and both icon sizes. CI verifies checksums, package metadata and installation/removal through APT on Ubuntu 24.04. Tagged releases include both formats and their checksums. No package is published or installed on the user's system by this change. CI execution and cross-distribution compatibility remain to be verified.

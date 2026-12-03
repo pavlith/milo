@@ -56,10 +56,13 @@ while read -r module; do
 done < <(awk '$1 == "dep" { print $2 }' <<< "$build_info")
 
 archive=$name.tar.gz
+deb=milo_${version}_amd64.deb
+bash build/linux/deb.sh "$package" "$version" "$staging/$deb"
 (
     cd "$staging"
     tar -czf "$archive" "$name"
     sha256sum "$archive" > "$archive.sha256"
+    sha256sum "$deb" > "$deb.sha256"
 )
-mv -f -- "$staging/$archive" "$staging/$archive.sha256" "$output/"
-printf '%s\n' "$output/$archive" "$output/$archive.sha256"
+mv -f -- "$staging/$archive" "$staging/$archive.sha256" "$staging/$deb" "$staging/$deb.sha256" "$output/"
+printf '%s\n' "$output/$deb" "$output/$deb.sha256" "$output/$archive" "$output/$archive.sha256"

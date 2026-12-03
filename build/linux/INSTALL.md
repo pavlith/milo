@@ -2,6 +2,21 @@
 
 Milo needs GTK4, WebKitGTK 6.0 and an X11 or Wayland desktop session. On Debian or Ubuntu versions that provide WebKitGTK 6.0, install the `libgtk-4-1` and `libwebkitgtk-6.0-4` runtime packages.
 
+## Debian and Ubuntu (recommended)
+
+Download the amd64 Debian package and its checksum into the same directory:
+
+```sh
+sha256sum -c milo_0.0.1_amd64.deb.sha256
+sudo apt install ./milo_0.0.1_amd64.deb
+```
+
+APT resolves runtime dependencies, and the package installs the binary in `/usr/bin/milo`, desktop entry and icons under `/usr/share`, and license notices in `/usr/share/doc/milo`. The package is built on Ubuntu 24.04 in CI; compatibility depends on the target distribution providing the required library versions. Install a newer package to upgrade, or use `sudo apt remove milo` to remove it without deleting user data.
+
+A previous per-user or development launcher with the same desktop ID can shadow the system launcher. Remove only the obsolete user-local desktop entry and binary using the per-user removal commands below if you are switching to the Debian installation.
+
+## Portable archive
+
 Keep the archive and its checksum in the same directory. With the 0.0.1 files, run:
 
 ```sh

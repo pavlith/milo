@@ -48,11 +48,13 @@ jobs:
           path: release
       - name: Validate checksums
         working-directory: release
-        run: sha256sum -c *.tar.gz.sha256
+        run: |
+          sha256sum -c *.tar.gz.sha256
+          sha256sum -c *.deb.sha256
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release/*.tar.gz release/*.tar.gz.sha256 \
+          gh release create "$GITHUB_REF_NAME" release/*.deb release/*.deb.sha256 release/*.tar.gz release/*.tar.gz.sha256 \
             --verify-tag --title "Milo $GITHUB_REF_NAME" --generate-notes

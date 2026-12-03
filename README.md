@@ -4,7 +4,7 @@ Milo is a universal, extensible Linux-first desktop platform built with Go, Wail
 
 ## Install the Linux amd64 release
 
-Unpack the Core 0.0.1 archive, verify its SHA-256 checksum, and run `milo` from the extracted directory. The archive includes a per-user installation recipe and the GTK and WebKitGTK runtime requirements. [Installation instructions](build/linux/INSTALL.md)
+On Debian or Ubuntu, verify the SHA-256 checksum of `milo_0.0.1_amd64.deb` and install with `sudo apt install ./milo_0.0.1_amd64.deb`. For a portable installation, unpack the Core 0.0.1 tar.gz archive and run `milo` from the extracted directory. The archive includes a per-user installation recipe and the GTK and WebKitGTK runtime requirements. [Installation instructions](build/linux/INSTALL.md)
 
 ## Prerequisites
 
@@ -74,11 +74,11 @@ Run `task test:desktop` for isolated Linux launcher and icon registration tests,
 
 Use `task fmt` to format sources, `task version` to inspect the toolchain and `task version:binary` to inspect the built binary. `task clean` removes generated build outputs only. `task verify` installs locked dependencies, regenerates bindings, checks the independent SDKs and Workbench, runs the Go and frontend tests, and builds the production binary.
 
-`task release` packages the Linux amd64 production build in `dist/release/` with a user-local installer, SVG/PNG icon assets, installation instructions, license notices and a separate SHA-256 file. It checks that `milo --version` agrees with the frontend and Wails product version. API v1 and the Hello World package have their own version metadata. [Changelog](CHANGELOG.md) · [License notices](build/linux/NOTICES.md)
+`task release` packages the Linux amd64 production build as both `.deb` and `.tar.gz` (requires `dpkg-dev` on Debian/Ubuntu) in `dist/release/` with a user-local installer, SVG/PNG icon assets, installation instructions, license notices and a separate SHA-256 file. It checks that `milo --version` agrees with the frontend and Wails product version. API v1 and the Hello World package have their own version metadata. [Changelog](CHANGELOG.md) · [License notices](build/linux/NOTICES.md)
 
 ## Continuous integration
 
-[GitHub Actions](https://github.com/pavlith/milo/actions) verifies pushes and pull requests to dev and main on Ubuntu 24.04 amd64. CI uses the Taskfile to run checks, tests, race tests, a production build, independent SDK and Hello World verification, and release installation checks. A successful run retains the Linux archive, checksum, performance size report and Hello World package as downloadable artifacts for 14 days.
+[GitHub Actions](https://github.com/pavlith/milo/actions) verifies pushes and pull requests to dev and main on Ubuntu 24.04 amd64. CI uses the Taskfile to run checks, tests, race tests, a production build, independent SDK and Hello World verification, and release installation checks. A successful run retains the Linux Debian package and portable archive, checksums, performance size report and Hello World package as downloadable artifacts for 14 days.
 
 `task release:package` packages an existing production build without rebuilding; `task release` still builds first. The Linux Release workflow can be run manually after it is present on the default branch. Manual runs build artifacts without publishing; a pushed version tag matching the product version on a commit reachable from main triggers verification and then GitHub Release publication. Native X11/Wayland and performance measurements still require a desktop session.
 

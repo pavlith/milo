@@ -48,7 +48,7 @@ jobs:
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev desktop-file-utils
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev desktop-file-utils dpkg-dev
           pkg-config --modversion gtk4 webkitgtk-6.0
 
       - name: Install pinned development tools
@@ -78,6 +78,7 @@ jobs:
           task release:package
           cd dist/release
           sha256sum -c *.tar.gz.sha256
+          sha256sum -c *.deb.sha256
 
       - name: Check release contents and user-local installation
         shell: bash
@@ -98,6 +99,25 @@ jobs:
           test -s "$XDG_DATA_HOME/icons/hicolor/scalable/apps/io.github.pavlith.milo.platform.svg"
           test -s "$XDG_DATA_HOME/icons/hicolor/256x256/apps/io.github.pavlith.milo.platform.png"
 
+      - name: Verify Debian package installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./frontend/package.json").version')
+          deb="dist/release/milo_${version}_amd64.deb"
+          test "$(dpkg-deb -f "$deb" Package)" = milo
+          test "$(dpkg-deb -f "$deb" Version)" = "$version"
+          test "$(dpkg-deb -f "$deb" Architecture)" = amd64
+          sudo apt-get install -y --no-install-recommends "./$deb"
+          test "$(/usr/bin/milo --version)" = "Milo $version"
+          cmp bin/milo /usr/bin/milo
+          desktop-file-validate /usr/share/applications/io.github.pavlith.milo.platform.desktop
+          test -s /usr/share/icons/hicolor/scalable/apps/io.github.pavlith.milo.platform.svg
+          test -s /usr/share/icons/hicolor/256x256/apps/io.github.pavlith.milo.platform.png
+          test -s /usr/share/doc/milo/copyright
+          sudo apt-get remove -y milo
+          test ! -e /usr/bin/milo
+
       - name: Record build metrics
         run: task perf > dist/release/performance.json
 
@@ -108,6 +128,8 @@ jobs:
           path: |
             dist/release/*.tar.gz
             dist/release/*.tar.gz.sha256
+            dist/release/*.deb
+            dist/release/*.deb.sha256
             dist/release/performance.json
           if-no-files-found: error
           retention-days: 14
