@@ -1,13 +1,4 @@
-import {
-    editorWorkspace,
-    emptyGroup,
-    mainGroupId,
-    newEditorId,
-    pinnedFirst,
-    type EditorGroup,
-    type EditorTab,
-    type EditorWorkspace,
-} from "./model.ts";
+import { pinnedFirst, type EditorGroup, type EditorTab, type EditorWorkspace } from "./model.ts";
 import type { EditorRegistry } from "./registry.ts";
 
 const validId = (id: unknown): id is string => typeof id === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(id);
@@ -82,31 +73,4 @@ export function serializeEditorWorkspace(workspace: EditorWorkspace, registry: E
             }),
         })),
     };
-}
-
-export function migrateEditorWorkspace(
-    value: unknown,
-    inputs: ReadonlyMap<string, { editorTypeId: string; resource?: string }>,
-    registry: EditorRegistry
-): EditorWorkspace | undefined {
-    const { tabs, activeId } = asRecord(value);
-    if (!Array.isArray(tabs)) return;
-    const seen = new Map<string, string>();
-    const migrated = tabs.flatMap((raw) => {
-        const { id, pinned } = asRecord(raw);
-        if (typeof id !== "string" || seen.has(id)) return [];
-        const input = inputs.get(id);
-        if (!input) return [];
-        const editor = registry.resolve(input, true);
-        if (!editor) return [];
-        const instanceId = newEditorId();
-        seen.set(id, instanceId);
-        return [{ ...input, id: instanceId, pinned, ownerId: editor.registration.ownerId }];
-    });
-    const group = {
-        ...emptyGroup(),
-        activeId: typeof activeId === "string" ? seen.get(activeId) : null,
-        tabs: migrated,
-    };
-    return restoreEditorWorkspace({ ...editorWorkspace(), focusedGroupId: mainGroupId, groups: [group] }, registry);
 }

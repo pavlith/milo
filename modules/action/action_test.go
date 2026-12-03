@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"milo.local/platform/core/module"
+	"github.com/pavlith/milo/core/module"
 )
 
 func TestScopedActionInvocation(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"milo.local/platform/core/module"
-	"milo.local/platform/modules/settings"
+	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/modules/settings"
 )
 
 const ID = "logger"

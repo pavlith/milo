@@ -5,9 +5,9 @@ import (
 	"log/slog"
 	"testing"
 
+	"github.com/pavlith/milo/core"
+	"github.com/pavlith/milo/core/module"
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"milo.local/platform/core"
-	"milo.local/platform/core/module"
 )
 
 func TestHostRunsBuiltinModulesAndOwnerDisposers(t *testing.T) {

@@ -29,4 +29,3 @@ func (w *Workbench) Reset(id string) error            { return w.settings.Reset(
 func (w *Workbench) ResetCategory(category string) error {
 	return w.settings.resetCategory(category, w.owners...)
 }
-func (w *Workbench) MigrateTheme(legacy string) error { return w.settings.MigrateTheme(legacy) }

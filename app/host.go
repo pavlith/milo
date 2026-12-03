@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/pavlith/milo/core/module"
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"milo.local/platform/core/module"
 )
 
 type Host struct {
@@ -53,6 +53,5 @@ func (h *Host) WorkbenchReady() {
 	if request != 0 {
 		h.window.EmitEvent(closeRequestedEvent, request)
 	}
-	h.window.EmitEvent(hostReadyEvent, productName)
 	h.logger.Info("workbench ready")
 }

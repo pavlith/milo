@@ -42,7 +42,7 @@ Settings Dialog
 
 The Workbench body owns the fixed Activity Bar and the nested PaneForge groups. Each group, pane and divider has a stable ID. PaneForge owns geometry, keyboard step size and the last expanded size. The Header, View menu and palette read the pane's expanded state through PaneForge. These controls and activity selection use the same imperative API to change visibility. The PaneForge 1.0.2 patch records sizes when a divider collapses a pane and sends Enter through the same collapse and expand methods as the Header.
 
-Each group saves its layout and remembered expanded sizes using `autoSaveId` in the WebKit profile. The Sidebar Provider supplies CSS tokens and zero-delay tooltips. Primary width follows its PaneForge parent. [PaneForge persistence](https://paneforge.com/docs/examples/persistent-layouts)
+Each group saves its layout and remembered expanded sizes using `autoSaveId` in the WebKit profile. PaneForge starts the Workbench at its configured defaults when a group has no saved layout. The Sidebar Provider supplies CSS tokens and zero-delay tooltips. Primary width follows its PaneForge parent. [PaneForge persistence](https://paneforge.com/docs/examples/persistent-layouts)
 
 When both sidebars are open, each can use up to half the width left after reserving 360 pixels for the editor and room for the dividers. Widening the window restores the preferred pane widths. Pointer and keyboard resizing start from the displayed width.
 
@@ -80,7 +80,7 @@ The registry rejects duplicate IDs and validates owner namespaces. Registration 
 
 ### Tab operations and previews
 
-The primary sidebar opens each sample in preview. The Open tab menu and palette open permanent tabs. Each group has at most one preview. Opening another preview replaces that eligible tab in place. The preview label is italicized. Double-click, **Keep Open**, editing, pinning or opening the resource permanently promotes it. Dirty and pinned tabs stay open when a new preview replaces an eligible clean preview.
+An editor contribution can request preview when opening an editor. The Open tab menu opens permanent tabs. Each group has at most one preview. Opening another preview replaces that eligible tab in place. The preview label is italicized. Double-click, **Keep Open**, editing, pinning or opening the resource permanently promotes it. Dirty and pinned tabs stay open when a new preview replaces an eligible clean preview.
 
 Closing an active tab prefers the previous remaining tab and then the next at the start. Close Others, Close to the Right and Close All protect pinned tabs. Explicitly closing a pinned tab is supported. Pinned tabs stay at the front when reordered. Reopen keeps up to 20 recently closed entries in memory, skips unavailable editors and restores the tab in the focused group. Automatic preview replacements do not enter the history.
 
@@ -88,7 +88,7 @@ Closing an active tab prefers the previous remaining tab and then the next at th
 
 An editor type can create a per-instance session with a state change callback and optional `save`, `discard` and `dispose` operations. Renderers receive the session and the manager-backed save and discard operations. The session reports dirty state on edits. A provider returning `true` completes save or discard. A failed operation, cancellation or a new edit that arrives during an asynchronous operation keeps the editor open. Disposal releases the session after closing or replacing a clean preview.
 
-One shadcn-svelte Alert Dialog handles individual, bulk, group, owner and application close decisions. Cancel leaves the requested tabs open. For bulk closes the manager collects decisions before performing them, then runs saves before discards and removes tabs once operations succeed. Group close preserves pinned tabs by moving them with their sessions to the remaining group. Quit checks all groups, including inactive and pinned tabs. The Go host uses Wails `RegisterHook` on `WindowClosing` and `ShouldQuit` to relay the request to the same manager. The browser preview uses the browser's reload and close confirmation while dirty. [Wails window events](https://v3.wails.io/features/windows/events/)
+One shadcn-svelte Alert Dialog handles individual, bulk, group, owner and application close decisions. Cancel leaves the requested tabs open. For bulk closes the manager collects decisions before performing them, then runs saves before discards and removes tabs once operations succeed. Group close preserves pinned tabs by moving them with their sessions to the remaining group. Quit checks all groups, including inactive and pinned tabs. The Go host uses Wails `RegisterHook` on `WindowClosing` and `ShouldQuit` to relay the request to the same manager. [Wails window events](https://v3.wails.io/features/windows/events/)
 
 ### Groups and keyboard
 
@@ -112,9 +112,9 @@ Palette mode starts with `>` and filters available commands immediately. Typing 
 
 ### Workspace storage
 
-The `milo.workbench` key stores version 3 and an `editor` object with `focusedGroupId` and ordered `groups`. Groups store IDs, active tab IDs and ordered tabs. Persisted tab fields are `id`, `ownerId`, `editorTypeId`, optional `resource`, `pinned` and `preview`. The registry supplies presentation metadata on restore. Validation skips duplicate IDs, missing editor registrations and unavailable resources. Version 1 tabs migrate from view IDs to instance IDs while preserving pins, order and focus. Initial PaneForge layouts import compatible versions 1 and 2 pane sizes and visibility. A legacy split size remains available if the split has yet to mount.
+The `milo.workbench` key stores version 3 and an `editor` object with `focusedGroupId` and ordered `groups`. Each group stores its ID, active tab ID and ordered tabs. Persisted tab fields are `id`, `ownerId`, `editorTypeId`, optional `resource`, `pinned` and `preview`. The current registry supplies labels and icons when restoring tabs. Validation drops duplicate IDs, missing editor registrations and unavailable resources. Malformed or unsupported snapshots fall back to the default workspace. PaneForge persists pane geometry and visibility independently.
 
-The snapshot contains metadata only. Dirty state, draft text, saved demo text, renderer data and close history stay in memory. Sample and Sample B exercise the same resource type with two stable references. Save updates the in-session resource and new instances read that saved text. Restart restores the tab metadata and loads the built-in sample text. Legacy Appearance and Settings tab entries are dropped. Preferences remain available in the Settings dialog. A compatible `milo.state.mode` theme transfers to Settings once, preserving any existing Go override.
+The workspace snapshot contains metadata. Dirty state, drafts, renderer state and close history stay in the current session. Durable preferences, including theme, are stored by Settings. API v1 extension editors have transient state and open in a session after activation.
 
 ## System modules
 

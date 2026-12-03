@@ -11,10 +11,6 @@ export function backendStore<T extends { revision: number }, D extends { revisio
     reconcileEveryMS = 0
 ) {
     return readable<ProjectionState<T>>({ status: "loading" }, (update) => {
-        if (location.protocol !== "wails:") {
-            update({ status: "error", error: "system.desktop" });
-            return;
-        }
         let disposed = false;
         let disconnect: (() => void) | undefined;
         update({ status: "loading" });

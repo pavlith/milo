@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"milo.local/platform/core/module"
-	"milo.local/platform/modules/logger"
-	"milo.local/platform/modules/notify"
-	"milo.local/platform/modules/search"
-	"milo.local/platform/modules/settings"
+	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/modules/logger"
+	"github.com/pavlith/milo/modules/notify"
+	"github.com/pavlith/milo/modules/search"
+	"github.com/pavlith/milo/modules/settings"
 )
 
 type harness struct {

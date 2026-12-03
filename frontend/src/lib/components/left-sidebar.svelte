@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { Activity } from "$lib/activities";
+    import type { Activity } from "$lib/contributions";
     import * as Popover from "$lib/components/ui/popover";
     import * as Sidebar from "$lib/components/ui/sidebar";
     import { useActions } from "$lib/modules/action/context";

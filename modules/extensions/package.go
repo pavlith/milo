@@ -82,8 +82,11 @@ func readPackage(dir, platform string) (protocol.Manifest, error) {
 		}
 	}
 	if name := manifest.Entrypoints.Frontend; name != "" {
-		if _, err := readBounded(root, name, maxFrontend); err != nil {
-			return manifest, err
+		// Discovery only needs entrypoint metadata. The Workbench document
+		// call bounds and reads the HTML for the active session.
+		info, err := root.Lstat(name)
+		if err != nil || !info.Mode().IsRegular() || info.Size() > maxFrontend {
+			return manifest, fmt.Errorf("invalid frontend entrypoint: %s", name)
 		}
 	}
 	return manifest, nil

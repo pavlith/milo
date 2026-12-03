@@ -3,8 +3,8 @@ package logger
 import (
 	"context"
 
-	"milo.local/platform/core/module"
-	"milo.local/platform/modules/action"
+	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/modules/action"
 )
 
 func (s *Service) RegisterActions(scope *module.Scope, actions *action.Service) error {

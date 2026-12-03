@@ -3,6 +3,7 @@
     import { Input } from "$lib/components/ui/input";
     import { useActions } from "$lib/modules/action/context";
     import { actionIDs } from "$lib/modules/action/ids";
+    import { Clipboard } from "@wailsio/runtime";
     import { t } from "$lib/i18n";
     import { Portal } from "bits-ui";
     import { Copy, Trash2 } from "@lucide/svelte";
@@ -42,7 +43,6 @@
     async function copy() {
         error = "";
         try {
-            const { Clipboard } = await import("@wailsio/runtime");
             await Clipboard.SetText(copyText(visible, selected));
         } catch (cause) {
             error = String(cause);

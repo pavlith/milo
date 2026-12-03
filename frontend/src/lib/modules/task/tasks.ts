@@ -1,4 +1,4 @@
-import type { Change, Snapshot, Task } from "../../../../bindings/milo.local/platform/modules/task/models";
+import type { Change, Snapshot, Task } from "../../../../bindings/github.com/pavlith/milo/modules/task/models";
 
 export function applyTaskChange(snapshot: Snapshot, { revision, task, evicted }: Change): Snapshot {
     const active = (snapshot.active ?? []).filter(({ run }) => run !== task.run);

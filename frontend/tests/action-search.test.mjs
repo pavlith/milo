@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ContributionRegistry } from "../src/lib/contributions.ts";
 import { EditorManager } from "../src/lib/editors/manager.ts";
-import { actionIDs, editorOpenAction } from "../src/lib/modules/action/ids.ts";
+import { actionIDs } from "../src/lib/modules/action/ids.ts";
 import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
 import { bindShortcuts, resolveShortcut } from "../src/lib/modules/action/shortcuts.ts";
 import { connectCatalog } from "../src/lib/modules/backend-catalog.ts";
@@ -277,7 +277,7 @@ test("registered editor commands use the dirty-close lifecycle and reopen histor
     const actions = new ActionRegistry(() => editorContext, assert.fail);
     const contributions = new ContributionRegistry(actions, new SearchRegistry());
     const registry = contributions.editors;
-    const choice = { id: "test.sample", legacyId: "sample", title: "Sample" };
+    const choice = { id: "test.sample", title: "Sample" };
     let decision = "cancel";
     let markDirty;
     registry.register({
@@ -298,10 +298,10 @@ test("registered editor commands use the dirty-close lifecycle and reopen histor
     });
     const manager = new EditorManager(registry, undefined, { confirm: () => Promise.resolve(decision) });
     const dispose = contributions.activate("milo.workbench", (add) =>
-        registerEditorActions(add, manager, () => manager.state, [choice])
+        registerEditorActions(add, manager, () => manager.state)
     );
     assert.equal(actions.lookup(actionIDs.previousTab).binding.code, "Tab");
-    await actions.invoke({ id: editorOpenAction(choice.legacyId) });
+    await actions.invoke({ id: actionIDs.openEditor, args: { choice: choice.id } });
     const id = manager.focusedGroup.activeId;
     manager.context(id);
     markDirty(true);

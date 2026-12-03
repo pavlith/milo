@@ -1,7 +1,1 @@
-import Root from "./input.svelte";
-
-export {
-    //
-    Root as Input,
-    Root,
-};
+export { default as Input } from "./input.svelte";

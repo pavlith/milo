@@ -6,13 +6,13 @@ import (
 	"os"
 	"runtime"
 
+	"github.com/pavlith/milo/core"
+	"github.com/pavlith/milo/modules/logger"
+	"github.com/pavlith/milo/modules/notify"
+	"github.com/pavlith/milo/modules/settings"
+	"github.com/pavlith/milo/modules/task"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
-	"milo.local/platform/core"
-	"milo.local/platform/modules/logger"
-	"milo.local/platform/modules/notify"
-	"milo.local/platform/modules/settings"
-	"milo.local/platform/modules/task"
 )
 
 const (
@@ -24,11 +24,9 @@ const (
 	loggerEvent        = "milo:log-changed"
 	settingsEvent      = "milo:settings-changed"
 	productName        = "Milo"
-	hostReadyEvent     = "milo:host-ready"
 )
 
 func Run(assets fs.FS) error {
-	application.RegisterEvent[string](hostReadyEvent)
 	application.RegisterEvent[int](closeRequestedEvent)
 	application.RegisterEvent[settings.Change](settingsEvent)
 	application.RegisterEvent[logger.Change](loggerEvent)

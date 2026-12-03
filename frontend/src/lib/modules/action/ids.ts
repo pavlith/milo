@@ -1,4 +1,5 @@
 export const workbenchOwner = "milo.workbench";
+export const welcomeEditor = workbenchOwner + ".welcome";
 
 export const actionIDs = {
     commands: workbenchOwner + ".commands",
@@ -9,6 +10,7 @@ export const actionIDs = {
     tasks: "milo.task.open",
     notifications: "milo.notify.open",
     clearOutput: "logger.clear",
+    openWelcome: workbenchOwner + ".open-welcome",
     openEditor: workbenchOwner + ".open-editor",
     focusTab: workbenchOwner + ".focus-tab",
     split: workbenchOwner + ".split-editor",
@@ -22,7 +24,6 @@ export const actionIDs = {
 } as const;
 
 export const paneAction = (region: string) => workbenchOwner + ".toggle-" + region;
-export const editorOpenAction = (id: string) => workbenchOwner + ".open-" + id;
 
 export const editorMenuActions = [
     actionIDs.split,

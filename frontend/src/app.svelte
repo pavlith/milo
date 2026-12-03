@@ -1,19 +1,18 @@
 <script lang="ts">
-    import type { Activity } from "$lib/activities";
     import AppMenu from "$lib/components/app-menu.svelte";
     import ContributionContent from "$lib/components/contribution-content.svelte";
-    import { ContributionRegistry, type ComponentView } from "$lib/contributions";
+    import { ContributionRegistry, type Activity, type ComponentView } from "$lib/contributions";
     import Command from "$lib/components/command.svelte";
     import CloseDialog, { EditorCloseDialog } from "$lib/components/editor-area/close-dialog.svelte";
     import WorkbenchLayout from "$lib/components/workbench-layout.svelte";
     import WorkbenchHeader, { paneIcons } from "$lib/components/workbench-header.svelte";
-    import { connectDesktop, type DesktopRuntime } from "$lib/desktop";
-    import { legacyEditorChoices, registerBuiltinEditors } from "$lib/editors/builtins";
+    import { connectDesktop } from "$lib/desktop";
+    import { registerWelcome } from "$lib/editors/builtins";
     import { EditorManager } from "$lib/editors/manager";
     import { activeTab } from "$lib/editors/model";
     import { t } from "$lib/i18n";
     import { focusFlags, provideActions } from "$lib/modules/action/context";
-    import { actionIDs, paneAction, workbenchOwner } from "$lib/modules/action/ids";
+    import { actionIDs, paneAction, welcomeEditor, workbenchOwner } from "$lib/modules/action/ids";
     import {
         ActionRegistry,
         titleOf,
@@ -35,6 +34,7 @@
     import { registerEditorActions } from "$lib/workbench-editor-actions";
     import { registerWorkbenchMenu } from "$lib/workbench-menu";
     import { Columns2, LayoutGrid, MoveHorizontal, Redo2, Search, Undo2, X } from "@lucide/svelte";
+    import { Application } from "@wailsio/runtime";
     import { onMount } from "svelte";
     import { toast } from "svelte-sonner";
 
@@ -42,10 +42,9 @@
     let paletteOpen = $state(false);
     let query = $state("");
     let paletteOrigin = $state.raw<HTMLElement>();
-    let desktop = $state.raw<DesktopRuntime>();
     let customTitlebar = $state(false);
     let panelView = $state<string>();
-    let appName = $state("Milo");
+    const appName = "Milo";
     const actions = new ActionRegistry(
         () => {
             const focused = document.activeElement;
@@ -75,24 +74,15 @@
     const searches = new SearchRegistry();
     const contributions = new ContributionRegistry(actions, searches);
     const { editors: registry, activities, views, menus: menu, headerActions, panels, statusItems } = contributions;
-    registerBuiltinEditors(contributions);
-    const initialChoices = registry.listChoices();
-    let choices = $state.raw(initialChoices);
-    const defaultEditor = initialChoices.find(({ id }) => id === legacyEditorChoices[0].id);
-    const legacyEditors = new Map(
-        legacyEditorChoices.flatMap(({ id, legacyId }) => {
-            const choice = initialChoices.find((entry) => entry.id === id);
-            return choice ? [[legacyId, choice] as const] : [];
-        })
-    );
-    const initial = loadWorkbench({ registry, defaultEditor, legacyEditors });
+    registerWelcome(contributions);
+    const welcome = registry.listChoices()[0];
+    let choices = $state.raw(registry.listChoices());
     const dialog = new EditorCloseDialog();
-    const manager = new EditorManager(registry, initial.editor, dialog);
+    const manager = new EditorManager(registry, loadWorkbench(registry, { editorTypeId: welcomeEditor }), dialog);
     contributions.bindEditorManager(manager);
     let editor = $state.raw(manager.state);
     let groupIndex = $derived(editor.groups.findIndex(({ id }) => id === editor.focusedGroupId));
     let active = $derived(activeTab(editor.groups[groupIndex]));
-    let dirty = $derived(editor.groups.some((group) => group.tabs.some((tab) => tab.dirty)));
     let modal = $derived($settingsOpen || !!(dialog.prompt || dialog.failure));
 
     const isRegionOpen = (region: ResizableRegion) => layout?.isOpen(region) ?? false;
@@ -107,7 +97,7 @@
 
     const available: Action["available"] = ({ layer }) => layer !== "modal";
     const disposeWorkbench = contributions.activate(workbenchOwner, (add) => {
-        registerEditorActions(add, manager, () => editor, legacyEditorChoices, {
+        registerEditorActions(add, manager, () => editor, {
             [actionIDs.split]: Columns2,
             [actionIDs.focusOther]: MoveHorizontal,
             [actionIDs.moveGroup]: MoveHorizontal,
@@ -142,8 +132,8 @@
             { id: actionIDs.quit, title: "workbench.menu.quit" },
             {
                 icon: X,
-                available: ({ layer }) => layer !== "modal" && !!desktop,
-                run: () => desktop?.Application.Quit(),
+                available,
+                run: () => Application.Quit(),
             }
         );
         for (const [order, region] of (["primary", "panel", "secondary"] as const).entries()) {
@@ -173,21 +163,16 @@
         }
         const activity = workbenchOwner + ".views";
         add("activity", { id: activity, title: "workbench.views" }, { icon: LayoutGrid });
-        for (const choice of initialChoices) {
-            add(
-                "view",
-                {
-                    id: choice.id + ".navigation",
-                    title: choice.title,
-                    activity,
-                    action: { id: actionIDs.openEditor, args: { choice: choice.id, preview: "true" } },
-                },
-                {
-                    icon: choice.icon,
-                    isActive: () => active?.editorTypeId === choice.editorTypeId && active.resource === choice.resource,
-                }
-            );
-        }
+        add(
+            "view",
+            {
+                id: welcomeEditor + ".navigation",
+                title: welcome.title,
+                activity,
+                action: { id: actionIDs.openWelcome },
+            },
+            { icon: welcome.icon, isActive: () => active?.editorTypeId === welcomeEditor }
+        );
     });
     let selectedPanel = $derived($panels.find(({ id }) => id === panelView) ?? $panels[0]);
     const disposeSystem = registerSystemContributions(contributions, {
@@ -206,7 +191,7 @@
         () => $settings,
         () => $t
     );
-    const disposeMenu = registerWorkbenchMenu(contributions, () => !!desktop, isRegionOpen);
+    const disposeMenu = registerWorkbenchMenu(contributions, isRegionOpen);
 
     let selectedActivityId = $state<string>();
     let activity = $derived(
@@ -223,23 +208,19 @@
         if ($views.some(({ activity }) => activity === selected.id)) layout?.setOpen("primary", true);
     };
 
-    $effect(() => saveWorkbench(editor, registry, initial.legacySplitSize));
-    $effect(() => {
-        if (!dirty || location.protocol === "wails:") return;
-        const confirmUnload = (event: BeforeUnloadEvent) => event.preventDefault();
-        window.addEventListener("beforeunload", confirmUnload);
-        return () => window.removeEventListener("beforeunload", confirmUnload);
-    });
+    $effect(() => saveWorkbench(editor, registry));
 
     onMount(() => {
+        const disconnectDesktop = connectDesktop(manager, (titlebar) => (customTitlebar = titlebar));
         const disconnect = connectCommandBackend(contributions);
         const disconnectExtensions = connectExtensions(contributions, manager);
         const unbind = bindShortcuts(actions);
         const unsubscribeChoices = registry.subscribe(() => (choices = registry.listChoices()));
         const unsubscribe = manager.subscribe((workspace) => (editor = workspace));
         return () => {
-            disconnectExtensions?.();
-            disconnect?.();
+            disconnectDesktop();
+            disconnectExtensions();
+            disconnect();
             unbind();
             unsubscribe();
             unsubscribeChoices();
@@ -249,17 +230,6 @@
             void disposeWorkbench();
         };
     });
-
-    onMount(() =>
-        connectDesktop(
-            manager,
-            (runtime, titlebar) => {
-                desktop = runtime;
-                customTitlebar = titlebar;
-            },
-            (name) => (appName = name)
-        )
-    );
 </script>
 
 <svelte:head>
@@ -268,14 +238,12 @@
 <SettingsTheme />
 
 <div class="contents" inert={paletteOpen}>
-    <WorkbenchHeader {appName} {desktop} {customTitlebar} items={$headerActions}>
+    <WorkbenchHeader {appName} {customTitlebar} items={$headerActions}>
         {#snippet applicationMenu()}<AppMenu {menu} />{/snippet}
     </WorkbenchHeader>
 
     <WorkbenchLayout
         bind:this={layout}
-        initialPanes={initial.panes}
-        legacySplitSize={initial.legacySplitSize}
         activities={$activities}
         {activity}
         views={$views}

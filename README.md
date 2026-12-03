@@ -43,9 +43,9 @@ Dev mode serves frontend updates via Vite on loopback. End a dev session with **
 
 Click **Search** in the Header or press **Ctrl+P** to find open tabs, editor choices, settings, commands and tasks. Press **Ctrl+Shift+P** or type **>** in Search to switch to commands. Use the arrow keys and Enter to select a result, and Escape to return focus to the Workbench.
 
-Select **Views** in the Activity Bar to show Welcome, Sample and Sample B in the Primary Sidebar. They are also available from **Open tab** and **Ctrl+Shift+P**. The sidebar opens samples in preview. Double-click the tab to keep it open, or use **Shift+F10** on its label for pinning, reordering, opening a new instance, moving between groups and closing. Editing a sample creates a draft. Save and discard operate on the draft during the current session. Closing with unsaved changes prompts for a decision, including when quitting Milo.
+Select **Views** in the Activity Bar to open Welcome. Installed extensions can add activities, views and editor types. Use **Open tab** or Search to find editors. The tab context menu offers pinning, reordering, moving between groups and closing. Editors that provide editable sessions participate in save, discard and dirty-close confirmation.
 
-Use **View → Split Editor Right** or **Ctrl+\** to split. Drag tabs between groups and move the divider to resize them. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs. **Ctrl+W** closes the active tab and **Ctrl+Shift+T** reopens a closed one. Pane visibility and tab layout are restored from the WebKit profile. Go stores the theme and other durable preferences in `${XDG_CONFIG_HOME:-$HOME/.config}/milo-platform/settings.json`. Sample text is kept in memory.
+Use **View → Split Editor Right** or **Ctrl+\** to split. Drag tabs between groups and move the divider to resize them. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs. **Ctrl+W** closes the active tab and **Ctrl+Shift+T** reopens a closed one. Pane visibility and tab layout are restored from the WebKit profile. Go stores the theme and other durable preferences in `${XDG_CONFIG_HOME:-$HOME/.config}/milo-platform/settings.json`.
 
 Open **Settings** from the Activity Bar, **Edit → Settings** or the command palette to search preferences, reset a category or switch between Light, Dark and System. **View → Output** and **View → Tasks** open the bottom Panel. The footer opens the Notification Center and shows active task progress. Task notifications include a **Tasks** action in the center and on live toasts. Launch with `task run:native` to use Linux system window decorations. [Workbench behavior](./docs/WORKBENCH.md)
 
@@ -76,8 +76,8 @@ Use `task fmt` to format sources, `task version` to inspect the toolchain and `t
 
 ## Repository and license
 
-Milo is hosted at `github.com/pavlith/milo`. Its Git history starts with the Stage 00 Workbench extraction from Slicer, whose earlier history remains at `github.com/pavlith/slicer`. The platform uses the provisional checkout-local Go module path `milo.local/platform`. The separately buildable Go SDK uses `github.com/pavlith/milo/sdk/go` with checkout-local replacements in the host and example.
+Milo is hosted at `github.com/pavlith/milo`. Its Git history starts with the Stage 00 Workbench extraction from Slicer, whose earlier history remains at `github.com/pavlith/slicer`. The platform Go module is `github.com/pavlith/milo`. The separately buildable Go SDK uses `github.com/pavlith/milo/sdk/go` with checkout-local replacements in the host and example.
 
-Milo is licensed under the [MIT License](./LICENSE). The retained editor theme credits `@uiw/codemirror-theme-github`. [Editor theme source](./frontend/src/lib/components/editor/theme.ts)
+Milo is licensed under the [MIT License](./LICENSE). Historical Workbench credits are retained in the license notices. [Third-party notices](build/linux/NOTICES.md)
 
 The Slicer donor credited Vineflower and Procyon under Apache License 2.0, and its retired illustrations to horeyearth, with all rights reserved to the artist. [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) · [Original artwork](https://www.pixiv.net/en/artworks/93602463)

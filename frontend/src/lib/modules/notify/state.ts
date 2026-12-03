@@ -1,7 +1,9 @@
 import { t } from "$lib/i18n";
+import { Events } from "@wailsio/runtime";
 import { toast } from "svelte-sonner";
 import { get, writable } from "svelte/store";
-import type { Change, Snapshot } from "../../../../bindings/milo.local/platform/modules/notify/models";
+import { MiloNotificationChanged } from "../../../../bindings/events";
+import type { Change, Snapshot } from "../../../../bindings/github.com/pavlith/milo/modules/notify/models";
 import { titleOf, type ActionRegistry } from "../action/registry";
 import { backendStore } from "../backend-store";
 import { actionReference } from "../command-backend";
@@ -10,7 +12,7 @@ import { applyNotificationChange } from "./inbox";
 
 export const notificationCenterOpen = writable(false);
 
-export const notificationAPI = () => import("../../../../bindings/milo.local/platform/modules/notify/workbench");
+export const notificationAPI = () => import("../../../../bindings/github.com/pavlith/milo/modules/notify/workbench");
 
 export function notificationStore(actions: ActionRegistry) {
     const toasts = new Set<string>();
@@ -65,11 +67,7 @@ export function notificationStore(actions: ActionRegistry) {
 
     const notifications = backendStore<Snapshot, Change>(
         async () => {
-            const [api, { Events }, { MiloNotificationChanged }] = await Promise.all([
-                notificationAPI(),
-                import("@wailsio/runtime"),
-                import("../../../../bindings/events"),
-            ]);
+            const api = await notificationAPI();
             return {
                 load: api.List,
                 listen: (receive) => Events.On(MiloNotificationChanged, ({ data }) => receive(data)),

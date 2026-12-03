@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"milo.local/platform/core/module"
-	"milo.local/platform/modules/action"
-	"milo.local/platform/modules/search"
+	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/modules/action"
+	"github.com/pavlith/milo/modules/search"
 )
 
 const OpenActionID = "milo.task.open"

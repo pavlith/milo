@@ -13,30 +13,30 @@
     import { t } from "$lib/i18n";
     import type { HeaderAction } from "$lib/contributions";
     import { Copy, Minus, Search, Square, X } from "@lucide/svelte";
+    import { Events, Window } from "@wailsio/runtime";
     import type { Snippet } from "svelte";
     import mark from "./milo-mark.svg";
 
     interface Props {
         appName: string;
-        desktop?: typeof import("@wailsio/runtime");
         customTitlebar: boolean;
         applicationMenu: Snippet;
         items: readonly HeaderAction[];
     }
 
-    let { appName, desktop, customTitlebar, applicationMenu, items }: Props = $props();
+    let { appName, customTitlebar, applicationMenu, items }: Props = $props();
     const actions = useActions();
     let searchBinding = $derived($actions.find(({ id }) => id === actionIDs.search)?.binding);
     let searchShortcut = $derived(searchBinding ? formatShortcut(searchBinding) : "");
-    let header: HTMLElement;
+    let header = $state<HTMLElement>();
     let maximized = $state(false);
 
     const tooltip = Tooltip.createTether<string>();
     const report = (error: unknown) => console.error("Could not control the window", error);
 
     $effect(() => {
-        if (!desktop || !customTitlebar) return;
-        const { Events, Window } = desktop;
+        const element = header;
+        if (!customTitlebar || !element) return;
         let observed = false;
         let disposed = false;
 
@@ -63,12 +63,12 @@
                 void Window.ToggleMaximise().catch(report);
             }
         };
-        header.addEventListener("dblclick", doubleClick);
+        element.addEventListener("dblclick", doubleClick);
         return () => {
             disposed = true;
             offMaximize();
             offRestore();
-            header.removeEventListener("dblclick", doubleClick);
+            element.removeEventListener("dblclick", doubleClick);
         };
     });
 </script>
@@ -152,8 +152,7 @@
                     !enabled
                 )}
             {/each}
-            {#if desktop && customTitlebar}
-                {@const Window = desktop.Window}
+            {#if customTitlebar}
                 {@const maximizeLabel = $t(maximized ? "workbench.window.restore" : "workbench.window.maximize")}
                 {@render control($t("workbench.window.minimize"), Minus, () => void Window.Minimise().catch(report))}
                 {@render control(

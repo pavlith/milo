@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pavlith/milo/modules/action"
+	"github.com/pavlith/milo/modules/notify"
+	"github.com/pavlith/milo/modules/search"
+	"github.com/pavlith/milo/modules/settings"
+	"github.com/pavlith/milo/modules/task"
 	"github.com/pavlith/milo/sdk/go/protocol"
-	"milo.local/platform/modules/action"
-	"milo.local/platform/modules/notify"
-	"milo.local/platform/modules/search"
-	"milo.local/platform/modules/settings"
-	"milo.local/platform/modules/task"
 )
 
 func (a *session) grant(permission string) bool {

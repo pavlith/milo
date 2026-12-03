@@ -16,10 +16,11 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 08 | SDK and extension host | Completed | Versioned Go and TypeScript SDKs, explicit local package lifecycle, supervised JSON-RPC, owner-scoped permissions and native UI isolation |
 | 09 | Independent Hello World extension | Completed | Separate frontend and backend artifacts, local install and reactivation, sidebar/editor/footer, actions and search, logging and notifications, failure isolation |
 | 10 | Core 0.0.1 | Completed | Linux amd64 archive and SHA-256; native X11 and Wayland smoke; empty and installed profiles; release docs, attribution and known limitations |
+| 10.1 | Legacy cleanup and optimization | Completed | One current workspace format, canonical Go module and bindings, smaller Core and native Hello World regression smoke |
 | 11 | Mail extension migration | Planned | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
 | 12 | Marketplace and public distribution | Planned | Actual isolation/trust policy, package integrity, publisher validation, update rollback and registry UI |
 
-Stages 00–10, including 01.1, make up Core MVP. Its mandatory modules are `settings`, `notify`, `logger`, `task`, `search`, `action` and `extensions`. Mail, Contacts and Calendar are independent follow-up extensions. Public third-party distribution depends on the isolation and trust requirements in Stage 12.
+Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `settings`, `notify`, `logger`, `task`, `search`, `action` and `extensions`. Mail, Contacts and Calendar are independent follow-up extensions. Public third-party distribution depends on the isolation and trust requirements in Stage 12.
 
 ## Stage 00 verification
 
@@ -219,3 +220,29 @@ The Core 0.0.1 Linux amd64 archive contains the production binary, desktop launc
 The X11 smoke exposed a delayed terminal task update. Tasks now reconcile the Go snapshot while subscribed, and the cancellation smoke passed with the corrected build. Linux process-group cleanup signals the group before reaping the leader, and status frames use a compact footer width.
 
 The release targets Linux amd64 and depends on system GTK4 and WebKitGTK 6.0. Native packages are trusted and run with the user's OS privileges. API v1 UI uses a single bundled document and transient singleton editors. Wayland smoke ran in a headless compositor. The pinned Wails CGo dependency still emits GTK X11 deprecation warnings during race compilation.
+
+## Stage 10.1 verification
+
+Core remains at 0.0.1. The root Go module is `github.com/pavlith/milo`, and the Workbench uses regenerated bindings. The workspace writes version 3 editor metadata and uses PaneForge for pane state. Unsupported or corrupt workspaces recover to Welcome. Settings reads the Go projection directly. Sample editors, CodeMirror, unused UI components, browser-preview paths and hidden production source maps were removed. Test fixtures cover resource editors, previews, dirty protection and persistence.
+
+| Metric | Stage 10 | Stage 10.1 |
+| --- | ---: | ---: |
+| Source files | 340 | 235 |
+| Source lines | 19,456 | 15,935 |
+| Direct Core frontend dependencies, including development | 32 | 24 |
+| Resolved Core frontend package versions in the lockfile | 180 | 163 |
+| Go modules, excluding the root | 147 | 147 |
+| Production JavaScript and CSS, bytes | 791,890 | 748,610 |
+| Production JavaScript and CSS, gzip bytes | 221,733 | 210,033 |
+| Linux amd64 executable, bytes | 14,617,792 | 11,443,040 |
+
+Source metrics count tracked Go, TypeScript, JavaScript, Svelte and CSS files in Core, SDKs, tests and Hello World, excluding generated Wails bindings. Bundle totals exclude source maps and sum all emitted JavaScript and CSS. Gzip totals compress each file separately.
+
+| Check | Result |
+| --- | --- |
+| `task verify` | Locked dependencies, bindings, Go vet, all Go packages, SDK checks and Linux build passed. Svelte reported zero errors and warnings. All 39 frontend tests passed. The final Workbench changes also passed focused frontend checks and a production rebuild. |
+| `task test:race` | Passed for Core lifecycle, application and host modules under the canonical Go module path. |
+| Focused native X11 smoke | On the production build, opened Welcome, checked default panes and the initial 50/50 split, opened Output and loaded Settings. Installed Hello World, opened its isolated editor via Go Search, sent a greeting through the SDK, received the notification and removed the extension. Uninstall preserved its data directory, and the window closed cleanly. |
+| `task dev:x11` | Started through Wails on loopback. Reloaded successfully, and a live Svelte edit updated the title while keeping native window controls available after fixing Header listener cleanup. |
+
+Activity entries reuse the ordered contribution store. The Workbench imports native runtime helpers directly and lazily loads the service bindings and editor and panel components. Extension discovery reads frontend entrypoint metadata and loads HTML when an active surface requests it. Tasks and the extension catalog retain snapshot reconciliation. Future optimization candidates include measuring terminal event delivery before tuning polling and profiling whether the main Workbench chunk benefits from further splitting.

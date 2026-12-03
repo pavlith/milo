@@ -41,7 +41,7 @@ Settings binds schemas and observers to scopes. Cleanup removes live registratio
 
 `Register(scope, owner, schemas...)` validates a batch of owner-namespaced schemas. Supported kinds are enumerated choices and booleans. A schema declares an ID, category, label, description, default and the allowed choices when applicable. `Get` and `List` return copies of effective values and override flags. `Set`, `Reset` and `ResetCategory` check ownership, validate values and commit before publishing changes. Trusted consumers can use `Observe(scope, id, fn)`. The observer receives the initial and subsequent values in order. It must return promptly and avoid reentering Settings. The trusted Settings dialog can write the Settings and Logger schemas.
 
-Preferences live in `${XDG_CONFIG_HOME:-$HOME/.config}/milo-platform/settings.json`. The version 1 document holds overrides and the legacy theme migration marker.
+Preferences live in `${XDG_CONFIG_HOME:-$HOME/.config}/milo-platform/settings.json`. The version 1 document holds durable overrides.
 
 ```json
 {

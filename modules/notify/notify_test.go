@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"testing"
 
-	"milo.local/platform/core/module"
+	"github.com/pavlith/milo/core/module"
 )
 
 func TestNotificationLifecycleAndRetention(t *testing.T) {

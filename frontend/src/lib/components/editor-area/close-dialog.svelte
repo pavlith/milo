@@ -29,51 +29,43 @@
 </script>
 
 <script lang="ts">
-    import {
-        AlertDialog,
-        AlertDialogCancel,
-        AlertDialogContent,
-        AlertDialogDescription,
-        AlertDialogFooter,
-        AlertDialogHeader,
-        AlertDialogTitle,
-    } from "$lib/components/ui/alert-dialog";
+    import * as AlertDialog from "$lib/components/ui/alert-dialog";
     import { Button } from "$lib/components/ui/button";
     import { t } from "$lib/i18n";
 
     let { dialog }: { dialog: EditorCloseDialog } = $props();
 </script>
 
-<AlertDialog open={!!(dialog.prompt || dialog.failure)} onOpenChange={(open) => !open && dialog.dismiss()}>
-    <AlertDialogContent>
+<AlertDialog.Root open={!!(dialog.prompt || dialog.failure)} onOpenChange={(open) => !open && dialog.dismiss()}>
+    <AlertDialog.Content>
         {#if dialog.prompt}
             {@const { tab, canSave } = dialog.prompt}
-            <AlertDialogHeader>
-                <AlertDialogTitle>{$t("workbench.editor.unsaved")}</AlertDialogTitle>
-                <AlertDialogDescription>
+            <AlertDialog.Header>
+                <AlertDialog.Title>{$t("workbench.editor.unsaved")}</AlertDialog.Title>
+                <AlertDialog.Description>
                     {$t(canSave ? "workbench.editor.confirmSave" : "workbench.editor.confirmDiscard", $t(tab.title))}
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>{$t("workbench.editor.cancel")}</AlertDialogCancel>
+                </AlertDialog.Description>
+            </AlertDialog.Header>
+            <AlertDialog.Footer>
+                <AlertDialog.Cancel>{$t("workbench.editor.cancel")}</AlertDialog.Cancel>
                 <Button variant="destructive" onclick={() => dialog.respond("discard")}>
                     {$t("workbench.editor.discard")}
                 </Button>
                 {#if canSave}
                     <Button onclick={() => dialog.respond("save")}>{$t("workbench.editor.save")}</Button>
                 {/if}
-            </AlertDialogFooter>
+            </AlertDialog.Footer>
         {:else if dialog.failure}
             {@const { tab, operation } = dialog.failure}
-            <AlertDialogHeader>
-                <AlertDialogTitle>{$t("workbench.editor.operationFailed")}</AlertDialogTitle>
-                <AlertDialogDescription>
+            <AlertDialog.Header>
+                <AlertDialog.Title>{$t("workbench.editor.operationFailed")}</AlertDialog.Title>
+                <AlertDialog.Description>
                     {$t("workbench.editor.failed." + operation, $t(tab.title))}
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>{$t("workbench.editor.ok")}</AlertDialogCancel>
-            </AlertDialogFooter>
+                </AlertDialog.Description>
+            </AlertDialog.Header>
+            <AlertDialog.Footer>
+                <AlertDialog.Cancel>{$t("workbench.editor.ok")}</AlertDialog.Cancel>
+            </AlertDialog.Footer>
         {/if}
-    </AlertDialogContent>
-</AlertDialog>
+    </AlertDialog.Content>
+</AlertDialog.Root>

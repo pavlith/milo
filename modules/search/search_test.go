@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"testing"
 
-	"milo.local/platform/core/module"
+	"github.com/pavlith/milo/core/module"
 )
 
 func TestProviderIsolationAndLimits(t *testing.T) {

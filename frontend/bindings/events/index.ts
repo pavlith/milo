@@ -24,11 +24,6 @@ export const MiloCloseRequested = "milo:close-requested";
 export const MiloExtensionsChanged = "milo:extensions-changed";
 
 /**
- * Name of the custom event "milo:host-ready".
- */
-export const MiloHostReady = "milo:host-ready";
-
-/**
  * Name of the custom event "milo:log-changed".
  */
 export const MiloLogChanged = "milo:log-changed";

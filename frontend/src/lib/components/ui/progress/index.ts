@@ -1,7 +1,1 @@
-import Root from "./progress.svelte";
-
-export {
-    //
-    Root as Progress,
-    Root,
-};
+export { default as Progress } from "./progress.svelte";

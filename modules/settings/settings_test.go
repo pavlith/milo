@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"milo.local/platform/core/module"
+	"github.com/pavlith/milo/core/module"
 )
 
 func startSettings(t *testing.T, path string, extra ...module.Definition) *Service {
@@ -30,16 +30,13 @@ func startSettings(t *testing.T, path string, extra ...module.Definition) *Servi
 	return service
 }
 
-func TestSettingsPersistenceAndMigration(t *testing.T) {
+func TestSettingsPersistence(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config", "settings.json")
 	first := startSettings(t, path)
 	if err := first.Set(ID, Theme, Value{Text: "purple"}); err == nil {
 		t.Fatal("invalid theme accepted")
 	}
 	if err := first.Set(ID, Theme, Value{Text: "dark"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := first.MigrateTheme("light"); err != nil {
 		t.Fatal(err)
 	}
 	second := startSettings(t, path)
@@ -51,12 +48,9 @@ func TestSettingsPersistenceAndMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	third := startSettings(t, path)
-	if err := third.MigrateTheme("light"); err != nil {
-		t.Fatal(err)
-	}
 	theme, _ = third.Get(Theme)
 	if theme.Value.Text != "system" || theme.Overridden {
-		t.Fatal("migration ran after reset")
+		t.Fatal("reset theme did not persist")
 	}
 }
 
@@ -69,11 +63,8 @@ func TestSettingsRecovery(t *testing.T) {
 	if files, _ := filepath.Glob(path + ".invalid-*"); len(files) != 1 {
 		t.Fatal("invalid settings were not preserved")
 	}
-	if err := service.MigrateTheme("light"); err != nil {
-		t.Fatal(err)
-	}
-	if entry, _ := service.Get(Theme); entry.Value.Text != "light" {
-		t.Fatal("compatible theme migration failed")
+	if entry, _ := service.Get(Theme); entry.Value.Text != "system" {
+		t.Fatal("settings recovery did not use default theme")
 	}
 	future := []byte(`{"version":2,"values":["future format"]}`)
 	if err := os.WriteFile(path, future, 0600); err != nil {

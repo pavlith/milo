@@ -5,16 +5,16 @@ import (
 	"log/slog"
 	"path/filepath"
 
+	"github.com/pavlith/milo/core"
+	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/modules/action"
+	"github.com/pavlith/milo/modules/extensions"
+	"github.com/pavlith/milo/modules/logger"
+	"github.com/pavlith/milo/modules/notify"
+	"github.com/pavlith/milo/modules/search"
+	"github.com/pavlith/milo/modules/settings"
+	"github.com/pavlith/milo/modules/task"
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"milo.local/platform/core"
-	"milo.local/platform/core/module"
-	"milo.local/platform/modules/action"
-	"milo.local/platform/modules/extensions"
-	"milo.local/platform/modules/logger"
-	"milo.local/platform/modules/notify"
-	"milo.local/platform/modules/search"
-	"milo.local/platform/modules/settings"
-	"milo.local/platform/modules/task"
 )
 
 func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]application.Service, error) {

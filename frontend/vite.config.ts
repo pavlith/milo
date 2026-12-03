@@ -12,7 +12,6 @@ export default defineConfig({
     },
     build: {
         license: true,
-        sourcemap: "hidden",
         rolldownOptions: {
             checks: {
                 pluginTimings: false,

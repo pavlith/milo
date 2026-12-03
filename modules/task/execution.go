@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"milo.local/platform/modules/notify"
+	"github.com/pavlith/milo/modules/notify"
 )
 
 const defaultFailure = "The background operation failed. See Output for diagnostics."

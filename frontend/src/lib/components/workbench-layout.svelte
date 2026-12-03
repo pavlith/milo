@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { ComponentView, NavigationView, View } from "$lib/contributions";
     import ContributionContent from "./contribution-content.svelte";
-    import type { Activity } from "$lib/activities";
+    import type { Activity } from "$lib/contributions";
     import LeftSidebar from "$lib/components/left-sidebar.svelte";
     import EditorArea from "$lib/components/editor-area/editor-area.svelte";
     import * as Sidebar from "$lib/components/ui/sidebar";
@@ -10,36 +10,23 @@
     import type { EditorChoice, EditorWorkspace } from "$lib/editors/model";
     import { useActions } from "$lib/modules/action/context";
     import { t } from "$lib/i18n";
-    import { paneDefaults, type PanePreferences, type ResizableRegion } from "$lib/state";
-    import { untrack, type Snippet } from "svelte";
+    import { paneDefaults, type ResizableRegion } from "$lib/state";
+    import { type Snippet } from "svelte";
 
-    import { initialPaneLayout } from "./initial-pane-layout";
+    import { collapseInitially } from "./initial-pane-layout";
 
     interface Props {
-        initialPanes: PanePreferences;
         activities: readonly Activity[];
         selectActivity: (activity: Activity) => void;
         activity?: Activity;
         views: readonly View[];
-        legacySplitSize?: number;
         manager: EditorManager;
         editor: EditorWorkspace;
         choices: readonly EditorChoice[];
         panel: Snippet<[open: boolean]>;
     }
 
-    let {
-        initialPanes,
-        activities,
-        selectActivity,
-        activity,
-        views,
-        legacySplitSize,
-        manager,
-        editor,
-        choices,
-        panel,
-    }: Props = $props();
+    let { activities, selectActivity, activity, views, manager, editor, choices, panel }: Props = $props();
     const actions = useActions();
     let navigation = $derived(
         views.filter((view): view is NavigationView => view.action !== undefined && view.activity === activity?.id)
@@ -53,7 +40,7 @@
     let secondary: Pane | undefined = $state();
     let bottom: Pane | undefined = $state();
     let panelMounted = $state(false);
-    let panelReady = false;
+    let panelReady = $state(false);
     let primaryOpen = $derived(primary?.isExpanded() ?? false);
     let secondaryOpen = $derived(secondary?.isExpanded() ?? false);
     let panelOpen = $derived(bottom?.isExpanded() ?? false);
@@ -83,19 +70,15 @@
                 return panelOpen;
         }
     }
-    const initialize = untrack(() => ({
-        primary: initialPaneLayout(groups.primary, () => primary, initialPanes.primary),
-        panel: initialPaneLayout(
-            groups.panel,
-            () => bottom,
-            initialPanes.panel,
-            () => {
-                panelReady = true;
-                if (bottom?.isExpanded()) panelMounted = true;
-            }
-        ),
-        secondary: initialPaneLayout(groups.secondary, () => secondary, initialPanes.secondary),
-    }));
+    const collapseSecondary = collapseInitially(groups.secondary, () => secondary);
+    const collapsePanel = collapseInitially(
+        groups.panel,
+        () => bottom,
+        () => (panelReady = true)
+    );
+    $effect(() => {
+        if (panelReady && panelOpen) panelMounted = true;
+    });
 
     export function setOpen(region: ResizableRegion, open: boolean) {
         const pane = getPane(region);
@@ -152,7 +135,6 @@
         class="@container min-h-0 min-w-0 flex-1"
         data-sidebars-open={primaryOpen && secondaryOpen ? "" : undefined}
         keyboardResizeBy={2}
-        onLayoutChange={initialize.primary}
     >
         <ResizablePane
             bind:this={primary}
@@ -204,7 +186,7 @@
                 autoSaveId={groups.secondary}
                 direction="horizontal"
                 keyboardResizeBy={2}
-                onLayoutChange={initialize.secondary}
+                onLayoutChange={collapseSecondary}
             >
                 <ResizablePane id="center" order={1} minSize={100 - paneDefaults.secondary.max}>
                     <ResizablePaneGroup
@@ -212,7 +194,7 @@
                         autoSaveId={groups.panel}
                         direction="vertical"
                         keyboardResizeBy={2}
-                        onLayoutChange={initialize.panel}
+                        onLayoutChange={collapsePanel}
                     >
                         <ResizablePane
                             id="editor"
@@ -221,7 +203,7 @@
                             minSize={100 - paneDefaults.panel.max}
                         >
                             <main class="h-full min-w-0 overflow-hidden" aria-label={$t("workbench.editor")}>
-                                <EditorArea {manager} workspace={editor} {choices} {legacySplitSize} />
+                                <EditorArea {manager} workspace={editor} {choices} />
                             </main>
                         </ResizablePane>
                         <ResizableHandle id="resize-panel" aria-label={$t("workbench.resize.panel")} />
@@ -234,9 +216,6 @@
                             minSize={paneDefaults.panel.min}
                             maxSize={paneDefaults.panel.max}
                             collapsible
-                            onExpand={() => {
-                                if (panelReady) panelMounted = true;
-                            }}
                         >
                             {#if panelMounted}
                                 <div class="h-full min-w-0 overflow-hidden" hidden={!panelOpen}>

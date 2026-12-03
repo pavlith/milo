@@ -1,4 +1,4 @@
-import type { Change, Snapshot } from "../../../../bindings/milo.local/platform/modules/notify/models";
+import type { Change, Snapshot } from "../../../../bindings/github.com/pavlith/milo/modules/notify/models";
 
 export function applyNotificationChange(snapshot: Snapshot, change: Change): Snapshot {
     const items = change.cleared

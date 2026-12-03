@@ -4,7 +4,7 @@
     import { Input } from "$lib/components/ui/input";
     import { t } from "$lib/i18n";
     import type { Readable, Writable } from "svelte/store";
-    import type { Package } from "../../../../bindings/milo.local/platform/modules/extensions/models";
+    import type { Package } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
 
     let {
         open,

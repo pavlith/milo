@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"milo.local/platform/core/module"
-	"milo.local/platform/modules/settings"
+	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/modules/settings"
 )
 
 func TestRetentionFilteringAndClear(t *testing.T) {

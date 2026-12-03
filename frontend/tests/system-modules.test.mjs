@@ -84,11 +84,7 @@ test("system menu placements carry the module action IDs and dispose together", 
         new SearchRegistry()
     );
     const { menus: menu } = registry;
-    const dispose = registerWorkbenchMenu(
-        registry,
-        () => true,
-        () => false
-    );
+    const dispose = registerWorkbenchMenu(registry, () => false);
     const items = get(menu).get("milo.workbench.view.system");
     assert.deepEqual(
         items.map(({ action, owner }) => [action, owner]),

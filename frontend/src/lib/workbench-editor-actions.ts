@@ -2,14 +2,13 @@ import { focusActiveEditor } from "./components/editor-area/focus.ts";
 import type { RegisterContribution } from "./contributions.ts";
 import type { EditorManager } from "./editors/manager";
 import { activeTab, type EditorGroup, type EditorWorkspace } from "./editors/model.ts";
-import { actionIDs, editorOpenAction } from "./modules/action/ids.ts";
+import { actionIDs, welcomeEditor } from "./modules/action/ids.ts";
 import type { Action, ActionIcon, Arguments } from "./modules/action/registry";
 
 export function registerEditorActions(
     add: RegisterContribution,
     manager: EditorManager,
     workspace: () => EditorWorkspace,
-    aliases: readonly { id: string; legacyId: string }[],
     icons: Partial<Record<string, ActionIcon>> = {}
 ) {
     const findGroup = (args: Arguments) =>
@@ -74,19 +73,13 @@ export function registerEditorActions(
         Object.keys(args).every((key) => allowed.includes(key)) &&
         !!findGroup(args) &&
         (args.preview === undefined || args.preview === "true");
-    for (const { id, legacyId } of aliases) {
-        const choice = getChoice(id);
-        if (!choice) continue;
-        register({
-            id: editorOpenAction(legacyId),
-            title: (t) => t("workbench.command.open", t(choice.title)),
-            icon: choice.icon,
-            focus: false,
-            validate: (args) => openArgs(args, ["group", "preview"]),
-            enabled: () => !!getChoice(id) && !!manager.registry.resolve(choice),
-            run: (args) => open(id, args),
-        });
-    }
+    register({
+        id: actionIDs.openWelcome,
+        title: (t) => t("workbench.command.open", t("tab.welcome")),
+        icon: getChoice(welcomeEditor)?.icon,
+        focus: false,
+        run: () => open(welcomeEditor, {}),
+    });
     const commands: EditorAction[] = [
         {
             id: actionIDs.openEditor,

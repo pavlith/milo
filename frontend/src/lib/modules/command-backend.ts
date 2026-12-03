@@ -1,9 +1,11 @@
 import type { ContributionRegistry } from "$lib/contributions";
 import { t } from "$lib/i18n";
 import { ListTodo, Trash2 } from "@lucide/svelte";
+import { Events } from "@wailsio/runtime";
 import { toast } from "svelte-sonner";
 import { get } from "svelte/store";
-import type { Reference as WireReference } from "../../../bindings/milo.local/platform/modules/action/models";
+import { MiloActionCatalogChanged, MiloSearchCatalogChanged } from "../../../bindings/events";
+import type { Reference as WireReference } from "../../../bindings/github.com/pavlith/milo/modules/action/models";
 import { ActionRejection, type ActionIcon, type ContextFlag, type Reference } from "./action/registry";
 import { connectCatalog, withSignal } from "./backend-catalog";
 
@@ -29,7 +31,6 @@ export function actionReference(ref: WireReference): Reference {
 }
 
 export function connectCommandBackend(registry: ContributionRegistry) {
-    if (location.protocol !== "wails:") return;
     let disposed = false;
     const disconnect: (() => void)[] = [];
     const error = () => {
@@ -38,17 +39,15 @@ export function connectCommandBackend(registry: ContributionRegistry) {
     };
 
     void Promise.all([
-        import("@wailsio/runtime"),
-        import("../../../bindings/events"),
-        import("../../../bindings/milo.local/platform/modules/action/workbench"),
-        import("../../../bindings/milo.local/platform/modules/search/workbench"),
+        import("../../../bindings/github.com/pavlith/milo/modules/action/workbench"),
+        import("../../../bindings/github.com/pavlith/milo/modules/search/workbench"),
     ])
-        .then(([{ Events }, events, actionAPI, searchAPI]) => {
+        .then(([actionAPI, searchAPI]) => {
             if (disposed) return;
             disconnect.push(
                 connectCatalog(
                     (signal) => withSignal(signal, actionAPI.List),
-                    (changed) => Events.On(events.MiloActionCatalogChanged, changed),
+                    (changed) => Events.On(MiloActionCatalogChanged, changed),
                     ({ owner, binding, requires, delegates, icon, acceptsArguments, ...meta }) => {
                         const known = (flag: string): flag is ContextFlag => flags.includes(flag as ContextFlag);
                         const supported =
@@ -96,7 +95,7 @@ export function connectCommandBackend(registry: ContributionRegistry) {
             disconnect.push(
                 connectCatalog(
                     (signal) => withSignal(signal, searchAPI.List),
-                    (changed) => Events.On(events.MiloSearchCatalogChanged, changed),
+                    (changed) => Events.On(MiloSearchCatalogChanged, changed),
                     ({ owner, ...meta }) =>
                         registry.register(
                             owner,

@@ -49,7 +49,7 @@ export interface OpenEditorOptions {
 export type CloseMode = "self" | "others" | "right" | "all";
 export type Direction = -1 | 1;
 
-export const mainGroupId = "main";
+const mainGroupId = "main";
 export const splitMinSize = 25;
 
 export function emptyGroup(id = mainGroupId): EditorGroup {

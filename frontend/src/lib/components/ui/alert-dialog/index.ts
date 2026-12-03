@@ -1,40 +1,8 @@
-import Action from "./alert-dialog-action.svelte";
-import Cancel from "./alert-dialog-cancel.svelte";
-import Content from "./alert-dialog-content.svelte";
-import Description from "./alert-dialog-description.svelte";
-import Footer from "./alert-dialog-footer.svelte";
-import Header from "./alert-dialog-header.svelte";
-import Media from "./alert-dialog-media.svelte";
-import Overlay from "./alert-dialog-overlay.svelte";
-import Portal from "./alert-dialog-portal.svelte";
-import Title from "./alert-dialog-title.svelte";
-import Trigger from "./alert-dialog-trigger.svelte";
-import Root from "./alert-dialog.svelte";
-
-export {
-    Action,
-    //
-    Root as AlertDialog,
-    Action as AlertDialogAction,
-    Cancel as AlertDialogCancel,
-    Content as AlertDialogContent,
-    Description as AlertDialogDescription,
-    Footer as AlertDialogFooter,
-    Header as AlertDialogHeader,
-    Media as AlertDialogMedia,
-    Overlay as AlertDialogOverlay,
-    Portal as AlertDialogPortal,
-    Title as AlertDialogTitle,
-    Trigger as AlertDialogTrigger,
-    Cancel,
-    Content,
-    Description,
-    Footer,
-    Header,
-    Media,
-    Overlay,
-    Portal,
-    Root,
-    Title,
-    Trigger,
-};
+export { default as Action } from "./alert-dialog-action.svelte";
+export { default as Cancel } from "./alert-dialog-cancel.svelte";
+export { default as Content } from "./alert-dialog-content.svelte";
+export { default as Description } from "./alert-dialog-description.svelte";
+export { default as Footer } from "./alert-dialog-footer.svelte";
+export { default as Header } from "./alert-dialog-header.svelte";
+export { default as Title } from "./alert-dialog-title.svelte";
+export { default as Root } from "./alert-dialog.svelte";

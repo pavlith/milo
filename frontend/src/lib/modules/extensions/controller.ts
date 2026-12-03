@@ -3,11 +3,13 @@ import type { ContributionRegistry, PanelProps, RegisterContribution } from "$li
 import type { EditorManager } from "$lib/editors/manager";
 import type { EditorRendererProps } from "$lib/editors/registry";
 import { Box, FileText, Puzzle, Search, Terminal } from "@lucide/svelte";
+import { Events } from "@wailsio/runtime";
 import type { Component } from "svelte";
 import { writable } from "svelte/store";
 import type { Surface } from "../../../../../sdk/typescript/index";
+import { MiloExtensionsChanged } from "../../../../bindings/events";
+import type { Activation, Package } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
 import type { Entry, Menu } from "../../../../bindings/github.com/pavlith/milo/sdk/go/protocol/models";
-import type { Activation, Package } from "../../../../bindings/milo.local/platform/modules/extensions/models";
 import { workbenchOwner } from "../action/ids";
 import { validArguments, type ActionIcon, type Reference } from "../action/registry";
 import { withSignal } from "../backend-catalog";
@@ -22,7 +24,7 @@ const icons: Readonly<Record<string, ActionIcon | undefined>> = {
     terminal: Terminal,
     search: Search,
 };
-const api = () => import("../../../../bindings/milo.local/platform/modules/extensions/workbench");
+const api = () => import("../../../../bindings/github.com/pavlith/milo/modules/extensions/workbench");
 
 function metadata({ id, title, order }: Entry) {
     return { id, title, order };
@@ -55,7 +57,6 @@ interface Installed {
 }
 
 export function connectExtensions(registry: ContributionRegistry, manager: EditorManager) {
-    if (location.protocol !== "wails:") return;
     const entries = writable<readonly Package[]>([]);
     const open = writable(false);
     const listError = writable("");
@@ -114,7 +115,9 @@ export function connectExtensions(registry: ContributionRegistry, manager: Edito
                     { ...metadata(entry), kind: "singleton", preview: false },
                     {
                         icon: icons[entry.icon ?? ""],
-                        load: async () => ({ default: component<Pick<EditorRendererProps, keyof EditorRendererProps>>("editor", entry) }),
+                        load: async () => ({
+                            default: component<Pick<EditorRendererProps, keyof EditorRendererProps>>("editor", entry),
+                        }),
                     }
                 );
             }
@@ -150,7 +153,9 @@ export function connectExtensions(registry: ContributionRegistry, manager: Edito
                 });
             }
             for (const entry of c.statusItems ?? []) {
-                add("statusItem", metadata(entry), { component: component<Record<string, never>>("statusItem", entry) });
+                add("statusItem", metadata(entry), {
+                    component: component<Record<string, never>>("statusItem", entry),
+                });
             }
         });
         return { token: session, dispose };
@@ -277,21 +282,15 @@ export function connectExtensions(registry: ContributionRegistry, manager: Edito
         );
     });
 
-    let off: (() => void) | undefined;
-    void Promise.all([import("@wailsio/runtime"), import("../../../../bindings/events")])
-        .then(([{ Events }, events]) => {
-            if (lifetime.signal.aborted) return;
-            off = Events.On(events.MiloExtensionsChanged, () => void refresh());
-            void refresh();
-        })
-        .catch((error) => listError.set(String(error)));
+    const off = Events.On(MiloExtensionsChanged, () => void refresh());
+    void refresh();
     const poll = setInterval(() => {
         if (active.size) void refresh();
     }, 5000);
     return () => {
         lifetime.abort();
         clearInterval(poll);
-        off?.();
+        off();
         void disposeControls();
     };
 }

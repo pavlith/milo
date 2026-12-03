@@ -4,7 +4,7 @@
     import type { EditorManager } from "$lib/editors/manager";
     import { activeTab, type CloseMode, type EditorChoice, type EditorGroup } from "$lib/editors/model";
     import { useActions } from "$lib/modules/action/context";
-    import { actionIDs } from "$lib/modules/action/ids";
+    import { actionIDs, welcomeEditor } from "$lib/modules/action/ids";
     import { t } from "$lib/i18n";
     import EditorRenderer from "./editor-renderer.svelte";
     import EditorTab from "./editor-tab.svelte";
@@ -28,7 +28,7 @@
     const actions = useActions();
     let active = $derived(activeTab(group));
     let dropBefore = $state<string | null>();
-    let welcome = $derived(choices.find(({ id }) => id === "milo.workbench.welcome"));
+    let welcome = $derived(choices.find(({ id }) => id === welcomeEditor));
 
     const close = async (mode: CloseMode, id: string) => {
         if (mode === "self") {

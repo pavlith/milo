@@ -1,4 +1,4 @@
-import type { Change, Setting, Snapshot } from "../../../../bindings/milo.local/platform/modules/settings/models";
+import type { Change, Setting, Snapshot } from "../../../../bindings/github.com/pavlith/milo/modules/settings/models";
 
 export function applySettings(snapshot: Snapshot, change: Change): Snapshot {
     const entries = new Map(snapshot.entries?.map((entry) => [entry.schema.id, entry]));

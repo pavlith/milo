@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync"
 
-	"milo.local/platform/core/module"
+	"github.com/pavlith/milo/core/module"
 )
 
 const ID = "settings"
@@ -277,24 +277,6 @@ func (s *Service) resetCategory(category string, owners ...string) error {
 	}
 	slices.Sort(ids)
 	return s.commit(next, ids)
-}
-
-// MigrateTheme consumes the old WebKit mode once per backend profile. The
-// marker is committed with the value so subsequent resets remain effective.
-func (s *Service) MigrateTheme(legacy string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.data.ThemeMigrated {
-		return nil
-	}
-	next := s.copyData()
-	next.ThemeMigrated = true
-	value := Value{Text: legacy}
-	if !s.entry(Theme).Overridden && valid(s.schemas[Theme], value) {
-		next.Values[Theme] = value
-		return s.commit(next, []string{Theme})
-	}
-	return s.commit(next, nil)
 }
 
 func (s *Service) copyData() document {

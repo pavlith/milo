@@ -14,9 +14,8 @@ const version = 1
 const maxSize = 1 << 20
 
 type document struct {
-	Version       int              `json:"version"`
-	ThemeMigrated bool             `json:"themeMigrated"`
-	Values        map[string]Value `json:"values"`
+	Version int              `json:"version"`
+	Values  map[string]Value `json:"values"`
 }
 
 func (s *Service) start() error {

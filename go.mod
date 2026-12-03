@@ -1,4 +1,4 @@
-module milo.local/platform
+module github.com/pavlith/milo
 
 go 1.26.0
 

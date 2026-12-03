@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"milo.local/platform/core/module"
-	"milo.local/platform/modules/action"
+	"github.com/pavlith/milo/core/module"
+	"github.com/pavlith/milo/modules/action"
 )
 
 const ID = "notify"

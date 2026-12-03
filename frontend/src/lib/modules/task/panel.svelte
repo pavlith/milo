@@ -4,7 +4,7 @@
     import type { PanelProps } from "$lib/contributions";
     import { t } from "$lib/i18n";
     import { Ban, CircleAlert, CircleCheck, Hourglass } from "@lucide/svelte";
-    import type { Task } from "../../../../bindings/milo.local/platform/modules/task/models";
+    import type { Task } from "../../../../bindings/github.com/pavlith/milo/modules/task/models";
     import { taskAPI, tasks } from "./state";
     import { percent } from "./tasks";
 

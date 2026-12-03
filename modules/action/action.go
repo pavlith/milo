@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"milo.local/platform/core/module"
+	"github.com/pavlith/milo/core/module"
 )
 
 const ID = "action"

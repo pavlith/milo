@@ -1,6 +1,5 @@
 import type { Component } from "svelte";
 import { writable } from "svelte/store";
-import { activityRegistry, type Activity } from "./activities.ts";
 import type { EditorManager } from "./editors/manager.ts";
 import type { EditorTab } from "./editors/model.ts";
 import { EditorRegistry, type EditorRegistration } from "./editors/registry.ts";
@@ -23,6 +22,11 @@ interface Entry {
 interface Labeled extends Entry {
     title: string;
     icon?: ActionIcon;
+}
+
+export interface Activity extends Labeled {
+    placement?: "footer";
+    action?: Reference;
 }
 
 export interface NavigationView extends Labeled {
@@ -134,7 +138,7 @@ function orderedRegistry<T extends Entry>() {
 }
 
 export class ContributionRegistry {
-    readonly activities = activityRegistry();
+    readonly activities = orderedRegistry<Activity>();
     readonly views = orderedRegistry<View>();
     readonly editors = new EditorRegistry();
     readonly menus = new MenuRegistry();

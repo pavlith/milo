@@ -1,12 +1,11 @@
 import type { Pane } from "paneforge";
 import { tick } from "svelte";
 
-// Restore legacy preferences once through the public pane API. Keep the
-// component defaults stable because PaneForge uses them in its storage key.
-export function initialPaneLayout(
+// Keep the configured expanded size as PaneForge's starting geometry, and
+// collapse panels on first use once that size can be remembered.
+export function collapseInitially(
     group: string,
     pane: () => ReturnType<typeof Pane> | undefined,
-    preference: { size: number; open: boolean },
     onReady?: () => void
 ) {
     let initialized = false;
@@ -19,12 +18,10 @@ export function initialPaneLayout(
                 return;
             }
         } catch {
-            // The pane can still be initialized when storage is unavailable.
+            // Use the default layout if storage is unavailable.
         }
         void tick().then(() => {
-            const current = pane();
-            current?.resize(preference.size);
-            if (!preference.open) current?.collapse();
+            pane()?.collapse();
             onReady?.();
         });
     };

@@ -117,12 +117,6 @@
                     {:else if $settings.status === "error"}
                         <p role="alert" class="text-destructive">{$t($settings.error)}</p>
                     {:else}
-                        {#if $settings.migrationError}
-                            <p role="alert" class="text-destructive">
-                                {$t("settings.migrationError")}
-                                {$settings.migrationError}
-                            </p>
-                        {/if}
                         {#if error}<p role="alert" class="text-destructive">{error}</p>{/if}
                         {#if !query.trim()}
                             <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">

@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"os"
 
-	"milo.local/platform/app"
+	"github.com/pavlith/milo/app"
 )
 
 //go:embed frontend/package.json

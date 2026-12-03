@@ -1,12 +1,8 @@
 import type { ContributionRegistry } from "./contributions.ts";
-import { actionIDs, editorMenuActions, editorOpenAction, paneAction, workbenchOwner } from "./modules/action/ids.ts";
+import { actionIDs, editorMenuActions, paneAction, workbenchOwner } from "./modules/action/ids.ts";
 import type { ResizableRegion } from "./state.ts";
 
-export function registerWorkbenchMenu(
-    registry: ContributionRegistry,
-    isDesktop: () => boolean,
-    isOpen: (region: ResizableRegion) => boolean
-) {
+export function registerWorkbenchMenu(registry: ContributionRegistry, isOpen: (region: ResizableRegion) => boolean) {
     const owner = workbenchOwner;
     const file = owner + ".file";
     const edit = owner + ".edit";
@@ -19,15 +15,11 @@ export function registerWorkbenchMenu(
         add("menu", { kind: "section", id: view, label: "workbench.menu.view", order: 300 }, {});
         add("menu", { kind: "section", id: help, label: "workbench.menu.help", order: 400 }, {});
         add("menu", { kind: "item", id: actionIDs.commands + ".menu", parent: file, action: actionIDs.commands }, {});
-        add(
-            "menu",
-            { kind: "separator", id: file + ".quit-separator", parent: file, order: 900 },
-            { visible: isDesktop }
-        );
+        add("menu", { kind: "separator", id: file + ".quit-separator", parent: file, order: 900 }, {});
         add(
             "menu",
             { kind: "item", id: actionIDs.quit + ".menu", parent: file, action: actionIDs.quit, order: 910 },
-            { visible: isDesktop }
+            {}
         );
         for (const region of ["primary", "panel", "secondary"] as const) {
             const action = paneAction(region);
@@ -42,7 +34,7 @@ export function registerWorkbenchMenu(
             add("menu", { kind: "item", id: action + ".menu", parent: view, action, order: 110 + index }, {});
         }
         add("menu", { kind: "group", id: system, parent: view, order: 200 }, {});
-        const welcome = editorOpenAction("welcome");
+        const welcome = actionIDs.openWelcome;
         add("menu", { kind: "item", id: welcome + ".menu", parent: help, action: welcome, label: "tab.welcome" }, {});
     });
 

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"milo.local/platform/core/module"
+	"github.com/pavlith/milo/core/module"
 )
 
 func definition(id string, deps ...string) module.Definition {
