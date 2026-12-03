@@ -16,7 +16,7 @@ import { workbenchOwner } from "../action/ids";
 import { validArguments, type ActionIcon, type Reference } from "../action/registry";
 import { withSignal } from "../backend-catalog";
 import { runGuarded } from "../operation-guard";
-import { extensionRefresh } from "./catalog";
+import { extensionPollInterval, extensionRefresh } from "./catalog";
 import ExtensionFrame from "./frame.svelte";
 import Management from "./management.svelte";
 
@@ -170,14 +170,24 @@ export function connectExtensions(
         return { token: session, dispose };
     }
 
-    const refresh = extensionRefresh(
+    let catalogKey: string | undefined;
+    let liveCatalog = false;
+    let poll: ReturnType<typeof setTimeout> | undefined;
+    let pollDelay = 0;
+
+    const refreshCatalog = extensionRefresh(
         async () => {
             const server = await api();
             return { server, packages: (await server.List()) ?? [] };
         },
         async ({ server, packages }, current) => {
             listError.set("");
-            entries.set(packages);
+            const key = JSON.stringify(packages);
+            if (catalogKey !== key) {
+                catalogKey = key;
+                entries.set(packages);
+            }
+            liveCatalog = packages.some(({ state }) => state === "active" || state === "activating");
             const live = new Set(packages.filter(({ state }) => state === "active").map(({ id }) => id));
             for (const [id, session] of active) {
                 if (!current()) return;
@@ -205,6 +215,25 @@ export function connectExtensions(
         (error) => listError.set(String(error)),
         lifetime.signal
     );
+
+    function schedulePoll() {
+        if (lifetime.signal.aborted) return;
+        const delay = extensionPollInterval(get(open), liveCatalog || active.size > 0, !!get(listError));
+        if (poll !== undefined && pollDelay === delay) return;
+        clearTimeout(poll);
+        poll = undefined;
+        if (!delay) return;
+        pollDelay = delay;
+        poll = setTimeout(() => {
+            poll = undefined;
+            void refresh();
+        }, delay);
+    }
+
+    async function refresh(invalidate = false) {
+        await refreshCatalog(invalidate);
+        schedulePoll();
+    }
 
     const currentState = (id: string) => get(entries)?.find((item) => item.id === id)?.state;
 
@@ -323,14 +352,13 @@ export function connectExtensions(
     });
 
     const off = Events.On(MiloExtensionsChanged, () => void refresh(true));
+    const offVisibility = open.subscribe(schedulePoll);
     void refresh();
-    const poll = setInterval(() => {
-        if (active.size) void refresh();
-    }, 5000);
     return () => {
         lifetime.abort();
+        offVisibility();
+        clearTimeout(poll);
         open.set(false);
-        clearInterval(poll);
         off();
         void disposeControls();
     };

@@ -44,3 +44,10 @@ export function extensionRefresh<T>(
         }));
     };
 }
+
+// Native invalidations remain immediate. Poll only while a session may need
+// reconciliation, or while recovering from a failed catalog read.
+export function extensionPollInterval(open: boolean, hasLive: boolean, failed: boolean) {
+    if (failed) return 5_000;
+    return hasLive ? (open ? 5_000 : 10_000) : 0;
+}

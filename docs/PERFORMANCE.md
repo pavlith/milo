@@ -8,3 +8,9 @@ Stage 10.3.6.1 starts with a reproducible baseline. Use the same hardware, OS, W
 - Save baseline JSON and environment notes outside tracked source files. Do not treat old Stage 10.1 metrics as the baseline for the current source, or report unavailable metrics as zero.
 
 No production telemetry or dependency is required. Native timings and final before/after comparisons remain verification work on the target Linux host.
+
+## Background policy
+
+Tasks subscribe to live events and reconcile snapshots after 1 second while active and 15 seconds while idle. If a start event is lost entirely, discovery can therefore take up to the idle interval plus RPC time; a lost terminal event for a known active task retains the 1 second fallback. Revision gaps request a snapshot immediately, then retry after 250 ms, doubling to a maximum of 5 seconds if the snapshot remains stale or fails. Unchanged revisions are not republished. Dispose cancels all scheduled timers; a transient load failure preserves the last known state.
+
+Extension invalidation events still refresh immediately. When active or activating extensions exist, reconciliation runs every 5 seconds with the manager open or 10 seconds when closed. Failed reads retry after 5 seconds, and an inactive healthy catalog has no periodic timer. Identical package snapshots do not update the UI store; owner/session cleanup still runs. This deliberately retains the existing List API and does not cache package validation in Go. Test event loss and process failure under native Wails before treating these intervals as final.

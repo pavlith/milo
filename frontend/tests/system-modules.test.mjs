@@ -3,7 +3,7 @@ import test from "node:test";
 import { get } from "svelte/store";
 import { ContributionRegistry } from "../src/lib/contributions.ts";
 import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
-import { extensionRefresh } from "../src/lib/modules/extensions/catalog.ts";
+import { extensionPollInterval, extensionRefresh } from "../src/lib/modules/extensions/catalog.ts";
 import { atLogBottom, copyText, fieldsText, filterLogs } from "../src/lib/modules/logger/records.ts";
 import { applyNotificationChange, filterNotifications, notificationDelivery } from "../src/lib/modules/notify/inbox.ts";
 import { runGuarded } from "../src/lib/modules/operation-guard.ts";
@@ -23,6 +23,7 @@ import {
     applyTaskChange,
     requestTaskCancellation,
     taskElapsed,
+    taskReconcileInterval,
 } from "../src/lib/modules/task/tasks.ts";
 import { registerWorkbenchMenu } from "../src/lib/workbench-menu.ts";
 
@@ -330,4 +331,16 @@ test("notifications from snapshots and repeated live events are delivered as toa
     delivery.receive({ revision: 5, added: { id: "live" } }, true);
     assert.deepEqual(shown, ["live"]);
     assert.deepEqual(dismissed, ["live"]);
+});
+
+
+test("task and extension polling policies retain active fallbacks without idle churn", () => {
+    assert.equal(taskReconcileInterval(undefined), 1000);
+    assert.equal(taskReconcileInterval({ revision: 1, active: [] }), 15000);
+    assert.equal(taskReconcileInterval({ revision: 2, active: [{}] }), 1000);
+    assert.equal(extensionPollInterval(false, false, false), 0);
+    assert.equal(extensionPollInterval(true, false, false), 0);
+    assert.equal(extensionPollInterval(false, true, false), 10000);
+    assert.equal(extensionPollInterval(true, true, false), 5000);
+    assert.equal(extensionPollInterval(false, false, true), 5000);
 });

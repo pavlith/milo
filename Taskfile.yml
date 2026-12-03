@@ -201,11 +201,8 @@ tasks:
 
   perf:
     desc: Report source/build sizes and optionally sample a running Linux Milo process tree
-    vars:
-      PID: '{{.PID | default "0"}}'
-      SECONDS: '{{.SECONDS | default "10"}}'
     cmds:
-      - node tools/perf.mjs '{{.PID}}' '{{.SECONDS}}'
+      - node tools/perf.mjs '{{default "0" .PID}}' '{{default "10" .SECONDS}}'
 
   clean:
     desc: Remove generated build outputs without deleting user data or dependencies
