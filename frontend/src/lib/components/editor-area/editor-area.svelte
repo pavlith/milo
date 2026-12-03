@@ -13,6 +13,7 @@
 
     let { manager, workspace, choices }: Props = $props();
     let dragging = $state<string>();
+    let left: ReturnType<typeof ResizablePane> | undefined = $state();
     const groupId = "milo.workbench.editors";
 </script>
 
@@ -35,11 +36,16 @@
     direction="horizontal"
     keyboardResizeBy={2}
 >
-    <ResizablePane id="editor-left" order={1} defaultSize={50} minSize={splitMinSize}>
+    <ResizablePane bind:this={left} id="editor-left" order={1} defaultSize={50} minSize={splitMinSize}>
         {@render editorGroup(workspace.groups[0], 0)}
     </ResizablePane>
     {#if workspace.groups[1]}
-        <ResizableHandle id="resize-editor" aria-label={$t("workbench.editor.resizeGroups")} data-editor-resizer />
+        <ResizableHandle
+            id="resize-editor"
+            aria-label={$t("workbench.editor.resizeGroups")}
+            data-editor-resizer
+            ondblclick={() => left?.resize(50)}
+        />
         <ResizablePane id="editor-right" order={2} defaultSize={50} minSize={splitMinSize}>
             {@render editorGroup(workspace.groups[1], 1)}
         </ResizablePane>

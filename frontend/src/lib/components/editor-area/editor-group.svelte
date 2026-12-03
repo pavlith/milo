@@ -28,6 +28,19 @@
     const actions = useActions();
     let active = $derived(activeTab(group));
     let dropBefore = $state<string | null>();
+    let contentDrop = $state(false);
+
+    function scrollTabs(node: HTMLElement) {
+        const wheel = (event: WheelEvent) => {
+            if (event.ctrlKey || event.metaKey || event.deltaX || !event.deltaY || node.scrollWidth <= node.clientWidth) return;
+            const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? node.clientWidth : 1);
+            const before = node.scrollLeft;
+            node.scrollLeft += delta;
+            if (node.scrollLeft !== before) event.preventDefault();
+        };
+        node.addEventListener("wheel", wheel, { passive: false });
+        return { destroy: () => node.removeEventListener("wheel", wheel) };
+    }
     let welcome = $derived(choices.find(({ id }) => id === welcomeEditor));
 
     const close = async (mode: CloseMode, id: string) => {
@@ -71,6 +84,30 @@
         dropBefore = undefined;
     };
 
+    const contentDragOver = (event: DragEvent) => {
+        if (!dragging || group.tabs.some((tab) => tab.id === dragging) || !event.dataTransfer?.types.includes(dragType))
+            return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        contentDrop = true;
+    };
+
+    const contentDragLeave = (event: DragEvent) => {
+        if (event.relatedTarget instanceof Node && (event.currentTarget as HTMLElement).contains(event.relatedTarget))
+            return;
+        contentDrop = false;
+    };
+
+    const contentDropTab = (event: DragEvent) => {
+        contentDrop = false;
+        const id = event.dataTransfer?.getData(dragType);
+        if (!id || id !== dragging || group.tabs.some((tab) => tab.id === id)) return;
+        event.preventDefault();
+        manager.moveTab(id, group.id);
+        ondragtab(undefined);
+        void focusActiveEditor(manager);
+    };
+
     const drop = (event: DragEvent) => {
         const id = event.dataTransfer?.getData(dragType);
         if (!id || id !== dragging) return;
@@ -99,6 +136,7 @@
                 dragging && dropBefore !== undefined && "bg-accent",
                 dragging && dropBefore === null && "shadow-[inset_-2px_0_var(--ring)]"
             )}
+            use:scrollTabs
             role="group"
             aria-label={$t("workbench.editor.tabs")}
             ondragover={dragOver}
@@ -115,6 +153,7 @@
                     ondragstart={(event) => startDrag(event, tab.id)}
                     ondragend={() => {
                         dropBefore = undefined;
+                        contentDrop = false;
                         ondragtab(undefined);
                     }}
                 >
@@ -168,7 +207,14 @@
         />
     </div>
 
-    <div class="@container/editor min-h-0 flex-1 overflow-auto">
+    <div
+        class={cn("@container/editor min-h-0 flex-1 overflow-auto", dragging && contentDrop && "ring-ring ring-2 ring-inset")}
+        role="group"
+        aria-label={$t("workbench.editor")}
+        ondragover={contentDragOver}
+        ondragleave={contentDragLeave}
+        ondrop={contentDropTab}
+    >
         {#if active}
             {#key active.id}
                 <EditorRenderer {manager} tab={active} onclose={() => close("self", active.id)} />

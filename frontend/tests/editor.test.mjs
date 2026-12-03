@@ -525,3 +525,42 @@ test("workspace restoration drops empty splits and retains at least one group", 
     assert.equal(empty.groups.length, 1);
     assert.equal(empty.groups[0].tabs.length, 0);
 });
+
+test("MRU navigation cycles a stable order until the modifier is released", () => {
+    const { editor } = fixture();
+    const a = editor.open(resource("alpha"));
+    const b = editor.open(resource("beta"));
+    const c = editor.open(resource("gamma"));
+    editor.focusTab(a.id);
+    editor.navigate(1);
+    assert.equal(editor.focusedGroup.activeId, c.id);
+    editor.navigate(1);
+    assert.equal(editor.focusedGroup.activeId, b.id);
+    editor.navigate(-1);
+    assert.equal(editor.focusedGroup.activeId, c.id);
+    editor.endNavigation();
+    editor.navigate(1);
+    assert.equal(editor.focusedGroup.activeId, b.id);
+    editor.endNavigation();
+    editor.focusTab(a.id);
+    editor.navigate(1);
+    assert.equal(editor.focusedGroup.activeId, b.id);
+});
+
+test("MRU navigation skips closed tabs and stays within the focused group", async () => {
+    const { editor, close } = fixture();
+    const a = editor.open(resource("alpha"));
+    const b = editor.open(resource("beta"));
+    const c = editor.open(resource("gamma"));
+    editor.focusTab(a.id);
+    await close(c.id);
+    editor.navigate(1);
+    assert.equal(editor.focusedGroup.activeId, b.id);
+    editor.splitRight();
+    const right = editor.focusedGroup.id;
+    const d = editor.open(resource("delta"));
+    editor.navigate(1);
+    assert.equal(editor.focusedGroup.id, right);
+    assert.notEqual(editor.focusedGroup.activeId, d.id);
+    assert.notEqual(editor.focusedGroup.activeId, a.id);
+});

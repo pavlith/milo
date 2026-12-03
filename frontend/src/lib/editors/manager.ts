@@ -33,6 +33,9 @@ export class EditorManager {
     private closing = false;
     private openingSuspended = false;
     private shuttingDown = false;
+    private recentTabs: string[] = [];
+    private navigation?: { groupId: string; order: string[]; index: number };
+    private navigating = false;
 
     readonly registry: EditorRegistry;
     private readonly feedback?: EditorFeedback;
@@ -41,6 +44,8 @@ export class EditorManager {
         this.registry = registry;
         this.workspace = workspace;
         this.feedback = feedback;
+        const activeId = this.focusedGroup.activeId;
+        if (activeId) this.recentTabs.push(activeId);
     }
 
     get state(): EditorWorkspace {
@@ -125,10 +130,25 @@ export class EditorManager {
     }
 
     navigate(direction: Direction): void {
-        const { tabs, activeId } = this.focusedGroup;
-        if (tabs.length < 2) return;
-        const index = tabs.findIndex((tab) => tab.id === activeId);
-        this.focusTab(tabs[(index + direction + tabs.length) % tabs.length].id);
+        const { id, tabs, activeId } = this.focusedGroup;
+        if (tabs.length < 2 || !activeId) return;
+        if (!this.navigation || this.navigation.groupId !== id) {
+            const live = new Set(tabs.map((tab) => tab.id));
+            const order = [...new Set([activeId, ...this.recentTabs.filter((tab) => live.has(tab)), ...live])];
+            this.navigation = { groupId: id, order, index: 0 };
+        }
+        const navigation = this.navigation;
+        navigation.index = (navigation.index + direction + navigation.order.length) % navigation.order.length;
+        this.navigating = true;
+        try {
+            this.focusTab(navigation.order[navigation.index]);
+        } finally {
+            this.navigating = false;
+        }
+    }
+
+    endNavigation(): void {
+        this.navigation = undefined;
     }
 
     splitRight(): void {
@@ -495,7 +515,18 @@ export class EditorManager {
     }
 
     private update(workspace: EditorWorkspace): void {
+        const previous = this.workspace;
+        const previousActive = this.focusedGroup.activeId;
         this.workspace = workspace;
+        const activeId = this.focusedGroup.activeId;
+        if (!this.navigating) this.endNavigation();
+        if (previous.groups !== workspace.groups) {
+            const live = new Set(workspace.groups.flatMap((group) => group.tabs.map((tab) => tab.id)));
+            this.recentTabs = this.recentTabs.filter((id) => live.has(id));
+        }
+        if (activeId && (activeId !== previousActive || previous.focusedGroupId !== workspace.focusedGroupId)) {
+            this.recentTabs = [activeId, ...this.recentTabs.filter((id) => id !== activeId)];
+        }
         for (const listener of this.listeners) listener(workspace);
     }
 }

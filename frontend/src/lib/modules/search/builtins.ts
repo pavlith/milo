@@ -69,7 +69,13 @@ export function registerBuiltinSearch(
                             action: { id: actionIDs.focusTab, args: { tab: tab.id } },
                         }))
                     );
-                    const available = choices().map((choice) => ({
+                    // An open editor is already reachable through its tab result.
+                    const tabs = groups.flatMap((group) => group.tabs);
+                    const available = choices()
+                        .filter((choice) => !tabs.some((tab) =>
+                            tab.editorTypeId === choice.editorTypeId && tab.resource === choice.resource
+                        ))
+                        .map((choice) => ({
                         id: "editor." + choice.id,
                         title: t(choice.title),
                         description: t("workbench.search.openEditor"),

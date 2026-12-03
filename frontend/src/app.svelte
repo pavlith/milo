@@ -211,6 +211,13 @@
         const disconnect = connectCommandBackend(contributions);
         const disconnectExtensions = connectExtensions(contributions, manager);
         const unbind = bindShortcuts(actions);
+        const endNavigation = () => manager.endNavigation();
+        const releaseNavigation = (event: KeyboardEvent) => {
+            if (event.key === "Control" || event.key === "Meta") endNavigation();
+        };
+        window.addEventListener("keyup", releaseNavigation);
+        window.addEventListener("blur", endNavigation);
+        window.addEventListener("pointerdown", endNavigation);
         const unsubscribeChoices = registry.subscribe(() => (choices = registry.listChoices()));
         const unsubscribe = manager.subscribe((workspace) => (editor = workspace));
         return () => {
@@ -218,6 +225,9 @@
             disconnectExtensions();
             disconnect();
             unbind();
+            window.removeEventListener("keyup", releaseNavigation);
+            window.removeEventListener("blur", endNavigation);
+            window.removeEventListener("pointerdown", endNavigation);
             unsubscribe();
             unsubscribeChoices();
             disposeMenu();
