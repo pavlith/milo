@@ -142,13 +142,15 @@ export function registerEditorActions(
         {
             id: actionIDs.closeTab,
             title: "workbench.command.close",
-            binding: { key: "w", context: "editor", editable: true },
-            requires: ["editor"],
+            binding: { key: "w", context: "group", editable: true },
+            requires: ["group"],
             validate: tabArgs,
-            enabled: (_context, { tab }) => !tab || !!findTab(tab),
+            enabled: (_context, { tab }) =>
+                tab ? !!findTab(tab) : !!activeTab(manager.focusedGroup) || split(),
             run: async ({ tab }) => {
                 const target = tab ? findTab(tab) : activeTab(manager.focusedGroup);
                 if (target) await manager.close(target.groupId, "self", target.id);
+                else if (!tab && split()) await manager.closeGroup(manager.focusedGroup.id);
             },
         },
         {

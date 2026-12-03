@@ -72,17 +72,20 @@ export function registerBuiltinSearch(
                     // An open editor is already reachable through its tab result.
                     const tabs = groups.flatMap((group) => group.tabs);
                     const available = choices()
-                        .filter((choice) => !tabs.some((tab) =>
-                            tab.editorTypeId === choice.editorTypeId && tab.resource === choice.resource
-                        ))
+                        .filter(
+                            (choice) =>
+                                !tabs.some(
+                                    (tab) => tab.editorTypeId === choice.editorTypeId && tab.resource === choice.resource
+                                )
+                        )
                         .map((choice) => ({
-                        id: "editor." + choice.id,
-                        title: t(choice.title),
-                        description: t("workbench.search.openEditor"),
-                        icon: choice.icon,
-                        resource: choice.resource,
-                        action: { id: actionIDs.openEditor, args: { choice: choice.id } },
-                    }));
+                            id: "editor." + choice.id,
+                            title: t(choice.title),
+                            description: t("workbench.search.openEditor"),
+                            icon: choice.icon,
+                            resource: choice.resource,
+                            action: { id: actionIDs.openEditor, args: { choice: choice.id } },
+                        }));
                     return [...open, ...available]
                         .filter((item) => matches(query, item.title, item.description, item.resource))
                         .filter((item) => actions.status(item.action, workbenchOwner) === "enabled")

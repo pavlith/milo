@@ -82,7 +82,7 @@ The registry rejects duplicate IDs and validates owner namespaces. Registration 
 
 An editor contribution can request preview when opening an editor. The Open tab menu opens permanent tabs. Each group has at most one preview. Opening another preview replaces that eligible tab in place. The preview label is italicized. Double-click, **Keep Open**, editing, pinning or opening the resource permanently promotes it. Dirty and pinned tabs stay open when a new preview replaces an eligible clean preview.
 
-Closing an active tab prefers the previous remaining tab and then the next at the start. Close Others, Close to the Right and Close All protect pinned tabs. Explicitly closing a pinned tab is supported. Pinned tabs stay at the front when reordered. Reopen keeps up to 20 recently closed entries in memory, skips unavailable editors and restores the tab in the focused group. Automatic preview replacements do not enter the history.
+Close tabs with their close control or the middle mouse button. Inactive clean tabs reveal the close control on hover or keyboard focus without changing their width. Scroll an overflowing tab bar horizontally with the mouse wheel; the group’s ellipsis menu also lists its tabs. Closing an active tab prefers the previous remaining tab and then the next at the start. Close Others, Close to the Right and Close All protect pinned tabs. Explicitly closing a pinned tab is supported. Pinned tabs stay at the front when reordered. Reopen keeps up to 20 recently closed entries in memory, skips unavailable editors and restores the tab in the focused group. Automatic preview replacements do not enter the history.
 
 ### Dirty state and close
 
@@ -92,29 +92,33 @@ One shadcn-svelte Alert Dialog handles individual, bulk, group, owner and applic
 
 ### Groups and keyboard
 
-**Split Editor Right** creates or focuses a right group and opens the current resource there as a separate instance when possible. Singleton tabs can be moved to the right group. Drag tabs along or between the tab bars, or use the context menu for keyboard-accessible reorder and move actions. Moving preserves identity, pins and drafts. A moved preview becomes permanent if the destination already has a preview. The split resizer supports pointer and keyboard input. **Close Editor Group** returns to a single group. The first PaneForge pane stays mounted when the second pane and its divider appear or disappear. With one group, closing its last tab leaves a usable empty editor area.
+The group toolbar has a dedicated **Split Editor Right** button when there is one group, a visible **Close Editor Group** button when there are two, and an ellipsis menu for open tabs and additional group actions. The plus button opens registered editor choices. Splitting opens the current resource in the right group as a separate instance when possible; a singleton remains unique and may instead be moved there. An explicitly created empty split remains available until populated or closed. A group that becomes empty after closing or moving its last tab is removed automatically, with focus transferred to a surviving group. At least one editor group always remains.
+
+Drag tabs along or between tab bars, or onto the content area of another group where the host receives drag events. Moving preserves identity, pins and sessions. A moved preview becomes permanent if the destination already has a preview. The split resizer supports pointer and keyboard input; double-click resets it to 50/50.
+
+**Merge Editor Groups** moves all tabs and sessions into the selected group without closing them. **Maximize Editor Group** temporarily hides the other group and divider without unmounting their content or modifying the saved split proportions. **Restore Editor Groups** restores the split. Focusing the other group also restores it. Closing or merging a group clears maximization.
 
 | Shortcut | Operation |
 | --- | --- |
-| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab in the focused group |
-| Ctrl+W | Close the focused group's active tab |
+| Ctrl+Tab / Ctrl+Shift+Tab | Cycle recently used tabs in the focused group, in either direction |
+| Ctrl+W | Close the active tab, or close the focused empty split group |
 | Ctrl+Shift+T | Reopen the most recently closed tab |
 | Ctrl+Backslash | Split Editor Right |
 | Ctrl+Shift+P | Open Command Palette |
 | Ctrl+P | Open Search |
 | Shift+F10 on a tab | Open its context menu |
 
-One Workbench listener checks registry bindings against the active editor, group, group count, focused editable control and active dialog layer. A matching context-specific binding takes precedence over a global one. Within that rank a logical key match takes precedence over a physical fallback. Equally ranked conflicts leave the event untouched. Disabled actions do not claim a shortcut. Repeats, IME composition and events already handled by the focused control are ignored. Editable controls accept only bindings explicitly enabled there. The palette, Search and modal dialogs isolate Workbench shortcuts. Browsers may reserve tab and window shortcuts. **Focus Other Editor Group**, **Move to Other Editor Group** and **Close Editor Group** are also available in the menus and palette.
+One Workbench listener checks registry bindings against the active editor, group, group count, focused editable control and active dialog layer. A matching context-specific binding takes precedence over a global one. Within that rank a logical key match takes precedence over a physical fallback. Equally ranked conflicts leave the event untouched. Disabled actions do not claim a shortcut. Repeats, IME composition and events already handled by the focused control are ignored. Editable controls accept only bindings explicitly enabled there. The palette, Search and modal dialogs isolate Workbench shortcuts. Browsers may reserve tab and window shortcuts. **Focus Other Editor Group**, **Move to Other Editor Group**, **Close Editor Group**, **Merge Editor Groups** and **Maximize Editor Group / Restore Editor Groups** are also available in the menus and palette. The MRU cycle remains stable while the modifier is held and resets on modifier release, pointer interaction or window blur.
 
 ### Command Palette and Search
 
-Palette mode starts with `>` and filters available commands immediately. Typing `>` as the first character enters palette mode, and removing it returns to Search. Search groups results by provider. Local editor results can focus an existing tab or open a registered choice. Settings results open the category in the Settings dialog. Task history results open the Tasks panel. Pending providers leave completed groups usable. Failed or timed-out groups show their own status. Use arrows and Enter to select, and Escape to close and restore focus to the previous control.
+Palette mode starts with `>` and filters available commands immediately. Typing `>` as the first character enters palette mode, and removing it returns to Search. Search groups results by provider. Local editor results list open tabs first and omit a registered choice that is already represented by an open tab. Ctrl+P with an empty query provides quick access to open editors. Settings results open the category in the Settings dialog. Task history results open the Tasks panel. Pending providers leave completed groups usable. Failed or timed-out groups show their own status. Use arrows and Enter to select, and Escape to close and restore focus to the previous control.
 
 ### Workspace storage
 
-The `milo.workbench` key stores version 3 and an `editor` object with `focusedGroupId` and ordered `groups`. Each group stores its ID, active tab ID and ordered tabs. Persisted tab fields are `id`, `ownerId`, `editorTypeId`, optional `resource`, `pinned` and `preview`. The current registry supplies labels and icons when restoring tabs. Validation drops duplicate IDs, missing editor registrations and unavailable resources. Malformed or unsupported snapshots fall back to the default workspace. PaneForge persists pane geometry and visibility independently.
+The `milo.workbench` key stores version 3 and an `editor` object with `focusedGroupId` and ordered `groups`. Each group stores its ID, active tab ID and ordered tabs. Persisted tab fields are `id`, `ownerId`, `editorTypeId`, optional `resource`, `pinned` and `preview`. The current registry supplies labels and icons when restoring tabs. Validation drops duplicate IDs, missing editor registrations and unavailable resources. Empty secondary groups are not restored; if all groups are empty, one remains. Malformed or unsupported snapshots fall back to the default workspace. PaneForge persists pane geometry and visibility independently.
 
-The workspace snapshot contains metadata. Dirty state, drafts, renderer state and close history stay in the current session. Durable preferences, including theme, are stored by Settings. API v1 extension editors have transient state and open in a session after activation.
+The workspace snapshot contains metadata. Dirty state, drafts, renderer state, MRU history, maximization and close history stay in the current session. Durable preferences, including theme, are stored by Settings. API v1 extension editors have transient state and open in a session after activation. Switching to another tab can still recreate an extension iframe and lose local component state; group maximization alone keeps mounted renderers. No persistent iframe cache or SDK change is introduced.
 
 ## System modules
 

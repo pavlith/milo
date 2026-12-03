@@ -17,6 +17,7 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 09 | Independent Hello World extension | Completed | Separate frontend and backend artifacts, local install and reactivation, sidebar/editor/footer, actions and search, logging and notifications, failure isolation |
 | 10 | Core 0.0.1 | Completed | Linux amd64 archive and SHA-256; native X11 and Wayland smoke; empty and installed profiles; release docs, attribution and known limitations |
 | 10.1 | Legacy cleanup and optimization | Completed | One current workspace format, canonical Go module and bindings, smaller Core and native Hello World regression smoke |
+| 10.2 | Workbench UX and editor optimization | Implemented; verification pending | Editor group lifecycle, toolbar, merge/maximize, MRU, tab navigation and native regression checks |
 | 11 | Mail extension migration | Planned | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
 | 12 | Marketplace and public distribution | Planned | Actual isolation/trust policy, package integrity, publisher validation, update rollback and registry UI |
 
@@ -246,3 +247,9 @@ Source metrics count tracked Go, TypeScript, JavaScript, Svelte and CSS files in
 | `task dev:x11` | Started through Wails on loopback. Reloaded successfully, and a live Svelte edit updated the title while keeping native window controls available after fixing Header listener cleanup. |
 
 Activity entries reuse the ordered contribution store. The Workbench imports native runtime helpers directly and lazily loads the service bindings and editor and panel components. Extension discovery reads frontend entrypoint metadata and loads HTML when an active surface requests it. Tasks and the extension catalog retain snapshot reconciliation. Future optimization candidates include measuring terminal event delivery before tuning polling and profiling whether the main Workbench chunk benefits from further splitting.
+
+## Stage 10.2 implementation — verification pending
+
+The Workbench now has explicit split/close controls, group merge, transient maximization, automatic collapse of emptied groups, and MRU navigation. Tab scrolling, middle-click close, the open-tab menu, content-area drops and split reset improve interaction. Workspace restoration drops empty secondary groups. Search avoids duplicate editor choices; editor session creation occurs when the renderer is rendered instead of when its loader resolves.
+
+Regression tests cover group close/move/merge, persistence, MRU, maximization and closing an empty split through the action registry. These tests have been added but not executed in the connector-only editing environment. Run `task check`, `task test`, `task build` and a focused native X11 smoke with Hello World before marking the stage completed. Verify the PaneForge split sizing, focus, maximize/restore, and drag/drop behavior in particular. Extension UI API v1 remains transient on tab switching; no iframe cache, new dependency or SDK change has been introduced.

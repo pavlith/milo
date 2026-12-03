@@ -273,8 +273,9 @@ test("superseding a query rejects late responses and owner cleanup stops running
     assert.equal(batches.at(-1)[0].pending, false);
 });
 
-test("registered editor commands use the dirty-close lifecycle and reopen history", async (t) => {
-    const actions = new ActionRegistry(() => editorContext, assert.fail);
+test("registered editor commands use the dirty-close lifecycle, reopen history and close an empty split", async (t) => {
+    let context = editorContext;
+    const actions = new ActionRegistry(() => context, assert.fail);
     const contributions = new ContributionRegistry(actions, new SearchRegistry());
     const registry = contributions.editors;
     const choice = { id: "test.sample", title: "Sample" };
@@ -313,6 +314,14 @@ test("registered editor commands use the dirty-close lifecycle and reopen histor
     assert.equal(manager.focusedGroup.activeId, null);
     await actions.invoke({ id: actionIDs.reopenTab });
     assert.equal(manager.focusedGroup.tabs[0].title, "Sample");
+    const restored = manager.focusedGroup.activeId;
+    manager.splitRight();
+    context = { layer: "workbench", flags: ["workbench", "group", "multiple-groups"] };
+    assert.equal(manager.focusedGroup.activeId, null);
+    assert.equal(actions.status({ id: actionIDs.closeTab }), "enabled");
+    assert.equal(await actions.invoke({ id: actionIDs.closeTab }), true);
+    assert.equal(manager.state.groups.length, 1);
+    assert.equal(manager.focusedGroup.activeId, restored);
     await dispose();
     assert.equal(actions.lookup(actionIDs.closeTab), undefined);
 });
