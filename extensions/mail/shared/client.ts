@@ -33,6 +33,7 @@ export interface Summary {
     From: string;
     ReceivedAt: number;
     Unread: boolean;
+    Preview?: string;
 }
 
 export interface Message extends Summary {
@@ -75,10 +76,11 @@ export function mailClient(transport: Transport) {
         folders: (account: string, after = "") =>
             query<{ folders: Folder[]; next: string }>("folders", { account, after, limit: 20 }),
         folder: (id: string) => query<Folder | null>("folder", { id }),
-        async messages(folderId: string, search: string, beforeId: number) {
+        async messages(folderId: string, search: string, beforeId: number, unreadOnly = false) {
             const page = await query<{ Messages: Summary[]; NextBeforeID: number }>("messages", {
                 folderId,
                 search,
+                ...(unreadOnly ? { unreadOnly } : {}),
                 beforeId,
                 limit: 20,
             });

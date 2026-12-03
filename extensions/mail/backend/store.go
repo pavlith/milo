@@ -56,6 +56,7 @@ type MessageSummary struct {
 	From       string
 	ReceivedAt int64 // Unix seconds
 	Unread     bool
+	Preview    string `json:",omitempty"`
 }
 
 type Message struct {
@@ -188,19 +189,26 @@ const schemaV2 = `CREATE TABLE imap_accounts (
 	UNIQUE(host, port, username)
 )`
 
-// ListMessages returns a bounded page, excluding message bodies. The stable
+// ListMessages returns a bounded page with short plaintext previews. The stable
 // cursor is the local row ID; a zero cursor starts at the newest inserted row.
 func (s *Store) ListMessages(ctx context.Context, folderID string, beforeID int64, limit int) (Page, error) {
 	return s.searchMessages(ctx, folderID, beforeID, limit, "")
 }
 
 func (s *Store) searchMessages(ctx context.Context, folderID string, beforeID int64, limit int, search string) (Page, error) {
+	return s.filteredMessages(ctx, folderID, beforeID, limit, search, false)
+}
+
+func (s *Store) filteredMessages(ctx context.Context, folderID string, beforeID int64, limit int, search string, unreadOnly bool) (Page, error) {
 	if folderID == "" || beforeID < 0 || limit < 1 || limit > MaxPageSize || len(search) > 256 {
 		return Page{}, errors.New("invalid mail page")
 	}
-	query := `SELECT id, folder_id, uid, subject, sender, received_at, unread
+	query := `SELECT id, folder_id, uid, subject, sender, received_at, unread, substr(text_body, 1, 120)
 		FROM messages WHERE folder_id = ?`
 	args := []any{folderID}
+	if unreadOnly {
+		query += " AND unread = 1"
+	}
 	if term := strings.ToLower(strings.TrimSpace(search)); term != "" {
 		query += " AND (instr(milo_mail_lower(sender), ?) > 0 OR instr(milo_mail_lower(subject), ?) > 0)"
 		args = append(args, term, term)
@@ -219,13 +227,14 @@ func (s *Store) searchMessages(ctx context.Context, folderID string, beforeID in
 	page := Page{Messages: make([]MessageSummary, 0, limit)}
 	for rows.Next() {
 		var m MessageSummary
-		if err := rows.Scan(&m.ID, &m.FolderID, &m.UID, &m.Subject, &m.From, &m.ReceivedAt, &m.Unread); err != nil {
+		if err := rows.Scan(&m.ID, &m.FolderID, &m.UID, &m.Subject, &m.From, &m.ReceivedAt, &m.Unread, &m.Preview); err != nil {
 			return Page{}, err
 		}
 		if len(page.Messages) == limit {
 			page.NextBeforeID = page.Messages[len(page.Messages)-1].ID
 			break
 		}
+		m.Preview = strings.Join(strings.Fields(m.Preview), " ")
 		page.Messages = append(page.Messages, m)
 	}
 	if err := rows.Err(); err != nil {

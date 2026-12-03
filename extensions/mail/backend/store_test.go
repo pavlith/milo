@@ -35,6 +35,21 @@ func TestStoreFixture(t *testing.T) {
 	if err != nil || len(second.Messages) != 1 || second.Messages[0].UID != 1 || second.NextBeforeID != 0 {
 		t.Fatalf("second page: %+v, %v", second, err)
 	}
+	if first.Messages[0].Preview != "third" {
+		t.Fatalf("preview: %q", first.Messages[0].Preview)
+	}
+	unread, err := s.filteredMessages(ctx, "inbox", 0, 1, "", true)
+	if err != nil || len(unread.Messages) != 1 || unread.Messages[0].UID != 3 || unread.NextBeforeID == 0 {
+		t.Fatalf("unread page: %+v, %v", unread, err)
+	}
+	remaining, err := s.filteredMessages(ctx, "inbox", unread.NextBeforeID, 1, "", true)
+	if err != nil || len(remaining.Messages) != 1 || remaining.Messages[0].UID != 1 || remaining.NextBeforeID != 0 {
+		t.Fatalf("remaining unread: %+v, %v", remaining, err)
+	}
+	filtered, err := s.filteredMessages(ctx, "inbox", 0, 20, "Two", true)
+	if err != nil || len(filtered.Messages) != 0 {
+		t.Fatalf("search and unread: %+v, %v", filtered, err)
+	}
 	m, err := s.ReadMessage(ctx, "inbox", first.Messages[0].ID)
 	if err != nil || m.TextBody != "third" || !m.Unread {
 		t.Fatalf("message: %+v, %v", m, err)
