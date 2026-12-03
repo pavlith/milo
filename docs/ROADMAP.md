@@ -8,6 +8,23 @@
 - Mobile M09–M10 stabilize Android Core 0.0.1. See the [performance record](stages/mobile/performance-verification.md) and [package/device acceptance](stages/mobile/android-core.md).
 - Mail 11.2 verifies IMAP account setup and manual Inbox sync on Linux and Android. Stage 11.3 extends folder browsing and adds local search. [Mail stages](stages/extensions/mail.md)
 
+## Architecture alignment (A01–A08)
+
+Huly Platform is an architectural reference, not a runtime dependency. Preserve Milo's Go/Wails runtime, Svelte 5 Workbench, isolated Linux plugin packages and trusted Android bundles. Complete A01–A02 before extracting new shared UI or presentation packages.
+
+| Stage | Scope | Status | Depends on |
+| --- | --- | --- | --- |
+| A01 | Repository and internal naming alignment | Planned | — |
+| A02 | Root pnpm workspace and dependency resolution | Planned | A01 |
+| A03 | Shared shadcn-svelte UI library | Planned | A02 |
+| A04 | Platform and plugin runtime consolidation | Planned | A02 |
+| A05 | Shared Workbench extraction | Planned | A03, A04 |
+| A06 | Model and presentation primitives | Planned | A04, A05 |
+| A07 | Mail plugin migration to shared primitives | Planned | A06 |
+| A08 | Consolidation, cleanup and Linux/Android verification | Planned | A07 |
+
+A01–A02 are one implementation increment. Move `modules/` to `services/`, `extensions/mail/` to `plugins/mail/`, `extensions/examples/hello-world/` to `examples/hello-world/`, and desktop-specific host composition to `desktop/`. Keep a single frontend entrypoint and shared build until the Workbench extraction; retain root Wails configuration and existing public Go SDK module path. Consolidate the three pnpm lockfiles into one root workspace, preserving dependency versions and explicit peer dependencies. Replace checkout-relative frontend links with workspace dependencies. Regenerate bindings and update Go replacements, packaging, CI, Tailwind scanning and AI verification tools. Do not change plugin IDs, API v1 wire protocol, grants, application identifiers or persisted data paths as a consequence of source naming changes. No new empty packages or Huly source imports in this increment.
+
 ## Desktop
 
 Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `settings`, `notify`, `logger`, `task`, `search`, `action` and `extensions`. Mail, Contacts and Calendar are independent follow-up extensions. Public third-party distribution depends on the isolation and trust requirements in Stage 12.
