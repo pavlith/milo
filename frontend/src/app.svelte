@@ -174,14 +174,10 @@
             { icon: welcome.icon, isActive: () => active?.editorTypeId === welcomeEditor }
         );
     });
-    let selectedPanel = $derived($panels.find(({ id }) => id === panelView) ?? $panels[0]);
-    const disposeSystem = registerSystemContributions(contributions, {
-        show: (id) => {
-            if (!$panels.some((entry) => entry.id === id)) return;
-            panelView = id;
-            layout?.setOpen("panel", true);
-        },
-        isShowing: (id) => isRegionOpen("panel") && selectedPanel?.id === id,
+    const disposeSystem = registerSystemContributions(contributions, (id) => {
+        if (!$panels.some((entry) => entry.id === id)) return;
+        panelView = id;
+        layout?.setOpen("panel", true);
     });
     const disposeSearch = registerBuiltinSearch(
         contributions,

@@ -47,7 +47,7 @@ Select **Views** in the Activity Bar to open Welcome. Installed extensions can a
 
 Use **View → Split Editor Right** or **Ctrl+\** to split. Drag tabs between groups and move the divider to resize them. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs. **Ctrl+W** closes the active tab and **Ctrl+Shift+T** reopens a closed one. Pane visibility and tab layout are restored from the WebKit profile. Go stores the theme and other durable preferences in `${XDG_CONFIG_HOME:-$HOME/.config}/milo-platform/settings.json`.
 
-Open **Settings** from the Activity Bar, **Edit → Settings** or the command palette to search preferences, reset a category or switch between Light, Dark and System. **View → Output** and **View → Tasks** open the bottom Panel. The footer opens the Notification Center and shows active task progress. Task notifications include a **Tasks** action in the center and on live toasts. Launch with `task run:native` to use Linux system window decorations. [Workbench behavior](./docs/WORKBENCH.md)
+Open **Settings** from the Activity Bar, **Edit → Settings** or the command palette to search preferences, reset a category or switch between Light, Dark and System. **View → Output** and **View → Tasks** open the bottom Panel. The footer opens the Notification Center. Click the active task progress indicator to open the Tasks tab directly. Task notifications include a **Tasks** action in the center and on live toasts. Launch with `task run:native` to use Linux system window decorations. [Workbench behavior](./docs/WORKBENCH.md)
 
 Open **Edit → Extensions** to install or activate a trusted local developer package. The [Hello World example](extensions/examples/hello-world/README.md) builds separately and exercises the Go and TypeScript SDKs.
 

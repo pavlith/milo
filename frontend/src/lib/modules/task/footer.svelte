@@ -14,11 +14,11 @@
 </script>
 
 {#if active.length}
-    <div class="flex shrink-0 items-center gap-1">
+    <div class="relative flex shrink-0 items-center gap-1">
         <Button
             size="xs"
             variant="ghost"
-            class="h-5 gap-1 px-1.5"
+            class="h-5 gap-1 px-1.5 after:absolute after:inset-0 after:z-10"
             title={$t("task.runningCount", active.length)}
             aria-label={$t("task.runningCount", active.length)}
             onclick={() => void actions.invoke({ id: actionIDs.tasks }, "milo.task")}

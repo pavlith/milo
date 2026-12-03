@@ -11,13 +11,9 @@ import TaskProgress from "./task/footer.svelte";
 
 const output = "milo.logger.output";
 const tasks = "milo.task.tasks";
-const taskActivity = "milo.task.activity";
 const available: Action["available"] = ({ layer }) => layer !== "modal";
 
-export function registerSystemContributions(
-    registry: ContributionRegistry,
-    panel: { show: (id: string) => void; isShowing: (id: string) => boolean }
-) {
+export function registerSystemContributions(registry: ContributionRegistry, showPanel: (id: string) => void) {
     const disposeSettings = registry.activate("milo.settings", (add) => {
         add(
             "activity",
@@ -73,26 +69,12 @@ export function registerSystemContributions(
             {
                 icon: Terminal,
                 available,
-                run: () => panel.show(output),
+                run: () => showPanel(output),
             }
         );
     });
 
     const disposeTasks = registry.activate("milo.task", (add) => {
-        add("activity", { id: taskActivity, title: "task.title" }, { icon: ListTodo });
-        add(
-            "view",
-            {
-                id: "milo.task.navigation",
-                title: "task.title",
-                activity: taskActivity,
-                action: { id: actionIDs.tasks },
-            },
-            {
-                icon: ListTodo,
-                isActive: () => panel.isShowing(tasks),
-            }
-        );
         add(
             "panel",
             { id: tasks, title: "task.title", order: 10 },
@@ -108,7 +90,7 @@ export function registerSystemContributions(
             {
                 icon: ListTodo,
                 available,
-                run: () => panel.show(tasks),
+                run: () => showPanel(tasks),
             }
         );
     });
