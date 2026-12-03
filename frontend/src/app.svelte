@@ -22,13 +22,15 @@
     import { actionIDs, welcomeEditor, workbenchOwner } from "$lib/modules/action/ids";
     import { titleOf, type Action, type ContextFlag } from "$lib/modules/action/registry";
     import { bindShortcuts } from "$lib/modules/action/shortcuts";
+    import { nativeCommandIcon } from "$lib/modules/command-icons";
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { registerSystemContributions } from "$lib/modules/contributions";
     import { connectExtensions } from "$lib/modules/extensions/controller";
     import SystemFooter from "$lib/modules/footer.svelte";
     import SystemPanel from "$lib/modules/panel.svelte";
     import { registerBuiltinSearch } from "$lib/modules/search/builtins";
-    import { settings, settingsOpen } from "$lib/modules/settings/state";
+    import { settingsOpen } from "$lib/modules/settings/dialog";
+    import { createSystemState, provideSystemState } from "$lib/modules/system-state";
     import SettingsTheme from "$lib/modules/settings/theme.svelte";
     import { providePlatform } from "$lib/platform/context";
     import type { DesktopPlatform } from "$lib/platform/types";
@@ -81,6 +83,9 @@
     lifetime.add(platform.dispose);
     onDestroy(() => { void lifetime.dispose(); });
     provideActions(actions);
+    const system = createSystemState(platform.system, runtime);
+    provideSystemState(system);
+    const { settings } = system;
     const { activities, views, menus: menu, headerActions, panels, statusItems } = contributions;
     let panelView = $derived(selectedPanel($panels, panelPreference));
     function setPanelPreference(entry?: ContributionSelection) {
@@ -193,7 +198,7 @@
     });
     registerSystemContributions(contributions, (id) => {
         if (selectPanel(id)) layout?.setOpen("panel", true);
-    }, preferences);
+    }, preferences, settings);
     registerBuiltinSearch(
         contributions,
         () => $actions,
@@ -226,7 +231,10 @@
             })
         );
         lifetime.add(disconnectDesktop);
-        const disconnect = connectCommandBackend(contributions);
+        const disconnect = connectCommandBackend(contributions, platform.system, () => {
+            console.error("Could not load the native command catalog");
+            toast.error($t("workbench.command.catalogError"));
+        }, nativeCommandIcon);
         lifetime.add(disconnect);
         const disconnectExtensions = connectExtensions(contributions, manager, extensionsOpen, (owner) => {
             layout?.forgetActivity(owner);

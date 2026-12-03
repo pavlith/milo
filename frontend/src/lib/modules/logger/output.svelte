@@ -6,7 +6,7 @@
     import { useActions } from "$lib/modules/action/context";
     import { actionIDs } from "$lib/modules/action/ids";
     import { ArrowDownToLine, Copy, Trash2 } from "@lucide/svelte";
-    import { nativeLog } from "$lib/platform/desktop/services";
+    import { copyLogText } from "$lib/platform/desktop/services";
     import { Portal } from "bits-ui";
     import { untrack } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
@@ -22,7 +22,8 @@
     } from "./records";
     import type { Snapshot } from "../../../../bindings/github.com/pavlith/milo/modules/logger/models";
     import type { ProjectionState } from "../projection";
-    import { output } from "./state";
+    import { useSystemState } from "$lib/modules/system-state";
+    const { output } = useSystemState();
 
     let { toolbar, visible }: PanelProps = $props();
     const actions = useActions();
@@ -81,7 +82,7 @@
     async function copy() {
         error = "";
         try {
-            await nativeLog.copy(copyText(matching, selected));
+            await copyLogText(copyText(matching, selected));
         } catch (cause) {
             error = String(cause);
         }

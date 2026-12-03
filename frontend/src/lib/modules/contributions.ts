@@ -6,9 +6,10 @@ import { get } from "svelte/store";
 import { actionIDs, workbenchOwner } from "./action/ids";
 import type { Action } from "./action/registry";
 import NotificationCenter from "./notify/center.svelte";
-import { notificationCenterOpen } from "./notify/state";
+import { notificationCenterOpen } from "./notify/desktop";
 import SettingsDialog from "./settings/settings-dialog.svelte";
-import { createSettingsNavigation, settings, settingsFocus, settingsOpen } from "./settings/state";
+import { createSettingsNavigation, settingsFocus, settingsOpen } from "./settings/dialog";
+import type { createSettingsState } from "./settings/state";
 import TaskProgress from "./task/footer.svelte";
 
 const output = "milo.logger.output";
@@ -18,7 +19,8 @@ const available: Action["available"] = ({ layer }) => layer !== "modal";
 export function registerSystemContributions(
     registry: ContributionRegistry,
     showPanel: (id: string) => void,
-    preferences: PreferenceStorage
+    preferences: PreferenceStorage,
+    settings: ReturnType<typeof createSettingsState>["settings"]
 ) {
     const navigation = createSettingsNavigation(preferences);
     const settingsDialog: Component = (anchor) => SettingsDialog(anchor, navigation);

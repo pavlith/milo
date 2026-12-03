@@ -1,3 +1,4 @@
+import type { SystemServices } from "../system.ts";
 import { createPlatformResources, type PlatformEnvironment } from "../environment.ts";
 import type { DesktopPlatform, WindowControls } from "../types.ts";
 
@@ -15,7 +16,7 @@ export interface DesktopHost {
     };
 }
 
-export function createDesktopAdapter(environment: PlatformEnvironment, host: DesktopHost): DesktopPlatform {
+export function createDesktopAdapter(environment: PlatformEnvironment, host: DesktopHost, system: SystemServices): DesktopPlatform {
     const { signal, preferences, theme, dispose } = createPlatformResources(environment);
 
     // Watching a native source ends on either component cleanup or adapter disposal.
@@ -35,6 +36,7 @@ export function createDesktopAdapter(environment: PlatformEnvironment, host: Des
 
     return {
         kind: "desktop",
+        system,
         preferences,
         theme,
         dispose,

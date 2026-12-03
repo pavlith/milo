@@ -1,4 +1,5 @@
 import { createPlatformResources, type PlatformEnvironment } from "../environment.ts";
+import type { SystemServices } from "../system.ts";
 import type { AndroidPlatform, RuntimeInfo } from "../types.ts";
 
 interface DiagnosticHost {
@@ -27,7 +28,8 @@ function readRuntimeInfo(response: unknown): RuntimeInfo {
 export function createAndroidAdapter(
     environment: PlatformEnvironment,
     host: DiagnosticHost,
-    timeoutMS = 8000
+    timeoutMS = 8000,
+    system: SystemServices
 ): AndroidPlatform {
     const { signal, preferences, theme, dispose } = createPlatformResources(environment);
 
@@ -61,6 +63,7 @@ export function createAndroidAdapter(
 
     return {
         kind: "android",
+        system,
         lifecycle: null,
         window: null,
         navigation: { nativeBack: null },

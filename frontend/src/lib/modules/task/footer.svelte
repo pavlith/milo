@@ -5,8 +5,9 @@
     import { actionIDs } from "$lib/modules/action/ids";
     import { t } from "$lib/i18n";
     import { ListTodo } from "@lucide/svelte";
-    import { tasks } from "./state";
     import { aggregateProgress, percent } from "./tasks";
+    import { useSystemState } from "$lib/modules/system-state";
+    const { tasks } = useSystemState();
 
     const actions = useActions();
     let active = $derived($tasks.status === "ready" ? ($tasks.value.active ?? []) : []);

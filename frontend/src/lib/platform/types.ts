@@ -1,4 +1,5 @@
 import type { Readable } from "svelte/store";
+import type { SystemServices } from "./system";
 
 export interface PreferenceStorage {
     getItem(key: string): string | null;
@@ -42,6 +43,7 @@ export interface MobileDiagnostics {
 }
 
 interface Platform {
+    readonly system: SystemServices;
     readonly preferences: PreferenceStorage;
     readonly theme: ThemePreferences;
     readonly navigation: {

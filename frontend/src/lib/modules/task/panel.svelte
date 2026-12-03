@@ -8,8 +8,9 @@
     import { untrack } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
     import type { Task } from "../../../../bindings/github.com/pavlith/milo/modules/task/models";
-    import { taskAPI, tasks } from "./state";
     import { acknowledgeTaskCancellations, percent, requestTaskCancellation, taskElapsed } from "./tasks";
+    import { useSystemState } from "$lib/modules/system-state";
+    const { taskAPI, tasks } = useSystemState();
 
     let { visible, toolbar }: PanelProps = $props();
     let active = $derived($tasks.status === "ready" ? ($tasks.value.active ?? []) : []);

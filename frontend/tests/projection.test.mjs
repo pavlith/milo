@@ -190,3 +190,49 @@ test("a failed gap recovery retains the last state and retries without another e
     assert.equal(loads, 3);
     assert.deepEqual(seen.at(-1), { status: "ready", value: { revision: 3 } });
 });
+
+test("native projections share one subscription per instance and cancel in-flight loads on disposal", async () => {
+    const { projectService } = await import("../src/lib/modules/backend-store.ts");
+    const { get } = await import("svelte/store");
+    const { setImmediate } = await import("node:timers/promises");
+    const listeners = new Set();
+    const requests = [];
+    const service = {
+        onChanged(receive) {
+            listeners.add(receive);
+            return () => listeners.delete(receive);
+        },
+        async connect() {
+            return {
+                List() {
+                    return {
+                        cancelOn(signal) {
+                            assert.ok(listeners.size, "subscription must precede the snapshot");
+                            return new Promise((resolve) => requests.push({ signal, resolve }));
+                        },
+                    };
+                },
+            };
+        },
+    };
+    const first = projectService(service, (state, delta) => ({ ...state, ...delta }));
+    const second = projectService(service, (state, delta) => ({ ...state, ...delta }));
+    const releaseFirst = first.subscribe(() => {});
+    const releaseAnother = first.subscribe(() => {});
+    const releaseSecond = second.subscribe(() => {});
+    await setImmediate();
+    assert.equal(listeners.size, 2);
+    assert.equal(requests.length, 2);
+    requests[0].resolve({ revision: 1, items: ["first"] });
+    await setImmediate();
+    assert.deepEqual(get(first), { status: "ready", value: { revision: 1, items: ["first"] } });
+    assert.equal(get(second).status, "loading");
+    releaseFirst();
+    assert.equal(listeners.size, 2);
+    releaseSecond();
+    assert.equal(listeners.size, 1);
+    assert.equal(requests[1].signal.aborted, true);
+    requests[1].resolve({ revision: 2, items: ["stale"] });
+    releaseAnother();
+    assert.equal(listeners.size, 0);
+});

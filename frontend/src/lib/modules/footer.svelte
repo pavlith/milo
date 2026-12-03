@@ -3,7 +3,9 @@
     import { horizontalScroll } from "$lib/components/horizontal-scroll";
     import type { EditorStatus, StatusItem } from "$lib/contributions";
     import { t } from "$lib/i18n";
-    import { editorStatusID, preference, settings } from "./settings/state";
+    import { useSystemState } from "$lib/modules/system-state";
+    import { editorStatusID, preference } from "./settings/state";
+    const { settings } = useSystemState();
 
     let { title, group, dirty, items }: EditorStatus & { items: readonly StatusItem[] } = $props();
     let start = $derived(items.filter(({ align, pinned }) => !pinned && align === "start"));

@@ -9,16 +9,10 @@
     import { PanelsTopLeft, RotateCcw, Search, Settings, SunMoon } from "@lucide/svelte";
     import { onDestroy } from "svelte";
     import { availableSettingsCategory, filterSettings, highlightSettingMatch, settingsSearchTerms } from "./entries";
-    import {
-        resetSettingsCategory,
-        type SettingsNavigation,
-        settingPending,
-        settings,
-        settingsFocus,
-        settingsOpen,
-        updateSetting,
-    } from "./state";
+    import { useSystemState } from "../system-state";
+    import { type SettingsNavigation, settingsFocus, settingsOpen } from "./dialog";
 
+    const { settings, settingPending, updateSetting, resetSettingsCategory } = useSystemState();
     let { selectedCategory, selectCategory }: SettingsNavigation = $props();
     onDestroy(() => settingsOpen.set(false));
     const categoryIcons: Record<string, typeof Settings> = {

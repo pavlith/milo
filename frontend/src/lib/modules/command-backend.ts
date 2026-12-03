@@ -1,17 +1,10 @@
-import type { ContributionRegistry } from "$lib/contributions";
-import { t } from "$lib/i18n";
-import { ListTodo, Trash2 } from "@lucide/svelte";
-import { nativeActions, nativeSearch } from "$lib/platform/desktop/services";
-import { toast } from "svelte-sonner";
-import { get } from "svelte/store";
 import type { Reference as WireReference } from "../../../bindings/github.com/pavlith/milo/modules/action/models";
-import { ActionRejection, type ActionIcon, type ContextFlag, type Reference } from "./action/registry";
-import { connectCatalog, withSignal } from "./backend-catalog";
+import type { ContributionRegistry } from "../contributions.ts";
+import { actionErrorMessage } from "../platform/action-error.ts";
+import type { SystemServices } from "../platform/system.ts";
+import { ActionRejection, type ActionIcon, type ContextFlag, type Reference } from "./action/registry.ts";
+import { connectCatalog, withSignal } from "./backend-catalog.ts";
 
-const icons: Readonly<Record<string, ActionIcon | undefined>> = Object.assign(Object.create(null), {
-    tasks: ListTodo,
-    trash: Trash2,
-});
 const flags: readonly ContextFlag[] = [
     "workbench",
     "editor",
@@ -29,14 +22,14 @@ export function actionReference(ref: WireReference): Reference {
     return { id: ref.id, args: ref.args ?? undefined } as Reference;
 }
 
-export function connectCommandBackend(registry: ContributionRegistry) {
+export function connectCommandBackend(
+    registry: ContributionRegistry,
+    { actions: nativeActions, search: nativeSearch }: Pick<SystemServices, "actions" | "search">,
+    error: () => void,
+    iconFor?: (id: string) => ActionIcon | undefined
+) {
     let disposed = false;
     const disconnect: (() => void)[] = [];
-    const error = () => {
-        console.error("Could not load the native command catalog");
-        toast.error(get(t)("workbench.command.catalogError"));
-    };
-
     void Promise.all([nativeActions.connect(), nativeSearch.connect()])
         .then(([actionAPI, searchAPI]) => {
             if (disposed) return;
@@ -60,7 +53,7 @@ export function connectCommandBackend(registry: ContributionRegistry) {
                                 delegates: delegates ?? undefined,
                             },
                             {
-                                icon: icon ? icons[icon] : undefined,
+                                icon: icon ? iconFor?.(icon) : undefined,
                                 available: () => supported,
                                 validate: acceptsArguments ? () => true : undefined,
                                 run: async (args, signal, context, owner) => {
@@ -69,17 +62,16 @@ export function connectCommandBackend(registry: ContributionRegistry) {
                                             actionAPI.Invoke({ id: meta.id, args }, owner, [...context.flags])
                                         );
                                     } catch (error) {
-                                        if (error instanceof Error && error.name === "RuntimeError") {
-                                            switch (error.message) {
-                                                case "action not found":
-                                                    throw new ActionRejection("missing");
-                                                case "action unavailable":
-                                                    throw new ActionRejection("unavailable");
-                                                case "invalid action arguments":
-                                                    throw new ActionRejection("arguments");
-                                            }
+                                        switch (actionErrorMessage(error)) {
+                                            case "action not found":
+                                                throw new ActionRejection("missing");
+                                            case "action unavailable":
+                                                throw new ActionRejection("unavailable");
+                                            case "invalid action arguments":
+                                                throw new ActionRejection("arguments");
+                                            default:
+                                                throw error;
                                         }
-                                        throw error;
                                     }
                                 },
                             }
@@ -109,7 +101,7 @@ export function connectCommandBackend(registry: ContributionRegistry) {
                                     return (items ?? []).map(({ action, icon, ...item }) => ({
                                         ...item,
                                         action: action ? actionReference(action) : undefined,
-                                        icon: icon ? icons[icon] : undefined,
+                                        icon: icon ? iconFor?.(icon) : undefined,
                                     }));
                                 },
                             }

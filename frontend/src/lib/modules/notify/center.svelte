@@ -14,13 +14,13 @@
     import { filterNotifications, notificationSeverities } from "./inbox";
     import { actionReference } from "../command-backend";
     import { usePlatform } from "$lib/platform/context";
-    import { preference, settingPending, settings, toastsID, updateSetting } from "../settings/state";
-    import { notificationAPI, notificationCenterOpen, notificationStore } from "./state";
+    import { preference, toastsID } from "../settings/state";
+    import { notificationCenterOpen } from "./desktop";
+    import { useSystemState } from "../system-state";
 
     const actions = useActions();
-    const { notifications, dispose } = notificationStore(actions);
+    const { notifications, notificationAPI, settings, settingPending, updateSetting } = useSystemState();
     onDestroy(() => {
-        dispose();
         notificationCenterOpen.set(false);
     });
     let error = $state("");
