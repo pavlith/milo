@@ -81,6 +81,7 @@ export function connectExtensions(
             return (anchor, props) =>
                 ExtensionFrame(anchor, {
                     title: titleOf(entry),
+                    owner,
                     surface: { kind, id: entry.id, ...details?.(props) },
                     subscribeResources:
                         kind === "view" || kind === "editor"

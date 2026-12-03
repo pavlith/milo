@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount } from "svelte";
+    import { Button } from "$lib/components/ui/button";
     import { get } from "svelte/store";
     import { language, t, type DisplayText } from "$lib/i18n";
     import {
@@ -11,12 +12,14 @@
 
     let {
         title,
+        owner,
         surface,
         documentSource,
         subscribeResources,
         call,
     }: {
         title: DisplayText;
+        owner: string;
         surface: Omit<Surface, "theme" | "locale">;
         documentSource: () => Promise<string>;
         subscribeResources?: (publish: (resources: readonly ActiveResource[]) => void) => () => void;
@@ -25,7 +28,9 @@
 
     let frame = $state<HTMLIFrameElement>();
     let srcdoc = $state<string>();
-    let failed = $state(false);
+    type Failure = "document" | "navigation";
+    let failed = $state<Failure>();
+    let cleanup: (() => void) | undefined;
     // Allow local submit handlers in the sandbox. CSP blocks form navigation.
     const policy = [
         "default-src 'none'",
@@ -37,7 +42,10 @@
         "form-action 'none'",
     ].join("; ");
 
-    onMount(() => {
+    function start() {
+        cleanup?.();
+        failed = undefined;
+        srcdoc = undefined;
         const lifetime = new AbortController();
         const nonce = Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) =>
             byte.toString(16).padStart(2, "0")
@@ -45,6 +53,17 @@
         const inflight = new Set<number>();
         let port: MessagePort | undefined;
         let loads = 0;
+        let handshakeTimer: ReturnType<typeof setTimeout> | undefined;
+        const diagnostic = (reason: Failure | "handshake") => {
+            // Do not log raw bridge errors, session tokens or extension payloads.
+            console.warn("Milo extension surface unavailable", { owner, id: surface.id, kind: surface.kind, reason });
+        };
+        const fail = (reason: Failure) => {
+            if (lifetime.signal.aborted) return;
+            diagnostic(reason);
+            failed = reason;
+            cleanup?.();
+        };
         let resources: readonly ActiveResource[] = [];
         let resourcesKey = "[]";
         const stopResources = subscribeResources?.((next) => {
@@ -83,6 +102,7 @@
 
         const connect = (event: MessageEvent) => {
             if (
+                lifetime.signal.aborted ||
                 !frame ||
                 event.source !== frame.contentWindow ||
                 event.origin !== "null" ||
@@ -95,6 +115,7 @@
             )
                 return;
             port = event.ports[0];
+            clearTimeout(handshakeTimer);
             port.onmessage = ({ data }) => {
                 if (
                     lifetime.signal.aborted ||
@@ -143,37 +164,47 @@
             });
         };
         const loaded = () => {
+            if (lifetime.signal.aborted) return;
             loads++;
-            if (loads > 1) {
-                lifetime.abort();
-                port?.close();
-                failed = true;
-            }
+            if (loads > 1) fail("navigation");
         };
         window.addEventListener("message", connect);
         onFrameLoad = loaded;
-        void documentSource()
-            .then((html) => {
-                if (lifetime.signal.aborted) return;
-                srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="milo-bridge" content="${nonce}">${html}`;
-            })
-            .catch(() => {
-                if (!lifetime.signal.aborted) failed = true;
-            });
-        return () => {
+        cleanup = () => {
+            if (lifetime.signal.aborted) return;
             lifetime.abort();
+            clearTimeout(handshakeTimer);
             stopResources?.();
             observer.disconnect();
             unsubscribe();
             window.removeEventListener("message", connect);
             port?.close();
         };
+        void documentSource()
+            .then((html) => {
+                if (lifetime.signal.aborted) return;
+                srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="milo-bridge" content="${nonce}">${html}`;
+                // Static legacy frontends may never connect. Diagnose a missing
+                // handshake without imposing a new mandatory SDK requirement.
+                handshakeTimer = setTimeout(() => {
+                    if (!port && !lifetime.signal.aborted) diagnostic("handshake");
+                }, 5_000);
+            })
+            .catch(() => fail("document"));
+    }
+
+    onMount(() => {
+        start();
+        return () => cleanup?.();
     });
     let onFrameLoad: () => void;
 </script>
 
 {#if failed}
-    <p class="text-destructive px-3 py-2 text-xs" role="alert">{$t("workbench.contribution.unavailable")}</p>
+    <div class="grid justify-items-start gap-2 px-3 py-2 text-xs">
+        <p class="text-destructive" role="alert">{$t("extensions.surface." + failed)}</p>
+        <Button size="xs" variant="outline" onclick={start}>{$t("workbench.view.retry")}</Button>
+    </div>
 {:else if srcdoc}
     <iframe
         bind:this={frame}

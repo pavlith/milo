@@ -21,6 +21,8 @@
     "extensions.allStates": "All statuses",
     "extensions.noMatches": "No extensions match these filters.",
     "extensions.updating": "Working…",
+    "extensions.surface.document": "Unable to load the extension frontend.",
+    "extensions.surface.navigation": "The extension frontend navigated unexpectedly.",
     "extensions.retry": "Retry Activation",
     "extensions.apiVersion": "API {0}",
     "extensions.details": "Package details",

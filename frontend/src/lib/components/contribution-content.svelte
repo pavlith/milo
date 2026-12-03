@@ -15,6 +15,9 @@
     {:then { default: Content }}
         <Content {...props} />
     {:catch}
-        <p class="text-destructive px-3 py-2 text-xs" role="alert">{$t("workbench.contribution.unavailable")}</p>
+        <div class="grid justify-items-start gap-2 px-3 py-2 text-xs">
+            <p class="text-destructive" role="alert">{$t("workbench.contribution.unavailable")}</p>
+            <Button size="xs" variant="outline" onclick={() => attempt++}>{$t("workbench.view.retry")}</Button>
+        </div>
     {/await}
 {/if}

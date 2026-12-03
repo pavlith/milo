@@ -21,6 +21,8 @@
     "extensions.allStates": "Все состояния",
     "extensions.noMatches": "Нет расширений, соответствующих фильтрам.",
     "extensions.updating": "Выполняется…",
+    "extensions.surface.document": "Не удалось загрузить интерфейс расширения.",
+    "extensions.surface.navigation": "Обнаружен неожиданный переход в интерфейсе расширения.",
     "extensions.retry": "Повторить активацию",
     "extensions.apiVersion": "API {0}",
     "extensions.details": "Сведения о пакете",
