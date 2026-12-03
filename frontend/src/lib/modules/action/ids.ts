@@ -23,6 +23,7 @@ export const actionIDs = {
     closeGroup: workbenchOwner + ".close-editor-group",
     mergeGroups: workbenchOwner + ".merge-editor-groups",
     resetLayout: workbenchOwner + ".reset-layout",
+    maximizePanel: workbenchOwner + ".toggle-maximize-panel",
     focusMode: workbenchOwner + ".focus-mode",
     maximizeGroup: workbenchOwner + ".toggle-maximize-editor-group",
 } as const;

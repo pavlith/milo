@@ -77,13 +77,13 @@ export function registerSystemContributions(registry: ContributionRegistry, show
     const disposeTasks = registry.activate("milo.task", (add) => {
         add(
             "panel",
-            { id: tasks, title: "task.title", order: 10 },
+            { id: tasks, title: "task.title", order: 10, toolbar: true },
             {
                 icon: ListTodo,
                 load: () => import("./task/panel.svelte"),
             }
         );
-        add("statusItem", { id: "milo.task.progress", title: "task.title" }, { component: TaskProgress });
+        add("statusItem", { id: "milo.task.progress", title: "task.title", pinned: true }, { component: TaskProgress });
         add(
             "action",
             { id: actionIDs.tasks, title: "task.title", delegates: ["*"] },
@@ -98,7 +98,7 @@ export function registerSystemContributions(registry: ContributionRegistry, show
     const disposeNotify = registry.activate("milo.notify", (add) => {
         add(
             "statusItem",
-            { id: "milo.notify.center", title: "notify.title", order: 10 },
+            { id: "milo.notify.center", title: "notify.title", order: 10, pinned: true },
             { component: NotificationCenter }
         );
         add(

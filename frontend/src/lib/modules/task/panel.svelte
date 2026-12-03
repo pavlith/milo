@@ -4,98 +4,180 @@
     import type { PanelProps } from "$lib/contributions";
     import { t } from "$lib/i18n";
     import { Ban, CircleAlert, CircleCheck, Hourglass } from "@lucide/svelte";
+    import { Portal } from "bits-ui";
+    import { untrack } from "svelte";
+    import { SvelteSet } from "svelte/reactivity";
     import type { Task } from "../../../../bindings/github.com/pavlith/milo/modules/task/models";
     import { taskAPI, tasks } from "./state";
-    import { percent } from "./tasks";
+    import { acknowledgeTaskCancellations, percent, requestTaskCancellation, taskElapsed } from "./tasks";
 
-    let { visible }: PanelProps = $props();
+    let { visible, toolbar }: PanelProps = $props();
     let active = $derived($tasks.status === "ready" ? ($tasks.value.active ?? []) : []);
+    let hasActive = $derived(active.length > 0);
     let completed = $derived($tasks.status === "ready" ? ($tasks.value.completed ?? []) : []);
+    const statuses = ["running", "succeeded", "failed", "cancelled"] as const;
+    let filter = $state<(typeof statuses)[number] | "">("");
+    let showActive = $derived(!filter || filter === "running");
+    let history = $derived((filter ? completed.filter(({ status }) => status === filter) : completed).toReversed());
+    let now = $state(Date.now());
     let failure = $state("");
+    let list = $state<HTMLDivElement>();
+    let scrollTop = 0;
+    const pending = new SvelteSet<number>();
     const icons = { "": Hourglass, running: Hourglass, succeeded: CircleCheck, failed: CircleAlert, cancelled: Ban };
+
+    $effect(() => {
+        if ($tasks.status !== "ready") return;
+        const running = active;
+        untrack(() => acknowledgeTaskCancellations(running, pending));
+    });
+
+    $effect(() => {
+        if (!visible || !showActive || !hasActive) return;
+        now = Date.now();
+        const timer = setInterval(() => (now = Date.now()), 1_000);
+        return () => clearInterval(timer);
+    });
+
+    $effect(() => {
+        if (list) list.scrollTop = scrollTop;
+    });
 
     async function cancel(item: Task) {
         failure = "";
         try {
-            await (await taskAPI()).Cancel(item.id, item.run);
+            await requestTaskCancellation(item, pending, async (id, run) => (await taskAPI()).Cancel(id, run));
         } catch (cause) {
-            failure = String(cause);
+            if (active.some(({ run, cancellationRequested }) => run === item.run && !cancellationRequested)) {
+                failure = String(cause);
+            }
         }
     }
 </script>
 
-<div class="h-full overflow-auto px-3 py-2 text-xs" inert={!visible}>
-    {#if $tasks.status === "loading"}
-        <p class="text-muted-foreground" role="status">{$t("system.loading")}</p>
-    {:else if $tasks.status === "error"}
-        <p class="text-destructive" role="alert">{$t($tasks.error)}</p>
-    {:else}
-        {#if failure}<p class="text-destructive pb-2" role="alert">{failure}</p>{/if}
-        <h3 class="pb-1 font-semibold">{$t("task.active")}</h3>
-        <ul class="divide-y">
-            {#each active as item (item.run)}
-                <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2">
-                    <div class="min-w-0">
-                        <p class="text-sm font-medium break-words">{item.title}</p>
-                        {#if item.description}<p class="text-muted-foreground break-words">{item.description}</p>{/if}
-                        <p class="text-muted-foreground">
-                            {item.owner} ·
-                            <time datetime={item.started}>{new Date(item.started).toLocaleTimeString()}</time>
-                        </p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        {#if item.cancellationRequested}
-                            <span>{$t("task.cancelling")}</span>
-                        {:else if item.canCancel}
-                            <Button
-                                size="xs"
-                                variant="outline"
-                                aria-label={$t("task.cancelNamed", item.title)}
-                                onclick={() => cancel(item)}
-                            >
-                                {$t("system.cancel")}
-                            </Button>
-                        {/if}
-                        <span class="text-muted-foreground min-w-9 text-right tabular-nums">
-                            {item.progress == null ? $t("task.working") : percent(item.progress) + "%"}
-                        </span>
-                    </div>
-                    <Progress
-                        class="col-span-2 h-1"
-                        aria-label={$t("task.progressNamed", item.title)}
-                        value={item.progress == null ? undefined : percent(item.progress)}
-                        indeterminate={item.progress == null}
-                    />
-                </li>
-            {:else}
-                <li class="text-muted-foreground py-1">{$t("task.noneActive")}</li>
-            {/each}
-        </ul>
-        <h3 class="mt-3 border-t pt-2 pb-1 font-semibold">{$t("task.recent")}</h3>
-        <ul class="divide-y">
-            {#each completed.toReversed() as item (item.run)}
-                {@const Icon = icons[item.status]}
-                <li class="flex items-start gap-2 py-2">
-                    <Icon
-                        class="mt-0.5 size-4 shrink-0 {item.status === 'failed'
-                            ? 'text-destructive'
-                            : 'text-muted-foreground'}"
-                    />
-                    <div class="min-w-0 flex-1">
-                        <p class="text-sm font-medium break-words">{item.title}</p>
-                        <p class="text-muted-foreground">
-                            {item.owner} · {$t("task.status." + item.status)}
-                            {#if item.completed}
-                                · <time datetime={item.completed}>
-                                    {new Date(item.completed).toLocaleString()}
-                                </time>{/if}
-                        </p>
-                        {#if item.errorSummary}<p class="text-destructive break-words">{item.errorSummary}</p>{/if}
-                    </div>
-                </li>
-            {:else}
-                <li class="text-muted-foreground py-1">{$t("task.noneRecent")}</li>
-            {/each}
-        </ul>
+{#if visible}
+    {#if toolbar}
+        <Portal to={toolbar}>
+            <label class="flex items-center gap-2 text-xs">
+                {$t("task.filterStatus")}
+                <select
+                    bind:value={filter}
+                    class="ui-focus border-input bg-background h-7 max-w-full min-w-0 rounded border px-1 text-xs"
+                >
+                    <option value="">{$t("task.allStatuses")}</option>
+                    {#each statuses as status (status)}
+                        <option value={status}>{$t("task.status." + status)}</option>
+                    {/each}
+                </select>
+            </label>
+        </Portal>
     {/if}
-</div>
+    <div
+        bind:this={list}
+        onscroll={(event) => (scrollTop = event.currentTarget.scrollTop)}
+        class="h-full overflow-auto px-3 py-2 text-xs"
+    >
+        {#if $tasks.status === "loading"}
+            <p class="text-muted-foreground" role="status">{$t("system.loading")}</p>
+        {:else if $tasks.status === "error"}
+            <p class="text-destructive" role="alert">{$t($tasks.error)}</p>
+        {:else}
+            {#if failure}<p class="text-destructive pb-2" role="alert">{failure}</p>{/if}
+            {#if showActive}
+                <h3 class="text-muted-foreground font-semibold">{$t("task.active")}</h3>
+                <ul class="divide-y">
+                    {#each active as item (item.run)}
+                        {@const elapsed = taskElapsed(item, now)}
+                        {@const cancelling = item.cancellationRequested || pending.has(item.run)}
+                        {@const progress = item.progress == null ? undefined : percent(item.progress)}
+                        <li class="flex flex-col gap-1.5 py-2">
+                            <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-sm font-medium wrap-anywhere">{item.title}</p>
+                                    {#if item.description}
+                                        <p class="text-muted-foreground wrap-anywhere">{item.description}</p>
+                                    {/if}
+                                    <div class="text-muted-foreground flex flex-wrap gap-x-2">
+                                        <span class="wrap-anywhere">{item.owner}</span>
+                                        <span class="tabular-nums" title={$t("task.elapsed", elapsed)}>
+                                            {elapsed}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="flex shrink-0 items-center gap-2">
+                                    <span class="text-muted-foreground tabular-nums">
+                                        {progress === undefined ? $t("task.working") : progress + "%"}
+                                    </span>
+                                    {#if cancelling || item.canCancel}
+                                        <Button
+                                            size="xs"
+                                            variant="outline"
+                                            disabled={cancelling}
+                                            aria-label={cancelling
+                                                ? $t("task.cancelling")
+                                                : $t("task.cancelNamed", item.title)}
+                                            onclick={() => cancel(item)}
+                                        >
+                                            {$t(cancelling ? "task.cancelling" : "system.cancel")}
+                                        </Button>
+                                    {/if}
+                                </div>
+                            </div>
+                            <Progress
+                                class="h-1"
+                                aria-label={$t("task.progressNamed", item.title)}
+                                value={progress}
+                                indeterminate={progress === undefined}
+                            />
+                        </li>
+                    {:else}
+                        <li class="text-muted-foreground py-2">{$t("task.noneActive")}</li>
+                    {/each}
+                </ul>
+            {/if}
+            {#if filter !== "running"}
+                <h3 class={["text-muted-foreground font-semibold", showActive && "mt-2 border-t pt-2"]}>
+                    {$t("task.recent")}
+                </h3>
+                <ul class="divide-y">
+                    {#each history as item (item.run)}
+                        {@const Icon = icons[item.status]}
+                        {@const elapsed = item.completed ? taskElapsed(item) : ""}
+                        <li class="flex items-start gap-2 py-2">
+                            <Icon
+                                aria-hidden="true"
+                                class="mt-0.5 size-4 shrink-0 {item.status === 'failed'
+                                    ? 'text-destructive'
+                                    : 'text-muted-foreground'}"
+                            />
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-medium wrap-anywhere">{item.title}</p>
+                                <div class="text-muted-foreground flex flex-wrap gap-x-2">
+                                    <span>{$t("task.status." + item.status)}</span>
+                                    <span class="wrap-anywhere">{item.owner}</span>
+                                    {#if item.completed}
+                                        <span class="tabular-nums" title={$t("task.elapsed", elapsed)}>
+                                            {elapsed}
+                                        </span>
+                                        <time datetime={item.completed}>
+                                            {new Date(item.completed).toLocaleString()}
+                                        </time>
+                                    {/if}
+                                </div>
+                                {#if item.errorSummary}
+                                    <p class="text-destructive mt-1 wrap-anywhere whitespace-pre-wrap">
+                                        {item.errorSummary}
+                                    </p>
+                                {/if}
+                            </div>
+                        </li>
+                    {:else}
+                        <li class="text-muted-foreground py-2">
+                            {$t(filter ? "task.noMatching" : "task.noneRecent")}
+                        </li>
+                    {/each}
+                </ul>
+            {/if}
+        {/if}
+    </div>
+{/if}

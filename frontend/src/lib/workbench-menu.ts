@@ -64,7 +64,6 @@ export function registerWorkbenchMenu(
         for (const [owner, action, parent, label] of [
             ["milo.settings", actionIDs.settings, edit, "tab.settings"],
             ["milo.logger", actionIDs.output, system],
-            ["milo.task", actionIDs.tasks, system],
             ["milo.notify", actionIDs.notifications, system],
         ] as const) {
             disposers.push(

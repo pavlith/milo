@@ -1,5 +1,12 @@
 <script lang="ts">
     import AppMenu from "$lib/components/app-menu.svelte";
+    import {
+        loadContributionSelection,
+        panelStorageKey,
+        saveContributionSelection,
+        selectedPanel,
+        type ContributionSelection,
+    } from "$lib/components/layout-visibility";
     import ContributionContent from "$lib/components/contribution-content.svelte";
     import { ContributionRegistry, type ComponentView } from "$lib/contributions";
     import Command from "$lib/components/command.svelte";
@@ -34,7 +41,7 @@
     import { registerEditorActions } from "$lib/workbench-editor-actions";
     import { registerLayoutActions } from "$lib/workbench-layout-actions";
     import { registerWorkbenchMenu } from "$lib/workbench-menu";
-    import { Columns2, Focus, MoveHorizontal, Redo2, RotateCcw, Search, Undo2, X } from "@lucide/svelte";
+    import { Columns2, Focus, Maximize2, MoveHorizontal, Redo2, RotateCcw, Search, Undo2, X } from "@lucide/svelte";
     import { Application } from "@wailsio/runtime";
     import { onMount } from "svelte";
     import { toast } from "svelte-sonner";
@@ -44,7 +51,7 @@
     let query = $state("");
     let paletteOrigin = $state.raw<HTMLElement>();
     let customTitlebar = $state(false);
-    let panelView = $state<string>();
+    let panelPreference = $state.raw(loadContributionSelection(panelStorageKey));
     const appName = "Milo";
     const actions = new ActionRegistry(
         () => {
@@ -75,6 +82,17 @@
     const searches = new SearchRegistry();
     const contributions = new ContributionRegistry(actions, searches);
     const { editors: registry, activities, views, menus: menu, headerActions, panels, statusItems } = contributions;
+    let panelView = $derived(selectedPanel($panels, panelPreference));
+    function setPanelPreference(entry?: ContributionSelection) {
+        panelPreference = entry && { id: entry.id, owner: entry.owner };
+        saveContributionSelection(panelStorageKey, panelPreference);
+    }
+    function selectPanel(id: string) {
+        const entry = $panels.find((panel) => panel.id === id);
+        if (!entry) return false;
+        setPanelPreference(entry);
+        return true;
+    }
     registerWelcome(contributions);
     let choices = $state.raw(registry.listChoices());
     const dialog = new EditorCloseDialog();
@@ -137,12 +155,15 @@
                 run: () => Application.Quit(),
             }
         );
-        registerLayoutActions(add, () => layout, { ...paneIcons, focusMode: Focus, reset: RotateCcw });
+        registerLayoutActions(add, () => layout, {
+            ...paneIcons,
+            focusMode: Focus,
+            reset: RotateCcw,
+            maximizePanel: Maximize2,
+        });
     });
     const disposeSystem = registerSystemContributions(contributions, (id) => {
-        if (!$panels.some((entry) => entry.id === id)) return;
-        panelView = id;
-        layout?.setOpen("panel", true);
+        if (selectPanel(id)) layout?.setOpen("panel", true);
     });
     const disposeSearch = registerBuiltinSearch(
         contributions,
@@ -161,9 +182,10 @@
     onMount(() => {
         const disconnectDesktop = connectDesktop(manager, (titlebar) => (customTitlebar = titlebar));
         const disconnect = connectCommandBackend(contributions);
-        const disconnectExtensions = connectExtensions(contributions, manager, (owner) =>
-            layout?.forgetActivity(owner)
-        );
+        const disconnectExtensions = connectExtensions(contributions, manager, (owner) => {
+            layout?.forgetActivity(owner);
+            if (panelPreference?.owner === owner) setPanelPreference();
+        });
         const unbind = bindShortcuts(actions);
         const endNavigation = () => manager.endNavigation();
         const releaseNavigation = (event: KeyboardEvent) => {
@@ -203,7 +225,9 @@
     </WorkbenchHeader>
 
     <WorkbenchLayout bind:this={layout} activities={$activities} views={$views} {manager} {editor} {choices}>
-        {#snippet panel(open)}<SystemPanel panels={$panels} bind:view={panelView} {open} />{/snippet}
+        {#snippet panel(open, maximized)}
+            <SystemPanel panels={$panels} selected={panelView} select={selectPanel} {open} {maximized} />
+        {/snippet}
     </WorkbenchLayout>
 
     <SystemFooter

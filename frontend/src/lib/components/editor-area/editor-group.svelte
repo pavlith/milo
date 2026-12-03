@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { horizontalScroll } from "$lib/components/horizontal-scroll";
     import { Button } from "$lib/components/ui/button";
     import { cn } from "$lib/components/utils";
     import type { EditorManager } from "$lib/editors/manager";
@@ -31,18 +32,6 @@
     let dropBefore = $state<string | null>();
     let contentDrop = $state(false);
 
-    function scrollTabs(node: HTMLElement) {
-        const wheel = (event: WheelEvent) => {
-            if (event.ctrlKey || event.metaKey || event.deltaX || !event.deltaY || node.scrollWidth <= node.clientWidth)
-                return;
-            const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? node.clientWidth : 1);
-            const before = node.scrollLeft;
-            node.scrollLeft += delta;
-            if (node.scrollLeft !== before) event.preventDefault();
-        };
-        node.addEventListener("wheel", wheel, { passive: false });
-        return { destroy: () => node.removeEventListener("wheel", wheel) };
-    }
     let welcome = $derived(choices.find(({ id }) => id === welcomeEditor));
 
     const close = async (mode: CloseMode, id: string) => {
@@ -138,7 +127,7 @@
                 dragging && dropBefore !== undefined && "bg-accent",
                 dragging && dropBefore === null && "shadow-[inset_-2px_0_var(--ring)]"
             )}
-            use:scrollTabs
+            use:horizontalScroll
             role="group"
             aria-label={$t("workbench.editor.tabs")}
             ondragover={dragOver}

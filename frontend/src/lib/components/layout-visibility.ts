@@ -3,11 +3,15 @@ import { validID } from "../modules/action/registry.ts";
 import { paneDefaults, type ResizableRegion } from "../state.ts";
 
 export const activityStorageKey = "milo.workbench.activity";
-export type ActivitySelection = Pick<Activity, "id" | "owner">;
+export const panelStorageKey = "milo.workbench.panel";
+export type ContributionSelection = Pick<Activity, "id" | "owner">;
 
-export function loadActivitySelection(storage?: Pick<Storage, "getItem">): ActivitySelection | undefined {
+export function loadContributionSelection(
+    key: string,
+    storage?: Pick<Storage, "getItem">
+): ContributionSelection | undefined {
     try {
-        const value = JSON.parse((storage ?? localStorage).getItem(activityStorageKey) ?? "null");
+        const value = JSON.parse((storage ?? localStorage).getItem(key) ?? "null");
         if (
             typeof value?.id === "string" &&
             typeof value?.owner === "string" &&
@@ -22,21 +26,29 @@ export function loadActivitySelection(storage?: Pick<Storage, "getItem">): Activ
     }
 }
 
-export function saveActivitySelection(
-    selection?: ActivitySelection,
+export function saveContributionSelection(
+    key: string,
+    selection?: ContributionSelection,
     storage?: Pick<Storage, "setItem" | "removeItem">
 ) {
     try {
         const target = storage ?? localStorage;
-        if (selection) target.setItem(activityStorageKey, JSON.stringify(selection));
-        else target.removeItem(activityStorageKey);
+        if (selection) target.setItem(key, JSON.stringify({ id: selection.id, owner: selection.owner }));
+        else target.removeItem(key);
     } catch {
         // Keep the current selection even when storage is unavailable.
     }
 }
 
-export function selectedActivity(activities: readonly Activity[], selection: ActivitySelection | undefined) {
+export function selectedActivity(activities: readonly Activity[], selection: ContributionSelection | undefined) {
     return activities.find(({ id, owner, action }) => !action && id === selection?.id && owner === selection.owner);
+}
+
+export function selectedPanel<T extends ContributionSelection>(
+    panels: readonly T[],
+    selection: ContributionSelection | undefined
+) {
+    return panels.find(({ id, owner }) => id === selection?.id && owner === selection.owner) ?? panels[0];
 }
 
 export function hasActivityViews(views: readonly View[], activity: string) {
@@ -51,6 +63,11 @@ type Pane = { isExpanded: () => boolean; resize: (size: number) => void; collaps
 
 export function paneVisible(pane: Pick<Pane, "isExpanded"> | undefined, focused: boolean, hasContent = true) {
     return !focused && hasContent && (pane?.isExpanded() ?? false);
+}
+
+export function panelPresentation(pane: Pick<Pane, "isExpanded"> | undefined, focused: boolean, maximized: boolean) {
+    if (!paneVisible(pane, focused)) return "hidden";
+    return maximized ? "maximized" : "normal";
 }
 
 export function resetPane(pane: Pane, region: ResizableRegion) {

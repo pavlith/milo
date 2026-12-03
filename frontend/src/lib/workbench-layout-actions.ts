@@ -17,12 +17,14 @@ export interface LayoutCommands {
     toggle: (region: ResizableRegion) => void;
     reset: () => void;
     toggleFocusMode: () => void;
+    isPanelMaximized: () => boolean;
+    togglePanelMaximized: () => void;
 }
 
 export function registerLayoutActions(
     add: RegisterContribution,
     getLayout: () => LayoutCommands | undefined,
-    icons: Partial<Record<ResizableRegion | "focusMode" | "reset", Action["icon"]>> = {}
+    icons: Partial<Record<ResizableRegion | "focusMode" | "reset" | "maximizePanel", Action["icon"]>> = {}
 ) {
     const available: Action["available"] = ({ layer }) => layer !== "modal";
     for (const region of layoutRegions) {
@@ -40,6 +42,18 @@ export function registerLayoutActions(
             }
         );
     }
+    add(
+        "action",
+        { id: actionIDs.maximizePanel, title: "workbench.panel.maximize" },
+        {
+            available,
+            icon: icons.maximizePanel,
+            formatTitle: (t) =>
+                t(getLayout()?.isPanelMaximized() ? "workbench.panel.restore" : "workbench.panel.maximize"),
+            enabled: () => getLayout()?.isOpen("panel") ?? false,
+            run: () => getLayout()?.togglePanelMaximized(),
+        }
+    );
     add(
         "action",
         { id: actionIDs.resetLayout, title: "workbench.layout.reset" },

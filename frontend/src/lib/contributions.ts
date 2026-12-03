@@ -67,6 +67,7 @@ export interface EditorStatus {
 
 export type StatusItem = Labeled & {
     align?: "start" | "end";
+    pinned?: boolean;
 } & ContributionComponent;
 
 type Editor = EditorRegistration & Entry;

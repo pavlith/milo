@@ -3,11 +3,17 @@ import test from "node:test";
 import { get } from "svelte/store";
 import { ContributionRegistry } from "../src/lib/contributions.ts";
 import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
-import { copyText, filterLogs } from "../src/lib/modules/logger/records.ts";
+import { atLogBottom, copyText, fieldsText, filterLogs } from "../src/lib/modules/logger/records.ts";
 import { applyNotificationChange } from "../src/lib/modules/notify/inbox.ts";
 import { SearchRegistry } from "../src/lib/modules/search/registry.ts";
 import { applySettings, filterSettings } from "../src/lib/modules/settings/entries.ts";
-import { aggregateProgress, applyTaskChange } from "../src/lib/modules/task/tasks.ts";
+import {
+    acknowledgeTaskCancellations,
+    aggregateProgress,
+    applyTaskChange,
+    requestTaskCancellation,
+    taskElapsed,
+} from "../src/lib/modules/task/tasks.ts";
 import { registerWorkbenchMenu } from "../src/lib/workbench-menu.ts";
 
 test("settings search matches labels, categories and identifiers, and reset replaces an override", () => {
@@ -94,10 +100,87 @@ test("system menu placements carry the module action IDs and dispose together", 
         items.map(({ action, owner }) => [action, owner]),
         [
             ["milo.logger.open", "milo.logger"],
-            ["milo.task.open", "milo.task"],
             ["milo.notify.open", "milo.notify"],
         ]
     );
     dispose();
     assert.equal(get(menu).get("milo.workbench.view.system"), undefined);
+});
+
+test("Output pauses away from the bottom and resumes within rounding tolerance", () => {
+    const viewport = { scrollHeight: 600, clientHeight: 200, scrollTop: 400 };
+    assert.equal(atLogBottom(viewport), true);
+    viewport.scrollTop = 320;
+    assert.equal(atLogBottom(viewport), false);
+    viewport.scrollTop = 399.5;
+    assert.equal(atLogBottom(viewport), true);
+    viewport.scrollHeight = 100;
+    viewport.scrollTop = 0;
+    assert.equal(atLogBottom(viewport), true);
+});
+
+test("Output shares structured field serialization between display, filtering and copy", () => {
+    let calls = 0;
+    const record = {
+        level: "info",
+        id: 1,
+        time: "2026-01-01T00:00:00Z",
+        owner: "test",
+        message: "Ready",
+        fields: {
+            state: {
+                toJSON() {
+                    calls++;
+                    return "ready";
+                },
+            },
+        },
+    };
+    const records = [record];
+    assert.equal(filterLogs(records, "", "", ""), records);
+    assert.equal(calls, 0);
+    assert.equal(fieldsText(record), '{"state":"ready"}');
+    assert.equal(filterLogs(records, "", "", "state").length, 1);
+    assert.match(copyText(records, new Set()), /"state":"ready"/);
+    assert.equal(calls, 1);
+});
+
+test("task cancellation stays single-flight until Go projects acknowledgement or completion", async () => {
+    const run = { run: 7, id: "test.run", status: "running", canCancel: true };
+    const pending = new Set();
+    let finish;
+    const calls = [];
+    const cancel = (id, number) => {
+        calls.push([id, number]);
+        return new Promise((resolve) => (finish = resolve));
+    };
+    const request = requestTaskCancellation(run, pending, cancel);
+    await requestTaskCancellation(run, pending, cancel);
+    finish();
+    await request;
+    acknowledgeTaskCancellations([run], pending);
+    await requestTaskCancellation(run, pending, cancel);
+    assert.deepEqual(calls, [[run.id, run.run]]);
+    acknowledgeTaskCancellations([{ ...run, cancellationRequested: true }], pending);
+    assert.equal(pending.size, 0);
+    await requestTaskCancellation({ ...run, cancellationRequested: true }, pending, cancel);
+    assert.equal(calls.length, 1);
+
+    await assert.rejects(
+        requestTaskCancellation(run, pending, async () => {
+            throw Error("offline");
+        }),
+        /offline/
+    );
+    assert.equal(pending.size, 0);
+    await requestTaskCancellation(run, pending, async () => {});
+    acknowledgeTaskCancellations([], pending);
+    assert.equal(pending.size, 0);
+});
+
+test("completed task duration uses the Go completion time", () => {
+    const started = "2026-01-01T00:00:00Z";
+    const completed = "2026-01-01T01:02:03Z";
+    assert.equal(taskElapsed({ started }, Date.parse(completed)), "1:02:03");
+    assert.equal(taskElapsed({ started, completed }, Date.parse(completed) + 60_000), "1:02:03");
 });

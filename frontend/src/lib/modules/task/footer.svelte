@@ -11,27 +11,24 @@
     const actions = useActions();
     let active = $derived($tasks.status === "ready" ? ($tasks.value.active ?? []) : []);
     let progress = $derived(aggregateProgress(active));
+    let value = $derived(progress === undefined ? undefined : percent(progress));
+    let label = $derived(
+        $t("task.runningCount", active.length) + " · " + (value === undefined ? $t("task.working") : value + "%")
+    );
 </script>
 
 {#if active.length}
-    <div class="relative flex shrink-0 items-center gap-1">
-        <Button
-            size="xs"
-            variant="ghost"
-            class="h-5 gap-1 px-1.5 after:absolute after:inset-0 after:z-10"
-            title={$t("task.runningCount", active.length)}
-            aria-label={$t("task.runningCount", active.length)}
-            onclick={() => void actions.invoke({ id: actionIDs.tasks }, "milo.task")}
-        >
-            <ListTodo class="size-toolbar-icon" />
-            <span>{active.length}</span>
-            {#if progress !== undefined}<span class="tabular-nums">{percent(progress)}%</span>{/if}
-        </Button>
-        <Progress
-            aria-label={$t("task.aggregate")}
-            value={progress === undefined ? undefined : percent(progress)}
-            indeterminate={progress === undefined}
-            class="h-1 w-10"
-        />
-    </div>
+    <Button
+        size="xs"
+        variant="ghost"
+        class="text-foreground h-5 cursor-pointer gap-1 px-1.5"
+        title={label}
+        aria-label={label}
+        onclick={() => void actions.invoke({ id: actionIDs.tasks }, "milo.task")}
+    >
+        <ListTodo class="size-toolbar-icon" />
+        <span class="tabular-nums">{active.length}</span>
+        <Progress aria-hidden="true" {value} indeterminate={value === undefined} class="h-1 w-8" />
+        {#if value !== undefined}<span class="tabular-nums">{value}%</span>{/if}
+    </Button>
 {/if}

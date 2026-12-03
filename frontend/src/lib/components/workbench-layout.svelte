@@ -4,6 +4,7 @@
     import type { Activity } from "$lib/contributions";
     import LeftSidebar from "$lib/components/left-sidebar.svelte";
     import EditorArea from "$lib/components/editor-area/editor-area.svelte";
+    import { focusActiveEditor } from "$lib/components/editor-area/focus";
     import { Button } from "$lib/components/ui/button";
     import * as Sidebar from "$lib/components/ui/sidebar";
     import { ResizableHandle, ResizablePane, ResizablePaneGroup } from "$lib/components/ui/resizable";
@@ -21,12 +22,14 @@
     import {
         activityClickOpens,
         hasActivityViews,
-        loadActivitySelection,
+        activityStorageKey,
+        loadContributionSelection,
+        panelPresentation,
         paneVisible,
         resetPane,
-        saveActivitySelection,
+        saveContributionSelection,
         selectedActivity,
-        type ActivitySelection,
+        type ContributionSelection,
     } from "./layout-visibility";
 
     interface Props {
@@ -35,7 +38,7 @@
         manager: EditorManager;
         editor: EditorWorkspace;
         choices: readonly EditorChoice[];
-        panel: Snippet<[open: boolean]>;
+        panel: Snippet<[open: boolean, maximized: boolean]>;
     }
 
     let { activities, views, manager, editor, choices, panel }: Props = $props();
@@ -44,7 +47,7 @@
         $actions;
         return actions.status(action, owner) !== "enabled";
     };
-    let selection = $state.raw(loadActivitySelection());
+    let selection = $state.raw(loadContributionSelection(activityStorageKey));
     let activity = $derived(selectedActivity(activities, selection));
     let firstWithViews = $derived(activities.find(({ id, action }) => !action && hasActivityViews(views, id)));
     let navigation = $derived(
@@ -61,10 +64,13 @@
     let panelMounted = $state(false);
     let panelReady = $state(false);
     let focusMode = $state(false);
+    let panelMaximized = $state(false);
     let primaryHasContent = $derived(navigation.length > 0 || primaryViews.length > 0);
     let primaryOpen = $derived(paneVisible(primary, focusMode, primaryHasContent));
     let secondaryOpen = $derived(paneVisible(secondary, focusMode, secondaryViews.length > 0));
-    let panelOpen = $derived(paneVisible(bottom, focusMode));
+    let panelMode = $derived(panelPresentation(bottom, focusMode, panelMaximized));
+    let panelOpen = $derived(panelMode !== "hidden");
+    let panelFillsCenter = $derived(panelMode === "maximized");
     const groups = {
         primary: "milo.workbench.body",
         panel: "milo.workbench.workspace",
@@ -101,9 +107,9 @@
         if (panelReady && panelOpen) panelMounted = true;
     });
 
-    function saveSelection(selected?: ActivitySelection) {
+    function saveSelection(selected?: ContributionSelection) {
         selection = selected && { id: selected.id, owner: selected.owner };
-        saveActivitySelection(selection);
+        saveContributionSelection(activityStorageKey, selection);
     }
 
     export function forgetActivity(owner: string) {
@@ -136,7 +142,10 @@
             focusMode = false;
             if (!pane.isExpanded()) pane.expand();
         } else if (pane.isExpanded()) {
+            const restoreFocus = region === "panel" && !!document.activeElement?.closest('[data-region="panel"]');
+            if (region === "panel") panelMaximized = false;
             pane.collapse();
+            if (restoreFocus) void focusActiveEditor(manager);
         }
     }
 
@@ -153,8 +162,17 @@
         focusMode = !focusMode;
     }
 
+    export function isPanelMaximized() {
+        return panelFillsCenter;
+    }
+
+    export function togglePanelMaximized() {
+        if (panelOpen) panelMaximized = !panelMaximized;
+    }
+
     export function reset() {
         focusMode = false;
+        panelMaximized = false;
         for (const region of layoutRegions) {
             const pane = getPane(region);
             if (pane) resetPane(pane, region);
@@ -286,6 +304,7 @@
                         <ResizablePane
                             id="editor"
                             data-region="editor"
+                            class={panelFillsCenter ? "hidden" : undefined}
                             order={1}
                             minSize={100 - paneDefaults.panel.max}
                         >
@@ -294,16 +313,17 @@
                             </main>
                         </ResizablePane>
                         <ResizableHandle
-                            class={focusMode ? "hidden" : undefined}
-                            disabled={focusMode}
+                            class={focusMode || panelFillsCenter ? "hidden" : undefined}
+                            disabled={focusMode || panelFillsCenter}
                             id="resize-panel"
                             aria-label={$t("workbench.resize.panel")}
+                            ondblclick={() => bottom?.resize(paneDefaults.panel.size)}
                         />
                         <ResizablePane
                             bind:this={bottom}
                             id="panel"
                             data-region="panel"
-                            class={focusMode ? "hidden" : undefined}
+                            class={focusMode ? "hidden" : panelFillsCenter ? "panel-maximized" : undefined}
                             order={2}
                             defaultSize={paneDefaults.panel.size}
                             minSize={paneDefaults.panel.min}
@@ -312,7 +332,7 @@
                         >
                             {#if panelMounted}
                                 <div class="h-full min-w-0 overflow-hidden" hidden={!panelOpen}>
-                                    {@render panel(panelOpen)}
+                                    {@render panel(panelOpen, panelFillsCenter)}
                                 </div>
                             {/if}
                         </ResizablePane>
@@ -349,6 +369,11 @@
 </Sidebar.Provider>
 
 <style>
+    /* Keep PaneForge’s normal split while changing the rendered height. */
+    :global(.panel-maximized) {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+    }
     :global([data-sidebars-open]) :global(.workbench-sidebar) {
         /* Leave 360px for the editor plus 2px for the horizontal dividers. */
         max-inline-size: max(12cqw, calc((100cqw - 362px) / 2));

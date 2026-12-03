@@ -21,7 +21,7 @@
     });
     let error = $state("");
     let items = $derived($notifications.status === "ready" ? ($notifications.value.items ?? []) : []);
-    let unread = $derived(items.filter(({ read }) => !read).length);
+    let unread = $derived(items.reduce((count, item) => count + Number(!item.read), 0));
     let theme = $derived(resolveTheme(preference($settings, themeID)?.value.text));
     const icons = { "": Info, info: Info, success: CircleCheck, warning: TriangleAlert, error: CircleAlert };
 
@@ -47,13 +47,13 @@
     <Popover.Trigger
         aria-label={unread ? $t("notify.unread", unread) : $t("notify.title")}
         title={unread ? $t("notify.unread", unread) : $t("notify.title")}
-        class="ui-focus hover:bg-accent active:bg-pressed flex h-5 items-center gap-1 rounded-sm px-1.5"
+        class="ui-focus hover:bg-accent active:bg-pressed aria-expanded:bg-selection aria-expanded:text-selection-foreground flex h-5 items-center gap-1 rounded-sm px-1.5"
     >
         <Bell class="size-toolbar-icon" />
         {#if unread}<span
-                class="bg-foreground text-background min-w-4 rounded-full px-1 text-center text-[10px] leading-4 tabular-nums"
+                class="bg-selection text-selection-foreground min-w-4 rounded-sm px-1 text-center text-[10px] leading-4 tabular-nums"
             >
-                {unread}
+                {unread > 99 ? "99+" : unread}
             </span>{/if}
     </Popover.Trigger>
     <Popover.Content

@@ -9,7 +9,12 @@ export const levels = ["debug", "info", "warn", "error"] as const;
 export type LogLevel = (typeof levels)[number] | "";
 
 export function applyLogChange(snapshot: Snapshot, change: Change): Snapshot {
-    const records = change.cleared ? [] : (snapshot.records ?? []).filter(({ id }) => id !== change.evicted);
+    const previous = snapshot.records ?? [];
+    const records = change.cleared
+        ? []
+        : change.evicted
+          ? previous.filter(({ id }) => id !== change.evicted)
+          : previous.slice();
     if (change.added) records.push(change.added);
     return { revision: change.revision, records };
 }
@@ -19,24 +24,44 @@ const timestamp = new Intl.DateTimeFormat(undefined, {
     minute: "2-digit",
     second: "2-digit",
     fractionalSecondDigits: 3,
+    hourCycle: "h23",
 });
 
-export const logTime = (record: Record) => timestamp.format(new Date(record.time));
-export const fieldsText = (record: Record) =>
-    record.fields && Object.keys(record.fields).length ? JSON.stringify(record.fields) : "";
+const displayTimes = new WeakMap<Record, string>();
+const serializedFields = new WeakMap<Record, string>();
+
+export function logTime(record: Record) {
+    let time = displayTimes.get(record);
+    if (time === undefined) {
+        time = timestamp.format(new Date(record.time));
+        displayTimes.set(record, time);
+    }
+    return time;
+}
+
+export function fieldsText(record: Record) {
+    let text = serializedFields.get(record);
+    if (text === undefined) {
+        text = record.fields && Object.keys(record.fields).length ? JSON.stringify(record.fields) : "";
+        serializedFields.set(record, text);
+    }
+    return text;
+}
 
 export function filterLogs(records: readonly Record[], level: LogLevel, owner: string, query: string) {
     const text = query.trim().toLowerCase();
+    if (!level && !owner && !text) return records;
+    const minimum = levels.indexOf(level as Exclude<LogLevel, "">);
     return records.filter(
         (record) =>
-            (!level || levels.indexOf(record.level as Exclude<LogLevel, "">) >= levels.indexOf(level)) &&
+            (!level || levels.indexOf(record.level as Exclude<LogLevel, "">) >= minimum) &&
             (!owner || record.owner === owner) &&
-            [record.message, record.owner, fieldsText(record)].join(" ").toLowerCase().includes(text)
+            (!text || `${record.message} ${record.owner} ${fieldsText(record)}`.toLowerCase().includes(text))
     );
 }
 
 export function copyText(records: readonly Record[], selected: ReadonlySet<number>) {
-    const visibleSelection = records.filter(({ id }) => selected.has(id));
+    const visibleSelection = selected.size ? records.filter(({ id }) => selected.has(id)) : [];
     return (visibleSelection.length ? visibleSelection : records)
         .map((record) =>
             [record.time, record.level.toUpperCase(), record.owner, record.message, fieldsText(record)]
@@ -46,15 +71,23 @@ export function copyText(records: readonly Record[], selected: ReadonlySet<numbe
         .join("\n");
 }
 
+export function atLogBottom({
+    scrollTop,
+    scrollHeight,
+    clientHeight,
+}: Pick<HTMLElement, "scrollTop" | "scrollHeight" | "clientHeight">) {
+    return scrollHeight - clientHeight - scrollTop <= 2;
+}
+
 export function severityClass(level: Level) {
     switch (level) {
         case "warn":
-            return "text-amber-700 dark:text-amber-400";
+            return "bg-amber-500/10 text-amber-700 dark:text-amber-400";
         case "error":
-            return "text-destructive";
+            return "bg-destructive/10 text-destructive";
         case "debug":
-            return "text-muted-foreground";
+            return "bg-muted text-muted-foreground";
         default:
-            return "text-foreground";
+            return "bg-secondary text-secondary-foreground";
     }
 }

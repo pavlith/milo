@@ -20,6 +20,7 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 10.2 | Workbench UX and editor optimization | Implemented; verification pending | Editor group lifecycle, toolbar, merge/maximize, MRU, tab navigation and native regression checks |
 | 10.3.1 | Design system and UI responsiveness | Completed | Shared light/dark tokens, compact Workbench dimensions, immediate controls, 200 ms tooltips and focused X11 visual check |
 | 10.3.2 | Header, Activity Bar and layout management | Completed | Responsive Header overflow, durable activity selection, shared layout actions and temporary Focus Mode |
+| 10.3.3 | Bottom Panel, Output, Tasks and Status Bar | Completed | Transient panel maximization, durable tab selection, scroll-aware Output, task filters and cancellation, and compact Status Bar controls |
 | 11 | Mail extension migration | Planned | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
 | 12 | Marketplace and public distribution | Planned | Actual isolation/trust policy, package integrity, publisher validation, update rollback and registry UI |
 
@@ -283,3 +284,17 @@ The Header uses contribution overflow and a Customize Layout menu. Activity sele
 | Focused native X11 check | A temporary fixture added two activities, a Secondary Sidebar view and four Header Actions. At 720 px the Header fit, all four actions were available from overflow, and Customize Layout showed the shortcuts. Verified activity toggling, reactivation, selection cleanup on uninstall, pane resizing, the three shortcuts, Focus Mode restoration without storage writes, and Reset Layout. |
 
 Comprehensive native testing and performance measurements are deferred to Stage 10.3.6.
+
+
+## Stage 10.3.3 verification
+
+The Bottom Panel saves its selected contribution and owner, restores the normal PaneForge height after maximization, and retains mounted panel state. Output follows logs only when the viewer is at the bottom. Tasks filters Go snapshots by status and serializes cancellation requests per run. The Status Bar stays 24 px high and keeps task and notification controls available alongside scrollable contributed items. [Workbench behavior](WORKBENCH.md#bottom-panel-and-status-bar)
+
+| Check | Result |
+| --- | --- |
+| `task check` | Svelte reported zero errors and warnings. Go vet passed. |
+| `task test` | All 55 frontend tests and all Go packages passed. The focused tests cover owner-aware panel restoration, maximization and Focus Mode, Output scroll tracking and field serialization, and task cancellation acknowledgement. |
+| `task build` | Built the Linux amd64 production binary at `bin/milo`. |
+| Focused native X11 check | Verified panel height restoration, divider reset, Ctrl+J, Focus Mode without geometry writes, toolbar switching, retained task filters, and Output pause and resume. A temporary extension fixture verified overflow navigation, frame retention across panel closure, fallback on deactivation, preference restoration on reactivation and cleanup on uninstall. |
+
+Comprehensive native testing, performance measurements, and further polling and virtualization work are deferred to Stage 10.3.6.

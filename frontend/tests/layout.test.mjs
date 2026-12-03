@@ -4,11 +4,14 @@ import {
     activityClickOpens,
     activityStorageKey,
     hasActivityViews,
-    loadActivitySelection,
+    loadContributionSelection,
+    panelPresentation,
+    panelStorageKey,
     paneVisible,
     resetPane,
-    saveActivitySelection,
+    saveContributionSelection,
     selectedActivity,
+    selectedPanel,
 } from "../src/lib/components/layout-visibility.ts";
 import { ContributionRegistry } from "../src/lib/contributions.ts";
 import { actionIDs, paneAction, workbenchOwner } from "../src/lib/modules/action/ids.ts";
@@ -26,8 +29,8 @@ test("the activity preference survives deferred contributions and never selects 
         removeItem: (key) => data.delete(key),
     };
     const activity = { id: "local.example.view", owner: "local.example" };
-    saveActivitySelection(activity, storage);
-    const saved = loadActivitySelection(storage);
+    saveContributionSelection(activityStorageKey, activity, storage);
+    const saved = loadContributionSelection(activityStorageKey, storage);
     assert.deepEqual(saved, activity);
     assert.equal(selectedActivity([], saved), undefined);
     assert.equal(selectedActivity([{ ...activity, owner: "local" }], saved), undefined);
@@ -40,12 +43,12 @@ test("the activity preference survives deferred contributions and never selects 
     assert.equal(activityClickOpens(true, false, hasView), true);
     assert.equal(activityClickOpens(false, false, hasActivityViews([], activity.id)), false);
 
-    saveActivitySelection(undefined, storage);
-    assert.equal(loadActivitySelection(storage), undefined);
+    saveContributionSelection(activityStorageKey, undefined, storage);
+    assert.equal(loadContributionSelection(activityStorageKey, storage), undefined);
     data.set(activityStorageKey, JSON.stringify({ ...activity, owner: "foreign" }));
-    assert.equal(loadActivitySelection(storage), undefined);
+    assert.equal(loadContributionSelection(activityStorageKey, storage), undefined);
     data.set(activityStorageKey, "{");
-    assert.equal(loadActivitySelection(storage), undefined);
+    assert.equal(loadContributionSelection(activityStorageKey, storage), undefined);
 });
 
 test("Focus Mode masks PaneForge visibility without changing live or remembered sizes", () => {
@@ -94,11 +97,13 @@ test("layout actions use distinct shortcuts and preserve owner and modal isolati
     const calls = [];
     contributions.activate(workbenchOwner, (add) =>
         registerLayoutActions(add, () => ({
-            isOpen: () => false,
+            isOpen: (region) => region === "panel",
             canToggle: (region) => region !== "secondary" || secondaryAvailable,
             toggle: (region) => calls.push(region),
             reset: () => calls.push("reset"),
             toggleFocusMode: () => calls.push("focus"),
+            isPanelMaximized: () => false,
+            togglePanelMaximized: () => calls.push("maximize"),
         }))
     );
     const shortcut = (key, altKey = false) =>
@@ -126,5 +131,43 @@ test("layout actions use distinct shortcuts and preserve owner and modal isolati
     layer = "command";
     await actions.invoke({ id: actionIDs.resetLayout });
     await actions.invoke({ id: actionIDs.focusMode });
-    assert.deepEqual(calls, ["primary", "panel", "secondary", "reset", "focus"]);
+    await actions.invoke({ id: actionIDs.maximizePanel });
+    assert.deepEqual(calls, ["primary", "panel", "secondary", "reset", "focus", "maximize"]);
+});
+
+test("panel preference restores only the saved owner and falls back without replacing the preference", () => {
+    const data = new Map();
+    const storage = {
+        getItem: (key) => data.get(key),
+        setItem: (key, value) => data.set(key, value),
+        removeItem: (key) => data.delete(key),
+    };
+    const output = { id: "milo.logger.output", owner: "milo.logger" };
+    const extension = { id: "example.ext.panel", owner: "example.ext" };
+    const foreign = { ...extension, owner: "example" };
+    saveContributionSelection(panelStorageKey, extension, storage);
+    const saved = loadContributionSelection(panelStorageKey, storage);
+    assert.deepEqual(saved, extension);
+    assert.equal(selectedPanel([output, foreign], saved), output);
+    assert.equal(selectedPanel([], saved), undefined);
+    assert.equal(selectedPanel([output, extension], saved), extension);
+    saveContributionSelection(panelStorageKey, undefined, storage);
+    assert.equal(selectedPanel([output, extension], loadContributionSelection(panelStorageKey, storage)), output);
+});
+
+test("Bottom Panel maximization and Focus Mode preserve PaneForge height and respect collapse", () => {
+    const pane = {
+        height: 34,
+        isExpanded() {
+            return this.height > 0;
+        },
+    };
+    assert.equal(panelPresentation(pane, false, false), "normal");
+    assert.equal(panelPresentation(pane, false, true), "maximized");
+    assert.equal(panelPresentation(pane, true, true), "hidden");
+    assert.equal(panelPresentation(pane, false, true), "maximized");
+    assert.equal(panelPresentation(pane, false, false), "normal");
+    assert.equal(pane.height, 34);
+    pane.height = 0;
+    assert.equal(panelPresentation(pane, false, true), "hidden");
 });

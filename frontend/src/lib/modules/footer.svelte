@@ -1,27 +1,46 @@
 <script lang="ts">
     import ContributionContent from "$lib/components/contribution-content.svelte";
+    import { horizontalScroll } from "$lib/components/horizontal-scroll";
     import type { EditorStatus, StatusItem } from "$lib/contributions";
     import { t } from "$lib/i18n";
     import { editorStatusID, preference, settings } from "./settings/state";
 
     let { title, group, dirty, items }: EditorStatus & { items: readonly StatusItem[] } = $props();
+    let start = $derived(items.filter(({ align, pinned }) => !pinned && align === "start"));
+    let end = $derived(items.filter(({ align, pinned }) => !pinned && align !== "start"));
+    let pinned = $derived(items.filter((entry) => entry.pinned));
 </script>
 
 <footer
     data-region="footer"
-    class="bg-sidebar text-muted-foreground h-status-bar flex shrink-0 items-center gap-3 border-t px-2 text-xs"
+    class="bg-sidebar text-muted-foreground h-status-bar @container/status-bar flex shrink-0 items-center gap-1 overflow-hidden border-t px-1 text-xs"
 >
     {#if preference($settings, editorStatusID)?.value.enabled ?? true}
-        {#if group !== undefined}<span class="shrink-0">{$t("workbench.editor.group", group)}</span>{/if}
-        <span class="truncate">{title}</span>
-        {#if dirty}<span class="shrink-0">{$t("workbench.editor.dirty")}</span>{/if}
+        <div class="flex max-w-2/5 min-w-0 shrink items-center gap-1.5 px-1" {title}>
+            {#if group !== undefined}<span class="hidden shrink-0 @sm/status-bar:inline">
+                    {$t("workbench.editor.group", group)}
+                </span>{/if}
+            <span class="min-w-0 truncate">{title}</span>
+            {#if dirty}<span class="text-foreground shrink-0">{$t("workbench.editor.dirty")}</span>{/if}
+        </div>
     {/if}
-    {#each items.filter(({ align }) => align === "start") as entry (entry.id)}
+    <div use:horizontalScroll class="min-w-0 flex-1 scrollbar-none overflow-x-auto">
+        <div class="flex w-max min-w-full items-center gap-1">
+            {#each start as entry (entry)}
+                <div class="flex shrink-0 items-center">
+                    <ContributionContent {entry} props={{}} />
+                </div>
+            {/each}
+            <div class="ml-auto flex shrink-0 items-center gap-1">
+                {#each end as entry (entry)}
+                    <div class="flex shrink-0 items-center">
+                        <ContributionContent {entry} props={{}} />
+                    </div>
+                {/each}
+            </div>
+        </div>
+    </div>
+    {#each pinned as entry (entry)}
         <ContributionContent {entry} props={{}} />
     {/each}
-    <div class="ml-auto flex shrink-0 items-center gap-1">
-        {#each items.filter(({ align }) => align !== "start") as entry (entry.id)}
-            <ContributionContent {entry} props={{}} />
-        {/each}
-    </div>
 </footer>

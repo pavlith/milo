@@ -20,12 +20,16 @@
     {max}
     {...restProps}
 >
-    <div
-        data-slot="progress-indicator"
-        class={cn(
-            "bg-primary size-full flex-1",
-            indeterminate && "motion-safe:animate-progress origin-left motion-reduce:max-w-1/3"
-        )}
-        style:transform={indeterminate ? undefined : `translateX(-${100 - (100 * (value ?? 0)) / (max ?? 1)}%)`}
-    ></div>
+    {#snippet child({ props })}
+        <span {...props}>
+            <span
+                data-slot="progress-indicator"
+                class={cn(
+                    "bg-primary size-full flex-1",
+                    indeterminate && "motion-safe:animate-progress origin-left motion-reduce:max-w-1/3"
+                )}
+                style:transform={indeterminate ? undefined : `translateX(-${100 - (100 * (value ?? 0)) / (max ?? 1)}%)`}
+            ></span>
+        </span>
+    {/snippet}
 </ProgressPrimitive.Root>
