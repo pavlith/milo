@@ -8,11 +8,13 @@
         open,
         onOpenChange,
         portal,
+        restoreFocus,
         children,
     }: {
         open: boolean;
         onOpenChange: (open: boolean) => void;
         portal: HTMLElement;
+        restoreFocus: () => void;
         children: Snippet;
     } = $props();
 </script>
@@ -23,6 +25,10 @@
         showCloseButton={false}
         portalProps={{ to: portal }}
         aria-describedby={undefined}
+        onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            restoreFocus();
+        }}
     >
         <Dialog.Title>{$t("mobile.actions")}</Dialog.Title>
         {@render children()}

@@ -1,0 +1,281 @@
+<script lang="ts">
+    import Activity from "@lucide/svelte/icons/activity";
+    import House from "@lucide/svelte/icons/house";
+    import Info from "@lucide/svelte/icons/info";
+    import SearchIcon from "@lucide/svelte/icons/search";
+    import SettingsIcon from "@lucide/svelte/icons/settings";
+    import { onDestroy, onMount, untrack } from "svelte";
+    import { get, writable } from "svelte/store";
+    import ContributionContent from "$lib/components/contribution-content.svelte";
+    import CloseDialog, { EditorCloseDialog } from "$lib/components/editor-area/close-dialog.svelte";
+    import EditorRenderer from "$lib/components/editor-area/editor-renderer.svelte";
+    import type { HeaderAction } from "$lib/contributions";
+    import { t } from "$lib/i18n";
+    import { actionIDs, workbenchOwner } from "$lib/modules/action/ids";
+    import { titleOf, type ActionContext } from "$lib/modules/action/registry";
+    import { providePlatform } from "$lib/platform/context";
+    import type { AndroidPlatform } from "$lib/platform/types";
+    import { createEditorNavigation } from "../shared/navigation";
+    import { createWorkbenchRuntime } from "../shared/runtime";
+    import { registerWorkbenchSearch } from "../shared/search";
+    import ActionSheet from "./components/action-sheet.svelte";
+    import AppBar from "./components/app-bar.svelte";
+    import BottomNavigation from "./components/bottom-navigation.svelte";
+    import ListItem from "./components/list-item.svelte";
+    import Screen from "./components/screen.svelte";
+    import State from "./components/state.svelte";
+    import { aboutAction, aboutId, homeId, mobileOwner, searchId, settingsId, setMobileContext } from "./context";
+    import { diagnosticsId, diagnosticsOwner, probeAction, registerMobileDiagnostics } from "./diagnostics";
+    import "./mobile.css";
+    import { createMobileNavigation } from "./navigation";
+    import { createMobilePreferences } from "./preferences";
+    import { createMobileSearch, mobileSearchTranslation } from "./search";
+    import Home from "./screens/home.svelte";
+
+    const props: { platform: AndroidPlatform } = $props();
+    const platform = untrack(() => props.platform);
+    providePlatform(platform);
+    const dialog = new EditorCloseDialog();
+    let overflow = $state(false);
+    let modal = $derived(overflow || !!dialog.prompt || !!dialog.failure);
+    let actionError = $state("");
+    let heading = $state<HTMLHeadingElement>();
+    let portal = $state<HTMLDivElement>();
+    let overflowButton = $state<HTMLButtonElement | null>(null);
+    let viewportHeight = $state<number>();
+    let viewportTop = $state(0);
+    let obscuredBottom = $state(0);
+
+    const editorIsVisible = writable(false);
+    function context(layer: ActionContext["layer"]): ActionContext {
+        return { layer, flags: get(editorIsVisible) ? [layer, "editor", "group"] : [layer] };
+    }
+
+    const runtime = createWorkbenchRuntime({
+        context: () => context(modal ? "modal" : "workbench"),
+        report: (failure, id, title) => {
+            if (!runtime.lifetime.signal.aborted) {
+                const translate = get(t);
+                actionError = translate("mobile.action." + failure, titleOf(title ?? id, translate));
+            }
+        },
+        editorFeedback: dialog,
+    });
+
+    const { actions, contributions, lifetime, manager, registry } = runtime;
+    lifetime.add(platform.dispose);
+    lifetime.add(() => dialog.dismiss());
+    onDestroy(() => void lifetime.dispose());
+
+    const { mobileDestinations, headerActions } = contributions;
+    const navigation = createMobileNavigation(
+        manager,
+        mobileDestinations,
+        homeId,
+        lifetime,
+        platform.navigation.nativeBack,
+        dismissOverlay
+    );
+    const preferences = createMobilePreferences(platform);
+    const diagnostics = registerMobileDiagnostics(runtime, platform.diagnostics);
+    const search = createMobileSearch(runtime);
+    const choices = writable(registry.listChoices());
+    lifetime.add(registry.subscribe(() => choices.set(registry.listChoices())));
+    let workspace = $state.raw(manager.state);
+    lifetime.add(manager.subscribe((state) => (workspace = state)));
+    lifetime.add(
+        navigation.subscribe(({ current }) => {
+            editorIsVisible.set(current.kind === "resource");
+            actionError = "";
+        })
+    );
+
+    function dismissOverlay() {
+        if (dialog.prompt || dialog.failure) dialog.dismiss();
+        else if (overflow) overflow = false;
+        else return false;
+        return true;
+    }
+
+    const openResource = (choice: string) => {
+        actionError = "";
+        return actions.invoke({ id: actionIDs.openEditor, args: { choice } }, workbenchOwner, {
+            signal: lifetime.signal,
+        });
+    };
+
+    setMobileContext({ runtime, navigation, preferences, diagnostics, search, choices, openResource });
+
+    contributions.activate(mobileOwner, (add) => {
+        add(
+            "mobileDestination",
+            { id: homeId, title: "mobile.home", placement: "primary", order: 0 },
+            { component: Home, icon: House }
+        );
+        add(
+            "mobileDestination",
+            { id: searchId, title: "workbench.search", placement: "primary", order: 10 },
+            { load: () => import("./screens/search.svelte"), icon: SearchIcon }
+        );
+        add(
+            "mobileDestination",
+            { id: settingsId, title: "tab.settings", placement: "primary", order: 20 },
+            { load: () => import("./screens/settings.svelte"), icon: SettingsIcon }
+        );
+        add(
+            "mobileDestination",
+            { id: aboutId, title: "mobile.about", placement: "screen" },
+            { load: () => import("./screens/about.svelte"), icon: Info }
+        );
+        add(
+            "action",
+            { id: aboutAction, title: "mobile.about", delegates: [workbenchOwner] },
+            { icon: Info, run: () => navigation.openScreen(aboutId) }
+        );
+        add(
+            "headerAction",
+            {
+                id: aboutId + ".header",
+                title: "mobile.about",
+                action: { id: aboutAction },
+                mobileDestination: homeId,
+            },
+            { icon: Info }
+        );
+    });
+    contributions.register(
+        diagnosticsOwner,
+        "editor",
+        {
+            id: diagnosticsId,
+            title: "mobile.diagnostics.title",
+            kind: "singleton",
+            preview: false,
+        },
+        { icon: Activity, load: () => import("./screens/diagnostics.svelte") }
+    );
+
+    const editors = createEditorNavigation(manager, undefined, navigation.showActiveResource);
+    contributions.activate(workbenchOwner, editors.register);
+    registerWorkbenchSearch(
+        contributions,
+        () => actions.list(),
+        () => registry.listChoices(),
+        () => manager.state,
+        () => mobileSearchTranslation(get(t))
+    );
+
+    const route = $derived($navigation.current);
+    const screen = $derived(
+        route.kind === "screen" ? $mobileDestinations.find(({ id }) => id === route.id) : undefined
+    );
+    const resource = $derived(
+        route.kind === "resource"
+            ? workspace.groups.flatMap(({ tabs }) => tabs).find(({ id }) => id === route.id)
+            : undefined
+    );
+    const primary = $derived($mobileDestinations.filter(({ placement }) => placement === "primary"));
+    const fullScreen = $derived(screen?.placement !== "primary");
+    const contextual = $derived(
+        $headerActions.filter(
+            ({ mobileDestination }) => mobileDestination && mobileDestination === (resource?.editorTypeId ?? screen?.id)
+        )
+    );
+    const hasOverflow = $derived(contextual.length > 0);
+
+    function invokeHeader(item: HeaderAction) {
+        overflow = false;
+        actionError = "";
+        void actions.invoke(item.action, item.owner, { signal: lifetime.signal });
+    }
+
+    let previousRoute = untrack(() => route);
+    $effect(() => {
+        if (route !== previousRoute) {
+            previousRoute = route;
+            heading?.focus({ preventScroll: true });
+        }
+        if (!hasOverflow) overflow = false;
+    });
+
+    onMount(() => {
+        // WebView adjustResize covers the layout viewport. Some hosts resize only the visual viewport.
+        const viewport = window.visualViewport;
+        function resize() {
+            if (viewport && viewport.scale === 1) {
+                viewportHeight = Math.round(viewport.height);
+                viewportTop = viewport.offsetTop;
+                obscuredBottom = Math.max(0, window.innerHeight - viewportHeight - viewportTop);
+            }
+        }
+        resize();
+        viewport?.addEventListener("resize", resize);
+        viewport?.addEventListener("scroll", resize);
+        lifetime.add(() => {
+            viewport?.removeEventListener("resize", resize);
+            viewport?.removeEventListener("scroll", resize);
+        });
+        void diagnostics.invoke(probeAction);
+    });
+</script>
+
+<div
+    class="mobile-shell"
+    data-compact-viewport={(viewportHeight !== undefined && viewportHeight < 360) || undefined}
+    style:--mobile-visible-height={viewportHeight === undefined ? undefined : viewportHeight + "px"}
+    style:--mobile-visible-top={viewportTop + "px"}
+    style:--mobile-obscured-bottom={obscuredBottom + "px"}
+>
+    <AppBar
+        title={$t(screen?.id === homeId ? "mobile.app" : (resource?.title ?? screen?.title ?? "mobile.app"))}
+        home={screen?.id === homeId}
+        onback={$navigation.canGoBack ? () => void navigation.back() : undefined}
+        onoverflow={hasOverflow ? () => (overflow = true) : undefined}
+        expanded={overflow}
+        bind:heading
+        bind:overflowButton
+    />
+
+    {#key route}
+        <Screen {fullScreen}>
+            {#if actionError}<State state="error" message={actionError} />{/if}
+            {#if resource}
+                <EditorRenderer tab={resource} {manager} onclose={() => void navigation.back()} />
+            {:else if screen}
+                <svelte:boundary>
+                    <ContributionContent entry={screen} props={{}} />
+                    {#snippet failed()}<State
+                            state="error"
+                            message={$t("workbench.contribution.unavailable")}
+                        />{/snippet}
+                </svelte:boundary>
+            {/if}
+        </Screen>
+    {/key}
+
+    {#if !fullScreen}
+        <BottomNavigation destinations={primary} current={route.id} onselect={navigation.selectPrimary} />
+    {/if}
+
+    <div bind:this={portal}></div>
+    {#if portal}
+        <ActionSheet
+            open={overflow}
+            onOpenChange={(open) => (overflow = open)}
+            {portal}
+            restoreFocus={() => overflowButton?.focus({ preventScroll: true })}
+        >
+            <ul class="mobile-panel" role="list">
+                {#each contextual as item (item.id)}
+                    <ListItem
+                        title={$t(item.title)}
+                        icon={item.icon}
+                        disabled={actions.status(item.action, item.owner, context("workbench")) !== "enabled"}
+                        onclick={() => invokeHeader(item)}
+                    />
+                {/each}
+            </ul>
+        </ActionSheet>
+        <CloseDialog {dialog} {portal} />
+    {/if}
+</div>

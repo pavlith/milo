@@ -11,6 +11,7 @@
         onoverflow,
         expanded = false,
         heading = $bindable(),
+        overflowButton = $bindable(null),
     }: {
         title: string;
         home?: boolean;
@@ -18,6 +19,7 @@
         onoverflow?: () => void;
         expanded?: boolean;
         heading?: HTMLHeadingElement;
+        overflowButton?: HTMLButtonElement | null;
     } = $props();
 </script>
 
@@ -38,6 +40,7 @@
             aria-label={$t("mobile.actions")}
             aria-haspopup="dialog"
             aria-expanded={expanded}
+            bind:ref={overflowButton}
             onclick={onoverflow}
         >
             <Ellipsis />

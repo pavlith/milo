@@ -33,11 +33,11 @@
     import { Button } from "$lib/components/ui/button";
     import { t } from "$lib/i18n";
 
-    let { dialog }: { dialog: EditorCloseDialog } = $props();
+    let { dialog, portal }: { dialog: EditorCloseDialog; portal?: HTMLElement } = $props();
 </script>
 
 <AlertDialog.Root open={!!(dialog.prompt || dialog.failure)} onOpenChange={(open) => !open && dialog.dismiss()}>
-    <AlertDialog.Content>
+    <AlertDialog.Content portalProps={portal ? { to: portal } : undefined}>
         {#if dialog.prompt}
             {@const { tab, canSave } = dialog.prompt}
             <AlertDialog.Header>

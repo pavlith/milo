@@ -9,7 +9,7 @@ async function start() {
     const androidBridge = (window as Window & { wails?: { invoke?: unknown } }).wails;
     if (detectPlatform(System.IsAndroid(), androidBridge?.invoke) === "android") {
         const [{ default: Mobile }, { createAndroidPlatform }] = await Promise.all([
-            import("./lib/workbench/mobile/diagnostics.svelte"),
+            import("./lib/workbench/mobile/shell.svelte"),
             import("./lib/platform/mobile/native"),
         ]);
         const platform = createAndroidPlatform(window);
