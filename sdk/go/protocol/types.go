@@ -1,0 +1,155 @@
+// Package protocol defines the Milo extension wire contract for API version 1.
+package protocol
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+)
+
+const (
+	Version          = "1"
+	MaxMessage       = 256 << 10
+	Incompatible     = -32001
+	PermissionDenied = -32002
+	Unavailable      = -32003
+	Cancelled        = -32800
+	InvalidArguments = -32602
+	Internal         = -32603
+)
+
+type Error struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+func (e *Error) Error() string { return e.Message }
+
+func Decode(data []byte, target any) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		return err
+	}
+	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
+		return errors.New("unexpected trailing JSON")
+	}
+	return nil
+}
+
+type Init struct {
+	APIVersion  string   `json:"apiVersion"`
+	ID          string   `json:"id"`
+	Session     string   `json:"session"`
+	DataDir     string   `json:"dataDir"`
+	Permissions []string `json:"permissions"`
+}
+
+type Ready struct {
+	APIVersion string `json:"apiVersion"`
+	Session    string `json:"session"`
+}
+
+type Entry struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Icon  string `json:"icon,omitempty"`
+	Order int    `json:"order,omitempty"`
+}
+
+type Action struct {
+	Entry
+	Editor           string `json:"editor,omitempty"`
+	AcceptsArguments bool   `json:"acceptsArguments,omitempty"`
+}
+
+type SearchProvider struct {
+	Entry
+	Scope string `json:"scope,omitempty"`
+}
+
+type View struct {
+	Entry
+	Region   string `json:"region"`
+	Activity string `json:"activity,omitempty"`
+}
+
+type Editor struct {
+	Entry
+}
+
+type Menu struct {
+	Entry
+	Kind   string `json:"kind"`
+	Parent string `json:"parent,omitempty"`
+	Action string `json:"action,omitempty"`
+}
+
+type HeaderAction struct {
+	Entry
+	Action string `json:"action"`
+}
+
+type Contributions struct {
+	Activities      []Entry          `json:"activities,omitempty"`
+	Views           []View           `json:"views,omitempty"`
+	Editors         []Editor         `json:"editors,omitempty"`
+	Menus           []Menu           `json:"menus,omitempty"`
+	HeaderActions   []HeaderAction   `json:"headerActions,omitempty"`
+	Panels          []Entry          `json:"panels,omitempty"`
+	StatusItems     []Entry          `json:"statusItems,omitempty"`
+	Actions         []Action         `json:"actions,omitempty"`
+	SearchProviders []SearchProvider `json:"searchProviders,omitempty"`
+}
+
+type EntryPoints struct {
+	Backend  map[string]string `json:"backend,omitempty"`
+	Frontend string            `json:"frontend,omitempty"`
+}
+
+type Manifest struct {
+	ID          string        `json:"id"`
+	Name        string        `json:"name"`
+	Version     string        `json:"version"`
+	APIVersion  string        `json:"apiVersion"`
+	Entrypoints EntryPoints   `json:"entrypoints"`
+	Permissions []string      `json:"permissions"`
+	Contributes Contributions `json:"contributes"`
+}
+
+type Reference struct {
+	ID   string            `json:"id"`
+	Args map[string]string `json:"args,omitempty"`
+}
+
+type Query struct {
+	ID    string `json:"id"`
+	Query string `json:"query"`
+	Limit int    `json:"limit"`
+}
+
+type Result struct {
+	ID          string     `json:"id"`
+	Title       string     `json:"title"`
+	Description string     `json:"description,omitempty"`
+	Resource    string     `json:"resource,omitempty"`
+	Action      *Reference `json:"action,omitempty"`
+}
+
+type Log struct {
+	Level   string `json:"level"`
+	Message string `json:"message"`
+}
+
+type Notification struct {
+	Severity    string      `json:"severity"`
+	Title       string      `json:"title"`
+	Description string      `json:"description,omitempty"`
+	Actions     []Reference `json:"actions,omitempty"`
+}
+
+type Task struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}

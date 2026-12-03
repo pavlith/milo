@@ -31,6 +31,7 @@ type Metadata struct {
 	ID        string `json:"id"`
 	Owner     string `json:"owner"`
 	Label     string `json:"label"`
+	Order     int    `json:"order,omitempty"`
 	Scope     string `json:"scope,omitempty"`
 	Limit     int    `json:"limit"`
 	TimeoutMS int    `json:"timeoutMS"`

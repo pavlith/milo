@@ -24,6 +24,7 @@
     import { bindShortcuts } from "$lib/modules/action/shortcuts";
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { registerSystemContributions } from "$lib/modules/contributions";
+    import { connectExtensions } from "$lib/modules/extensions/controller";
     import SystemFooter from "$lib/modules/footer.svelte";
     import SystemPanel from "$lib/modules/panel.svelte";
     import { registerBuiltinSearch } from "$lib/modules/search/builtins";
@@ -232,10 +233,12 @@
 
     onMount(() => {
         const disconnect = connectCommandBackend(contributions);
+        const disconnectExtensions = connectExtensions(contributions, manager);
         const unbind = bindShortcuts(actions);
         const unsubscribeChoices = registry.subscribe(() => (choices = registry.listChoices()));
         const unsubscribe = manager.subscribe((workspace) => (editor = workspace));
         return () => {
+            disconnectExtensions?.();
             disconnect?.();
             unbind();
             unsubscribe();

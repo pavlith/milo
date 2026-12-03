@@ -18,6 +18,7 @@ import (
 const (
 	actionCatalogEvent = "milo:action-catalog-changed"
 	searchCatalogEvent = "milo:search-catalog-changed"
+	extensionsEvent    = "milo:extensions-changed"
 	taskEvent          = "milo:task-changed"
 	notifyEvent        = "milo:notification-changed"
 	loggerEvent        = "milo:log-changed"
@@ -35,6 +36,7 @@ func Run(assets fs.FS) error {
 	application.RegisterEvent[task.Change](taskEvent)
 	application.RegisterEvent[bool](actionCatalogEvent)
 	application.RegisterEvent[bool](searchCatalogEvent)
+	application.RegisterEvent[bool](extensionsEvent)
 	paths, err := core.UserPaths()
 	if err != nil {
 		return err

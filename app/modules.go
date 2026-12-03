@@ -9,6 +9,7 @@ import (
 	"milo.local/platform/core"
 	"milo.local/platform/core/module"
 	"milo.local/platform/modules/action"
+	"milo.local/platform/modules/extensions"
 	"milo.local/platform/modules/logger"
 	"milo.local/platform/modules/notify"
 	"milo.local/platform/modules/search"
@@ -27,10 +28,12 @@ func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]appli
 	tasks := task.New(logs, inbox, func(change task.Change) { h.dispatchModuleEvent(taskEvent, change) })
 	actions := action.New(logs.For(action.ID), func() { h.dispatchModuleEvent(actionCatalogEvent, true) })
 	searches := search.New(logs.For(search.ID), func() { h.dispatchModuleEvent(searchCatalogEvent, true) })
+	extensionHost := extensions.New(paths.Data, extensions.Services{Actions: actions, Search: searches, Logger: logs, Notify: inbox, Settings: preferences, Tasks: tasks},
+		func() { h.dispatchModuleEvent(extensionsEvent, true) })
 	logDefinition := logs.Definition(preferences)
 	taskDefinition := tasks.Definition()
 	for _, definition := range []module.Definition{
-		preferences.Definition(), inbox.Definition(), actions.Definition(), searches.Definition(),
+		preferences.Definition(), inbox.Definition(), actions.Definition(), searches.Definition(), extensionHost.Definition(),
 		withRegistration(logDefinition, action.ID, func(scope *module.Scope) error {
 			return logs.RegisterActions(scope, actions)
 		}),
@@ -50,6 +53,7 @@ func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]appli
 		application.NewService(task.NewWorkbench(tasks)),
 		application.NewService(action.NewWorkbench(actions)),
 		application.NewService(search.NewWorkbench(searches)),
+		application.NewService(extensions.NewWorkbench(extensionHost)),
 	}, nil
 }
 

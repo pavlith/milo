@@ -42,7 +42,10 @@
     }: Props = $props();
     const actions = useActions();
     let navigation = $derived(
-        views.filter((view): view is NavigationView => !!view.activity && view.activity === activity?.id)
+        views.filter((view): view is NavigationView => view.action !== undefined && view.activity === activity?.id)
+    );
+    let primaryViews = $derived(
+        views.filter((view): view is ComponentView => view.region === "primary" && view.activity === activity?.id)
     );
     let secondaryViews = $derived(views.filter((view): view is ComponentView => view.region === "secondary"));
     type Pane = ReturnType<typeof ResizablePane>;
@@ -186,6 +189,9 @@
                                     {/each}
                                 </Sidebar.Menu>
                             </Sidebar.GroupContent>
+                            {#each primaryViews as entry (entry.id)}
+                                <ContributionContent {entry} props={{}} />
+                            {/each}
                         </Sidebar.Group>
                     </Sidebar.Content>
                 {/if}

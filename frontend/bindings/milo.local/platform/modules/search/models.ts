@@ -9,6 +9,7 @@ export interface Metadata {
     "id": string;
     "owner": string;
     "label": string;
+    "order"?: number;
     "scope"?: string;
     "limit": number;
     "timeoutMS": number;

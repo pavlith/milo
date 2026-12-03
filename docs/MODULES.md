@@ -1,6 +1,6 @@
 # Built-in Modules
 
-Core MVP has seven trusted host modules. Six system modules are implemented through Stage 07.
+Core MVP implements seven trusted host modules.
 
 | Module | Status | Workbench contributions |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Core MVP has seven trusted host modules. Six system modules are implemented thro
 | Task | Available | Tasks tab in the bottom Panel and Footer progress |
 | Action | Available | Command Palette, menus and shortcuts |
 | Search | Available | Provider search in the Workbench |
-| Extensions | Planned, Stage 08 | Installed package inventory and activation |
+| Extensions | Implemented | Local packages, activation, supervised backend processes and isolated Workbench UI |
 
 ## Common lifecycle
 
@@ -98,3 +98,8 @@ Manage package metadata and lifecycle via host facade. Local trusted development
 ## Verification
 
 The focused scenarios in `modules/*/*_test.go` cover settings persistence and recovery, notification publication and dismissal, structured logs, determinate and indeterminate progress, terminal outcomes, cancellation and owner cleanup. `app/modules_test.go` exercises the production registrations and lifecycle. The frontend suites exercise the dispatch contract, scoped keyboard routing, dirty-editor close, catalog synchronization, progressive search and stale response rejection. [Stage 06 results](ROADMAP.md#stage-06-verification)
+
+
+## Extensions
+
+The Extensions module depends on Action, Search, Logger, Notify, Settings and Task. It supervises local backend processes and binds native registrations and task owners to a Go scope for each activation. The Workbench installs and activates packages through the Extensions dialog and registers their UI through the existing Contribution Registry. Approved deactivation releases that activation's resources. The module stops active sessions during host shutdown. [Package, SDK and permissions](EXTENSIONS.md)

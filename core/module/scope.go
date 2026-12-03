@@ -36,3 +36,12 @@ func (s *Scope) seal() []func(context.Context) error {
 	slices.Reverse(callbacks)
 	return callbacks
 }
+
+// Close releases a standalone resource scope in reverse registration order.
+func (s *Scope) Close(ctx context.Context) error {
+	var err error
+	for _, cleanup := range s.seal() {
+		err = errors.Join(err, cleanup(ctx))
+	}
+	return err
+}

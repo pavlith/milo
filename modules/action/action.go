@@ -55,6 +55,7 @@ type Metadata struct {
 	ID               string   `json:"id"`
 	Owner            string   `json:"owner"`
 	Title            string   `json:"title"`
+	Order            int      `json:"order,omitempty"`
 	Description      string   `json:"description,omitempty"`
 	Icon             string   `json:"icon,omitempty"`
 	Category         string   `json:"category,omitempty"`

@@ -1,6 +1,6 @@
 # Milo architecture
 
-## Implemented through Stage 07
+## Implemented through Stage 08
 
 - `main.go` starts the native application. `app/` composes the window and the `Host` Wails service. Wails runs startup and shutdown hooks, serves embedded production assets, and uses the loopback Vite dev server during development.
 - The mounted Workbench invokes the generated `WorkbenchReady` binding. The host sends the typed, window-scoped `milo:host-ready` event with the product name. Generated TypeScript lives in `frontend/bindings/`. The host uses Go `slog` for lifecycle messages.
@@ -25,7 +25,7 @@ Go owns system services, background operations, persistent application data and 
 
 The trusted Workbench calls a small typed Wails bridge and receives scoped events. A module may expose Go operations through that bridge and contribute a Svelte view. Untrusted extension UI must never receive privileged Wails bindings. The extension host mediates SDK calls and UI messages using session identity and capabilities. SDK clients depend on public contracts without importing host internals or generated Wails bindings. [Extension boundary](EXTENSIONS.md)
 
-Built-in service code lives in `modules/`. Future public contracts and clients belong in `sdk/`, with independently buildable examples in `extensions/examples/`. Add these directories with their first consumers. Keep the host in one Go module until independent SDK packaging requires a boundary.
+Built-in service code lives in `modules/`. Public extension contracts and clients live in `sdk/`. The standalone Go SDK has its own Go module; the host and examples can use a checkout-local replacement. Independently buildable examples live in `extensions/examples/`.
 
 ## Built-in module lifecycle
 
@@ -35,7 +35,7 @@ The native close and quit gates still wait for the Workbench's dirty-editor deci
 
 ## System module data and events
 
-The composition root registers Settings, Logger, Notify, Task, Action and Search in one Module Manager. Logger depends on Settings and Action. Task depends on Logger, Notify and Search. Action and Search own their registries and have independent lifecycles. Only the Host has Wails lifecycle hooks. Each module provides a small Workbench facade for generated bindings, while producer methods such as task execution, notification publication and logging stay in Go. [Module APIs](MODULES.md#implemented-services)
+The composition root registers Settings, Logger, Notify, Task, Action, Search and Extensions in one Module Manager. Logger depends on Settings and Action. Task depends on Logger, Notify and Search. Action and Search own their registries and have independent lifecycles. Only the Host has Wails lifecycle hooks. Each module provides a small Workbench facade for generated bindings, while producer methods such as task execution, notification publication and logging stay in Go. [Module APIs](MODULES.md#implemented-services)
 
 Settings stores versioned JSON under the XDG config root. Logger, Notify and Task keep bounded in-memory histories. The Workbench maintains one projection per service. It listens for revisioned deltas before requesting the snapshot, discards covered updates, and refreshes the snapshot when it detects a revision gap. The host dispatches module events through the Workbench window's bounded Wails queue. Svelte components share projections and release subscriptions when the last view unmounts. PaneForge and the editor workspace persist to the WebKit profile. Settings opens in a modal backed by the same Go projection. [Workspace storage](WORKBENCH.md#workspace-storage)
 
@@ -49,13 +49,13 @@ Search providers run independently. The Workbench merges results as each local p
 
 The trusted Workbench uses the Contribution Registry to register activities, views, editors, menus, Header actions, panel tabs, status items, actions and search providers. It forwards registrations to their authoritative registries and tracks their disposers by owner. Metadata and trusted runtime values are supplied separately. The shell consumes live catalogs for navigation, panels, controls and status. Editor cleanup uses the same protected close flow as tab closing. [Workbench contract](WORKBENCH.md#contribution-registry)
 
-## Planned extension runtime
+## Local extension runtime
 
-Extension discovery, activation and supervision belong to Stage 08. The host will derive owner identity from authenticated sessions and bind resource cleanup to activation. Structured domain data can use SQLite where warranted. Credentials will use an OS keyring or another documented secure mechanism when a real consumer requires it. [Extension boundary](EXTENSIONS.md)
+Extensions are installed from local directories and require explicit activation. The Go host validates the manifest and negotiates the API version over a bounded JSON-RPC subprocess connection. It derives ownership from each activation, uses the existing Go service APIs and releases them through a standalone module scope. The Workbench connects declared UI surfaces to the Contribution Registry and closes owned editors before deactivation. External frames have opaque origins and communicate through a validated MessagePort. Public distribution and OS sandboxing are later work. [Extension boundary](EXTENSIONS.md)
 
 ## Current frontend mechanisms and planned transitions
 
 | Current mechanism | Planned transition |
 | --- | --- |
 | PaneForge layout keys, version 3 `milo.workbench` storage and Go-owned durable settings | Move restorable workspace metadata to host persistence as its contract matures. |
-| Owner-scoped Contribution Registry and protected editor cleanup | Stage 08 will derive owners from the extension session, authorize contributions and action references, and connect an isolated renderer. |
+| Owner-scoped Contribution Registry and protected editor cleanup | The local extension host binds owners to activations. Public distribution will require a stronger isolation and trust policy. |

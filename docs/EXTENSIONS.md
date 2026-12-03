@@ -1,88 +1,70 @@
 # Extension SDK and host
 
-This document defines the planned SDK and extension host. Core MVP targets an explicitly trusted local developer extension. Public untrusted execution and marketplace distribution are later stages.
+Milo supports explicitly trusted local developer packages on Linux amd64 and arm64. Use **Edit → Extensions**, enter the absolute path to a built package directory, and choose **Install**. Review its declared grants and choose **Activate** to start it. Installation does not start code, and Milo starts with installed packages disabled on each launch. Native backends run as the current OS user and can access files and the network outside the SDK. Actual OS isolation and public distribution belong to Stage 12.
 
-Stage 04 provides one Go resource scope per trusted built-in module. Stage 05 uses it to bind Settings schemas and Task owners to the corresponding activation. Go also supplies owner-labelled logging and in-app notifications. Future SDK calls will derive their owner from the authenticated session and route through these services. [System module APIs](MODULES.md#implemented-services)
+**Deactivate** first closes the extension's tabs through the Workbench's protected editor close flow. It then removes the activation's contributions, cancels registered operations and stops its subprocess. Failed activation rolls back partial registrations. An unexpected exit marks the package failed and removes its available contributions. **Uninstall** removes a disabled package's files. Extension-owned data stays in `$XDG_DATA_HOME/milo-platform/extensions/data/<id>`, with the usual XDG default of `~/.local/share`. Installed versions live under `extensions/packages/<id>/<version>` within the Milo data root. Reinstalling requires uninstalling the previous package first.
 
-In Stage 08, the extension host will associate a separate resource lifetime with each authenticated activation. On deactivation it must first resolve dirty editors through the Workbench, then release that owner’s subscriptions, tasks, actions and contributions. Failed activation also requires disposal of partial registrations. Independently installed extensions have their own host lifecycle. [Built-in module cleanup](MODULES.md#owner-scoped-cleanup)
+## API version 1 package
 
-## Package and manifest
+A package is an unpacked directory with a UTF-8 `manifest.json` and one or both entrypoints. The host stages a copy on the same filesystem and atomically installs it. It rejects symlinks, special files, traversal, unsupported platforms, invalid API or version values, conflicting IDs, unknown permissions and invalid contribution targets. Package files are limited to 64 MiB total and 512 entries. The manifest is limited to 64 KiB and the frontend HTML to 1 MiB.
 
-Extensions are separate installable packages, never compiled into the host. First support an unpacked directory installed by an explicit development action. Later the proposed `.miloext` archive can wrap the same layout. Archive installation is future work.
+```json
+{
+  "id": "example.hello",
+  "name": "Hello World",
+  "version": "0.1.0",
+  "apiVersion": "1",
+  "entrypoints": {
+    "backend": { "linux-amd64": "backend/linux-amd64/hello-world" },
+    "frontend": "frontend/index.html"
+  },
+  "permissions": ["action.register", "action.invoke", "search.register", "logger.write", "notify.publish"],
+  "contributes": {
+    "activities": [{ "id": "example.hello.activity", "title": "Hello World", "icon": "box" }],
+    "views": [{
+      "id": "example.hello.sidebar",
+      "title": "Hello World Sidebar",
+      "region": "primary",
+      "activity": "example.hello.activity"
+    }],
+    "editors": [{ "id": "example.hello.editor", "title": "Hello World" }],
+    "actions": [{
+      "id": "example.hello.open",
+      "title": "Open Hello World",
+      "editor": "example.hello.editor"
+    }]
+  }
+}
+```
 
-    hello-world/
-      manifest.json
-      backend/linux-amd64/hello-world   # optional, executable
-      frontend/index.html               # optional, prebuilt isolated UI
-      frontend/assets/
-      README.md
-      LICENSE
+All contribution IDs are unique within the manifest and start with the extension ID and a dot. Metadata can include `order` and a host icon name (`box`, `file`, `search`, `terminal`). Activities can own Primary Sidebar views. Secondary Sidebar views omit `activity`. Panels, footer status items and singleton editors use the same HTML entrypoint. The UI SDK identifies the rendered surface by kind and ID. API v1 editor frames hold transient UI state and have no save, restore or dirty-state protocol.
 
-Illustrative manifest (versioned schema to implement with tests):
+Menus can contribute sections, groups, submenus, items and separators. A child can attach to `milo.workbench.file`, `milo.workbench.edit`, `milo.workbench.view`, `milo.workbench.help` or an eligible earlier item in its own manifest. Menu items and header actions reference an action declared by the same extension. An action can open an owned editor with an `editor` reference or be handled in Go. Set `acceptsArguments` for backend actions that take string arguments. Search providers require a backend. Search results and notification buttons can reference the extension's own actions. [Contribution Registry](WORKBENCH.md#contribution-registry)
 
-    {
-      "id": "example.hello",
-      "name": "Hello World",
-      "version": "0.0.1",
-      "apiVersion": "1",
-      "entrypoints": {
-        "backend": {"linux-amd64": "backend/linux-amd64/hello-world"},
-        "frontend": "frontend/index.html"
-      },
-      "permissions": ["notify.publish", "logger.write", "action.register"],
-      "contributes": {
-        "activities": [{"id": "example.hello.activity", "title": "Hello", "icon": "box"}],
-        "views": [{"id": "example.hello.navigation", "region": "primary", "activity": "example.hello.activity"}],
-        "editors": [{"id": "example.hello.editor", "title": "Hello"}],
-        "actions": [{"id": "example.hello.open", "title": "Open Hello"}],
-        "statusItems": [{"id": "example.hello.status", "region": "footer"}]
-      }
-    }
+## Go SDK and subprocess protocol
 
-IDs are namespaced, unique and owned by the manifest identity. Validate API/platform compatibility, allowed regions, entrypoints, manifest size and permissions before starting anything. Reject absolute/traversal paths, escaping symlinks, duplicates and unsupported entrypoints. Treat package metadata as data, not executable HTML. Use immutable installed versions and preserve data on disable/update; removal of data is separate explicit user intent.
+Build the backend as a separate executable using [the Go SDK](../sdk/go/). When building against this checkout, use `github.com/pavlith/milo/sdk/go` with a local Go module replacement pointing to `sdk/go`. The SDK uses the standard library.
 
-## Lifecycle and protocol
+The process communicates via UTF-8 JSON-RPC 2.0 over stdin and stdout, with one JSON object per line, positive integer request IDs and a 256 KiB frame limit. Reserve stdout for protocol messages. Stderr is diagnostic output and the host does not ingest it as authorized Logger messages. The host sends `extension/initialize` with its API version, assigned session, package ID, granted permissions and data directory. The backend echoes the API version and session. After Workbench registration, the host sends `extension/activate`. The host dispatches `action/invoke`, `search/query` and `task/run` to SDK handlers. `$/cancelRequest` forwards cancellation to a handler context. Handshake, invocation, query and graceful shutdown have deadlines. On shutdown the host sends `extension/shutdown` and terminates the Linux process group if it remains running.
 
-discover -> validate -> installed/disabled -> activate -> active -> deactivate -> disabled. Incompatible/failed states expose a diagnostic. MVP activation may be explicit; lazy triggers later. A package can provide frontend-only or backend-only contributions. Activation failure rolls back registrations and terminates any started process. Deactivation removes menu entries, views, actions, search providers, status items and event subscriptions, handles dirty editor state, cancels owned work through the Task module and stops owned processes. Use bounded graceful shutdown and then termination. Never let one failure take down the host.
+| Grant | API v1 capability |
+| --- | --- |
+| `action.register` | Declare actions in the manifest and bind backend handlers or owned editor references. |
+| `action.invoke` | Invoke the session's own declared actions. Direct Go calls target backend actions. UI calls can also open a declared editor through the Workbench. |
+| `search.register` | Declare search providers and handle bounded queries in the backend. |
+| `logger.write` | Publish an owner-labelled message through Milo Logger. |
+| `notify.publish` | Publish in-app notifications with optional references to owned actions. |
+| `settings.theme` | Read Milo's theme preference. |
+| `task.run` | Start a cancellable Go task handled by the subprocess. API v1 reports indeterminate progress. |
 
-Prefer a supervised subprocess for Go extensions, not plugin.Open, shared Go ABI, or host-side imports. Proposed IPC: JSON-RPC 2.0 over dedicated stdio (or local transport if justified by Wails/platform constraints); no exposed TCP server by default. Frame messages explicitly, negotiate API version and session identity, separate protocol output from diagnostic output, enforce max message size, timeouts and cancellation. The host derives owner identity from the connection; do not trust owner IDs passed by callers. Define explicit stable error codes: incompatible, permission denied, invalid arguments, unavailable, cancelled, internal. Test malformed messages and process exit.
+The host derives ownership from the connection or the Workbench activation and verifies grants and arguments per call. Stable errors include incompatible (`-32001`), permission denied (`-32002`), unavailable (`-32003`), invalid arguments (`-32602`), cancelled (`-32800`) and internal (`-32603`). The Go Action and Search registries remain authoritative for native registrations. The Workbench consumes their existing catalogs and uses the Contribution Registry for UI registrations.
 
-SDK Go and TypeScript clients expose only supported services and contribution registration. The host validates capability grants per call. The SDK must be usable without importing internal host packages. Keep schema examples versioned; do not promise backwards compatibility beyond the documented API version.
+## Isolated TypeScript UI
 
-## Menu contributions
+Bundle HTML, JavaScript and CSS into one frontend HTML document. Resources can be inlined, with data URLs for images and fonts. Milo renders the document in an iframe with `sandbox="allow-scripts"` and an opaque origin. The document's CSP permits inline scripts and styles and blocks network fetches, external script loads, forms and nested frames. The iframe has no host DOM access. The pinned Wails Linux guard blocks reserved native messages from child frames.
 
-The trusted Workbench Menu Registry uses Action references for menu items. The Contribution Registry manages trusted menu declarations and owner cleanup. A future extension can contribute an independent top-level section (for example, Mail), add an item to a built-in section such as File, or add a group with items, separators and submenus. A registration carries an owner-scoped ID, placement, order, label when applicable and an action reference for each item. [Menu Registry](WORKBENCH.md#menu-registry)
+Use [the TypeScript SDK](../sdk/typescript/) to connect once for each rendered surface. Milo accepts a transferred MessagePort only from the expected frame, with an opaque origin and the per-document nonce. It then sends the surface kind, ID and current light or dark theme on that port. The bridge accepts bounded, validated requests for logging, notifications, theme preference and owned action invocation. The extension never receives the privileged Wails bindings or backend session token. The channel closes when the surface unmounts or navigates. External UI packages are local and trusted even with the DOM and bridge boundaries in place.
 
-The extension host must derive ownership from the authenticated session, validate menu metadata and allowed targets, and remove all owner registrations on deactivation or failed activation. The host must authorize action references at registration and recheck action availability, ownership or allowed delegation, permissions and arguments at dispatch. Visibility, enablement and a menu click provide UI context. Authorization comes from the session's grants and the action policy. The SDK will submit declarative contributions through the host bridge. Privileged action handlers and arbitrary UI callbacks stay in trusted code.
+## Future extensions
 
-## Activity and settings contributions
-
-The trusted Workbench registers owner-scoped Activity Bar icons and contextual navigation through the Contribution Registry. The Activity Bar and Primary Sidebar render from those registrations. Stage 08 will define how external activity and view declarations reach the trusted shell. Settings renders categories supplied by the existing authorized Go Settings projection. The scope of that projection is controlled by the native host. [Workbench contributions](WORKBENCH.md#contribution-registry) · [Settings service](MODULES.md#settings)
-
-## Editor contributions
-
-Stage 03 has a typed Editor Registry for trusted local Svelte registrations. A type declares its owner-scoped ID, default title and optional icon, lazy loader and singleton or resource behavior. Resource providers describe their opaque references and explicitly enable restoration where supported. Optional editor sessions retain per-instance state and supply save, discard and disposal operations. The Workbench owns grouping, tabs and close confirmation. [Workbench editor contracts](WORKBENCH.md#tab-and-editor-model)
-
-The Contribution Registry registers these types and runs protected editor close before releasing the owner's contributions. Cancelled close keeps the owner active. Stage 08 will connect separately built UI through the isolated bridge and derive owner identity from the authenticated session.
-
-## Action and search contributions
-
-Stage 06 provides owner-scoped Action and Search registries for trusted Go and Svelte code. The Workbench Contribution Registry routes registrations into these APIs and tracks the frontend disposers alongside menu, view and editor disposers. Action and provider IDs are stable and namespaced. Removing an owner invalidates references and cancels its active invocations or searches. Search results and notifications carry action IDs and optional arguments. The Action dispatcher checks ownership or explicit delegation and then validates context and arguments.
-
-The future host must derive the owner from its authenticated activation when adapting external declarations. The Stage 06 Wails facades are for the trusted Workbench. They expose catalog reads and dispatch/query calls. Registration happens inside trusted code. Future SDK calls will need capability checks and identity binding at the extension boundary. [Action and Search contracts](MODULES.md#action)
-
-## UI and security boundary
-
-Trusted modules may mount local Svelte components. External extension UI is separately built and rendered in an isolated context, initially a sandboxed frame or separate webview as supported by the pinned Wails implementation. Verify origin/sandbox behavior in a native spike before committing to a transport. No privileged Wails bindings, shared host DOM, arbitrary remote imports, or direct access to host secrets from extension UI. A narrow validated message bridge should authorize calls against the installed extension/session and use explicit message types. Do not use wildcard origins when origin authentication is required; opaque origins need a dedicated authenticated channel and source checks. The host retains control of chrome, prompts, permissions and navigation. Pass theme tokens via a constrained bridge; extension frontend may use shadcn-svelte but is not entitled to import host-private components.
-
-Important: an independent native subprocess running as the same OS user is NOT an OS sandbox; it may still access files/network outside SDK controls. MVP must label such packages trusted developer code, require explicit user installation/activation and not claim strong isolation. Before public third-party distribution, implement and test an actual OS capability sandbox or a constrained runtime and address supply chain trust, signatures, update rollback and revocation. Avoid loading arbitrary remote JS into the Wails WebView. Use the capability-scoped SDK bridge for extension UI.
-
-## Local installation and future marketplace
-
-For MVP, choose a local package directory, validate, stage in an owner/version-specific directory, atomically register, and activate only with explicit consent. For uninstall, stop first and remove package artifacts; retain extension-owned data unless separately requested. Use no hidden network fetches. Failed install must leave no active partial state. Maintain version/API compatibility metadata and allow reinstall.
-
-Later, use a registry of signed/versioned artifacts, possibly hosted on GitHub Releases initially. Download to staging, check integrity and publisher policy, inspect archive limits/path traversal, prompt for changed permissions, and atomically update with rollback. A checksum alone is not publisher authentication. Marketplace UI and automatic updates are separate stages, gated on the security requirements above.
-
-## Future domain extensions
-
-The original Milo mail client is the donor for Mail. Mail owns IMAP, SMTP, OAuth provider details, accounts, mail sync, message/thread storage and UI. The host has no Mail-specific methods or imports. Mail contributes folder navigation in primary, message/inbox/compose editor types, connection status in footer, sync output in panel and search/actions. Use opaque resource IDs; preserve message/draft data and security boundaries. Contacts and Calendar remain separate extensions. Do not migrate mail until the independent Hello World proof passes.
+Marketplace distribution, archive packaging, remote installs, automatic updates, and OS-level sandboxing are later work. Mail will be a separate package using the Milo mail-client donor and opaque resource references. Mail authentication, protocol logic and data belong to that package. Contacts and Calendar also remain separate extensions.

@@ -32,11 +32,10 @@ export interface NavigationView extends Labeled {
     region?: never;
 }
 
-export type ComponentView = Labeled & {
-    activity?: never;
-    action?: never;
-    region: "secondary" | "overlay";
-} & ContributionComponent;
+export type ComponentView = Labeled & { action?: never } & (
+        { region: "primary"; activity: string } | { region: "secondary" | "overlay"; activity?: never }
+    ) &
+    ContributionComponent;
 
 export type View = NavigationView | ComponentView;
 

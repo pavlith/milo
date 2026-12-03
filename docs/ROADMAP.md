@@ -13,7 +13,7 @@ The table records shipped stages and the acceptance criteria for planned work. S
 | 05 | Settings, Notify, Logger & Task | Completed | Settings persistence, notifications, Output, cancellable Go tasks, bounded history and Task UI with zero extensions required |
 | 06 | Action, Search and Command Palette | Completed | Unified dispatch, contextual shortcuts, cancellable provider search, notification actions and native Linux smoke |
 | 07 | Contribution registry | Completed | Live owner-scoped catalogs for all nine contribution kinds; protected editor cleanup and activation rollback; test module registers through the shared contract |
-| 08 | SDK and extension host | Planned | Versioned manifest/protocol, local discovery/activation, lifecycle/permissions, isolated UI spike |
+| 08 | SDK and extension host | Completed | Versioned Go and TypeScript SDKs, explicit local package lifecycle, supervised JSON-RPC, owner-scoped permissions and native UI isolation |
 | 09 | Independent Hello World extension | Planned | Separate packaging/install, view and editor tab, action/search/log/notify, disable/re-enable/uninstall, failure isolation |
 | 10 | Core 0.0.1 | Planned | Linux build + native smoke; empty and installed profiles; docs, license notices, known limitations |
 | 11 | Mail extension migration | Planned | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
@@ -172,4 +172,18 @@ The shared Contribution Registry registers activities, views, editor types, menu
 | `task test` | All 40 frontend tests and all Go packages passed. The fixture covers all nine kinds, namespacing, duplicate IDs, owner isolation, disposal, rollback and dirty close cancellation. |
 | `task build` | Wails built `bin/milo` for Linux amd64 with the embedded Workbench. |
 
-Native smoke and cross-platform verification are deferred to Stage 10. The isolated extension runtime and public SDK remain Stage 08 work.
+Full native and cross-platform release verification belongs to Stage 10.
+
+
+## Stage 08 verification
+
+The Extensions module installs local directories and supervises optional Go backends over JSON-RPC 2.0. The Workbench projects validated metadata into its Contribution Registry, authorizes API calls against the activation, and renders isolated extension UI. API v1 targets trusted developer packages. [SDK and host contract](EXTENSIONS.md)
+
+| Check | Result |
+| --- | --- |
+| `task bindings`, `task check` | Generated the Extensions Workbench bindings. Svelte reported zero errors and warnings, and Go vet passed. |
+| `task test` | All 40 frontend tests and all Go packages passed. The Extensions tests cover manifest and path validation, permission and owner checks, malformed RPC and cancellation, activation rollback, process failure and retained data. |
+| `task build` | Wails built `bin/milo` for Linux amd64. |
+| Focused native X11 spike | On Ubuntu 26.10 with GTK 4.24.1 and WebKitGTK 2.52.6, a temporary local package rendered isolated Sidebar and Editor frames. Both connected over the TypeScript SDK. Reading the parent DOM and fetching the Wails runtime endpoint failed. The privileged Wails globals were unavailable, the pinned native child-frame guard was present, and the bridge rejected an ungranted notification and a foreign action reference. Both frames and the Activity Bar contribution disappeared on deactivation. |
+
+A local package must be trusted by the user. Native subprocesses use the user's OS privileges. The UI spike covered X11 and the pinned WebKitGTK build. Full release and cross-platform verification remain Stage 10 work.

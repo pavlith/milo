@@ -1,0 +1,131 @@
+<script lang="ts">
+    import { onMount } from "svelte";
+    import { t } from "$lib/i18n";
+    import type { Surface } from "../../../../../sdk/typescript/index";
+
+    let {
+        title,
+        surface,
+        documentSource,
+        call,
+    }: {
+        title: string;
+        surface: Omit<Surface, "theme">;
+        documentSource: () => Promise<string>;
+        call: (method: string, params: unknown, signal: AbortSignal) => Promise<unknown>;
+    } = $props();
+
+    let frame = $state<HTMLIFrameElement>();
+    let srcdoc = $state<string>();
+    let failed = $state(false);
+    const policy = [
+        "default-src 'none'",
+        "script-src 'unsafe-inline'",
+        "style-src 'unsafe-inline'",
+        "img-src data:",
+        "font-src data:",
+        "base-uri 'none'",
+        "form-action 'none'",
+    ].join("; ");
+
+    onMount(() => {
+        const lifetime = new AbortController();
+        const nonce = Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) =>
+            byte.toString(16).padStart(2, "0")
+        ).join("");
+        const inflight = new Set<number>();
+        let port: MessagePort | undefined;
+        let loads = 0;
+
+        const connect = (event: MessageEvent) => {
+            if (
+                !frame ||
+                event.source !== frame.contentWindow ||
+                event.origin !== "null" ||
+                event.data?.type !== "milo.connect" ||
+                event.data.version !== "1" ||
+                event.data.nonce !== nonce ||
+                event.ports.length !== 1 ||
+                loads > 1 ||
+                port
+            )
+                return;
+            port = event.ports[0];
+            port.onmessage = ({ data }) => {
+                if (
+                    lifetime.signal.aborted ||
+                    !data ||
+                    typeof data !== "object" ||
+                    !Number.isSafeInteger(data.id) ||
+                    data.id <= 0 ||
+                    typeof data.method !== "string" ||
+                    !["logger.write", "notify.publish", "settings.theme", "action.invoke"].includes(data.method) ||
+                    inflight.size >= 8 ||
+                    inflight.has(data.id)
+                )
+                    return;
+                const { id, method, params } = data;
+                inflight.add(id);
+                const reply = (data: object) => {
+                    if (!lifetime.signal.aborted) port?.postMessage({ id, ...data });
+                };
+                void call(method, params, lifetime.signal)
+                    .then((result) => reply({ result }))
+                    .catch((cause) =>
+                        reply({
+                            error: {
+                                code: typeof cause?.code === "number" ? cause.code : -32003,
+                                message: cause instanceof Error ? cause.message : "Extension request failed",
+                            },
+                        })
+                    )
+                    .finally(() => inflight.delete(id));
+            };
+            const theme = document.documentElement.classList.contains("dark") ? "dark" : "light";
+            port.postMessage({ type: "milo.connected", version: "1", surface: { ...surface, theme } });
+        };
+        const loaded = () => {
+            loads++;
+            if (loads > 1) {
+                lifetime.abort();
+                port?.close();
+                failed = true;
+            }
+        };
+        window.addEventListener("message", connect);
+        onFrameLoad = loaded;
+        void documentSource()
+            .then((html) => {
+                if (lifetime.signal.aborted) return;
+                srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="milo-bridge" content="${nonce}">${html}`;
+            })
+            .catch(() => {
+                if (!lifetime.signal.aborted) failed = true;
+            });
+        return () => {
+            lifetime.abort();
+            window.removeEventListener("message", connect);
+            port?.close();
+        };
+    });
+    let onFrameLoad: () => void;
+</script>
+
+{#if failed}
+    <p class="text-destructive px-3 py-2 text-xs" role="alert">{$t("workbench.contribution.unavailable")}</p>
+{:else if srcdoc}
+    <iframe
+        bind:this={frame}
+        onload={() => onFrameLoad()}
+        {title}
+        {srcdoc}
+        sandbox="allow-scripts"
+        referrerpolicy="no-referrer"
+        class={[
+            "w-full border-0",
+            surface.kind === "view" && "min-h-40 flex-1",
+            surface.kind === "statusItem" && "h-5 w-28",
+            (surface.kind === "editor" || surface.kind === "panel") && "h-full min-h-0",
+        ]}
+    ></iframe>
+{/if}
