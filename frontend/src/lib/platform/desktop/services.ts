@@ -1,9 +1,8 @@
-import { Clipboard, Dialogs, Events } from "@wailsio/runtime";
-import { MiloExtensionsChanged } from "../../../../bindings/events";
+import { Clipboard, Dialogs } from "@wailsio/runtime";
+import { nativeExtensions as extensionService } from "../extensions";
 
 export const nativeExtensions = {
-    connect: () => import("../../../../bindings/github.com/pavlith/milo/modules/extensions/workbench"),
-    onChanged: (receive: () => void) => Events.On(MiloExtensionsChanged, receive),
+    ...extensionService,
     chooseDirectory: (title: string) =>
         Dialogs.OpenFile({
             Title: title,

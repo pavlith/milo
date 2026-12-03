@@ -3,6 +3,7 @@ import type { Readable } from "svelte/store";
 import type { EditorChoice } from "../../editors/model.ts";
 import type { WorkbenchRuntime } from "../shared/runtime.ts";
 import type { registerMobileDiagnostics } from "./diagnostics.ts";
+import type { connectMobileExtensions } from "./extensions.ts";
 import type { createMobileNavigation } from "./navigation.ts";
 import type { createMobilePreferences } from "./preferences.ts";
 import type { createMobileSearch } from "./search.ts";
@@ -19,6 +20,7 @@ export const [getMobileContext, setMobileContext] = createContext<{
     navigation: ReturnType<typeof createMobileNavigation>;
     preferences: ReturnType<typeof createMobilePreferences>;
     settingsCategory: import("svelte/store").Writable<string | undefined>;
+    extensions: ReturnType<typeof connectMobileExtensions>;
     diagnostics: ReturnType<typeof registerMobileDiagnostics>;
     search: ReturnType<typeof createMobileSearch>;
     choices: Readable<readonly EditorChoice[]>;

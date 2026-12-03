@@ -34,6 +34,7 @@
     import State from "./components/state.svelte";
     import { aboutAction, aboutId, homeId, mobileOwner, searchId, settingsId, setMobileContext } from "./context";
     import { diagnosticsId, diagnosticsOwner, probeAction, registerMobileDiagnostics } from "./diagnostics";
+    import { connectMobileExtensions } from "./extensions";
     import "./mobile.css";
     import { createMobileNavigation } from "./navigation";
     import { createMobilePreferences } from "./preferences";
@@ -136,12 +137,15 @@
         });
     };
 
+    const extensions = connectMobileExtensions(runtime, navigation.openScreen, navigation.showActiveResource);
+
     setMobileContext({
         runtime,
         navigation,
         preferences,
         settingsCategory,
         diagnostics,
+        extensions,
         search,
         choices,
         openResource,

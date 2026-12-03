@@ -1,0 +1,83 @@
+import type { RegisterContribution } from "$lib/contributions";
+import type { EditorRenderer } from "$lib/editors/registry";
+import { workbenchOwner } from "$lib/modules/action/ids";
+import { nativeCommandIcon } from "$lib/modules/command-icons";
+import { registerExtensionEditorActions } from "$lib/modules/extensions/editor-actions";
+import { connectExtensionSessions } from "$lib/modules/extensions/sessions";
+import Puzzle from "@lucide/svelte/icons/puzzle";
+import { writable, type Readable } from "svelte/store";
+import type { WorkbenchRuntime } from "../shared/runtime";
+
+export const extensionsId = "milo.extensions.mobile";
+export const extensionsAction = "milo.extensions.manage";
+const owner = "milo.extensions";
+
+export interface BundledUI {
+    editors?: Readonly<Record<string, () => Promise<{ default: EditorRenderer }>>>;
+    headerTargets?: Readonly<Record<string, string>>;
+    registerDestinations?: (add: RegisterContribution) => void;
+}
+
+const bundledUI: Readonly<Record<string, BundledUI>> = {};
+
+export function connectMobileExtensions(
+    { contributions, manager, lifetime }: WorkbenchRuntime,
+    openScreen: (id: string) => void,
+    openResource: () => void,
+    visible?: Readable<boolean>
+) {
+    const open = writable(false);
+    const sessions = connectExtensionSessions(
+        (lease) => {
+            const { manifest, session } = lease;
+            const ui = bundledUI[manifest.id];
+            const dispose = contributions.activate(manifest.id, (add) => {
+                ui?.registerDestinations?.(add);
+                for (const { id, title, order, icon } of manifest.contributes.editors ?? []) {
+                    const load = ui?.editors?.[id];
+                    if (!load) throw new Error(`Missing bundled editor: ${id}`);
+                    add(
+                        "editor",
+                        { id, title, order, kind: "singleton", preview: false },
+                        {
+                            load,
+                            icon: icon ? nativeCommandIcon(icon) : undefined,
+                        }
+                    );
+                }
+                registerExtensionEditorActions(add, lease, (id) => {
+                    if (manager.open({ editorTypeId: id })) openResource();
+                });
+                for (const { id, title, action, order, icon } of manifest.contributes.headerActions ?? []) {
+                    const mobileDestination = ui?.headerTargets?.[id];
+                    if (!mobileDestination || !mobileDestination.startsWith(manifest.id + ".")) {
+                        throw new Error(`Missing owned header target: ${id}`);
+                    }
+                    add(
+                        "headerAction",
+                        { id, title, action: { id: action }, order, mobileDestination },
+                        { icon: icon ? nativeCommandIcon(icon) : undefined }
+                    );
+                }
+            });
+            return { token: session, dispose };
+        },
+        open,
+        visible
+    );
+
+    contributions.activate(owner, (add) => {
+        add(
+            "mobileDestination",
+            { id: extensionsId, title: "extensions.title", placement: "screen" },
+            { icon: Puzzle, load: () => import("./screens/extensions.svelte") }
+        );
+        add(
+            "action",
+            { id: extensionsAction, title: "extensions.title", delegates: [workbenchOwner] },
+            { icon: Puzzle, available: ({ layer }) => layer !== "modal", run: () => openScreen(extensionsId) }
+        );
+    });
+    lifetime.add(sessions.dispose);
+    return { ...sessions, open };
+}

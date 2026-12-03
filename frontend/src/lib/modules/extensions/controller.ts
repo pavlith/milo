@@ -3,21 +3,20 @@ import { dialogFocus } from "$lib/components/ui/dialog/dialog-focus";
 import type { ContributionRegistry, PanelProps, RegisterContribution } from "$lib/contributions";
 import type { EditorManager } from "$lib/editors/manager";
 import type { EditorRendererProps } from "$lib/editors/registry";
-import { Box, FileText, Puzzle, Search, Terminal } from "@lucide/svelte";
 import { nativeExtensions } from "$lib/platform/desktop/services";
+import { Box, FileText, Puzzle, Search, Terminal } from "@lucide/svelte";
 import type { Component } from "svelte";
-import { SvelteSet } from "svelte/reactivity";
-import { get, writable, type Writable } from "svelte/store";
+import type { Writable } from "svelte/store";
 import type { Surface } from "../../../../../sdk/typescript/index";
-import type { Activation, Package } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
+import type { Activation } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
 import type { Entry, Menu } from "../../../../bindings/github.com/pavlith/milo/sdk/go/protocol/models";
 import { workbenchOwner } from "../action/ids";
 import { validArguments, type ActionIcon, type Reference } from "../action/registry";
 import { withSignal } from "../backend-catalog";
-import { runGuarded } from "../operation-guard";
-import { extensionPollInterval, extensionRefresh } from "./catalog";
+import { registerExtensionEditorActions } from "./editor-actions";
 import ExtensionFrame from "./frame.svelte";
 import Management from "./management.svelte";
+import { connectExtensionSessions, type Installed } from "./sessions";
 
 const actionID = "milo.extensions.manage";
 const extensionOwner = "milo.extensions";
@@ -54,24 +53,16 @@ function addMenu(add: RegisterContribution, { kind, id, order, title, action, pa
     }
 }
 
-interface Installed {
-    token: string;
-    dispose: () => Promise<boolean>;
-}
-
 export function connectExtensions(
     registry: ContributionRegistry,
     manager: EditorManager,
     open: Writable<boolean>,
     onUninstall: (owner: string) => void
 ) {
-    const entries = writable<readonly Package[] | undefined>(undefined);
     const focus = dialogFocus("[data-command-center]");
-    const listError = writable("");
-    const active = new Map<string, Installed>();
-    const busy = new SvelteSet<string>();
     const installKey = "";
-    const lifetime = new AbortController();
+    const { entries, listError, busy, activate, deactivate, operate, release, currentState, refresh, signal, dispose } =
+        connectExtensionSessions(apply, open);
 
     function apply({ manifest, session }: Activation): Installed {
         const owner = manifest.id;
@@ -129,23 +120,9 @@ export function connectExtensions(
                     }
                 );
             }
-            for (const entry of c.actions ?? []) {
-                const editor = entry.editor;
-                if (!editor) continue; // Backend actions arrive through the native catalog.
-                add("action", metadata(entry), {
-                    icon: icons[entry.icon ?? ""],
-                    available: ({ layer }) => layer !== "modal",
-                    run: async (_args, signal) => {
-                        const server = await api();
-                        const result = await withSignal(signal, () =>
-                            server.Call(owner, session, "surface.open", JSON.stringify({ id: editor }))
-                        );
-                        if (!result.error && !signal.aborted && manager.open({ editorTypeId: editor })) {
-                            await focusActiveEditor(manager);
-                        }
-                    },
-                });
-            }
+            registerExtensionEditorActions(add, { manifest, session }, async (editor) => {
+                if (manager.open({ editorTypeId: editor })) await focusActiveEditor(manager);
+            });
             for (const entry of c.menus ?? []) addMenu(add, entry);
             for (const entry of c.headerActions ?? []) {
                 add(
@@ -169,133 +146,6 @@ export function connectExtensions(
         return { token: session, dispose };
     }
 
-    let catalogKey: string | undefined;
-    let liveCatalog = false;
-    let poll: ReturnType<typeof setTimeout> | undefined;
-    let pollDelay = 0;
-
-    const refreshCatalog = extensionRefresh(
-        async () => {
-            const server = await api();
-            return { server, packages: (await server.List()) ?? [] };
-        },
-        async ({ server, packages }, current) => {
-            listError.set("");
-            const key = JSON.stringify(packages);
-            if (catalogKey !== key) {
-                catalogKey = key;
-                entries.set(packages);
-            }
-            liveCatalog = packages.some(({ state }) => state === "active" || state === "activating");
-            const live = new Set(packages.filter(({ state }) => state === "active").map(({ id }) => id));
-            for (const [id, session] of active) {
-                if (!current()) return;
-                if (live.has(id)) continue;
-                await runGuarded(busy, [id], async () => {
-                    if (await session.dispose()) active.delete(id);
-                });
-            }
-            for (const id of live) {
-                if (!current()) return;
-                if (active.has(id)) continue;
-                await runGuarded(busy, [id], async () => {
-                    const activation = await server.Active(id).catch(() => undefined);
-                    if (!activation || !current()) return;
-                    try {
-                        active.set(id, apply(activation));
-                    } catch (error) {
-                        await server.Deactivate(id, activation.session);
-                        // The backend event schedules reconciliation on rollback.
-                        throw error;
-                    }
-                });
-            }
-        },
-        (error) => listError.set(String(error)),
-        lifetime.signal
-    );
-
-    function schedulePoll() {
-        if (lifetime.signal.aborted) return;
-        const delay = extensionPollInterval(get(open), liveCatalog || active.size > 0, !!get(listError));
-        if (poll !== undefined && pollDelay === delay) return;
-        clearTimeout(poll);
-        poll = undefined;
-        if (!delay) return;
-        pollDelay = delay;
-        poll = setTimeout(() => {
-            poll = undefined;
-            void refresh();
-        }, delay);
-    }
-
-    async function refresh(invalidate = false) {
-        await refreshCatalog(invalidate);
-        schedulePoll();
-    }
-
-    const currentState = (id: string) => get(entries)?.find((item) => item.id === id)?.state;
-
-    async function operate(key: string, run: () => Promise<void>) {
-        if (lifetime.signal.aborted || busy.has(key)) return;
-        try {
-            await runGuarded(busy, [key], async () => {
-                try {
-                    await run();
-                } finally {
-                    await refresh(true);
-                }
-            });
-        } finally {
-            // Reconcile changes that arrived while this owner was locked.
-            if ((currentState(key) === "active") !== active.has(key)) void refresh();
-        }
-    }
-
-    async function release(id: string) {
-        const session = active.get(id);
-        if (!session) return true;
-        if (!(await session.dispose())) return false;
-        active.delete(id);
-        return true;
-    }
-
-    function activate(id: string) {
-        return operate(id, async () => {
-            const state = currentState(id);
-            if (state !== "disabled" && state !== "failed") return;
-            const server = await api();
-            if (!(await release(id))) return;
-            let lease: Activation | undefined;
-            let installed: Installed | undefined;
-            try {
-                lease = await server.Prepare(id);
-                lifetime.signal.throwIfAborted();
-                installed = apply(lease);
-                await server.Commit(id, lease.session);
-                lifetime.signal.throwIfAborted();
-                active.set(id, installed);
-            } catch (error) {
-                try {
-                    if (installed) await installed.dispose();
-                } finally {
-                    if (lease) await server.Deactivate(id, lease.session);
-                }
-                throw error;
-            }
-        });
-    }
-
-    function deactivate(id: string) {
-        return operate(id, async () => {
-            if (currentState(id) !== "active") return;
-            const token = active.get(id)?.token;
-            if (!(await release(id))) return;
-            const server = await api();
-            await server.Deactivate(id, token ?? (await server.Active(id)).session);
-        });
-    }
-
     const controls: Component = (anchor) =>
         Management(anchor, {
             open,
@@ -313,7 +163,7 @@ export function connectExtensions(
                     if (!state || state === "active" || state === "activating") return;
                     if (!(await release(id))) return;
                     await (await api()).Uninstall(id);
-                    if (!lifetime.signal.aborted) onUninstall(id);
+                    if (!signal.aborted) onUninstall(id);
                 }),
         });
     const disposeControls = registry.activate(extensionOwner, (add) => {
@@ -350,15 +200,9 @@ export function connectExtensions(
         );
     });
 
-    const off = nativeExtensions.onChanged(() => void refresh(true));
-    const offVisibility = open.subscribe(schedulePoll);
-    void refresh();
     return () => {
-        lifetime.abort();
-        offVisibility();
-        clearTimeout(poll);
+        dispose();
         open.set(false);
-        off();
         void disposeControls();
     };
 }

@@ -379,3 +379,60 @@ test("mobile runtime disposal stops native listeners, provider requests and reso
     assert.equal(await navigation.back(), false);
     assert.deepEqual(get(contributions.mobileDestinations), []);
 });
+
+test("extension deactivation guards dirty resources and prunes its destination and actions together", async (t) => {
+    let choice;
+    let dirty;
+    const { contributions, manager, navigation, current, actions } = setup(t, {
+        editorFeedback: { confirm: () => new Promise((resolve) => (choice = resolve)) },
+    });
+    const extension = "example.bundled";
+    const destination = extension + ".main";
+    const resource = extension + ".editor";
+    const open = extension + ".open";
+    const release = contributions.activate(extension, (add) => {
+        add("mobileDestination", { id: destination, title: "Main", placement: "primary" }, { component });
+        add(
+            "editor",
+            { id: resource, title: "Bundled", kind: "singleton" },
+            {
+                load: async () => ({ default: component }),
+                createSession: (_input, setDirty) => {
+                    dirty = setDirty;
+                    return { discard: () => true };
+                },
+            }
+        );
+        add(
+            "action",
+            { id: open, title: "Open" },
+            {
+                run: () => {
+                    manager.open({ editorTypeId: resource });
+                    navigation.showActiveResource();
+                },
+            }
+        );
+    });
+    navigation.selectPrimary(destination);
+    assert.equal(await actions.invoke({ id: open }, extension), true);
+    assert.equal(current().kind, "resource");
+    manager.context(current().id);
+    dirty(true);
+
+    const cancelled = release();
+    choice("cancel");
+    assert.equal(await cancelled, false);
+    assert.equal(current().kind, "resource");
+    assert.equal(actions.lookup(open).owner, extension);
+
+    const deactivated = release();
+    choice("discard");
+    assert.equal(await deactivated, true);
+    assert.equal(current().id, home);
+    assert.equal(actions.lookup(open), undefined);
+    assert.equal(
+        get(contributions.mobileDestinations).some(({ id }) => id === destination),
+        false
+    );
+});

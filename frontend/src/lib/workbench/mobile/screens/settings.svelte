@@ -1,6 +1,7 @@
 <script lang="ts">
     import Activity from "@lucide/svelte/icons/activity";
     import Info from "@lucide/svelte/icons/info";
+    import Puzzle from "@lucide/svelte/icons/puzzle";
     import Terminal from "@lucide/svelte/icons/terminal";
     import { ToggleGroup } from "bits-ui";
     import { Button } from "$lib/components/ui/button";
@@ -18,6 +19,7 @@
     import State from "../components/state.svelte";
     import { aboutAction, getMobileContext } from "../context";
     import { diagnosticsId } from "../diagnostics";
+    import { extensionsAction } from "../extensions";
     import { isThemeMode, themeModes } from "../preferences";
     import { mobileSetting } from "../system";
 
@@ -205,6 +207,12 @@
 {/if}
 
 <Section title={$t("mobile.system.title")}>
+    <ListItem
+        title={$t("extensions.title")}
+        icon={Puzzle}
+        navigates
+        onclick={() => void actions.invoke({ id: extensionsAction }, workbenchOwner, { signal: lifetime.signal })}
+    />
     <ListItem
         title={$t("output.title")}
         icon={Terminal}
