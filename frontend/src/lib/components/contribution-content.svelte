@@ -1,10 +1,15 @@
 <script lang="ts" generics="Props extends Record<string, unknown>">
     import type { ContributionComponent } from "$lib/contributions";
     import { t } from "$lib/i18n";
+    import { Button } from "$lib/components/ui/button";
 
     let { entry, props }: { entry: ContributionComponent<Props>; props: Props } = $props();
     let loading = $derived(entry.load);
-    let pending = $derived(loading && Promise.resolve().then(loading));
+    let attempt = $state(0);
+    let pending = $derived.by(() => {
+        void attempt;
+        return loading && Promise.resolve().then(loading);
+    });
 </script>
 
 {#if entry.component}

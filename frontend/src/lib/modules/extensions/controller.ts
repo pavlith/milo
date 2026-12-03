@@ -155,10 +155,10 @@ export function connectExtensions(
                 if (entry.region === "primary" && entry.activity) {
                     const { refresh, attach } = createViewRefresh();
                     add("view", { ...metadata(entry), region: "primary", activity: entry.activity }, {
-                        component: component("view", entry, undefined, attach), icon, refresh,
+                        component: component<Record<string, never>>("view", entry, undefined, attach), icon, refresh,
                     });
                 } else {
-                    add("view", { ...metadata(entry), region: "secondary" }, { component: component("view", entry), icon });
+                    add("view", { ...metadata(entry), region: "secondary" }, { component: component<Record<string, never>>("view", entry), icon });
                 }
             }
             for (const entry of c.editors ?? []) {
