@@ -34,6 +34,7 @@ export interface Summary {
     From: string;
     ReceivedAt: number;
     Unread: boolean;
+    Flagged?: boolean;
     Preview?: string;
 }
 
@@ -43,7 +44,7 @@ export interface Message extends Summary {
 
 export interface Status {
     id?: string;
-    kind?: "add" | "update" | "password" | "sync" | "seen";
+    kind?: "add" | "update" | "password" | "sync" | "seen" | "favorite";
     state: "" | "running" | "done" | "failed" | "cancelled";
     accountId?: string;
     error?: string;
@@ -78,11 +79,12 @@ export function mailClient(transport: Transport) {
         folders: (account: string, after = "") =>
             query<{ folders: Folder[]; next: string }>("folders", { account, after, limit: 20 }),
         folder: (id: string) => query<Folder | null>("folder", { id }),
-        async messages(folderId: string, search: string, beforeId: number, unreadOnly = false) {
+        async messages(folderId: string, search: string, beforeId: number, unreadOnly = false, favoriteOnly = false) {
             const page = await query<{ Messages: Summary[]; NextBeforeID: number }>("messages", {
                 folderId,
                 search,
                 ...(unreadOnly ? { unreadOnly } : {}),
+                ...(favoriteOnly ? { favoriteOnly } : {}),
                 beforeId,
                 limit: 20,
             });
@@ -94,7 +96,7 @@ export function mailClient(transport: Transport) {
         setDensity: (density: Density) => invoke("density-set", { density }),
         async start(kind: Operation, args: Record<string, string>) {
             const job = Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(36)).join("-");
-            await invoke(kind === "seen" ? "seen-set" : "imap-" + kind, { ...args, job });
+            await invoke(kind === "seen" ? "seen-set" : kind === "favorite" ? "favorite-set" : "imap-" + kind, { ...args, job });
             return job;
         },
         cancel: (job: string) => invoke("imap-cancel", { job }),

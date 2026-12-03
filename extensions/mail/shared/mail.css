@@ -394,3 +394,6 @@
 .mail-touch .mail-message-check { width: 44px; }
 .mail-touch .mail-message-check input { width: 20px; height: 20px; }
 .mail-touch .mail-message-menu { margin-inline-end: 2px; }
+
+.mail-starred { color: var(--primary); }
+.mail-ui .mail-starred:hover:not(:disabled) { color: var(--ring); }
