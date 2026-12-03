@@ -14,14 +14,20 @@ const version = 1
 const maxSize = 1 << 20
 
 type document struct {
-	Version int              `json:"version"`
-	Values  map[string]Value `json:"values"`
+	Version             int              `json:"version"`
+	MobileThemeMigrated bool             `json:"mobileThemeMigrated,omitempty"`
+	Values              map[string]Value `json:"values"`
 }
 
 func (s *Service) start() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.data = document{Version: version, Values: make(map[string]Value)}
+	if s.path == "" {
+		s.readOnly = true
+		s.running = true
+		return nil
+	}
 	loaded, err := load(s.path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):

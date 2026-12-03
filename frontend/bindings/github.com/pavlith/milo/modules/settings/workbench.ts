@@ -14,6 +14,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+/**
+ * ImportMobileTheme commits the legacy WebView preference at most once. A
+ * validated Go override wins even if it was written since the client loaded.
+ */
+export function ImportMobileTheme(text: string): $CancellablePromise<$models.Setting> {
+    return $Call.ByID(288582803, text);
+}
+
 export function List(): $CancellablePromise<$models.Snapshot> {
     return $Call.ByID(3633590141);
 }

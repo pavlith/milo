@@ -83,6 +83,7 @@ type observer struct {
 	notify func(Value)
 }
 
+// New opens durable preferences at path. An empty path exposes read-only defaults.
 func New(path string, logger *slog.Logger, emit func(Change)) *Service {
 	return &Service{path: path, logger: logger, emit: emit, schemas: make(map[string]Schema), owners: make(map[string]string), observers: make(map[int]observer)}
 }

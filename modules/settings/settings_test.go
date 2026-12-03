@@ -110,3 +110,78 @@ func TestSettingsOwnerIsolationAndCopies(t *testing.T) {
 		t.Fatal("Get exposed mutable state")
 	}
 }
+
+func TestImportMobileTheme(t *testing.T) {
+	for _, existing := range []string{"", "system", "light"} {
+		t.Run("override="+existing, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.json")
+			workbench := NewWorkbench(startSettings(t, path))
+			if existing != "" {
+				if err := workbench.Set(Theme, Value{Text: existing}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want := existing
+			if want == "" {
+				want = "dark"
+			}
+			got, err := workbench.ImportMobileTheme("dark")
+			if err != nil || got.Value.Text != want || !got.Overridden {
+				t.Fatalf("migration got %+v, %v; want %s", got, err, want)
+			}
+			reopened := NewWorkbench(startSettings(t, path))
+			got, err = reopened.ImportMobileTheme("light")
+			if err != nil || got.Value.Text != want {
+				t.Fatalf("migration did not persist: %+v, %v", got, err)
+			}
+			if err := reopened.Reset(Theme); err != nil {
+				t.Fatal(err)
+			}
+			got, err = reopened.ImportMobileTheme("dark")
+			if err != nil || got.Overridden || got.Value.Text != "system" {
+				t.Fatalf("legacy value returned after reset: %+v, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestImportMobileThemePreservesLegacyWhenCommitFails(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "preferences", "settings.json")
+	service := startSettings(t, path)
+	if err := os.WriteFile(filepath.Dir(path), []byte("block writes"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	workbench := NewWorkbench(service)
+	if _, err := workbench.ImportMobileTheme("dark"); err == nil {
+		t.Fatal("migration reported success without durable persistence")
+	}
+	if theme, _ := service.Get(Theme); theme.Overridden {
+		t.Fatal("failed migration updated the in-memory preference")
+	}
+	if err := os.Remove(filepath.Dir(path)); err != nil {
+		t.Fatal(err)
+	}
+	if theme, err := workbench.ImportMobileTheme("dark"); err != nil || theme.Value.Text != "dark" {
+		t.Fatalf("migration could not be retried: %+v, %v", theme, err)
+	}
+}
+
+func TestSettingsWithoutStorageExposeReadOnlyDefaults(t *testing.T) {
+	workbench := NewWorkbench(startSettings(t, ""))
+	snapshot, err := workbench.List()
+	if err != nil || len(snapshot.Entries) == 0 {
+		t.Fatalf("read-only defaults not available: %+v, %v", snapshot, err)
+	}
+	for name, update := range map[string]func() error{
+		"set":   func() error { return workbench.Set(Theme, Value{Text: "dark"}) },
+		"reset": func() error { return workbench.Reset(Theme) },
+		"migration": func() error {
+			_, err := workbench.ImportMobileTheme("dark")
+			return err
+		},
+	} {
+		if err := update(); err == nil {
+			t.Errorf("%s unexpectedly persisted without a storage path", name)
+		}
+	}
+}

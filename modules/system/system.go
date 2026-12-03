@@ -3,6 +3,7 @@ package system
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"path/filepath"
 
@@ -36,10 +37,17 @@ type Modules struct {
 }
 
 func New(paths core.Paths, console *slog.Logger, dispatch func(string, any)) (*Modules, error) {
+	var settingsPath string
+	if paths.Config != "" {
+		if !filepath.IsAbs(paths.Config) {
+			return nil, errors.New("system configuration path must be absolute")
+		}
+		settingsPath = filepath.Join(paths.Config, "settings.json")
+	}
 	logs := logger.New(console.Handler(), func(change logger.Change) { dispatch(LoggerEvent, change) })
 	logs.For("app").Debug("resolved application paths", "config", paths.Config, "data", paths.Data, "cache", paths.Cache)
 	manager := module.NewManager(logs.For("core"))
-	preferences := settings.New(filepath.Join(paths.Config, "settings.json"), logs.For(settings.ID),
+	preferences := settings.New(settingsPath, logs.For(settings.ID),
 		func(change settings.Change) { dispatch(SettingsEvent, change) })
 	inbox := notify.New(func(change notify.Change) { dispatch(NotifyEvent, change) })
 	tasks := task.New(logs, inbox, func(change task.Change) { dispatch(TaskEvent, change) })

@@ -18,7 +18,14 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+var androidStarted atomic.Bool
+
 func runMilo(assets fs.FS) error {
+	// Wails replaces the Java bridge on Activity recreation and keeps the
+	// same process-wide application. Reuse its running module graph.
+	if !androidStarted.CompareAndSwap(false, true) {
+		return nil
+	}
 	var product struct {
 		Version string `json:"version"`
 	}
@@ -30,9 +37,10 @@ func runMilo(assets fs.FS) error {
 	}
 
 	// Wails nativeInit installs its JNI bridge before invoking the Go entry point.
+	console := slog.Default()
 	paths, err := mobile.PrivatePaths(application.Mobile.StoragePath())
 	if err != nil {
-		return err
+		console.Warn("Android settings are read-only", "error", err)
 	}
 	var window *application.WebviewWindow
 	host := &AndroidModules{}
@@ -41,7 +49,7 @@ func runMilo(assets fs.FS) error {
 			window.DispatchWailsEvent(&application.CustomEvent{Name: name, Sender: window.Name(), Data: data})
 		}
 	}
-	modules, err := system.New(paths, slog.Default(), publish)
+	modules, err := system.New(paths, console, publish)
 	if err != nil {
 		return err
 	}
