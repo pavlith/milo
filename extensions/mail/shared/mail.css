@@ -347,3 +347,17 @@
 
 /* Shared mobile folder/account selector layout. */
 .mail-select-label { display: grid; gap: 4px; min-width: 0; }
+
+/* Mail list: compact rows, richer comfortable mode, no decorative cards. */
+.mail-toolbar { padding: 8px 10px; }
+.mail-ui .milo-ui-search > input { padding-inline: 32px; }
+.mail-row { gap: 2px 8px; padding: 6px 12px; min-height: 46px; }
+.mail-row .mail-subject { grid-column: 1 / -1; padding-inline-start: 12px; }
+.mail-row .mail-preview { grid-column: 1 / -1; padding-inline-start: 12px; color: var(--muted-foreground); font-size: 12px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.mail-row[data-selected] .mail-preview { color: inherit; opacity: .8; }
+.mail-row[data-selected]:hover { background: var(--selection); color: var(--selection-foreground); }
+.mail-comfortable .mail-row { min-height: 64px; padding-block: 9px; }
+.mail-row[data-unread] .mail-sender, .mail-row[data-unread] .mail-subject { font-weight: 600; }
+.mail-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.mail-touch .milo-ui-search > button { width: 40px; height: 40px; }
+.mail-touch .milo-ui-search > input { padding-inline-end: 48px; }

@@ -1,6 +1,7 @@
 <script module lang="ts">
     export interface InboxView {
         search: string;
+        unreadOnly?: boolean;
         pages: number;
         scroll: number;
         selectedId?: number;
@@ -10,10 +11,14 @@
 <script lang="ts">
     import { onMount, tick, untrack } from "svelte";
     import type { Density, Folder, Locale, MailClient, Summary } from "./client";
-    import { addressLabel, dateFormatter, folderLabel, jobLabel, translator } from "./i18n";
+    import { folderLabel, jobLabel, translator } from "./i18n";
     import { paged } from "./pages.svelte";
     import { observeStatus } from "./status.svelte";
     import Button from "./button.svelte";
+    import SearchInput from "../../../sdk/typescript/ui/search-input.svelte";
+    import Segmented from "../../../sdk/typescript/ui/segmented.svelte";
+    import MessageRow from "./mail-list-item.svelte";
+    import { listDate } from "./presentation";
 
     let {
         client,
@@ -32,7 +37,9 @@
     } = $props();
 
     let t = $derived(translator(locale));
-    let date = $derived(dateFormatter(locale, true));
+    let filter = $state<"all" | "unread">(untrack(() => memory?.unreadOnly ? "unread" : "all"));
+    let now = $state(Date.now());
+    let filters = $derived([{ value: "all" as const, label: t("allMail") }, { value: "unread" as const, label: t("unreadFilter") }]);
     let search = $state(untrack(() => memory?.search ?? ""));
     let query = $state(untrack(() => search));
     let density = $state<Density>("compact");
@@ -44,7 +51,7 @@
     let disposed = false;
 
     const messages = paged(
-        (before) => client.messages(folder.id, query, before),
+        (before) => client.messages(folder.id, query, before, filter === "unread"),
         0,
         (item) => item.ID
     );
@@ -92,10 +99,34 @@
         }, 240);
     }
 
+    function changeFilter(value: "all" | "unread") {
+        if (filter === value) return;
+        filter = value;
+        clearTimeout(timer);
+        timer = undefined;
+        query = search.trim();
+        restorePending = false;
+        messages.invalidate(true);
+        const element = scrollElement();
+        if (element) element.scrollTop = 0;
+        if (memory) memory.unreadOnly = value === "unread";
+        void refresh();
+    }
+
+    function navigate(event: KeyboardEvent) {
+        if (mobile || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+        const target = event.currentTarget as HTMLButtonElement;
+        const rows = Array.from(scroll?.querySelectorAll<HTMLButtonElement>(".mail-row") ?? []);
+        const index = rows.indexOf(target);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? rows.length - 1 : index + (event.key === "ArrowDown" ? 1 : -1);
+        if (rows[next]) { event.preventDefault(); rows[next].focus(); }
+    }
+
     async function open(message: Summary) {
         openingFailed = false;
         if (memory) {
             memory.search = search;
+            memory.unreadOnly = filter === "unread";
             memory.pages = messages.count;
             memory.selectedId = message.ID;
             memory.scroll = scrollElement()?.scrollTop ?? 0;
@@ -110,7 +141,9 @@
 
     onMount(() => {
         void refresh();
+        const clock = setInterval(() => { now = Date.now(); }, 60_000);
         return () => {
+            clearInterval(clock);
             disposed = true;
             clearTimeout(timer);
             messages.invalidate();
@@ -124,9 +157,11 @@
 >
     <header class="mail-toolbar">
         <div class="mail-flex">
-            {#if !mobile}<h1 class="mail-clip" title={folder.address}>{folderLabel(t, folder)}</h1>{/if}
+            <Segmented options={filters} value={filter} label={t("messageFilter")} change={changeFilter} />
             <div class="mail-flex">
-                <Button variant="ghost" disabled={messages.loading} onclick={refresh}>{t("refresh")}</Button>
+                <Button variant="ghost" size="icon" title={t("refresh")} aria-label={t("refresh")} disabled={messages.loading} onclick={refresh}>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 7A5.5 5.5 0 0 0 4 3.8L2 6m0 0V2m0 4h4m-3.5 3A5.5 5.5 0 0 0 12 12.2l2-2.2m0 0v4m0-4h-4"/></svg>
+                </Button>
                 {#if folder.remote}
                     {#if job.current?.kind === "sync" && job.current.accountId === folder.accountId && job.current.state === "running"}
                         <Button disabled={!!job.pending} onclick={job.cancel}>{t("cancelSync")}</Button>
@@ -138,14 +173,7 @@
                 {/if}
             </div>
         </div>
-        <input
-            type="search"
-            value={search}
-            maxlength="64"
-            aria-label={t("search")}
-            placeholder={t("search")}
-            oninput={(event) => searchFor(event.currentTarget.value)}
-        />
+        <SearchInput value={search} label={t("search")} clearLabel={t("clearSearch")} change={searchFor} />
         {#if job.rejected}
             <p class="mail-error" role="alert">{t(job.rejected === "cancel" ? "cancelFailed" : "syncStartFailed")}</p>
         {:else if job.current?.kind === "sync" && job.current.accountId === folder.accountId}
@@ -165,7 +193,7 @@
         {:else if !messages.loaded}
             <p class="mail-chrome mail-muted" role="status">{t("loading")}</p>
         {:else if !messages.items.length}
-            <p class="mail-chrome mail-muted">{t(query.trim() ? "noMatches" : "noMessages")}</p>
+            <p class="mail-chrome mail-muted">{t(query.trim() ? "noMatches" : filter === "unread" ? "noUnread" : "noMessages")}</p>
         {/if}
         <ul>
             {#each messages.items as message (message.ID)}
@@ -173,20 +201,7 @@
                     ? selectedMessage === JSON.stringify([folder.id, message.ID])
                     : selected === message.ID}
                 <li>
-                    <button
-                        class="mail-row"
-                        data-unread={message.Unread || undefined}
-                        data-selected={active || undefined}
-                        aria-current={active ? "true" : undefined}
-                        onclick={() => open(message)}
-                    >
-                        <span class="mail-sender">
-                            <span class="mail-dot" aria-label={message.Unread ? t("unread") : undefined}></span>
-                            <span class="mail-clip">{addressLabel(t, message.From)}</span>
-                        </span>
-                        <time class="mail-muted">{date(message.ReceivedAt)}</time>
-                        <span class="mail-subject mail-clip">{message.Subject || t("noSubject")}</span>
-                    </button>
+                    <MessageRow {message} {locale} {active} comfortable={density === "comfortable"} time={listDate(locale, message.ReceivedAt, now)} {t} onclick={() => open(message)} onkeydown={navigate} />
                 </li>
             {/each}
         </ul>

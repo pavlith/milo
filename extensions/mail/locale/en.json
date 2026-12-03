@@ -102,5 +102,10 @@
     "metadata.syncStatus": "Mail synchronization",
     "metadata.description": "Read and manually sync an IMAP inbox, or try a local demo mailbox.",
     "metadata.settingsDescription": "Manage accounts, synchronization and the message list.",
-    "sent": "Sent"
+    "sent": "Sent",
+    "allMail": "All mail",
+    "unreadFilter": "Unread",
+    "messageFilter": "Filter messages",
+    "clearSearch": "Clear search",
+    "noUnread": "No unread messages."
 }
