@@ -55,16 +55,27 @@ jobs:
           sudo apt-get install -y --no-install-recommends build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev unzip
           pkg-config --modversion gtk4 webkitgtk-6.0
 
+      - name: Bootstrap Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: 'true'
+          log-accepted-android-sdk-licenses: 'false'
+
       - name: Install Android SDK and pinned NDK
         shell: bash
         run: |
           set -euo pipefail
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          test -d "$sdk"
+          if [[ -z "$sdk" || ! -d "$sdk" ]]; then
+            echo "::error::Android SDK setup did not provide a valid SDK root"
+            exit 1
+          fi
           command -v sdkmanager
-          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;$ANDROID_BUILD_TOOLS" "ndk;$ANDROID_NDK_VERSION"
+          sdkmanager --sdk_root="$sdk" --install "platform-tools" "platforms;android-36" "build-tools;$ANDROID_BUILD_TOOLS" "ndk;$ANDROID_NDK_VERSION"
           test -x "$sdk/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
           echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$sdk/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$sdk/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
           echo "$sdk/build-tools/$ANDROID_BUILD_TOOLS" >> "$GITHUB_PATH"
