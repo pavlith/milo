@@ -39,11 +39,15 @@ A package is an unpacked directory with a UTF-8 `manifest.json` and one or both 
 }
 ```
 
-All contribution IDs are unique within the manifest and start with the extension ID and a dot. Metadata can include `order` and a host icon name (`box`, `file`, `search`, `terminal`). Activities can own Primary Sidebar views. Secondary Sidebar views omit `activity`. Panels, footer status items and singleton editors use the same HTML entrypoint. The UI SDK identifies the rendered surface by kind and ID. API v1 editor frames hold transient UI state and have no save, restore or dirty-state protocol.
+All contribution IDs are unique within the manifest and start with the extension ID and a dot. Metadata can include `order` and a host icon name (`box`, `file`, `search`, `terminal`). Activities can own Primary Sidebar views. Secondary Sidebar views omit `activity`. Panels, footer status items and editors use the same HTML entrypoint. The UI SDK identifies the rendered surface by kind and ID. API v1 editor frames hold transient UI state and have no save, restore or dirty-state protocol.
+
+### Opening resource editors
+
+Editors are singletons by default. To open individual resources, declare an editor with `"resource": true` and an owned action with `"editor"` set to that editor ID and `"acceptsArguments": true`. Invoke the action with `bridge.invoke({ id, args: { resource } })` and the `action.invoke` grant. The action requires exactly one nonempty opaque string, up to 512 UTF-8 bytes. The renderer receives it as `surface.resource` on Linux and `tab.resource` in the trusted Android component. The Workbench uses the editor type and resource to focus an existing tab in the current group or open a new one. The extension interprets the reference and checks it against its own data. Keep credentials and message bodies out of resource references.
 
 ### Menu contributions
 
-Menus can contribute sections, groups, submenus, items and separators. A child can attach to `milo.workbench.file`, `milo.workbench.edit`, `milo.workbench.view`, `milo.workbench.help` or an eligible earlier item in its own manifest. Menu items and header actions reference an action declared by the same extension. The Workbench may place header actions in its overflow menu to fit the window. An action can open an owned editor with an `editor` reference or be handled in Go. Set `acceptsArguments` for backend actions that take string arguments. Search providers require a backend. Search results and notification buttons can reference the extension's own actions. [Contribution Registry](WORKBENCH.md#contribution-registry)
+Menus can contribute sections, groups, submenus, items and separators. A child can attach to `milo.workbench.file`, `milo.workbench.edit`, `milo.workbench.view`, `milo.workbench.help` or an eligible earlier item in its own manifest. Menu items and header actions reference an action declared by the same extension. The Workbench may place header actions in its overflow menu to fit the window. An action can open an owned editor with an `editor` reference or be handled in Go. Set `acceptsArguments` for resource editor actions and backend actions that take string arguments. Search providers require a backend. Search results and notification buttons can reference the extension's own actions. [Contribution Registry](WORKBENCH.md#contribution-registry)
 
 ## Go SDK and subprocess protocol
 
@@ -74,7 +78,7 @@ Use [the TypeScript SDK](../sdk/typescript/) to connect once for each rendered s
 
 ## Future extensions
 
-Marketplace distribution, archive packaging, remote installs, automatic updates, and OS-level sandboxing are later work. Mail will be a separate package using the Milo mail-client donor and opaque resource references. Mail authentication, protocol logic and data belong to that package. Contacts and Calendar also remain separate extensions.
+Marketplace distribution, archive packaging, remote installs, automatic updates, and OS-level sandboxing are later work. Mail uses opaque resource references and owns its data and protocol logic. Contacts and Calendar also remain separate extensions.
 
 ### Owner-scoped data queries
 

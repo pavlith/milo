@@ -24,7 +24,7 @@
     import { createSystemState, provideSystemState } from "$lib/modules/system-state";
     import { whileMobileVisible } from "$lib/platform/mobile/lifecycle";
     import { providePlatform } from "$lib/platform/context";
-    import type { AndroidPlatform } from "$lib/platform/types";
+    import type { AndroidPlatform, SystemBarInsets } from "$lib/platform/types";
     import { createEditorNavigation } from "../shared/navigation";
     import { createWorkbenchRuntime } from "../shared/runtime";
     import ActionSheet from "./components/action-sheet.svelte";
@@ -56,6 +56,7 @@
     let viewportHeight = $state<number>();
     let viewportTop = $state(0);
     let obscuredBottom = $state(0);
+    let systemBars = $state<SystemBarInsets | null>(null);
 
     const editorIsVisible = writable(false);
     function context(layer: ActionContext["layer"]): ActionContext {
@@ -93,6 +94,17 @@
     provideSystemState(system);
     const { settings } = system;
     const { theme } = platform;
+    $effect(() => {
+        const mode = $theme;
+        const setStatusBar = platform.native?.setStatusBarTheme;
+        if (setStatusBar) {
+            return whileMobileVisible(presentation, () => {
+                const request = new AbortController();
+                void setStatusBar(mode, request.signal).catch(() => {});
+                return () => request.abort();
+            });
+        }
+    });
     const preferences = createMobilePreferences(
         platform,
         settings,
@@ -292,6 +304,28 @@
             viewport?.removeEventListener("resize", resize);
             viewport?.removeEventListener("scroll", resize);
         });
+        const readSystemBars = platform.native?.systemBarInsets;
+        if (readSystemBars) {
+            let pending: AbortController | undefined;
+            const refreshSystemBars = () => {
+                pending?.abort();
+                const request = new AbortController();
+                pending = request;
+                void readSystemBars(request.signal)
+                    .then((insets) => {
+                        if (!request.signal.aborted) systemBars = insets;
+                    })
+                    .catch(() => {});
+            };
+            lifetime.add(whileMobileVisible(presentation, () => {
+                refreshSystemBars();
+                window.addEventListener("resize", refreshSystemBars);
+                return () => {
+                    pending?.abort();
+                    window.removeEventListener("resize", refreshSystemBars);
+                };
+            }));
+        }
         void diagnostics.invoke(probeAction);
     });
 </script>
@@ -302,6 +336,10 @@
     style:--mobile-visible-height={viewportHeight === undefined ? undefined : viewportHeight + "px"}
     style:--mobile-visible-top={viewportTop + "px"}
     style:--mobile-obscured-bottom={obscuredBottom + "px"}
+    style:--mobile-system-top={systemBars ? systemBars.top + "px" : undefined}
+    style:--mobile-system-right={systemBars ? systemBars.right + "px" : undefined}
+    style:--mobile-system-bottom={systemBars ? systemBars.bottom + "px" : undefined}
+    style:--mobile-system-left={systemBars ? systemBars.left + "px" : undefined}
 >
     <Toaster
         theme={$theme}

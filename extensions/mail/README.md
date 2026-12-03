@@ -1,14 +1,13 @@
 # Mail extension
 
-Stage 11.1: independent portable storage, shared SDK data handler and a
-read-only Linux developer package. See the [migration plan](../../docs/stages/extensions/mail.md).
+Mail uses extension-private storage and a shared Go backend for Linux and Android. [Migration plan](../../docs/stages/extensions/mail.md)
 
 From the repository root:
 
     task mail:verify
     task mail:package
 
-In a current Milo Linux build, open **Edit → Extensions**, install the
+In a Milo Linux build with resource editor support, open **Edit → Extensions**, install the
 absolute path to `extensions/mail/dist/package`, review the permissions
 and activate Mail. Select Mail in the activity bar and open its editor.
 Use **Create demo mailbox** to insert a reserved synthetic account with two
@@ -18,18 +17,23 @@ The demo action is idempotent and does not send anything.
 The initial UI uses the existing Hello World isolated Svelte/Tailwind and
 shadcn-svelte Button pattern. It supports bounded folder and message pages,
 plaintext reading, refresh and empty/error states. Message selection is
-within the singleton Mail editor, not a separate resource tab yet.
+available in separate Workbench tabs on Linux and full-screen resources on
+Android. Use the Android App Bar Back control to return to the mailbox.
 
-No donor source, real accounts, network connections or credentials have
-been imported. The standalone command uses stdin/stdout JSON-RPC and the
-same `backend.Handler()` intended for Android. The SQLite schema is
-extension-private; the credential contract has no platform implementation yet.
-`task mail:android-check` attempts to cross-compile the backend for Android
-arm64. Android arm64 now has a trusted bundled Mail registration using the same
-backend. Activate it via Settings → Extensions, then select Mail and open
-its editor. Resource editor registration and native acceptance remain pending. Build and install verification must be recorded separately.
+The standalone command uses stdin/stdout JSON-RPC and the same `backend.Handler()`
+as the trusted Android arm64 bundle. On Android, activate Mail via **Settings →
+Extensions**, select Mail and open its editor. `task mail:android-check`
+cross-compiles the Go backend for Android arm64.
 
-The mobile composition uses the Core shadcn-svelte Button and a touch-oriented layout. It uses the active owner session and existing Workbench call boundary, not a second mail service. The Android APK and Linux package need CI and device smoke verification.
+## Set up an IMAP account
+
+1. In the Mail editor, expand **IMAP accounts → Add IMAP account**. Enter the email address, IMAP server, TLS port and password. The username defaults to the email address and the TLS port defaults to 993.
+2. Select **Save account**. Linux uses the unlocked default collection of the desktop Secret Service. Android uses Wails encrypted storage backed by Android Keystore.
+3. Select **Sync Inbox** for the account. Mail reads the latest 50 messages over verified implicit TLS. Use **Cancel sync** to interrupt it or **Change password** to replace the saved password.
+
+Mail caches bounded plaintext previews and read flags locally. Sync is manual and operates on INBOX. SMTP, OAuth, STARTTLS and attachment handling are future work. [11.2 verification](../../docs/stages/extensions/mail.md#112-second-increment--workbench-account-setup-and-manual-sync)
+
+The mobile composition uses the Core shadcn-svelte Button and a touch-oriented layout. It reads messages through the active owner session and Workbench call boundary.
 
 ## Installation diagnostics
 

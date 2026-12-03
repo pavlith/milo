@@ -17,6 +17,14 @@ type NetworkStatus struct {
 	Transport string `json:"type"`
 }
 
+func (*Native) SetStatusBarDarkIcons(darkIcons bool) {
+	if darkIcons {
+		application.Mobile.SetStatusBar(`{"style":"dark"}`)
+	} else {
+		application.Mobile.SetStatusBar(`{"style":"light"}`)
+	}
+}
+
 func (*Native) Network() (NetworkStatus, error) {
 	var result NetworkStatus
 	if err := json.Unmarshal([]byte(application.Android.NetworkJSON()), &result); err != nil {

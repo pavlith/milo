@@ -60,6 +60,13 @@ export interface DocumentContent {
     bytes: Uint8Array<ArrayBuffer>;
 }
 
+export interface SystemBarInsets {
+    top: number;
+    right: number;
+    bottom: number;
+    left: number;
+}
+
 export interface MobileNative {
     readonly clipboard: { writeText(text: string, signal: AbortSignal): Promise<void> } | null;
     readonly selectDocument: (signal: AbortSignal) => Promise<SelectedDocument | null>;
@@ -73,6 +80,8 @@ export interface MobileNative {
           }>)
         | null;
     readonly notifications: null;
+    readonly systemBarInsets: (signal: AbortSignal) => Promise<SystemBarInsets | null>;
+    readonly setStatusBarTheme: (theme: ColorScheme, signal: AbortSignal) => Promise<void>;
 }
 
 interface Platform {

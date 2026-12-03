@@ -15,7 +15,10 @@ const ID = "pavlith.mail"
 
 // Handler is shared by the standalone and bundled transports. Activation
 // opens only its assigned database; it never creates sample accounts or mail.
-func Handler() milo.Handler {
+func Handler() milo.Handler { return HandlerWithCredentials(nil) }
+
+func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
+	jobs := newAccountJobs(credentials)
 	var mu sync.Mutex
 	var store *Store
 	stopped := false
@@ -46,6 +49,7 @@ func Handler() milo.Handler {
 			return nil
 		},
 		Deactivate: func(context.Context) error {
+			jobs.stop()
 			mu.Lock()
 			stopped = true
 			s := store
@@ -57,6 +61,10 @@ func Handler() milo.Handler {
 			return nil
 		},
 		Actions: map[string]func(context.Context, map[string]string) error{
+			ID + ".imap-add":      jobs.action(current, "add"),
+			ID + ".imap-password": jobs.action(current, "password"),
+			ID + ".imap-sync":     jobs.action(current, "sync"),
+			ID + ".imap-cancel":   jobs.cancelSync,
 			ID + ".demo": func(ctx context.Context, args map[string]string) error {
 				if len(args) != 0 {
 					return invalidInput()
@@ -69,6 +77,33 @@ func Handler() milo.Handler {
 			},
 		},
 		Data: map[string]func(context.Context, json.RawMessage) (any, error){
+			ID + ".imap-accounts": func(ctx context.Context, input json.RawMessage) (any, error) {
+				var req struct {
+					After string `json:"after"`
+				}
+				if protocol.Decode(input, &req) != nil || len(req.After) > 128 {
+					return nil, invalidInput()
+				}
+				s, err := current()
+				if err != nil {
+					return nil, err
+				}
+				entries, next, err := s.listIMAPAccounts(ctx, req.After)
+				return struct {
+					Accounts  []imapAccountEntry `json:"accounts"`
+					Next      string             `json:"next"`
+					Available bool               `json:"available"`
+				}{entries, next, credentials != nil}, err
+			},
+			ID + ".imap-status": func(ctx context.Context, input json.RawMessage) (any, error) {
+				if protocol.Decode(input, &struct{}{}) != nil {
+					return nil, invalidInput()
+				}
+				if _, err := current(); err != nil {
+					return nil, err
+				}
+				return jobs.snapshot(), nil
+			},
 			ID + ".folders": func(ctx context.Context, input json.RawMessage) (any, error) {
 				var req struct {
 					After string `json:"after"`

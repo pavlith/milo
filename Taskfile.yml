@@ -398,7 +398,8 @@ tasks:
     vars:
       ARCH: '{{default "arm64" .ARCH}}'
     cmds:
-      - wails3 build --targets android/{{.ARCH}} --formats aab
+      # Wake fingerprints frontend/ while the Android bundle imports UI from extensions/.
+      - wails3 build --targets android/{{.ARCH}} --formats aab --force
 
   android:build:
     desc: Build and test-sign an installable APK from the Wake AAB (ARCH=arm64 or amd64)

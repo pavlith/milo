@@ -35,6 +35,12 @@
                 "id": "pavlith.mail.inbox",
                 "title": "Mail",
                 "icon": "file"
+            },
+            {
+                "id": "pavlith.mail.message-editor",
+                "title": "Message",
+                "icon": "file",
+                "resource": true
             }
         ],
         "actions": [
@@ -44,8 +50,34 @@
                 "editor": "pavlith.mail.inbox"
             },
             {
+                "id": "pavlith.mail.open-message",
+                "title": "Open message",
+                "editor": "pavlith.mail.message-editor",
+                "acceptsArguments": true
+            },
+            {
                 "id": "pavlith.mail.demo",
                 "title": "Create Mail demo data"
+            },
+            {
+                "id": "pavlith.mail.imap-add",
+                "title": "Add IMAP account",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.mail.imap-password",
+                "title": "Update IMAP password",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.mail.imap-sync",
+                "title": "Sync IMAP inbox",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.mail.imap-cancel",
+                "title": "Cancel IMAP sync",
+                "acceptsArguments": true
             }
         ]
     }

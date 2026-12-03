@@ -77,6 +77,7 @@ type View struct {
 
 type Editor struct {
 	Entry
+	Resource bool `json:"resource,omitempty"`
 }
 
 type Menu struct {

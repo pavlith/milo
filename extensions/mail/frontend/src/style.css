@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source "../../accounts.svelte";
 
 @theme inline {
     --color-primary: var(--primary);

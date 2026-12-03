@@ -2,7 +2,7 @@ import type { RegisterContribution } from "$lib/contributions";
 import type { EditorRenderer } from "$lib/editors/registry";
 import { workbenchOwner } from "$lib/modules/action/ids";
 import { nativeCommandIcon } from "$lib/modules/command-icons";
-import { registerExtensionEditorActions } from "$lib/modules/extensions/editor-actions";
+import { registerExtensionEditorActions, validEditorResource } from "$lib/modules/extensions/editor-actions";
 import { connectExtensionSessions } from "$lib/modules/extensions/sessions";
 import Puzzle from "@lucide/svelte/icons/puzzle";
 import { writable, type Readable } from "svelte/store";
@@ -22,6 +22,7 @@ const bundledUI: Readonly<Record<string, BundledUI>> = {
     "pavlith.mail": {
         editors: {
             "pavlith.mail.inbox": () => import("../../../../../extensions/mail/mobile/inbox.svelte"),
+            "pavlith.mail.message-editor": () => import("../../../../../extensions/mail/mobile/message.svelte"),
         },
         registerDestinations(add) {
             add(
@@ -65,20 +66,23 @@ export function connectMobileExtensions(
             const ui = bundledUI[manifest.id];
             const dispose = contributions.activate(manifest.id, (add) => {
                 ui?.registerDestinations?.(add);
-                for (const { id, title, order, icon } of manifest.contributes.editors ?? []) {
+                for (const { id, title, order, icon, resource } of manifest.contributes.editors ?? []) {
                     const load = ui?.editors?.[id];
                     if (!load) throw new Error(`Missing bundled editor: ${id}`);
-                    add(
-                        "editor",
-                        { id, title, order, kind: "singleton", preview: false },
-                        {
-                            load,
-                            icon: icon ? nativeCommandIcon(icon) : undefined,
-                        }
-                    );
+                    const definition = { id, title, order, preview: false };
+                    const runtime = { load, icon: icon ? nativeCommandIcon(icon) : undefined };
+                    if (resource) {
+                        add("editor", { ...definition, kind: "resource" }, {
+                            ...runtime,
+                            describe: (ref) => validEditorResource(ref) ? { title } : undefined,
+                        });
+                    } else {
+                        add("editor", { ...definition, kind: "singleton" }, runtime);
+                    }
                 }
-                registerExtensionEditorActions(add, lease, (id) => {
-                    if (manager.open({ editorTypeId: id })) openResource();
+                registerExtensionEditorActions(add, lease, (input) => {
+                    if (!manager.open(input)) throw new Error("Extension editor unavailable");
+                    openResource();
                 });
                 for (const { id, title, action, order, icon } of manifest.contributes.headerActions ?? []) {
                     const mobileDestination = ui?.headerTargets?.[id];

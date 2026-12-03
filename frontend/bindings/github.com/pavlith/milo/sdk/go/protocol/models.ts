@@ -27,6 +27,7 @@ export interface Editor {
     "title": string;
     "icon"?: string;
     "order"?: number;
+    "resource"?: boolean;
 }
 
 export interface Entry {

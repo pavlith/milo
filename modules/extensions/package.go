@@ -164,20 +164,21 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 		}
 		activities[item.ID] = true
 	}
-	editors := make(map[string]bool)
+	editors := make(map[string]protocol.Editor)
 	for _, item := range c.Editors {
 		if err := check(item.Entry, true); err != nil {
 			return err
 		}
-		editors[item.ID] = true
+		editors[item.ID] = item
 	}
 	actions := make(map[string]bool)
 	for _, item := range c.Actions {
 		if err := check(item.Entry, true); err != nil {
 			return err
 		}
+		editor, owned := editors[item.Editor]
 		if !grants["action.register"] || (item.Editor == "" && !backend) ||
-			(item.Editor != "" && (!editors[item.Editor] || item.AcceptsArguments)) {
+			(item.Editor != "" && (!owned || item.AcceptsArguments != editor.Resource)) {
 			return fmt.Errorf("action requires a grant and a backend or owned editor: %s", item.ID)
 		}
 		actions[item.ID] = true

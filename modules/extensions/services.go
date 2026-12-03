@@ -23,8 +23,21 @@ func (a *session) grant(permission string) bool {
 
 func (a *session) reference(ref protocol.Reference) bool {
 	return action.ValidArguments(ref.Args) && slices.ContainsFunc(a.Manifest.Contributes.Actions, func(item protocol.Action) bool {
-		return item.ID == ref.ID && (item.AcceptsArguments || len(ref.Args) == 0)
+		if item.ID != ref.ID {
+			return false
+		}
+		if item.Editor != "" {
+			return validEditorArguments(item.AcceptsArguments, ref.Args)
+		}
+		return item.AcceptsArguments || len(ref.Args) == 0
 	})
+}
+
+func validEditorArguments(resource bool, args map[string]string) bool {
+	if resource {
+		return len(args) == 1 && args["resource"] != ""
+	}
+	return len(args) == 0
 }
 
 func (h *Host) register(a *session) error {
@@ -200,8 +213,10 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 			return nil, denied()
 		}
 		var req protocol.Reference
-		if protocol.Decode(params, &req) != nil || len(req.Args) != 0 ||
-			!slices.ContainsFunc(a.Manifest.Contributes.Editors, func(item protocol.Editor) bool { return item.ID == req.ID }) {
+		if protocol.Decode(params, &req) != nil || !action.ValidArguments(req.Args) ||
+			!slices.ContainsFunc(a.Manifest.Contributes.Editors, func(item protocol.Editor) bool {
+				return item.ID == req.ID && validEditorArguments(item.Resource, req.Args)
+			}) {
 			return nil, invalid()
 		}
 		return true, nil

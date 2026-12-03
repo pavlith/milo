@@ -62,6 +62,8 @@ The script verifies the downloaded JAR against the pinned release SHA-256,
 uses universal APK mode and signs with the standard local Android debug key.
 No emulator or attached phone is needed for the build. The intermediate AAB
 is replaced on each architecture build; the APKs have distinct filenames.
+The Android Taskfile build refreshes the Wake frontend output on each run
+because trusted bundles import UI sources from `extensions/`.
 
 The separate `task android:run` still uses Wails' native development APK flow
 for a connected device. Use `--emulator AVD_NAME` instead of `--device SERIAL`

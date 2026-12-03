@@ -1,0 +1,172 @@
+package backend
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/pavlith/milo/sdk/go/protocol"
+)
+
+type accountJob struct {
+	ID       string `json:"id,omitempty"`
+	Kind     string `json:"kind,omitempty"`
+	State    string `json:"state"`
+	Error    string `json:"error,omitempty"`
+	FolderID string `json:"folderId,omitempty"`
+}
+
+// Account operations can outlive an action RPC. Their lifetime belongs to the
+// extension activation so the same flow works over both SDK transports.
+type accountJobs struct {
+	credentials CredentialStore
+	lifetime    context.Context
+	stop        context.CancelFunc
+	mu          sync.Mutex
+	job         accountJob
+	cancel      context.CancelFunc
+}
+
+func newAccountJobs(credentials CredentialStore) *accountJobs {
+	lifetime, stop := context.WithCancel(context.Background())
+	return &accountJobs{credentials: credentials, lifetime: lifetime, stop: stop}
+}
+
+func (j *accountJobs) snapshot() accountJob {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return j.job
+}
+
+func (j *accountJobs) action(current func() (*Store, error), kind string) func(context.Context, map[string]string) error {
+	return func(ctx context.Context, args map[string]string) error {
+		if j.credentials == nil {
+			return &protocol.Error{Code: protocol.Unavailable, Message: ErrCredentialUnavailable.Error()}
+		}
+		store, err := current()
+		if err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if args["job"] == "" || len(args["job"]) > 64 {
+			return invalidInput()
+		}
+		account, password := args["account"], args["password"]
+		validPassword := password != "" && len(password) <= 512 && !strings.ContainsAny(password, "\x00\r\n")
+		var config IMAPConfig
+		switch kind {
+		case "add":
+			port, err := strconv.ParseUint(args["port"], 10, 16)
+			if len(args) != 6 || !validPassword || err != nil || port == 0 {
+				return invalidInput()
+			}
+			config, err = normalizeIMAPConfig(IMAPConfig{Address: args["address"], Host: args["host"], Port: uint16(port), Username: args["username"]})
+			if err != nil {
+				return invalidInput()
+			}
+		case "password", "sync":
+			expected := 2
+			if kind == "password" {
+				expected = 3
+				if !validPassword {
+					return invalidInput()
+				}
+			}
+			if account == "" || len(account) > 128 || len(args) != expected {
+				return invalidInput()
+			}
+		}
+		return j.start(args["job"], kind, func(ctx context.Context) (string, error) {
+			switch kind {
+			case "add":
+				return "", j.add(ctx, store, config, []byte(password))
+			case "password":
+				if err := store.checkIMAPAccount(ctx, account); err != nil {
+					return "", err
+				}
+				if err := j.credentials.Set(ctx, account, []byte(password)); err != nil {
+					return "", ErrCredentialUnavailable
+				}
+				return "", nil
+			default:
+				if err := store.SyncInbox(ctx, account, j.credentials); err != nil {
+					return "", err
+				}
+				return "imap-inbox-" + account, nil
+			}
+		})
+	}
+}
+
+func (j *accountJobs) add(ctx context.Context, store *Store, config IMAPConfig, password []byte) error {
+	id := rand.Text()
+	err := j.credentials.Set(ctx, id, password)
+	if err != nil {
+		err = ErrCredentialUnavailable
+	} else {
+		err = store.insertIMAPAccount(ctx, id, config)
+	}
+	if err != nil {
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		_ = j.credentials.Delete(cleanup, id)
+	}
+	return err
+}
+
+func (j *accountJobs) start(id, kind string, run func(context.Context) (string, error)) error {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.lifetime.Err() != nil || j.cancel != nil {
+		return &protocol.Error{Code: protocol.Unavailable, Message: "another Mail operation is running"}
+	}
+	ctx, cancel := context.WithTimeout(j.lifetime, 35*time.Second)
+	j.cancel = cancel
+	j.job = accountJob{ID: id, Kind: kind, State: "running"}
+	go func() {
+		folder, err := run(ctx)
+		state, message := "done", ""
+		if err != nil {
+			state, message = "failed", accountJobError(err)
+			if errors.Is(ctx.Err(), context.Canceled) {
+				state, message = "cancelled", ""
+			} else if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				message = "Mail operation timed out"
+			}
+		}
+		cancel()
+		j.mu.Lock()
+		defer j.mu.Unlock()
+		j.job = accountJob{ID: id, Kind: kind, State: state, Error: message, FolderID: folder}
+		j.cancel = nil
+	}()
+	return nil
+}
+
+func (j *accountJobs) cancelSync(_ context.Context, args map[string]string) error {
+	if len(args) != 1 || args["job"] == "" {
+		return invalidInput()
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.job.Kind == "sync" && j.job.ID == args["job"] && j.cancel != nil {
+		j.cancel()
+	}
+	return nil
+}
+
+func accountJobError(err error) string {
+	for _, known := range []error{ErrIMAPAccountExists, ErrIMAPAccountMissing, ErrCredentialUnavailable,
+		ErrIMAPConnection, ErrIMAPLogin, ErrIMAPInbox, ErrIMAPSyncRunning} {
+		if errors.Is(err, known) {
+			return known.Error()
+		}
+	}
+	return "Mail operation failed"
+}

@@ -15,7 +15,7 @@ shell and apply to elements inside `.mobile-shell`. [Workbench UI standards](../
 | `--mobile-title`, `--mobile-heading` | 18 and 28 pixels. |
 | `--mobile-gap`, `--mobile-padding`, `--mobile-section-gap` | 8, 16 and 24 pixels. |
 | `--mobile-border`, `--mobile-radius` | 1 pixel semantic border and 6 pixel radius. |
-| `--mobile-top`, `--mobile-right`, `--mobile-bottom`, `--mobile-left` | CSS `safe-area-inset-*` with zero fallbacks. |
+| `--mobile-top`, `--mobile-right`, `--mobile-bottom`, `--mobile-left` | The larger of the WebView safe-area value and the Android system-bar inset for each edge. |
 | `--mobile-pressed`, `--mobile-selected`, `--mobile-selected-text` | Workbench pressed and selection colors. |
 
 The App Bar and Bottom Navigation frame a scrollable Screen. Content is

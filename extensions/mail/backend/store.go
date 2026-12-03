@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sync"
 
 	_ "modernc.org/sqlite"
 )
@@ -39,13 +40,13 @@ type Folder struct {
 }
 
 type MessageSummary struct {
-	ID          int64
-	FolderID    string
-	UID         uint32
-	Subject     string
-	From        string
-	ReceivedAt  int64 // Unix seconds
-	Unread      bool
+	ID         int64
+	FolderID   string
+	UID        uint32
+	Subject    string
+	From       string
+	ReceivedAt int64 // Unix seconds
+	Unread     bool
 }
 
 type Message struct {
@@ -60,7 +61,8 @@ type Page struct {
 }
 
 type Store struct {
-	db *sql.DB
+	db         *sql.DB
+	inboxSyncs sync.Map
 }
 
 // Open creates or opens a private Mail database within the host-assigned
@@ -113,19 +115,23 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	switch version {
-	case 0:
+	if version < 0 || version > 2 {
+		return fmt.Errorf("unsupported mail schema version %d", version)
+	}
+	if version == 0 {
 		for _, statement := range schemaV1 {
 			if _, err := tx.ExecContext(ctx, statement); err != nil {
 				return err
 			}
 		}
-		if _, err := tx.ExecContext(ctx, "PRAGMA user_version = 1"); err != nil {
+	}
+	if version < 2 {
+		if _, err := tx.ExecContext(ctx, schemaV2); err != nil {
 			return err
 		}
-	case 1:
-	default:
-		return fmt.Errorf("unsupported mail schema version %d", version)
+		if _, err := tx.ExecContext(ctx, "PRAGMA user_version = 2"); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
@@ -155,6 +161,14 @@ var schemaV1 = []string{
 	)`,
 	`CREATE INDEX messages_folder_page ON messages(folder_id, id DESC)`,
 }
+
+const schemaV2 = `CREATE TABLE imap_accounts (
+	account_id TEXT PRIMARY KEY NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+	host TEXT NOT NULL,
+	port INTEGER NOT NULL CHECK(port BETWEEN 1 AND 65535),
+	username TEXT NOT NULL,
+	UNIQUE(host, port, username)
+)`
 
 // ListMessages returns a bounded page, excluding message bodies. The stable
 // cursor is the local row ID; a zero cursor starts at the newest inserted row.

@@ -1,20 +1,20 @@
 <script lang="ts">
     import { connect } from "@milo-platform/extension-ui";
     import { onMount } from "svelte";
+    import { messageQuery, openMessageAction, type Message, type MessageSummary } from "../../message";
+    import Accounts from "../../accounts.svelte";
     import Button from "./ui/button.svelte";
 
     type Bridge = Awaited<ReturnType<typeof connect>>;
     type Folder = { id: string; accountId: string; address: string; name: string };
     type FolderPage = { folders: Folder[]; next: string };
-    type Summary = { ID: number; FolderID: string; UID: number; Subject: string; From: string; ReceivedAt: number; Unread: boolean };
-    type Message = Summary & { TextBody: string };
-    type Page = { Messages: Summary[]; NextBeforeID: number };
+    type Page = { Messages: MessageSummary[]; NextBeforeID: number };
 
     let bridge = $state.raw<Bridge>();
     let folders = $state<Folder[]>([]);
     let folderCursor = $state("");
     let folder = $state("");
-    let messages = $state<Summary[]>([]);
+    let messages = $state<MessageSummary[]>([]);
     let cursor = $state(0);
     let selected = $state<Message>();
     let busy = $state(false);
@@ -43,7 +43,6 @@
             folder = folders[0]?.id ?? "";
             messages = [];
             cursor = 0;
-            selected = undefined;
             if (folder) await readMessages();
         }
     }
@@ -59,17 +58,15 @@
     function chooseFolder(id: string) {
         void run(async () => {
             folder = id;
-            selected = undefined;
             messages = [];
             cursor = 0;
             await readMessages();
         });
     }
 
-    function openMessage(id: number) {
+    function openMessage(message: MessageSummary) {
         void run(async () => {
-            const message = await bridge!.query<Message>("pavlith.mail.message", { folderId: folder, id });
-            if (alive) selected = message;
+            if (!(await bridge!.invoke(openMessageAction(message)))) throw new Error("Unable to open message");
         });
     }
 
@@ -85,7 +82,14 @@
             if (!alive) { connected.close(); return; }
             bridge = connected;
             document.documentElement.classList.toggle("dark", connected.surface.theme === "dark");
-            if (connected.surface.kind === "editor") void run(() => readFolders());
+            if (connected.surface.resource !== undefined) {
+                void run(async () => {
+                    const message = await connected.query<Message>("pavlith.mail.message", messageQuery(connected.surface.resource));
+                    if (alive) selected = message;
+                });
+            } else if (connected.surface.kind === "editor") {
+                void run(() => readFolders());
+            }
         }).catch((cause) => { if (alive) error = String(cause); });
         return () => { alive = false; bridge?.close(); };
     });
@@ -97,12 +101,31 @@
         <Button onclick={() => void run(async () => { await bridge!.invoke({ id: "pavlith.mail.open" }); })}>Open Mail</Button>
         {#if error}<p role="alert">{error}</p>{/if}
     </section>
+{:else if bridge?.surface.resource !== undefined}
+    {#if selected}
+        <article class="grid gap-2 p-3 text-sm">
+            <h1 class="text-xl font-semibold break-words">{selected.Subject || "(No subject)"}</h1>
+            <p class="break-words">{selected.From}</p>
+            <p class="whitespace-pre-wrap break-words">{selected.TextBody}</p>
+        </article>
+    {:else if error}
+        <p role="alert" class="p-3 text-sm">{error}</p>
+    {:else}
+        <p role="status" class="p-3 text-sm">Loading…</p>
+    {/if}
 {:else if bridge?.surface.kind === "editor"}
     <section class="grid gap-3 p-3 text-sm">
         <header class="flex flex-wrap items-center justify-between gap-2">
             <h1 class="text-xl font-semibold">Mail</h1>
             <Button disabled={busy} onclick={() => void run(async () => { await readFolders(); if (folder) await readMessages(); })}>Refresh</Button>
         </header>
+        <Accounts query={bridge.query} invoke={bridge.invoke} onSynced={(id) => void run(async () => {
+            folder = id;
+            await readFolders();
+            if (folder === id) await readMessages();
+        })}>
+            {#snippet button(label, options)}<Button {...options}>{label}</Button>{/snippet}
+        </Accounts>
         {#if error}<p role="alert" class="rounded-md border p-2">{error}</p>{/if}
         {#if busy}<p role="status">Loading…</p>{/if}
         {#if !folders.length && !busy}
@@ -120,24 +143,15 @@
                     {#if folderCursor}<Button disabled={busy} onclick={() => void run(() => readFolders(true))}>More folders</Button>{/if}
                 </nav>
                 <div class="grid content-start gap-2">
-                    {#if selected}
-                        <div><Button disabled={busy} onclick={() => selected = undefined}>Back to messages</Button></div>
-                        <article class="grid gap-2 rounded-md border p-3">
-                            <h2 class="text-lg font-semibold">{selected.Subject || "(No subject)"}</h2>
-                            <p>{selected.From}</p>
-                            <p class="whitespace-pre-wrap break-words">{selected.TextBody}</p>
-                        </article>
+                    {#each messages as message (message.ID)}
+                        <button disabled={busy} class="grid gap-1 rounded-md border p-3 text-left hover:opacity-70" onclick={() => openMessage(message)}>
+                            <span class:font-semibold={message.Unread}>{message.Subject || "(No subject)"}</span>
+                            <span class="truncate text-xs opacity-70">{message.From}</span>
+                        </button>
                     {:else}
-                        {#each messages as message (message.ID)}
-                            <button disabled={busy} class="grid gap-1 rounded-md border p-3 text-left hover:opacity-70" onclick={() => openMessage(message.ID)}>
-                                <span class:font-semibold={message.Unread}>{message.Subject || "(No subject)"}</span>
-                                <span class="truncate text-xs opacity-70">{message.From}</span>
-                            </button>
-                        {:else}
-                            {#if !busy}<p>No messages in this folder.</p>{/if}
-                        {/each}
-                        {#if cursor}<Button disabled={busy} onclick={() => void run(() => readMessages(true))}>More messages</Button>{/if}
-                    {/if}
+                        {#if !busy}<p>No messages in this folder.</p>{/if}
+                    {/each}
+                    {#if cursor}<Button disabled={busy} onclick={() => void run(() => readMessages(true))}>More messages</Button>{/if}
                 </div>
             </div>
         {/if}

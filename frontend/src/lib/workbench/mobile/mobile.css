@@ -14,10 +14,10 @@
     --mobile-section-gap: 24px;
     --mobile-radius: 6px;
     --mobile-border: 1px solid var(--border);
-    --mobile-top: env(safe-area-inset-top, 0px);
-    --mobile-right: env(safe-area-inset-right, 0px);
-    --mobile-bottom: env(safe-area-inset-bottom, 0px);
-    --mobile-left: env(safe-area-inset-left, 0px);
+    --mobile-top: max(env(safe-area-inset-top, 0px), var(--mobile-system-top, 0px));
+    --mobile-right: max(env(safe-area-inset-right, 0px), var(--mobile-system-right, 0px));
+    --mobile-bottom: max(env(safe-area-inset-bottom, 0px), var(--mobile-system-bottom, 0px));
+    --mobile-left: max(env(safe-area-inset-left, 0px), var(--mobile-system-left, 0px));
     --mobile-pressed: var(--pressed);
     --mobile-selected: var(--selection);
     --mobile-selected-text: var(--selection-foreground);

@@ -13,7 +13,7 @@ import type { Entry, Menu } from "../../../../bindings/github.com/pavlith/milo/s
 import { workbenchOwner } from "../action/ids";
 import { validArguments, type ActionIcon, type Reference } from "../action/registry";
 import { withSignal } from "../backend-catalog";
-import { registerExtensionEditorActions } from "./editor-actions";
+import { registerExtensionEditorActions, validEditorResource } from "./editor-actions";
 import ExtensionFrame from "./frame.svelte";
 import Management from "./management.svelte";
 import { connectExtensionSessions, type Installed } from "./sessions";
@@ -70,12 +70,13 @@ export function connectExtensions(
         let documentRequest: Promise<string> | undefined;
         function component<Props extends Record<string, unknown> = Record<string, never>>(
             kind: Surface["kind"],
-            { id, title }: Entry
+            { id, title }: Entry,
+            resource?: (props: Props) => string | undefined
         ): Component<Props> {
-            return (anchor) =>
+            return (anchor, props) =>
                 ExtensionFrame(anchor, {
                     title,
-                    surface: { kind, id },
+                    surface: { kind, id, resource: resource?.(props) },
                     documentSource: () => (documentRequest ??= api().then((server) => server.Document(owner, session))),
                     call: async (method, params, signal) => {
                         const server = await api();
@@ -109,19 +110,27 @@ export function connectExtensions(
                 }
             }
             for (const entry of c.editors ?? []) {
-                add(
-                    "editor",
-                    { ...metadata(entry), kind: "singleton", preview: false },
-                    {
-                        icon: icons[entry.icon ?? ""],
-                        load: async () => ({
-                            default: component<Pick<EditorRendererProps, keyof EditorRendererProps>>("editor", entry),
-                        }),
-                    }
-                );
+                const definition = { ...metadata(entry), preview: false };
+                const runtime = {
+                    icon: icons[entry.icon ?? ""],
+                    load: async () => ({
+                        default: component<Pick<EditorRendererProps, keyof EditorRendererProps>>(
+                            "editor", entry, (props) => props.tab.resource
+                        ),
+                    }),
+                };
+                if (entry.resource) {
+                    add("editor", { ...definition, kind: "resource" }, {
+                        ...runtime,
+                        describe: (resource) => validEditorResource(resource) ? { title: entry.title } : undefined,
+                    });
+                } else {
+                    add("editor", { ...definition, kind: "singleton" }, runtime);
+                }
             }
-            registerExtensionEditorActions(add, { manifest, session }, async (editor) => {
-                if (manager.open({ editorTypeId: editor })) await focusActiveEditor(manager);
+            registerExtensionEditorActions(add, { manifest, session }, async (input) => {
+                if (!manager.open(input)) throw new Error("Extension editor unavailable");
+                await focusActiveEditor(manager);
             });
             for (const entry of c.menus ?? []) addMenu(add, entry);
             for (const entry of c.headerActions ?? []) {

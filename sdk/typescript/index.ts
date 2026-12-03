@@ -17,6 +17,7 @@ export interface Surface {
     kind: "view" | "editor" | "panel" | "statusItem";
     id: string;
     theme: "light" | "dark";
+    resource?: string;
 }
 
 export class BridgeError extends Error {

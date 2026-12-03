@@ -30,8 +30,9 @@ dist-ssr
 # Go Task cache
 /.task/
 
-# Independently built extension examples
+# Independently built extension frontends
 /extensions/examples/*/frontend/build/
+/extensions/mail/frontend/build/
 
 # Android local build configuration and artifacts
 *.apk

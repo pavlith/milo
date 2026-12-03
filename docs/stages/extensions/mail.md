@@ -41,7 +41,7 @@ Prefer a separately buildable `extensions/mail/` module, using the existing inde
 
 ## Acceptance and current limitations
 
-The current inventory is preparation only; no Mail code, dependencies, databases or account credentials have been imported. The M09–M10 Android label correction has been committed; final corrected APK CI and physical device acceptance remain open. Desktop final native checks remain in 10.3.6.6. Begin the first Mail implementation against a green Core baseline. Keep changes in dev and preserve the two-branch policy.
+Stage 11.1 uses an extension-private database and a synthetic local mailbox. The baseline at `e9e94a6` passed Linux and Android arm64 CI, including Linux Mail packaging and the Android APK label check. Physical Android acceptance and the wider desktop regression in 10.3.6.6 remain open. [Linux CI](https://github.com/pavlith/milo/actions/runs/47111625397) · [Android CI](https://github.com/pavlith/milo/actions/runs/47111625310)
 
 The first Mail release should establish a real read/write mail workflow through the shared extension implementation, with verified Linux and Android builds, clear capability limitations and no provider-specific secrets in source or build artifacts. OAuth provider integrations, full donor-profile migration, Marketplace, push delivery and persistent Android background sync are later work. System Back, OS notifications and WebView-dependent export/sharing retain the documented Android limitations.
 
@@ -64,4 +64,32 @@ Added a local Linux amd64 manifest and package task, an isolated Svelte/Tailwind
 
 Mail is registered in the Android composition with an owned destination, singleton editor and the same Go handler and private storage as Linux. The mobile UI uses the active Workbench session and the existing owner-scoped data query API. It supports explicit demo creation, folder/message paging, and local plaintext reading. The prior independent backend cross-compilation passed on a813add; this new bundled APK integration still needs a fresh CI build and physical-device smoke test. The Linux package build is now part of the hosted Linux verification task. Separate resource tabs and real accounts remain open.
 
-The Linux package task now checks required files and execute permission and prints the absolute installation directory. The host distinguishes missing package files from invalid types and permissions. Added a focused diagnostic regression test; CI verification pending.
+The Linux package task checks required files and execute permission and prints the absolute installation directory. The host distinguishes missing package files from invalid types and permissions. The package check and diagnostic regression passed in Linux CI at `e9e94a6`. [Linux CI](https://github.com/pavlith/milo/actions/runs/47111625397)
+
+### 11.1 fifth increment — read-only message resources
+
+Mail opens a message in a Workbench tab on Linux or a full-screen Android resource. The editor uses a reference with the folder and local message ID and reads plaintext through the existing owner-scoped query. Reopening the same message in one group focuses the existing tab. Message tabs are session-local and close with their extension. Both platforms reload the mailbox when returning to its remounted editor.
+
+Local verification passed for the Linux production build, Mail and Hello World packages, Go host and SDK tests and static checks, Workbench type checking and all 115 frontend tests. The independent Mail backend and trusted bundle registration cross-compiled for Android arm64. The host regression covers resource ownership, argument shape and size, singleton compatibility and deactivated sessions. In an isolated X11 session, Milo installed and activated Mail, created the demo mailbox, read two separate message tabs, reused the first tab when reopened and removed all Mail tabs at deactivation. Installation, activation and the singleton editor also worked for Hello World in a fresh X11 profile.
+
+The updated arm64 APK passed package verification and a Mail smoke test on an Android 16 emulator. The test activated bundled Mail, created the demo mailbox, read two separate full-screen messages and used the App Bar Back control to return to the Inbox. The open message survived background/resume and screen rotation. The demo mailbox remained available after deactivation and reactivation. [APK checksum and emulator details](../mobile/android-core.md#local-emulator-smoke-on-2026-12-03)
+
+Physical-device acceptance remains open.
+
+### 11.2 first increment — account storage and IMAP Inbox sync
+
+The private SQLite schema migrates existing profiles to v2 and keeps the demo mailbox. IMAP settings store the address, server, port and login. The sync reads a password through the `CredentialStore` interface using the local account ID. The Go backend supports password login over verified implicit TLS, with port 993 as the default. It reuses the donor's `go-imap` and `go-message` dependencies without importing donor source.
+
+The cancellable sync opens `INBOX` read-only and caches the newest 50 messages with bounded plaintext previews. It updates read flags and preserves local row IDs for matching UIDs within the same UIDVALIDITY. A UIDVALIDITY change replaces the cached mailbox generation and invalidates the old message references. The store applies the snapshot in one transaction after a successful fetch. [IMAP UID and UIDVALIDITY](https://www.rfc-editor.org/rfc/rfc9051.html#section-2.3.1.1)
+
+The loopback TLS fixture tests migration, verified TLS, invalid credentials, bounded fetching, cancellation, competing syncs, read flags, UID reuse and reading synced mail through the existing SDK data handler. Mail tests, race tests, static checks and the Android arm64 cross-build passed. The rebuilt Linux package passed JSON-RPC activation, demo creation, message reads and shutdown in a fresh profile.
+
+### 11.2 second increment — Workbench account setup and manual sync
+
+Linux and Android share an account form, saved-account list, password update and manual **Sync Inbox** and **Cancel sync** controls. The Linux backend uses the default unlocked Secret Service collection. The Android bundle uses Wails encrypted storage backed by Android Keystore. Account metadata stays in the extension's SQLite database. Credential values travel only during account creation, password replacement and IMAP sign-in. Account actions return promptly and retain operation state in the activation, so the Mail editor can show the status after reopening. Deactivation cancels the operation.
+
+The rebuilt Linux package passed account save, password retrieval after backend restart, verified TLS sync, password update, authentication failure with cache retention and cancellation against a controlled loopback fixture. The same fixture opened a synced letter through the native X11 Workbench with an isolated Secret Service collection. Mail race tests cover rollback after a failed keyring write, duplicate account handling, sanitized status replies and cancellation ownership.
+
+The verified arm64 APK passed account save, TLS Inbox sync, opening a synced message, repeating sync after process restart and cancelling a stalled sync on an Android 16 emulator. The isolated emulator trusted the fixture CA through its system trust store. The local Android build refreshes the frontend on every run because Wake's frontend cache covers `frontend/` and the trusted bundles import sources under `extensions/`.
+
+Stage 11.2 is complete for the verified manual Inbox workflow. Physical-phone acceptance and Stage 11.3 local search remain open.

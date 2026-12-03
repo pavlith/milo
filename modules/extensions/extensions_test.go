@@ -107,6 +107,63 @@ func TestManifestValidation(t *testing.T) {
 	}
 }
 
+func TestResourceEditorOpening(t *testing.T) {
+	h, _ := newTestHost(t)
+	m := basicManifest()
+	m.Permissions = []string{"action.register", "action.invoke"}
+	singleton := protocol.Entry{ID: fixture + ".inbox", Title: "Inbox"}
+	resource := protocol.Entry{ID: fixture + ".message", Title: "Message"}
+	open := protocol.Entry{ID: fixture + ".open", Title: "Open message"}
+	m.Contributes.Editors = []protocol.Editor{{Entry: singleton}, {Entry: resource, Resource: true}}
+	m.Contributes.Actions = []protocol.Action{{Entry: open, Editor: resource.ID}}
+	if err := validateManifest(m, "linux-amd64"); err == nil {
+		t.Fatal("resource editor action without arguments accepted")
+	}
+	m.Contributes.Actions[0].AcceptsArguments = true
+	m.Contributes.Actions[0].Editor = singleton.ID
+	if err := validateManifest(m, "linux-amd64"); err == nil {
+		t.Fatal("singleton editor action with arguments accepted")
+	}
+	m.Contributes.Actions[0].Editor = resource.ID
+	if err := h.install(writeFixture(t, m)); err != nil {
+		t.Fatal(err)
+	}
+	w := NewWorkbench(h)
+	lease, err := w.Prepare(t.Context(), fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Commit(t.Context(), fixture, lease.Session); err != nil {
+		t.Fatal(err)
+	}
+	check := func(method string, ref protocol.Reference, code int) {
+		t.Helper()
+		payload, err := json.Marshal(ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reply := w.Call(t.Context(), fixture, lease.Session, method, string(payload))
+		if code == 0 && reply.Error == nil && reply.JSON == "true" {
+			return
+		}
+		if reply.Error == nil || reply.Error.Code != code {
+			t.Fatalf("%s %s: wanted code %d, got %+v", method, payload, code, reply)
+		}
+	}
+	args := map[string]string{"resource": "inbox/1"}
+	check("action.invoke", protocol.Reference{ID: open.ID, Args: args}, 0)
+	check("action.invoke", protocol.Reference{ID: open.ID}, protocol.PermissionDenied)
+	check("surface.open", protocol.Reference{ID: resource.ID, Args: args}, 0)
+	check("surface.open", protocol.Reference{ID: resource.ID}, protocol.InvalidArguments)
+	check("surface.open", protocol.Reference{ID: resource.ID, Args: map[string]string{"resource": ""}}, protocol.InvalidArguments)
+	check("surface.open", protocol.Reference{ID: resource.ID, Args: map[string]string{"resource": strings.Repeat("é", 257)}}, protocol.InvalidArguments)
+	check("surface.open", protocol.Reference{ID: singleton.ID}, 0)
+	check("surface.open", protocol.Reference{ID: singleton.ID, Args: args}, protocol.InvalidArguments)
+	check("surface.open", protocol.Reference{ID: "other.owner.message", Args: args}, protocol.InvalidArguments)
+	w.Deactivate(fixture, lease.Session)
+	check("surface.open", protocol.Reference{ID: resource.ID, Args: args}, protocol.Unavailable)
+}
+
 func TestSessionPermissionsAndDataRetention(t *testing.T) {
 	h, svcs := newTestHost(t)
 	m := basicManifest()
