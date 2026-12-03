@@ -120,3 +120,39 @@ func (s *jobCredentials) Delete(_ context.Context, id string) error {
 	delete(s.values, id)
 	return nil
 }
+
+func TestMessageFlagJobs(t *testing.T) {
+	ctx := t.Context()
+	h := Handler()
+	if err := h.Activate(ctx, nil, protocol.Init{ID: ID, DataDir: t.TempDir()}); err != nil { t.Fatal(err) }
+	defer h.Deactivate(ctx)
+	if err := h.Actions[ID+".demo"](ctx, nil); err != nil { t.Fatal(err) }
+	var page Page
+	query := func(name, input string, out any) {
+		t.Helper()
+		payload, err := h.QueryData(ctx, ID, protocol.DataRequest{ID: ID+"."+name, Input: json.RawMessage(input)})
+		if err != nil { t.Fatal(err) }
+		if err := json.Unmarshal(payload, out); err != nil { t.Fatal(err) }
+	}
+	query("messages", `{"folderId":"milo-demo-inbox","limit":20}`, &page)
+	if len(page.Messages) != 2 { t.Fatal("missing fixture") }
+	var before accountJob
+	query("imap-status", "{}", &before)
+	args := map[string]string{"folderId":"milo-demo-inbox","ids":"["+strconv.FormatInt(page.Messages[0].ID,10)+"]","job":"favorite","favorite":"true"}
+	if err := h.Actions[ID+".favorite-set"](ctx,args); err != nil { t.Fatal(err) }
+	for i:=0;i<250;i++ {
+		var status accountJob
+		query("imap-status","{}",&status)
+		if status.ID=="favorite" && status.State!="running" {
+			if status.State!="done" || status.Revision<=before.Revision { t.Fatalf("status: %+v",status) }
+			var result Page
+			query("messages",`{"folderId":"milo-demo-inbox","limit":20,"favoriteOnly":true}`,&result)
+			if len(result.Messages)!=1 || !result.Messages[0].Flagged { t.Fatalf("favorite: %+v",result) }
+			args["ids"]="[1,1]"
+			if err:=h.Actions[ID+".favorite-set"](ctx,args); err==nil { t.Fatal("duplicate IDs accepted") }
+			return
+		}
+		time.Sleep(4*time.Millisecond)
+	}
+	t.Fatal("flag job did not finish")
+}

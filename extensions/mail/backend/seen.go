@@ -4,12 +4,11 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"net"
-	"strconv"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/emersion/go-imap/v2"
@@ -54,17 +53,20 @@ func (s *Store) setMessageFlag(ctx context.Context, folder string, ids []int64, 
 	var validity uint32
 	var remote, reset bool
 	var config IMAPConfig
-	err := s.db.QueryRowContext(ctx, `SELECT f.account_id,f.name,f.uid_validity,i.account_id IS NOT NULL,
-		COALESCE(i.reset_inbox,0),COALESCE(i.host,''),COALESCE(i.port,0),COALESCE(i.username,'')
-		FROM folders f LEFT JOIN imap_accounts i ON f.account_id=i.account_id WHERE f.id=?`, folder).
-		Scan(&account,&name,&validity,&remote,&reset,&config.Host,&config.Port,&config.Username)
-	if err != nil {
+	if err := s.db.QueryRowContext(ctx, "SELECT account_id FROM folders WHERE id=?", folder).Scan(&account); err != nil {
 		return err
 	}
 	if _, busy := s.inboxSyncs.LoadOrStore(account, struct{}{}); busy {
 		return ErrIMAPSyncRunning
 	}
 	defer s.inboxSyncs.Delete(account)
+	err := s.db.QueryRowContext(ctx, `SELECT f.account_id,f.name,f.uid_validity,i.account_id IS NOT NULL,
+		COALESCE(i.reset_inbox,0),COALESCE(i.host,''),COALESCE(i.port,0),COALESCE(i.username,'')
+		FROM folders f LEFT JOIN imap_accounts i ON f.account_id=i.account_id WHERE f.id=? AND f.account_id=?`, folder, account).
+		Scan(&account, &name, &validity, &remote, &reset, &config.Host, &config.Port, &config.Username)
+	if err != nil {
+		return err
+	}
 	if remote && (reset || name != inboxName) {
 		return ErrMessageStale
 	}
@@ -92,7 +94,7 @@ func (s *Store) setMessageFlag(ctx context.Context, folder string, ids []int64, 
 		return err
 	}
 	if len(uids) != len(ids) {
-		return sql.ErrNoRows
+		return ErrMessageStale
 	}
 	if remote {
 		if credentials == nil {
@@ -123,27 +125,27 @@ func (s *Store) setMessageFlag(ctx context.Context, folder string, ids []int64, 
 func storeMessageFlag(ctx context.Context, config IMAPConfig, password string, roots *x509.CertPool, folder string, validity uint32, uids []uint32, flag imap.Flag, enabled bool) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	dialer := net.Dialer{Timeout: 10*time.Second}
+	dialer := net.Dialer{Timeout: 10 * time.Second}
 	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(config.Host, strconv.Itoa(int(config.Port))))
 	if err != nil {
 		return ErrIMAPConnection
 	}
 	defer conn.Close()
-	stop := context.AfterFunc(ctx, func(){ _ = conn.Close() })
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 	secure := tls.Client(conn, &tls.Config{ServerName: config.Host, RootCAs: roots, MinVersion: tls.VersionTLS12})
 	if err := secure.HandshakeContext(ctx); err != nil {
 		return ErrIMAPConnection
 	}
-	client := imapclient.New(secure,nil)
+	client := imapclient.New(secure, nil)
 	defer client.Close()
 	if err := client.WaitGreeting(); err != nil {
 		return ErrIMAPConnection
 	}
-	if err := client.Login(config.Username,password).Wait(); err != nil {
+	if err := client.Login(config.Username, password).Wait(); err != nil {
 		return ErrIMAPLogin
 	}
-	selected, err := client.Select(folder,nil).Wait()
+	selected, err := client.Select(folder, nil).Wait()
 	if err != nil || selected.UIDValidity != validity {
 		return ErrMessageStale
 	}
@@ -155,14 +157,14 @@ func storeMessageFlag(ctx context.Context, config IMAPConfig, password string, r
 	if !enabled {
 		op = imap.StoreFlagsDel
 	}
-	if err := client.Store(set,&imap.StoreFlags{Op:op,Flags:[]imap.Flag{flag}},nil).Close(); err != nil {
+	if err := client.Store(set, &imap.StoreFlags{Op: op, Flags: []imap.Flag{flag}}, nil).Close(); err != nil {
 		return ErrMessageFlags
 	}
 	// STORE may succeed for an empty UID set on the server. Confirm every
 	// requested UID and flag using a bounded FETCH before updating the cache.
-	fetch := client.Fetch(set,&imap.FetchOptions{UID:true,Flags:true})
+	fetch := client.Fetch(set, &imap.FetchOptions{UID: true, Flags: true})
 	defer fetch.Close()
-	confirmed := make(map[uint32]bool,len(uids))
+	confirmed := make(map[uint32]bool, len(uids))
 	for item := fetch.Next(); item != nil; item = fetch.Next() {
 		var uid uint32
 		var valid bool

@@ -108,3 +108,40 @@ func TestStoreRejectsNonRegularFile(t *testing.T) {
 		t.Fatal("non-regular database accepted")
 	}
 }
+
+func TestLocalMessageFlagsAndCounts(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	store, err := Open(ctx, dir)
+	if err != nil { t.Fatal(err) }
+	defer store.Close()
+	if err := store.SeedDemo(ctx); err != nil { t.Fatal(err) }
+	folder := "milo-demo-inbox"
+	page, err := store.ListMessages(ctx, folder, 0, 20)
+	if err != nil || len(page.Messages) != 2 { t.Fatalf("demo page: %+v, %v", page, err) }
+	ids := []int64{page.Messages[0].ID, page.Messages[1].ID}
+	if err := store.setUnread(ctx, folder, ids, false, nil, nil); err != nil { t.Fatal(err) }
+	entry, err := store.readFolder(ctx, folder)
+	if err != nil || entry.Unread != 0 { t.Fatalf("read count: %+v, %v", entry, err) }
+	if err := store.setUnread(ctx, folder, ids, true, nil, nil); err != nil { t.Fatal(err) }
+	entry, err = store.readFolder(ctx, folder)
+	if err != nil || entry.Unread != 2 { t.Fatalf("unread count: %+v, %v", entry, err) }
+	if err := store.setUnread(ctx, "milo-demo-sent", ids, false, nil, nil); !errors.Is(err, ErrMessageStale) {
+		t.Fatalf("cross-folder batch: %v", err)
+	}
+	if err := store.setUnread(ctx, folder, []int64{ids[0], ids[0]}, false, nil, nil); !errors.Is(err, ErrMessageFlags) {
+		t.Fatalf("duplicate batch: %v", err)
+	}
+	if err := store.setFavorite(ctx, folder, ids, true, nil, nil); err != nil { t.Fatal(err) }
+	favorite, err := store.filteredMailboxMessages(ctx, folder, 0, 1, "", false, true)
+	if err != nil || len(favorite.Messages) != 1 || !favorite.Messages[0].Flagged || favorite.NextBeforeID == 0 { t.Fatalf("favorite page: %+v, %v", favorite, err) }
+	remaining, err := store.filteredMailboxMessages(ctx, folder, favorite.NextBeforeID, 1, "", false, true)
+	if err != nil || len(remaining.Messages) != 1 || remaining.NextBeforeID != 0 { t.Fatalf("favorite remainder: %+v, %v", remaining, err) }
+	if err := store.Close(); err != nil { t.Fatal(err) }
+	reopened, err := Open(ctx, dir)
+	if err != nil { t.Fatal(err) }
+	defer reopened.Close()
+	if m, err := reopened.ReadMessage(ctx, folder, ids[0]); err != nil || !m.Flagged || !m.Unread { t.Fatalf("persisted flags: %+v, %v", m, err) }
+	if err := reopened.setFavorite(ctx, folder, ids, false, nil, nil); err != nil { t.Fatal(err) }
+	if page, err := reopened.filteredMailboxMessages(ctx, folder, 0, 20, "", false, true); err != nil || len(page.Messages) != 0 { t.Fatalf("unstar: %+v, %v", page, err) }
+}

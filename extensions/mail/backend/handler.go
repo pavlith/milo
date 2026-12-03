@@ -182,12 +182,12 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 			},
 			ID + ".messages": func(ctx context.Context, input json.RawMessage) (any, error) {
 				var req struct {
-					FolderID   string `json:"folderId"`
-					BeforeID   int64  `json:"beforeId"`
-					Search     string `json:"search"`
-					UnreadOnly bool   `json:"unreadOnly"`
-					FavoriteOnly bool `json:"favoriteOnly"`
-					Limit      int    `json:"limit"`
+					FolderID     string `json:"folderId"`
+					BeforeID     int64  `json:"beforeId"`
+					Search       string `json:"search"`
+					UnreadOnly   bool   `json:"unreadOnly"`
+					FavoriteOnly bool   `json:"favoriteOnly"`
+					Limit        int    `json:"limit"`
 				}
 				if protocol.Decode(input, &req) != nil || req.FolderID == "" || len(req.FolderID) > 128 ||
 					req.BeforeID < 0 || len(req.Search) > 256 || req.Limit < 1 || req.Limit > MaxPageSize {

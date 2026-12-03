@@ -110,6 +110,38 @@ func TestIMAPInboxSync(t *testing.T) {
 	if err != nil || message.TextBody != "A plaintext fixture.\r\n" || !message.Unread {
 		t.Fatalf("unexpected message: %+v, %v", message, err)
 	}
+	// Exercise actual verified flag writes, then re-sync from the server.
+	if err := store.setUnread(ctx, first.FolderID, []int64{first.ID}, false, credentials, roots); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.setFavorite(ctx, first.FolderID, []int64{first.ID}, true, credentials, roots); err != nil {
+		t.Fatal(err)
+	}
+	sync()
+	if got := readPage().Messages[0]; got.ID != first.ID || got.Unread || !got.Flagged {
+		t.Fatalf("remote flags not retained: %+v", got)
+	}
+	if err := store.setUnread(ctx, first.FolderID, []int64{first.ID}, true, credentials, roots); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.setFavorite(ctx, first.FolderID, []int64{first.ID}, false, credentials, roots); err != nil {
+		t.Fatal(err)
+	}
+	sync()
+	if got := readPage().Messages[0]; !got.Unread || got.Flagged {
+		t.Fatalf("remote flags not cleared: %+v", got)
+	}
+	if err := store.setUnread(ctx, first.FolderID, []int64{first.ID}, false, fixtureSecret{id:id, password:"wrong"}, roots); !errors.Is(err, ErrIMAPLogin) {
+		t.Fatalf("failed flag update: %v", err)
+	}
+	if got := readPage().Messages[0]; !got.Unread {
+		t.Fatal("failed remote operation changed cache")
+	}
+	var validity uint32
+	if err := store.db.QueryRowContext(ctx, "SELECT uid_validity FROM folders WHERE id=?", first.FolderID).Scan(&validity); err != nil { t.Fatal(err) }
+	if err := storeMessageFlag(ctx, config, fixturePassword, roots, inboxName, validity^1, []uint32{first.UID}, imap.FlagSeen, true); !errors.Is(err, ErrMessageStale) {
+		t.Fatalf("stale UIDVALIDITY accepted: %v", err)
+	}
 	client, err := imapclient.DialTLS(listener.Addr().String(), &imapclient.Options{TLSConfig: &tls.Config{RootCAs: roots}})
 	if err != nil {
 		t.Fatal(err)

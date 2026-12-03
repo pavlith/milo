@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -138,7 +139,7 @@ func (j *accountJobs) action(current func() (*Store, error), kind string) func(c
 
 // Use the existing activation-owned job lifetime: a remote STORE can take
 // longer than the action RPC deadline. Account changes and sync cannot race it.
-func (j *accountJobs) seenAction(current func() (*Store, error)) func(context.Context, map[string]string) error {
+func (j *accountJobs) flagAction(current func() (*Store, error), kind string) func(context.Context, map[string]string) error {
 	return func(ctx context.Context, args map[string]string) error {
 		folder, job, raw := args["folderId"], args["job"], args["ids"]
 		key := "unread"
@@ -166,12 +167,12 @@ func (j *accountJobs) seenAction(current func() (*Store, error)) func(context.Co
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		unread := args[key] == "true"
+		value := args[key] == "true"
 		return j.start(job, kind, "", func(ctx context.Context) (string, error) {
 			if kind == "favorite" {
-				return folder, store.setFavorite(ctx, folder, ids, unread, j.credentials, nil)
+				return folder, store.setFavorite(ctx, folder, ids, value, j.credentials, nil)
 			}
-			return folder, store.setUnread(ctx, folder, ids, unread, j.credentials, nil)
+			return folder, store.setUnread(ctx, folder, ids, value, j.credentials, nil)
 		})
 	}
 }
