@@ -1,19 +1,36 @@
 import { System } from "@wailsio/runtime";
 import { mount } from "svelte";
+import { detectPlatform } from "./lib/platform/detect";
 import "./main.css";
 
 const target = document.getElementById("app")!;
-// The native Android bridge is available even before runtime environment metadata.
-const androidBridge = (window as Window & { wails?: { invoke?: unknown } }).wails;
-const android = System.IsAndroid() || typeof androidBridge?.invoke === "function";
 
 async function start() {
-    if (android) {
-        const { default: Mobile } = await import("./lib/workbench/mobile/diagnostics.svelte");
-        return mount(Mobile, { target });
+    const androidBridge = (window as Window & { wails?: { invoke?: unknown } }).wails;
+    if (detectPlatform(System.IsAndroid(), androidBridge?.invoke) === "android") {
+        const [{ default: Mobile }, { createAndroidPlatform }] = await Promise.all([
+            import("./lib/workbench/mobile/diagnostics.svelte"),
+            import("./lib/platform/mobile/native"),
+        ]);
+        const platform = createAndroidPlatform(window);
+        try {
+            return mount(Mobile, { target, props: { platform } });
+        } catch (error) {
+            platform.dispose();
+            throw error;
+        }
     }
-    const { default: App } = await import("./app.svelte");
-    return mount(App, { target });
+    const [{ default: App }, { createDesktopPlatform }] = await Promise.all([
+        import("./app.svelte"),
+        import("./lib/platform/desktop/native"),
+    ]);
+    const platform = createDesktopPlatform(window);
+    try {
+        return mount(App, { target, props: { platform } });
+    } catch (error) {
+        platform.dispose();
+        throw error;
+    }
 }
 
 void start().catch((error: unknown) => {

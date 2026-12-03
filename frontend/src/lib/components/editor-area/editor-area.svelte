@@ -3,6 +3,7 @@
     import type { EditorManager } from "$lib/editors/manager";
     import { splitMinSize, type EditorChoice, type EditorGroup, type EditorWorkspace } from "$lib/editors/model";
     import { t } from "$lib/i18n";
+    import { usePlatform } from "$lib/platform/context";
     import EditorGroupPane from "./editor-group.svelte";
 
     interface Props {
@@ -12,6 +13,7 @@
     }
 
     let { manager, workspace, choices }: Props = $props();
+    const { preferences } = usePlatform();
     let dragging = $state<string>();
     let left: ReturnType<typeof ResizablePane> | undefined = $state();
     const groupId = "milo.workbench.editors";
@@ -38,6 +40,7 @@
 <ResizablePaneGroup
     id={groupId}
     autoSaveId={workspace.groups.length === 2 ? groupId : null}
+    storage={preferences}
     direction="horizontal"
     keyboardResizeBy={2}
 >

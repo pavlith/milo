@@ -1,8 +1,7 @@
 import { t } from "$lib/i18n";
-import { Events } from "@wailsio/runtime";
+import { nativeNotifications } from "$lib/platform/desktop/services";
 import { toast } from "svelte-sonner";
 import { get, writable } from "svelte/store";
-import { MiloNotificationChanged } from "../../../../bindings/events";
 import type {
     Change,
     Notification,
@@ -16,7 +15,7 @@ import { applyNotificationChange, notificationDelivery } from "./inbox";
 
 export const notificationCenterOpen = writable(false);
 
-export const notificationAPI = () => import("../../../../bindings/github.com/pavlith/milo/modules/notify/workbench");
+export const notificationAPI = nativeNotifications.connect;
 
 export function notificationStore(actions: ActionRegistry) {
     function show(item: Notification, forget: () => void) {
@@ -58,7 +57,7 @@ export function notificationStore(actions: ActionRegistry) {
             const api = await notificationAPI();
             return {
                 load: api.List,
-                listen: (receive) => Events.On(MiloNotificationChanged, ({ data }) => receive(data)),
+                listen: nativeNotifications.onChanged,
             };
         },
         applyNotificationChange,

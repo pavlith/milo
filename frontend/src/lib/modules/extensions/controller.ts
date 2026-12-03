@@ -4,12 +4,11 @@ import type { ContributionRegistry, PanelProps, RegisterContribution } from "$li
 import type { EditorManager } from "$lib/editors/manager";
 import type { EditorRendererProps } from "$lib/editors/registry";
 import { Box, FileText, Puzzle, Search, Terminal } from "@lucide/svelte";
-import { Events } from "@wailsio/runtime";
+import { nativeExtensions } from "$lib/platform/desktop/services";
 import type { Component } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import { get, writable, type Writable } from "svelte/store";
 import type { Surface } from "../../../../../sdk/typescript/index";
-import { MiloExtensionsChanged } from "../../../../bindings/events";
 import type { Activation, Package } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
 import type { Entry, Menu } from "../../../../bindings/github.com/pavlith/milo/sdk/go/protocol/models";
 import { workbenchOwner } from "../action/ids";
@@ -28,7 +27,7 @@ const icons: Readonly<Record<string, ActionIcon | undefined>> = {
     terminal: Terminal,
     search: Search,
 };
-const api = () => import("../../../../bindings/github.com/pavlith/milo/modules/extensions/workbench");
+const api = nativeExtensions.connect;
 
 function metadata({ id, title, order }: Entry) {
     return { id, title, order };
@@ -314,7 +313,7 @@ export function connectExtensions(
                     if (!state || state === "active" || state === "activating") return;
                     if (!(await release(id))) return;
                     await (await api()).Uninstall(id);
-                    onUninstall(id);
+                    if (!lifetime.signal.aborted) onUninstall(id);
                 }),
         });
     const disposeControls = registry.activate(extensionOwner, (add) => {
@@ -351,7 +350,7 @@ export function connectExtensions(
         );
     });
 
-    const off = Events.On(MiloExtensionsChanged, () => void refresh(true));
+    const off = nativeExtensions.onChanged(() => void refresh(true));
     const offVisibility = open.subscribe(schedulePoll);
     void refresh();
     return () => {

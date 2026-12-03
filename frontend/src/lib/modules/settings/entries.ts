@@ -1,3 +1,4 @@
+import type { PreferenceStorage } from "../../platform/types.ts";
 import type { Change, Setting, Snapshot } from "../../../../bindings/github.com/pavlith/milo/modules/settings/models";
 
 export function applySettings(snapshot: Snapshot, change: Change): Snapshot {
@@ -42,17 +43,17 @@ export function highlightSettingMatch(text: string, terms: readonly string[]) {
 
 export const settingsCategoryKey = "milo.workbench.settings-category";
 
-export function loadSettingsCategory(storage?: Pick<Storage, "getItem">) {
+export function loadSettingsCategory(storage: Pick<PreferenceStorage, "getItem">) {
     try {
-        return (storage ?? localStorage).getItem(settingsCategoryKey) || "general";
+        return storage.getItem(settingsCategoryKey) || "general";
     } catch {
         return "general";
     }
 }
 
-export function saveSettingsCategory(category: string, storage?: Pick<Storage, "setItem">) {
+export function saveSettingsCategory(category: string, storage: Pick<PreferenceStorage, "setItem">) {
     try {
-        (storage ?? localStorage).setItem(settingsCategoryKey, category);
+        storage.setItem(settingsCategoryKey, category);
     } catch {
         // Category navigation remains available without storage.
     }

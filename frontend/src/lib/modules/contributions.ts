@@ -1,19 +1,27 @@
 import type { ContributionRegistry } from "$lib/contributions";
+import type { PreferenceStorage } from "$lib/platform/types";
 import { Bell, ListTodo, Settings, Terminal } from "@lucide/svelte";
+import type { Component } from "svelte";
 import { get } from "svelte/store";
 import { actionIDs, workbenchOwner } from "./action/ids";
 import type { Action } from "./action/registry";
 import NotificationCenter from "./notify/center.svelte";
 import { notificationCenterOpen } from "./notify/state";
 import SettingsDialog from "./settings/settings-dialog.svelte";
-import { selectSettingsCategory, settings, settingsFocus, settingsOpen } from "./settings/state";
+import { createSettingsNavigation, settings, settingsFocus, settingsOpen } from "./settings/state";
 import TaskProgress from "./task/footer.svelte";
 
 const output = "milo.logger.output";
 const tasks = "milo.task.tasks";
 const available: Action["available"] = ({ layer }) => layer !== "modal";
 
-export function registerSystemContributions(registry: ContributionRegistry, showPanel: (id: string) => void) {
+export function registerSystemContributions(
+    registry: ContributionRegistry,
+    showPanel: (id: string) => void,
+    preferences: PreferenceStorage
+) {
+    const navigation = createSettingsNavigation(preferences);
+    const settingsDialog: Component = (anchor) => SettingsDialog(anchor, navigation);
     const disposeSettings = registry.activate("milo.settings", (add) => {
         add(
             "activity",
@@ -28,7 +36,7 @@ export function registerSystemContributions(registry: ContributionRegistry, show
         add(
             "view",
             { id: "milo.settings.dialog", title: "tab.settings", region: "overlay" },
-            { component: SettingsDialog }
+            { component: settingsDialog }
         );
         add(
             "action",
@@ -52,7 +60,7 @@ export function registerSystemContributions(registry: ContributionRegistry, show
                     );
                 },
                 run: ({ category }) => {
-                    if (category) selectSettingsCategory(category);
+                    if (category) navigation.selectCategory(category);
                     settingsFocus.capture();
                     settingsOpen.set(true);
                 },

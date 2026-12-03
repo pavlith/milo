@@ -1,10 +1,9 @@
 import type { ContributionRegistry } from "$lib/contributions";
 import { t } from "$lib/i18n";
 import { ListTodo, Trash2 } from "@lucide/svelte";
-import { Events } from "@wailsio/runtime";
+import { nativeActions, nativeSearch } from "$lib/platform/desktop/services";
 import { toast } from "svelte-sonner";
 import { get } from "svelte/store";
-import { MiloActionCatalogChanged, MiloSearchCatalogChanged } from "../../../bindings/events";
 import type { Reference as WireReference } from "../../../bindings/github.com/pavlith/milo/modules/action/models";
 import { ActionRejection, type ActionIcon, type ContextFlag, type Reference } from "./action/registry";
 import { connectCatalog, withSignal } from "./backend-catalog";
@@ -38,16 +37,13 @@ export function connectCommandBackend(registry: ContributionRegistry) {
         toast.error(get(t)("workbench.command.catalogError"));
     };
 
-    void Promise.all([
-        import("../../../bindings/github.com/pavlith/milo/modules/action/workbench"),
-        import("../../../bindings/github.com/pavlith/milo/modules/search/workbench"),
-    ])
+    void Promise.all([nativeActions.connect(), nativeSearch.connect()])
         .then(([actionAPI, searchAPI]) => {
             if (disposed) return;
             disconnect.push(
                 connectCatalog(
                     (signal) => withSignal(signal, actionAPI.List),
-                    (changed) => Events.On(MiloActionCatalogChanged, changed),
+                    nativeActions.onChanged,
                     ({ owner, binding, requires, delegates, icon, acceptsArguments, ...meta }) => {
                         const known = (flag: string): flag is ContextFlag => flags.includes(flag as ContextFlag);
                         const supported =
@@ -95,7 +91,7 @@ export function connectCommandBackend(registry: ContributionRegistry) {
             disconnect.push(
                 connectCatalog(
                     (signal) => withSignal(signal, searchAPI.List),
-                    (changed) => Events.On(MiloSearchCatalogChanged, changed),
+                    nativeSearch.onChanged,
                     ({ owner, ...meta }) =>
                         registry.register(
                             owner,

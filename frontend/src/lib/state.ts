@@ -2,6 +2,7 @@ import { EditorManager } from "./editors/manager.ts";
 import type { EditorInput, EditorWorkspace } from "./editors/model.ts";
 import { asRecord, restoreEditorWorkspace, serializeEditorWorkspace } from "./editors/persistence.ts";
 import type { EditorRegistry } from "./editors/registry.ts";
+import type { PreferenceStorage } from "./platform/types.ts";
 
 export const workbenchStorageKey = "milo.workbench";
 const workspaceVersion = 3;
@@ -27,10 +28,10 @@ export function restoreWorkbench(
     return manager.state;
 }
 
-export function loadWorkbench(registry: EditorRegistry, defaultEditor: EditorInput) {
+export function loadWorkbench(registry: EditorRegistry, defaultEditor: EditorInput, storage: Pick<PreferenceStorage, "getItem">) {
     let saved: unknown;
     try {
-        saved = JSON.parse(localStorage.getItem(workbenchStorageKey) ?? "null");
+        saved = JSON.parse(storage.getItem(workbenchStorageKey) ?? "null");
     } catch {
         // Unavailable storage and malformed JSON both use the default workspace.
     }
@@ -41,14 +42,14 @@ export function loadWorkbench(registry: EditorRegistry, defaultEditor: EditorInp
 // the timer fires, and keep the last successful write for equality checks.
 export function workspacePersistence(
     registry: EditorRegistry,
-    storage?: Pick<Storage, "getItem" | "setItem">,
+    storage: Pick<PreferenceStorage, "getItem" | "setItem">,
     delay = 250
 ) {
     let pending: EditorWorkspace | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let last: string | null = null;
     try {
-        last = (storage ?? localStorage).getItem(workbenchStorageKey);
+        last = storage.getItem(workbenchStorageKey);
     } catch {
         // Storage can be unavailable.
     }
@@ -62,7 +63,7 @@ export function workspacePersistence(
         try {
             const value = JSON.stringify({ version: workspaceVersion, editor: serializeEditorWorkspace(latest, registry) });
             if (value === last) return;
-            (storage ?? localStorage).setItem(workbenchStorageKey, value);
+            storage.setItem(workbenchStorageKey, value);
             last = value;
         } catch {
             // Keep the session usable and allow a subsequent flush to retry.

@@ -15,7 +15,6 @@
     import { focusWorkbenchRegion } from "$lib/components/workbench-focus";
     import { focusActiveEditor } from "$lib/components/editor-area/focus";
     import WorkbenchHeader, { paneIcons } from "$lib/components/workbench-header.svelte";
-    import { connectDesktop } from "$lib/desktop";
     import { registerWelcome } from "$lib/editors/builtins";
     import { activeTab } from "$lib/editors/model";
     import { t } from "$lib/i18n";
@@ -31,17 +30,22 @@
     import { registerBuiltinSearch } from "$lib/modules/search/builtins";
     import { settings, settingsOpen } from "$lib/modules/settings/state";
     import SettingsTheme from "$lib/modules/settings/theme.svelte";
+    import { providePlatform } from "$lib/platform/context";
+    import type { DesktopPlatform } from "$lib/platform/types";
     import { loadWorkbench, workspacePersistence, type ResizableRegion } from "$lib/state";
     import { registerEditorActions } from "$lib/workbench-editor-actions";
     import { registerLayoutActions } from "$lib/workbench-layout-actions";
     import { registerWorkbenchMenu } from "$lib/workbench-menu";
     import { createWorkbenchRuntime } from "$lib/workbench/shared/runtime";
     import { Columns2, Focus, Maximize2, MoveHorizontal, Redo2, RotateCcw, Search, Undo2, X } from "@lucide/svelte";
-    import { Application } from "@wailsio/runtime";
-    import { onMount } from "svelte";
+    import { onDestroy, onMount, untrack } from "svelte";
     import { writable } from "svelte/store";
     import { toast } from "svelte-sonner";
 
+    const props: { platform: DesktopPlatform } = $props();
+    const platform = untrack(() => props.platform);
+    providePlatform(platform);
+    const { preferences, window: windowControls, lifecycle } = platform;
     let layout: ReturnType<typeof WorkbenchLayout> | undefined = $state();
     let paletteOpen = $state(false);
     const extensionsOpen = writable(false);
@@ -49,7 +53,7 @@
     let paletteOrigin = $state.raw<HTMLElement>();
     let focusedElement = $state.raw<Element | null>(null);
     let customTitlebar = $state(false);
-    let panelPreference = $state.raw(loadContributionSelection(panelStorageKey));
+    let panelPreference = $state.raw(loadContributionSelection(panelStorageKey, preferences));
     const appName = "Milo";
     const dialog = new EditorCloseDialog();
     const runtime = createWorkbenchRuntime({
@@ -70,16 +74,18 @@
             toast.error($t("workbench.action." + failure, label));
         },
         registerEditors: registerWelcome,
-        loadWorkspace: (registry) => loadWorkbench(registry, { editorTypeId: welcomeEditor }),
+        loadWorkspace: (registry) => loadWorkbench(registry, { editorTypeId: welcomeEditor }, preferences),
         editorFeedback: dialog,
     });
     const { actions, contributions, registry, manager, lifetime } = runtime;
+    lifetime.add(platform.dispose);
+    onDestroy(() => { void lifetime.dispose(); });
     provideActions(actions);
     const { activities, views, menus: menu, headerActions, panels, statusItems } = contributions;
     let panelView = $derived(selectedPanel($panels, panelPreference));
     function setPanelPreference(entry?: ContributionSelection) {
         panelPreference = entry && { id: entry.id, owner: entry.owner };
-        saveContributionSelection(panelStorageKey, panelPreference);
+        saveContributionSelection(panelStorageKey, panelPreference, preferences);
     }
     function selectPanel(id: string) {
         const entry = $panels.find((panel) => panel.id === id);
@@ -147,7 +153,7 @@
             {
                 icon: X,
                 available,
-                run: () => Application.Quit(),
+                run: () => lifecycle.requestQuit(),
             }
         );
         for (const [index, id] of [actionIDs.focusFirstGroup, actionIDs.focusSecondGroup].entries()) {
@@ -187,7 +193,7 @@
     });
     registerSystemContributions(contributions, (id) => {
         if (selectPanel(id)) layout?.setOpen("panel", true);
-    });
+    }, preferences);
     registerBuiltinSearch(
         contributions,
         () => $actions,
@@ -200,17 +206,25 @@
 
     let overlays = $derived($views.filter((view): view is ComponentView => view.region === "overlay"));
 
-    const persistence = workspacePersistence(registry);
+    const persistence = workspacePersistence(registry, preferences);
     lifetime.add(() => persistence.dispose());
 
     onMount(() => {
-        const syncFocus = () => (focusedElement = document.activeElement);
+        const syncFocus = () => {
+            if (!lifetime.signal.aborted) focusedElement = document.activeElement;
+        };
         const settleFocus = () => queueMicrotask(syncFocus);
         document.addEventListener("focusin", syncFocus);
         lifetime.add(() => document.removeEventListener("focusin", syncFocus));
         document.addEventListener("focusout", settleFocus);
         lifetime.add(() => document.removeEventListener("focusout", settleFocus));
-        const disconnectDesktop = connectDesktop(manager, (titlebar) => (customTitlebar = titlebar), () => persistence.flush(manager.state));
+        const disconnectDesktop = lifecycle.connect(
+            (titlebar) => (customTitlebar = titlebar),
+            (approve) => manager.requestShutdown(() => {
+                persistence.flush(manager.state);
+                return approve();
+            })
+        );
         lifetime.add(disconnectDesktop);
         const disconnect = connectCommandBackend(contributions);
         lifetime.add(disconnect);
@@ -241,7 +255,6 @@
         const flushWorkspace = () => persistence.flush(manager.state);
         window.addEventListener("pagehide", flushWorkspace);
         lifetime.add(() => window.removeEventListener("pagehide", flushWorkspace));
-        return () => { void lifetime.dispose(); };
     });
 </script>
 
@@ -251,7 +264,7 @@
 <SettingsTheme />
 
 <div class="contents" inert={paletteOpen}>
-    <WorkbenchHeader {appName} {customTitlebar} items={$headerActions} {isRegionOpen} {isFocusMode}>
+    <WorkbenchHeader {appName} {customTitlebar} {windowControls} items={$headerActions} {isRegionOpen} {isFocusMode}>
         {#snippet applicationMenu()}<AppMenu {menu} />{/snippet}
     </WorkbenchHeader>
 

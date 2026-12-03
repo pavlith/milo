@@ -11,8 +11,7 @@
     import { availableSettingsCategory, filterSettings, highlightSettingMatch, settingsSearchTerms } from "./entries";
     import {
         resetSettingsCategory,
-        selectedSettingsCategory,
-        selectSettingsCategory,
+        type SettingsNavigation,
         settingPending,
         settings,
         settingsFocus,
@@ -20,6 +19,7 @@
         updateSetting,
     } from "./state";
 
+    let { selectedCategory, selectCategory }: SettingsNavigation = $props();
     onDestroy(() => settingsOpen.set(false));
     const categoryIcons: Record<string, typeof Settings> = {
         general: Settings,
@@ -40,7 +40,7 @@
     let terms = $derived(settingsSearchTerms(query));
     let all = $derived($settings.status === "ready" ? ($settings.value.entries ?? []) : []);
     let categories = $derived([...new Set(all.map(({ schema }) => schema.category))]);
-    let category = $derived(availableSettingsCategory(categories, $selectedSettingsCategory));
+    let category = $derived(availableSettingsCategory(categories, $selectedCategory));
     let categoryEntries = $derived(all.filter(({ schema }) => schema.category === category));
     let results = $derived(terms.length ? filterSettings(all, query, $t) : categoryEntries);
     let canReset = $derived(
@@ -108,7 +108,7 @@
                         title={categoryLabel(item)}
                         aria-current={active ? "page" : undefined}
                         onclick={() => {
-                            selectSettingsCategory(item);
+                            selectCategory(item);
                             query = "";
                         }}
                     >

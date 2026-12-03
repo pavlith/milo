@@ -13,8 +13,8 @@
     import { runGuarded } from "../operation-guard";
     import { filterNotifications, notificationSeverities } from "./inbox";
     import { actionReference } from "../command-backend";
-    import { resolveTheme } from "../settings/color-mode";
-    import { preference, settingPending, settings, themeID, toastsID, updateSetting } from "../settings/state";
+    import { usePlatform } from "$lib/platform/context";
+    import { preference, settingPending, settings, toastsID, updateSetting } from "../settings/state";
     import { notificationAPI, notificationCenterOpen, notificationStore } from "./state";
 
     const actions = useActions();
@@ -32,7 +32,7 @@
     const pending = new SvelteSet<string>();
     const bulkKey = "";
     let unread = $derived(items.reduce((count, item) => count + Number(!item.read), 0));
-    let theme = $derived(resolveTheme(preference($settings, themeID)?.value.text));
+    const { theme } = usePlatform();
     const icons = { "": Info, info: Info, success: CircleCheck, warning: TriangleAlert, error: CircleAlert };
 
     const severityStyles = {
@@ -248,4 +248,4 @@
         {/if}
     </Popover.Content>
 </Popover.Root>
-<Toaster {theme} closeButton position="bottom-right" />
+<Toaster theme={$theme} closeButton position="bottom-right" />

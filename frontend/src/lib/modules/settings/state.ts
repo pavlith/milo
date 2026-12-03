@@ -1,8 +1,8 @@
 import { dialogFocus } from "$lib/components/ui/dialog/dialog-focus";
-import { Events } from "@wailsio/runtime";
+import type { PreferenceStorage } from "$lib/platform/types";
+import { nativeSettings } from "$lib/platform/desktop/services";
 import { SvelteSet } from "svelte/reactivity";
 import { writable } from "svelte/store";
-import { MiloSettingsChanged } from "../../../../bindings/events";
 import type { Change, Setting, Snapshot } from "../../../../bindings/github.com/pavlith/milo/modules/settings/models";
 import { backendStore } from "../backend-store";
 import { runGuarded } from "../operation-guard";
@@ -15,18 +15,24 @@ export const editorStatusID = "settings.workbench.editor-status";
 
 export const settingsOpen = writable(false);
 export const settingsFocus = dialogFocus("[data-command-center]");
-export const selectedSettingsCategory = writable(loadSettingsCategory());
-
-export function selectSettingsCategory(category: string) {
-    selectedSettingsCategory.set(category);
-    saveSettingsCategory(category);
+export function createSettingsNavigation(storage: PreferenceStorage) {
+    const selectedCategory = writable(loadSettingsCategory(storage));
+    return {
+        selectedCategory,
+        selectCategory(category: string) {
+            selectedCategory.set(category);
+            saveSettingsCategory(category, storage);
+        },
+    };
 }
 
-export const settingsAPI = () => import("../../../../bindings/github.com/pavlith/milo/modules/settings/workbench");
+export type SettingsNavigation = ReturnType<typeof createSettingsNavigation>;
+
+export const settingsAPI = nativeSettings.connect;
 
 export const settings = backendStore<Snapshot, Change>(async () => {
     const api = await settingsAPI();
-    return { load: api.List, listen: (receive) => Events.On(MiloSettingsChanged, ({ data }) => receive(data)) };
+    return { load: api.List, listen: nativeSettings.onChanged };
 }, applySettings);
 
 type Mutation = (api: Awaited<ReturnType<typeof settingsAPI>>) => PromiseLike<void>;

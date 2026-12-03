@@ -1,9 +1,11 @@
+import type { PreferenceStorage } from "$lib/platform/types";
 import type { Pane } from "paneforge";
 import { tick } from "svelte";
 
 // Keep the configured expanded size as PaneForge's starting geometry, and
 // collapse panels on first use once that size can be remembered.
 export function collapseInitially(
+    storage: Pick<PreferenceStorage, "getItem">,
     group: string,
     pane: () => ReturnType<typeof Pane> | undefined,
     onReady?: () => void
@@ -13,7 +15,7 @@ export function collapseInitially(
         if (initialized) return;
         initialized = true;
         try {
-            if (localStorage.getItem(`paneforge:${group}`) !== null) {
+            if (storage.getItem(`paneforge:${group}`) !== null) {
                 onReady?.();
                 return;
             }

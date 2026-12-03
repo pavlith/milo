@@ -23,20 +23,21 @@
     import type { ResizableRegion } from "$lib/state";
     import { layoutRegions } from "$lib/workbench-layout-actions";
     import { Check, Copy, Ellipsis, Focus, Minus, PanelsTopLeft, RotateCcw, Search, Square, X } from "@lucide/svelte";
-    import { Events, Window } from "@wailsio/runtime";
+    import type { WindowControls } from "$lib/platform/types";
     import type { Snippet } from "svelte";
     import mark from "./milo-mark.svg";
 
     interface Props {
         appName: string;
         customTitlebar: boolean;
+        windowControls: WindowControls;
         applicationMenu: Snippet;
         items: readonly HeaderAction[];
         isRegionOpen: (region: ResizableRegion) => boolean;
         isFocusMode: () => boolean;
     }
 
-    let { appName, customTitlebar, applicationMenu, items, isRegionOpen, isFocusMode }: Props = $props();
+    let { appName, customTitlebar, windowControls, applicationMenu, items, isRegionOpen, isFocusMode }: Props = $props();
     const actions = useActions();
     let searchBinding = $derived($actions.find(({ id }) => id === actionIDs.search)?.binding);
     let searchShortcut = $derived(searchBinding ? formatShortcut(searchBinding) : "");
@@ -56,22 +57,7 @@
     $effect(() => {
         const element = header;
         if (!customTitlebar || !element) return;
-        let observed = false;
-        let disposed = false;
-
-        const offMaximize = Events.On(Events.Types.Common.WindowMaximise, () => {
-            observed = true;
-            maximized = true;
-        });
-        const offRestore = Events.On(Events.Types.Common.WindowUnMaximise, () => {
-            observed = true;
-            maximized = false;
-        });
-        void Window.IsMaximised()
-            .then((value) => {
-                if (!disposed && !observed) maximized = value;
-            })
-            .catch(report);
+        const off = windowControls.observeMaximized((value) => maximized = value);
 
         const doubleClick = (event: MouseEvent) => {
             if (
@@ -79,14 +65,12 @@
                 event.target instanceof Element &&
                 !event.target.closest("[data-header-control]")
             ) {
-                void Window.ToggleMaximise().catch(report);
+                void windowControls.toggleMaximize().catch(report);
             }
         };
         element.addEventListener("dblclick", doubleClick);
         return () => {
-            disposed = true;
-            offMaximize();
-            offRestore();
+            off();
             element.removeEventListener("dblclick", doubleClick);
         };
     });
@@ -273,17 +257,17 @@
                     {@render control(
                         $t("workbench.window.minimize"),
                         Minus,
-                        () => void Window.Minimise().catch(report)
+                        () => void windowControls.minimize().catch(report)
                     )}
                     {@render control(
                         maximizeLabel,
                         maximized ? Copy : Square,
-                        () => void Window.ToggleMaximise().catch(report)
+                        () => void windowControls.toggleMaximize().catch(report)
                     )}
                     {@render control(
                         $t("workbench.window.close"),
                         X,
-                        () => void Window.Close().catch(report),
+                        () => void windowControls.close().catch(report),
                         undefined,
                         undefined,
                         false,

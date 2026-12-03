@@ -11,7 +11,7 @@
     import { Input } from "$lib/components/ui/input";
     import { t } from "$lib/i18n";
     import { Ellipsis, FolderOpen } from "@lucide/svelte";
-    import { Dialogs } from "@wailsio/runtime";
+    import { nativeExtensions } from "$lib/platform/desktop/services";
     import { SvelteMap } from "svelte/reactivity";
     import type { Readable, Writable } from "svelte/store";
     import type { Package } from "../../../../bindings/github.com/pavlith/milo/modules/extensions/models";
@@ -66,12 +66,7 @@
         choosing = true;
         errors.delete(installKey);
         try {
-            const selected = await Dialogs.OpenFile({
-                Title: $t("extensions.browse"),
-                CanChooseDirectories: true,
-                CanChooseFiles: false,
-                AllowsMultipleSelection: false,
-            });
+            const selected = await nativeExtensions.chooseDirectory($t("extensions.browse"));
             if (selected) directory = selected;
         } catch {
             errors.set(installKey, $t("extensions.browseFailed"));

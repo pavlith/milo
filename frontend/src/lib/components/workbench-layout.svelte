@@ -13,6 +13,7 @@
     import { paneAction } from "$lib/modules/action/ids";
     import { useActions } from "$lib/modules/action/context";
     import { t } from "$lib/i18n";
+    import { usePlatform } from "$lib/platform/context";
     import { paneDefaults, type ResizableRegion } from "$lib/state";
     import { layoutRegions } from "$lib/workbench-layout-actions";
     import { X } from "@lucide/svelte";
@@ -43,11 +44,12 @@
 
     let { activities, views, manager, editor, choices, panel }: Props = $props();
     const actions = useActions();
+    const { preferences } = usePlatform();
     const actionDisabled = (action: NavigationView["action"], owner: string) => {
         $actions;
         return actions.status(action, owner) !== "enabled";
     };
-    let selection = $state.raw(loadContributionSelection(activityStorageKey));
+    let selection = $state.raw(loadContributionSelection(activityStorageKey, preferences));
     let activity = $derived(selectedActivity(activities, selection));
     let firstWithViews = $derived(activities.find(({ id, action }) => !action && hasActivityViews(views, id)));
     let navigation = $derived(
@@ -97,8 +99,9 @@
                 return panelOpen;
         }
     }
-    const collapseSecondary = collapseInitially(groups.secondary, () => secondary);
+    const collapseSecondary = collapseInitially(preferences, groups.secondary, () => secondary);
     const collapsePanel = collapseInitially(
+        preferences,
         groups.panel,
         () => bottom,
         () => (panelReady = true)
@@ -109,7 +112,7 @@
 
     function saveSelection(selected?: ContributionSelection) {
         selection = selected && { id: selected.id, owner: selected.owner };
-        saveContributionSelection(activityStorageKey, selection);
+        saveContributionSelection(activityStorageKey, selection, preferences);
     }
 
     export function forgetActivity(owner: string) {
@@ -237,6 +240,7 @@
     <ResizablePaneGroup
         id={groups.primary}
         autoSaveId={groups.primary}
+        storage={preferences}
         direction="horizontal"
         class="@container min-h-0 min-w-0 flex-1"
         data-sidebars-open={primaryOpen && secondaryOpen ? "" : undefined}
@@ -289,6 +293,7 @@
             <ResizablePaneGroup
                 id={groups.secondary}
                 autoSaveId={groups.secondary}
+                storage={preferences}
                 direction="horizontal"
                 keyboardResizeBy={2}
                 onLayoutChange={collapseSecondary}
@@ -297,6 +302,7 @@
                     <ResizablePaneGroup
                         id={groups.panel}
                         autoSaveId={groups.panel}
+                        storage={preferences}
                         direction="vertical"
                         keyboardResizeBy={2}
                         onLayoutChange={collapsePanel}

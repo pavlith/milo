@@ -6,7 +6,7 @@
     import { useActions } from "$lib/modules/action/context";
     import { actionIDs } from "$lib/modules/action/ids";
     import { ArrowDownToLine, Copy, Trash2 } from "@lucide/svelte";
-    import { Clipboard } from "@wailsio/runtime";
+    import { nativeLog } from "$lib/platform/desktop/services";
     import { Portal } from "bits-ui";
     import { untrack } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
@@ -81,7 +81,7 @@
     async function copy() {
         error = "";
         try {
-            await Clipboard.SetText(copyText(matching, selected));
+            await nativeLog.copy(copyText(matching, selected));
         } catch (cause) {
             error = String(cause);
         }

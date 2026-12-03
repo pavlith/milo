@@ -1,7 +1,6 @@
 <script lang="ts">
-    import { Call, Events } from "@wailsio/runtime";
     import { Button } from "$lib/components/ui/button";
-    import { onMount } from "svelte";
+    import { onDestroy, onMount, untrack } from "svelte";
     import { createWorkbenchRuntime } from "$lib/workbench/shared/runtime";
     import { createEditorNavigation } from "$lib/workbench/shared/navigation";
     import { registerWorkbenchSearch } from "$lib/workbench/shared/search";
@@ -9,27 +8,18 @@
     import type { Result, SearchGroup } from "$lib/modules/search/registry";
     import { activeTab } from "$lib/editors/model";
 
-    type Info = {
-        version: string;
-        os: string;
-        arch: string;
-        storageOK: boolean;
-        storageError?: string;
-    };
+    import type { AndroidPlatform, RuntimeInfo } from "$lib/platform/types";
 
-    const service = "github.com/pavlith/milo/mobile.Service";
-    const eventName = "milo:mobile-probe";
-    let info = $state<Info>();
+    const props: { platform: AndroidPlatform } = $props();
+    const platform = untrack(() => props.platform);
+    const { diagnostics, theme } = platform;
+    let info = $state<RuntimeInfo>();
     let connection = $state("Not tested");
     let eventStatus = $state("Not tested");
     let connectionError = $state("");
     let eventError = $state("");
     let testing = $state(false);
     let waiting = $state(false);
-    let dark = $state(false);
-    let pending = "";
-    let sequence = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     let actionError = $state("");
     const owner = "milo.mobile.diagnostics";
     const actionIds = { probe: owner + ".probe", event: owner + ".event", theme: owner + ".theme" };
@@ -39,6 +29,8 @@
         report: (failure, id) => { if (!lifetime.signal.aborted) actionError = id + ": " + failure; },
     });
 
+    lifetime.add(platform.dispose);
+    onDestroy(() => { void lifetime.dispose(); });
     let query = $state("");
     let groups = $state.raw<readonly SearchGroup[]>([]);
     let workspace = $state.raw(manager.state);
@@ -72,35 +64,19 @@
         return actions.invoke({ id }, owner);
     }
 
-    function withTimeout<T>(promise: PromiseLike<T>): Promise<T> {
-        return new Promise((resolve, reject) => {
-            const timeout = setTimeout(() => reject(new Error("Go response timed out")), 8000);
-            Promise.resolve(promise).then(
-                (value) => { clearTimeout(timeout); resolve(value); },
-                (error: unknown) => { clearTimeout(timeout); reject(error); }
-            );
-        });
-    }
-
-    async function probe() {
+    async function probe(signal: AbortSignal) {
         if (testing) return;
         testing = true;
         connection = "Testing";
         connectionError = "";
         info = undefined;
         try {
-            const response: unknown = await withTimeout(Call.ByName(service + ".Probe"));
-            if (lifetime.signal.aborted) return;
-            if (typeof response !== "object" || response === null) throw new Error("Invalid Go response");
-            const result = response as Partial<Info>;
-            if (result.os !== "android" || typeof result.version !== "string" ||
-                typeof result.arch !== "string" || typeof result.storageOK !== "boolean") {
-                throw new Error("Unexpected native runtime response");
-            }
-            info = result as Info;
+            const result = await diagnostics.probe(signal);
+            if (signal.aborted) return;
+            info = result;
             connection = "Connected";
         } catch (error) {
-            if (!lifetime.signal.aborted) {
+            if (!signal.aborted) {
                 connection = "Failed";
                 connectionError = String(error);
             }
@@ -109,48 +85,32 @@
         }
     }
 
-    function finishEvent(status: string, error = "") {
-        clearTimeout(timer);
-        timer = undefined;
-        pending = "";
-        waiting = false;
-        eventStatus = status;
-        eventError = error;
-    }
-
-    async function testEvent() {
+    async function testEvent(signal: AbortSignal) {
         if (waiting) return;
-        const nonce = Date.now().toString(36) + "-" + (++sequence).toString(36);
-        pending = nonce;
         waiting = true;
         eventStatus = "Waiting";
         eventError = "";
-        timer = setTimeout(() => {
-            if (pending === nonce) finishEvent("Failed", "No matching Go event received");
-        }, 8000);
         try {
-            await withTimeout(Call.ByName(service + ".EmitProbe", nonce));
+            await diagnostics.testEvent(signal);
+            if (!signal.aborted) eventStatus = "Received";
         } catch (error) {
-            if (!lifetime.signal.aborted && pending === nonce) finishEvent("Failed", String(error));
+            if (!signal.aborted) {
+                eventStatus = "Failed";
+                eventError = String(error);
+            }
+        } finally {
+            if (!lifetime.signal.aborted) waiting = false;
         }
     }
 
     function toggleTheme() {
-        dark = !dark;
-        document.documentElement.classList.toggle("dark", dark);
+        theme.setMode($theme === "dark" ? "light" : "dark");
     }
 
     onMount(() => {
-        dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        document.documentElement.classList.toggle("dark", dark);
-        const off = Events.On(eventName, ({ data }) => {
-            if (!lifetime.signal.aborted && pending && data === pending) finishEvent("Received");
-        });
-        lifetime.add(off);
-        lifetime.add(() => clearTimeout(timer));
         contributions.activate(owner, (add) => {
-            add("action", { id: actionIds.probe, title: "Test Go connection", delegates: [workbenchOwner] }, { enabled: () => !testing, run: probe });
-            add("action", { id: actionIds.event, title: "Test Go event", delegates: [workbenchOwner] }, { enabled: () => !waiting, run: testEvent });
+            add("action", { id: actionIds.probe, title: "Test Go connection", delegates: [workbenchOwner] }, { enabled: () => !testing, run: (_args, signal) => probe(signal) });
+            add("action", { id: actionIds.event, title: "Test Go event", delegates: [workbenchOwner] }, { enabled: () => !waiting, run: (_args, signal) => testEvent(signal) });
             add("action", { id: actionIds.theme, title: "Switch theme", delegates: [workbenchOwner] }, { run: toggleTheme });
             add("editor", { id: detailsId, title: "Runtime details", kind: "singleton", preview: false },
                 { load: () => import("./runtime-details.svelte") });
@@ -159,7 +119,6 @@
         registerWorkbenchSearch(contributions, () => actions.list(), () => registry.listChoices(), () => manager.state, () => translate);
         lifetime.add(manager.subscribe((state) => workspace = state));
         void invoke(actionIds.probe);
-        return () => { void lifetime.dispose(); };
     });
 </script>
 
@@ -171,7 +130,7 @@
         </header>
         <section class="space-y-2">
             <h1 class="text-3xl font-semibold tracking-tight">Mobile Foundation</h1>
-            <p class="text-base text-muted-foreground">M02.3 · Shared search and navigation</p>
+            <p class="text-base text-muted-foreground">Android runtime diagnostics</p>
         </section>
         {#if active}
             {@const registration = registry.get(active.editorTypeId)}
@@ -228,7 +187,7 @@
         <div class="flex flex-col gap-3">
             <Button class="h-12 text-base" onclick={() => void invoke(actionIds.probe)} disabled={testing}>Test Go connection</Button>
             <Button class="h-12 text-base" variant="outline" onclick={() => void invoke(actionIds.event)} disabled={waiting}>Test Go event</Button>
-            <Button class="h-12 text-base" variant="outline" onclick={() => void invoke(actionIds.theme)}>Switch to {dark ? "light" : "dark"} theme</Button>
+            <Button class="h-12 text-base" variant="outline" onclick={() => void invoke(actionIds.theme)}>Switch to {$theme === "dark" ? "light" : "dark"} theme</Button>
             <Button class="h-12 text-base" variant="outline" onclick={() => void actions.invoke({ id: actionIDs.openEditor, args: { choice: detailsId } }, workbenchOwner)}>Runtime details</Button>
         </div>
         {/if}

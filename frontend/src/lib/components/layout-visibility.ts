@@ -1,3 +1,4 @@
+import type { PreferenceStorage } from "../platform/types.ts";
 import type { Activity, View } from "../contributions.ts";
 import { validID } from "../modules/action/registry.ts";
 import { paneDefaults, type ResizableRegion } from "../state.ts";
@@ -8,10 +9,10 @@ export type ContributionSelection = Pick<Activity, "id" | "owner">;
 
 export function loadContributionSelection(
     key: string,
-    storage?: Pick<Storage, "getItem">
+    storage: Pick<PreferenceStorage, "getItem">
 ): ContributionSelection | undefined {
     try {
-        const value = JSON.parse((storage ?? localStorage).getItem(key) ?? "null");
+        const value = JSON.parse(storage.getItem(key) ?? "null");
         if (
             typeof value?.id === "string" &&
             typeof value?.owner === "string" &&
@@ -28,13 +29,12 @@ export function loadContributionSelection(
 
 export function saveContributionSelection(
     key: string,
-    selection?: ContributionSelection,
-    storage?: Pick<Storage, "setItem" | "removeItem">
+    selection: ContributionSelection | undefined,
+    storage: Pick<PreferenceStorage, "setItem" | "removeItem">
 ) {
     try {
-        const target = storage ?? localStorage;
-        if (selection) target.setItem(key, JSON.stringify({ id: selection.id, owner: selection.owner }));
-        else target.removeItem(key);
+        if (selection) storage.setItem(key, JSON.stringify({ id: selection.id, owner: selection.owner }));
+        else storage.removeItem(key);
     } catch {
         // Keep the current selection even when storage is unavailable.
     }

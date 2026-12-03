@@ -14,6 +14,7 @@
     import { commandKey, loadCommandHistory, rememberCommand } from "$lib/modules/action/history";
     import { highlightMatch, rankMatches, searchTerms } from "$lib/modules/search/fuzzy";
     import type { SearchGroup } from "$lib/modules/search/registry";
+    import { usePlatform } from "$lib/platform/context";
     import type { WorkbenchRuntime } from "$lib/workbench/shared/runtime";
     import { onDestroy, tick, untrack } from "svelte";
     import { rankWorkbenchActions } from "$lib/workbench/shared/search";
@@ -31,6 +32,7 @@
     } = $props();
 
     const actions = useActions();
+    const { preferences } = usePlatform();
     let groups = $state.raw<readonly SearchGroup[]>([]);
     let selected = $state("");
     let input = $state<HTMLInputElement | null>(null);
@@ -43,7 +45,7 @@
         finishSelection?.();
         finishSelection = undefined;
     });
-    let history = $state.raw(loadCommandHistory());
+    let history = $state.raw(loadCommandHistory(preferences));
     let commandMode = $derived(query.startsWith(">"));
     let shortcutMode = $derived(query.startsWith("?"));
     let terms = $derived(searchTerms(commandMode || shortcutMode ? query.slice(1) : query));
@@ -115,7 +117,7 @@
                 }),
         }).then((success) => {
             if (success && !lifetime.signal.aborted && action && action.listed !== false && !Object.keys(ref.args ?? {}).length) {
-                history = rememberCommand(history, action);
+                history = rememberCommand(history, action, preferences);
             }
         });
     }

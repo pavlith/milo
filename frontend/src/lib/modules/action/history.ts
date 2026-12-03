@@ -1,3 +1,4 @@
+import type { PreferenceStorage } from "../../platform/types.ts";
 import { validID } from "./registry.ts";
 
 export interface CommandHistoryEntry {
@@ -27,9 +28,9 @@ function uniqueEntries(entries: readonly unknown[]) {
 
 export const commandKey = ({ id, owner }: CommandHistoryEntry) => owner + ":" + id;
 
-export function loadCommandHistory(storage?: Pick<Storage, "getItem">): readonly CommandHistoryEntry[] {
+export function loadCommandHistory(storage: Pick<PreferenceStorage, "getItem">): readonly CommandHistoryEntry[] {
     try {
-        const value: unknown = JSON.parse((storage ?? localStorage).getItem(commandHistoryKey) ?? "[]");
+        const value: unknown = JSON.parse(storage.getItem(commandHistoryKey) ?? "[]");
         return Array.isArray(value) ? uniqueEntries(value) : [];
     } catch {
         return [];
@@ -39,11 +40,11 @@ export function loadCommandHistory(storage?: Pick<Storage, "getItem">): readonly
 export function rememberCommand(
     history: readonly CommandHistoryEntry[],
     entry: CommandHistoryEntry,
-    storage?: Pick<Storage, "setItem">
+    storage: Pick<PreferenceStorage, "setItem">
 ): readonly CommandHistoryEntry[] {
     const next = uniqueEntries([entry, ...history]);
     try {
-        (storage ?? localStorage).setItem(commandHistoryKey, JSON.stringify(next));
+        storage.setItem(commandHistoryKey, JSON.stringify(next));
     } catch {
         // Keep the session's recents when persistence is unavailable.
     }
