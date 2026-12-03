@@ -156,7 +156,7 @@
                 { load: () => import("./runtime-details.svelte") });
         });
         contributions.activate(workbenchOwner, navigation.register);
-        registerWorkbenchSearch(contributions, () => actions.list(), () => registry.listChoices(), () => manager.state, translate);
+        registerWorkbenchSearch(contributions, () => actions.list(), () => registry.listChoices(), () => manager.state, () => translate);
         lifetime.add(manager.subscribe((state) => workspace = state));
         void invoke(actionIds.probe);
         return () => { void lifetime.dispose(); };
