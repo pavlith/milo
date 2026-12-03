@@ -315,3 +315,26 @@
 .mobile-shell [data-runtime-status="failed"] {
     color: var(--destructive);
 }
+
+.mobile-record {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--mobile-gap);
+    padding: var(--mobile-padding);
+    overflow-wrap: anywhere;
+}
+
+.mobile-select {
+    min-block-size: var(--mobile-touch);
+    inline-size: 100%;
+    border: var(--mobile-border);
+    border-radius: var(--mobile-radius);
+    background: var(--background);
+    padding-inline: var(--mobile-gap);
+    font-size: var(--mobile-input);
+}
+
+.mobile-shell [data-sonner-toast] :is(button, [role="button"]) {
+    min-block-size: var(--mobile-touch);
+    min-inline-size: var(--mobile-touch);
+}

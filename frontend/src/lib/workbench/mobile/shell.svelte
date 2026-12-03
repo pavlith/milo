@@ -1,5 +1,8 @@
 <script lang="ts">
     import Activity from "@lucide/svelte/icons/activity";
+    import Bell from "@lucide/svelte/icons/bell";
+    import ListTodo from "@lucide/svelte/icons/list-todo";
+    import Terminal from "@lucide/svelte/icons/terminal";
     import House from "@lucide/svelte/icons/house";
     import Info from "@lucide/svelte/icons/info";
     import SearchIcon from "@lucide/svelte/icons/search";
@@ -13,11 +16,16 @@
     import { t } from "$lib/i18n";
     import { actionIDs, workbenchOwner } from "$lib/modules/action/ids";
     import { titleOf, type ActionContext } from "$lib/modules/action/registry";
+    import { Toaster } from "$lib/components/ui/sonner";
+    import { nativeCommandIcon } from "$lib/modules/command-icons";
+    import { connectCommandBackend } from "$lib/modules/command-backend";
+    import { withSignal } from "$lib/modules/backend-catalog";
+    import { registerBuiltinSearch } from "$lib/modules/search/builtins";
+    import { createSystemState, provideSystemState } from "$lib/modules/system-state";
     import { providePlatform } from "$lib/platform/context";
     import type { AndroidPlatform } from "$lib/platform/types";
     import { createEditorNavigation } from "../shared/navigation";
     import { createWorkbenchRuntime } from "../shared/runtime";
-    import { registerWorkbenchSearch } from "../shared/search";
     import ActionSheet from "./components/action-sheet.svelte";
     import AppBar from "./components/app-bar.svelte";
     import BottomNavigation from "./components/bottom-navigation.svelte";
@@ -31,6 +39,7 @@
     import { createMobilePreferences } from "./preferences";
     import { createMobileSearch, mobileSearchTranslation } from "./search";
     import Home from "./screens/home.svelte";
+    import { mobileSetting, registerMobileSystem } from "./system";
 
     const props: { platform: AndroidPlatform } = $props();
     const platform = untrack(() => props.platform);
@@ -76,7 +85,30 @@
         platform.navigation.nativeBack,
         dismissOverlay
     );
-    const preferences = createMobilePreferences(platform);
+    const system = createSystemState(platform.system, runtime);
+    provideSystemState(system);
+    const { settings } = system;
+    const { theme } = platform;
+    const preferences = createMobilePreferences(
+        platform,
+        settings,
+        async (mode, signal) => {
+            const api = await platform.system.settings.connect();
+            return withSignal(signal, () => api.ImportMobileTheme(mode));
+        },
+        lifetime.signal
+    );
+    const settingsCategory = writable<string | undefined>();
+    function mobileSettings() {
+        const state = get(settings);
+        return state.status === "ready" ? (state.value.entries?.filter(mobileSetting) ?? []) : [];
+    }
+    registerMobileSystem(contributions, navigation.openScreen, settingsId, mobileSettings, settingsCategory.set, {
+        settings: SettingsIcon,
+        notifications: Bell,
+        tasks: ListTodo,
+        output: Terminal,
+    });
     const diagnostics = registerMobileDiagnostics(runtime, platform.diagnostics);
     const search = createMobileSearch(runtime);
     const choices = writable(registry.listChoices());
@@ -104,7 +136,16 @@
         });
     };
 
-    setMobileContext({ runtime, navigation, preferences, diagnostics, search, choices, openResource });
+    setMobileContext({
+        runtime,
+        navigation,
+        preferences,
+        settingsCategory,
+        diagnostics,
+        search,
+        choices,
+        openResource,
+    });
 
     contributions.activate(mobileOwner, (add) => {
         add(
@@ -157,11 +198,17 @@
 
     const editors = createEditorNavigation(manager, undefined, navigation.showActiveResource);
     contributions.activate(workbenchOwner, editors.register);
-    registerWorkbenchSearch(
+    registerBuiltinSearch(
         contributions,
         () => actions.list(),
         () => registry.listChoices(),
         () => manager.state,
+        () => {
+            const state = get(settings);
+            return state.status === "ready"
+                ? { status: "ready", value: { ...state.value, entries: mobileSettings() } }
+                : state;
+        },
         () => mobileSearchTranslation(get(t))
     );
 
@@ -199,6 +246,16 @@
     });
 
     onMount(() => {
+        lifetime.add(
+            connectCommandBackend(
+                contributions,
+                platform.system,
+                () => {
+                    actionError = get(t)("workbench.command.catalogError");
+                },
+                nativeCommandIcon
+            )
+        );
         // WebView adjustResize covers the layout viewport. Some hosts resize only the visual viewport.
         const viewport = window.visualViewport;
         function resize() {
@@ -226,6 +283,16 @@
     style:--mobile-visible-top={viewportTop + "px"}
     style:--mobile-obscured-bottom={obscuredBottom + "px"}
 >
+    <Toaster
+        theme={$theme}
+        position="top-center"
+        offset={{ top: "calc(var(--mobile-top) + 60px)" }}
+        mobileOffset={{
+            top: "calc(var(--mobile-top) + 60px)",
+            left: "calc(var(--mobile-padding) + var(--mobile-left))",
+            right: "calc(var(--mobile-padding) + var(--mobile-right))",
+        }}
+    />
     <AppBar
         title={$t(screen?.id === homeId ? "mobile.app" : (resource?.title ?? screen?.title ?? "mobile.app"))}
         home={screen?.id === homeId}

@@ -18,6 +18,7 @@ export const [getMobileContext, setMobileContext] = createContext<{
     runtime: WorkbenchRuntime;
     navigation: ReturnType<typeof createMobileNavigation>;
     preferences: ReturnType<typeof createMobilePreferences>;
+    settingsCategory: import("svelte/store").Writable<string | undefined>;
     diagnostics: ReturnType<typeof registerMobileDiagnostics>;
     search: ReturnType<typeof createMobileSearch>;
     choices: Readable<readonly EditorChoice[]>;

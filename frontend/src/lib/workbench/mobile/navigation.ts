@@ -44,7 +44,7 @@ export function createMobileNavigation(
     }
 
     function openScreen(id: string) {
-        if (!lifetime.signal.aborted && screens.some((screen) => screen.id === id && screen.placement === "screen")) {
+        if (!lifetime.signal.aborted && screens.some((screen) => screen.id === id)) {
             push({ kind: "screen", id });
         }
     }

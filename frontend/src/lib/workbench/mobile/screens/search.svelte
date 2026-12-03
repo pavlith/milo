@@ -1,8 +1,8 @@
 <script lang="ts">
-    import SearchIcon from "@lucide/svelte/icons/search";
     import { untrack } from "svelte";
-    import * as InputGroup from "$lib/components/ui/input-group";
     import { t } from "$lib/i18n";
+    import { useSystemState } from "$lib/modules/system-state";
+    import SearchField from "../components/search-field.svelte";
     import ListItem from "../components/list-item.svelte";
     import Section from "../components/section.svelte";
     import State from "../components/state.svelte";
@@ -15,6 +15,7 @@
         diagnostics,
         choices,
     } = getMobileContext();
+    const { settings } = useSystemState();
     const labels = $derived(mobileSearchTranslation($t));
     const hasInput = $derived(!!$query.trim());
     const pending = $derived($groups.some((group) => group.pending));
@@ -27,6 +28,7 @@
         $actions;
         $diagnostics;
         $choices;
+        $settings;
         const input = $query;
         const providers = $searches;
         return untrack(() => run(input, providers));
@@ -34,19 +36,7 @@
 </script>
 
 <div class="grid gap-4">
-    <InputGroup.Root class="min-h-(--mobile-touch)">
-        <InputGroup.Addon><SearchIcon class="size-5" aria-hidden="true" /></InputGroup.Addon>
-        <InputGroup.Input
-            type="search"
-            class="mobile-search-input min-h-(--mobile-touch) text-(length:--mobile-input)"
-            bind:value={$query}
-            maxlength={256}
-            autocomplete="off"
-            enterkeyhint="search"
-            aria-label={$t("workbench.search")}
-            placeholder={$t("workbench.search.placeholder")}
-        />
-    </InputGroup.Root>
+    <SearchField bind:value={$query} label={$t("workbench.search")} placeholder={$t("workbench.search.placeholder")} />
 
     {#if hasInput}
         {#each $groups as group (group.provider.id)}

@@ -1,13 +1,41 @@
 <script lang="ts">
     import Activity from "@lucide/svelte/icons/activity";
     import FileText from "@lucide/svelte/icons/file-text";
+    import { actionIDs, workbenchOwner } from "$lib/modules/action/ids";
+    import { useSystemState } from "$lib/modules/system-state";
     import { t } from "$lib/i18n";
     import ListItem from "../components/list-item.svelte";
     import Section from "../components/section.svelte";
     import State from "../components/state.svelte";
     import { getMobileContext } from "../context";
+    import { notificationsId, tasksId } from "../system";
 
-    const { choices, diagnostics, openResource } = getMobileContext();
+    const {
+        choices,
+        diagnostics,
+        openResource,
+        runtime: { actions, contributions, lifetime },
+    } = getMobileContext();
+    const { notifications, tasks } = useSystemState();
+    const { mobileDestinations } = contributions;
+    const unread = $derived(
+        $notifications.status === "ready"
+            ? ($notifications.value.items ?? []).filter(({ read }) => !read).length
+            : undefined
+    );
+    const active = $derived($tasks.status === "ready" ? ($tasks.value.active ?? []).length : undefined);
+    const systemLinks = $derived([
+        {
+            id: notificationsId,
+            action: actionIDs.notifications,
+            description: unread === undefined ? undefined : $t("mobile.notify.unreadCount", unread),
+        },
+        {
+            id: tasksId,
+            action: actionIDs.tasks,
+            description: active === undefined ? undefined : $t("mobile.task.activeCount", active),
+        },
+    ]);
     const status = $derived($diagnostics.connection.status);
 </script>
 
@@ -25,6 +53,21 @@
         </span>
     </div>
 </section>
+
+<Section title={$t("mobile.system.title")}>
+    {#each systemLinks as link (link.id)}
+        {@const destination = $mobileDestinations.find(({ id }) => id === link.id)}
+        {#if destination}
+            <ListItem
+                title={$t(destination.title)}
+                icon={destination.icon}
+                description={link.description}
+                navigates
+                onclick={() => void actions.invoke({ id: link.action }, workbenchOwner, { signal: lifetime.signal })}
+            />
+        {/if}
+    {/each}
+</Section>
 
 {#if $choices.length}
     <Section title={$t("mobile.resources")}>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { get } from "svelte/store";
+import { get, writable } from "svelte/store";
 import { actionIDs, workbenchOwner } from "../src/lib/modules/action/ids.ts";
 import { createAndroidAdapter } from "../src/lib/platform/mobile/adapter.ts";
 import { eventAction, registerMobileDiagnostics } from "../src/lib/workbench/mobile/diagnostics.ts";
@@ -222,34 +222,99 @@ function platformFixture(host = {}) {
     return { platform, profile, storage, colors, themeChanges };
 }
 
-test("mobile theme validates persisted values and applies changes when profile access fails", (t) => {
-    const { platform, profile, storage, colors, themeChanges } = platformFixture();
-    t.after(platform.dispose);
-    profile.set(mobileThemeKey, "invalid");
-    const preferences = createMobilePreferences(platform);
-    assert.deepEqual(get(preferences), { mode: "system", available: true });
-    assert.equal(colors.at(-1), "dark");
-
-    preferences.setTheme("light");
-    assert.equal(colors.at(-1), "light");
-    assert.equal(profile.get(mobileThemeKey), "light");
-    assert.equal(get(createMobilePreferences(platform)).mode, "light");
-
-    storage.setItem = () => {
-        throw new Error("write denied");
+function themeSnapshot(text = "system", overridden = false) {
+    return {
+        status: "ready",
+        value: { revision: 1, entries: [{ schema: { id: "settings.appearance.theme" }, value: { text }, overridden }] },
     };
-    preferences.setTheme("dark");
-    assert.deepEqual(get(preferences), { mode: "dark", available: false });
+}
+
+test("mobile imports a valid legacy theme and clears it only after the backend commits", async (t) => {
+    const { platform, profile, colors } = platformFixture();
+    const lifetime = new AbortController();
+    t.after(() => {
+        lifetime.abort();
+        platform.dispose();
+    });
+    profile.set(mobileThemeKey, "dark");
+    const state = writable({ status: "loading" });
+    let confirm;
+    const preferences = createMobilePreferences(
+        platform,
+        state,
+        (mode, signal) => {
+            assert.equal(mode, "dark");
+            assert.equal(signal, lifetime.signal);
+            return new Promise((resolve) => (confirm = resolve));
+        },
+        lifetime.signal
+    );
     assert.equal(colors.at(-1), "dark");
-    assert.equal(profile.get(mobileThemeKey), "light");
+    state.set(themeSnapshot());
+    assert.equal(get(preferences).migrating, true);
+    await settle();
+    assert.equal(profile.get(mobileThemeKey), "dark");
+
+    const saved = themeSnapshot("dark", true);
+    state.set(saved);
+    confirm(saved.value.entries[0]);
+    await settle();
+    assert.equal(profile.has(mobileThemeKey), false);
+    assert.equal(get(preferences).migrating, false);
+    state.set(themeSnapshot("light", true));
+    assert.equal(colors.at(-1), "light");
+});
+
+test("mobile honors an existing Go theme and retains the legacy key if migration fails", async (t) => {
+    const { platform, profile, colors } = platformFixture();
+    const lifetime = new AbortController();
+    t.after(() => {
+        lifetime.abort();
+        platform.dispose();
+    });
+    profile.set(mobileThemeKey, "dark");
+    const state = writable(themeSnapshot("light", true));
+    const preferences = createMobilePreferences(
+        platform,
+        state,
+        async () => {
+            throw new Error("private write failed");
+        },
+        lifetime.signal
+    );
+    assert.equal(colors.at(-1), "light");
+    await settle();
+    assert.equal(get(preferences).migrationFailed, true);
+    assert.equal(profile.get(mobileThemeKey), "dark");
+    preferences.setSessionTheme("dark");
+    assert.equal(get(preferences).temporary, true);
+    assert.equal(colors.at(-1), "dark");
+    assert.equal(profile.get(mobileThemeKey), "dark");
+});
+
+test("mobile theme prefers Go when the legacy profile cannot be read", (t) => {
+    const { platform, storage, colors, themeChanges } = platformFixture();
+    const lifetime = new AbortController();
+    t.after(() => {
+        lifetime.abort();
+        platform.dispose();
+    });
     storage.getItem = () => {
         throw new Error("read denied");
     };
-    const fallback = createMobilePreferences(platform);
-    assert.deepEqual(get(fallback), { mode: "system", available: false });
+    const state = writable(themeSnapshot());
+    const preferences = createMobilePreferences(
+        platform,
+        state,
+        () => assert.fail("unexpected migration"),
+        lifetime.signal
+    );
+    assert.equal(get(preferences).mode, "system");
     themeChanges.matches = false;
     themeChanges.dispatchEvent(new Event("change"));
     assert.equal(colors.at(-1), "light");
+    state.set(themeSnapshot("dark", true));
+    assert.equal(colors.at(-1), "dark");
 });
 
 test("mobile runtime disposal stops native listeners, provider requests and resource sessions", async (t) => {
