@@ -62,6 +62,9 @@ importers:
       '@milo-platform/ui':
         specifier: workspace:*
         version: link:../pkgs/ui
+      '@milo-platform/workbench':
+        specifier: workspace:*
+        version: link:../pkgs/workbench
       '@wailsio/runtime':
         specifier: 3.2.0-nightly.20261123
         version: 3.2.0-nightly.20261123
@@ -161,6 +164,16 @@ importers:
       tailwind-variants:
         specifier: ^4.0.2
         version: 4.0.2
+    devDependencies:
+      svelte:
+        specifier: 5.59.1
+        version: 5.59.1(@typescript-eslint/types@8.58.1)
+
+  pkgs/workbench:
+    dependencies:
+      '@lucide/svelte':
+        specifier: ^1.80.0
+        version: 1.80.0(svelte@5.59.1(@typescript-eslint/types@8.58.1))
     devDependencies:
       svelte:
         specifier: 5.59.1

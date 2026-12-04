@@ -2,11 +2,13 @@
 
 Milo uses a single pnpm workspace. Packages are internal MIT-licensed implementation; the public extension bridge and compatibility entrypoints remain in sdk/typescript. Huly is an architectural reference, not a source dependency.
 
-## Current migration (P01)
+## Current migration (P02 foundation)
 
 - `@milo-platform/theme`: canonical host color tokens and Tailwind theme mappings; preserve the existing palette and host layout rules.
 - `@milo-platform/ui`: portable Button, Avatar, SearchInput and Segmented plus shared CSS and settings styles. SDK entrypoints delegate to these implementations without changing their public props.
 - All seventeen shadcn groups live in `pkgs/ui/shadcn/`; the host keeps re-export entrypoints and aliases for existing imports. Shared class utilities and Tailwind menu/focus utilities also live in the package. Dialog, Command and Sonner receive reactive labels through the shared UI context; host translation dictionaries remain in frontend. The extension fallback palette remains unchanged; host appearance still flows via the SDK bridge.
+
+- `@milo-platform/workbench`: host-independent contribution and menu registries, editor models and lifecycle, actions, search, shared runtime and navigation. Existing frontend imports are compatibility re-exports. Desktop/mobile shells, native adapters, dictionaries and host contribution registration remain in frontend.
 
 ## Target packages
 
@@ -23,4 +25,4 @@ Milo uses a single pnpm workspace. Packages are internal MIT-licensed implementa
 
 Create packages only when consumers exist. Do not copy Huly EPL-2.0 code into MIT packages. Avoid imports from packages into frontend or domain plugins; pass runtime capabilities explicitly. Native bindings and plugin isolation stay at the existing host boundary.
 
-Next: verify P01, extract Workbench (P02), then adapt contribution models and data views. Build and verify Linux/Android and standalone Mail/Hello World through existing Taskfile/CI.
+Next: verify the extracted runtime, move the Workbench presentation and shell composition behind explicit host interfaces (P02), then adapt contribution models and data views. Build and verify Linux/Android and standalone Mail/Hello World through existing Taskfile/CI.

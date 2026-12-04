@@ -13,9 +13,8 @@ import russian from "../locale/ru.json" with { type: "json" };
 export type { Locale, LocalePreference };
 
 // Extension strings carry their own fallback and bypass the Core dictionary.
-export type LocalizedText = Readonly<{ en: string; ru?: string }>;
-export type DisplayText = string | LocalizedText;
-export type Translate = (text: DisplayText, ...args: (string | number)[]) => string;
+import type { Translate } from "@milo-platform/workbench/model/text";
+export type { LocalizedText, DisplayText, Translate } from "@milo-platform/workbench/model/text";
 
 export function createLocaleState(
     device: Pick<Window, "navigator" | "addEventListener" | "removeEventListener">,

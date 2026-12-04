@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createWorkbenchRuntime } from "../src/lib/workbench/shared/runtime.ts";
+import { createWorkbenchRuntime as packagedRuntime, EditorManager } from "@milo-platform/workbench";
 
 const options = () => ({
     context: () => ({ layer: "workbench", flags: ["workbench"] }),
@@ -119,4 +120,11 @@ test("unmount cancels an active action through its registration lifetime", async
     await runtime.lifetime.dispose();
     assert.equal(signal.aborted, true);
     assert.equal(await running, false);
+});
+
+test("host compatibility entrypoint uses the packaged runtime and editor manager", async () => {
+    assert.equal(createWorkbenchRuntime, packagedRuntime);
+    const runtime = createWorkbenchRuntime(options());
+    assert.ok(runtime.manager instanceof EditorManager);
+    await runtime.lifetime.dispose();
 });
