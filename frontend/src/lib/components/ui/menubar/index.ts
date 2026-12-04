@@ -1,13 +1,1 @@
-export { default as CheckboxItem } from "./menubar-checkbox-item.svelte";
-export { default as Content } from "./menubar-content.svelte";
-export { default as GroupHeading } from "./menubar-group-heading.svelte";
-export { default as Group } from "./menubar-group.svelte";
-export { default as Item } from "./menubar-item.svelte";
-export { default as Menu } from "./menubar-menu.svelte";
-export { default as Separator } from "./menubar-separator.svelte";
-export { default as Shortcut } from "./menubar-shortcut.svelte";
-export { default as SubContent } from "./menubar-sub-content.svelte";
-export { default as SubTrigger } from "./menubar-sub-trigger.svelte";
-export { default as Sub } from "./menubar-sub.svelte";
-export { default as Trigger } from "./menubar-trigger.svelte";
-export { default as Root } from "./menubar.svelte";
+export * from "@milo-platform/ui/menubar";

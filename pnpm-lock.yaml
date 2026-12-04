@@ -59,6 +59,9 @@ importers:
       '@milo-platform/theme':
         specifier: workspace:*
         version: link:../pkgs/theme
+      '@milo-platform/ui':
+        specifier: workspace:*
+        version: link:../pkgs/ui
       '@wailsio/runtime':
         specifier: 3.2.0-nightly.20261123
         version: 3.2.0-nightly.20261123
@@ -133,6 +136,25 @@ importers:
   pkgs/theme: {}
 
   pkgs/ui:
+    dependencies:
+      '@lucide/svelte':
+        specifier: ^1.80.0
+        version: 1.80.0(svelte@5.59.1(@typescript-eslint/types@8.58.1))
+      bits-ui:
+        specifier: 2.22.0
+        version: 2.22.0(@internationalized/date@3.12.4)(svelte@5.59.1(@typescript-eslint/types@8.58.1))
+      clsx:
+        specifier: ^2.1.1
+        version: 2.1.1
+      paneforge:
+        specifier: 1.0.2
+        version: 1.0.2(patch_hash=7cee3fd860b4dae2e8cb15cfc82d6cca173f5dad9b2d4b29ace82ee2127b875f)(svelte@5.59.1(@typescript-eslint/types@8.58.1))
+      tailwind-merge:
+        specifier: ^3.7.1
+        version: 3.7.1
+      tailwind-variants:
+        specifier: ^4.0.2
+        version: 4.0.2
     devDependencies:
       svelte:
         specifier: 5.59.1

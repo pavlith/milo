@@ -1,1 +1,1 @@
-export { default as Input } from "./input.svelte";
+export * from "@milo-platform/ui/input";

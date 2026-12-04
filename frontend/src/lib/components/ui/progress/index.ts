@@ -1,1 +1,1 @@
-export { default as Progress } from "./progress.svelte";
+export * from "@milo-platform/ui/progress";

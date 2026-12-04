@@ -1,1 +1,1 @@
-export { default as Switch } from "./switch.svelte";
+export * from "@milo-platform/ui/switch";

@@ -18,6 +18,20 @@
         "noEmit": true,
         "allowImportingTsExtensions": true,
         "paths": {
+            "$lib/components/ui/alert-dialog/*": ["../pkgs/ui/shadcn/alert-dialog/*"],
+            "$lib/components/ui/button/*": ["../pkgs/ui/shadcn/button/*"],
+            "$lib/components/ui/context-menu/*": ["../pkgs/ui/shadcn/context-menu/*"],
+            "$lib/components/ui/dropdown-menu/*": ["../pkgs/ui/shadcn/dropdown-menu/*"],
+            "$lib/components/ui/input/*": ["../pkgs/ui/shadcn/input/*"],
+            "$lib/components/ui/input-group/*": ["../pkgs/ui/shadcn/input-group/*"],
+            "$lib/components/ui/menubar/*": ["../pkgs/ui/shadcn/menubar/*"],
+            "$lib/components/ui/popover/*": ["../pkgs/ui/shadcn/popover/*"],
+            "$lib/components/ui/progress/*": ["../pkgs/ui/shadcn/progress/*"],
+            "$lib/components/ui/resizable/*": ["../pkgs/ui/shadcn/resizable/*"],
+            "$lib/components/ui/sidebar/*": ["../pkgs/ui/shadcn/sidebar/*"],
+            "$lib/components/ui/switch/*": ["../pkgs/ui/shadcn/switch/*"],
+            "$lib/components/ui/tabs/*": ["../pkgs/ui/shadcn/tabs/*"],
+            "$lib/components/ui/tooltip/*": ["../pkgs/ui/shadcn/tooltip/*"],
             "$lib": ["./src/lib"],
             "$lib/*": ["./src/lib/*"]
         }

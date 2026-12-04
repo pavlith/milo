@@ -13,7 +13,7 @@
 
 ## Shared frontend packages
 
-`pkgs/theme` owns the Carbon-inspired color tokens and Tailwind mappings used by the host. `pkgs/ui` owns portable Svelte UI primitives and shared settings styles. The TypeScript SDK keeps its existing UI paths as compatibility entrypoints. The existing host shadcn components and Workbench remain in `frontend/` during the first migration step. Packages must not import host bindings or plugin code. See [package architecture](PACKAGES.md).
+`pkgs/theme` owns the Carbon-inspired color tokens and Tailwind mappings used by the host. `pkgs/ui` owns portable Svelte UI primitives and shared settings styles. The TypeScript SDK keeps its existing UI paths as compatibility entrypoints. Independent host shadcn groups live in `pkgs/ui/shadcn`; localized Dialog, Command and Sonner and the Workbench remain in `frontend/`. Packages must not import host bindings or plugin code. See [package architecture](PACKAGES.md).
 
 ## Platform boundaries
 

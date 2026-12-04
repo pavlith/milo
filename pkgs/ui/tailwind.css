@@ -1,0 +1,17 @@
+@utility ui-focus {
+    &:focus-visible {
+        outline: 1px solid var(--ring);
+        outline-offset: -2px;
+    }
+}
+
+@utility menu-surface {
+    @apply bg-popover text-popover-foreground border-border z-50 rounded-md border p-1 shadow-md;
+}
+
+@utility menu-row {
+    @apply ui-focus relative flex min-h-7 cursor-default items-center gap-2 rounded-sm px-2 py-1 text-sm select-none;
+    @apply data-disabled:pointer-events-none data-disabled:opacity-50 data-inset:pl-8;
+    @apply focus:bg-selection focus:text-selection-foreground data-highlighted:bg-selection data-highlighted:text-selection-foreground;
+    @apply [&_svg:not([class*='size-'])]:size-toolbar-icon [&_svg]:pointer-events-none [&_svg]:shrink-0;
+}

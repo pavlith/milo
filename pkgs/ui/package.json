@@ -6,12 +6,37 @@
     "license": "MIT",
     "exports": {
         "./portable/*": "./portable/*",
-        "./settings.css": "./settings.css"
+        "./settings.css": "./settings.css",
+        "./alert-dialog": "./shadcn/alert-dialog/index.ts",
+        "./button": "./shadcn/button/index.ts",
+        "./context-menu": "./shadcn/context-menu/index.ts",
+        "./dropdown-menu": "./shadcn/dropdown-menu/index.ts",
+        "./input": "./shadcn/input/index.ts",
+        "./input-group": "./shadcn/input-group/index.ts",
+        "./menubar": "./shadcn/menubar/index.ts",
+        "./popover": "./shadcn/popover/index.ts",
+        "./progress": "./shadcn/progress/index.ts",
+        "./resizable": "./shadcn/resizable/index.ts",
+        "./sidebar": "./shadcn/sidebar/index.ts",
+        "./switch": "./shadcn/switch/index.ts",
+        "./tabs": "./shadcn/tabs/index.ts",
+        "./tooltip": "./shadcn/tooltip/index.ts",
+        "./utils": "./utils.ts",
+        "./shadcn/*": "./shadcn/*",
+        "./tailwind.css": "./tailwind.css"
     },
     "peerDependencies": {
         "svelte": "^5.0.0"
     },
     "devDependencies": {
         "svelte": "5.59.1"
+    },
+    "dependencies": {
+        "@lucide/svelte": "^1.80.0",
+        "bits-ui": "2.22.0",
+        "clsx": "^2.1.1",
+        "paneforge": "1.0.2",
+        "tailwind-merge": "^3.7.1",
+        "tailwind-variants": "^4.0.2"
     }
 }
