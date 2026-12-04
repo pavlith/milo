@@ -20,7 +20,8 @@
     import Segmented from "../../../sdk/typescript/ui/segmented.svelte";
     import MessageRow from "./mail-list-item.svelte";
     import Star from "./star-icon.svelte";
-    import { listDateFormatter } from "./presentation";
+    import { listDateFormatter } from "@milo-platform/view/dates";
+    import { toggleSelection } from "@milo-platform/view/selection";
 
     let {
         client,
@@ -87,8 +88,7 @@
 
     function toggleChecked(id: number) {
         if (job.busy) return;
-        if (checked.includes(id)) checked = checked.filter((item) => item !== id);
-        else if (checked.length < maxSelection) checked = [...checked, id];
+        checked = toggleSelection(checked, id, maxSelection);
     }
 
     async function mark(ids: number[], unread: boolean, source = folder.id) {

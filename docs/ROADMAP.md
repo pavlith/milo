@@ -19,8 +19,8 @@ Huly Platform is an architectural reference, not a runtime dependency. Preserve 
 | A03 | Shared shadcn-svelte UI library | Completed; theme, portable UI and all 17 shadcn groups extracted | A02 |
 | A04 | Platform and plugin runtime consolidation | In progress; shared registries extracted; host adapters and resource model alignment remain | A02 |
 | A05 | Shared Workbench extraction | Implemented; latest package-export CI verification pending | A03, A04 |
-| A06 | Model and presentation primitives | Planned | A04, A05 |
-| A07 | Mail plugin migration to shared primitives | Planned | A06 |
+| A06 | Model and presentation primitives | In progress; shared view pagination, dates and bounded selection extracted; CI pending | A04, A05 |
+| A07 | Mail plugin migration to shared primitives | In progress; initial view consumers migrated with A06 | A06 |
 | A08 | Consolidation, cleanup and Linux/Android verification | Planned | A07 |
 
 The shared packages use `pkgs/` (see [package architecture](PACKAGES.md)). P01–P02 package work overlaps A03–A05; it is not a second roadmap. Linux and Android passed together on `7e000e7`; Linux also passed on `e3ca491`. The newest direct-export migration `43a24fd` still needs its own CI result. Native device acceptance is tracked separately.

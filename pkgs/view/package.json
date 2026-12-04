@@ -1,0 +1,12 @@
+{
+    "name": "@milo-platform/view",
+    "version": "0.0.1",
+    "private": true,
+    "type": "module",
+    "license": "MIT",
+    "exports": {
+        "./pagination": "./pagination.ts",
+        "./selection": "./selection.ts",
+        "./dates": "./dates.ts"
+    }
+}
