@@ -1,11 +1,10 @@
 <script lang="ts" generics="T">
     import type { Snippet } from "svelte";
-    import { latestRequest } from "./pagination";
     import ListView from "./list-view.svelte";
     import ListItem from "./list-item.svelte";
     let { label, load, keyOf, select, result, failed, empty, minimum = 1, query = $bindable(""), showInput = true }: {
         label: string;
-        load: (search: string) => Promise<readonly T[]>;
+        load: (search: string, signal: AbortSignal) => Promise<readonly T[]>;
         keyOf: (item: T) => string | number;
         select: (item: T) => void;
         result: Snippet<[T]>;
@@ -17,7 +16,6 @@
     } = $props();
     let items = $state.raw<readonly T[]>([]);
     let status = $state<"idle" | "loading" | "ready" | "failed">("idle");
-    const requests = latestRequest();
 
     $effect(() => {
         const input = query.trim();
@@ -25,20 +23,20 @@
         items = [];
         status = "idle";
         if (input.length < minimum) return;
-        const current = requests.begin();
+        const request = new AbortController();
         status = "loading";
         const timer = setTimeout(async () => {
             try {
-                const response = await search(input);
-                if (current()) {
+                const response = await search(input, request.signal);
+                if (!request.signal.aborted) {
                     items = response;
                     status = "ready";
                 }
             } catch {
-                if (current()) status = "failed";
+                if (!request.signal.aborted) status = "failed";
             }
         }, 180);
-        return () => { clearTimeout(timer); requests.invalidate(); };
+        return () => { clearTimeout(timer); request.abort(); };
     });
 </script>
 

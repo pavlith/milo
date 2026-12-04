@@ -45,7 +45,8 @@ export function contactClient(bridge: ContactTransport) {
     const { query, mutate, open } = ownedClient(owner, bridge);
     const ref = ({ id, revision }: Ref) => ({ id, revision });
     return {
-        list: (view: View, after = "") => query<{ items: Summary[]; next: string }>("list", { ...view, after }),
+        list: (view: View, after = "", signal?: AbortSignal) =>
+            query<{ items: Summary[]; next: string }>("list", { ...view, after }, signal),
         get: (id: string) => query<Contact | null>("get", { id }),
         groups: () => query<Group[]>("groups"),
         duplicates: (id: string) => query<Summary[]>("duplicates", { id }),

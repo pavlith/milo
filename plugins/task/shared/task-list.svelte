@@ -4,6 +4,8 @@
     import SearchInput from "@milo-platform/extension-ui/ui/search-input.svelte";
     import ListView from "@milo-platform/view/list-view.svelte";
     import ListItem from "@milo-platform/view/list-item.svelte";
+    import Board from "@milo-platform/view/board.svelte";
+    import PageStatus from "@milo-platform/view/page-status.svelte";
     import FilterBar from "@milo-platform/view/filter-bar.svelte";
     import ViewOptions from "@milo-platform/view/view-options.svelte";
     import ValueSelector from "@milo-platform/view/value-selector.svelte";
@@ -20,7 +22,7 @@
     let projects = $state.raw<string[]>([]);
     let warning = $state(false);
     let acting = $state(false);
-    const tasks = paged((after) => client.list($state.snapshot(query), after), "", (task: Task) => task.id);
+    const tasks = paged((after, signal) => client.list($state.snapshot(query), after, signal), "", (task: Task) => task.id);
     let statusOptions = $derived(statuses.map((value) => ({ value, label: t(value) })));
     let priorityOptions = $derived(priorities.map((value) => ({ value, label: t(value) })));
 
@@ -73,26 +75,12 @@
             options={[{ value: "title", label: t("name") }, { value: "due", label: t("due") }, { value: "priority", label: t("priority") }]} />
     </ViewOptions>
     {#if warning}<p role="alert">{t("actionFailed")}</p>{/if}
-    {#if tasks.failed}
-        <p role="alert">{t("failed")}</p><Button onclick={() => tasks.refresh()}>{t("retry")}</Button>
-    {:else if tasks.loading && !tasks.loaded}
-        <p role="status">{t("loading")}</p>
-    {:else if !tasks.items.length}
-        <p>{t("empty")}</p>
-    {/if}
+    <PageStatus page={tasks} loading={t("loading")} failed={t("failed")} empty={t("empty")}>
+        {#snippet retry()}<Button onclick={() => tasks.refresh()}>{t("retry")}</Button>{/snippet}
+    </PageStatus>
     {#if layout === "board" && tasks.items.length}
-        <div class="task-board">
-            {#each statuses.filter((status) => !query.status || query.status === status) as status (status)}
-                <section aria-label={t(status)}>
-                    <h3>{t(status)}</h3>
-                    <ListView items={tasks.items.filter((task) => task.status === status)} keyOf={(task) => task.id}>
-                        {#snippet row(task)}
-                            <ListItem class="task-card">{@render item(task)}</ListItem>
-                        {/snippet}
-                    </ListView>
-                </section>
-            {/each}
-        </div>
+        <Board columns={statusOptions.filter(({ value }) => !query.status || query.status === value)}
+            items={tasks.items} columnOf={(task) => task.status} keyOf={(task) => task.id} card={item} />
     {:else if tasks.items.length}
         <ListView items={tasks.items} keyOf={(task) => task.id} aria-label={t("title")}>
             {#snippet row(task)}

@@ -7,8 +7,8 @@
     import ListItem from "@milo-platform/view/list-item.svelte";
     import FilterButton from "@milo-platform/view/filter-button.svelte";
     import ObjectSearchBox from "@milo-platform/view/object-search-box.svelte";
+    import PageStatus from "@milo-platform/view/page-status.svelte";
     import ViewSelector from "@milo-platform/view/view-selector.svelte";
-    import { latestRequest } from "@milo-platform/view/pagination";
     import { paged } from "@milo-platform/view/paged.svelte";
     import { sizeLabel, maxBytes, type DriveClient, type Entry, type PathItem } from "./client";
     import { translator, type Locale } from "./i18n";
@@ -31,11 +31,9 @@
     let progress = $state<number>();
     let currentTransfer: AbortController | undefined;
     let dialog: HTMLDialogElement;
-    const pathRequest = latestRequest();
-    const entries = paged(async (after) => {
-        const current = after ? undefined : pathRequest.begin();
-        const result = await client.list({ parent, search, trash, global }, after);
-        if (current?.()) path = result.path;
+    const entries = paged(async (after, signal) => {
+        const result = await client.list({ parent, search, trash, global }, after, signal);
+        if (!after && !signal.aborted) path = result.path;
         return result;
     }, "", (entry: Entry) => entry.id);
     let columns = $derived([{ id: "name", title: t("name") }, { id: "size", title: t("size") }, { id: "updated", title: t("updated") }, { id: "actions", title: t("actions") }]);
@@ -44,7 +42,7 @@
     $effect(() => {
         parent; trash; search; global;
         untrack(() => { entries.invalidate(true); void entries.refresh(); });
-        return () => { entries.invalidate(); pathRequest.invalidate(); };
+        return () => entries.invalidate();
     });
     $effect(() => {
         if (parent && path.at(-1)?.id !== parent) return;
@@ -87,7 +85,8 @@
     function edit(entry: Entry, mode: "rename" | "move") {
         target = entry; name = entry.name; form = mode; dialog.close();
     }
-    const findFolder = async (value: string) => (await client.list({ parent: "", search: value, trash: false, global: true })).items.filter((entry) => entry.kind === "folder");
+    const findFolder = async (value: string, signal: AbortSignal) =>
+        (await client.list({ parent: "", search: value, trash: false, global: true }, "", signal)).items.filter((entry) => entry.kind === "folder");
 </script>
 
 <section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("title")}>
@@ -149,10 +148,9 @@
         </div>
     {/if}
     {#if failed}<p role="alert">{t(failed)}</p>{/if}
-    {#if entries.failed}
-        <p role="alert">{t("failed")}</p><Button onclick={() => entries.refresh()}>{t("retry")}</Button>
-    {:else if entries.loading && !entries.loaded}<p role="status">{t("loading")}</p>
-    {:else if !entries.items.length}<p>{t("empty")}</p>{/if}
+    <PageStatus page={entries} loading={t("loading")} failed={t("failed")} empty={t("empty")}>
+        {#snippet retry()}<Button onclick={() => entries.refresh()}>{t("retry")}</Button>{/snippet}
+    </PageStatus>
     {#if entries.items.length}
         {#if layout === "table" && !mobile}
             <div class="plugin-table">

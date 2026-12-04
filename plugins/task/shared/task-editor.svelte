@@ -21,7 +21,10 @@
     let warning = $state(false);
     let revision = 0;
     let confirm: HTMLDialogElement;
-    const children = paged((after) => client.list({ ...filters(), parent: task?.id ?? "" }, after), "", (child: Task) => child.id);
+    const children = paged(
+        (after, signal) => client.list({ ...filters(), parent: task?.id ?? "" }, after, signal),
+        "", (child: Task) => child.id
+    );
     const snapshot = (value: Task) => JSON.stringify($state.snapshot(value));
     let dirty = $derived(!!task && snapshot(task) !== original);
     let statusOptions = $derived(statuses.map((value) => ({ value, label: t(value) })));

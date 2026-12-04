@@ -15,7 +15,7 @@
     const lifetime = new AbortController();
     let selected = $state.raw<Version>();
     let version = $derived(selected ?? { version: entry.version, size: entry.size, mime: entry.mime, created: entry.updated });
-    let changes = paged(async (before) => client.versions(entry.id, before), 0, (item: Version) => item.version);
+    const changes = paged((before, signal) => client.versions(entry.id, before, signal), 0, (item: Version) => item.version);
     let response = $state.raw<Copy>();
     let loading = $state(false);
     let replacing = $state(false);

@@ -1,7 +1,7 @@
-import { latestRequest, mergePage, readPages, type Page } from "./pagination";
+import { mergePage, readPages, type Page } from "./pagination";
 
-export function paged<T, C>(load: (cursor: C) => Promise<Page<T, C>>, start: C, key: (item: T) => string | number) {
-    const request = latestRequest();
+export function paged<T, C>(load: (cursor: C, signal: AbortSignal) => Promise<Page<T, C>>, start: C, key: (item: T) => string | number) {
+    let active: AbortController | undefined;
     let items = $state.raw<readonly T[]>([]);
     let next = $state(start);
     let loading = $state(false);
@@ -11,20 +11,28 @@ export function paged<T, C>(load: (cursor: C) => Promise<Page<T, C>>, start: C, 
 
     async function read(append: boolean, requested = count) {
         if (append && (loading || !next)) return;
-        const current = request.begin();
+        active?.abort();
+        const request = new AbortController();
+        active = request;
         loading = true;
         failed = false;
         try {
-            const result = await readPages(load, append ? next : start, append ? 1 : requested, key, current);
-            if (!result || !current()) return;
+            const result = await readPages(
+                (cursor) => load(cursor, request.signal), append ? next : start, append ? 1 : requested, key,
+                () => !request.signal.aborted
+            );
+            if (!result || request.signal.aborted) return;
             items = append ? mergePage(items, result.items, key) : result.items;
             next = result.next;
             count = append ? count + 1 : requested;
             loaded = true;
         } catch {
-            if (current()) failed = true;
+            if (!request.signal.aborted) failed = true;
         } finally {
-            if (current()) loading = false;
+            if (active === request) {
+                active = undefined;
+                loading = false;
+            }
         }
     }
 
@@ -50,7 +58,8 @@ export function paged<T, C>(load: (cursor: C) => Promise<Page<T, C>>, start: C, 
         more: () => read(true),
         refresh: (pages?: number) => read(false, pages),
         invalidate(reset = false) {
-            request.invalidate();
+            active?.abort();
+            active = undefined;
             loading = false;
             if (reset) {
                 items = [];

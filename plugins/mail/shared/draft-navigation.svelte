@@ -15,8 +15,8 @@
     let openFailed = $state(false);
     const pageSize = 20;
     const drafts = paged(
-        async (after) => {
-            const page = await client.drafts(after);
+        async (after, signal) => {
+            const page = await client.drafts(after, signal);
             return { items: page.slice(0, pageSize), next: page.length > pageSize ? page[pageSize - 1].id : "" };
         },
         "",

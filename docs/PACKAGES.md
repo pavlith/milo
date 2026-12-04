@@ -28,7 +28,7 @@ Milo uses a single pnpm workspace. Packages are internal MIT-licensed implementa
 
 Create packages only when consumers exist. Do not copy Huly EPL-2.0 code into MIT packages. Avoid imports from packages into frontend or domain plugins; pass runtime capabilities explicitly. Native bindings and plugin isolation stay at the existing host boundary.
 
-The reactive page controller receives a caller-owned loader and item key. Mail uses it for accounts, folders, messages and drafts across Linux and Android. The draft view uses the shared keyed list and retains the loaded page count when a Mail revision refreshes the open list.
+The reactive page controller passes an abort signal to caller-owned loaders and ignores results from replaced requests. Mail uses it for accounts, folders, messages and drafts across Linux and Android. The draft view retains its loaded page count on revision refresh. Mail, Contacts, Drive and My Tasks use the same loading, failure and empty-state component for their primary lists. My Tasks supplies its status labels, card content and status selector to the reusable board. The status selector works with a keyboard and on touchscreens.
 
 The frontend test suite checks imports across shared packages, the TypeScript SDK and domain plugins, including direct paths and native runtime imports. A04 continues with the application, navigator and widget models. A06 and A07 cover shared presentation and its Mail consumers. Adapt each contract with its first consumer and use the existing contribution registry for ownership. Host composition roots own platform and service lifecycle. The Taskfile and CI cover Linux, Android and standalone builds of Mail, Contacts, Drive, My Tasks and Hello World.
 

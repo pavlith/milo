@@ -24,7 +24,7 @@
     import { toggleSelection } from "@milo-platform/view/selection";
     import ListView from "@milo-platform/view/list-view.svelte";
     import ListItem from "@milo-platform/view/list-item.svelte";
-    import EmptyState from "@milo-platform/view/empty-state.svelte";
+    import PageStatus from "@milo-platform/view/page-status.svelte";
 
     let {
         client,
@@ -64,7 +64,7 @@
     let disposed = false;
 
     const messages = paged(
-        (before) => client.messages(folder.id, query, before, filter === "unread", filter === "favorite"),
+        (before, signal) => client.messages(folder.id, query, before, filter === "unread", filter === "favorite", signal),
         0,
         (item) => item.ID
     );
@@ -258,16 +258,11 @@
 
     <div class={mobile ? "" : "mail-scroll"} bind:this={scroll}>
         {#if openingFailed}<p class="mail-chrome mail-error" role="alert">{t("openFailed")}</p>{/if}
-        {#if messages.failed}
-            <div class="mail-chrome mail-stack">
-                <p class="mail-error" role="alert">{t("messagesFailed")}</p>
-                <div><Button onclick={refresh}>{t("retry")}</Button></div>
-            </div>
-        {:else if !messages.loaded}
-            <EmptyState class="mail-chrome mail-muted" role="status" message={t("loading")} />
-        {:else if !messages.items.length}
-            <EmptyState class="mail-chrome mail-muted" message={t(query.trim() ? "noMatches" : filter === "unread" ? "noUnread" : filter === "favorite" ? "noFavorites" : "noMessages")} />
-        {/if}
+        <PageStatus page={messages} class={messages.failed ? "mail-chrome mail-error" : "mail-chrome mail-muted"}
+            loading={t("loading")} failed={t("messagesFailed")}
+            empty={t(query.trim() ? "noMatches" : filter === "unread" ? "noUnread" : filter === "favorite" ? "noFavorites" : "noMessages")}>
+            {#snippet retry()}<div class="mail-chrome"><Button onclick={refresh}>{t("retry")}</Button></div>{/snippet}
+        </PageStatus>
         <ListView items={messages.items} keyOf={(message) => message.ID}>
             {#snippet row(message)}
                 {@const active = selectedMessage

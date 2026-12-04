@@ -88,19 +88,19 @@ export function mailClient(transport: Transport) {
         subscribeVisible: transport.subscribeVisible,
         contactMail: transport.contactMail,
         draft: (id: string) => query<Draft | null>("draft", {id}),
-        drafts: (after = "") => query<Draft[]>("drafts", {after}),
+        drafts: (after = "", signal?: AbortSignal) => query<Draft[]>("drafts", { after }, signal),
         saveDraft: (draft: Draft) => invoke("draft-save", draftArgs(draft)),
         smtpSettings: (account: string) => query<SMTPSettings | null>("smtp-settings", {account}),
         openDraft: (id: string) => open("open-draft", id),
         newDraft: () => open("open-draft", resourceID()),
-        accounts: (after: string, imapOnly: boolean) =>
+        accounts: (after: string, imapOnly: boolean, signal?: AbortSignal) =>
             query<{ accounts: Account[]; next: string; available: boolean }>(imapOnly ? "imap-accounts" : "mailboxes", {
                 after,
-            }),
-        folders: (account: string, after = "") =>
-            query<{ folders: Folder[]; next: string }>("folders", { account, after, limit: 20 }),
+            }, signal),
+        folders: (account: string, after = "", signal?: AbortSignal) =>
+            query<{ folders: Folder[]; next: string }>("folders", { account, after, limit: 20 }, signal),
         folder: (id: string) => query<Folder | null>("folder", { id }),
-        async messages(folderId: string, search: string, beforeId: number, unreadOnly = false, favoriteOnly = false) {
+        async messages(folderId: string, search: string, beforeId: number, unreadOnly = false, favoriteOnly = false, signal?: AbortSignal) {
             const page = await query<{ Messages: Summary[]; NextBeforeID: number }>("messages", {
                 folderId,
                 search,
@@ -108,7 +108,7 @@ export function mailClient(transport: Transport) {
                 ...(favoriteOnly ? { favoriteOnly } : {}),
                 beforeId,
                 limit: 20,
-            });
+            }, signal);
             return { items: page.Messages, next: page.NextBeforeID };
         },
         message: (resource: string | undefined) => query<Message>("message", messageQuery(resource)),

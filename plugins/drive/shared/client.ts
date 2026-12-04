@@ -17,10 +17,11 @@ export function driveClient(transport: OwnedTransport, exportDrive?: (id: string
     const { query, mutate, open } = ownedClient(owner, transport);
     const ref = ({ id, revision }: Ref) => ({ id, revision });
     return {
-        list: (input: { parent: string; search: string; trash: boolean; global?: boolean }, after = "") =>
-            query<Directory>("list", { ...input, after }),
+        list: (input: { parent: string; search: string; trash: boolean; global?: boolean }, after = "", signal?: AbortSignal) =>
+            query<Directory>("list", { ...input, after }, signal),
         entry: (id: string) => query<Entry>("entry", { id }),
-        versions: (id: string, before = 0) => query<{ items: Version[]; next: number }>("versions", { id, before }),
+        versions: (id: string, before = 0, signal?: AbortSignal) =>
+            query<{ items: Version[]; next: number }>("versions", { id, before }, signal),
         read: async (id: string, version: number, size: number, signal: AbortSignal) => {
             if (!Number.isSafeInteger(size) || size < 0 || size > maxBytes) throw new RangeError("Invalid Drive file size");
             const bytes = new Uint8Array(size);

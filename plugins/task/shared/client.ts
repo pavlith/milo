@@ -23,7 +23,8 @@ export function taskClient(transport: OwnedTransport) {
     const { query, mutate, open } = ownedClient(owner, transport);
     const ref = ({ id, revision }: Ref) => ({ id, revision });
     return {
-        list: (input: Filters, after = "") => query<{ items: Task[]; next: string }>("list", { ...input, after }),
+        list: (input: Filters, after = "", signal?: AbortSignal) =>
+            query<{ items: Task[]; next: string }>("list", { ...input, after }, signal),
         get: (id: string) => query<Task | null>("get", { id }),
         projects: () => query<string[]>("projects"),
         save: (task: Task) => mutate("save", task),

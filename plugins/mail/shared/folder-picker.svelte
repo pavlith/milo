@@ -29,8 +29,8 @@
     } = $props();
 
     const list = paged(
-        async (after) => {
-            const { folders, next } = await client.folders(account, after);
+        async (after, signal) => {
+            const { folders, next } = await client.folders(account, after, signal);
             return { items: folders, next };
         },
         "",

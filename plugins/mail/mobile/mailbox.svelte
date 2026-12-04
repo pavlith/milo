@@ -21,8 +21,8 @@
     const restoringFolder = latestRequest();
 
     const list = paged(
-        async (after) => {
-            const { accounts, next } = await client.accounts(after, false);
+        async (after, signal) => {
+            const { accounts, next } = await client.accounts(after, false, signal);
             return { items: accounts, next };
         },
         "",

@@ -12,6 +12,8 @@
         "./list-view.svelte": "./list-view.svelte",
         "./list-item.svelte": "./list-item.svelte",
         "./empty-state.svelte": "./empty-state.svelte",
+        "./page-status.svelte": "./page-status.svelte",
+        "./board.svelte": "./board.svelte",
         "./sorting": "./sorting.ts",
         "./filtering": "./filtering.ts",
         "./grouping": "./grouping.ts",

@@ -25,9 +25,9 @@
     let addForm = $state(untrack(() => section === "add"));
 
     const list = paged(
-        async (after) => {
-            const page = await client.accounts(after, true);
-            if (!after) available = page.available;
+        async (after, signal) => {
+            const page = await client.accounts(after, true, signal);
+            if (!after && !signal.aborted) available = page.available;
             return { items: page.accounts, next: page.next };
         },
         "",

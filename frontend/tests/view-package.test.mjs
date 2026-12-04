@@ -64,7 +64,7 @@ test("Mail and mobile Notifications consume keyed native lists from the view pac
         assert.ok(source.includes("<ListView"));
         assert.ok(source.includes("<ListItem"));
     }
-    assert.ok(read("plugins/mail/shared/inbox.svelte").includes("<EmptyState"));
+    assert.ok(read("plugins/mail/shared/inbox.svelte").includes("<PageStatus"));
 });
 
 test("view collection helpers preserve stable order, source arrays and multi-word matching", () => {

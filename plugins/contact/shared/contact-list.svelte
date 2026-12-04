@@ -2,7 +2,7 @@
     import { untrack } from "svelte";
     import Button from "@milo-platform/extension-ui/ui/button.svelte";
     import DataTable from "@milo-platform/view/data-table.svelte";
-    import EmptyState from "@milo-platform/view/empty-state.svelte";
+    import PageStatus from "@milo-platform/view/page-status.svelte";
     import FilterBar from "@milo-platform/view/filter-bar.svelte";
     import FilterButton from "@milo-platform/view/filter-button.svelte";
     import GroupedList from "@milo-platform/view/grouped-list.svelte";
@@ -41,7 +41,7 @@
     let menuItem = $state.raw<Summary>();
     let menu: HTMLDialogElement;
     const groupsRequest = latestRequest();
-    const list = paged((after) => client.list($state.snapshot(view), after), "", (item: Summary) => item.id);
+    const list = paged((after, signal) => client.list($state.snapshot(view), after, signal), "", (item: Summary) => item.id);
     let columns = $derived([
         { id: "select", title: t("select"), width: "5rem" }, { id: "name", title: t("name") },
         { id: "email", title: t("email") }, { id: "phone", title: t("phone") },
@@ -155,9 +155,9 @@
                 <Button disabled={busy || !selection.length} onclick={() => askDelete(selected())}>{t("delete")}</Button>
             </div>
         {/if}
-        {#if list.loading && !list.loaded}<EmptyState role="status" message={t("loading")} />
-        {:else if list.failed}<EmptyState role="alert" message={t("failed")} /><Button onclick={() => list.refresh()}>{t("retry")}</Button>
-        {:else if list.loaded && !list.items.length}<EmptyState message={t(view.search.trim() ? "noResults" : "empty")} />{/if}
+        <PageStatus page={list} loading={t("loading")} failed={t("failed")} empty={t(view.search.trim() ? "noResults" : "empty")}>
+            {#snippet retry()}<Button onclick={() => list.refresh()}>{t("retry")}</Button>{/snippet}
+        </PageStatus>
         {#if list.items.length}
             {#if layout === "table" && !mobile}
                 <div class="plugin-table">
