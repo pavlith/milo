@@ -16,7 +16,7 @@ function showStages() {
     }
     const roadmap = readFileSync(path, "utf8");
     const active = [];
-    for (const row of roadmap.matchAll(/^\| ([\d.MDX]+) \| (.+?) \| ((?:In progress|Implemented;[^|]*pending)[^|]*?) \|/gm)) {
+    for (const row of roadmap.matchAll(/^\| ([\d.AMDXP]+) \| (.+?) \| ((?:In progress|Implemented;[^|]*pending)[^|]*?) \|/gm)) {
         const title = row[2].replace(/\[([^\]]+)\]\([^)]+\)/, "$1");
         active.push(`  ${row[1]} ${title} — ${row[3]}`);
     }
@@ -27,7 +27,8 @@ function context() {
     console.log(`Branch ${redact(branch())}`);
     console.log(`Repository
   desktop/, core/, services/  Go host, lifecycle and built-in services
-  frontend/              Svelte Workbench, shared runtime and bindings
+  frontend/              Host composition, native adapters and bindings
+  pkgs/                  Shared theme, UI and Workbench packages
   sdk/, plugins/, examples/  Public plugin contracts and implementations
   mobile/, host_android.go, build/android/  Android host and packaging
   build/linux/, wails.yaml, .github/          Linux packaging and platform CI
@@ -36,6 +37,7 @@ Documentation
   AGENTS.md, CONTRIBUTING.md, docs/README.md       Start here
   docs/ARCHITECTURE.md, docs/MODULES.md            Core contracts
   docs/WORKBENCH.md, docs/EXTENSIONS.md            UI and extension contracts
+  docs/PACKAGES.md                                Shared package boundaries
   docs/MOBILE.md, docs/CI.md                      Platform verification
   docs/ROADMAP.md, docs/stages/, docs/DEVELOPMENT.md`);
     showStages();

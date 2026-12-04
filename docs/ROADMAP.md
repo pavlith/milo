@@ -14,16 +14,18 @@ Huly Platform is an architectural reference, not a runtime dependency. Preserve 
 
 | Stage | Scope | Status | Depends on |
 | --- | --- | --- | --- |
-| A01 | Repository and internal naming alignment | In progress; source directories and Go module paths relocated, naming and verification pending | — |
-| A02 | Root pnpm workspace and dependency resolution | Implemented; frozen install and CI verification pending | A01 |
-| A03 | Shared shadcn-svelte UI library | Planned | A02 |
-| A04 | Platform and plugin runtime consolidation | Planned | A02 |
-| A05 | Shared Workbench extraction | Planned | A03, A04 |
+| A01 | Repository and internal naming alignment | Completed; public protocol names retained intentionally | — |
+| A02 | Root pnpm workspace and dependency resolution | Completed; Linux and Android CI passed on 7e000e7 | A01 |
+| A03 | Shared shadcn-svelte UI library | Completed; theme, portable UI and all 17 shadcn groups extracted | A02 |
+| A04 | Platform and plugin runtime consolidation | In progress; shared registries extracted; host adapters and resource model alignment remain | A02 |
+| A05 | Shared Workbench extraction | Implemented; latest package-export CI verification pending | A03, A04 |
 | A06 | Model and presentation primitives | Planned | A04, A05 |
 | A07 | Mail plugin migration to shared primitives | Planned | A06 |
 | A08 | Consolidation, cleanup and Linux/Android verification | Planned | A07 |
 
-A01–A02 are one implementation increment. Move `modules/` to `services/`, `extensions/mail/` to `plugins/mail/`, `extensions/examples/hello-world/` to `examples/hello-world/`, and desktop-specific host composition to `desktop/`. Keep a single frontend entrypoint and shared build until the Workbench extraction; retain root Wails configuration and existing public Go SDK module path. Consolidate the three pnpm lockfiles into one root workspace, preserving dependency versions and explicit peer dependencies. Replace checkout-relative frontend links with workspace dependencies. Regenerate bindings and update Go replacements, packaging, CI, Tailwind scanning and AI verification tools. Do not change plugin IDs, API v1 wire protocol, grants, application identifiers or persisted data paths as a consequence of source naming changes. No new empty packages or Huly source imports in this increment.
+The shared packages use `pkgs/` (see [package architecture](PACKAGES.md)). P01–P02 package work overlaps A03–A05; it is not a second roadmap. Linux and Android passed together on `7e000e7`; Linux also passed on `e3ca491`. The newest direct-export migration `43a24fd` still needs its own CI result. Native device acceptance is tracked separately.
+
+A01–A02 were one implementation increment. Move `modules/` to `services/`, `extensions/mail/` to `plugins/mail/`, `extensions/examples/hello-world/` to `examples/hello-world/`, and desktop-specific host composition to `desktop/`. Keep a single frontend entrypoint and shared build until the Workbench extraction; retain root Wails configuration and existing public Go SDK module path. Consolidate the three pnpm lockfiles into one root workspace, preserving dependency versions and explicit peer dependencies. Replace checkout-relative frontend links with workspace dependencies. Regenerate bindings and update Go replacements, packaging, CI, Tailwind scanning and AI verification tools. Do not change plugin IDs, API v1 wire protocol, grants, application identifiers or persisted data paths as a consequence of source naming changes. No new empty packages or Huly source imports in this increment.
 
 ## Desktop
 
