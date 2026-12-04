@@ -187,6 +187,7 @@
     "forward": "Forward",
     "draftMore": "More drafts",
     "draftEmpty": "No local drafts or sent messages.",
+    "draftListFailed": "Could not load drafts.",
     "draftOpenFailed": "Could not open draft.",
     "smtpPassword": "SMTP password (stored securely)",
     "smtpFailed": "Could not save SMTP settings.",

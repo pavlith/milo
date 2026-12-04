@@ -2,7 +2,7 @@
     import { onMount, untrack } from "svelte";
     import { unifiedInboxId, type Account, type Folder, type Locale, type MailClient } from "../shared/client";
     import { jobLabel, translator } from "../shared/i18n";
-    import { paged } from "../shared/pages.svelte";
+    import { paged } from "@milo-platform/view/paged.svelte";
     import { latestRequest } from "../shared/pagination";
     import { observeStatus } from "../shared/status.svelte";
     import Button from "../shared/button.svelte";

@@ -3,7 +3,7 @@
     import { SvelteSet } from "svelte/reactivity";
     import { unifiedInboxId, type Account, type Folder, type Locale, type MailClient } from "../../shared/client";
     import { jobLabel, translator } from "../../shared/i18n";
-    import { paged } from "../../shared/pages.svelte";
+    import { paged } from "@milo-platform/view/paged.svelte";
     import { observeStatus } from "../../shared/status.svelte";
     import DraftNavigation from "../../shared/draft-navigation.svelte";
     import FolderPicker from "../../shared/folder-picker.svelte";

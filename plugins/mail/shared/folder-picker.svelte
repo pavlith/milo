@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Folder, MailClient } from "./client";
     import { folderLabel, type Translate } from "./i18n";
-    import { paged } from "./pages.svelte";
+    import { paged } from "@milo-platform/view/paged.svelte";
     import Button from "./button.svelte";
     import Icon from "./sidebar-icon.svelte";
     import { folderIcon } from "./folder-icon";

@@ -2,7 +2,7 @@
     import { onMount, untrack } from "svelte";
     import type { Account, Density, Locale, MailClient } from "./shared/client";
     import { dateFormatter, jobLabel, translator, type Label } from "./shared/i18n";
-    import { paged } from "./shared/pages.svelte";
+    import { paged } from "@milo-platform/view/paged.svelte";
     import { observeStatus } from "./shared/status.svelte";
     import SMTPForm from "./shared/smtp-form.svelte";
     import AccountForm from "./shared/account-form.svelte";

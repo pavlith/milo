@@ -417,5 +417,7 @@
 
 .mail-draft-navigation { display:grid; gap:4px; padding:4px 2px 6px; }
 .mail-draft-navigation > .milo-ui-button { justify-content:center; }
+.mail-draft-list { display:grid; gap:4px; min-width:0; }
+.mail-draft-list > li { min-width:0; }
 .mail-draft-item { display:grid; text-align:start; padding-inline-start:5px; }
 .mail-draft-item > .mail-muted { font-size:11px; }

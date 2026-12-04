@@ -1,4 +1,4 @@
-import { latestRequest, mergePage, readPages, type Page } from "@milo-platform/view/pagination";
+import { latestRequest, mergePage, readPages, type Page } from "./pagination";
 
 export function paged<T, C>(load: (cursor: C) => Promise<Page<T, C>>, start: C, key: (item: T) => string | number) {
     const request = latestRequest();

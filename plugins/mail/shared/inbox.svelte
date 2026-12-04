@@ -13,7 +13,7 @@
     import { onMount, tick, untrack } from "svelte";
     import { unifiedInboxId, type Density, type Folder, type Locale, type MailClient, type Summary } from "./client";
     import { folderLabel, jobLabel, translator } from "./i18n";
-    import { paged } from "./pages.svelte";
+    import { paged } from "@milo-platform/view/paged.svelte";
     import { observeStatus } from "./status.svelte";
     import Button from "./button.svelte";
     import SearchInput from "../../../sdk/typescript/ui/search-input.svelte";

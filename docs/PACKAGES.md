@@ -19,7 +19,7 @@ Milo uses a single pnpm workspace. Packages are internal MIT-licensed implementa
 | theme | Tokens, theme variants, typography |
 | ui | shadcn primitives and shared UI |
 | workbench | Shell, navigation, editor tabs, widgets, commands, desktop/mobile composition |
-| view | Pagination, selection, dates, lists, collection helpers, disclosure trees, DataTable and typed object presentation |
+| view | Cursor pagination and reactive page state, selection, dates, lists, collection helpers, disclosure trees, DataTable and typed object presentation |
 | editor | Rich text, markdown, highlighting |
 | media | Attachments, previews, upload |
 | kanban | Board layout and interaction |
@@ -27,4 +27,6 @@ Milo uses a single pnpm workspace. Packages are internal MIT-licensed implementa
 
 Create packages only when consumers exist. Do not copy Huly EPL-2.0 code into MIT packages. Avoid imports from packages into frontend or domain plugins; pass runtime capabilities explicitly. Native bindings and plugin isolation stay at the existing host boundary.
 
-Next: verify P02 package boundaries, then adapt application, navigator and widget models and data views. The frontend test suite checks imports across every shared package, including direct paths and native runtime imports. Keep these boundaries while starting A04/A06; do not introduce a second contribution registry or generic model framework before a real consumer exists. Host composition roots intentionally remain responsible for platform and service lifecycle. Build and verify Linux/Android and standalone Mail/Hello World through existing Taskfile/CI.
+The reactive page controller receives a caller-owned loader and item key. Mail uses it for accounts, folders, messages and drafts across Linux and Android. The draft view uses the shared keyed list and retains the loaded page count when a Mail revision refreshes the open list.
+
+The frontend test suite checks imports across every shared package, including direct paths and native runtime imports. A04 continues with the application, navigator and widget models. A06 and A07 cover shared presentation and its Mail consumers. Adapt each contract with its first consumer and use the existing contribution registry for ownership. Host composition roots own platform and service lifecycle. The Taskfile and CI cover Linux, Android, standalone Mail and Hello World.

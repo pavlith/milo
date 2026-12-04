@@ -6,6 +6,7 @@
     "license": "MIT",
     "exports": {
         "./pagination": "./pagination.ts",
+        "./paged.svelte": "./paged.svelte.ts",
         "./selection": "./selection.ts",
         "./dates": "./dates.ts",
         "./list-view.svelte": "./list-view.svelte",
