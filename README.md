@@ -55,6 +55,10 @@ Open **Settings** from the Activity Bar, **Edit → Settings** or the command pa
 
 Open **Edit → Extensions** to choose a trusted local package folder, review its permissions and activate it explicitly. The Notification Center supports unread and severity filters and a Do Not Disturb toggle. The [Hello World example](examples/hello-world/README.md) builds separately and exercises the Go and TypeScript SDKs.
 
+## Contacts companion plugin
+
+Run `task contact:package` to build the standalone Linux extension. Install the printed directory from **Edit → Extensions** and activate **Contacts**. The Android test APK includes the same plugin as a trusted bundle. Contacts manages people, organizations, groups, avatars and duplicate merges. Activating Mail 0.1.1 alongside Contacts adds sender actions and recipient suggestions. [Stage A and installation](docs/stages/extensions/contact.md)
+
 ## Generate and verify
 
 ```sh

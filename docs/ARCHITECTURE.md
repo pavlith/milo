@@ -74,6 +74,10 @@ The trusted Workbench uses the Contribution Registry to register activities, vie
 Linux extensions install from local directories. The host validates their manifests and negotiates the API version over a bounded JSON-RPC subprocess connection. Their external frames use opaque origins and a validated MessagePort. Android registers trusted bundles at build time and uses their compiled Go handlers and Svelte components. Both modes use the same Go service permissions, session ownership, module scopes and Workbench contribution lifecycle. EditorManager guards closing extension resources. [Extension boundary](EXTENSIONS.md)
 
 
+## Contacts and Mail
+
+Contacts is an independent plugin with private SQLite storage. It projects domain records into the shared view components and opens resources through the existing Workbench registries. The Linux subprocess and Android bundle share the Go handler. The host brokers optional Mail and Contacts integration through an action and a narrow recipient projection. The two plugins have independent activation, storage and UI code. [Integration contract](EXTENSIONS.md#mail-and-contacts)
+
 ## Current frontend mechanisms and planned transitions
 
 | Current mechanism | Planned transition |

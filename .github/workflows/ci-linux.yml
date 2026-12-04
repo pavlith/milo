@@ -83,6 +83,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Archive Contacts
+        run: tar -C plugins/contact/dist/package -czf plugins/contact/dist/contacts-linux-amd64.tar.gz .
+
+      - name: Upload Contacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: milo-contacts-linux-amd64
+          path: plugins/contact/dist/contacts-linux-amd64.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload report
         uses: actions/upload-artifact@v4
         with:

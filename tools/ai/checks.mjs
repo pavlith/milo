@@ -45,6 +45,7 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
         if (includes("frontend") || includes("sdk") || paths.includes("tools/ai/i18n.mjs")) plan.push(task("i18n:check"));
         if (includes("frontend") || includes("sdk")) plan.push(task("frontend:check"), task("frontend:test"));
         if (paths.some(path => path.startsWith("plugins/mail/"))) plan.push(task("mail:verify"));
+        if (paths.some(path => path.startsWith("plugins/contact/") || path.startsWith("pkgs/view/") || path.startsWith("sdk/typescript/"))) plan.push(task("contact:verify"));
         if (includes("go") || nativeAndroid || includes("sdk")) {
             const packages = new Set(goPackages(files, hasGo));
             if (includes("sdk")) packages.add("./services/plugins");
@@ -64,6 +65,8 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
             ["pnpm", "-C", example + "/frontend", "exec", "svelte-check", "--tsconfig", "./tsconfig.json"],
             ["pnpm", "-C", "plugins/mail/frontend", "exec", "svelte-check", "--tsconfig", "./tsconfig.json"]);
     }
+    if (paths.some(path => path.startsWith("plugins/contact/backend/") || path === "mobile/bundled/contact.go"))
+        plan.push(task("contact:android-check"));
     if (nativeAndroid) plan.push(task("android:plan", "ARCH=arm64"));
     return plan;
 }

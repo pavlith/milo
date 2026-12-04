@@ -29,6 +29,18 @@ For the A07 draft migration, the local Workbench build, standalone Mail package 
 
 A01–A02 were one implementation increment. Move `modules/` to `services/`, `extensions/mail/` to `plugins/mail/`, `extensions/examples/hello-world/` to `examples/hello-world/`, and desktop-specific host composition to `desktop/`. Keep a single frontend entrypoint and shared build until the Workbench extraction; retain root Wails configuration and existing public Go SDK module path. Consolidate the three pnpm lockfiles into one root workspace, preserving dependency versions and explicit peer dependencies. Replace checkout-relative frontend links with workspace dependencies. Regenerate bindings and update Go replacements, packaging, CI, Tailwind scanning and AI verification tools. Do not change plugin IDs, API v1 wire protocol, grants, application identifiers or persisted data paths as a consequence of source naming changes. No new empty packages or Huly source imports in this increment.
 
+## Platform stages
+
+| Stage | Scope | Status |
+| --- | --- | --- |
+| A | [Huly adaptation and Contacts](stages/extensions/contact.md) | Implemented. Native device acceptance pending |
+| B | Calendar | Planned |
+| C | Tasks and Kanban | Planned |
+| D | Editor and Media | Planned |
+| E | Mail consolidation | Planned |
+| F | Unified Inbox | Planned |
+| G | Final platform consolidation | Planned |
+
 ## Desktop
 
 Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `settings`, `notify`, `logger`, `task`, `search`, `action` and `extensions`. Mail, Contacts and Calendar are independent follow-up extensions. Public third-party distribution depends on the isolation and trust requirements in Stage 12.

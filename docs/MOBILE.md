@@ -63,7 +63,7 @@ uses universal APK mode and signs with the standard local Android debug key.
 No emulator or attached phone is needed for the build. The intermediate AAB
 is replaced on each architecture build; the APKs have distinct filenames.
 The Android Taskfile build refreshes the Wake frontend output on each run
-because trusted bundles import UI sources from `extensions/`.
+because trusted bundles import UI sources from `plugins/` and `examples/`.
 
 The separate `task android:run` still uses Wails' native development APK flow
 for a connected device. Use `--emulator AVD_NAME` instead of `--device SERIAL`
@@ -104,9 +104,7 @@ can copy visible records to the clipboard. The trusted Workbench exposes
 bounded document selection and reports native capabilities according to
 the host and WebView. [Capabilities and device verification](stages/mobile/native-integration.md)
 
-Hello World is the initial bundle. Open **Settings → Extensions** to
-activate it and open its destination, or find the resource in Search.
-Bundled Go and Svelte code ships with the APK. [Extension runtime](stages/mobile/extension-runtime.md)
+The APK includes Hello World, Mail and Contacts. Open **Settings → Extensions** to activate each bundle. Contacts has a mobile directory with filters and groups, full-screen details and editing, and a touch action sheet. Mail and Contacts can exchange recipient data when both are active. [Contacts](stages/extensions/contact.md) [Extension runtime](stages/mobile/extension-runtime.md)
 
 Notifications use the in-app inbox and toasts. Push, background sync, iOS
 and store publishing are outside the current Android build.

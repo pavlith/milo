@@ -61,7 +61,7 @@ export function classify(path) {
     if (path.startsWith("frontend/")) touched.push("frontend");
     if (path.startsWith("pkgs/")) touched.push("frontend", "sdk", "contracts", "android", "linux");
     if (/^(sdk|plugins|examples)\//.test(path) || /^services\/plugins\//.test(path) || /^frontend\/src\/lib\/modules\/extensions\//.test(path)) touched.push("sdk");
-    if (/^(mobile\/|host_android\.go$|build\/android\/|frontend\/src\/lib\/workbench\/mobile\/|\.github\/workflows\/ci-android\.yml$)/.test(path)) touched.push("android");
+    if (/^(mobile\/|plugins\/[^/]+\/mobile\/|host_android\.go$|build\/android\/|frontend\/src\/lib\/workbench\/mobile\/|\.github\/workflows\/ci-android\.yml$)/.test(path)) touched.push("android");
     if (/^(build\/linux\/|host_desktop\.go$|desktop\/icon\.|\.github\/workflows\/(ci-linux|release-linux)\.yml$)/.test(path)) touched.push("linux");
     if (/^(\.github\/(workflows|actions)\/|build\/ci\/|\.go-version$|\.node-version$|tools\/perf\.mjs$)/.test(path)) touched.push("ci");
     if (isBinding(path)) touched.push("contracts", "frontend", "android");

@@ -209,12 +209,12 @@ try {
                 if (!Object.hasOwn(en, key)) fail(join(core, "locale/en.json"), `unknown translation "${key}"`);
             }
         }
-        for (const extension of ["plugins/mail", "examples/hello-world"]) {
+        for (const extension of ["plugins/contact", "plugins/mail", "examples/hello-world"]) {
             const dir = join(root, extension);
             const translations = checkManifest(dir, true);
             for (const folder of ["frontend/src", "mobile"])
                 references(join(dir, folder), translations, new Set(["t"]));
-            if (extension.endsWith("/mail")) references(join(dir, "shared"), translations, new Set(["t"]));
+            if (extension.startsWith("plugins/")) references(join(dir, "shared"), translations, new Set(["t"]));
         }
     } else {
         throw new Error("Usage: node tools/ai/i18n.mjs [--package DIRECTORY]");

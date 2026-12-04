@@ -248,6 +248,24 @@ tasks:
     cmds:
       - task --dir plugins/mail android-check
 
+  contact:package:
+    desc: Build the standalone Linux Contacts extension package
+    cmds:
+      - task --dir plugins/contact package
+
+  contact:verify:
+    desc: Check and test the independent Contacts extension
+    cmds:
+      - task --dir plugins/contact check
+      - task --dir plugins/contact test
+
+  contact:android-check:
+    desc: Cross-compile the Contacts backend for Android without bundling it
+    vars:
+      ARCH: '{{default "arm64" .ARCH}}'
+    cmds:
+      - task --dir plugins/contact android-check ARCH={{.ARCH}}
+
   verify:checks:
     desc: Run host, Workbench and SDK checks and tests with existing dependencies
     cmds:
@@ -256,6 +274,7 @@ tasks:
       - task: sdk:check
       - task: sdk:test
       - task: mail:verify
+      - task: contact:verify
 
   verify:
     desc: Verify the host, Workbench and SDKs, then build
@@ -280,6 +299,7 @@ tasks:
     cmds:
       - task: verify
       - task: mail:package
+      - task: contact:package
       - git diff --exit-code -- frontend/bindings
       - test -z "$(git ls-files --others --exclude-standard -- frontend/bindings)"
 
@@ -336,6 +356,7 @@ tasks:
       - task: frontend:check
       - go test ./mobile/... ./services/plugins ./services/system/...
       - task: mail:android-check
+      - task: contact:android-check ARCH={{.ARCH}}
       - task: frontend:test
       - task: android:build
         vars:

@@ -28,7 +28,7 @@ function context() {
     console.log(`Repository
   desktop/, core/, services/  Go host, lifecycle and built-in services
   frontend/              Host composition, native adapters and bindings
-  pkgs/                  Shared theme, UI and Workbench packages
+  pkgs/                  Shared theme, UI, view and Workbench packages
   sdk/, plugins/, examples/  Public plugin contracts and implementations
   mobile/, host_android.go, build/android/  Android host and packaging
   build/linux/, wails.yaml, .github/          Linux packaging and platform CI
@@ -46,6 +46,7 @@ Documentation
   task ai:check [BASE=<ref>] [MODE=quick|full]
   task frontend:check | task frontend:test
   task go:test | task go:vet | task sdk:check | task sdk:test
+  task contact:verify | task contact:package | task contact:android-check
   task test:desktop | task android:plan
   task --list for build, packaging and CI tasks`);
 }
