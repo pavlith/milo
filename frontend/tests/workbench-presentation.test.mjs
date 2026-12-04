@@ -32,3 +32,13 @@ test("command, panel and mobile presentation remain independent of native host i
     assert.equal(manifest.exports["./mobile/components/*.svelte"], "./mobile/components/*.svelte");
     assert.equal(manifest.exports["./mobile/mobile.css"], "./mobile/mobile.css");
 });
+
+test("host uses package exports instead of package-specific bundler aliases", () => {
+    const vite = read("frontend/vite.config.ts");
+    const tsconfig = read("frontend/tsconfig.json");
+    assert.doesNotMatch(vite, /resolve\("\.\.\/pkgs\//);
+    assert.doesNotMatch(tsconfig, /"\.\.\/pkgs\//);
+    for (const component of ["app-menu.svelte", "workbench-layout.svelte", "command.svelte"]) {
+        assert.ok(read("frontend/src/app.svelte").includes("@milo-platform/workbench/components/" + component));
+    }
+});

@@ -1,11 +1,11 @@
 <script lang="ts">
-    import { Switch } from "$lib/components/ui/switch";
-    import { Button } from "$lib/components/ui/button";
-    import * as Popover from "$lib/components/ui/popover";
-    import { Toaster } from "$lib/components/ui/sonner";
-    import { useActions } from "$lib/modules/action/context";
-    import { actionIDs } from "$lib/modules/action/ids";
-    import { titleOf } from "$lib/modules/action/registry";
+    import { Switch } from "@milo-platform/ui/switch";
+    import { Button } from "@milo-platform/ui/button";
+    import * as Popover from "@milo-platform/ui/popover";
+    import { Toaster } from "@milo-platform/ui/sonner";
+    import { useActions } from "@milo-platform/workbench/actions/context";
+    import { actionIDs } from "@milo-platform/workbench/actions/ids";
+    import { titleOf } from "@milo-platform/workbench/actions/registry";
     import { dateTime, t } from "$lib/i18n";
     import { Bell, Check, CircleAlert, CircleCheck, Info, TriangleAlert, X } from "@lucide/svelte";
     import { onDestroy } from "svelte";

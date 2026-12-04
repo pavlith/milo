@@ -1,9 +1,9 @@
 <script lang="ts">
     import { onDestroy } from "svelte";
     import { usePlatform } from "$lib/platform/context";
-    import { Button } from "$lib/components/ui/button";
+    import { Button } from "@milo-platform/ui/button";
     import { language, t } from "$lib/i18n";
-    import { actionIDs, workbenchOwner } from "$lib/modules/action/ids";
+    import { actionIDs, workbenchOwner } from "@milo-platform/workbench/actions/ids";
     import {
         copyText,
         fieldsText,

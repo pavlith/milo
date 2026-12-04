@@ -1,16 +1,16 @@
 <script lang="ts">
-    import * as AlertDialog from "$lib/components/ui/alert-dialog";
-    import { Button } from "$lib/components/ui/button";
+    import * as AlertDialog from "@milo-platform/ui/alert-dialog";
+    import { Button } from "@milo-platform/ui/button";
     import {
         DropdownMenu,
         DropdownMenuContent,
         DropdownMenuItem,
         DropdownMenuTrigger,
-    } from "$lib/components/ui/dropdown-menu";
-    import { Input } from "$lib/components/ui/input";
+    } from "@milo-platform/ui/dropdown-menu";
+    import { Input } from "@milo-platform/ui/input";
     import { t } from "$lib/i18n";
     import { extensionName, extensionText } from "$lib/modules/extensions/localization";
-    import type { SettingsPage } from "$lib/contributions";
+    import type { SettingsPage } from "@milo-platform/workbench/contributions";
     import { Ellipsis, FolderOpen, Settings } from "@lucide/svelte";
     import { nativeExtensions } from "$lib/platform/desktop/services";
     import { SvelteMap } from "svelte/reactivity";

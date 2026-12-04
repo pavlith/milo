@@ -1,5 +1,5 @@
-import type { ContributionRegistry } from "$lib/contributions";
-import { welcomeEditor, workbenchOwner } from "$lib/modules/action/ids";
+import type { ContributionRegistry } from "@milo-platform/workbench/contributions";
+import { welcomeEditor, workbenchOwner } from "@milo-platform/workbench/actions/ids";
 import { LayoutTemplate } from "@lucide/svelte";
 
 export function registerWelcome(registry: ContributionRegistry) {

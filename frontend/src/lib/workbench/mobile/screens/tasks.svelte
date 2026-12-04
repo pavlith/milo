@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
-    import { Progress } from "$lib/components/ui/progress";
+    import { Button } from "@milo-platform/ui/button";
+    import { Progress } from "@milo-platform/ui/progress";
     import { dateTime, numberFormat, t } from "$lib/i18n";
     import { useSystemState } from "$lib/modules/system-state";
     import {

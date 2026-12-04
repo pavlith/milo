@@ -1,6 +1,6 @@
 import type { SystemServices } from "$lib/platform/system";
 import type { MobileLifecycle } from "$lib/platform/types";
-import type { WorkbenchRuntime } from "$lib/workbench/shared/runtime";
+import type { WorkbenchRuntime } from "@milo-platform/workbench/shared/runtime";
 import { createContext } from "svelte";
 import { createLogProjection } from "./logger/state";
 import { notificationStore } from "./notify/state";

@@ -1,14 +1,14 @@
 <script lang="ts">
     import "../../../../../sdk/typescript/settings.css";
-    import ContributionContent from "$lib/components/contribution-content.svelte";
-    import type { SettingsPage } from "$lib/contributions";
+    import ContributionContent from "@milo-platform/workbench/components/contribution-content.svelte";
+    import type { SettingsPage } from "@milo-platform/workbench/contributions";
     import type { Readable } from "svelte/store";
-    import { horizontalScroll } from "$lib/components/horizontal-scroll";
-    import * as AlertDialog from "$lib/components/ui/alert-dialog";
-    import { Button } from "$lib/components/ui/button";
-    import * as Dialog from "$lib/components/ui/dialog";
-    import { Input } from "$lib/components/ui/input";
-    import { Switch } from "$lib/components/ui/switch";
+    import { horizontalScroll } from "@milo-platform/workbench/components/horizontal-scroll";
+    import * as AlertDialog from "@milo-platform/ui/alert-dialog";
+    import { Button } from "@milo-platform/ui/button";
+    import * as Dialog from "@milo-platform/ui/dialog";
+    import { Input } from "@milo-platform/ui/input";
+    import { Switch } from "@milo-platform/ui/switch";
     import { t } from "$lib/i18n";
     import { PanelsTopLeft, Puzzle, RotateCcw, Search, Settings, SunMoon } from "@lucide/svelte";
     import { onDestroy } from "svelte";

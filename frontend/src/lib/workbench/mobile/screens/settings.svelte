@@ -4,10 +4,10 @@
     import Puzzle from "@lucide/svelte/icons/puzzle";
     import Terminal from "@lucide/svelte/icons/terminal";
     import { ToggleGroup } from "bits-ui";
-    import { Button } from "$lib/components/ui/button";
-    import { Switch } from "$lib/components/ui/switch";
+    import { Button } from "@milo-platform/ui/button";
+    import { Switch } from "@milo-platform/ui/switch";
     import { t } from "$lib/i18n";
-    import { actionIDs, workbenchOwner } from "$lib/modules/action/ids";
+    import { actionIDs, workbenchOwner } from "@milo-platform/workbench/actions/ids";
     import { availableSettingsCategory, filterSettings, filterSettingsPages } from "$lib/modules/settings/entries";
     import { themeID } from "$lib/modules/settings/ids";
     import type { ThemeMode } from "$lib/platform/types";

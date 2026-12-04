@@ -1,8 +1,8 @@
 import { get } from "svelte/store";
 import type { Setting } from "../../../../bindings/github.com/pavlith/milo/services/settings/models";
-import type { ContributionRegistry } from "../../contributions.ts";
-import { actionIDs, workbenchOwner } from "../../modules/action/ids.ts";
-import type { ActionIcon } from "../../modules/action/registry.ts";
+import type { ContributionRegistry } from "@milo-platform/workbench/contributions";
+import { actionIDs, workbenchOwner } from "@milo-platform/workbench/actions/ids";
+import type { ActionIcon } from "@milo-platform/workbench/actions/registry";
 import { editorStatusID } from "../../modules/settings/ids.ts";
 
 export const notificationsId = "milo.notify.center";

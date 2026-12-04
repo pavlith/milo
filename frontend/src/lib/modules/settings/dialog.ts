@@ -1,4 +1,4 @@
-import { dialogFocus } from "$lib/components/ui/dialog/dialog-focus";
+import { dialogFocus } from "@milo-platform/ui/shadcn/dialog/dialog-focus.ts";
 import type { PreferenceStorage } from "$lib/platform/types";
 import type { Component } from "svelte";
 import { get, writable } from "svelte/store";

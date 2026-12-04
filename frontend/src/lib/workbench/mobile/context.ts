@@ -1,13 +1,13 @@
 import { createContext } from "svelte";
 import type { Readable } from "svelte/store";
 import type { Locale } from "../../i18n.ts";
-import type { EditorChoice } from "../../editors/model.ts";
-import type { WorkbenchRuntime } from "../shared/runtime.ts";
+import type { EditorChoice } from "@milo-platform/workbench/editors/model";
+import type { WorkbenchRuntime } from "@milo-platform/workbench/shared/runtime";
 import type { registerMobileDiagnostics } from "./diagnostics.ts";
 import type { connectMobileExtensions } from "./extensions.ts";
-import type { createMobileNavigation } from "./navigation.ts";
+import type { createMobileNavigation } from "@milo-platform/workbench/mobile/navigation";
 import type { createMobilePreferences } from "./preferences.ts";
-import type { createMobileSearch } from "./search.ts";
+import type { createMobileSearch } from "@milo-platform/workbench/mobile/search";
 
 export const mobileOwner = "milo.mobile";
 export const homeId = mobileOwner + ".home";

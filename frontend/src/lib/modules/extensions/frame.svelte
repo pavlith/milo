@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import { Button } from "$lib/components/ui/button";
+    import { Button } from "@milo-platform/ui/button";
     import { get } from "svelte/store";
     import { language, t, type DisplayText } from "$lib/i18n";
     import {

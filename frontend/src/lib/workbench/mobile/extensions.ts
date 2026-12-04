@@ -1,6 +1,6 @@
-import type { ContributionComponent, RegisterContribution, SettingsPageProps } from "$lib/contributions";
-import type { EditorRenderer } from "$lib/editors/registry";
-import { workbenchOwner } from "$lib/modules/action/ids";
+import type { ContributionComponent, RegisterContribution, SettingsPageProps } from "@milo-platform/workbench/contributions";
+import type { EditorRenderer } from "@milo-platform/workbench/editors/registry";
+import { workbenchOwner } from "@milo-platform/workbench/actions/ids";
 import { nativeCommandIcon } from "$lib/modules/command-icons";
 import { registerExtensionEditorActions, validEditorResource } from "$lib/modules/extensions/editor-actions";
 import { extensionName, extensionText } from "$lib/modules/extensions/localization";
@@ -8,7 +8,7 @@ import type { LocalizedText } from "$lib/i18n";
 import { connectExtensionSessions } from "$lib/modules/extensions/sessions";
 import Puzzle from "@lucide/svelte/icons/puzzle";
 import { writable, type Readable } from "svelte/store";
-import type { WorkbenchRuntime } from "../shared/runtime";
+import type { WorkbenchRuntime } from "@milo-platform/workbench/shared/runtime";
 
 export const extensionsId = "milo.extensions.mobile";
 export const extensionsAction = "milo.extensions.manage";

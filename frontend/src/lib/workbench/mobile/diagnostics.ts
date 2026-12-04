@@ -1,7 +1,7 @@
 import { writable } from "svelte/store";
-import { workbenchOwner } from "../../modules/action/ids.ts";
+import { workbenchOwner } from "@milo-platform/workbench/actions/ids";
 import type { MobileDiagnostics, RuntimeInfo } from "../../platform/types.ts";
-import type { WorkbenchRuntime } from "../shared/runtime.ts";
+import type { WorkbenchRuntime } from "@milo-platform/workbench/shared/runtime";
 
 export const diagnosticsOwner = "milo.mobile.diagnostics";
 export const diagnosticsId = diagnosticsOwner + ".runtime";

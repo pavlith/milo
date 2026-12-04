@@ -1,6 +1,6 @@
 <script lang="ts">
     import { t } from "$lib/i18n";
-    import { titleOf, type ActionTitle } from "../action/registry";
+    import { titleOf, type ActionTitle } from "@milo-platform/workbench/actions/registry";
 
     let { text, onclick }: { text: ActionTitle; onclick?: () => void } = $props();
 </script>

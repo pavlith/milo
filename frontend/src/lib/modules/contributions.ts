@@ -1,10 +1,10 @@
-import type { ContributionRegistry } from "$lib/contributions";
+import type { ContributionRegistry } from "@milo-platform/workbench/contributions";
 import type { PreferenceStorage } from "$lib/platform/types";
 import { Bell, ListTodo, Settings, Terminal } from "@lucide/svelte";
 import type { Component } from "svelte";
 import { get } from "svelte/store";
-import { actionIDs, workbenchOwner } from "./action/ids";
-import type { Action } from "./action/registry";
+import { actionIDs, workbenchOwner } from "@milo-platform/workbench/actions/ids";
+import type { Action } from "@milo-platform/workbench/actions/registry";
 import NotificationCenter from "./notify/center.svelte";
 import { notificationCenterOpen } from "./notify/desktop";
 import SettingsDialog from "./settings/settings-dialog.svelte";

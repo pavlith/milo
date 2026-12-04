@@ -1,5 +1,5 @@
-import type { RegisterContribution } from "$lib/contributions";
-import type { EditorInput } from "$lib/editors/model";
+import type { RegisterContribution } from "@milo-platform/workbench/contributions";
+import type { EditorInput } from "@milo-platform/workbench/editors/model";
 import { nativeExtensions } from "$lib/platform/extensions";
 import type { Activation } from "../../../../bindings/github.com/pavlith/milo/services/plugins/models";
 import { withSignal } from "../backend-catalog";

@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
+    import { Button } from "@milo-platform/ui/button";
     import { dateTime, t } from "$lib/i18n";
-    import { titleOf } from "$lib/modules/action/registry";
+    import { titleOf } from "@milo-platform/workbench/actions/registry";
     import { actionReference } from "$lib/modules/command-backend";
     import { filterNotifications } from "$lib/modules/notify/inbox";
     import { runGuarded } from "$lib/modules/operation-guard";

@@ -4,7 +4,7 @@ import type { Component } from "svelte";
 import { toast } from "svelte-sonner";
 import { get } from "svelte/store";
 import type { Notification } from "../../../../bindings/github.com/pavlith/milo/services/notification/models";
-import type { ActionRegistry } from "../action/registry";
+import type { ActionRegistry } from "@milo-platform/workbench/actions/registry";
 import { projectService } from "../backend-store";
 import { actionReference } from "../command-backend";
 import { preference, toastsID, type createSettingsState } from "../settings/state";

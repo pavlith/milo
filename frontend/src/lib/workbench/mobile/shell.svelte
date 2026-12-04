@@ -11,14 +11,14 @@
     import SettingsIcon from "@lucide/svelte/icons/settings";
     import { onDestroy, onMount, untrack } from "svelte";
     import { derived, get, readable, writable } from "svelte/store";
-    import ContributionContent from "$lib/components/contribution-content.svelte";
-    import CloseDialog, { EditorCloseDialog } from "$lib/components/editor-area/close-dialog.svelte";
-    import EditorRenderer from "$lib/components/editor-area/editor-renderer.svelte";
-    import type { HeaderAction } from "$lib/contributions";
+    import ContributionContent from "@milo-platform/workbench/components/contribution-content.svelte";
+    import CloseDialog, { EditorCloseDialog } from "@milo-platform/workbench/components/editor-area/close-dialog.svelte";
+    import EditorRenderer from "@milo-platform/workbench/components/editor-area/editor-renderer.svelte";
+    import type { HeaderAction } from "@milo-platform/workbench/contributions";
     import { language, t } from "$lib/i18n";
-    import { actionIDs, workbenchOwner } from "$lib/modules/action/ids";
-    import { titleOf, type ActionContext } from "$lib/modules/action/registry";
-    import { Toaster } from "$lib/components/ui/sonner";
+    import { actionIDs, workbenchOwner } from "@milo-platform/workbench/actions/ids";
+    import { titleOf, type ActionContext } from "@milo-platform/workbench/actions/registry";
+    import { Toaster } from "@milo-platform/ui/sonner";
     import { nativeCommandIcon } from "$lib/modules/command-icons";
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { withSignal } from "$lib/modules/backend-catalog";
@@ -28,8 +28,8 @@
     import { whileMobileVisible } from "$lib/platform/mobile/lifecycle";
     import { providePlatform } from "$lib/platform/context";
     import type { AndroidPlatform, SystemBarInsets } from "$lib/platform/types";
-    import { createEditorNavigation } from "../shared/navigation";
-    import { createWorkbenchRuntime } from "../shared/runtime";
+    import { createEditorNavigation } from "@milo-platform/workbench/shared/navigation";
+    import { createWorkbenchRuntime } from "@milo-platform/workbench/shared/runtime";
     import ActionSheet from "@milo-platform/workbench/mobile/components/action-sheet.svelte";
     import AppBar from "@milo-platform/workbench/mobile/components/app-bar.svelte";
     import BottomNavigation from "@milo-platform/workbench/mobile/components/bottom-navigation.svelte";
@@ -39,10 +39,10 @@
     import { aboutAction, aboutId, homeId, mobileOwner, searchId, settingsId, setMobileContext } from "./context";
     import { diagnosticsId, diagnosticsOwner, probeAction, registerMobileDiagnostics } from "./diagnostics";
     import { connectMobileExtensions } from "./extensions";
-    import "./mobile.css";
-    import { createMobileNavigation } from "./navigation";
+    import "@milo-platform/workbench/mobile/mobile.css";
+    import { createMobileNavigation } from "@milo-platform/workbench/mobile/navigation";
     import { createMobilePreferences } from "./preferences";
-    import { createMobileSearch, mobileSearchTranslation } from "./search";
+    import { createMobileSearch, mobileSearchTranslation } from "@milo-platform/workbench/mobile/search";
     import Home from "./screens/home.svelte";
     import { mobileSetting, registerMobileSystem } from "./system";
 

@@ -1,8 +1,8 @@
 import type { Reference as WireReference } from "../../../bindings/github.com/pavlith/milo/services/action/models";
-import type { ContributionRegistry } from "../contributions.ts";
+import type { ContributionRegistry } from "@milo-platform/workbench/contributions";
 import { actionErrorMessage } from "../platform/action-error.ts";
 import type { SystemServices } from "../platform/system.ts";
-import { ActionRejection, type ActionIcon, type ContextFlag, type Reference } from "./action/registry.ts";
+import { ActionRejection, type ActionIcon, type ContextFlag, type Reference } from "@milo-platform/workbench/actions/registry";
 import { connectCatalog, withSignal } from "./backend-catalog.ts";
 
 const flags: readonly ContextFlag[] = [

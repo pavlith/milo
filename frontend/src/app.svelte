@@ -1,35 +1,35 @@
 <script lang="ts">
     import { provideWorkbenchPresentation } from "@milo-platform/workbench/components/context";
     import { provideWorkbenchUILabels } from "$lib/components/ui-labels";
-    import AppMenu from "$lib/components/app-menu.svelte";
+    import AppMenu from "@milo-platform/workbench/components/app-menu.svelte";
     import {
         loadContributionSelection,
         panelStorageKey,
         saveContributionSelection,
         selectedPanel,
         type ContributionSelection,
-    } from "$lib/components/layout-visibility";
-    import ContributionContent from "$lib/components/contribution-content.svelte";
-    import type { ComponentView } from "$lib/contributions";
-    import Command from "$lib/components/command.svelte";
-    import CloseDialog, { EditorCloseDialog } from "$lib/components/editor-area/close-dialog.svelte";
-    import WorkbenchLayout from "$lib/components/workbench-layout.svelte";
-    import { focusWorkbenchRegion } from "$lib/components/workbench-focus";
-    import { focusActiveEditor } from "$lib/components/editor-area/focus";
-    import WorkbenchHeader, { paneIcons } from "$lib/components/workbench-header.svelte";
+    } from "@milo-platform/workbench/components/layout-visibility";
+    import ContributionContent from "@milo-platform/workbench/components/contribution-content.svelte";
+    import type { ComponentView } from "@milo-platform/workbench/contributions";
+    import Command from "@milo-platform/workbench/components/command.svelte";
+    import CloseDialog, { EditorCloseDialog } from "@milo-platform/workbench/components/editor-area/close-dialog.svelte";
+    import WorkbenchLayout from "@milo-platform/workbench/components/workbench-layout.svelte";
+    import { focusWorkbenchRegion } from "@milo-platform/workbench/components/workbench-focus";
+    import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
+    import WorkbenchHeader, { paneIcons } from "@milo-platform/workbench/components/workbench-header.svelte";
     import { registerWelcome } from "$lib/editors/builtins";
-    import { activeTab } from "$lib/editors/model";
+    import { activeTab } from "@milo-platform/workbench/editors/model";
     import { t } from "$lib/i18n";
-    import { actionLayer, focusFlags, provideActions } from "$lib/modules/action/context";
-    import { actionIDs, welcomeEditor, workbenchOwner } from "$lib/modules/action/ids";
-    import { titleOf, type Action, type ContextFlag } from "$lib/modules/action/registry";
-    import { bindShortcuts } from "$lib/modules/action/shortcuts";
+    import { actionLayer, focusFlags, provideActions } from "@milo-platform/workbench/actions/context";
+    import { actionIDs, welcomeEditor, workbenchOwner } from "@milo-platform/workbench/actions/ids";
+    import { titleOf, type Action, type ContextFlag } from "@milo-platform/workbench/actions/registry";
+    import { bindShortcuts } from "@milo-platform/workbench/actions/shortcuts";
     import { nativeCommandIcon } from "$lib/modules/command-icons";
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { registerSystemContributions } from "$lib/modules/contributions";
     import { connectExtensions } from "$lib/modules/extensions/controller";
     import SystemFooter from "$lib/modules/footer.svelte";
-    import SystemPanel from "$lib/modules/panel.svelte";
+    import SystemPanel from "@milo-platform/workbench/components/panel.svelte";
     import { registerBuiltinSearch } from "$lib/modules/search/builtins";
     import { settingsOpen } from "$lib/modules/settings/dialog";
     import { createSystemState, provideSystemState } from "$lib/modules/system-state";
@@ -37,11 +37,11 @@
     import SettingsLanguage from "$lib/modules/settings/language.svelte";
     import { providePlatform } from "$lib/platform/context";
     import type { DesktopPlatform } from "$lib/platform/types";
-    import { loadWorkbench, workspacePersistence, type ResizableRegion } from "$lib/state";
+    import { loadWorkbench, workspacePersistence, type ResizableRegion } from "@milo-platform/workbench/state";
     import { registerEditorActions } from "$lib/workbench-editor-actions";
-    import { registerLayoutActions } from "$lib/workbench-layout-actions";
+    import { registerLayoutActions } from "@milo-platform/workbench/actions/layout";
     import { registerWorkbenchMenu } from "$lib/workbench-menu";
-    import { createWorkbenchRuntime } from "$lib/workbench/shared/runtime";
+    import { createWorkbenchRuntime } from "@milo-platform/workbench/shared/runtime";
     import { Columns2, Focus, Maximize2, MoveHorizontal, Redo2, RotateCcw, Search, Undo2, X } from "@lucide/svelte";
     import { onDestroy, onMount, untrack } from "svelte";
     import { writable } from "svelte/store";

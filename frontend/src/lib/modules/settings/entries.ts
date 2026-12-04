@@ -1,5 +1,5 @@
 import type { Translate } from "../../i18n.ts";
-import type { SettingsPage } from "../../contributions.ts";
+import type { SettingsPage } from "@milo-platform/workbench/contributions";
 import type { PreferenceStorage } from "../../platform/types.ts";
 import type { Change, Setting, Snapshot } from "../../../../bindings/github.com/pavlith/milo/services/settings/models";
 

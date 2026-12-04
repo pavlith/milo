@@ -1,7 +1,7 @@
 <script lang="ts">
     import Activity from "@lucide/svelte/icons/activity";
     import FileText from "@lucide/svelte/icons/file-text";
-    import { actionIDs, workbenchOwner } from "$lib/modules/action/ids";
+    import { actionIDs, workbenchOwner } from "@milo-platform/workbench/actions/ids";
     import { useSystemState } from "$lib/modules/system-state";
     import { t } from "$lib/i18n";
     import ListItem from "@milo-platform/workbench/mobile/components/list-item.svelte";

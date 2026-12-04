@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
-    import { Progress } from "$lib/components/ui/progress";
-    import type { PanelProps } from "$lib/contributions";
+    import { Button } from "@milo-platform/ui/button";
+    import { Progress } from "@milo-platform/ui/progress";
+    import type { PanelProps } from "@milo-platform/workbench/contributions";
     import { dateTime, numberFormat, t } from "$lib/i18n";
     import { Ban, CircleAlert, CircleCheck, Hourglass } from "@lucide/svelte";
     import { Portal } from "bits-ui";

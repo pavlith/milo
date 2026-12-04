@@ -1,10 +1,10 @@
-import { focusActiveEditor } from "./components/editor-area/focus.ts";
-import type { RegisterContribution } from "./contributions.ts";
-import type { EditorManager } from "./editors/manager";
-import { activeTab, type EditorGroup, type EditorWorkspace } from "./editors/model.ts";
-import { actionIDs, welcomeEditor } from "./modules/action/ids.ts";
-import type { Action, ActionIcon, Arguments } from "./modules/action/registry";
-import { createEditorNavigation } from "./workbench/shared/navigation.ts";
+import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
+import type { RegisterContribution } from "@milo-platform/workbench/contributions";
+import type { EditorManager } from "@milo-platform/workbench/editors/manager";
+import { activeTab, type EditorGroup, type EditorWorkspace } from "@milo-platform/workbench/editors/model";
+import { actionIDs, welcomeEditor } from "@milo-platform/workbench/actions/ids";
+import type { Action, ActionIcon, Arguments } from "@milo-platform/workbench/actions/registry";
+import { createEditorNavigation } from "@milo-platform/workbench/shared/navigation";
 
 export function registerEditorActions(
     add: RegisterContribution,

@@ -1,7 +1,7 @@
-import type { ContributionRegistry } from "./contributions.ts";
-import { actionIDs, editorMenuActions, paneAction, workbenchOwner } from "./modules/action/ids.ts";
-import type { ResizableRegion } from "./state.ts";
-import { layoutRegions } from "./workbench-layout-actions.ts";
+import type { ContributionRegistry } from "@milo-platform/workbench/contributions";
+import { actionIDs, editorMenuActions, paneAction, workbenchOwner } from "@milo-platform/workbench/actions/ids";
+import type { ResizableRegion } from "@milo-platform/workbench/state";
+import { layoutRegions } from "@milo-platform/workbench/actions/layout";
 
 export function registerWorkbenchMenu(
     registry: ContributionRegistry,

@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
-    import { Progress } from "$lib/components/ui/progress";
-    import { useActions } from "$lib/modules/action/context";
-    import { actionIDs } from "$lib/modules/action/ids";
+    import { Button } from "@milo-platform/ui/button";
+    import { Progress } from "@milo-platform/ui/progress";
+    import { useActions } from "@milo-platform/workbench/actions/context";
+    import { actionIDs } from "@milo-platform/workbench/actions/ids";
     import { t } from "$lib/i18n";
     import { ListTodo } from "@lucide/svelte";
     import { aggregateProgress, percent } from "./tasks";

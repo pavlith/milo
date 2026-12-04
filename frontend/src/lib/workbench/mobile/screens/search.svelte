@@ -7,7 +7,7 @@
     import Section from "@milo-platform/workbench/mobile/components/section.svelte";
     import State from "@milo-platform/workbench/mobile/components/state.svelte";
     import { getMobileContext } from "../context";
-    import { mobileSearchTranslation } from "../search";
+    import { mobileSearchTranslation } from "@milo-platform/workbench/mobile/search";
 
     const {
         runtime: { searches, actions },

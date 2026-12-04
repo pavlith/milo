@@ -1,11 +1,11 @@
 import { get } from "svelte/store";
-import type { ContributionRegistry } from "$lib/contributions";
-import type { EditorChoice, EditorWorkspace } from "$lib/editors/model";
-import { actionIDs } from "../action/ids";
-import type { Action, Translate } from "../action/registry";
-import { registerWorkbenchSearch } from "../../workbench/shared/search";
+import type { ContributionRegistry } from "@milo-platform/workbench/contributions";
+import type { EditorChoice, EditorWorkspace } from "@milo-platform/workbench/editors/model";
+import { actionIDs } from "@milo-platform/workbench/actions/ids";
+import type { Action, Translate } from "@milo-platform/workbench/actions/registry";
+import { registerWorkbenchSearch } from "@milo-platform/workbench/shared/search";
 import type { SettingsState } from "../settings/state";
-import { rankMatches, searchTerms } from "./fuzzy.ts";
+import { rankMatches, searchTerms } from "@milo-platform/workbench/search/fuzzy";
 
 export function registerBuiltinSearch(
     registry: ContributionRegistry,

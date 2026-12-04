@@ -1,10 +1,10 @@
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
-    import { Input } from "$lib/components/ui/input";
-    import type { PanelProps } from "$lib/contributions";
+    import { Button } from "@milo-platform/ui/button";
+    import { Input } from "@milo-platform/ui/input";
+    import type { PanelProps } from "@milo-platform/workbench/contributions";
     import { language, t } from "$lib/i18n";
-    import { useActions } from "$lib/modules/action/context";
-    import { actionIDs } from "$lib/modules/action/ids";
+    import { useActions } from "@milo-platform/workbench/actions/context";
+    import { actionIDs } from "@milo-platform/workbench/actions/ids";
     import { ArrowDownToLine, Copy, Trash2 } from "@lucide/svelte";
     import { copyLogText } from "$lib/platform/desktop/services";
     import { Portal } from "bits-ui";
