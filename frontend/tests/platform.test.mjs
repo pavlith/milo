@@ -4,8 +4,8 @@ import { get } from "svelte/store";
 import { createDesktopAdapter } from "../src/lib/platform/desktop/adapter.ts";
 import { detectPlatform } from "../src/lib/platform/detect.ts";
 import { createAndroidAdapter } from "../src/lib/platform/mobile/adapter.ts";
-import { loadWorkbench, workbenchStorageKey, workspacePersistence } from "../src/lib/state.ts";
-import { createWorkbenchRuntime } from "../src/lib/workbench/shared/runtime.ts";
+import { loadWorkbench, workbenchStorageKey, workspacePersistence } from "@milo-platform/workbench/state";
+import { createWorkbenchRuntime } from "@milo-platform/workbench/shared/runtime";
 
 function environment() {
     const values = new Map();

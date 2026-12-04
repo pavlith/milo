@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { EditorRendererProps } from "$lib/editors/registry";
+    import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
     import { getMobileContext } from "$lib/workbench/mobile/context";
     import Composer from "../shared/composer.svelte";
     import Connection from "./connection.svelte";

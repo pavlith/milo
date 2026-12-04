@@ -16,9 +16,15 @@ importers:
       '@milo-platform/extension-ui':
         specifier: workspace:*
         version: link:sdk/typescript
+      '@milo-platform/ui':
+        specifier: workspace:*
+        version: link:pkgs/ui
       '@milo-platform/view':
         specifier: workspace:*
         version: link:pkgs/view
+      '@milo-platform/workbench':
+        specifier: workspace:*
+        version: link:pkgs/workbench
       svelte:
         specifier: 5.59.1
         version: 5.59.1(@typescript-eslint/types@8.58.1)

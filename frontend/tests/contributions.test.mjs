@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { get } from "svelte/store";
-import { ContributionRegistry } from "../src/lib/contributions.ts";
-import { EditorManager } from "../src/lib/editors/manager.ts";
-import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
-import { SearchRegistry } from "../src/lib/modules/search/registry.ts";
+import { ContributionRegistry } from "@milo-platform/workbench/contributions";
+import { EditorManager } from "@milo-platform/workbench/editors/manager";
+import { ActionRegistry } from "@milo-platform/workbench/actions/registry";
+import { SearchRegistry } from "@milo-platform/workbench/search/registry";
 
 const owner = "fixture.module";
 const id = (name) => owner + "." + name;

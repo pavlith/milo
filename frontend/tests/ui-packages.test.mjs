@@ -10,6 +10,7 @@ test("portable SDK entrypoints delegate to shared components", () => {
         assert.ok(read("pkgs/ui/portable/" + component + ".svelte").includes("$props()"));
     }
     assert.match(read("sdk/typescript/ui/styles.css"), /@milo-platform\/ui\/portable\/styles\.css/);
+    assert.match(read("sdk/typescript/ui/workspace.css"), /@milo-platform\/ui\/portable\/workspace\.css/);
     assert.match(read("sdk/typescript/settings.css"), /@milo-platform\/ui\/settings\.css/);
 });
 
@@ -21,11 +22,10 @@ test("host theme is sourced from the shared package", () => {
     assert.match(read("pkgs/theme/styles.css"), /@theme inline/);
 });
 
-test("shared shadcn groups have package exports and compatibility entrypoints", () => {
+test("shared shadcn groups expose package entrypoints", () => {
     const manifest = JSON.parse(read("pkgs/ui/package.json"));
     for (const group of ["alert-dialog","button","command","context-menu","dialog","dropdown-menu","input","input-group","menubar","popover","progress","resizable","sidebar","sonner","switch","tabs","tooltip"]) {
         assert.equal(manifest.exports["./" + group], "./shadcn/" + group + "/index.ts");
-        assert.match(read("frontend/src/lib/components/ui/" + group + "/index.ts"), /@milo-platform\/ui\//);
         assert.ok(read("pkgs/ui/shadcn/" + group + "/index.ts").length > 0);
     }
     assert.match(read("frontend/src/main.css"), /@source "\.\.\/\.\.\/pkgs\/ui\/shadcn"/);

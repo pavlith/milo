@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openObjectEditor } from "@milo-platform/workbench/editors/object-editor";
-import { EditorManager } from "../src/lib/editors/manager.ts";
-import { serializeEditorWorkspace } from "../src/lib/editors/persistence.ts";
-import { EditorRegistry } from "../src/lib/editors/registry.ts";
-import { restoreWorkbench } from "../src/lib/state.ts";
+import { EditorManager } from "@milo-platform/workbench/editors/manager";
+import { serializeEditorWorkspace } from "@milo-platform/workbench/editors/persistence";
+import { EditorRegistry } from "@milo-platform/workbench/editors/registry";
+import { restoreWorkbench } from "@milo-platform/workbench/state";
 
 const ownerId = "milo.test";
 const singleton = { editorTypeId: ownerId + ".settings" };

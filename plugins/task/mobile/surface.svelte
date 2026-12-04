@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { EditorRendererProps } from "$lib/editors/registry";
+    import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
     import { getMobileContext } from "$lib/workbench/mobile/context";
     import ExtensionSurface from "$lib/workbench/mobile/extension-surface.svelte";
     import Button from "@milo-platform/extension-ui/ui/button.svelte";

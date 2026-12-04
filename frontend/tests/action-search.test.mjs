@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dialogFocus } from "../src/lib/components/ui/dialog/dialog-focus.ts";
-import { ContributionRegistry } from "../src/lib/contributions.ts";
-import { EditorManager } from "../src/lib/editors/manager.ts";
-import { actionLayer } from "../src/lib/modules/action/context.ts";
-import { actionIDs } from "../src/lib/modules/action/ids.ts";
-import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
-import { bindShortcuts, formatShortcut, resolveShortcut } from "../src/lib/modules/action/shortcuts.ts";
-import { commandHistoryKey, commandHistoryLimit, loadCommandHistory, rememberCommand } from "../src/lib/modules/action/history.ts";
-import { fuzzyScore, highlightMatch, rankMatches, searchTerms } from "../src/lib/modules/search/fuzzy.ts";
-import { nextRegion } from "../src/lib/components/workbench-focus.ts";
+import { dialogFocus } from "@milo-platform/ui/shadcn/dialog/dialog-focus.ts";
+import { ContributionRegistry } from "@milo-platform/workbench/contributions";
+import { EditorManager } from "@milo-platform/workbench/editors/manager";
+import { actionLayer } from "@milo-platform/workbench/actions/context";
+import { actionIDs } from "@milo-platform/workbench/actions/ids";
+import { ActionRegistry } from "@milo-platform/workbench/actions/registry";
+import { bindShortcuts, formatShortcut, resolveShortcut } from "@milo-platform/workbench/actions/shortcuts";
+import { commandHistoryKey, commandHistoryLimit, loadCommandHistory, rememberCommand } from "@milo-platform/workbench/actions/history";
+import { fuzzyScore, highlightMatch, rankMatches, searchTerms } from "@milo-platform/workbench/search/fuzzy";
+import { nextRegion } from "@milo-platform/workbench/components/workbench-focus";
 import { connectCatalog } from "../src/lib/modules/backend-catalog.ts";
-import { SearchRegistry } from "../src/lib/modules/search/registry.ts";
+import { SearchRegistry } from "@milo-platform/workbench/search/registry";
 import { registerEditorActions } from "../src/lib/workbench-editor-actions.ts";
 
 const workbench = { layer: "workbench", flags: ["workbench"] };

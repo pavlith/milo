@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { get } from "svelte/store";
-import { actionIDs, workbenchOwner } from "../src/lib/modules/action/ids.ts";
+import { actionIDs, workbenchOwner } from "@milo-platform/workbench/actions/ids";
 import { actionReference, connectCommandBackend } from "../src/lib/modules/command-backend.ts";
 import { themeID } from "../src/lib/modules/settings/ids.ts";
-import { createMobileNavigation } from "../src/lib/workbench/mobile/navigation.ts";
-import { createMobileSearch } from "../src/lib/workbench/mobile/search.ts";
+import { createMobileNavigation } from "@milo-platform/workbench/mobile/navigation";
+import { createMobileSearch } from "@milo-platform/workbench/mobile/search";
 import { notificationsId, outputId, registerMobileSystem, tasksId } from "../src/lib/workbench/mobile/system.ts";
-import { createWorkbenchRuntime } from "../src/lib/workbench/shared/runtime.ts";
+import { createWorkbenchRuntime } from "@milo-platform/workbench/shared/runtime";
 
 const home = "test.shell.home";
 const settings = "test.shell.settings";

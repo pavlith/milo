@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { SettingsPageProps } from "$lib/contributions";
+    import type { SettingsPageProps } from "@milo-platform/workbench/contributions";
     import Accounts from "../accounts.svelte";
     import Connection from "./connection.svelte";
 

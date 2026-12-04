@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { derived, get, writable } from "svelte/store";
-import { actionIDs, workbenchOwner } from "../src/lib/modules/action/ids.ts";
+import { actionIDs, workbenchOwner } from "@milo-platform/workbench/actions/ids";
 import { createAndroidAdapter } from "../src/lib/platform/mobile/adapter.ts";
 import { eventAction, registerMobileDiagnostics } from "../src/lib/workbench/mobile/diagnostics.ts";
-import { createMobileNavigation } from "../src/lib/workbench/mobile/navigation.ts";
+import { createMobileNavigation } from "@milo-platform/workbench/mobile/navigation";
 import { createMobilePreferences, mobileThemeKey } from "../src/lib/workbench/mobile/preferences.ts";
-import { createMobileSearch } from "../src/lib/workbench/mobile/search.ts";
-import { createEditorNavigation } from "../src/lib/workbench/shared/navigation.ts";
-import { createWorkbenchRuntime } from "../src/lib/workbench/shared/runtime.ts";
+import { createMobileSearch } from "@milo-platform/workbench/mobile/search";
+import { createEditorNavigation } from "@milo-platform/workbench/shared/navigation";
+import { createWorkbenchRuntime } from "@milo-platform/workbench/shared/runtime";
 
 const owner = "test.mobile";
 const home = owner + ".home";

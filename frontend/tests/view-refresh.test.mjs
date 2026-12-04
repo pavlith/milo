@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { get } from "svelte/store";
-import { createViewRefresh } from "../src/lib/modules/extensions/view-refresh.ts";
+import { createViewRefresh } from "@milo-platform/workbench/shared/view-refresh";
 
 test("refresh is exposed only while a view has an attached listener", () => {
     const { refresh, attach } = createViewRefresh();

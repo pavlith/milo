@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { get } from "svelte/store";
-import { ContributionRegistry } from "../src/lib/contributions.ts";
-import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
+import { ContributionRegistry } from "@milo-platform/workbench/contributions";
+import { ActionRegistry } from "@milo-platform/workbench/actions/registry";
 import { extensionPollInterval, createExtensionRefreshScope, extensionRefresh } from "../src/lib/modules/extensions/catalog.ts";
 import { applyLogChange, atLogBottom, copyText, fieldsText, filterLogs } from "../src/lib/modules/logger/records.ts";
 import { applyNotificationChange, filterNotifications, notificationDelivery } from "../src/lib/modules/notify/inbox.ts";
 import { runGuarded } from "../src/lib/modules/operation-guard.ts";
-import { SearchRegistry } from "../src/lib/modules/search/registry.ts";
+import { SearchRegistry } from "@milo-platform/workbench/search/registry";
 import {
     applySettings,
     availableSettingsCategory,

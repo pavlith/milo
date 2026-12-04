@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
+    import { Button } from "@milo-platform/ui/button";
     import { translator } from "../i18n";
     import { getMobileContext } from "$lib/workbench/mobile/context";
 

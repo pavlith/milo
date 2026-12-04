@@ -12,14 +12,14 @@ import {
     saveContributionSelection,
     selectedActivity,
     selectedPanel,
-} from "../src/lib/components/layout-visibility.ts";
-import { ContributionRegistry } from "../src/lib/contributions.ts";
-import { actionIDs, paneAction, workbenchOwner } from "../src/lib/modules/action/ids.ts";
-import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
-import { formatShortcut, resolveShortcut } from "../src/lib/modules/action/shortcuts.ts";
-import { SearchRegistry } from "../src/lib/modules/search/registry.ts";
-import { paneDefaults } from "../src/lib/state.ts";
-import { layoutRegions, registerLayoutActions } from "../src/lib/workbench-layout-actions.ts";
+} from "@milo-platform/workbench/components/layout-visibility";
+import { ContributionRegistry } from "@milo-platform/workbench/contributions";
+import { actionIDs, paneAction, workbenchOwner } from "@milo-platform/workbench/actions/ids";
+import { ActionRegistry } from "@milo-platform/workbench/actions/registry";
+import { formatShortcut, resolveShortcut } from "@milo-platform/workbench/actions/shortcuts";
+import { SearchRegistry } from "@milo-platform/workbench/search/registry";
+import { paneDefaults } from "@milo-platform/workbench/state";
+import { layoutRegions, registerLayoutActions } from "@milo-platform/workbench/actions/layout";
 
 test("the activity preference survives deferred contributions and never selects a missing or foreign item", () => {
     const data = new Map();

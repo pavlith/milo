@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { get } from "svelte/store";
 import { connect, createTranslator, normalizeLocale } from "../../sdk/typescript/index.ts";
-import { EditorManager } from "../src/lib/editors/manager.ts";
-import { EditorRegistry } from "../src/lib/editors/registry.ts";
+import { EditorManager } from "@milo-platform/workbench/editors/manager";
+import { EditorRegistry } from "@milo-platform/workbench/editors/registry";
 import { createLocaleState, dateTime, language, numberFormat, setLanguagePreference, t } from "../src/lib/i18n.ts";
 import { extensionText } from "../src/lib/modules/extensions/localization.ts";
 

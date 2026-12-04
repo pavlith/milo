@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWorkbenchRuntime } from "../src/lib/workbench/shared/runtime.ts";
+import { createWorkbenchRuntime } from "@milo-platform/workbench/shared/runtime";
 import { createWorkbenchRuntime as packagedRuntime, EditorManager } from "@milo-platform/workbench";
 
 const options = () => ({

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EditorRegistry } from "../src/lib/editors/registry.ts";
-import { restoreWorkbench, workspacePersistence, workbenchStorageKey } from "../src/lib/state.ts";
-import { EditorManager } from "../src/lib/editors/manager.ts";
+import { EditorRegistry } from "@milo-platform/workbench/editors/registry";
+import { restoreWorkbench, workspacePersistence, workbenchStorageKey } from "@milo-platform/workbench/state";
+import { EditorManager } from "@milo-platform/workbench/editors/manager";
 
 test("unsupported versions and invalid editor state open the default workspace", () => {
     const registry = new EditorRegistry();

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { get } from "svelte/store";
-import { createWorkbenchRuntime } from "../src/lib/workbench/shared/runtime.ts";
-import { createEditorNavigation } from "../src/lib/workbench/shared/navigation.ts";
-import { rankWorkbenchActions, registerWorkbenchSearch } from "../src/lib/workbench/shared/search.ts";
-import { actionIDs, workbenchOwner } from "../src/lib/modules/action/ids.ts";
+import { createWorkbenchRuntime } from "@milo-platform/workbench/shared/runtime";
+import { createEditorNavigation } from "@milo-platform/workbench/shared/navigation";
+import { rankWorkbenchActions, registerWorkbenchSearch } from "@milo-platform/workbench/shared/search";
+import { actionIDs, workbenchOwner } from "@milo-platform/workbench/actions/ids";
 
 const owner = "test.mobile";
 const id = owner + ".details";

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { EditorRendererProps } from "$lib/editors/registry";
+    import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
     import Message from "../shared/message.svelte";
     import Connection from "./connection.svelte";
 

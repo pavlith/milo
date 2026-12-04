@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { get } from "svelte/store";
-import { MenuRegistry } from "../src/lib/menu.ts";
-import { ActionRegistry } from "../src/lib/modules/action/registry.ts";
+import { MenuRegistry } from "@milo-platform/workbench/menu";
+import { ActionRegistry } from "@milo-platform/workbench/actions/registry";
 
 const file = { kind: "section", id: "milo.file", owner: "milo", label: "File", order: 10 };
 const mail = { kind: "section", id: "example.mail.menu", owner: "example.mail", label: "Mail", order: 20 };

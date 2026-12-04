@@ -1,7 +1,7 @@
 <script lang="ts">
-    import type { EditorRendererProps } from "$lib/editors/registry";
-    import { Button } from "$lib/components/ui/button";
-    import { actionIDs } from "$lib/modules/action/ids";
+    import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
+    import { Button } from "@milo-platform/ui/button";
+    import { actionIDs } from "@milo-platform/workbench/actions/ids";
     import { translator } from "../i18n";
     import { getMobileContext } from "$lib/workbench/mobile/context";
 
