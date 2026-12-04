@@ -1,0 +1,11 @@
+packages:
+  - frontend
+  - sdk/typescript
+  - plugins/*/frontend
+  - examples/*/frontend
+
+onlyBuiltDependencies:
+  - esbuild
+
+patchedDependencies:
+  paneforge@1.0.2: frontend/patches/paneforge@1.0.2.patch

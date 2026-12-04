@@ -42,7 +42,7 @@ tasks:
     desc: Download Go and frontend dependencies
     cmds:
       - go mod download
-      - pnpm -C frontend install --frozen-lockfile
+      - pnpm install --frozen-lockfile
 
   doctor:
     desc: Check the Wails development environment
@@ -220,7 +220,7 @@ tasks:
     desc: Check the independent Go and TypeScript SDKs
     cmds:
       - go -C sdk/go vet ./...
-      - pnpm -C frontend exec tsc --project ../sdk/typescript/tsconfig.json
+      - pnpm -C sdk/typescript exec tsc --project tsconfig.json
 
   sdk:test:
     desc: Run the independent Go SDK tests

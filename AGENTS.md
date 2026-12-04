@@ -7,6 +7,8 @@ Use `dev` for development and `main` for stable releases. Check the branch and w
 - `sdk/` owns public Go and TypeScript extension contracts. `examples/` contains independent consumers. Keep application internals out of the SDK and domain features in `plugins/`.
 - `host_android.go` and `mobile/` adapt the shared runtime to Android. `wails.yaml`, `build/`, and `.github/` own packaging and CI.
 
+The root pnpm workspace owns the lockfile and dependency installation. Use `workspace:*` for internal TypeScript package dependencies and declare external dependencies explicitly. Do not create nested lockfiles.
+
 Use the [Taskfile](Taskfile.yml) as the development entry point. Start with `task ai:context` or `task ai:status` when you need orientation. Follow the [roadmap](docs/ROADMAP.md) to the relevant stage and the [documentation index](docs/README.md) to the contract you are changing.
 
 Load only the [local skills](.agents/skills/) relevant to the task. Reuse existing components, services, and architectural patterns. Read the smallest relevant set of source and documentation. Skip routine exploration of generated bindings, dependencies, caches, artifacts, and lockfiles. Open them when the task needs the generated contract, package resolution, or build output.

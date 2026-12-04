@@ -12,5 +12,9 @@
     },
     "peerDependencies": {
         "svelte": "^5.0.0"
+    },
+    "devDependencies": {
+        "svelte": "5.59.1",
+        "typescript": "6.0.3"
     }
 }

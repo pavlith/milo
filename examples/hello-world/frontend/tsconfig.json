@@ -5,10 +5,7 @@
         "module": "ESNext",
         "types": ["vite/client"],
         "noEmit": true,
-        "skipLibCheck": true,
-        "paths": {
-            "svelte/elements": ["./node_modules/svelte/elements.d.ts"]
-        }
+        "skipLibCheck": true
     },
     "include": ["src/**/*.ts", "src/**/*.svelte"]
 }

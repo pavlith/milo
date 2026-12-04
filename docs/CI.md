@@ -8,7 +8,7 @@
 | CI / Android | [ci-android.yml](../.github/workflows/ci-android.yml) | Experimental test-signed arm64 APK |
 | Release / Linux | [release-linux.yml](../.github/workflows/release-linux.yml) | Full Linux CI reused for manual builds or tagged publication |
 
-Ubuntu 24.04 amd64 is the build runner. [Setup toolchain](../.github/actions/setup-toolchain/action.yml) centralizes the Go/Node/pnpm caches, native host libraries, Task and Wails. Version sources are .go-version, .node-version, frontend/package.json, go.mod and the shared action. The Android workflow keeps Java and SDK/NDK installation platform-specific. Separate runners still install their own toolchains; centralizing setup removes configuration duplication, not runner startup time.
+Ubuntu 24.04 amd64 is the build runner. [Setup toolchain](../.github/actions/setup-toolchain/action.yml) centralizes the Go/Node/pnpm caches, native host libraries, Task and Wails. Version sources are .go-version, .node-version, package.json, go.mod and the shared action. The Android workflow keeps Java and SDK/NDK installation platform-specific. The pnpm cache uses the root workspace lockfile. Separate runners still install their own toolchains; centralizing setup removes configuration duplication, not runner startup time.
 
 ## Verification policy
 

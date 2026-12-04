@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { posix } from "node:path";
 
 export const areas = {
-    go: "Go/Core/modules",
+    go: "Go/Core/services",
     frontend: "Frontend/Workbench",
     sdk: "SDK/plugins",
     android: "Android",
@@ -54,6 +54,7 @@ export function classify(path) {
     if (/^(\.agents\/skills\/|tools\/ai\/)|(^|\/)AGENTS\.md$/.test(path) || path === ".gitignore") return ["ai"];
     if (path.startsWith("docs/") || /\.(md|mdx)$/.test(path) || path === "LICENSE") return ["docs"];
     if (path === "Taskfile.yml") return ["ai", "ci"];
+    if (["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"].includes(path)) return ["frontend", "sdk", "contracts", "ci", "android", "linux"];
 
     const touched = [];
     if (/^(desktop|core|services|mobile)\//.test(path) || /^[^/]+\.go$/.test(path) || /^go\.(mod|sum)$/.test(path)) touched.push("go");

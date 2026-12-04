@@ -15,7 +15,7 @@ Huly Platform is an architectural reference, not a runtime dependency. Preserve 
 | Stage | Scope | Status | Depends on |
 | --- | --- | --- | --- |
 | A01 | Repository and internal naming alignment | In progress; source directories and Go module paths relocated, naming and verification pending | — |
-| A02 | Root pnpm workspace and dependency resolution | Planned | A01 |
+| A02 | Root pnpm workspace and dependency resolution | Implemented; frozen install and CI verification pending | A01 |
 | A03 | Shared shadcn-svelte UI library | Planned | A02 |
 | A04 | Platform and plugin runtime consolidation | Planned | A02 |
 | A05 | Shared Workbench extraction | Planned | A03, A04 |

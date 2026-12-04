@@ -61,7 +61,8 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
     }
     if (includes("sdk") || fallback) {
         plan.push(["go", "-C", example, "test", "./..."], ["go", "-C", example, "vet", "./..."],
-            ["pnpm", "-C", example + "/frontend", "exec", "svelte-check", "--tsconfig", "./tsconfig.json"]);
+            ["pnpm", "-C", example + "/frontend", "exec", "svelte-check", "--tsconfig", "./tsconfig.json"],
+            ["pnpm", "-C", "plugins/mail/frontend", "exec", "svelte-check", "--tsconfig", "./tsconfig.json"]);
     }
     if (nativeAndroid) plan.push(task("android:plan", "ARCH=arm64"));
     return plan;

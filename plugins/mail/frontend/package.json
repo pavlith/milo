@@ -3,12 +3,11 @@
     "version": "0.1.0",
     "private": true,
     "type": "module",
-    "packageManager": "pnpm@10.19.0+sha512.c9fc7236e92adf5c8af42fd5bf1612df99c2ceb62f27047032f4720b33f8eacdde311865e91c411f2774f618d82f320808ecb51718bfa82c060c4ba7c76a32b8",
     "scripts": {
         "build": "svelte-check --tsconfig ./tsconfig.json && vite build && node bundle.mjs"
     },
     "dependencies": {
-        "@milo-platform/extension-ui": "link:../../../sdk/typescript",
+        "@milo-platform/extension-ui": "workspace:*",
         "svelte": "5.59.1"
     },
     "devDependencies": {

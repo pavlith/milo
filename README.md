@@ -8,7 +8,7 @@ On Debian or Ubuntu, verify the SHA-256 checksum of `milo_0.0.1_amd64.deb` and i
 
 ## Prerequisites
 
-Install Go 1.26 or newer, Node.js from `.node-version`, and pnpm 10.19.0 as pinned in `frontend/package.json`. Linux builds use a C compiler, `pkg-config`, GTK4 and WebKitGTK 6.0. On Debian and Ubuntu releases that provide this stack, install `build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev`.
+Install Go 1.26 or newer, Node.js from `.node-version`, and pnpm 10.19.0 as pinned in the root `package.json`. Linux builds use a C compiler, `pkg-config`, GTK4 and WebKitGTK 6.0. On Debian and Ubuntu releases that provide this stack, install `build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev`.
 
 Install [Go Task](https://taskfile.dev/docs/installation) and the matching Wails CLI. Add the Go installation directory for binaries (normally `$(go env GOPATH)/bin`) to `PATH`.
 
@@ -19,7 +19,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261123
 
 ## Develop and build
 
-Run from the repository root. `Taskfile.yml` is the development entry point; Wails continues to use Wake and the declarative build in `wails.yaml`. The Taskfile sets `WAILS_EXP_USE_WAKE=1` for build and development tasks.
+Run from the repository root. `task deps` installs the shared pnpm workspace (Workbench, TypeScript SDK, Mail and Hello World) using the single root `pnpm-lock.yaml`. `Taskfile.yml` is the development entry point; Wails continues to use Wake and the declarative build in `wails.yaml`. The Taskfile sets `WAILS_EXP_USE_WAKE=1` for build and development tasks.
 
 Use `task ai:context` for a compact repository map and `task ai:check` to verify the affected subsystems. [Codex workflow](docs/DEVELOPMENT.md)
 
@@ -80,7 +80,7 @@ Use `task fmt` to format sources, `task version` to inspect the toolchain and `t
 
 ## Continuous integration
 
-[GitHub Actions](https://github.com/pavlith/milo/actions) uses independent [CI / Linux](.github/workflows/ci-linux.yml) and [CI / Android](.github/workflows/ci-android.yml) workflows with one shared toolchain action. Go is pinned in `.go-version`, Node in `.node-version`, pnpm in the frontend package manifest, Wails in go.mod and Task in the shared action.
+[GitHub Actions](https://github.com/pavlith/milo/actions) uses independent [CI / Linux](.github/workflows/ci-linux.yml) and [CI / Android](.github/workflows/ci-android.yml) workflows with one shared toolchain action. Go is pinned in `.go-version`, Node in `.node-version`, pnpm in the root package manifest, Wails in go.mod and Task in the shared action.
 
 Pushes to dev and PRs targeting dev run quick checks and generate installable Linux and Android test packages. Pushes to main, PRs targeting main, and manual dispatch run full checks. Documentation-only pushes (docs/ and root README) are ignored; PR checks are not path-filtered. Linux full mode adds race tests and APT installation/removal on a disposable GitHub-hosted runner. Android full mode adds doctor and build-plan diagnostics. Use the root Taskfile to reproduce quick CI locally:
 
