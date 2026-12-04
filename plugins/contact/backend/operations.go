@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/pavlith/milo/sdk/go/local"
 )
 
 func newID() string {
@@ -47,7 +49,7 @@ func (s *Store) SaveGroup(ctx context.Context, group ContactGroup) error {
 	}
 	key := strings.ToLower(group.Name)
 	if group.Revision == 0 {
-		return transaction(ctx, s.db, func(tx *sql.Tx) error {
+		return local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
 			var count int
 			if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM contact_groups").Scan(&count); err != nil {
 				return err
@@ -66,7 +68,7 @@ func (s *Store) DeleteGroup(ctx context.Context, id string, revision int) error 
 	if !validID(id) || revision < 1 {
 		return invalid()
 	}
-	return transaction(ctx, s.db, func(tx *sql.Tx) error {
+	return local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, "UPDATE contacts SET revision=revision+1 WHERE id IN (SELECT contact FROM contact_memberships WHERE group_id=?)", id); err != nil {
 			return err
 		}
@@ -91,7 +93,7 @@ func (s *Store) Batch(ctx context.Context, batch Batch) error {
 		((batch.Operation == "group" || batch.Operation == "ungroup") && !validID(batch.Group)) {
 		return invalid()
 	}
-	return transaction(ctx, s.db, func(tx *sql.Tx) error {
+	return local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
 		verified := make(map[string]bool, len(batch.Entries))
 		for _, item := range batch.Entries {
 			if !validID(item.ID) || item.Revision < 1 || verified[item.ID] {
@@ -190,7 +192,7 @@ func (s *Store) Merge(ctx context.Context, keep, remove EntryRef) error {
 	if keep.ID == remove.ID || !validID(keep.ID) || !validID(remove.ID) || keep.Revision < 1 || remove.Revision < 1 {
 		return invalid()
 	}
-	return transaction(ctx, s.db, func(tx *sql.Tx) error {
+	return local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
 		target, err := readContact(ctx, tx, keep.ID)
 		if err != nil {
 			return err
@@ -295,7 +297,7 @@ func (s *Store) AddSender(ctx context.Context, name, email string) (string, erro
 		name = email
 	}
 	var id string
-	err := transaction(ctx, s.db, func(tx *sql.Tx) error {
+	err := local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
 		err := tx.QueryRowContext(ctx, `SELECT contact FROM contact_channels WHERE kind='email' AND normalized=? ORDER BY contact LIMIT 1`,
 			strings.ToLower(email)).Scan(&id)
 		if !errors.Is(err, sql.ErrNoRows) {

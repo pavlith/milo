@@ -6,13 +6,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"net/url"
-	"os"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
+	"github.com/pavlith/milo/sdk/go/local"
 	_ "modernc.org/sqlite"
 )
 
@@ -48,45 +45,15 @@ CREATE TABLE contact_aliases(old_id TEXT PRIMARY KEY, contact TEXT NOT NULL REFE
 var migrations = []string{schema}
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	file := &url.URL{Scheme: "file", Path: filepath.Join(dir, "contacts.sqlite")}
-	db, err := sql.Open("sqlite", file.String()+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(3000)")
+	db, err := local.OpenSQLiteDatabase(ctx, dir, "contacts.sqlite")
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1)
-	if err := migrate(ctx, db); err != nil {
-		_ = db.Close()
-		return nil, err
-	}
-	if err := os.Chmod(file.Path, 0600); err != nil {
+	if err := local.MigrateSQLite(ctx, db, migrations); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
 	return &Store{db}, nil
-}
-
-func migrate(ctx context.Context, db *sql.DB) error {
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var version int
-	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
-		return err
-	}
-	if version < 0 || version > len(migrations) {
-		return errors.New("unsupported Contacts database version")
-	}
-	for _, migration := range migrations[version:] {
-		if _, err := tx.ExecContext(ctx, migration); err != nil {
-			return err
-		}
-	}
-	if _, err := tx.ExecContext(ctx, "PRAGMA user_version = "+strconv.Itoa(len(migrations))); err != nil {
-		return err
-	}
-	return tx.Commit()
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -154,18 +121,6 @@ func (s *Store) Contact(ctx context.Context, id string) (*Contact, error) {
 	}
 	defer tx.Rollback()
 	return readContact(ctx, tx, id)
-}
-
-func transaction(ctx context.Context, db *sql.DB, operate func(*sql.Tx) error) error {
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := operate(tx); err != nil {
-		return err
-	}
-	return tx.Commit()
 }
 
 func saveContact(ctx context.Context, tx *sql.Tx, contact Contact) error {
@@ -237,7 +192,7 @@ func changed(result sql.Result, err error) error {
 }
 
 func (s *Store) Save(ctx context.Context, contact Contact) error {
-	return transaction(ctx, s.db, func(tx *sql.Tx) error { return saveContact(ctx, tx, contact) })
+	return local.Transaction(ctx, s.db, func(tx *sql.Tx) error { return saveContact(ctx, tx, contact) })
 }
 
 const summaryColumns = `c.id,c.kind,c.name,coalesce(o.name,''),c.job_title,c.favorite,c.revision,

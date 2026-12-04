@@ -7,7 +7,52 @@ import (
 	"image"
 	"image/jpeg"
 	"testing"
+
+	"github.com/pavlith/milo/sdk/go/local"
 )
+
+func TestSQLiteMigrationRollbackAndJournalMode(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	db, err := local.OpenSQLiteDatabase(ctx, dir, "test #.sqlite")
+	must(t, err)
+	defer db.Close()
+	migration := "CREATE TABLE sample (id INTEGER PRIMARY KEY)"
+	if err := local.MigrateSQLite(ctx, db, []string{migration, "INVALID SQL"}); err == nil {
+		t.Fatal("broken migration succeeded")
+	}
+	var version int
+	must(t, db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
+	if version != 0 {
+		t.Fatalf("failed migration advanced schema to %d", version)
+	}
+	must(t, local.MigrateSQLite(ctx, db, []string{migration}))
+	_, err = db.ExecContext(ctx, "INSERT INTO sample (id) VALUES (7)")
+	must(t, err)
+	var mode string
+	must(t, db.QueryRowContext(ctx, "PRAGMA journal_mode").Scan(&mode))
+	if mode != "delete" {
+		t.Fatalf("new database journal mode = %s", mode)
+	}
+	must(t, db.Close())
+
+	wal, err := local.OpenSQLite(ctx, dir, "test #.sqlite", []string{migration})
+	must(t, err)
+	must(t, wal.QueryRowContext(ctx, "PRAGMA journal_mode").Scan(&mode))
+	if mode != "wal" {
+		t.Fatalf("WAL database journal mode = %s", mode)
+	}
+	must(t, wal.Close())
+	reopened, err := local.OpenSQLiteDatabase(ctx, dir, "test #.sqlite")
+	must(t, err)
+	defer reopened.Close()
+	var id int
+	must(t, reopened.QueryRowContext(ctx, "SELECT id FROM sample").Scan(&id))
+	must(t, reopened.QueryRowContext(ctx, "PRAGMA journal_mode").Scan(&mode))
+	if id != 7 || mode != "wal" {
+		t.Fatalf("reopened database contains id %d in mode %s", id, mode)
+	}
+}
 
 func TestContactDirectory(t *testing.T) {
 	ctx := t.Context()

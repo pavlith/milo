@@ -95,26 +95,35 @@ func Handler[S interface{ Close() error }](
 	return handler
 }
 
-// ActionJSON splits typed action input across the existing bounded string arguments.
+// ActionJSON decodes typed action input carried in bounded p0, p1, ... arguments.
 func ActionJSON[S, T any](run func(S, context.Context, T) error) func(S, context.Context, map[string]string) error {
 	return func(store S, ctx context.Context, args map[string]string) error {
-		if len(args) == 0 || len(args) > 16 {
-			return Invalid()
-		}
-		var payload strings.Builder
-		for i := range len(args) {
-			value, ok := args["p"+strconv.Itoa(i)]
-			if !ok || len(value) > 512 {
-				return Invalid()
-			}
-			payload.WriteString(value)
-		}
 		var input T
-		if err := protocol.Decode([]byte(payload.String()), &input); err != nil {
-			return Invalid()
+		if err := DecodeActionJSON(args, "p", &input); err != nil {
+			return err
 		}
 		return run(store, ctx, input)
 	}
+}
+
+// DecodeActionJSON joins numbered action arguments and decodes one JSON value.
+// The prefix names the existing wire format used by the calling extension.
+func DecodeActionJSON(args map[string]string, prefix string, target any) error {
+	if len(args) == 0 || len(args) > 16 {
+		return Invalid()
+	}
+	var payload strings.Builder
+	for i := range len(args) {
+		value, ok := args[prefix+strconv.Itoa(i)]
+		if !ok || len(value) > 512 {
+			return Invalid()
+		}
+		payload.WriteString(value)
+	}
+	if err := protocol.Decode([]byte(payload.String()), target); err != nil {
+		return Invalid()
+	}
+	return nil
 }
 
 func DataJSON[S, T, R any](run func(S, context.Context, T) (R, error)) func(S, context.Context, json.RawMessage) (any, error) {

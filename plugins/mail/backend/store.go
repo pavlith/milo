@@ -7,12 +7,10 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
-	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 
+	"github.com/pavlith/milo/sdk/go/local"
 	"modernc.org/sqlite"
 )
 
@@ -49,15 +47,15 @@ type Folder struct {
 }
 
 type MessageSummary struct {
-	ID         int64
-	FolderID   string
-	UID        uint32
-	Subject    string
-	From       string
-	ReceivedAt int64 // Unix seconds
-	Unread     bool
-	Flagged    bool
-	Preview    string `json:",omitempty"`
+	ID             int64
+	FolderID       string
+	UID            uint32
+	Subject        string
+	From           string
+	ReceivedAt     int64 // Unix seconds
+	Unread         bool
+	Flagged        bool
+	Preview        string `json:",omitempty"`
 	AccountAddress string `json:",omitempty"`
 }
 
@@ -80,33 +78,10 @@ type Store struct {
 // Open creates or opens a private Mail database within the host-assigned
 // extension data directory. It does not import donor profiles or seed mail.
 func Open(ctx context.Context, dataDir string) (*Store, error) {
-	if !filepath.IsAbs(dataDir) {
-		return nil, errors.New("mail data directory must be absolute")
-	}
-	if err := os.MkdirAll(dataDir, 0700); err != nil {
-		return nil, err
-	}
-	path := filepath.Join(dataDir, "mail.sqlite")
-	if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
-		return nil, errors.New("mail database must be a regular file")
-	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, err
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
+	db, err := local.OpenSQLiteDatabase(ctx, dataDir, "mail.sqlite")
 	if err != nil {
 		return nil, err
 	}
-	if err := f.Close(); err != nil {
-		return nil, err
-	}
-	dsn := (&url.URL{Scheme: "file", Path: path, RawQuery: "_pragma=foreign_keys(1)&_pragma=busy_timeout(3000)"}).String()
-	db, err := sql.Open("sqlite", dsn)
-	if err != nil {
-		return nil, err
-	}
-	// Keep resource use bounded on mobile. Revisit after measuring real sync.
-	db.SetMaxOpenConns(1)
-	db.SetMaxIdleConns(1)
 	s := &Store{db: db}
 	if err := s.migrate(ctx); err != nil {
 		_ = db.Close()
@@ -184,11 +159,15 @@ func (s *Store) migrate(ctx context.Context) error {
 			"CREATE INDEX mail_drafts_page ON mail_drafts(updated DESC,id DESC)",
 			"PRAGMA user_version = 6",
 		} {
-			if _, err := tx.ExecContext(ctx, statement); err != nil { return err }
+			if _, err := tx.ExecContext(ctx, statement); err != nil {
+				return err
+			}
 		}
 	}
 	// A process may have stopped after SMTP accepted DATA. Never retry automatically.
-	if _, err := tx.ExecContext(ctx, "UPDATE mail_drafts SET state='uncertain' WHERE state='sending'"); err != nil { return err }
+	if _, err := tx.ExecContext(ctx, "UPDATE mail_drafts SET state='uncertain' WHERE state='sending'"); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -266,13 +245,13 @@ func (s *Store) filteredMailboxMessages(ctx context.Context, folderID string, be
 	if unified {
 		if beforeID != 0 {
 			query += " AND (m.received_at,m.id) < (SELECT received_at,id FROM messages WHERE id=?)"
-			args = append(args,beforeID)
+			args = append(args, beforeID)
 		}
 		query += " ORDER BY m.received_at DESC,m.id DESC LIMIT ?"
 	} else {
 		if beforeID != 0 {
 			query += " AND id < ?"
-			args = append(args,beforeID)
+			args = append(args, beforeID)
 		}
 		query += " ORDER BY id DESC LIMIT ?"
 	}
@@ -286,7 +265,9 @@ func (s *Store) filteredMailboxMessages(ctx context.Context, folderID string, be
 	for rows.Next() {
 		var m MessageSummary
 		fields := []any{&m.ID, &m.FolderID, &m.UID, &m.Subject, &m.From, &m.ReceivedAt, &m.Unread, &m.Flagged, &m.Preview}
-		if unified { fields = append(fields,&m.AccountAddress) }
+		if unified {
+			fields = append(fields, &m.AccountAddress)
+		}
 		if err := rows.Scan(fields...); err != nil {
 			return Page{}, err
 		}

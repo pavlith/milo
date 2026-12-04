@@ -4,9 +4,8 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
+	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
@@ -109,9 +108,7 @@ func validID(id string) bool {
 }
 
 func textOK(text string, limit int) bool {
-	return len(text) <= limit && utf8.ValidString(text) && strings.IndexFunc(text, func(r rune) bool {
-		return unicode.IsControl(r) && r != '\n' && r != '\t'
-	}) < 0
+	return local.TextOK(text, limit)
 }
 
 func normalizedChannel(channel ContactChannel) string {

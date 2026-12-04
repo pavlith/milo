@@ -15,22 +15,32 @@ import (
 	"unicode/utf8"
 )
 
-// OpenSQLite uses a driver supplied by the extension and applies its migrations
-// in one transaction. Each pooled connection enables foreign keys.
+// OpenSQLite uses a driver supplied by the extension, enables WAL and applies
+// its migrations in one transaction.
 func OpenSQLite(ctx context.Context, dir, file string, migrations []string) (*sql.DB, error) {
-	path := &url.URL{Scheme: "file", Path: filepath.Join(dir, file)}
-	db, err := sql.Open("sqlite", path.String()+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(3000)&_pragma=journal_mode(WAL)")
+	db, err := openSQLite(ctx, dir, file, true)
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1)
-	err = Transaction(ctx, db, func(tx *sql.Tx) error {
+	if err := MigrateSQLite(ctx, db, migrations); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return db, nil
+}
+
+// MigrateSQLite applies the remaining migrations and records their version atomically.
+func MigrateSQLite(ctx context.Context, db *sql.DB, migrations []string) error {
+	return Transaction(ctx, db, func(tx *sql.Tx) error {
 		var version int
 		if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
 		}
 		if version < 0 || version > len(migrations) {
 			return errors.New("unsupported database schema version")
+		}
+		if version == len(migrations) {
+			return nil
 		}
 		for _, migration := range migrations[version:] {
 			if _, err := tx.ExecContext(ctx, migration); err != nil {
@@ -40,14 +50,100 @@ func OpenSQLite(ctx context.Context, dir, file string, migrations []string) (*sq
 		_, err := tx.ExecContext(ctx, "PRAGMA user_version="+strconv.Itoa(len(migrations)))
 		return err
 	})
-	if err == nil {
-		err = os.Chmod(path.Path, 0600)
-	}
+}
+
+// OpenSQLiteDatabase opens a private SQLite database for an extension with its
+// own migration lifecycle. SQLite's existing journal mode is preserved.
+func OpenSQLiteDatabase(ctx context.Context, dir, file string) (*sql.DB, error) {
+	return openSQLite(ctx, dir, file, false)
+}
+
+func openSQLite(ctx context.Context, dir, file string, wal bool) (*sql.DB, error) {
+	path, err := prepareDatabase(ctx, dir, file)
 	if err != nil {
+		return nil, err
+	}
+	options := url.Values{"_pragma": {"foreign_keys(1)", "busy_timeout(3000)"}}
+	if wal {
+		options.Add("_pragma", "journal_mode(WAL)")
+	}
+	dsn := (&url.URL{Scheme: "file", Path: path, RawQuery: options.Encode()}).String()
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
 	return db, nil
+}
+
+func prepareDatabase(ctx context.Context, dir, file string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if !filepath.IsAbs(dir) || !filepath.IsLocal(file) || filepath.Base(file) != file || strings.ContainsRune(file, 0) {
+		return "", errors.New("invalid extension database path")
+	}
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, file)
+	if err := prepareFile(path, true); err != nil {
+		return "", err
+	}
+	// SQLite places its journals beside the database and derives their mode
+	// from it. Existing journals must also be regular and private.
+	for _, suffix := range []string{"-journal", "-wal", "-shm"} {
+		if err := prepareFile(path+suffix, false); err != nil {
+			return "", err
+		}
+	}
+	return path, nil
+}
+
+func prepareFile(path string, create bool) error {
+	info, err := os.Lstat(path)
+	switch {
+	case err == nil && !info.Mode().IsRegular():
+		return errors.New("extension database and journals must be regular files")
+	case err == nil && info.Mode().Perm() == 0600:
+		// Opening and closing another descriptor can release SQLite's process locks.
+		return nil
+	case err == nil:
+		file, err := os.Open(path)
+		if !create && errors.Is(err, os.ErrNotExist) {
+			return nil // An active connection may have removed its journal.
+		}
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		opened, err := file.Stat()
+		if err != nil {
+			return err
+		}
+		if !os.SameFile(info, opened) {
+			return errors.New("extension database path changed")
+		}
+		return file.Chmod(0600)
+	case !errors.Is(err, os.ErrNotExist):
+		return err
+	case !create:
+		return nil
+	default:
+		file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
+		if errors.Is(err, os.ErrExist) {
+			return prepareFile(path, false)
+		}
+		if err != nil {
+			return err
+		}
+		return file.Close()
+	}
 }
 
 func Transaction(ctx context.Context, db *sql.DB, run func(*sql.Tx) error) error {

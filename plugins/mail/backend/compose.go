@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"mime"
@@ -20,7 +19,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/pavlith/milo/sdk/go/protocol"
+	"github.com/pavlith/milo/sdk/go/local"
 )
 
 var (
@@ -92,16 +91,21 @@ func (s *Store) saveDraft(ctx context.Context,d Draft) error {
 	return nil
 }
 
-func (j *accountJobs) draftSave(current func()(*Store,error)) func(context.Context,map[string]string)error {
-	return func(ctx context.Context,args map[string]string)error{
-		if len(args)<1||len(args)>16{return invalidInput()}
-		var raw strings.Builder
-		for n:=0;n<len(args);n++{p,ok:=args["part"+strconv.Itoa(n)];if !ok||len(p)>512{return invalidInput()};raw.WriteString(p)}
+func (j *accountJobs) draftSave(current func() (*Store, error)) func(context.Context, map[string]string) error {
+	return func(ctx context.Context, args map[string]string) error {
 		var d Draft
-		if protocol.Decode(json.RawMessage(raw.String()),&d)!=nil{return invalidInput()}
-		s,err:=current();if err!=nil{return err}
-		if err:=s.saveDraft(ctx,d);err!=nil{return err}
-		j.changed();return nil
+		if err := local.DecodeActionJSON(args, "part", &d); err != nil {
+			return invalidInput()
+		}
+		s, err := current()
+		if err != nil {
+			return err
+		}
+		if err := s.saveDraft(ctx, d); err != nil {
+			return err
+		}
+		j.changed()
+		return nil
 	}
 }
 
