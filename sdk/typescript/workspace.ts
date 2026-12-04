@@ -1,7 +1,7 @@
-import type { ActionReference } from "./index";
+import { BridgeError, type ActionReference } from "@milo-platform/extension-ui";
 
 export type OwnedTransport = {
-    query: <T>(id: string, input: Record<string, unknown>) => Promise<T>;
+    query: <T>(id: string, input: Record<string, unknown>, signal?: AbortSignal) => Promise<T>;
     invoke: (reference: ActionReference) => Promise<boolean>;
 };
 
@@ -35,12 +35,14 @@ export function actionJSON(payload: object, prefix: "p" | "part" = "p"): Record<
 }
 
 export function ownedClient(owner: string, transport: OwnedTransport) {
-    async function invoke(operation: string, args: Record<string, string>) {
-        if (!await transport.invoke({ id: owner + "." + operation, args })) throw new Error("Extension action unavailable");
+    async function invoke(operation: string, args?: Record<string, string>) {
+        if (!await transport.invoke({ id: owner + "." + operation, args }))
+            throw new BridgeError(-32003, "Extension action unavailable");
     }
     return {
         invoke,
-        query: <T>(operation: string, input: Record<string, unknown> = {}) => transport.query<T>(owner + "." + operation, input),
+        query: <T>(operation: string, input: Record<string, unknown> = {}, signal?: AbortSignal) =>
+            transport.query<T>(owner + "." + operation, input, signal),
         mutate: (operation: string, payload: object) => invoke(operation, actionJSON(payload)),
         open: (operation: string, resource: string) => invoke(operation, { resource }),
     };

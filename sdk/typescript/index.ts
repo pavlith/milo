@@ -1,6 +1,7 @@
 import { normalizeLocale, type Locale } from "#i18n";
 
 import { contactMail, type ContactMail } from "#contact-mail";
+import type { OwnedTransport } from "./workspace";
 
 export * from "#i18n";
 
@@ -69,7 +70,7 @@ export class BridgeError extends Error {
     }
 }
 
-export function connect(timeoutMS = 3000): Promise<{
+export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     surface: Surface;
     onLocale: (listener: (locale: Locale) => void) => () => void;
     onAppearance: (listener: (appearance: Appearance) => void) => () => void;
@@ -82,8 +83,6 @@ export function connect(timeoutMS = 3000): Promise<{
     openSettings: (id: string, section?: string) => Promise<boolean>;
     log: (message: string, level?: "debug" | "info" | "warn" | "error") => Promise<void>;
     notify: (message: Notification) => Promise<string>;
-    invoke: (reference: ActionReference) => Promise<boolean>;
-    query: <T>(id: string, input: Record<string, unknown>) => Promise<T>;
     contactMail: ContactMail;
     exportDrive: (id: string, version: number) => Promise<boolean>;
     themePreference: () => Promise<"light" | "dark" | "system">;
@@ -119,19 +118,29 @@ export function connect(timeoutMS = 3000): Promise<{
         resourceListeners.clear();
         refreshListeners.clear();
     };
-    const call = <T>(method: string, params: unknown, requestTimeout = timeoutMS) =>
+    const call = <T>(method: string, params: unknown, requestTimeout = timeoutMS, signal?: AbortSignal) =>
         new Promise<T>((resolve, reject) => {
+            signal?.throwIfAborted();
             if (closed || pending.size >= 8) {
                 reject(new BridgeError(-32003, "Bridge unavailable"));
                 return;
             }
             const id = ++next;
-            const timer = setTimeout(() => {
+            const cleanup = () => {
                 pending.delete(id);
-                reject(new BridgeError(-32800, "Bridge request timed out"));
-            }, requestTimeout);
-            pending.set(id, (event) => {
                 clearTimeout(timer);
+                signal?.removeEventListener("abort", abort);
+            };
+            const cancel = (reason: unknown) => {
+                cleanup();
+                port.postMessage({ type: "milo.request.cancel", id });
+                reject(reason);
+            };
+            const abort = () => cancel(signal?.reason);
+            const timer = setTimeout(() => cancel(new BridgeError(-32800, "Bridge request timed out")), requestTimeout);
+            signal?.addEventListener("abort", abort, { once: true });
+            pending.set(id, (event) => {
+                cleanup();
                 if (!event) reject(new BridgeError(-32003, "Bridge closed"));
                 else if (event.data.error) reject(new BridgeError(event.data.error.code, event.data.error.message));
                 else resolve(event.data.result as T);
@@ -139,8 +148,7 @@ export function connect(timeoutMS = 3000): Promise<{
             try {
                 port.postMessage({ id, method, params });
             } catch (error) {
-                pending.delete(id);
-                clearTimeout(timer);
+                cleanup();
                 reject(error);
             }
         });
@@ -200,7 +208,7 @@ export function connect(timeoutMS = 3000): Promise<{
                     contactMail: contactMail((request) => call("contact-mail", request)),
                     exportDrive: (id, version) => call("drive.export", { id, version }, 120_000),
                     invoke: (reference) => call("action.invoke", reference),
-                    query: (id, input) => call("data.query", { id, input }),
+                    query: (id, input, signal) => call("data.query", { id, input }, timeoutMS, signal),
                     themePreference: () => call("settings.theme", null),
                     close,
                 });
@@ -221,11 +229,7 @@ export function connect(timeoutMS = 3000): Promise<{
                 return;
             }
             const id = event.data?.id;
-            const callback = pending.get(id);
-            if (callback) {
-                pending.delete(id);
-                callback(event);
-            }
+            pending.get(id)?.(event);
         };
         // The parent receives the port only after checking our source, opaque
         // origin and per-document nonce. Replies use the private port.

@@ -56,7 +56,7 @@
         const nonce = Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) =>
             byte.toString(16).padStart(2, "0")
         ).join("");
-        const inflight = new Set<number>();
+        const inflight = new Map<number, AbortController>();
         let port: MessagePort | undefined;
         let detachRefresh: (() => void) | undefined;
         let loads = 0;
@@ -125,6 +125,10 @@
             clearTimeout(handshakeTimer);
             port.onmessage = ({ data }) => {
                 if (lifetime.signal.aborted) return;
+                if (data?.type === "milo.request.cancel") {
+                    if (Number.isSafeInteger(data.id)) inflight.get(data.id)?.abort();
+                    return;
+                }
                 // UI-only metadata: identity is captured by the host, never sent by the frame.
                 if (data?.type === "milo.editor.dirty") {
                     if (surface.kind === "editor") setResourceDirty?.(data.dirty);
@@ -168,11 +172,13 @@
                 )
                     return;
                 const { id, method, params } = data;
-                inflight.add(id);
+                const request = new AbortController();
+                inflight.set(id, request);
+                const signal = AbortSignal.any([lifetime.signal, request.signal]);
                 const reply = (data: object) => {
-                    if (!lifetime.signal.aborted) port?.postMessage({ id, ...data });
+                    if (!signal.aborted) port?.postMessage({ id, ...data });
                 };
-                void call(method, params, lifetime.signal)
+                void call(method, params, signal)
                     .then((result) => reply({ result }))
                     .catch((cause) =>
                         reply({

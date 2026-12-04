@@ -1,5 +1,4 @@
-import { actionJSON } from "@milo-platform/extension-ui/workspace";
-import type { ActionReference } from "@milo-platform/extension-ui";
+import { ownedClient, type OwnedTransport } from "@milo-platform/extension-ui/workspace";
 import type { ContactMail } from "@milo-platform/extension-ui/contact-mail";
 
 export const owner = "pavlith.contact";
@@ -40,38 +39,26 @@ export function resourceContact(resource: string): { id: string; fresh?: Kind } 
         return { id, fresh: kind };
 }
 
-export { actionJSON as actionPayload };
-
-export type ContactTransport = {
-    query: <T>(id: string, input: Record<string, unknown>) => Promise<T>;
-    invoke: (reference: ActionReference) => Promise<boolean>;
-    contactMail?: ContactMail;
-};
+type ContactTransport = OwnedTransport & { contactMail?: ContactMail };
 
 export function contactClient(bridge: ContactTransport) {
-    function query<T>(op: string, args: Record<string, unknown> = {}) {
-        return bridge.query<T>(owner + "." + op, args);
-    }
-    async function perform(op: string, args: Record<string, string>) {
-        if (!await bridge.invoke({ id: owner + "." + op, args })) throw new Error("Contact action unavailable");
-    }
-    const write = (op: string, value: object) => perform(op, actionJSON(value));
+    const { query, mutate, open } = ownedClient(owner, bridge);
     const ref = ({ id, revision }: Ref) => ({ id, revision });
     return {
         list: (view: View, after = "") => query<{ items: Summary[]; next: string }>("list", { ...view, after }),
         get: (id: string) => query<Contact | null>("get", { id }),
         groups: () => query<Group[]>("groups"),
         duplicates: (id: string) => query<Summary[]>("duplicates", { id }),
-        save: ({ avatar: _avatar, ...contact }: Contact) => write("save", contact),
-        avatar: (contact: Ref, image: string) => write("avatar", { ...ref(contact), image }),
+        save: ({ avatar: _avatar, ...contact }: Contact) => mutate("save", contact),
+        avatar: (contact: Ref, image: string) => mutate("avatar", { ...ref(contact), image }),
         batch: (operation: BatchOperation, entries: Ref[], group?: string) =>
-            write("batch", { operation, entries: entries.map(ref), group }),
-        saveGroup: (group: Group) => write("group-save", group),
-        deleteGroup: (group: Group) => write("group-delete", ref(group)),
-        merge: (keep: Ref, remove: Ref) => write("merge", { keep: ref(keep), remove: ref(remove) }),
-        browse: (resource = "all") => perform("browse", { resource }),
-        open: (resource: string) => perform("open", { resource }),
-        create: (kind: Kind) => perform("open", { resource: kind + ":" + newID() }),
+            mutate("batch", { operation, entries: entries.map(ref), group }),
+        saveGroup: (group: Group) => mutate("group-save", group),
+        deleteGroup: (group: Group) => mutate("group-delete", ref(group)),
+        merge: (keep: Ref, remove: Ref) => mutate("merge", { keep: ref(keep), remove: ref(remove) }),
+        browse: (resource = "all") => open("browse", resource),
+        open: (resource: string) => open("open", resource),
+        create: (kind: Kind) => open("open", kind + ":" + newID()),
         contactMail: bridge.contactMail,
     };
 }

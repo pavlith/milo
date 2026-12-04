@@ -1,6 +1,5 @@
-import { actionJSON } from "@milo-platform/extension-ui/workspace";
+import { actionJSON, ownedClient, resourceID, type OwnedTransport } from "@milo-platform/extension-ui/workspace";
 import type { ContactMail } from "@milo-platform/extension-ui/contact-mail";
-import type { ActionReference } from "@milo-platform/extension-ui";
 
 export const owner = "pavlith.mail";
 export const settingsId = owner + ".settings";
@@ -52,7 +51,7 @@ export interface Draft {
     state: "draft" | "sending" | "sent" | "uncertain"; updated: number; version: number;
 }
 export interface SMTPSettings { host: string; port: number; username: string; mode: "tls" | "starttls"; }
-export function newDraftId(): string { return Array.from(crypto.getRandomValues(new Uint32Array(4)), word=>word.toString(16).padStart(8,"0")).join(""); }
+export { resourceID as newDraftId };
 export function blankDraft(id: string, account = ""): Draft {
     return { id, account, to:"", cc:"", bcc:"", subject:"", body:"", state:"draft", updated:0, version:0 };
 }
@@ -75,22 +74,16 @@ export interface Status {
 
 export type Operation = NonNullable<Status["kind"]>;
 
-interface Transport {
+interface Transport extends OwnedTransport {
     contactMail?: ContactMail;
     subscribeVisible?: (listener: (visible: boolean) => void) => () => void;
-    query: <T>(id: string, input: Record<string, unknown>) => Promise<T>;
-    invoke: (reference: ActionReference) => Promise<boolean>;
     openSettings: (id: string, section?: string) => Promise<boolean>;
 }
 
 export type MailClient = ReturnType<typeof mailClient>;
 
 export function mailClient(transport: Transport) {
-    const query = <T>(method: string, input: Record<string, unknown> = {}) =>
-        transport.query<T>(owner + "." + method, input);
-    async function invoke(method: string, args?: Record<string, string>) {
-        if (!(await transport.invoke({ id: owner + "." + method, args }))) throw new Error("action rejected");
-    }
+    const { query, invoke, open } = ownedClient(owner, transport);
     return {
         subscribeVisible: transport.subscribeVisible,
         contactMail: transport.contactMail,
@@ -98,8 +91,8 @@ export function mailClient(transport: Transport) {
         drafts: (after = "") => query<Draft[]>("drafts", {after}),
         saveDraft: (draft: Draft) => invoke("draft-save", draftArgs(draft)),
         smtpSettings: (account: string) => query<SMTPSettings | null>("smtp-settings", {account}),
-        openDraft: (id: string) => invoke("open-draft", {resource:id}),
-        newDraft: () => invoke("open-draft", {resource:newDraftId()}),
+        openDraft: (id: string) => open("open-draft", id),
+        newDraft: () => open("open-draft", resourceID()),
         accounts: (after: string, imapOnly: boolean) =>
             query<{ accounts: Account[]; next: string; available: boolean }>(imapOnly ? "imap-accounts" : "mailboxes", {
                 after,
@@ -129,9 +122,9 @@ export function mailClient(transport: Transport) {
         },
         cancel: (job: string) => invoke("imap-cancel", { job }),
         demo: () => invoke("demo"),
-        openFolder: (id: string) => invoke("open", { resource: id }),
+        openFolder: (id: string) => open("open", id),
         openMessage: ({ FolderID, ID }: Summary) =>
-            invoke("open-message", { resource: JSON.stringify([FolderID, ID]) }),
+            open("open-message", JSON.stringify([FolderID, ID])),
         async settings(section?: string) {
             if (!(await transport.openSettings(settingsId, section))) throw new Error("settings unavailable");
         },

@@ -26,7 +26,7 @@ export function driveClient(transport: OwnedTransport, exportDrive?: (id: string
             const bytes = new Uint8Array(size);
             for (let offset = 0; offset < size;) {
                 signal.throwIfAborted();
-                const block = await query<{ data: string; next: number }>("read", { id, version, offset });
+                const block = await query<{ data: string; next: number }>("read", { id, version, offset }, signal);
                 signal.throwIfAborted();
                 const decoded = atob(block.data);
                 if (!decoded.length || block.next !== offset + decoded.length || block.next > size) throw new Error("Invalid Drive file block");

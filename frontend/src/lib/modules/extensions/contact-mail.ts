@@ -1,4 +1,5 @@
 import type { Reference } from "@milo-platform/workbench/actions/registry";
+import { BridgeError } from "@milo-platform/extension-ui";
 import type { nativeExtensions } from "$lib/platform/extensions";
 import { contactMail, type ContactMailRequest } from "@milo-platform/extension-ui/contact-mail";
 import { withSignal } from "../backend-catalog";
@@ -23,7 +24,7 @@ export async function resolveContactMail(
 export function nativeContactMail(server: Server, caller: string, session: string, signal: AbortSignal, invoke: Invoke) {
     return contactMail(async (request) => {
         const reply = await withSignal(signal, () => server.Call(caller, session, "contact-mail", JSON.stringify(request)));
-        if (reply.error) throw new Error(reply.error.message);
+        if (reply.error) throw new BridgeError(reply.error.code, reply.error.message);
         return resolveContactMail(server, caller, request.operation, JSON.parse(reply.json), signal, invoke);
     });
 }
