@@ -32,6 +32,9 @@
             "$lib/components/ui/switch/*": ["../pkgs/ui/shadcn/switch/*"],
             "$lib/components/ui/tabs/*": ["../pkgs/ui/shadcn/tabs/*"],
             "$lib/components/ui/tooltip/*": ["../pkgs/ui/shadcn/tooltip/*"],
+            "$lib/components/ui/command/*": ["../pkgs/ui/shadcn/command/*"],
+            "$lib/components/ui/dialog/*": ["../pkgs/ui/shadcn/dialog/*"],
+            "$lib/components/ui/sonner/*": ["../pkgs/ui/shadcn/sonner/*"],
             "$lib": ["./src/lib"],
             "$lib/*": ["./src/lib/*"]
         }

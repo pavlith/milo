@@ -1,8 +1,8 @@
 <script lang="ts">
     import { Command as CommandPrimitive } from "bits-ui";
-    import * as InputGroup from "$lib/components/ui/input-group/index.js";
+    import * as InputGroup from "../input-group/index.js";
     import SearchIcon from "@lucide/svelte/icons/search";
-    import { cn } from "$lib/components/utils.js";
+    import { cn } from "../../utils.js";
 
     let {
         ref = $bindable(null),

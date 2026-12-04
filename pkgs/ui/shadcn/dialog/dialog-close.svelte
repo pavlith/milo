@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
+    import { Button } from "../button/index.js"
     import { X } from "@lucide/svelte";
     import { Dialog as DialogPrimitive } from "bits-ui";
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { t } from "$lib/i18n";
+    import { useUILabels } from "../../labels.js";
     import { mode } from "mode-watcher";
     import { Toaster as Sonner, type ToasterProps as SonnerProps } from "svelte-sonner";
     import Loader2Icon from "@lucide/svelte/icons/loader-2";
@@ -8,13 +8,14 @@
     import InfoIcon from "@lucide/svelte/icons/info";
     import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
 
+    const labels = useUILabels();
     let { theme, ...restProps }: SonnerProps = $props();
 </script>
 
 <Sonner
     theme={theme ?? mode.current}
-    containerAriaLabel={$t("notify.title")}
-    closeButtonAriaLabel={$t("notify.dismiss")}
+    containerAriaLabel={$labels.notificationTitle}
+    closeButtonAriaLabel={$labels.notificationDismiss}
     class="toaster group"
     style="--normal-bg: var(--color-popover); --normal-text: var(--color-popover-foreground); --normal-border: var(--color-border);"
     toastOptions={{

@@ -1,11 +1,12 @@
 <script lang="ts">
-    import { t } from "$lib/i18n";
-    import * as Dialog from "$lib/components/ui/dialog/index.js";
-    import { cn, type WithoutChildrenOrChild } from "$lib/components/utils.js";
+    import { useUILabels } from "../../labels.js";
+    import * as Dialog from "../dialog/index.js";
+    import { cn, type WithoutChildrenOrChild } from "../../utils.js";
     import Command from "./command.svelte";
     import type { Command as CommandPrimitive, Dialog as DialogPrimitive } from "bits-ui";
     import type { Snippet } from "svelte";
 
+    const labels = useUILabels();
     let {
         open = $bindable(false),
         ref = $bindable(null),
@@ -46,8 +47,8 @@
         {portalProps}
     >
         <Dialog.Header class="sr-only">
-            <Dialog.Title>{title ?? $t("workbench.command")}</Dialog.Title>
-            <Dialog.Description>{description ?? $t("workbench.command.description")}</Dialog.Description>
+            <Dialog.Title>{title ?? $labels.commandTitle}</Dialog.Title>
+            <Dialog.Description>{description ?? $labels.commandDescription}</Dialog.Description>
         </Dialog.Header>
         <Command {...restProps} bind:value bind:ref {children} />
     </Dialog.Content>

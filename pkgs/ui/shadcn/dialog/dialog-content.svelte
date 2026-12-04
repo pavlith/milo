@@ -1,14 +1,15 @@
 <script lang="ts">
-    import { t } from "$lib/i18n";
+    import { useUILabels } from "../../labels.js";
     import { Dialog as DialogPrimitive } from "bits-ui";
     import XIcon from "@lucide/svelte/icons/x";
-    import { Button } from "$lib/components/ui/button/index.js";
-    import { cn, type WithoutChildrenOrChild } from "$lib/components/utils.js";
+    import { Button } from "../button/index.js";
+    import { cn, type WithoutChildrenOrChild } from "../../utils.js";
     import DialogOverlay from "./dialog-overlay.svelte";
     import DialogPortal from "./dialog-portal.svelte";
     import type { Snippet } from "svelte";
     import type { ComponentProps } from "svelte";
 
+    const labels = useUILabels();
     let {
         ref = $bindable(null),
         class: className,
@@ -40,7 +41,7 @@
                 {#snippet child({ props })}
                     <Button variant="ghost" class="absolute top-4 right-4" size="icon-sm" {...props}>
                         <XIcon />
-                        <span class="sr-only">{$t("system.close")}</span>
+                        <span class="sr-only">{$labels.close}</span>
                     </Button>
                 {/snippet}
             </DialogPrimitive.Close>

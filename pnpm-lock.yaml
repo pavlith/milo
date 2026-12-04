@@ -146,9 +146,15 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      mode-watcher:
+        specifier: ^1.1.0
+        version: 1.1.0(svelte@5.59.1(@typescript-eslint/types@8.58.1))
       paneforge:
         specifier: 1.0.2
         version: 1.0.2(patch_hash=7cee3fd860b4dae2e8cb15cfc82d6cca173f5dad9b2d4b29ace82ee2127b875f)(svelte@5.59.1(@typescript-eslint/types@8.58.1))
+      svelte-sonner:
+        specifier: ^1.2.3
+        version: 1.2.3(svelte@5.59.1(@typescript-eslint/types@8.58.1))
       tailwind-merge:
         specifier: ^3.7.1
         version: 3.7.1

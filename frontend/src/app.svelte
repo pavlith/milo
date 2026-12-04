@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { provideWorkbenchUILabels } from "$lib/components/ui-labels";
     import AppMenu from "$lib/components/app-menu.svelte";
     import {
         loadContributionSelection,
@@ -48,6 +49,7 @@
     const props: { platform: DesktopPlatform } = $props();
     const platform = untrack(() => props.platform);
     providePlatform(platform);
+    provideWorkbenchUILabels();
     const { preferences, window: windowControls, lifecycle } = platform;
     let layout: ReturnType<typeof WorkbenchLayout> | undefined = $state();
     let paletteOpen = $state(false);

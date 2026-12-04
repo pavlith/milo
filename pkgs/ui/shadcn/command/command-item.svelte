@@ -1,7 +1,7 @@
 <script lang="ts">
     import { Command as CommandPrimitive } from "bits-ui";
     import CheckIcon from "@lucide/svelte/icons/check";
-    import { cn } from "$lib/components/utils.js";
+    import { cn } from "../../utils.js";
 
     let { ref = $bindable(null), class: className, children, ...restProps }: CommandPrimitive.ItemProps = $props();
 </script>
