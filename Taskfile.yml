@@ -396,9 +396,15 @@ tasks:
       - task: frontend:check
       - go test ./mobile/... ./services/plugins ./services/system/...
       - task: mail:android-check
-      - task: contact:android-check ARCH={{.ARCH}}
-      - task: drive:android-check ARCH={{.ARCH}}
-      - task: task:android-check ARCH={{.ARCH}}
+      - task: contact:android-check
+        vars:
+          ARCH: '{{.ARCH}}'
+      - task: drive:android-check
+        vars:
+          ARCH: '{{.ARCH}}'
+      - task: task:android-check
+        vars:
+          ARCH: '{{.ARCH}}'
       - task: frontend:test
       - task: android:build
         vars:

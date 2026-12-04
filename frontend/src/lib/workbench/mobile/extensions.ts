@@ -1,11 +1,10 @@
-import type { ContributionComponent, RegisterContribution, SettingsPageProps } from "@milo-platform/workbench/contributions";
+import type { ContributionComponent, MobileDestination, SettingsPageProps } from "@milo-platform/workbench/contributions";
 import type { EditorRenderer } from "@milo-platform/workbench/editors/registry";
 import { openObjectEditor } from "@milo-platform/workbench/editors/object-editor";
 import { workbenchOwner } from "@milo-platform/workbench/actions/ids";
 import { nativeCommandIcon } from "$lib/modules/command-icons";
 import { registerExtensionEditorActions, validEditorResource } from "$lib/modules/extensions/editor-actions";
 import { extensionName, extensionText } from "$lib/modules/extensions/localization";
-import type { LocalizedText } from "$lib/i18n";
 import { connectExtensionSessions } from "$lib/modules/extensions/sessions";
 import Puzzle from "@lucide/svelte/icons/puzzle";
 import { writable, type Readable } from "svelte/store";
@@ -15,48 +14,35 @@ export const extensionsId = "milo.extensions.mobile";
 export const extensionsAction = "milo.extensions.manage";
 const owner = "milo.extensions";
 
-export interface BundledUI {
+interface BundledUI {
     editors?: Readonly<Record<string, () => Promise<{ default: EditorRenderer }>>>;
     settingsPages?: Readonly<Record<string, NonNullable<ContributionComponent<SettingsPageProps>["load"]>>>;
     headerTargets?: Readonly<Record<string, string>>;
-    registerDestinations?: (add: RegisterContribution, title: LocalizedText) => void;
+    destination: { order: number; icon: string; load: NonNullable<MobileDestination["load"]> };
 }
+
+const driveSurface = () => import("../../../../../plugins/drive/mobile/surface.svelte");
+const taskSurface = () => import("../../../../../plugins/task/mobile/surface.svelte");
 
 const bundledUI: Readonly<Record<string, BundledUI>> = {
     "pavlith.drive": {
         editors: {
-            "pavlith.drive.browser": () => import("../../../../../plugins/drive/mobile/surface.svelte"),
+            "pavlith.drive.browser": driveSurface,
         },
-        registerDestinations(add, title) {
-            add(
-                "mobileDestination",
-                { id: "pavlith.drive.mobile", title, placement: "primary", order: 60 },
-                { icon: nativeCommandIcon("folder"), load: () => import("../../../../../plugins/drive/mobile/surface.svelte") }
-            );
-        },
+        destination: { order: 60, icon: "folder", load: driveSurface },
     },
     "pavlith.task": {
         editors: {
-            "pavlith.task.editor": () => import("../../../../../plugins/task/mobile/surface.svelte"),
+            "pavlith.task.editor": taskSurface,
         },
-        registerDestinations(add, title) {
-            add(
-                "mobileDestination",
-                { id: "pavlith.task.mobile", title, placement: "primary", order: 70 },
-                { icon: nativeCommandIcon("tasks"), load: () => import("../../../../../plugins/task/mobile/surface.svelte") }
-            );
-        },
+        destination: { order: 70, icon: "tasks", load: taskSurface },
     },
     "pavlith.contact": {
         editors: {
             "pavlith.contact.editor": () => import("../../../../../plugins/contact/mobile/editor.svelte"),
         },
-        registerDestinations(add, title) {
-            add(
-                "mobileDestination",
-                { id: "pavlith.contact.mobile", title, placement: "primary", order: 50 },
-                { icon: nativeCommandIcon("users"), load: () => import("../../../../../plugins/contact/mobile/destination.svelte") }
-            );
+        destination: {
+            order: 50, icon: "users", load: () => import("../../../../../plugins/contact/mobile/destination.svelte"),
         },
     },
     "pavlith.mail": {
@@ -67,15 +53,8 @@ const bundledUI: Readonly<Record<string, BundledUI>> = {
             "pavlith.mail.composer": () => import("../../../../../plugins/mail/mobile/composer.svelte"),
             "pavlith.mail.message-editor": () => import("../../../../../plugins/mail/mobile/message.svelte"),
         },
-        registerDestinations(add, title) {
-            add(
-                "mobileDestination",
-                { id: "pavlith.mail.mobile", title, placement: "primary", order: 40 },
-                {
-                    icon: nativeCommandIcon("mail"),
-                    load: () => import("../../../../../plugins/mail/mobile/inbox.svelte"),
-                }
-            );
+        destination: {
+            order: 40, icon: "mail", load: () => import("../../../../../plugins/mail/mobile/inbox.svelte"),
         },
     },
     "example.hello": {
@@ -83,15 +62,8 @@ const bundledUI: Readonly<Record<string, BundledUI>> = {
             "example.hello.editor": () => import("../../../../../examples/hello-world/mobile/hello.svelte"),
         },
         headerTargets: { "example.hello.task-header": "example.hello.editor" },
-        registerDestinations(add, title) {
-            add(
-                "mobileDestination",
-                { id: "example.hello.mobile", title, placement: "primary", order: 30 },
-                {
-                    icon: nativeCommandIcon("box"),
-                    load: () => import("../../../../../examples/hello-world/mobile/destination.svelte"),
-                }
-            );
+        destination: {
+            order: 30, icon: "box", load: () => import("../../../../../examples/hello-world/mobile/destination.svelte"),
         },
     },
 };
@@ -109,7 +81,14 @@ export function connectMobileExtensions(
             const name = extensionName(lease);
             const ui = bundledUI[manifest.id];
             const dispose = contributions.activate(manifest.id, (add) => {
-                ui?.registerDestinations?.(add, name);
+                if (ui) {
+                    const { order, icon, load } = ui.destination;
+                    add(
+                        "mobileDestination",
+                        { id: manifest.id + ".mobile", title: name, placement: "primary", order },
+                        { icon: nativeCommandIcon(icon), load }
+                    );
+                }
                 for (const { id, title, titleKey, description, descriptionKey, order, icon } of
                     manifest.contributes.settingsPages ?? []) {
                     const load = ui?.settingsPages?.[id];

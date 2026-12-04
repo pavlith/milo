@@ -5,13 +5,12 @@ import (
 
 	"github.com/pavlith/milo/plugins/mail"
 	"github.com/pavlith/milo/plugins/mail/backend"
-	"github.com/pavlith/milo/services/plugins"
 	milo "github.com/pavlith/milo/sdk/go"
+	"github.com/pavlith/milo/services/plugins"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-// Mail registers the shared backend for trusted APK-bundled use.
-func Mail() plugins.Bundle {
+func mailBundle() plugins.Bundle {
 	return plugins.Bundle{
 		BundleInfo: plugins.BundleInfo{
 			Platforms: []string{"android-arm64"},

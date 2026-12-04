@@ -13,6 +13,8 @@ alongside bundled Extensions and Runtime diagnostics. Go stores preferences, inc
 app-private storage. Linux remains the supported release platform.
 [System modules and verification](stages/mobile/system-modules.md) · [M01 acceptance](stages/mobile/bootstrap.md#verification)
 
+The [Android bundle catalog](../mobile/bundled/) registers the compiled Go backends. The [mobile Workbench catalog](../frontend/src/lib/workbench/mobile/extensions.ts) registers destinations, editors and settings for active bundles. Its shared surface adapter binds calls to the current session, uses the Workbench locale, and cancels pending requests when the surface closes. Mail integrates with Android secure storage through its native adapter.
+
 ## Prerequisites
 
 Follow the pinned Wails [Android guide](https://github.com/wailsapp/wails/blob/v3.2.0-nightly.20261123/v3/ANDROID.md).
