@@ -19,7 +19,17 @@
         "./data-table.svelte": "./data-table.svelte",
         "./table": "./table.ts",
         "./object-presenter.svelte": "./object-presenter.svelte",
-        "./presenters": "./presenters.ts"
+        "./presenters": "./presenters.ts",
+        "./value-selector.svelte": "./value-selector.svelte",
+        "./view-selector.svelte": "./view-selector.svelte",
+        "./view-options.svelte": "./view-options.svelte",
+        "./filter-bar.svelte": "./filter-bar.svelte",
+        "./filter-button.svelte": "./filter-button.svelte",
+        "./object-search-box.svelte": "./object-search-box.svelte",
+        "./master-detail.svelte": "./master-detail.svelte",
+        "./grouped-list.svelte": "./grouped-list.svelte",
+        "./attribute-presenter.svelte": "./attribute-presenter.svelte",
+        "./attribute-editor.svelte": "./attribute-editor.svelte"
     },
     "peerDependencies": {
         "svelte": "^5.0.0"

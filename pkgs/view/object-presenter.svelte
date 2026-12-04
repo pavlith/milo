@@ -1,6 +1,6 @@
 <script lang="ts" generics="T">
     import type { Snippet } from "svelte";
-    import { resolvePresenter, type PresenterCatalog } from "./presenters.ts";
+    import { resolvePresenter, type PresenterCatalog } from "./presenters";
     let { value, kind, presenters, fallback }: {
         value: T;
         kind: string;
