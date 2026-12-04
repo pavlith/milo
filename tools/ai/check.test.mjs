@@ -92,7 +92,11 @@ test("quick, full and fallback plans select applicable read-only checks", () => 
     assert.ok(plan(["plugins/mail/locale/ru.json"]).includes(task("mail:verify")));
     assert.ok(sdk.includes(task("frontend:test")));
     assert.ok(sdk.includes("go test ./services/plugins"));
-    assert.ok(sdk.some(command => command.includes("hello-world/frontend exec svelte-check")));
+    assert.ok(sdk.includes(task("--dir examples/hello-world check")));
+    const theme = plan(["pkgs/theme/extension.css"]);
+    assert.ok(theme.includes(task("mail:verify")));
+    assert.ok(theme.includes(task("--dir examples/hello-world check")));
+    assert.ok(plan(["sdk/go/local/sqlite.go"]).includes(task("drive:android-check")));
     assert.ok(plan(["mobile/diagnostics.go"]).includes("go test ./mobile"));
     assert.ok(plan(["build/android/apk.sh"]).includes("bash -n -- build/android/apk.sh"));
     assert.ok(plan([".github/workflows/ci-android.yml"]).includes("node tools/ai/validate.mjs yaml .github/workflows/ci-android.yml"));

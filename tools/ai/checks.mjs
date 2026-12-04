@@ -19,6 +19,8 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
         /^(build\/linux\/|host_desktop\.go$|desktop\/icon\.|wails\.yaml$)/.test(path));
     const plan = [];
     const paths = files.map(file => file.path);
+    const sharedPluginUI = paths.some(path => /^(pkgs\/(theme|ui|view)\/|sdk\/typescript\/|build\/plugins\/)/.test(path));
+    const localSDK = paths.some(path => path.startsWith("sdk/go/"));
     const candidates = fallback ? [...new Set([...tracked(), ...paths])] : paths;
     const scripts = candidates
         .filter(path => /^(build\/|\.github\/|tools\/)/.test(path) && /\.sh$/.test(path) && exists(path));
@@ -46,8 +48,9 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
         if (includes("frontend") || includes("sdk") || paths.includes("tools/ai/i18n.mjs")) plan.push(task("i18n:check"));
         if (includes("frontend") || includes("sdk")) plan.push(task("frontend:check"), task("frontend:test"));
         for (const extension of portablePlugins) {
-            if (paths.some(path => path.startsWith("plugins/" + extension + "/") || path.startsWith("pkgs/view/") ||
-                path.startsWith("sdk/") || path.startsWith("build/plugins/"))) plan.push(task(extension + ":verify"));
+            if (sharedPluginUI || localSDK || paths.some(path => path.startsWith("plugins/" + extension + "/"))) {
+                plan.push(task(extension + ":verify"));
+            }
         }
         if (includes("go") || nativeAndroid || includes("sdk")) {
             const packages = new Set(goPackages(files, hasGo));
@@ -63,13 +66,12 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
         if (desktopResources) plan.push(task("test:desktop"));
         if (includes("sdk")) plan.push(task("sdk:check"), task("sdk:test"));
     }
-    if (includes("sdk") || fallback) {
-        plan.push(["go", "-C", example, "test", "./..."], ["go", "-C", example, "vet", "./..."],
-            ["pnpm", "-C", example + "/frontend", "exec", "svelte-check", "--tsconfig", "./tsconfig.json"]);
+    if (includes("sdk") || sharedPluginUI || fallback) {
+        plan.push(task("--dir", example, "test"), task("--dir", example, "check"));
     }
     for (const extension of portablePlugins) {
-        if (paths.some(path => path.startsWith("plugins/" + extension + "/backend/") ||
-            path === "mobile/bundled/" + extension + ".go")) plan.push(task(extension + ":android-check"));
+        if (localSDK || paths.some(path => path.startsWith("plugins/" + extension + "/backend/") ||
+            path.startsWith("mobile/bundled/"))) plan.push(task(extension + ":android-check"));
     }
     if (nativeAndroid) plan.push(task("android:plan", "ARCH=arm64"));
     return plan;

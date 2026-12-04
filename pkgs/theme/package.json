@@ -6,6 +6,7 @@
     "license": "MIT",
     "exports": {
         "./styles.css": "./styles.css",
-        "./tokens.css": "./tokens.css"
+        "./tokens.css": "./tokens.css",
+        "./extension.css": "./extension.css"
     }
 }

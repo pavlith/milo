@@ -1,15 +1,9 @@
 @import "tailwindcss";
-@import "../../../../pkgs/theme/styles.css";
+@import "@milo-platform/theme/extension.css";
 @import "../../shared/mail.css";
 
 html,
 body,
 #milo-extension {
     height: 100%;
-    margin: 0;
-}
-body {
-    background: transparent;
-    color: var(--foreground);
-    font-family: var(--font-sans);
 }

@@ -1,11 +1,15 @@
 {
-    "extends": "@tsconfig/svelte/tsconfig.json",
+    "extends": [
+        "@tsconfig/svelte/tsconfig.json",
+        "../../../build/plugins/tsconfig.json"
+    ],
     "compilerOptions": {
-        "target": "ES2022",
-        "module": "ESNext",
-        "types": ["vite/client"],
-        "noEmit": true,
-        "skipLibCheck": true
+        "types": [
+            "vite/client"
+        ]
     },
-    "include": ["src/**/*.ts", "src/**/*.svelte"]
+    "include": [
+        "src/**/*.ts",
+        "src/**/*.svelte"
+    ]
 }

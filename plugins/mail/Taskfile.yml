@@ -1,49 +1,10 @@
 version: '3'
 
-tasks:
-  test:
-    desc: Run Mail storage and domain tests
-    cmds:
-      - go test ./...
-
-  check:
-    desc: Check the Mail backend and isolated UI
-    cmds:
-      - go vet ./...
-      - pnpm -C frontend exec svelte-check --tsconfig ./tsconfig.json
-
-  android-check:
-    desc: Cross-compile the shared Go backend for Android arm64
-    env:
-      GOOS: android
-      GOARCH: arm64
-      CGO_ENABLED: '0'
-    cmds:
-      - go build ./backend
-
-  frontend:
-    desc: Build Mail's isolated HTML document
-    dir: frontend
-    cmds:
-      - pnpm install --frozen-lockfile
-      - pnpm build
-
-  backend:
-    desc: Build Mail for Linux amd64
-    env:
-      GOOS: linux
-      GOARCH: amd64
-      CGO_ENABLED: '0'
-    cmds:
-      - mkdir -p dist/backend/linux-amd64
-      - go build -trimpath -o dist/backend/linux-amd64/mail ./cmd/mail
-
-  package:
-    deps: [frontend, backend]
-    cmds:
-      - node ../../build/plugins/package.mjs
-
-  verify-package:
-    desc: Check package layout and print the absolute installation directory
-    cmds:
-      - node ../../build/plugins/package.mjs --verify
+includes:
+  plugin:
+    taskfile: ../../build/plugins/Taskfile.yml
+    dir: .
+    flatten: true
+    vars:
+      PLUGIN: mail
+      PLUGIN_ANDROID_ARCH: arm64

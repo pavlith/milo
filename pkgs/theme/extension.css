@@ -1,0 +1,13 @@
+@import "./styles.css";
+
+html,
+body {
+    min-height: 100%;
+    margin: 0;
+}
+
+body {
+    background: transparent;
+    color: var(--foreground);
+    font-family: var(--font-sans);
+}

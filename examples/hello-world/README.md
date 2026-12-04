@@ -1,6 +1,6 @@
 # Hello World for Milo
 
-Hello World is a separately built Linux amd64 developer extension. It uses Milo's public Go SDK for actions, search, logs and notifications, and the TypeScript SDK to connect its Svelte 5 and shadcn-svelte UI to Milo.
+Hello World is a separately built Linux amd64 developer extension. It uses Milo's public Go SDK for actions, search, logs and notifications. Its Svelte 5 UI uses the TypeScript SDK bridge and portable Button.
 
 ## Build and install
 
@@ -10,7 +10,7 @@ Use Go, Node.js, pnpm and Go Task from the [Milo prerequisites](../../README.md#
 task package
 ```
 
-The example resolves the two SDKs from the checkout. The command builds the frontend into `frontend/dist/index.html`, the backend into `dist/backend/linux-amd64/hello-world`, and assembles the manifest, dictionaries and artifacts in `dist/package`. `task build` builds both artifacts, and `task frontend` and `task backend` build them individually.
+The example resolves the two SDKs from the checkout. Shared tooling builds the frontend into `frontend/dist/index.html`, the backend into `dist/backend/linux-amd64/hello-world`, and assembles the manifest, dictionaries, licenses and artifacts in `dist/package`. `task build` builds both artifacts, and `task frontend` and `task backend` build them individually. Run `task verify-package` to validate the assembled directory.
 
 In Milo, open **Edit → Extensions**. Enter the absolute path to this example's `dist/package` directory and click **Install**. Review the displayed permissions and click **Activate**. To install a rebuilt copy, deactivate and uninstall the current copy, then install the new package directory. The extension and its dependencies can be rebuilt separately while using the existing Milo binary.
 

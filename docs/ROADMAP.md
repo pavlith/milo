@@ -17,17 +17,17 @@ Huly Platform is an architectural reference, not a runtime dependency. Preserve 
 | A01 | Repository and internal naming alignment | Completed; public protocol names retained intentionally | — |
 | A02 | Root pnpm workspace and dependency resolution | Completed; Linux and Android CI passed on 7e000e7 | A01 |
 | A03 | Shared shadcn-svelte UI library | Completed; theme, portable UI and all 17 shadcn groups extracted | A02 |
-| A04 | Platform and plugin runtime consolidation | In progress; shared registries extracted; host adapters and resource model alignment remain | A02 |
+| A04 | Platform and plugin runtime consolidation | Shared registries, owned clients and bundled host adapters implemented | A02 |
 | A05 | Shared Workbench extraction | Implemented and verified on Linux and Android through 5d0aba2 | A03, A04 |
-| A06 | Model and presentation primitives | In progress; shared view collections, lists, disclosure trees, DataTable, typed presenters and owned editor adapter implemented; integration verification pending | A04, A05 |
-| A07 | Mail plugin migration to shared primitives | In progress. Accounts, folders, messages and drafts use shared list or pagination primitives | A06 |
-| A08 | Consolidation, cleanup and Linux/Android verification | Planned | A07 |
+| A06 | Model and presentation primitives | Shared collection views, cancellable pagination and typed board implemented | A04, A05 |
+| A07 | Mail plugin migration to shared primitives | Accounts, folders, messages and drafts use shared list or pagination primitives | A06 |
+| A08 | Consolidation, cleanup and Linux/Android verification | Linux host and packages verified. Android arm64 Go backends cross-compiled. Device acceptance pending | A07 |
 
 The shared packages use `pkgs/`. P01–P02 package work overlaps A03–A05. Linux and Android CI passed on `5d0aba2`, which includes the direct-export migration. [Package architecture](PACKAGES.md) · [Linux CI](https://github.com/pavlith/milo/actions/runs/47238472808) · [Android CI](https://github.com/pavlith/milo/actions/runs/47238472813)
 
 For the A07 draft migration, the local Workbench build, standalone Mail package and frontend tests passed. A Chrome smoke test covered failed load and retry, pagination, stale responses, revision refresh and opening a draft in the desktop and mobile layouts. Native acceptance of this increment is pending.
 
-A01–A02 were one implementation increment. Move `modules/` to `services/`, `extensions/mail/` to `plugins/mail/`, `extensions/examples/hello-world/` to `examples/hello-world/`, and desktop-specific host composition to `desktop/`. Keep a single frontend entrypoint and shared build until the Workbench extraction; retain root Wails configuration and existing public Go SDK module path. Consolidate the three pnpm lockfiles into one root workspace, preserving dependency versions and explicit peer dependencies. Replace checkout-relative frontend links with workspace dependencies. Regenerate bindings and update Go replacements, packaging, CI, Tailwind scanning and AI verification tools. Do not change plugin IDs, API v1 wire protocol, grants, application identifiers or persisted data paths as a consequence of source naming changes. No new empty packages or Huly source imports in this increment.
+The consolidation passed `task linux:verify`, including 168 frontend tests, localization, Go and SDK checks, the Linux host and four standalone packages. `task ci:hello-world` built the independent example, and `task linux:verify-package` validated the Linux release archives. A Chromium run loaded the packaged My Tasks surface and moved a card between columns using its real Go backend. The local Android AAB plan requires Java and the Android toolchain. [Build and verification commands](DEVELOPMENT.md)
 
 ## Platform stages
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { isBuiltin } from "node:module";
 import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -7,10 +8,18 @@ import ts from "typescript";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const domainPackages = new Map([["@milo-platform/frontend", "frontend"]]);
+const manifests = new Map();
+const readManifest = path => JSON.parse(readFileSync(resolve(root, path, "package.json"), "utf8"));
+for (const area of ["frontend", "sdk/typescript", ...readdirSync(resolve(root, "pkgs")).map(name => "pkgs/" + name)]) {
+    if (existsSync(resolve(root, area, "package.json"))) manifests.set(area, readManifest(area));
+}
 for (const area of ["plugins", "examples"]) {
     for (const dir of readdirSync(resolve(root, area), { withFileTypes: true }).filter(entry => entry.isDirectory())) {
-        const manifest = resolve(root, area, dir.name, "frontend/package.json");
-        if (existsSync(manifest)) domainPackages.set(JSON.parse(readFileSync(manifest, "utf8")).name, area + "/" + dir.name);
+        const path = area + "/" + dir.name;
+        if (!existsSync(resolve(root, path, "frontend/package.json"))) continue;
+        const manifest = readManifest(path + "/frontend");
+        domainPackages.set(manifest.name, path);
+        manifests.set(path, manifest);
     }
 }
 
@@ -38,21 +47,52 @@ function forbidden(file, specifier) {
         return target === "sdk/typescript" || (domain &&
             source.join("/") !== "frontend/src/lib/workbench/mobile/extensions.ts");
     }
-    if (source[0] === "plugins") {
+    if (source[0] === "plugins" || source[0] === "examples") {
         const own = source.slice(0, 2).join("/");
         return target === "sdk/typescript" || (domain && target !== own) || (host && source[2] !== "mobile");
     }
     return false;
 }
 
+function scripts(file, source) {
+    return file.endsWith(".svelte")
+        ? Array.from(source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g), match => match[1])
+        : [source];
+}
+
 function imports(file, source) {
     if (extname(file) === ".css") {
         return Array.from(source.matchAll(/@import\s+(?:url\(\s*)?["']([^"']+)["']/g), match => match[1]);
     }
-    const scripts = file.endsWith(".svelte")
-        ? Array.from(source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g), match => match[1])
-        : [source];
-    return scripts.flatMap(script => ts.preProcessFile(script, true, true).importedFiles.map(entry => entry.fileName));
+    return scripts(file, source).flatMap(script => ts.preProcessFile(script, true, true).importedFiles.map(entry => entry.fileName));
+}
+
+function computedImport(file, source) {
+    if (extname(file) === ".css" || !/\bimport\s*[(/]/.test(source)) return false;
+    function visit(node) {
+        if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+            return !node.arguments[0] || !ts.isStringLiteralLike(node.arguments[0]);
+        }
+        return ts.forEachChild(node, visit);
+    }
+    return scripts(file, source).some(script => visit(ts.createSourceFile(file, script, ts.ScriptTarget.Latest)));
+}
+
+function declarations(pkg) {
+    return { ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies };
+}
+
+function packageName(specifier) {
+    if (/^(?:[./#$]|[a-z]+:)/i.test(specifier) || isBuiltin(specifier)) return undefined;
+    return specifier.split("/").slice(0, specifier.startsWith("@") ? 2 : 1).join("/");
+}
+
+function dependencyManifest(file) {
+    const [area, member, type] = relative(root, file).split(sep);
+    if (area === "frontend") return manifests.get(area);
+    // Bundled platform adapters are compiled by the trusted Workbench.
+    if ((area === "plugins" || area === "examples") && type === "mobile") return manifests.get("frontend");
+    return manifests.get(area + "/" + member);
 }
 
 test("package boundary detection covers host aliases, package names, SDK paths and trusted Android composition", () => {
@@ -67,6 +107,8 @@ test("package boundary detection covers host aliases, package names, SDK paths a
     }
     const source = 'import type { Foo } from "$lib/foo"; export { Bar } from "./bar"; const x = import("@wailsio/runtime");';
     assert.deepEqual(imports(generic, source), ["$lib/foo", "./bar", "@wailsio/runtime"]);
+    assert.equal(computedImport(generic, source), false);
+    assert.equal(computedImport(generic, 'const x = import(path);'), true);
 
     const plugin = resolve(root, "plugins/task/shared/client.ts");
     assert.equal(forbidden(plugin, "../../../sdk/typescript/workspace"), true);
@@ -77,7 +119,7 @@ test("package boundary detection covers host aliases, package names, SDK paths a
     assert.equal(forbidden(resolve(root, "frontend/src/lib/workbench/mobile/extensions.ts"), "@milo-platform/task-ui"), false);
 });
 
-test("shared packages, plugins and host composition preserve their source boundaries", () => {
+test("shared packages, plugins and host composition preserve source boundaries and declare imports", () => {
     const violations = [];
     function walk(dir) {
         for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -85,17 +127,44 @@ test("shared packages, plugins and host composition preserve their source bounda
             const file = resolve(dir, entry.name);
             if (entry.isDirectory()) walk(file);
             else if (entry.isFile() && /\.(?:ts|js|mjs|svelte|css)$/.test(file)) {
-                for (const specifier of imports(file, readFileSync(file, "utf8"))) {
-                    if (forbidden(file, specifier)) violations.push(relative(root, file) + " -> " + specifier);
+                const source = readFileSync(file, "utf8");
+                const path = relative(root, file);
+                const pkg = dependencyManifest(file);
+                if (computedImport(file, source)) violations.push(path + " uses a computed dynamic import");
+                for (const specifier of imports(file, source)) {
+                    if (forbidden(file, specifier)) violations.push(path + " -> " + specifier);
+                    const name = packageName(specifier);
+                    if (pkg && name && name !== pkg.name && !Object.hasOwn(declarations(pkg), name)) {
+                        violations.push(path + " uses undeclared dependency " + name);
+                    }
                 }
             } else if (entry.isFile() && entry.name === "package.json") {
                 const pkg = JSON.parse(readFileSync(file, "utf8"));
-                for (const name of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies })) {
+                for (const name of Object.keys(declarations(pkg))) {
                     if (forbidden(file, name)) violations.push(relative(root, file) + " -> " + name);
                 }
             }
         }
     }
-    for (const directory of ["pkgs", "sdk/typescript", "plugins", "frontend/src"]) walk(resolve(root, directory));
+    for (const directory of ["pkgs", "sdk/typescript", "plugins", "examples", "frontend/src"]) walk(resolve(root, directory));
     assert.deepEqual(violations, []);
+});
+
+test("workspace package dependencies are declared with workspace versions and form an acyclic graph", () => {
+    const packages = new Map([...manifests.values()].map(pkg => [pkg.name, pkg]));
+    const visited = new Set();
+    const visiting = new Set();
+    function visit(name) {
+        assert.ok(!visiting.has(name), [...visiting, name].join(" -> "));
+        if (visited.has(name)) return;
+        visiting.add(name);
+        for (const [dependency, version] of Object.entries(declarations(packages.get(name)))) {
+            if (!packages.has(dependency)) continue;
+            assert.equal(version, "workspace:*", name + " -> " + dependency);
+            visit(dependency);
+        }
+        visiting.delete(name);
+        visited.add(name);
+    }
+    for (const name of packages.keys()) visit(name);
 });

@@ -29,7 +29,7 @@ Go owns system services, background operations, persistent application data and 
 
 The trusted Workbench calls a small typed Wails bridge and receives scoped events. A module may expose Go operations through that bridge and contribute a Svelte view. Untrusted extension UI must never receive privileged Wails bindings. The extension host mediates SDK calls and UI messages using session identity and capabilities. SDK clients depend on public contracts without importing host internals or generated Wails bindings. [Extension boundary](EXTENSIONS.md)
 
-Built-in service code lives in `services/`. Notifications live in `services/notification/` and the plugin host in `services/plugins/`. Public extension contracts and clients live in `sdk/`. The standalone Go SDK has its own Go module; the host and examples can use a checkout-local replacement. First-party plugins live in `plugins/`; independently buildable examples live in `examples/`.
+Built-in service code lives in `services/`. Notifications live in `services/notification/` and the plugin host in `services/plugins/`. Public extension contracts and clients live in `sdk/`. The standalone Go SDK has its own module and checkout-local consumers use a module replacement. First-party plugins live in `plugins/` and independently buildable examples live in `examples/`. Both produce isolated extension packages through `build/plugins/`. The Android host registers their bundled Go backends through `mobile/bundled/` and the Workbench registers their trusted mobile surfaces.
 
 ## Built-in module lifecycle
 

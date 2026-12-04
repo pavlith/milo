@@ -31,6 +31,7 @@ function context() {
   pkgs/                  Shared theme, UI, view and Workbench packages
   sdk/, plugins/, examples/  Public plugin contracts and implementations
   mobile/, host_android.go, build/android/  Android host and packaging
+  build/plugins/         Shared extension build tasks and package validation
   build/linux/, wails.yaml, .github/          Linux packaging and platform CI
   .agents/skills/, tools/ai/                 Codex workflows and tooling
 Documentation

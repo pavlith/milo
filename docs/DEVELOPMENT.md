@@ -10,6 +10,8 @@ Start a fresh session for independent tasks. Select the skills for the areas bei
 
 Run `task i18n:check` after changing Core or first-party extension translations. It checks dictionary keys, placeholders and references. The task is included in `task check` and localization-related `task ai:check` runs. [Extension localization](EXTENSIONS.md#localizing-an-extension)
 
+Changes to shared extension UI or build tooling select checks for all first-party plugins and Hello World. Shared Go SDK changes also select the Android backend builds. Use `task linux:verify` to build the host and four plugins and check binding drift, and `task ci:hello-world` to build and archive the independent SDK example.
+
 ## Token baseline
 
 For a future comparison, choose one concrete task each for a small Workbench edit, a Go module change, an Android UI adaptation, and a CI failure diagnosis. Use equivalent clean worktrees, identical prompts and acceptance checks, and the same CLI version, model, reasoning level and toolchain. Start each run independently.

@@ -1,7 +1,7 @@
 <script lang="ts">
     import { connect, type Locale } from "@milo-platform/extension-ui";
     import { onMount } from "svelte";
-    import Button from "./ui/button.svelte";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
 
     import { translator, type GreetingLabel } from "../../i18n";
 
@@ -66,7 +66,7 @@
 {:else if bridge?.surface.kind === "view"}
     <section class="grid justify-items-start gap-2 p-3 text-sm">
         <p>{t("intro")}</p>
-        <Button onclick={openEditor}>{t("open")}</Button>
+        <Button variant="primary" onclick={openEditor}>{t("open")}</Button>
         {#if message}<p role="status">{message && t(message, recipient || t("placeholder"))}</p>{/if}
     </section>
 {:else if bridge?.surface.kind === "editor"}
@@ -82,7 +82,7 @@
             {t("recipient")}
             <input class="rounded-md border border-current p-2" bind:value={name} maxlength="40" placeholder={t("placeholder")} />
         </label>
-        <Button type="submit" disabled={sending}>{t("send")}</Button>
+        <Button variant="primary" type="submit" disabled={sending}>{t("send")}</Button>
         <p class="text-sm" role="status">{message && t(message, recipient || t("placeholder"))}</p>
     </form>
 {:else if message}

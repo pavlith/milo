@@ -19,7 +19,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261123
 
 ## Develop and build
 
-Run from the repository root. `task deps` installs the shared pnpm workspace (Workbench, TypeScript SDK, Mail and Hello World) using the single root `pnpm-lock.yaml`. `Taskfile.yml` is the development entry point; Wails continues to use Wake and the declarative build in `wails.yaml`. The Taskfile sets `WAILS_EXP_USE_WAKE=1` for build and development tasks.
+Run from the repository root. `task deps` installs the Workbench, shared packages, TypeScript SDK, four first-party plugins and Hello World using the root `pnpm-lock.yaml`. `Taskfile.yml` is the development entry point. Wails uses Wake and the declarative build in `wails.yaml`. The Taskfile sets `WAILS_EXP_USE_WAKE=1` for build and development tasks.
 
 Use `task ai:context` for a compact repository map and `task ai:check` to verify the affected subsystems. [Codex workflow](docs/DEVELOPMENT.md)
 

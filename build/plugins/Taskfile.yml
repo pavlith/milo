@@ -1,0 +1,58 @@
+version: '3'
+
+tasks:
+  check:
+    desc: Check the Go backend and isolated UI
+    cmds:
+      - go vet ./...
+      - pnpm -C frontend exec svelte-check --tsconfig ./tsconfig.json
+
+  test:
+    desc: Run backend tests
+    cmds:
+      - go test ./...
+
+  android-check:
+    desc: Cross-compile the shared backend for Android
+    env:
+      GOOS: android
+      GOARCH: '{{coalesce .PLUGIN_ANDROID_ARCH .ARCH "arm64"}}'
+      CGO_ENABLED: '0'
+    cmds:
+      - go build ./backend
+
+  backend:
+    desc: Build the independent Linux amd64 executable
+    env:
+      GOOS: linux
+      GOARCH: amd64
+      CGO_ENABLED: '0'
+    cmds:
+      - go build -trimpath -o "dist/backend/linux-amd64/{{.PLUGIN}}" "./cmd/{{.PLUGIN}}"
+
+  deps:
+    desc: Install the pinned workspace dependencies
+    cmds:
+      - pnpm install --frozen-lockfile
+
+  frontend:
+    desc: Build the isolated frontend HTML
+    deps: [deps]
+    dir: frontend
+    cmds:
+      - pnpm build
+
+  build:
+    desc: Build the independent frontend and backend
+    deps: [frontend, backend]
+
+  package:
+    desc: Assemble an installable local directory
+    deps: [build]
+    cmds:
+      - node ../../build/plugins/package.mjs
+
+  verify-package:
+    desc: Verify the package layout and limits
+    cmds:
+      - node ../../build/plugins/package.mjs --verify
