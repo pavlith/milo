@@ -11,6 +11,10 @@
 - The typed Editor Registry resolves owner-scoped editor types and lazily imports Svelte renderers. The Editor Manager owns tab instances, independent group state, transient maximization, MRU navigation and editor sessions. It collapses groups emptied by close or move and supports merging without disposal. Svelte mounts the active renderer in each group and creates its session when the renderer is rendered. A single Workbench dialog handles dirty close decisions and lifecycle failures. [Editor contracts](WORKBENCH.md#tab-and-editor-model)
 - Wails intercepts native close and application quit. The host sends a scoped close request to the live Workbench and resumes close after the editor manager approves it. The editor layout stays available for workspace restoration. [Dirty-state lifecycle](WORKBENCH.md#dirty-state-and-close)
 
+## Shared frontend packages
+
+`pkgs/theme` owns the Carbon-inspired color tokens and Tailwind mappings used by the host. `pkgs/ui` owns portable Svelte UI primitives and shared settings styles. The TypeScript SDK keeps its existing UI paths as compatibility entrypoints. The existing host shadcn components and Workbench remain in `frontend/` during the first migration step. Packages must not import host bindings or plugin code. See [package architecture](PACKAGES.md).
+
 ## Platform boundaries
 
 | Layer | Responsibility |

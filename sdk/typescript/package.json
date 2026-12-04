@@ -16,5 +16,8 @@
     "devDependencies": {
         "svelte": "5.59.1",
         "typescript": "6.0.3"
+    },
+    "dependencies": {
+        "@milo-platform/ui": "workspace:*"
     }
 }

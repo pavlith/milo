@@ -57,6 +57,7 @@ test("paths classify managed subsystems and cross-platform contracts", () => {
         ".github/workflows/ci-android.yml": ["android", "ci"],
         "docs/ROADMAP.md": ["docs"],
         ".agents/skills/milo-module/SKILL.md": ["ai"],
+        "pkgs/ui/portable/button.svelte": ["frontend", "sdk", "contracts", "android", "linux"],
         "unrecognized/file": ["unknown"],
     };
     for (const [file, expected] of Object.entries(examples)) {

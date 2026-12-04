@@ -59,6 +59,7 @@ export function classify(path) {
     const touched = [];
     if (/^(desktop|core|services|mobile)\//.test(path) || /^[^/]+\.go$/.test(path) || /^go\.(mod|sum)$/.test(path)) touched.push("go");
     if (path.startsWith("frontend/")) touched.push("frontend");
+    if (path.startsWith("pkgs/")) touched.push("frontend", "sdk", "contracts", "android", "linux");
     if (/^(sdk|plugins|examples)\//.test(path) || /^services\/plugins\//.test(path) || /^frontend\/src\/lib\/modules\/extensions\//.test(path)) touched.push("sdk");
     if (/^(mobile\/|host_android\.go$|build\/android\/|frontend\/src\/lib\/workbench\/mobile\/|\.github\/workflows\/ci-android\.yml$)/.test(path)) touched.push("android");
     if (/^(build\/linux\/|host_desktop\.go$|desktop\/icon\.|\.github\/workflows\/(ci-linux|release-linux)\.yml$)/.test(path)) touched.push("linux");

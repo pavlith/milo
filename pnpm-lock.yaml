@@ -56,6 +56,9 @@ importers:
 
   frontend:
     dependencies:
+      '@milo-platform/theme':
+        specifier: workspace:*
+        version: link:../pkgs/theme
       '@wailsio/runtime':
         specifier: 3.2.0-nightly.20261123
         version: 3.2.0-nightly.20261123
@@ -127,6 +130,14 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8(@types/node@26.6.10)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.8.1)
 
+  pkgs/theme: {}
+
+  pkgs/ui:
+    devDependencies:
+      svelte:
+        specifier: 5.59.1
+        version: 5.59.1(@typescript-eslint/types@8.58.1)
+
   plugins/mail/frontend:
     dependencies:
       '@milo-platform/extension-ui':
@@ -159,6 +170,10 @@ importers:
         version: 8.3.8(@types/node@26.6.10)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.8.1)
 
   sdk/typescript:
+    dependencies:
+      '@milo-platform/ui':
+        specifier: workspace:*
+        version: link:../../pkgs/ui
     devDependencies:
       svelte:
         specifier: 5.59.1

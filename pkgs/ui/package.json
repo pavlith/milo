@@ -1,0 +1,17 @@
+{
+    "name": "@milo-platform/ui",
+    "version": "0.0.1",
+    "private": true,
+    "type": "module",
+    "license": "MIT",
+    "exports": {
+        "./portable/*": "./portable/*",
+        "./settings.css": "./settings.css"
+    },
+    "peerDependencies": {
+        "svelte": "^5.0.0"
+    },
+    "devDependencies": {
+        "svelte": "5.59.1"
+    }
+}

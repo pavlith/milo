@@ -1,4 +1,6 @@
 <script lang="ts">
-    let { initials }: { initials: string } = $props();
+    import Avatar from "@milo-platform/ui/portable/avatar.svelte";
+    let props: { initials: string } = $props();
 </script>
-<span class="milo-ui-avatar" aria-hidden="true">{initials}</span>
+
+<Avatar {...props} />

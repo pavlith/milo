@@ -1,5 +1,6 @@
 packages:
   - frontend
+  - pkgs/*
   - sdk/typescript
   - plugins/*/frontend
   - examples/*/frontend
