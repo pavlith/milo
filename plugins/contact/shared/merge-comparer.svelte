@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Button from "../../../sdk/typescript/ui/button.svelte";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
     import MasterDetail from "@milo-platform/view/master-detail.svelte";
     import ContactCard from "./contact-card.svelte";
     import type { Contact } from "./client";

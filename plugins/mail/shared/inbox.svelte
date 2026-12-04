@@ -15,9 +15,9 @@
     import { folderLabel, jobLabel, translator } from "./i18n";
     import { paged } from "@milo-platform/view/paged.svelte";
     import { observeStatus } from "./status.svelte";
-    import Button from "../../../sdk/typescript/ui/button.svelte";
-    import SearchInput from "../../../sdk/typescript/ui/search-input.svelte";
-    import Segmented from "../../../sdk/typescript/ui/segmented.svelte";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import SearchInput from "@milo-platform/extension-ui/ui/search-input.svelte";
+    import Segmented from "@milo-platform/extension-ui/ui/segmented.svelte";
     import MessageRow from "./mail-list-item.svelte";
     import Star from "./star-icon.svelte";
     import { listDateFormatter } from "@milo-platform/view/dates";

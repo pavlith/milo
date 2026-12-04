@@ -1,6 +1,6 @@
 import type { Reference } from "@milo-platform/workbench/actions/registry";
 import type { nativeExtensions } from "$lib/platform/extensions";
-import { contactMail, type ContactMailRequest } from "../../../../../sdk/typescript/contact-mail";
+import { contactMail, type ContactMailRequest } from "@milo-platform/extension-ui/contact-mail";
 import { withSignal } from "../backend-catalog";
 
 type Server = Awaited<ReturnType<typeof nativeExtensions.connect>>;

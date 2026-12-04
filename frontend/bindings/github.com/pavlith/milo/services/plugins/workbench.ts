@@ -35,6 +35,13 @@ export function Document(id: string, token: string): $CancellablePromise<string>
     return $Call.ByID(2777905172, id, token);
 }
 
+/**
+ * ExportDrive is called by the trusted Workbench for the requesting Drive tab.
+ */
+export function ExportDrive(id: string, token: string, resource: string, version: number): $CancellablePromise<boolean> {
+    return $Call.ByID(489606025, id, token, resource, version);
+}
+
 export function Install(directory: string): $CancellablePromise<void> {
     return $Call.ByID(2975113184, directory);
 }

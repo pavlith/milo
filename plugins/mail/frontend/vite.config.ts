@@ -1,19 +1,6 @@
 import tailwindcss from "@tailwindcss/vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vite";
+import { extensionBuild } from "../../../build/plugins/vite.mjs";
 
-export default defineConfig({
-    plugins: [svelte(), tailwindcss()],
-    resolve: { dedupe: ["svelte"] },
-    define: { "process.env.NODE_ENV": JSON.stringify("production") },
-    build: {
-        outDir: "build",
-        lib: {
-            entry: "src/main.ts",
-            name: "Mail",
-            formats: ["iife"],
-            fileName: () => "mail.js",
-            cssFileName: "mail",
-        },
-    },
-});
+export default defineConfig(extensionBuild([svelte(), tailwindcss()], "mail"));

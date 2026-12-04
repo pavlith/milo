@@ -6,7 +6,7 @@
     import { observeStatus } from "./shared/status.svelte";
     import SMTPForm from "./shared/smtp-form.svelte";
     import AccountForm from "./shared/account-form.svelte";
-    import Button from "../../sdk/typescript/ui/button.svelte";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
 
     let {
         client,

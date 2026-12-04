@@ -266,6 +266,42 @@ tasks:
     cmds:
       - task --dir plugins/contact android-check ARCH={{.ARCH}}
 
+  drive:package:
+    desc: Build the standalone Linux Drive extension package
+    cmds:
+      - task --dir plugins/drive package
+
+  drive:verify:
+    desc: Check and test the independent Drive extension
+    cmds:
+      - task --dir plugins/drive check
+      - task --dir plugins/drive test
+
+  drive:android-check:
+    desc: Cross-compile the Drive backend for Android
+    vars:
+      ARCH: '{{default "arm64" .ARCH}}'
+    cmds:
+      - task --dir plugins/drive android-check ARCH={{.ARCH}}
+
+  task:package:
+    desc: Build the standalone Linux My Tasks extension package
+    cmds:
+      - task --dir plugins/task package
+
+  task:verify:
+    desc: Check and test the independent My Tasks extension
+    cmds:
+      - task --dir plugins/task check
+      - task --dir plugins/task test
+
+  task:android-check:
+    desc: Cross-compile the My Tasks backend for Android
+    vars:
+      ARCH: '{{default "arm64" .ARCH}}'
+    cmds:
+      - task --dir plugins/task android-check ARCH={{.ARCH}}
+
   verify:checks:
     desc: Run host, Workbench and SDK checks and tests with existing dependencies
     cmds:
@@ -275,6 +311,8 @@ tasks:
       - task: sdk:test
       - task: mail:verify
       - task: contact:verify
+      - task: drive:verify
+      - task: task:verify
 
   verify:
     desc: Verify the host, Workbench and SDKs, then build
@@ -300,6 +338,8 @@ tasks:
       - task: verify
       - task: mail:package
       - task: contact:package
+      - task: drive:package
+      - task: task:package
       - git diff --exit-code -- frontend/bindings
       - test -z "$(git ls-files --others --exclude-standard -- frontend/bindings)"
 
@@ -357,6 +397,8 @@ tasks:
       - go test ./mobile/... ./services/plugins ./services/system/...
       - task: mail:android-check
       - task: contact:android-check ARCH={{.ARCH}}
+      - task: drive:android-check ARCH={{.ARCH}}
+      - task: task:android-check ARCH={{.ARCH}}
       - task: frontend:test
       - task: android:build
         vars:

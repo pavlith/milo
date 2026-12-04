@@ -30,6 +30,14 @@ Create packages only when consumers exist. Do not copy Huly EPL-2.0 code into MI
 
 The reactive page controller receives a caller-owned loader and item key. Mail uses it for accounts, folders, messages and drafts across Linux and Android. The draft view uses the shared keyed list and retains the loaded page count when a Mail revision refreshes the open list.
 
-The frontend test suite checks imports across every shared package, including direct paths and native runtime imports. A04 continues with the application, navigator and widget models. A06 and A07 cover shared presentation and its Mail consumers. Adapt each contract with its first consumer and use the existing contribution registry for ownership. Host composition roots own platform and service lifecycle. The Taskfile and CI cover Linux, Android, standalone Mail and Hello World.
+The frontend test suite checks imports across shared packages, the TypeScript SDK and domain plugins, including direct paths and native runtime imports. A04 continues with the application, navigator and widget models. A06 and A07 cover shared presentation and its Mail consumers. Adapt each contract with its first consumer and use the existing contribution registry for ownership. Host composition roots own platform and service lifecycle. The Taskfile and CI cover Linux, Android and standalone builds of Mail, Contacts, Drive, My Tasks and Hello World.
 
 Contacts adds ViewSelector, ViewOptions, FilterBar, FilterButton, ObjectSearchBox, ValueSelector, MasterDetail, GroupedList and attribute presentation to `pkgs/view`. Existing selection, navigation and ObjectPresenter retain their entrypoints. Person, organization, groups, channels, avatar editing and duplicate comparison live in `plugins/contact/shared`. The SDK exposes the bounded Contacts recipient service from the host to Mail. [Reference and audit](stages/extensions/contact.md)
+
+## Extension maintenance
+
+Mail, Contacts, Drive and My Tasks use the public `@milo-platform/extension-ui` exports, a shared desktop surface and the host's bundled Android adapter. Each plugin owns its views, translations and Go backend. The desktop builds share Vite configuration and packaging helpers in `build/plugins`. Standalone packages include the Milo license and notices for bundled frontend and linked Go dependencies.
+
+The Core extraction retains the Slicer MIT attribution in the root license. The shared shadcn components retain their MIT notice in the Linux release. Mail records its Petchkin design reference, and the extension stages link the Huly models used for behavior and UI reference. [Core extraction](stages/desktop/core.md), [Shadcn notice](../build/linux/licenses/shadcn-svelte.txt), [Mail reference](stages/extensions/mail.md), [Drive and My Tasks references](stages/extensions/drive-tasks.md)
+
+The source review sampled Huly models and components against Milo's portable views and Petchkin's Go backend against Mail. The import checks enforce the dependency and host boundaries. Linux package verification and Chromium smoke tests covered all four extensions. Android verification covered cross-compiling the four Go backends for arm64.

@@ -2,7 +2,7 @@
     import type { Folder, MailClient } from "./client";
     import { folderLabel, type Translate } from "./i18n";
     import { paged } from "@milo-platform/view/paged.svelte";
-    import Button from "../../../sdk/typescript/ui/button.svelte";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
     import Icon from "./sidebar-icon.svelte";
     import { folderIcon } from "./folder-icon";
     import ListView from "@milo-platform/view/list-view.svelte";

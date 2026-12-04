@@ -133,3 +133,36 @@ test("extension handshake exposes locale and delivers live locale changes over t
         delete globalThis.document;
     }
 });
+
+test("failed MessagePort serialization releases the request slot immediately", async () => {
+    let host;
+    globalThis.document = { querySelector: () => ({ content: "nonce" }) };
+    globalThis.window = {
+        parent: {
+            postMessage(_data, _origin, [port]) {
+                host = port;
+                host.onmessage = ({ data }) => host.postMessage({ id: data.id, result: "light" });
+                host.postMessage({
+                    type: "milo.connected",
+                    version: "1",
+                    surface: { kind: "view", id: "test.fixture.view", theme: "light", locale: "en" },
+                });
+            },
+        },
+    };
+    let bridge;
+    try {
+        bridge = await connect();
+        for (let i = 0; i < 8; i++) {
+            await assert.rejects(bridge.query("test.fixture.read", { uncloneable: () => {} }), {
+                name: "DataCloneError",
+            });
+        }
+        assert.equal(await bridge.themePreference(), "light");
+    } finally {
+        bridge?.close();
+        host?.close();
+        delete globalThis.window;
+        delete globalThis.document;
+    }
+});

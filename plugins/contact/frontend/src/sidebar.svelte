@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import Button from "../../../../sdk/typescript/ui/button.svelte";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
     import ContactsTabs from "../../shared/contacts-tabs.svelte";
     import { type ContactClient, type Group } from "../../shared/client";
     import { translator, type Locale } from "../../shared/i18n";

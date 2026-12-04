@@ -1,0 +1,41 @@
+import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@milo-platform/extension-ui/workspace";
+
+export const owner = "pavlith.task";
+export const statuses = ["todo", "doing", "done"] as const;
+export const priorities = ["low", "normal", "high"] as const;
+export type Status = typeof statuses[number];
+export type Priority = typeof priorities[number];
+export type Ref = { id: string; revision: number };
+export type Task = Ref & {
+    parent: string; title: string; notes: string; project: string; status: Status; priority: Priority; due: string; updated: number;
+};
+export type Filters = { search: string; project: string; status: "" | Status; priority: "" | Priority; sort: "title" | "due" | "priority"; parent: string };
+export const filters = (): Filters => ({ search: "", project: "", status: "", priority: "", sort: "due", parent: "" });
+
+export function taskResource(resource: string): { id: string; fresh?: boolean; parent?: string } | undefined {
+    if (validResourceID(resource)) return { id: resource };
+    const [marker, id, parent = "", ...more] = resource.split(":");
+    if (marker === "new" && validResourceID(id ?? "") && (!parent || validResourceID(parent)) && !more.length)
+        return { id, fresh: true, parent };
+}
+
+export function taskClient(transport: OwnedTransport) {
+    const { query, mutate, open } = ownedClient(owner, transport);
+    const ref = ({ id, revision }: Ref) => ({ id, revision });
+    return {
+        list: (input: Filters, after = "") => query<{ items: Task[]; next: string }>("list", { ...input, after }),
+        get: (id: string) => query<Task | null>("get", { id }),
+        projects: () => query<string[]>("projects"),
+        save: (task: Task) => mutate("save", task),
+        status: (task: Ref, status: Status) => mutate("status", { ...ref(task), status }),
+        remove: (task: Ref) => mutate("delete", ref(task)),
+        open: (id: string) => open("open", id),
+        create: (parent = "") => open("open", "new:" + resourceID() + (parent ? ":" + parent : "")),
+        browse: (resource = "all") => open("browse", resource),
+    };
+}
+export type TaskClient = ReturnType<typeof taskClient>;
+
+export function newTask(id: string, parent = "", project = ""): Task {
+    return { id, parent, project, revision: 0, title: "", notes: "", status: "todo", priority: "normal", due: "", updated: 0 };
+}

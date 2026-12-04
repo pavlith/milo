@@ -5,6 +5,7 @@ import { areas, git, goPackages, isBinding } from "./changes.mjs";
 const validate = (kind, ...files) => ["node", "tools/ai/validate.mjs", kind, ...files];
 const task = (...args) => ["task", "--exit-code", ...args];
 const example = "examples/hello-world";
+const portablePlugins = ["contact", "drive", "mail", "task"];
 
 export function checks(files, mode, { exists, hasGo, tracked }) {
     const selected = new Set(files.flatMap(file => file.areas));
@@ -44,8 +45,10 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
     } else {
         if (includes("frontend") || includes("sdk") || paths.includes("tools/ai/i18n.mjs")) plan.push(task("i18n:check"));
         if (includes("frontend") || includes("sdk")) plan.push(task("frontend:check"), task("frontend:test"));
-        if (paths.some(path => path.startsWith("plugins/mail/"))) plan.push(task("mail:verify"));
-        if (paths.some(path => path.startsWith("plugins/contact/") || path.startsWith("pkgs/view/") || path.startsWith("sdk/typescript/"))) plan.push(task("contact:verify"));
+        for (const extension of portablePlugins) {
+            if (paths.some(path => path.startsWith("plugins/" + extension + "/") || path.startsWith("pkgs/view/") ||
+                path.startsWith("sdk/") || path.startsWith("build/plugins/"))) plan.push(task(extension + ":verify"));
+        }
         if (includes("go") || nativeAndroid || includes("sdk")) {
             const packages = new Set(goPackages(files, hasGo));
             if (includes("sdk")) packages.add("./services/plugins");
@@ -62,11 +65,12 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
     }
     if (includes("sdk") || fallback) {
         plan.push(["go", "-C", example, "test", "./..."], ["go", "-C", example, "vet", "./..."],
-            ["pnpm", "-C", example + "/frontend", "exec", "svelte-check", "--tsconfig", "./tsconfig.json"],
-            ["pnpm", "-C", "plugins/mail/frontend", "exec", "svelte-check", "--tsconfig", "./tsconfig.json"]);
+            ["pnpm", "-C", example + "/frontend", "exec", "svelte-check", "--tsconfig", "./tsconfig.json"]);
     }
-    if (paths.some(path => path.startsWith("plugins/contact/backend/") || path === "mobile/bundled/contact.go"))
-        plan.push(task("contact:android-check"));
+    for (const extension of portablePlugins) {
+        if (paths.some(path => path.startsWith("plugins/" + extension + "/backend/") ||
+            path === "mobile/bundled/" + extension + ".go")) plan.push(task(extension + ":android-check"));
+    }
     if (nativeAndroid) plan.push(task("android:plan", "ARCH=arm64"));
     return plan;
 }

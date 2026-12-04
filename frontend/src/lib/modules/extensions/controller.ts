@@ -9,7 +9,7 @@ import { Puzzle } from "@lucide/svelte";
 import type { Component } from "svelte";
 import { derived, get } from "svelte/store";
 import type { LocalizedText } from "$lib/i18n";
-import type { ActiveResource, Surface } from "../../../../../sdk/typescript/index";
+import type { ActiveResource, Surface } from "@milo-platform/extension-ui";
 import type { Activation } from "../../../../bindings/github.com/pavlith/milo/services/plugins/models";
 import type { Entry, Menu } from "../../../../bindings/github.com/pavlith/milo/sdk/go/protocol/models";
 import { workbenchOwner } from "@milo-platform/workbench/actions/ids";
@@ -124,6 +124,12 @@ export function connectExtensions(
                         // shape again and authorizes against this activation.
                         const payload = JSON.stringify(params ?? null);
                         if (payload.length > 16_384) throw new Error("Extension request too large");
+                        if (method === "drive.export") {
+                            if (owner !== "pavlith.drive" || kind !== "editor" || !tab?.resource) return false;
+                            const { id, version } = JSON.parse(payload) ?? {};
+                            if (id !== tab.resource || !Number.isSafeInteger(version) || version < 1) return false;
+                            return withSignal(signal, () => server.ExportDrive(owner, session, id, version));
+                        }
                         const reply = await withSignal(signal, () => server.Call(owner, session, method, payload));
                         if (reply.error)
                             throw Object.assign(new Error(reply.error.message), { code: reply.error.code });

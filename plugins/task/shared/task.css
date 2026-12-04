@@ -1,0 +1,10 @@
+@import "@milo-platform/extension-ui/ui/workspace.css";
+
+.task-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.task-board > section { min-width: 0; padding: .4rem; background: var(--muted); border-radius: .35rem; }
+.task-card { display: grid; gap: .25rem; padding: .4rem; background: var(--background); color: var(--foreground); border-radius: .25rem; }
+.task-card + .task-card { margin-block-start: .4rem; }
+.task-editor :is(input[type="text"], textarea) { width: min(100%, 42rem); }
+@media (max-width: 42rem) {
+    .task-board { grid-template-columns: 1fr; }
+}

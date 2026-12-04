@@ -1,0 +1,119 @@
+{
+    "id": "pavlith.drive",
+    "name": "Drive",
+    "nameKey": "title",
+    "version": "0.1.0",
+    "apiVersion": "1",
+    "description": "Organize local files and folders with version history.",
+    "descriptionKey": "description",
+    "entrypoints": {
+        "backend": {
+            "linux-amd64": "backend/linux-amd64/drive"
+        },
+        "frontend": "frontend/index.html"
+    },
+    "permissions": [
+        "action.register",
+        "action.invoke",
+        "data.query",
+        "search.register",
+        "drive.export"
+    ],
+    "localization": {
+        "en": "locale/en.json",
+        "ru": "locale/ru.json"
+    },
+    "contributes": {
+        "activities": [
+            {
+                "id": "pavlith.drive.activity",
+                "title": "Drive",
+                "titleKey": "title",
+                "icon": "folder"
+            }
+        ],
+        "views": [
+            {
+                "id": "pavlith.drive.sidebar",
+                "title": "Drive",
+                "titleKey": "title",
+                "region": "primary",
+                "activity": "pavlith.drive.activity"
+            }
+        ],
+        "editors": [
+            {
+                "id": "pavlith.drive.browser",
+                "title": "Drive",
+                "titleKey": "title",
+                "resource": true,
+                "icon": "folder"
+            }
+        ],
+        "actions": [
+            {
+                "id": "pavlith.drive.open",
+                "title": "Open",
+                "titleKey": "open",
+                "acceptsArguments": true,
+                "editor": "pavlith.drive.browser"
+            },
+            {
+                "id": "pavlith.drive.folder",
+                "title": "New folder",
+                "titleKey": "newFolder",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.drive.move",
+                "title": "Move",
+                "titleKey": "move",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.drive.trash",
+                "title": "Move to trash",
+                "titleKey": "moveToTrash",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.drive.upload-begin",
+                "title": "Import files",
+                "titleKey": "upload",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.drive.upload-write",
+                "title": "Import files",
+                "titleKey": "upload",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.drive.upload-finish",
+                "title": "Import files",
+                "titleKey": "upload",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.drive.upload-cancel",
+                "title": "Cancel",
+                "titleKey": "cancel",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.drive.restore",
+                "title": "Make current",
+                "titleKey": "restore",
+                "acceptsArguments": true
+            }
+        ],
+        "searchProviders": [
+            {
+                "id": "pavlith.drive.search",
+                "title": "Drive",
+                "titleKey": "title",
+                "scope": "pavlith.drive.directory"
+            }
+        ]
+    }
+}

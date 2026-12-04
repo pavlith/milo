@@ -2,7 +2,11 @@ module github.com/pavlith/milo
 
 go 1.26.0
 
-require github.com/wailsapp/wails/v3 v3.2.0-nightly.20261123
+require (
+	github.com/pavlith/milo/plugins/drive v0.0.0
+	github.com/pavlith/milo/plugins/task v0.0.0
+	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261123
+)
 
 require (
 	github.com/coder/websocket v1.8.14 // indirect
@@ -41,3 +45,7 @@ require (
 )
 
 replace github.com/pavlith/milo/plugins/contact => ./plugins/contact
+
+replace github.com/pavlith/milo/plugins/drive => ./plugins/drive
+
+replace github.com/pavlith/milo/plugins/task => ./plugins/task

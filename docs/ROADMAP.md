@@ -35,8 +35,8 @@ A01–A02 were one implementation increment. Move `modules/` to `services/`, `ex
 | --- | --- | --- |
 | A | [Huly adaptation and Contacts](stages/extensions/contact.md) | Implemented. Native device acceptance pending |
 | B | Calendar | Planned |
-| C | Tasks and Kanban | Planned |
-| D | Editor and Media | Planned |
+| C | [My Tasks and status board](stages/extensions/drive-tasks.md#my-tasks) | Local tasks implemented. Native acceptance pending |
+| D | Editor and Media | [Drive available](stages/extensions/drive-tasks.md#drive). Shared editor and media work remains planned |
 | E | Mail consolidation | Planned |
 | F | Unified Inbox | Planned |
 | G | Final platform consolidation | Planned |

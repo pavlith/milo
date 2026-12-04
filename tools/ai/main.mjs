@@ -46,7 +46,7 @@ Documentation
   task ai:check [BASE=<ref>] [MODE=quick|full]
   task frontend:check | task frontend:test
   task go:test | task go:vet | task sdk:check | task sdk:test
-  task contact:verify | task contact:package | task contact:android-check
+  task contact:verify | task drive:verify | task task:verify
   task test:desktop | task android:plan
   task --list for build, packaging and CI tasks`);
 }

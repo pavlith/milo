@@ -59,6 +59,10 @@ Open **Edit → Extensions** to choose a trusted local package folder, review it
 
 Run `task contact:package` to build the standalone Linux extension. Install the printed directory from **Edit → Extensions** and activate **Contacts**. The Android test APK includes the same plugin as a trusted bundle. Contacts manages people, organizations, groups, avatars and duplicate merges. Activating Mail 0.1.1 alongside Contacts adds sender actions and recipient suggestions. [Stage A and installation](docs/stages/extensions/contact.md)
 
+## Drive and My Tasks
+
+Run `task drive:package` and `task task:package` to build the standalone Linux extensions. The Android APK also bundles both. Drive organizes local files, folders and versions. My Tasks supports projects, priorities, deadlines, subtasks and a status board. [Build and install](docs/stages/extensions/drive-tasks.md)
+
 ## Generate and verify
 
 ```sh

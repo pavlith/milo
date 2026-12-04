@@ -1,44 +1,28 @@
 <script lang="ts">
+    import type { Snippet } from "svelte";
     import { getMobileContext } from "$lib/workbench/mobile/context";
-    import { onMount, type Snippet } from "svelte";
-    import type { Locale, MailClient } from "../shared/client";
+    import ExtensionSurface from "$lib/workbench/mobile/extension-surface.svelte";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { mailClient, owner, type Locale, type MailClient } from "../shared/client";
     import { translator } from "../shared/i18n";
-    import Button from "../../../sdk/typescript/ui/button.svelte";
     import "../shared/mail.css";
-    import { connectMail, type MailView } from "./client";
+    import { mailView, type MailView } from "./client";
 
-    let { children }: { children: Snippet<[MailClient, Locale, MailView]> } = $props();
-    const context = getMobileContext();
-    const { locale } = context;
-    const screen = new AbortController();
-    const signal = AbortSignal.any([screen.signal, context.runtime.lifetime.signal]);
-    let connection = $state.raw<Awaited<ReturnType<typeof connectMail>>>();
-    let failed = $state(false);
-    let t = $derived(translator($locale));
-
-    async function load() {
-        failed = false;
-        try {
-            const result = await connectMail(context, signal);
-            if (!signal.aborted) connection = result;
-        } catch {
-            if (!signal.aborted) failed = true;
-        }
-    }
-
-    onMount(() => {
-        void load();
-        return () => screen.abort();
-    });
+    let { children: content }: { children: Snippet<[MailClient, Locale, MailView]> } = $props();
+    const { runtime } = getMobileContext();
 </script>
 
-{#if connection}
-    {@render children(connection.client, $locale, connection.view)}
-{:else if failed}
-    <div class="mail-ui mail-touch mail-stack">
-        <p class="mail-error" role="alert">{t("connectFailed")}</p>
-        <div><Button onclick={load}>{t("retry")}</Button></div>
-    </div>
-{:else}
-    <p class="mail-ui mail-muted" role="status">{t("loading")}</p>
-{/if}
+<ExtensionSurface {owner}>
+    {#snippet children(connection, locale)}
+        {@const client = mailClient(connection)}
+        {@render content(client, locale, mailView(runtime, connection))}
+    {/snippet}
+    {#snippet loading(locale)}<p class="mail-ui mail-muted" role="status">{translator(locale)("loading")}</p>{/snippet}
+    {#snippet failed(locale, retry)}
+        {@const t = translator(locale)}
+        <div class="mail-ui mail-touch mail-stack">
+            <p class="mail-error" role="alert">{t("connectFailed")}</p>
+            <div><Button onclick={retry}>{t("retry")}</Button></div>
+        </div>
+    {/snippet}
+</ExtensionSurface>

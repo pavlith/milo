@@ -85,6 +85,7 @@ export function connect(timeoutMS = 3000): Promise<{
     invoke: (reference: ActionReference) => Promise<boolean>;
     query: <T>(id: string, input: Record<string, unknown>) => Promise<T>;
     contactMail: ContactMail;
+    exportDrive: (id: string, version: number) => Promise<boolean>;
     themePreference: () => Promise<"light" | "dark" | "system">;
     close: () => void;
 }> {
@@ -118,7 +119,7 @@ export function connect(timeoutMS = 3000): Promise<{
         resourceListeners.clear();
         refreshListeners.clear();
     };
-    const call = <T>(method: string, params: unknown) =>
+    const call = <T>(method: string, params: unknown, requestTimeout = timeoutMS) =>
         new Promise<T>((resolve, reject) => {
             if (closed || pending.size >= 8) {
                 reject(new BridgeError(-32003, "Bridge unavailable"));
@@ -128,14 +129,20 @@ export function connect(timeoutMS = 3000): Promise<{
             const timer = setTimeout(() => {
                 pending.delete(id);
                 reject(new BridgeError(-32800, "Bridge request timed out"));
-            }, timeoutMS);
+            }, requestTimeout);
             pending.set(id, (event) => {
                 clearTimeout(timer);
                 if (!event) reject(new BridgeError(-32003, "Bridge closed"));
                 else if (event.data.error) reject(new BridgeError(event.data.error.code, event.data.error.message));
                 else resolve(event.data.result as T);
             });
-            port.postMessage({ id, method, params });
+            try {
+                port.postMessage({ id, method, params });
+            } catch (error) {
+                pending.delete(id);
+                clearTimeout(timer);
+                reject(error);
+            }
         });
     return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
@@ -191,6 +198,7 @@ export function connect(timeoutMS = 3000): Promise<{
                     log: (message, level) => call("logger.write", { message, level }),
                     notify: (message) => call("notify.publish", message),
                     contactMail: contactMail((request) => call("contact-mail", request)),
+                    exportDrive: (id, version) => call("drive.export", { id, version }, 120_000),
                     invoke: (reference) => call("action.invoke", reference),
                     query: (id, input) => call("data.query", { id, input }),
                     themePreference: () => call("settings.theme", null),

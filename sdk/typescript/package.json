@@ -4,7 +4,9 @@
     "type": "module",
     "exports": {
         ".": "./index.ts",
+        "./i18n": "./i18n.ts",
         "./contact-mail": "./contact-mail.ts",
+        "./workspace": "./workspace.ts",
         "./settings.css": "./settings.css",
         "./ui/*": "./ui/*"
     },

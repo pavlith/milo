@@ -1,0 +1,102 @@
+{
+    "id": "pavlith.task",
+    "name": "My tasks",
+    "nameKey": "title",
+    "version": "0.1.0",
+    "apiVersion": "1",
+    "description": "Track personal tasks by project, status and due date.",
+    "descriptionKey": "description",
+    "entrypoints": {
+        "backend": {
+            "linux-amd64": "backend/linux-amd64/task"
+        },
+        "frontend": "frontend/index.html"
+    },
+    "permissions": [
+        "action.register",
+        "action.invoke",
+        "data.query",
+        "search.register"
+    ],
+    "localization": {
+        "en": "locale/en.json",
+        "ru": "locale/ru.json"
+    },
+    "contributes": {
+        "activities": [
+            {
+                "id": "pavlith.task.activity",
+                "title": "My tasks",
+                "titleKey": "title",
+                "icon": "tasks"
+            }
+        ],
+        "views": [
+            {
+                "id": "pavlith.task.sidebar",
+                "title": "My tasks",
+                "titleKey": "title",
+                "region": "primary",
+                "activity": "pavlith.task.activity"
+            }
+        ],
+        "editors": [
+            {
+                "id": "pavlith.task.editor",
+                "title": "My tasks",
+                "titleKey": "title",
+                "resource": true,
+                "icon": "tasks"
+            },
+            {
+                "id": "pavlith.task.browser",
+                "title": "My tasks",
+                "titleKey": "title",
+                "resource": true,
+                "icon": "tasks"
+            }
+        ],
+        "actions": [
+            {
+                "id": "pavlith.task.open",
+                "title": "Open",
+                "titleKey": "open",
+                "acceptsArguments": true,
+                "editor": "pavlith.task.editor"
+            },
+            {
+                "id": "pavlith.task.browse",
+                "title": "My tasks",
+                "titleKey": "title",
+                "acceptsArguments": true,
+                "editor": "pavlith.task.browser"
+            },
+            {
+                "id": "pavlith.task.save",
+                "title": "Save",
+                "titleKey": "save",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.status",
+                "title": "Status",
+                "titleKey": "status",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.delete",
+                "title": "Delete task",
+                "titleKey": "remove",
+                "acceptsArguments": true
+            }
+        ],
+        "searchProviders": [
+            {
+                "id": "pavlith.task.search",
+                "title": "My tasks",
+                "titleKey": "title",
+                "scope": "pavlith.task.directory"
+            }
+        ]
+    }
+}

@@ -4,8 +4,8 @@
     import { blankDraft, draftArgs, newDraftId, type Folder, type Locale, type MailClient, type Message } from "./client";
     import { dateFormatter, folderLabel, jobLabel, translator } from "./i18n";
     import { latestRequest } from "@milo-platform/view/pagination";
-    import Button from "../../../sdk/typescript/ui/button.svelte";
-    import Avatar from "../../../sdk/typescript/ui/avatar.svelte";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import Avatar from "@milo-platform/extension-ui/ui/avatar.svelte";
     import Star from "./star-icon.svelte";
     import { senderParts, senderInitials } from "./presentation";
 

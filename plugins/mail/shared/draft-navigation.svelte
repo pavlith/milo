@@ -7,7 +7,7 @@
     import type { Locale, MailClient } from "./client";
     import { translator } from "./i18n";
     import { observeStatus } from "./status.svelte";
-    import Button from "../../../sdk/typescript/ui/button.svelte";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
 
     let { client, locale, mobile = false }: { client: MailClient; locale: Locale; mobile?: boolean } = $props();
     let t = $derived(translator(locale));

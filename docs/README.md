@@ -10,7 +10,7 @@ Milo is a universal, extensible Linux-first desktop platform. The native host an
 - [CI/CD](CI.md) describes the platform workflows, toolchain, artifact names and local verification.
 - [Performance](PERFORMANCE.md) describes the measurement procedure and background reconciliation policy.
 - [Codex workflow](DEVELOPMENT.md) covers focused development and the token measurement baseline.
-- [Hello World example](../extensions/examples/hello-world/README.md) shows how to build, install and exercise an independent extension.
+- [Hello World example](../examples/hello-world/README.md) shows how to build, install and exercise an independent extension.
 - [Linux installation](../build/linux/INSTALL.md) covers the Core archive, checksum and per-user launcher.
 
 - [Mobile Foundation](MOBILE.md) documents the experimental Android host, build tasks and verification status.

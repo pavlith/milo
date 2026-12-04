@@ -4,7 +4,7 @@
     import { translator, jobLabel } from "./i18n";
     import { observeStatus } from "./status.svelte";
     import ContactRecipients from "./contact-recipients.svelte";
-    import Button from "../../../sdk/typescript/ui/button.svelte";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
     let { client, locale, id, mobile=false, onTitle, onDirty }: {client:MailClient;locale:Locale;id:string;mobile?:boolean;onTitle?:(subject:string)=>void;onDirty?:(value:boolean)=>void}=$props();
     let t=$derived(translator(locale));
     let draft=$state<Draft>();

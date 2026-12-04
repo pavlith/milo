@@ -23,6 +23,30 @@ export interface BundledUI {
 }
 
 const bundledUI: Readonly<Record<string, BundledUI>> = {
+    "pavlith.drive": {
+        editors: {
+            "pavlith.drive.browser": () => import("../../../../../plugins/drive/mobile/surface.svelte"),
+        },
+        registerDestinations(add, title) {
+            add(
+                "mobileDestination",
+                { id: "pavlith.drive.mobile", title, placement: "primary", order: 60 },
+                { icon: nativeCommandIcon("folder"), load: () => import("../../../../../plugins/drive/mobile/surface.svelte") }
+            );
+        },
+    },
+    "pavlith.task": {
+        editors: {
+            "pavlith.task.editor": () => import("../../../../../plugins/task/mobile/surface.svelte"),
+        },
+        registerDestinations(add, title) {
+            add(
+                "mobileDestination",
+                { id: "pavlith.task.mobile", title, placement: "primary", order: 70 },
+                { icon: nativeCommandIcon("tasks"), load: () => import("../../../../../plugins/task/mobile/surface.svelte") }
+            );
+        },
+    },
     "pavlith.contact": {
         editors: {
             "pavlith.contact.editor": () => import("../../../../../plugins/contact/mobile/editor.svelte"),

@@ -11,7 +11,10 @@ import (
 
 // Workbench is solely for the trusted native UI. Child frames see a separate
 // MessagePort API without package management or session tokens.
-type Workbench struct{ host *Host }
+type Workbench struct {
+	host      *Host
+	saveDrive driveSaver
+}
 
 func NewWorkbench(host *Host) *Workbench { return &Workbench{host: host} }
 

@@ -8,7 +8,7 @@
         type ActiveResource,
         type Appearance,
         type Surface,
-    } from "../../../../../sdk/typescript/index";
+    } from "@milo-platform/extension-ui";
 
     let {
         title,
@@ -160,6 +160,7 @@
                         "action.invoke",
                         "data.query",
                         "contact-mail",
+                        "drive.export",
                         "settings.open",
                     ].includes(data.method) ||
                     inflight.size >= 8 ||

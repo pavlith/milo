@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Button from "../../../sdk/typescript/ui/button.svelte";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
     import { newID, type ContactClient, type Group } from "./client";
     import type { Translate } from "./i18n";
     let { client, groups, t, refresh, open }: {

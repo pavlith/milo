@@ -46,7 +46,7 @@ export function isBinding(path) {
     return path.startsWith("frontend/bindings/") ||
         /^(desktop\/(app|close|host|modules)\.go|services\/[^/]+\/workbench\.go)$/.test(path) ||
         // These packages' service models are exposed through their Workbench adapters.
-        /^services\/(action\/action|plugins\/(host|package|services)|logger\/logger|search\/search|settings\/settings|task\/task)\.go$/.test(path) ||
+        /^services\/(action\/action|plugins\/(host|package|services|drive_export)|logger\/logger|search\/search|settings\/settings|task\/task)\.go$/.test(path) ||
         /^services\/notification\/notify\.go$/.test(path);
 }
 
@@ -54,6 +54,8 @@ export function classify(path) {
     if (/^(\.agents\/skills\/|tools\/ai\/)|(^|\/)AGENTS\.md$/.test(path) || path === ".gitignore") return ["ai"];
     if (path.startsWith("docs/") || /\.(md|mdx)$/.test(path) || path === "LICENSE") return ["docs"];
     if (path === "Taskfile.yml") return ["ai", "ci"];
+    if (path.startsWith("build/plugins/")) return ["ci", "linux", "frontend", "sdk"];
+    if (path === "build/go-licenses.sh") return ["ci", "linux"];
     if (["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"].includes(path)) return ["frontend", "sdk", "contracts", "ci", "android", "linux"];
 
     const touched = [];

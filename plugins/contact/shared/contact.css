@@ -1,4 +1,4 @@
-@import "../../../sdk/typescript/ui/styles.css";
+@import "@milo-platform/extension-ui/ui/styles.css";
 
 .contact-page { padding: .75rem; min-width: 0; color: var(--foreground); font-size: .8125rem; }
 .contact-page :where(h3, p, ul, dl, dd) { margin: 0; }

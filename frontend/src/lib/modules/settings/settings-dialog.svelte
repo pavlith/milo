@@ -1,5 +1,5 @@
 <script lang="ts">
-    import "../../../../../sdk/typescript/settings.css";
+    import "@milo-platform/extension-ui/settings.css";
     import ContributionContent from "@milo-platform/workbench/components/contribution-content.svelte";
     import type { SettingsPage } from "@milo-platform/workbench/contributions";
     import type { Readable } from "svelte/store";

@@ -4,7 +4,7 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "svelte-check --tsconfig ./tsconfig.json && vite build && node bundle.mjs"
+        "build": "svelte-check --tsconfig ./tsconfig.json && vite build && node ../../../build/plugins/bundle.mjs"
     },
     "dependencies": {
         "@milo-platform/extension-ui": "workspace:*",

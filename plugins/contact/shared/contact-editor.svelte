@@ -3,7 +3,7 @@
     import AttributeEditor from "@milo-platform/view/attribute-editor.svelte";
     import EmptyState from "@milo-platform/view/empty-state.svelte";
     import ObjectPresenter from "@milo-platform/view/object-presenter.svelte";
-    import Button from "../../../sdk/typescript/ui/button.svelte";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
     import { blank, resourceContact, type Contact, type ContactClient, type Group, type Summary } from "./client";
     import { translator, type Locale } from "./i18n";
     import ChannelsEditor from "./channels-editor.svelte";

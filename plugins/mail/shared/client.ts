@@ -1,5 +1,6 @@
-import type { ContactMail } from "../../../sdk/typescript/contact-mail";
-import type { ActionReference } from "../../../sdk/typescript/index";
+import { actionJSON } from "@milo-platform/extension-ui/workspace";
+import type { ContactMail } from "@milo-platform/extension-ui/contact-mail";
+import type { ActionReference } from "@milo-platform/extension-ui";
 
 export const owner = "pavlith.mail";
 export const settingsId = owner + ".settings";
@@ -8,7 +9,7 @@ export const messageId = owner + ".message-editor";
 export const composerId = owner + ".composer";
 export const unifiedInboxId = "milo-unified-inbox";
 
-export type { Locale } from "../../../sdk/typescript/i18n";
+export type { Locale } from "@milo-platform/extension-ui/i18n";
 export type Density = "compact" | "comfortable";
 
 export interface Account {
@@ -58,16 +59,7 @@ export function blankDraft(id: string, account = ""): Draft {
 export function draftArgs(draft: Draft): Record<string,string> {
     const encoder = new TextEncoder();
     if (encoder.encode(draft.body).length > 5000 || [draft.to,draft.cc,draft.bcc,draft.subject].some(value=>encoder.encode(value).length>512)) throw new Error("draft limit");
-    const result: Record<string,string> = {};
-    let part = "", size = 0, index = 0;
-    for (const char of JSON.stringify(draft)) {
-        const length = encoder.encode(char).length;
-        if (size + length > 512) { result["part" + index++] = part; part = ""; size = 0; }
-        part += char; size += length;
-    }
-    if (part) result["part" + index++] = part;
-    if (index > 16) throw new Error("draft limit");
-    return result;
+    return actionJSON(draft, "part");
 }
 
 export interface Status {

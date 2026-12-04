@@ -1,5 +1,6 @@
-import type { ActionReference } from "../../../sdk/typescript/index";
-import type { ContactMail } from "../../../sdk/typescript/contact-mail";
+import { actionJSON } from "@milo-platform/extension-ui/workspace";
+import type { ActionReference } from "@milo-platform/extension-ui";
+import type { ContactMail } from "@milo-platform/extension-ui/contact-mail";
 
 export const owner = "pavlith.contact";
 export const channelKinds = ["email", "phone", "website", "social"] as const;
@@ -39,25 +40,7 @@ export function resourceContact(resource: string): { id: string; fresh?: Kind } 
         return { id, fresh: kind };
 }
 
-export function actionPayload(payload: unknown) {
-    const text = JSON.stringify(payload);
-    const encoder = new TextEncoder();
-    const result: Record<string, string> = {};
-    let block = "", bytes = 0, index = 0;
-    for (const point of text) {
-        const size = encoder.encode(point).length;
-        if (bytes + size > 512) {
-            result["p" + index++] = block;
-            block = "";
-            bytes = 0;
-        }
-        block += point;
-        bytes += size;
-    }
-    if (index >= 16) throw new Error("Contact data exceeds the action limit");
-    result["p" + index] = block;
-    return result;
-}
+export { actionJSON as actionPayload };
 
 export type ContactTransport = {
     query: <T>(id: string, input: Record<string, unknown>) => Promise<T>;
@@ -72,7 +55,7 @@ export function contactClient(bridge: ContactTransport) {
     async function perform(op: string, args: Record<string, string>) {
         if (!await bridge.invoke({ id: owner + "." + op, args })) throw new Error("Contact action unavailable");
     }
-    const write = (op: string, value: unknown) => perform(op, actionPayload(value));
+    const write = (op: string, value: object) => perform(op, actionJSON(value));
     const ref = ({ id, revision }: Ref) => ({ id, revision });
     return {
         list: (view: View, after = "") => query<{ items: Summary[]; next: string }>("list", { ...view, after }),

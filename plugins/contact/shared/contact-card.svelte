@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Button from "../../../sdk/typescript/ui/button.svelte";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
     import AttributePresenter from "@milo-platform/view/attribute-presenter.svelte";
     import ContactAvatar from "./contact-avatar.svelte";
     import ContactChannelPresenter from "./contact-channel-presenter.svelte";

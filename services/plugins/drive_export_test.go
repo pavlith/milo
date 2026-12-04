@@ -1,0 +1,77 @@
+package plugins
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"testing"
+
+	"github.com/pavlith/milo/plugins/drive"
+	driveBackend "github.com/pavlith/milo/plugins/drive/backend"
+	"github.com/pavlith/milo/plugins/task"
+	taskBackend "github.com/pavlith/milo/plugins/task/backend"
+	"github.com/pavlith/milo/sdk/go/protocol"
+)
+
+func TestDriveExportAndBundledRegistration(t *testing.T) {
+	platform := BundleInfo{Platforms: []string{"android-arm64"}}
+	bundles := []Bundle{
+		{BundleInfo: platform, Manifest: drive.BundledManifest(), Locales: drive.Locales, Backend: driveBackend.Handler},
+		{BundleInfo: platform, Manifest: task.BundledManifest(), Locales: task.Locales, Backend: taskBackend.Handler},
+	}
+	host, _ := testHost(t, func(dir string, services Services) *Host {
+		host, err := newBundled(dir, services, nil, "android-arm64", bundles)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return host
+	})
+	var out bytes.Buffer
+	w := NewWorkbenchWithDriveExport(host, func(_ context.Context, name string, write func(io.Writer) error) (bool, error) {
+		if name != "notes.txt" {
+			t.Errorf("unexpected filename: %q", name)
+		}
+		err := write(&out)
+		return err == nil, err
+	})
+	activate := func(owner string) string {
+		t.Helper()
+		lease, err := w.Prepare(t.Context(), owner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := w.Commit(t.Context(), owner, lease.Session); err != nil {
+			t.Fatal(err)
+		}
+		return lease.Session
+	}
+	token := activate(driveOwner)
+	taskToken := activate(taskBackend.ID)
+	entryID := fmt.Sprintf("%032x", 1)
+	uploadID := fmt.Sprintf("%032x", 2)
+	backend := host.find(driveOwner, token).backend
+	for _, operation := range []struct{ name, payload string }{
+		{"upload-begin", fmt.Sprintf(`{"id":%q,"entry":%q,"parent":"","name":"notes.txt","mime":"text/plain","size":5,"revision":0}`, uploadID, entryID)},
+		{"upload-write", fmt.Sprintf(`{"id":%q,"offset":0,"data":"aGVsbG8="}`, uploadID)},
+		{"upload-finish", fmt.Sprintf(`{"id":%q}`, uploadID)},
+	} {
+		if err := backend.invoke(t.Context(), protocol.Reference{ID: driveOwner + "." + operation.name, Args: map[string]string{"p0": operation.payload}}); err != nil {
+			t.Fatal(operation.name, err)
+		}
+	}
+	ok, err := w.ExportDrive(t.Context(), driveOwner, token, entryID, 1)
+	if err != nil || !ok || out.String() != "hello" {
+		t.Fatalf("export: %v %v %q", ok, err, out.String())
+	}
+	if ok, err := w.ExportDrive(t.Context(), taskBackend.ID, taskToken, entryID, 1); ok || err == nil {
+		t.Fatal("non-Drive export accepted")
+	}
+	if ok, err := NewWorkbench(host).ExportDrive(t.Context(), driveOwner, token, entryID, 1); ok || err == nil {
+		t.Fatal("export accepted without a native saver")
+	}
+	w.Deactivate(driveOwner, token)
+	if ok, err := w.ExportDrive(t.Context(), driveOwner, token, entryID, 1); ok || err == nil {
+		t.Fatal("export from inactive session accepted")
+	}
+}

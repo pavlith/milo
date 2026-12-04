@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -209,7 +209,10 @@ try {
                 if (!Object.hasOwn(en, key)) fail(join(core, "locale/en.json"), `unknown translation "${key}"`);
             }
         }
-        for (const extension of ["plugins/contact", "plugins/mail", "examples/hello-world"]) {
+        const pluginDirectories = readdirSync(join(root, "plugins"), { withFileTypes: true })
+            .filter(entry => entry.isDirectory() && existsSync(join(root, "plugins", entry.name, "manifest.json")))
+            .map(entry => "plugins/" + entry.name);
+        for (const extension of [...pluginDirectories, "examples/hello-world"]) {
             const dir = join(root, extension);
             const translations = checkManifest(dir, true);
             for (const folder of ["frontend/src", "mobile"])

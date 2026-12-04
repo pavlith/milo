@@ -1,7 +1,7 @@
 <script lang="ts">
     import ObjectSearchBox from "@milo-platform/view/object-search-box.svelte";
-    import Button from "../../../sdk/typescript/ui/button.svelte";
-    import type { ContactMail, ContactRecipient } from "../../../sdk/typescript/contact-mail";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import type { ContactMail, ContactRecipient } from "@milo-platform/extension-ui/contact-mail";
     import type { Translate } from "./i18n";
     import { recipientText, replaceRecipient } from "./recipients";
 

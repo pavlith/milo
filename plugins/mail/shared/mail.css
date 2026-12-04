@@ -1,5 +1,5 @@
-@import "../../../sdk/typescript/settings.css";
-@import "../../../sdk/typescript/ui/styles.css";
+@import "@milo-platform/extension-ui/settings.css";
+@import "@milo-platform/extension-ui/ui/styles.css";
 
 .mail-ui {
     min-width: 0;

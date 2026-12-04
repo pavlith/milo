@@ -39,21 +39,7 @@ install -Dm644 build/linux/licenses/shadcn-svelte.txt "$package/licenses/shadcn-
 install -Dm644 build/linux/licenses/uiw.txt "$package/licenses/uiw.txt"
 install -Dm644 frontend/node_modules/tailwindcss/LICENSE "$package/licenses/tailwindcss.txt"
 install -Dm644 frontend/node_modules/tw-animate-css/LICENSE "$package/licenses/tw-animate-css.txt"
-install -Dm644 "$(go env GOROOT)/LICENSE" "$package/licenses/go/LICENSE"
-install -Dm644 "$(go env GOROOT)/PATENTS" "$package/licenses/go/PATENTS"
-
-while read -r module; do
-    if [[ $module == github.com/pavlith/milo/sdk/go ]]; then
-        continue
-    fi
-    module_directory=$(go list -m -f '{{.Dir}}' "$module")
-    install -Dm644 "$module_directory/LICENSE" "$package/licenses/go/$module/LICENSE"
-    for extra in NOTICE PATENTS; do
-        if [[ -f $module_directory/$extra ]]; then
-            install -Dm644 "$module_directory/$extra" "$package/licenses/go/$module/$extra"
-        fi
-    done
-done < <(awk '$1 == "dep" { print $2 }' <<< "$build_info")
+bash build/go-licenses.sh "$binary" "$package/licenses/go"
 
 archive=$name.tar.gz
 deb=milo_${version}_amd64.deb

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Button from "../../../sdk/typescript/ui/button.svelte";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
     import AttributeEditor from "@milo-platform/view/attribute-editor.svelte";
     import ValueSelector from "@milo-platform/view/value-selector.svelte";
     import { channelKinds, type Channel } from "./client";

@@ -1,6 +1,6 @@
 <script lang="ts">
     import { untrack } from "svelte";
-    import Button from "../../../sdk/typescript/ui/button.svelte";
+    import Button from "@milo-platform/extension-ui/ui/button.svelte";
     import DataTable from "@milo-platform/view/data-table.svelte";
     import EmptyState from "@milo-platform/view/empty-state.svelte";
     import FilterBar from "@milo-platform/view/filter-bar.svelte";

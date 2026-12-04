@@ -1,0 +1,20 @@
+import { readFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+
+function localPath(value) {
+    if (typeof value !== "string" || /[\\:\u0000-\u001f]/u.test(value) ||
+        value.split("/").some(part => !part || part === "." || part === "..")) {
+        throw new Error("Invalid extension package path");
+    }
+    return value;
+}
+
+export async function readPackageManifest(directory) {
+    const manifest = JSON.parse(await readFile(join(directory, "manifest.json"), "utf8"));
+    const binary = localPath(manifest.entrypoints?.backend?.["linux-amd64"]);
+    const html = localPath(manifest.entrypoints.frontend);
+    const locales = ["en", "ru"].map(locale => localPath(manifest.localization?.[locale]));
+    return { name: manifest.name, asset: basename(binary), binary, html, locales };
+}
+
+export const maxFrontendBytes = 1024 * 1024;
