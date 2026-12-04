@@ -6,7 +6,7 @@ import (
 	"context"
 
 	"github.com/godbus/dbus/v5"
-	"github.com/pavlith/milo/extensions/mail/backend"
+	"github.com/pavlith/milo/plugins/mail/backend"
 )
 
 const (
