@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { provideWorkbenchPresentation } from "@milo-platform/workbench/components/context";
     import { provideWorkbenchUILabels } from "$lib/components/ui-labels";
     import AppMenu from "$lib/components/app-menu.svelte";
     import {
@@ -49,6 +50,7 @@
     const props: { platform: DesktopPlatform } = $props();
     const platform = untrack(() => props.platform);
     providePlatform(platform);
+    provideWorkbenchPresentation({ translate: t, preferences: platform.preferences });
     provideWorkbenchUILabels();
     const { preferences, window: windowControls, lifecycle } = platform;
     let layout: ReturnType<typeof WorkbenchLayout> | undefined = $state();

@@ -1,7 +1,8 @@
 <script lang="ts" generics="Props extends Record<string, unknown>">
-    import type { ContributionComponent } from "$lib/contributions";
-    import { t } from "$lib/i18n";
-    import { Button } from "$lib/components/ui/button";
+    import type { ContributionComponent } from "@milo-platform/workbench/contributions";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
+    import { Button } from "@milo-platform/ui/button";
 
     let { entry, props }: { entry: ContributionComponent<Props>; props: Props } = $props();
     let loading = $derived(entry.load);

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { cn } from "$lib/components/utils";
+    import { cn } from "@milo-platform/ui/utils";
     import {
         ContextMenu,
         ContextMenuContent,
@@ -7,9 +7,10 @@
         ContextMenuLabel,
         ContextMenuSeparator,
         ContextMenuTrigger,
-    } from "$lib/components/ui/context-menu";
-    import { t } from "$lib/i18n";
-    import type { CloseMode, Direction } from "$lib/editors/model";
+    } from "@milo-platform/ui/context-menu";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
+    import type { CloseMode, Direction } from "@milo-platform/workbench/editors/model";
     import { Circle, Pin, X, type LucideProps } from "@lucide/svelte";
     import type { Component } from "svelte";
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { provideWorkbenchPresentation } from "@milo-platform/workbench/components/context";
     import { provideWorkbenchUILabels } from "$lib/components/ui-labels";
     import Activity from "@lucide/svelte/icons/activity";
     import Bell from "@lucide/svelte/icons/bell";
@@ -48,6 +49,7 @@
     const props: { platform: AndroidPlatform } = $props();
     const platform = untrack(() => props.platform);
     providePlatform(platform);
+    provideWorkbenchPresentation({ translate: t, preferences: platform.preferences });
     provideWorkbenchUILabels();
     const dialog = new EditorCloseDialog();
     let overflow = $state(false);

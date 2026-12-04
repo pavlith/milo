@@ -5,25 +5,26 @@
 </script>
 
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
+    import { Button } from "@milo-platform/ui/button";
     import {
         DropdownMenu,
         DropdownMenuContent,
         DropdownMenuItem,
         DropdownMenuSeparator,
         DropdownMenuTrigger,
-    } from "$lib/components/ui/dropdown-menu";
+    } from "@milo-platform/ui/dropdown-menu";
     import { DropdownMenu as MenuPrimitive } from "bits-ui";
-    import * as Tooltip from "$lib/components/ui/tooltip";
-    import { useActions } from "$lib/modules/action/context";
-    import { actionIDs, paneAction } from "$lib/modules/action/ids";
-    import { formatShortcut } from "$lib/modules/action/shortcuts";
-    import { t } from "$lib/i18n";
-    import type { HeaderAction } from "$lib/contributions";
-    import type { ResizableRegion } from "$lib/state";
-    import { layoutRegions } from "$lib/workbench-layout-actions";
+    import * as Tooltip from "@milo-platform/ui/tooltip";
+    import { useActions } from "@milo-platform/workbench/actions/context";
+    import { actionIDs, paneAction } from "@milo-platform/workbench/actions/ids";
+    import { formatShortcut } from "@milo-platform/workbench/actions/shortcuts";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
+    import type { HeaderAction } from "@milo-platform/workbench/contributions";
+    import type { ResizableRegion } from "@milo-platform/workbench/state";
+    import { layoutRegions } from "@milo-platform/workbench/actions/layout";
     import { Check, Copy, Ellipsis, Focus, Minus, PanelsTopLeft, RotateCcw, Search, Square, X } from "@lucide/svelte";
-    import type { WindowControls } from "$lib/platform/types";
+    import type { WindowControls } from "@milo-platform/workbench/model/platform";
     import type { Snippet } from "svelte";
     import mark from "./milo-mark.svg";
 

@@ -12,10 +12,16 @@
         "./editors/*": "./editors/*.ts",
         "./actions/*": "./actions/*.ts",
         "./search/*": "./search/*.ts",
-        "./shared/*": "./shared/*.ts"
+        "./shared/*": "./shared/*.ts",
+        "./state": "./state.ts",
+        "./components/*.svelte": "./components/*.svelte",
+        "./components/*": "./components/*.ts"
     },
     "dependencies": {
-        "@lucide/svelte": "^1.80.0"
+        "@lucide/svelte": "^1.80.0",
+        "@milo-platform/ui": "workspace:*",
+        "bits-ui": "2.22.0",
+        "paneforge": "1.0.2"
     },
     "peerDependencies": {
         "svelte": "^5.0.0"

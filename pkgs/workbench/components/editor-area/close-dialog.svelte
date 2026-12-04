@@ -1,6 +1,6 @@
 <script lang="ts" module>
-    import type { CloseDecision, ClosePrompt, EditorFeedback, EditorOperation } from "$lib/editors/lifecycle";
-    import type { EditorTab } from "$lib/editors/model";
+    import type { CloseDecision, ClosePrompt, EditorFeedback, EditorOperation } from "@milo-platform/workbench/editors/lifecycle";
+    import type { EditorTab } from "@milo-platform/workbench/editors/model";
     import { tick } from "svelte";
 
     export class EditorCloseDialog implements EditorFeedback {
@@ -29,9 +29,10 @@
 </script>
 
 <script lang="ts">
-    import * as AlertDialog from "$lib/components/ui/alert-dialog";
-    import { Button } from "$lib/components/ui/button";
-    import { t } from "$lib/i18n";
+    import * as AlertDialog from "@milo-platform/ui/alert-dialog";
+    import { Button } from "@milo-platform/ui/button";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
 
     let { dialog, portal }: { dialog: EditorCloseDialog; portal?: HTMLElement } = $props();
 </script>

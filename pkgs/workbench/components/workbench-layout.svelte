@@ -1,22 +1,22 @@
 <script lang="ts">
-    import type { ComponentView, NavigationView, View } from "$lib/contributions";
+    import type { ComponentView, NavigationView, View } from "@milo-platform/workbench/contributions";
     import ContributionContent from "./contribution-content.svelte";
     import ViewRefreshButton from "./view-refresh-button.svelte";
-    import type { Activity } from "$lib/contributions";
-    import LeftSidebar from "$lib/components/left-sidebar.svelte";
-    import EditorArea from "$lib/components/editor-area/editor-area.svelte";
-    import { focusActiveEditor } from "$lib/components/editor-area/focus";
-    import { Button } from "$lib/components/ui/button";
-    import * as Sidebar from "$lib/components/ui/sidebar";
-    import { ResizableHandle, ResizablePane, ResizablePaneGroup } from "$lib/components/ui/resizable";
-    import type { EditorManager } from "$lib/editors/manager";
-    import type { EditorChoice, EditorWorkspace } from "$lib/editors/model";
-    import { paneAction } from "$lib/modules/action/ids";
-    import { useActions } from "$lib/modules/action/context";
-    import { t } from "$lib/i18n";
-    import { usePlatform } from "$lib/platform/context";
-    import { paneDefaults, type ResizableRegion } from "$lib/state";
-    import { layoutRegions } from "$lib/workbench-layout-actions";
+    import type { Activity } from "@milo-platform/workbench/contributions";
+    import LeftSidebar from "@milo-platform/workbench/components/left-sidebar.svelte";
+    import EditorArea from "@milo-platform/workbench/components/editor-area/editor-area.svelte";
+    import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
+    import { Button } from "@milo-platform/ui/button";
+    import * as Sidebar from "@milo-platform/ui/sidebar";
+    import { ResizableHandle, ResizablePane, ResizablePaneGroup } from "@milo-platform/ui/resizable";
+    import type { EditorManager } from "@milo-platform/workbench/editors/manager";
+    import type { EditorChoice, EditorWorkspace } from "@milo-platform/workbench/editors/model";
+    import { paneAction } from "@milo-platform/workbench/actions/ids";
+    import { useActions } from "@milo-platform/workbench/actions/context";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
+    import { paneDefaults, type ResizableRegion } from "@milo-platform/workbench/state";
+    import { layoutRegions } from "@milo-platform/workbench/actions/layout";
     import { X } from "@lucide/svelte";
     import type { Snippet } from "svelte";
 
@@ -45,7 +45,7 @@
 
     let { activities, views, manager, editor, choices, panel }: Props = $props();
     const actions = useActions();
-    const { preferences } = usePlatform();
+    const { preferences } = useWorkbenchPresentation();
     const actionDisabled = (action: NavigationView["action"], owner: string) => {
         $actions;
         return actions.status(action, owner) !== "enabled";

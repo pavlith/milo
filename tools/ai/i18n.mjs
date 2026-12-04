@@ -186,6 +186,7 @@ try {
         const core = join(root, "frontend/src");
         const en = dictionaries(localeDirectory(join(core, "locale")), true);
         references(core, en, new Set(["$t", "t", "translate"]));
+        references(join(root, "pkgs/workbench"), en, new Set(["$t", "t", "translate"]));
         // These registries construct keys from stable IDs and enum values.
         const families = {
             "extensions.state": ["disabled", "activating", "active", "failed", "incompatible"],

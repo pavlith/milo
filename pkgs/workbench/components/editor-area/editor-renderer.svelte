@@ -1,8 +1,9 @@
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
-    import type { EditorManager } from "$lib/editors/manager";
-    import type { EditorTab } from "$lib/editors/model";
-    import { t } from "$lib/i18n";
+    import { Button } from "@milo-platform/ui/button";
+    import type { EditorManager } from "@milo-platform/workbench/editors/manager";
+    import type { EditorTab } from "@milo-platform/workbench/editors/model";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
 
     let { tab, manager, onclose }: { tab: EditorTab; manager: EditorManager; onclose: () => void } = $props();
     let attempt = $state(0);

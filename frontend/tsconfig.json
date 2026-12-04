@@ -35,6 +35,12 @@
             "$lib/components/ui/command/*": ["../pkgs/ui/shadcn/command/*"],
             "$lib/components/ui/dialog/*": ["../pkgs/ui/shadcn/dialog/*"],
             "$lib/components/ui/sonner/*": ["../pkgs/ui/shadcn/sonner/*"],
+            "$lib/components/contribution-content.svelte": ["../pkgs/workbench/components/contribution-content.svelte"],
+            "$lib/components/view-refresh-button.svelte": ["../pkgs/workbench/components/view-refresh-button.svelte"],
+            "$lib/components/left-sidebar.svelte": ["../pkgs/workbench/components/left-sidebar.svelte"],
+            "$lib/components/workbench-layout.svelte": ["../pkgs/workbench/components/workbench-layout.svelte"],
+            "$lib/components/workbench-header.svelte": ["../pkgs/workbench/components/workbench-header.svelte"],
+            "$lib/components/editor-area/*": ["../pkgs/workbench/components/editor-area/*"],
             "$lib": ["./src/lib"],
             "$lib/*": ["./src/lib/*"]
         }

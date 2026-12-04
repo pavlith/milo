@@ -1,7 +1,9 @@
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
-    import { t, type DisplayText } from "$lib/i18n";
-    import type { ViewRefresh } from "$lib/modules/extensions/view-refresh";
+    import { Button } from "@milo-platform/ui/button";
+    import type { DisplayText } from "@milo-platform/workbench/model/text";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
+    import type { ViewRefresh } from "@milo-platform/workbench/shared/view-refresh";
     import { RefreshCw } from "@lucide/svelte";
 
     let { refresh, title }: { refresh: ViewRefresh; title: DisplayText } = $props();

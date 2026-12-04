@@ -1,11 +1,8 @@
 import type { Readable } from "svelte/store";
 import type { SystemServices } from "./system";
 
-export interface PreferenceStorage {
-    getItem(key: string): string | null;
-    setItem(key: string, value: string): void;
-    removeItem(key: string): void;
-}
+import type { PreferenceStorage, WindowControls } from "@milo-platform/workbench/model/platform";
+export type { PreferenceStorage, WindowControls } from "@milo-platform/workbench/model/platform";
 
 export type ColorScheme = "light" | "dark";
 export type ThemeMode = ColorScheme | "system";
@@ -20,13 +17,6 @@ export interface DesktopLifecycle {
         ready: (customTitlebar: boolean) => void,
         guardClose: (approve: () => Promise<void>) => Promise<boolean>
     ): () => void;
-}
-
-export interface WindowControls {
-    minimize(): Promise<void>;
-    toggleMaximize(): Promise<void>;
-    close(): Promise<void>;
-    observeMaximized(receive: (maximized: boolean) => void): () => void;
 }
 
 export interface RuntimeInfo {

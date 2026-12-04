@@ -1,9 +1,9 @@
 <script lang="ts">
-    import { ResizableHandle, ResizablePane, ResizablePaneGroup } from "$lib/components/ui/resizable";
-    import type { EditorManager } from "$lib/editors/manager";
-    import { splitMinSize, type EditorChoice, type EditorGroup, type EditorWorkspace } from "$lib/editors/model";
-    import { t } from "$lib/i18n";
-    import { usePlatform } from "$lib/platform/context";
+    import { ResizableHandle, ResizablePane, ResizablePaneGroup } from "@milo-platform/ui/resizable";
+    import type { EditorManager } from "@milo-platform/workbench/editors/manager";
+    import { splitMinSize, type EditorChoice, type EditorGroup, type EditorWorkspace } from "@milo-platform/workbench/editors/model";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
     import EditorGroupPane from "./editor-group.svelte";
 
     interface Props {
@@ -13,7 +13,7 @@
     }
 
     let { manager, workspace, choices }: Props = $props();
-    const { preferences } = usePlatform();
+    const { preferences } = useWorkbenchPresentation();
     let dragging = $state<string>();
     let left: ReturnType<typeof ResizablePane> | undefined = $state();
     const groupId = "milo.workbench.editors";

@@ -1,8 +1,9 @@
 <script lang="ts">
-    import type { Activity } from "$lib/contributions";
-    import * as Sidebar from "$lib/components/ui/sidebar";
-    import { useActions } from "$lib/modules/action/context";
-    import { t } from "$lib/i18n";
+    import type { Activity } from "@milo-platform/workbench/contributions";
+    import * as Sidebar from "@milo-platform/ui/sidebar";
+    import { useActions } from "@milo-platform/workbench/actions/context";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
     import { LayoutGrid } from "@lucide/svelte";
 
     let {

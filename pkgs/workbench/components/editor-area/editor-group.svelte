@@ -1,12 +1,13 @@
 <script lang="ts">
-    import { horizontalScroll } from "$lib/components/horizontal-scroll";
-    import { Button } from "$lib/components/ui/button";
-    import { cn } from "$lib/components/utils";
-    import type { EditorManager } from "$lib/editors/manager";
-    import { activeTab, type CloseMode, type EditorChoice, type EditorGroup } from "$lib/editors/model";
-    import { useActions } from "$lib/modules/action/context";
-    import { actionIDs, welcomeEditor } from "$lib/modules/action/ids";
-    import { t } from "$lib/i18n";
+    import { horizontalScroll } from "@milo-platform/workbench/components/horizontal-scroll";
+    import { Button } from "@milo-platform/ui/button";
+    import { cn } from "@milo-platform/ui/utils";
+    import type { EditorManager } from "@milo-platform/workbench/editors/manager";
+    import { activeTab, type CloseMode, type EditorChoice, type EditorGroup } from "@milo-platform/workbench/editors/model";
+    import { useActions } from "@milo-platform/workbench/actions/context";
+    import { actionIDs, welcomeEditor } from "@milo-platform/workbench/actions/ids";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
     import EditorRenderer from "./editor-renderer.svelte";
     import EditorTab from "./editor-tab.svelte";
     import { focusActiveEditor } from "./focus";

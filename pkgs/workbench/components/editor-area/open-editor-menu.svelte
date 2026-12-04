@@ -1,16 +1,17 @@
 <script lang="ts">
-    import { Button, buttonVariants } from "$lib/components/ui/button";
+    import { Button, buttonVariants } from "@milo-platform/ui/button";
     import {
         DropdownMenu,
         DropdownMenuContent,
         DropdownMenuItem,
         DropdownMenuSeparator,
         DropdownMenuTrigger,
-    } from "$lib/components/ui/dropdown-menu";
-    import * as Tooltip from "$lib/components/ui/tooltip";
+    } from "@milo-platform/ui/dropdown-menu";
+    import * as Tooltip from "@milo-platform/ui/tooltip";
     import { mergeProps } from "bits-ui";
-    import type { EditorChoice, EditorTab } from "$lib/editors/model";
-    import { t } from "$lib/i18n";
+    import type { EditorChoice, EditorTab } from "@milo-platform/workbench/editors/model";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
     import { Check, Columns2, Ellipsis, Maximize2, Merge, Minimize2, MoveHorizontal, Plus, X } from "@lucide/svelte";
 
     interface Props {
