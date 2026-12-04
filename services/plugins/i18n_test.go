@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	hello "github.com/pavlith/milo/extensions/examples/hello-world"
-	"github.com/pavlith/milo/extensions/mail"
+	hello "github.com/pavlith/milo/examples/hello-world"
+	"github.com/pavlith/milo/plugins/mail"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
