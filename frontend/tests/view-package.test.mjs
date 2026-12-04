@@ -7,6 +7,7 @@ import { listDate, listDateFormatter } from "@milo-platform/view/dates";
 import { sortBy } from "@milo-platform/view/sorting";
 import { filterByText, searchTerms } from "@milo-platform/view/filtering";
 import { groupBy } from "@milo-platform/view/grouping";
+import { resolvePresenter } from "@milo-platform/view/presenters";
 import * as mailPagination from "../../plugins/mail/shared/pagination.ts";
 import * as mailPresentation from "../../plugins/mail/shared/presentation.ts";
 
@@ -89,4 +90,24 @@ test("Mail sidebar shares disclosure branches while mounting folder queries only
     assert.ok(sidebar.includes("@milo-platform/view/tree-view.svelte"));
     assert.ok(sidebar.includes("aria-expanded={isOpen}"));
     assert.match(sidebar, /\{#snippet branchChildren\(account\)\}\s*<FolderPicker/);
+});
+
+test("presenter lookup is caller-owned and rejects inherited properties", () => {
+    const component = () => {};
+    const catalog = Object.freeze({ task: component });
+    assert.equal(resolvePresenter(catalog, "task"), component);
+    assert.equal(resolvePresenter(catalog, "missing"), undefined);
+    assert.equal(resolvePresenter(catalog, "constructor"), undefined);
+});
+
+test("Logger uses native table semantics and both task views use a registered presenter", () => {
+    const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
+    const table = read("pkgs/view/data-table.svelte");
+    assert.match(table, /<th scope="col"/);
+    assert.match(table, /\{#each items as item \(keyOf\(item\)\)\}/);
+    assert.ok(table.includes("{@render cell(item, column)}"));
+    assert.ok(read("frontend/src/lib/modules/logger/output.svelte").includes("<DataTable"));
+    for (const path of ["frontend/src/lib/modules/task/panel.svelte", "frontend/src/lib/workbench/mobile/screens/tasks.svelte"]) {
+        assert.ok(read(path).includes('<ObjectPresenter kind="task" presenters={taskPresenters}'));
+    }
 });

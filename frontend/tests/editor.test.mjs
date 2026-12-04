@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { openObjectEditor } from "@milo-platform/workbench/editors/object-editor";
 import { EditorManager } from "../src/lib/editors/manager.ts";
 import { serializeEditorWorkspace } from "../src/lib/editors/persistence.ts";
 import { EditorRegistry } from "../src/lib/editors/registry.ts";
@@ -655,4 +656,19 @@ test("resource dirty state stays scoped and protects a resource tab from close",
     assert.equal(prompts.length, 1);
     assert.equal(editor.setResourceDirty(draft, false), true);
     assert.equal(await close(draft.id), true);
+});
+
+test("object editor uses owned registrations and preserves existing resource tabs", () => {
+    const { editor, registry } = fixture();
+    assert.equal(openObjectEditor(editor, "other.owner", resource()), undefined);
+    assert.equal(openObjectEditor(editor, ownerId, resource("missing"), "beside"), undefined);
+    assert.equal(editor.state.groups.length, 1);
+    const first = openObjectEditor(editor, ownerId, resource());
+    assert.ok(first);
+    const second = openObjectEditor(editor, ownerId, resource("beta"), "beside");
+    assert.ok(second);
+    assert.notEqual(first.groupId, second.groupId);
+    assert.equal(openObjectEditor(editor, ownerId, resource(), "reuse-resource").id, first.id);
+    registry.removeOwner(ownerId);
+    assert.equal(openObjectEditor(editor, ownerId, resource()), undefined);
 });

@@ -1,5 +1,6 @@
 import type { ContributionComponent, RegisterContribution, SettingsPageProps } from "@milo-platform/workbench/contributions";
 import type { EditorRenderer } from "@milo-platform/workbench/editors/registry";
+import { openObjectEditor } from "@milo-platform/workbench/editors/object-editor";
 import { workbenchOwner } from "@milo-platform/workbench/actions/ids";
 import { nativeCommandIcon } from "$lib/modules/command-icons";
 import { registerExtensionEditorActions, validEditorResource } from "$lib/modules/extensions/editor-actions";
@@ -116,7 +117,7 @@ export function connectMobileExtensions(
                     }
                 }
                 registerExtensionEditorActions(add, lease, (input) => {
-                    if (!manager.open(input)) throw new Error("Extension editor unavailable");
+                    if (!openObjectEditor(manager, manifest.id, input)) throw new Error("Extension editor unavailable");
                     openResource();
                 });
                 for (const { id, title, titleKey, action, order, icon } of manifest.contributes.headerActions ?? []) {

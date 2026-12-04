@@ -1,6 +1,8 @@
 <script lang="ts">
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
+    import DataTable from "@milo-platform/view/data-table.svelte";
+    import type { TableColumn } from "@milo-platform/view/table";
     import type { PanelProps } from "@milo-platform/workbench/contributions";
     import { language, t } from "$lib/i18n";
     import { useActions } from "@milo-platform/workbench/actions/context";
@@ -88,6 +90,12 @@
         }
     }
     let logTime = $derived(logTimeFormatter($language));
+    let columns = $derived<TableColumn[]>([
+        { id: "select", title: $t("output.column.select"), width: "3.5rem", cellClass: "px-2 py-1 text-start" },
+        { id: "time", title: $t("output.column.time"), width: "16ch", cellClass: "px-1 py-1 text-start" },
+        { id: "level", title: $t("output.column.level"), width: "8ch", cellClass: "px-1 py-1 text-start" },
+        { id: "message", title: $t("output.column.message"), cellClass: "px-2 py-1 text-start" },
+    ]);
 </script>
 
 {#if visible}
@@ -109,14 +117,16 @@
                     {$t(records.length ? "output.empty" : "output.noLogs")}
                 </p>
             {:else}
-                <ol class="divide-border/50 divide-y font-mono text-xs">
-                    {#each matching as record (record.id)}
-                        {@const fields = fieldsText(record)}
-                        <li
-                            class="grid grid-cols-[auto_14ch_5ch_minmax(0,1fr)] items-baseline gap-x-2 px-2 py-1"
-                            class:bg-selection={selected.has(record.id)}
-                            class:text-selection-foreground={selected.has(record.id)}
-                        >
+                <DataTable
+                    items={matching}
+                    {columns}
+                    keyOf={(record) => record.id}
+                    rowClass={(record) => selected.has(record.id) ? "border-b border-border/50 bg-selection text-selection-foreground align-baseline" : "border-b border-border/50 align-baseline"}
+                    class="w-full table-fixed border-collapse font-mono text-xs"
+                    aria-label={$t("output.title")}
+                >
+                    {#snippet cell(record, column)}
+                        {#if column.id === "select"}
                             <input
                                 type="checkbox"
                                 checked={selected.has(record.id)}
@@ -124,20 +134,24 @@
                                 onchange={(event) =>
                                     event.currentTarget.checked ? selected.add(record.id) : selected.delete(record.id)}
                             />
+                        {:else if column.id === "time"}
                             <time datetime={record.time} title={record.time} class="text-muted-foreground tabular-nums">
                                 {logTime(record)}
                             </time>
-                            <span class="rounded-sm text-center font-semibold uppercase {severityClass(record.level)}">
+                        {:else if column.id === "level"}
+                            <span class="block rounded-sm text-center font-semibold uppercase {severityClass(record.level)}">
                                 {record.level}
                             </span>
+                        {:else}
+                            {@const fields = fieldsText(record)}
                             <div class="min-w-0 wrap-anywhere whitespace-pre-wrap">
                                 <span class="text-muted-foreground">{record.owner}</span>
                                 {record.message}
                                 {#if fields}<span class="text-muted-foreground">{fields}</span>{/if}
                             </div>
-                        </li>
-                    {/each}
-                </ol>
+                        {/if}
+                    {/snippet}
+                </DataTable>
             {/if}
         </div>
     </div>

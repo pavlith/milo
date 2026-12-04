@@ -1,6 +1,8 @@
 <script lang="ts">
     import { Button } from "@milo-platform/ui/button";
     import { Progress } from "@milo-platform/ui/progress";
+    import ObjectPresenter from "@milo-platform/view/object-presenter.svelte";
+    import { taskPresentation, taskPresenters } from "$lib/modules/task/presenter";
     import { dateTime, numberFormat, t } from "$lib/i18n";
     import { useSystemState } from "$lib/modules/system-state";
     import {
@@ -52,8 +54,7 @@
 </script>
 
 {#snippet summary(item: Task, elapsed: string)}
-    <p class="font-semibold">{$t({ en: item.title, ru: item.titleRU })}</p>
-    {#if item.description}<p class="text-muted-foreground whitespace-pre-wrap">{item.description}</p>{/if}
+    <ObjectPresenter kind="task" presenters={taskPresenters} value={taskPresentation($t({ en: item.title, ru: item.titleRU }), item.description, true)} />
     <p class="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
         <span class:text-destructive={item.status === "failed"}>{$t("task.status." + item.status)}</span>
         <span>{item.owner}</span>

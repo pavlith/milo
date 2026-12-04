@@ -1,6 +1,7 @@
 import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
 import type { ContributionRegistry, PanelProps, RegisterContribution, SettingsPageProps } from "@milo-platform/workbench/contributions";
 import type { EditorManager } from "@milo-platform/workbench/editors/manager";
+import { openObjectEditor } from "@milo-platform/workbench/editors/object-editor";
 import { activeTab, type EditorTab } from "@milo-platform/workbench/editors/model";
 import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
 import { nativeExtensions } from "$lib/platform/desktop/services";
@@ -190,21 +191,7 @@ export function connectExtensions(
                 }
             }
             registerExtensionEditorActions(add, { manifest, session, dictionaries }, async (input, beside) => {
-                const existing =
-                    !beside && input.resource
-                        ? manager.state.groups.find((group) =>
-                              group.tabs.some(
-                                  (tab) => tab.editorTypeId === input.editorTypeId && tab.resource === input.resource
-                              )
-                          )
-                        : undefined;
-                const current =
-                    !beside && input.resource
-                        ? manager.state.groups.find((group) => activeTab(group)?.editorTypeId === input.editorTypeId)
-                        : undefined;
-                const opened = beside
-                    ? manager.openBeside(input)
-                    : manager.open(input, { groupId: (existing || current || undefined)?.id });
+                const opened = openObjectEditor(manager, owner, input, beside ? "beside" : "reuse-resource");
                 if (!opened) throw new Error("Extension editor unavailable");
                 await focusActiveEditor(manager);
             });

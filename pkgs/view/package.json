@@ -14,7 +14,11 @@
         "./sorting": "./sorting.ts",
         "./filtering": "./filtering.ts",
         "./grouping": "./grouping.ts",
-        "./tree-view.svelte": "./tree-view.svelte"
+        "./tree-view.svelte": "./tree-view.svelte",
+        "./data-table.svelte": "./data-table.svelte",
+        "./table": "./table.ts",
+        "./object-presenter.svelte": "./object-presenter.svelte",
+        "./presenters": "./presenters.ts"
     },
     "peerDependencies": {
         "svelte": "^5.0.0"

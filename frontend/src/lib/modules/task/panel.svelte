@@ -1,6 +1,8 @@
 <script lang="ts">
     import { Button } from "@milo-platform/ui/button";
     import { Progress } from "@milo-platform/ui/progress";
+    import ObjectPresenter from "@milo-platform/view/object-presenter.svelte";
+    import { taskPresentation, taskPresenters } from "./presenter";
     import type { PanelProps } from "@milo-platform/workbench/contributions";
     import { dateTime, numberFormat, t } from "$lib/i18n";
     import { Ban, CircleAlert, CircleCheck, Hourglass } from "@lucide/svelte";
@@ -96,10 +98,7 @@
                         <li class="flex flex-col gap-1.5 py-2">
                             <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                                 <div class="min-w-0 flex-1">
-                                    <p class="text-sm font-medium wrap-anywhere">{$t({ en: item.title, ru: item.titleRU })}</p>
-                                    {#if item.description}
-                                        <p class="text-muted-foreground wrap-anywhere">{item.description}</p>
-                                    {/if}
+                                    <ObjectPresenter kind="task" presenters={taskPresenters} value={taskPresentation($t({ en: item.title, ru: item.titleRU }), item.description)} />
                                     <div class="text-muted-foreground flex flex-wrap gap-x-2">
                                         <span class="wrap-anywhere">{item.owner}</span>
                                         <span class="tabular-nums" title={$t("task.elapsed", elapsed)}>
@@ -154,7 +153,7 @@
                                     : 'text-muted-foreground'}"
                             />
                             <div class="min-w-0 flex-1">
-                                <p class="text-sm font-medium wrap-anywhere">{$t({ en: item.title, ru: item.titleRU })}</p>
+                                <ObjectPresenter kind="task" presenters={taskPresenters} value={taskPresentation($t({ en: item.title, ru: item.titleRU }))} />
                                 <div class="text-muted-foreground flex flex-wrap gap-x-2">
                                     <span>{$t("task.status." + item.status)}</span>
                                     <span class="wrap-anywhere">{item.owner}</span>
