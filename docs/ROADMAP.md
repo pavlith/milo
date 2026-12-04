@@ -21,13 +21,13 @@ Huly Platform is an architectural reference, not a runtime dependency. Preserve 
 | A05 | Shared Workbench extraction | Implemented and verified on Linux and Android through 5d0aba2 | A03, A04 |
 | A06 | Model and presentation primitives | Shared collection views, cancellable pagination and typed board implemented | A04, A05 |
 | A07 | Mail plugin migration to shared primitives | Accounts, folders, messages and drafts use shared list or pagination primitives | A06 |
-| A08 | Consolidation, cleanup and Linux/Android verification | Linux host and packages verified. Android arm64 Go backends cross-compiled. Device acceptance pending | A07 |
+| A08 | Consolidation, cleanup and Linux/Android verification | Linux and Android arm64 CI passed. Device acceptance pending | A07 |
 
 The shared packages use `pkgs/`. P01–P02 package work overlaps A03–A05. Linux and Android CI passed on `5d0aba2`, which includes the direct-export migration. [Package architecture](PACKAGES.md) · [Linux CI](https://github.com/pavlith/milo/actions/runs/47238472808) · [Android CI](https://github.com/pavlith/milo/actions/runs/47238472813)
 
 For the A07 draft migration, the local Workbench build, standalone Mail package and frontend tests passed. A Chrome smoke test covered failed load and retry, pagination, stale responses, revision refresh and opening a draft in the desktop and mobile layouts. Native acceptance of this increment is pending.
 
-The consolidation passed `task linux:verify`, including 168 frontend tests, localization, Go and SDK checks, the Linux host and four standalone packages. `task ci:hello-world` built the independent example, and `task linux:verify-package` validated the Linux release archives. A Chromium run loaded the packaged My Tasks surface and moved a card between columns using its real Go backend. The local Android AAB plan requires Java and the Android toolchain. [Build and verification commands](DEVELOPMENT.md)
+The consolidation passed `task linux:verify`, including 168 frontend tests, localization, Go and SDK checks, the Linux host and four standalone packages. `task ci:hello-world` built the independent example, and `task linux:verify-package` validated the Linux release archives. A Chromium run loaded the packaged My Tasks surface and moved a card between columns using its real Go backend. On `6177357`, CI built the Linux packages and an Android arm64 test APK. The downloaded APK passed its SHA-256 and archive integrity checks. [Linux CI](https://github.com/pavlith/milo/actions/runs/47448014975) · [Android CI](https://github.com/pavlith/milo/actions/runs/47448015025)
 
 ## Platform stages
 
