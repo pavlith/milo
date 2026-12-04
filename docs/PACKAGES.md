@@ -10,7 +10,7 @@ Milo uses a single pnpm workspace. Packages are internal MIT-licensed implementa
 
 - `@milo-platform/workbench`: host-independent contribution and menu registries, editor models and lifecycle, actions, search, shared runtime and navigation. Frontend imports the package exports directly; legacy TypeScript entrypoints remain as compatibility re-exports. Desktop layout, Activity Bar, Header, Editor Area, contribution rendering, workspace persistence and layout actions also live in the package. Host shells inject translations and preference storage; native window controls are explicit props. Command Center, Application Menu, Panel, Status Bar, mobile UI primitives, mobile navigation and search also live in the package. Host composition roots, service-specific mobile screens, native adapters, dictionaries and host contribution registration remain in frontend. The Status Bar receives the editor-status preference via a host wrapper.
 
-- `@milo-platform/view`: dependency-free cursor pagination, stale-request guards, bounded selection and localized list-date formatting. Mail consumes these exports in its shared Linux/Android UI. The root workspace declares the package for sources outside individual frontend directories; both frontend consumers also declare it explicitly. Keep domain filtering on the Mail backend and preserve existing UI behavior.
+- `@milo-platform/view`: dependency-free TypeScript cursor pagination, stale-request guards, bounded selection and localized list-date formatting, plus Svelte ListView, ListItem and EmptyState. The list preserves keyed identity and native HTML semantics; callers supply styling, row content and actions. Mobile Notifications uses the same keyed list. Mail consumes these exports in its shared Linux/Android UI. The root workspace declares the package for sources outside individual frontend directories; both frontend consumers also declare it explicitly. Keep domain filtering on the Mail backend and preserve existing UI behavior.
 
 ## Target packages
 
@@ -19,7 +19,7 @@ Milo uses a single pnpm workspace. Packages are internal MIT-licensed implementa
 | theme | Tokens, theme variants, typography |
 | ui | shadcn primitives and shared UI |
 | workbench | Shell, navigation, editor tabs, widgets, commands, desktop/mobile composition |
-| view | Pagination, selection and dates implemented; lists, tables, trees and filtering primitives next |
+| view | Pagination, selection, dates and keyed lists implemented; tables, trees and filtering primitives next |
 | editor | Rich text, markdown, highlighting |
 | media | Attachments, previews, upload |
 | kanban | Board layout and interaction |

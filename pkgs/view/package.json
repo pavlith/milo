@@ -7,6 +7,15 @@
     "exports": {
         "./pagination": "./pagination.ts",
         "./selection": "./selection.ts",
-        "./dates": "./dates.ts"
+        "./dates": "./dates.ts",
+        "./list-view.svelte": "./list-view.svelte",
+        "./list-item.svelte": "./list-item.svelte",
+        "./empty-state.svelte": "./empty-state.svelte"
+    },
+    "peerDependencies": {
+        "svelte": "^5.0.0"
+    },
+    "devDependencies": {
+        "svelte": "5.59.1"
     }
 }

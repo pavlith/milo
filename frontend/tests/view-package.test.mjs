@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { latestRequest, mergePage, readPages } from "@milo-platform/view/pagination";
 import { toggleSelection } from "@milo-platform/view/selection";
 import { listDate, listDateFormatter } from "@milo-platform/view/dates";
@@ -40,4 +41,24 @@ test("list dates preserve locale and reject invalid timestamps", () => {
     assert.equal(listDate("en", yesterday, now), "yesterday");
     assert.equal(listDate("ru", yesterday, now), "вчера");
     assert.equal(listDate("en", Infinity, now), "");
+});
+
+test("Mail and mobile Notifications consume keyed native lists from the view package", () => {
+    const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
+    const manifest = JSON.parse(read("pkgs/view/package.json"));
+    for (const component of ["list-view", "list-item", "empty-state"]) {
+        assert.equal(manifest.exports["./" + component + ".svelte"], "./" + component + ".svelte");
+    }
+    const list = read("pkgs/view/list-view.svelte");
+    assert.ok(list.includes("{#each items as item (keyOf(item))}"));
+    assert.ok(list.includes("<ul {...attributes}>"));
+    assert.ok(read("pkgs/view/list-item.svelte").includes("<li {...attributes}>"));
+    for (const path of ["plugins/mail/shared/inbox.svelte", "frontend/src/lib/workbench/mobile/screens/notifications.svelte"]) {
+        const source = read(path);
+        assert.ok(source.includes("@milo-platform/view/list-view.svelte"));
+        assert.ok(source.includes("@milo-platform/view/list-item.svelte"));
+        assert.ok(source.includes("<ListView"));
+        assert.ok(source.includes("<ListItem"));
+    }
+    assert.ok(read("plugins/mail/shared/inbox.svelte").includes("<EmptyState"));
 });

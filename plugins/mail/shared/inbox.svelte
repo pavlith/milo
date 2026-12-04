@@ -22,6 +22,9 @@
     import Star from "./star-icon.svelte";
     import { listDateFormatter } from "@milo-platform/view/dates";
     import { toggleSelection } from "@milo-platform/view/selection";
+    import ListView from "@milo-platform/view/list-view.svelte";
+    import ListItem from "@milo-platform/view/list-item.svelte";
+    import EmptyState from "@milo-platform/view/empty-state.svelte";
 
     let {
         client,
@@ -261,16 +264,16 @@
                 <div><Button onclick={refresh}>{t("retry")}</Button></div>
             </div>
         {:else if !messages.loaded}
-            <p class="mail-chrome mail-muted" role="status">{t("loading")}</p>
+            <EmptyState class="mail-chrome mail-muted" role="status" message={t("loading")} />
         {:else if !messages.items.length}
-            <p class="mail-chrome mail-muted">{t(query.trim() ? "noMatches" : filter === "unread" ? "noUnread" : filter === "favorite" ? "noFavorites" : "noMessages")}</p>
+            <EmptyState class="mail-chrome mail-muted" message={t(query.trim() ? "noMatches" : filter === "unread" ? "noUnread" : filter === "favorite" ? "noFavorites" : "noMessages")} />
         {/if}
-        <ul>
-            {#each messages.items as message (message.ID)}
+        <ListView items={messages.items} keyOf={(message) => message.ID}>
+            {#snippet row(message)}
                 {@const active = selectedMessage
                     ? selectedMessage === JSON.stringify([message.FolderID, message.ID])
                     : selected === message.ID}
-                <li class="mail-message-item">
+                <ListItem class="mail-message-item">
                     <div class="mail-message-line">
                         {#if selectionMode}
                             <label class="mail-message-check">
@@ -300,9 +303,9 @@
                             <Button variant="ghost" onclick={() => contextId = undefined}>{t("closeActions")}</Button>
                         </div>
                     {/if}
-                </li>
-            {/each}
-        </ul>
+                </ListItem>
+            {/snippet}
+        </ListView>
         {#if messages.next}
             <div class="mail-chrome">
                 <Button disabled={messages.loading} onclick={messages.more}>{t("older")}</Button>

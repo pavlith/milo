@@ -1,5 +1,7 @@
 <script lang="ts">
     import { Button } from "@milo-platform/ui/button";
+    import ListView from "@milo-platform/view/list-view.svelte";
+    import ListItem from "@milo-platform/view/list-item.svelte";
     import { dateTime, t } from "$lib/i18n";
     import { titleOf } from "@milo-platform/workbench/actions/registry";
     import { actionReference } from "$lib/modules/command-backend";
@@ -54,10 +56,10 @@
             {$t("notify.clear")}
         </Button>
     </div>
-    <ul class="mobile-panel divide-y" role="list">
-        {#each items as item (item.id)}
+    <ListView class="mobile-panel divide-y" role="list" {items} keyOf={(item) => item.id}>
+        {#snippet row(item)}
             {@const blocked = pending.has(bulkKey) || pending.has(item.id)}
-            <li class="mobile-record">
+            <ListItem class="mobile-record">
                 <div class="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
                     <span class:text-destructive={item.severity === "error"}>
                         {$t("notify.severity." + (item.severity || "info"))}
@@ -98,7 +100,7 @@
                         {$t("notify.dismiss")}
                     </Button>
                 </div>
-            </li>
-        {/each}
-    </ul>
+            </ListItem>
+        {/snippet}
+    </ListView>
 {/if}
