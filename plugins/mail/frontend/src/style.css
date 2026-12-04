@@ -1,46 +1,6 @@
 @import "tailwindcss";
+@import "../../../../pkgs/theme/styles.css";
 @import "../../shared/mail.css";
-
-:root {
-    color-scheme: light;
-    font-family: system-ui, sans-serif;
-    --background: #fff;
-    --foreground: #161616;
-    --sidebar: #f4f4f4;
-    --sidebar-foreground: #161616;
-    --muted: #f4f4f4;
-    --muted-foreground: #525252;
-    --border: #e0e0e0;
-    --input: #8d8d8d;
-    --selection: #d0e2ff;
-    --selection-foreground: #161616;
-    --accent: #e8e8e8;
-    --accent-foreground: #161616;
-    --ring: #0f62fe;
-    --primary: #0f62fe;
-    --primary-foreground: #fff;
-    --destructive: #da1e28;
-}
-
-:root.dark {
-    color-scheme: dark;
-    --background: #161616;
-    --foreground: #f4f4f4;
-    --sidebar: #262626;
-    --sidebar-foreground: #f4f4f4;
-    --muted: #262626;
-    --muted-foreground: #c6c6c6;
-    --border: #393939;
-    --input: #6f6f6f;
-    --selection: #0043ce;
-    --selection-foreground: #fff;
-    --accent: #353535;
-    --accent-foreground: #f4f4f4;
-    --ring: #78a9ff;
-    --primary: #0f62fe;
-    --primary-foreground: #fff;
-    --destructive: #ff8389;
-}
 
 html,
 body,
@@ -51,4 +11,5 @@ body,
 body {
     background: transparent;
     color: var(--foreground);
+    font-family: var(--font-sans);
 }

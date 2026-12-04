@@ -109,9 +109,9 @@
         <div class="milo-settings-heading">
             <h2>{t("accounts")}</h2>
             {#if available}
-                <button type="button" class="mail-button mail-button-primary" aria-expanded={addForm} aria-controls="mail-add-account" onclick={() => (addForm = !addForm)}>
+                <Button variant="primary" aria-expanded={addForm} aria-controls="mail-add-account" onclick={() => (addForm = !addForm)}>
                     <span aria-hidden="true">{addForm ? "−" : "+"}</span>{t("add")}
-                </button>
+                </Button>
             {/if}
         </div>
         {#if list.loading && !list.loaded}<p role="status">{t("loading")}</p>{/if}
@@ -150,7 +150,7 @@
                         <strong>{account.address}</strong>
                         <span class="mail-muted">{account.host} · TLS {account.port} · {account.username}</span>
                     </span>
-                    <span class="mail-button mail-button-outline mail-manage-label">{t("manage")} <span aria-hidden="true" class="mail-disclosure">⌄</span></span>
+                    <span class="milo-ui-button mail-manage-label">{t("manage")} <span aria-hidden="true" class="mail-disclosure">⌄</span></span>
                 </summary>
                 <div class="mail-stack mail-settings-form">
                         <details>

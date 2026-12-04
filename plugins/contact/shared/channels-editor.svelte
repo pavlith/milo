@@ -8,10 +8,10 @@
     let options = $derived(channelKinds.map((value) => ({ value, label: t(value) })));
 </script>
 
-<fieldset class="contact-stack">
+<fieldset class="plugin-stack">
     <legend>{t("channels")}</legend>
     {#each channels as channel, index (channel)}
-        <div class="contact-row">
+        <div class="plugin-row">
             <ValueSelector label={t("channel")} value={channel.kind} {options} change={(kind) => { channel.kind = kind; }} />
             <AttributeEditor label={t(channel.kind)}>
                 {#snippet control()}

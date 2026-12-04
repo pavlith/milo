@@ -103,9 +103,9 @@
     }
 </script>
 
-<section class={["contact-page contact-stack", mobile && "contact-mobile"]} aria-label={t("contacts")}>
+<section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("contacts")}>
     {#if mobile}<ContactsTabs {t} active={section} change={switchSection} />{/if}
-    <div class="contact-row">
+    <div class="plugin-row">
         <Button variant="primary" onclick={() => launch(() => client.create("person"))}>{t("create")}</Button>
         <Button onclick={() => launch(() => client.create("organization"))}>{t("createOrg")}</Button>
     </div>
@@ -140,7 +140,7 @@
             <Button variant="ghost" disabled={list.loading} onclick={() => { selection = []; void list.refresh(); }}>{t("reload")}</Button>
         </ViewOptions>
         {#if selectMode}
-            <div class="contact-row" role="group" aria-label={t("bulk")}>
+            <div class="plugin-row" role="group" aria-label={t("bulk")}>
                 <span role="status">{t("selected")} {selection.length}</span>
                 <Button onclick={() => { selection = list.items.slice(0, 24).map((item) => item.id); }}>{t("selectPage")}</Button>
                 <Button onclick={() => { selection = []; }}>{t("clear")}</Button>
@@ -160,7 +160,7 @@
         {:else if list.loaded && !list.items.length}<EmptyState message={t(view.search.trim() ? "noResults" : "empty")} />{/if}
         {#if list.items.length}
             {#if layout === "table" && !mobile}
-                <div class="contact-table">
+                <div class="plugin-table">
                     <DataTable items={list.items} {columns} keyOf={(item) => item.id} aria-label={t("contacts")}>
                         {#snippet cell(item, column)}
                             {#if column.id === "select"}
@@ -182,17 +182,17 @@
         {/if}
         {#if list.next}<Button disabled={list.loading} onclick={list.more}>{t("more")}</Button>{/if}
     {/if}
-    <dialog bind:this={deleteDialog} class="contact-sheet" aria-label={t("delete")}>
+    <dialog bind:this={deleteDialog} class="plugin-dialog" aria-label={t("delete")}>
         <p>{t("confirmDelete")}</p>
-        <div class="contact-row">
+        <div class="plugin-row">
             <Button onclick={() => { deleteDialog.close(); if (deletion) void batch("delete", deletion); }}>{t("delete")}</Button>
             <Button onclick={() => deleteDialog.close()}>{t("cancel")}</Button>
         </div>
     </dialog>
-    <dialog bind:this={menu} class="contact-sheet" aria-label={t("actions")}>
+    <dialog bind:this={menu} class="plugin-dialog" aria-label={t("actions")}>
         {#if menuItem}
             {@const item = menuItem}
-            <div class="contact-stack">
+            <div class="plugin-stack">
                 <ContactPresenter value={item} />
                 <Button onclick={() => { menu.close(); void launch(() => client.open(item.id)); }}>{t("open")}</Button>
                 <Button onclick={() => { menu.close(); void batch(item.favorite ? "unfavorite" : "favorite", [item]); }}>{t(item.favorite ? "unfavorite" : "favorite")}</Button>
@@ -210,7 +210,7 @@
     </button>
 {/snippet}
 {#snippet listRow(item: Summary)}
-    <ListItem class="contact-list-item">
+    <ListItem class="plugin-list-row">
         {#if selectMode}<ContactMultiSelect item={item} {t} bind:value={selection} />{/if}
         {@render openItem(item)}
         {#if item.email}<span class="contact-secondary">{item.email}</span>{/if}

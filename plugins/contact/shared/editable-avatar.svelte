@@ -37,7 +37,7 @@
     }
 </script>
 
-<div class="contact-row">
+<div class="plugin-row">
     <ContactAvatar {name} {image} />
     <AttributeEditor label={t("avatar")}>
         {#snippet control()}

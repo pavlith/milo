@@ -11,8 +11,8 @@
     } = $props();
 </script>
 
-<section class="contact-stack" aria-label={contact.name}>
-    <div class="contact-row">
+<section class="plugin-stack" aria-label={contact.name}>
+    <div class="plugin-row">
         <ContactAvatar name={contact.name} image={contact.avatar} />
         <strong>{contact.name}</strong>
         {#if edit}<Button variant="ghost" onclick={edit}>{t("edit")}</Button>{/if}

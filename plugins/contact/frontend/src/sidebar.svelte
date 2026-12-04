@@ -28,10 +28,10 @@
     });
 </script>
 
-<div class="contact-page contact-sidebar contact-stack">
+<div class="plugin-page contact-sidebar plugin-stack">
     <ContactsTabs {active} {t} change={browse} />
     {#if groups.length}
-        <ul class="contact-stack">
+        <ul class="plugin-stack">
             {#each groups as group (group.id)}
                 <li><Button variant="ghost" aria-current={active === "group:" + group.id ? "page" : undefined}
                     onclick={() => browse("group:" + group.id)}>{group.name}</Button></li>

@@ -137,7 +137,7 @@
     });
 </script>
 
-<section class={["contact-page contact-stack", mobile && "contact-mobile"]} aria-label={t("details")}>
+<section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("details")}>
     {#if loading}<EmptyState role="status" message={t("loading")} />
     {:else if failed}
         <EmptyState role="alert" message={t("failed")} /><Button onclick={load}>{t("retry")}</Button>
@@ -146,16 +146,16 @@
         {@const current = contact}
         {#if message}<p role="alert">{t(message)}</p>{/if}
         {#if editing}
-            <form class="contact-stack" onsubmit={(event) => { event.preventDefault(); void save(); }}>
-                <fieldset class="contact-stack" disabled={busy}>
+            <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); void save(); }}>
+                <fieldset class="plugin-stack" disabled={busy}>
                     <EditableAvatar name={current.name} image={contact.avatar} {t} change={(image) => { if (contact) contact.avatar = image; }} />
                     <AttributeEditor label={t(contact.kind === "person" ? "name" : "orgName")}>
                         {#snippet control()}<input bind:value={current.name} required maxlength="192" />{/snippet}
                     </AttributeEditor>
                     {#if contact.kind === "person"}
-                        <div class="contact-stack">
+                        <div class="plugin-stack">
                             <span>{t("organization")}</span>
-                            <div class="contact-row">
+                            <div class="plugin-row">
                                 <Button variant="ghost" aria-expanded={pickerOpen} onclick={() => { pickerOpen = !pickerOpen; }}>{organization || t("searchOrg")}</Button>
                                 {#if contact.organization}<Button variant="ghost" onclick={() => {
                                     if (contact) contact.organization = "";
@@ -187,7 +187,7 @@
                         {#snippet control()}<textarea bind:value={current.notes} maxlength="1200" rows="4"></textarea>{/snippet}
                     </AttributeEditor>
                     {#if groups.length}
-                        <fieldset class="contact-stack">
+                        <fieldset class="plugin-stack">
                             <legend>{t("groups")}</legend>
                             {#each groups as group (group.id)}
                                 <label class="contact-inline"><input type="checkbox" value={group.id} bind:group={contact.groups} /> {group.name}</label>
@@ -195,7 +195,7 @@
                         </fieldset>
                     {/if}
                 </fieldset>
-                <div class="contact-row">
+                <div class="plugin-row">
                     <Button type="submit" variant="primary" disabled={busy || (!dirty && !!contact.revision)}>{t("save")}</Button>
                     {#if contact.revision}
                         <Button disabled={busy} onclick={() => {
@@ -213,7 +213,7 @@
                 <p>{t("groups")} · {groups.filter((group) => contact?.groups.includes(group.id)).map((group) => group.name).join(", ")}</p>
             {/if}
             {#if duplicates.length}
-                <section class="contact-stack" aria-label={t("duplicates")}>
+                <section class="plugin-stack" aria-label={t("duplicates")}>
                     <h3>{t("duplicates")}</h3>
                     {#each duplicates as duplicate (duplicate.id)}
                         <Button onclick={() => compare(duplicate)}>

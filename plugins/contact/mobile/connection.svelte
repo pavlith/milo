@@ -14,8 +14,8 @@
         {@const client = contactClient(connection)}
         {@render content(client, locale)}
     {/snippet}
-    {#snippet loading(locale)}<p class="contact-page" role="status">{translator(locale)("loading")}</p>{/snippet}
+    {#snippet loading(locale)}<p class="plugin-page" role="status">{translator(locale)("loading")}</p>{/snippet}
     {#snippet failed(locale, retry)}
-        <div class="contact-page" role="alert">{translator(locale)("failed")} <Button onclick={retry}>{translator(locale)("retry")}</Button></div>
+        <div class="plugin-page" role="alert">{translator(locale)("failed")} <Button onclick={retry}>{translator(locale)("retry")}</Button></div>
     {/snippet}
 </ExtensionSurface>

@@ -9,13 +9,13 @@
     } = $props();
 </script>
 
-<section class="contact-stack" aria-label={t("compare")}>
+<section class="plugin-stack" aria-label={t("compare")}>
     <p>{t("mergeHint")}</p>
     <MasterDetail>
         {#snippet master()}<strong>{t("keep")}</strong><ContactCard contact={keep} {t} />{/snippet}
         {#snippet detail()}<ContactCard contact={remove} {t} />{/snippet}
     </MasterDetail>
-    <div class="contact-row">
+    <div class="plugin-row">
         <Button variant="primary" onclick={confirm}>{t("merge")}</Button>
         <Button onclick={cancel}>{t("cancel")}</Button>
     </div>

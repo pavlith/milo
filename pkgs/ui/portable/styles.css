@@ -1,24 +1,24 @@
 /* Portable, shadcn-inspired primitives using Milo semantic tokens. */
-.milo-ui-button, .mail-button {
-    display: inline-flex; min-height: var(--milo-control, var(--mail-control, 30px));
+.milo-ui-button {
+    display: inline-flex; min-height: var(--milo-control, 30px);
     align-items: center; justify-content: center; gap: 6px; padding: 3px 9px;
     border: 1px solid var(--border); border-radius: 4px; color: inherit;
     background: transparent; font: inherit; text-align: center; cursor: pointer;
 }
-.milo-ui-button:hover:not(:disabled), .mail-button:hover:not(:disabled) { background: var(--accent); color: var(--accent-foreground); }
-.milo-ui-button:disabled, .mail-button:disabled { opacity: .55; cursor: default; }
-.milo-ui-button-primary, .mail-button-primary { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
-.milo-ui-button-primary:hover:not(:disabled), .mail-button-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 88%, var(--foreground)); color: var(--primary-foreground); }
-.milo-ui-button-ghost, .mail-button-ghost { border-color: transparent; }
-.milo-ui-icon-button { width: var(--milo-control, var(--mail-control, 30px)); padding: 0; flex: none; }
+.milo-ui-button:hover:not(:disabled) { background: var(--accent); color: var(--accent-foreground); }
+.milo-ui-button:disabled { opacity: .55; cursor: default; }
+.milo-ui-button-primary { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
+.milo-ui-button-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 88%, var(--foreground)); color: var(--primary-foreground); }
+.milo-ui-button-ghost { border-color: transparent; }
+.milo-ui-icon-button { width: var(--milo-control, 30px); padding: 0; flex: none; }
 .milo-ui-search { position: relative; display: flex; align-items: center; min-width: 0; }
 .milo-ui-search > svg { position: absolute; inset-inline-start: 9px; color: var(--muted-foreground); pointer-events: none; }
-.milo-ui-search > input { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--milo-control, var(--mail-control, 30px)); padding: 4px 32px; border: 1px solid var(--input); border-radius: 4px; background: var(--background); color: var(--foreground); font: inherit; }
+.milo-ui-search > input { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--milo-control, 30px); padding: 4px 32px; padding-inline-end: calc(var(--milo-search-clear, 26px) + 6px); border: 1px solid var(--input); border-radius: 4px; background: var(--background); color: var(--foreground); font: inherit; }
 .milo-ui-search > input::-webkit-search-cancel-button { display: none; }
 .milo-ui-search > input::placeholder { color: var(--muted-foreground); }
-.milo-ui-search > button { position: absolute; inset-inline-end: 4px; background: transparent; border: 0; color: var(--muted-foreground); cursor: pointer; display: grid; place-items: center; width: 26px; height: 26px; }
+.milo-ui-search > button { position: absolute; inset-inline-end: 4px; background: transparent; border: 0; color: var(--muted-foreground); cursor: pointer; display: grid; place-items: center; width: var(--milo-search-clear, 26px); height: var(--milo-search-clear, 26px); }
 .milo-ui-segmented { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 5px; background: var(--muted); }
-.milo-ui-segmented > button { border: 0; border-radius: 3px; background: transparent; color: var(--muted-foreground); font: inherit; padding: 3px 9px; min-height: calc(var(--milo-control, var(--mail-control, 30px)) - 4px); cursor: pointer; }
+.milo-ui-segmented > button { border: 0; border-radius: 3px; background: transparent; color: var(--muted-foreground); font: inherit; padding: 3px 9px; min-height: calc(var(--milo-control, 30px) - 4px); cursor: pointer; }
 .milo-ui-segmented > button:hover { color: var(--foreground); }
 .milo-ui-segmented > button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: 0 0 0 1px var(--border); }
 .milo-ui-avatar { display: inline-flex; width: 36px; height: 36px; flex: none; align-items: center; justify-content: center; border-radius: 50%; background: var(--muted); color: var(--foreground); font-weight: 600; }

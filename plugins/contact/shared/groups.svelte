@@ -21,10 +21,10 @@
     }
 </script>
 
-<div class="contact-stack">
+<div class="plugin-stack">
     <Button onclick={() => { editing = { id: newID(), revision: 0, name: "" }; }}>{t("newGroup")}</Button>
     {#if editing}
-        <form class="contact-row" onsubmit={(event) => {
+        <form class="plugin-row" onsubmit={(event) => {
             event.preventDefault();
             if (editing) void update(() => client.saveGroup($state.snapshot(editing!)));
         }}>
@@ -35,7 +35,7 @@
     {/if}
     {#if deletion}
         <p>{t("confirmGroup")} · {deletion.name}</p>
-        <div class="contact-row">
+        <div class="plugin-row">
             <Button disabled={busy} onclick={() => {
                 const group = deletion;
                 if (group) void update(async () => { await client.deleteGroup(group); deletion = undefined; });
@@ -44,9 +44,9 @@
         </div>
     {/if}
     {#if error}<p role="alert">{t("actionFailed")}</p>{/if}
-    <ul class="contact-stack">
+    <ul class="plugin-stack">
         {#each groups as group (group.id)}
-            <li class="contact-row">
+            <li class="plugin-row">
                 <Button variant="ghost" onclick={() => open(group.id)}>{group.name}</Button>
                 <Button variant="ghost" disabled={busy} onclick={() => { editing = { ...group }; }}>{t("edit")}</Button>
                 <Button variant="ghost" disabled={busy} onclick={() => {
