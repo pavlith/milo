@@ -1,7 +1,7 @@
 <script lang="ts">
     import ChevronRight from "@lucide/svelte/icons/chevron-right";
-    import { Button } from "$lib/components/ui/button";
-    import type { ActionIcon } from "$lib/modules/action/registry";
+    import { Button } from "@milo-platform/ui/button";
+    import type { ActionIcon } from "@milo-platform/workbench/actions/registry";
 
     let {
         title,

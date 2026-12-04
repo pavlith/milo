@@ -1,8 +1,10 @@
 <script lang="ts">
     import LayoutGrid from "@lucide/svelte/icons/layout-grid";
-    import { Button } from "$lib/components/ui/button";
-    import { t, type DisplayText } from "$lib/i18n";
-    import type { ActionIcon } from "$lib/modules/action/registry";
+    import { Button } from "@milo-platform/ui/button";
+    import type { DisplayText } from "@milo-platform/workbench/model/text";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
+    import type { ActionIcon } from "@milo-platform/workbench/actions/registry";
 
     let {
         destinations,

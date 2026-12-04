@@ -41,6 +41,10 @@
             "$lib/components/workbench-layout.svelte": ["../pkgs/workbench/components/workbench-layout.svelte"],
             "$lib/components/workbench-header.svelte": ["../pkgs/workbench/components/workbench-header.svelte"],
             "$lib/components/editor-area/*": ["../pkgs/workbench/components/editor-area/*"],
+            "$lib/components/command.svelte": ["../pkgs/workbench/components/command.svelte"],
+            "$lib/components/app-menu.svelte": ["../pkgs/workbench/components/app-menu.svelte"],
+            "$lib/modules/panel.svelte": ["../pkgs/workbench/components/panel.svelte"],
+            "$lib/workbench/mobile/components/*": ["../pkgs/workbench/mobile/components/*"],
             "$lib": ["./src/lib"],
             "$lib/*": ["./src/lib/*"]
         }

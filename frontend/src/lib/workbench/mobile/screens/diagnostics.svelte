@@ -2,7 +2,7 @@
     import { Button } from "$lib/components/ui/button";
     import type { EditorRendererProps } from "$lib/editors/registry";
     import { t } from "$lib/i18n";
-    import State from "../components/state.svelte";
+    import State from "@milo-platform/workbench/mobile/components/state.svelte";
     import { getMobileContext } from "../context";
     import { eventAction, probeAction } from "../diagnostics";
 

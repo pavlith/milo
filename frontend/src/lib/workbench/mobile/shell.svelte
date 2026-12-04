@@ -30,12 +30,12 @@
     import type { AndroidPlatform, SystemBarInsets } from "$lib/platform/types";
     import { createEditorNavigation } from "../shared/navigation";
     import { createWorkbenchRuntime } from "../shared/runtime";
-    import ActionSheet from "./components/action-sheet.svelte";
-    import AppBar from "./components/app-bar.svelte";
-    import BottomNavigation from "./components/bottom-navigation.svelte";
-    import ListItem from "./components/list-item.svelte";
-    import Screen from "./components/screen.svelte";
-    import State from "./components/state.svelte";
+    import ActionSheet from "@milo-platform/workbench/mobile/components/action-sheet.svelte";
+    import AppBar from "@milo-platform/workbench/mobile/components/app-bar.svelte";
+    import BottomNavigation from "@milo-platform/workbench/mobile/components/bottom-navigation.svelte";
+    import ListItem from "@milo-platform/workbench/mobile/components/list-item.svelte";
+    import Screen from "@milo-platform/workbench/mobile/components/screen.svelte";
+    import State from "@milo-platform/workbench/mobile/components/state.svelte";
     import { aboutAction, aboutId, homeId, mobileOwner, searchId, settingsId, setMobileContext } from "./context";
     import { diagnosticsId, diagnosticsOwner, probeAction, registerMobileDiagnostics } from "./diagnostics";
     import { connectMobileExtensions } from "./extensions";

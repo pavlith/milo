@@ -4,6 +4,7 @@
 @import "@milo-platform/ui/tailwind.css";
 @source "../../pkgs/ui/shadcn";
 @source "../../pkgs/workbench/components";
+@source "../../pkgs/workbench/mobile";
 @source "../../plugins/mail/accounts.svelte";
 
 @utility scrollbar-thin {

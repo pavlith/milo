@@ -1,18 +1,19 @@
 <script lang="ts">
-    import ContributionContent from "$lib/components/contribution-content.svelte";
-    import { horizontalScroll } from "$lib/components/horizontal-scroll";
-    import { Button } from "$lib/components/ui/button";
+    import ContributionContent from "@milo-platform/workbench/components/contribution-content.svelte";
+    import { horizontalScroll } from "@milo-platform/workbench/components/horizontal-scroll";
+    import { Button } from "@milo-platform/ui/button";
     import {
         DropdownMenu,
         DropdownMenuContent,
         DropdownMenuItem,
         DropdownMenuTrigger,
-    } from "$lib/components/ui/dropdown-menu";
-    import * as Tabs from "$lib/components/ui/tabs";
-    import type { Panel } from "$lib/contributions";
-    import { t } from "$lib/i18n";
-    import { useActions } from "$lib/modules/action/context";
-    import { actionIDs, paneAction } from "$lib/modules/action/ids";
+    } from "@milo-platform/ui/dropdown-menu";
+    import * as Tabs from "@milo-platform/ui/tabs";
+    import type { Panel } from "@milo-platform/workbench/contributions";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
+    import { useActions } from "@milo-platform/workbench/actions/context";
+    import { actionIDs, paneAction } from "@milo-platform/workbench/actions/ids";
     import { ChevronDown, Maximize2, Minimize2, X } from "@lucide/svelte";
     import { SvelteMap } from "svelte/reactivity";
 

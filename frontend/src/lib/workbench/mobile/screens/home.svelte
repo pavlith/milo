@@ -4,9 +4,9 @@
     import { actionIDs, workbenchOwner } from "$lib/modules/action/ids";
     import { useSystemState } from "$lib/modules/system-state";
     import { t } from "$lib/i18n";
-    import ListItem from "../components/list-item.svelte";
-    import Section from "../components/section.svelte";
-    import State from "../components/state.svelte";
+    import ListItem from "@milo-platform/workbench/mobile/components/list-item.svelte";
+    import Section from "@milo-platform/workbench/mobile/components/section.svelte";
+    import State from "@milo-platform/workbench/mobile/components/state.svelte";
     import { getMobileContext } from "../context";
     import { notificationsId, tasksId } from "../system";
 

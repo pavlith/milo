@@ -13,7 +13,7 @@
 
 ## Shared frontend packages
 
-`pkgs/theme` owns the Carbon-inspired color tokens and Tailwind mappings used by the host. `pkgs/ui` owns portable Svelte UI primitives and shared settings styles. The TypeScript SDK keeps its existing UI paths as compatibility entrypoints. All host shadcn groups live in `pkgs/ui/shadcn`; localized labels are injected by the host. `pkgs/workbench` owns the shared runtime, contributions, editor management, actions, menu and search registries. Desktop layout, header, editor area and contribution rendering are also packaged; host shell composition, command palette, mobile screens and native adapters remain in `frontend/` during P02. Packages must not import host bindings or plugin code. See [package architecture](PACKAGES.md).
+`pkgs/theme` owns the Carbon-inspired color tokens and Tailwind mappings used by the host. `pkgs/ui` owns portable Svelte UI primitives and shared settings styles. The TypeScript SDK keeps its existing UI paths as compatibility entrypoints. All host shadcn groups live in `pkgs/ui/shadcn`; localized labels are injected by the host. `pkgs/workbench` owns the shared runtime, contributions, editor management, actions, menu and search registries. Desktop layout, header, editor area, command palette, menu, panel, status bar, shared mobile UI and navigation are also packaged; host shell composition, service-specific mobile screens and native adapters remain in `frontend/`. Packages must not import host bindings or plugin code. See [package architecture](PACKAGES.md).
 
 ## Platform boundaries
 

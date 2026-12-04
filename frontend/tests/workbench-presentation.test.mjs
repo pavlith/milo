@@ -21,3 +21,14 @@ test("desktop and editor presentation use host-independent contracts", () => {
         assert.match(read(shell), /provideWorkbenchPresentation\(\{/);
     }
 });
+
+test("command, panel and mobile presentation remain independent of native host imports", () => {
+    for (const component of ["components/command.svelte", "components/app-menu.svelte", "components/panel.svelte", "components/status-bar.svelte", "mobile/components/app-bar.svelte", "mobile/components/bottom-navigation.svelte"]) {
+        const source = read("pkgs/workbench/" + component);
+        assert.doesNotMatch(source, /\$lib\//);
+        assert.match(source, /useWorkbenchPresentation/);
+    }
+    const manifest = JSON.parse(read("pkgs/workbench/package.json"));
+    assert.equal(manifest.exports["./mobile/components/*.svelte"], "./mobile/components/*.svelte");
+    assert.equal(manifest.exports["./mobile/mobile.css"], "./mobile/mobile.css");
+});

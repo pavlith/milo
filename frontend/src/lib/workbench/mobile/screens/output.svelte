@@ -14,8 +14,8 @@
         type LogLevel,
     } from "$lib/modules/logger/records";
     import { useSystemState } from "$lib/modules/system-state";
-    import SearchField from "../components/search-field.svelte";
-    import State from "../components/state.svelte";
+    import SearchField from "@milo-platform/workbench/mobile/components/search-field.svelte";
+    import State from "@milo-platform/workbench/mobile/components/state.svelte";
     import { getMobileContext } from "../context";
 
     const {

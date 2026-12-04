@@ -6,18 +6,18 @@
         CommandItem,
         CommandList,
         CommandShortcut,
-    } from "$lib/components/ui/command";
-    import { t } from "$lib/i18n";
-    import { useActions } from "$lib/modules/action/context";
-    import { titleOf, type ActionIcon, type Binding, type Reference } from "$lib/modules/action/registry";
-    import { formatShortcut } from "$lib/modules/action/shortcuts";
-    import { commandKey, loadCommandHistory, rememberCommand } from "$lib/modules/action/history";
-    import { highlightMatch, rankMatches, searchTerms } from "$lib/modules/search/fuzzy";
-    import type { SearchGroup } from "$lib/modules/search/registry";
-    import { usePlatform } from "$lib/platform/context";
-    import type { WorkbenchRuntime } from "$lib/workbench/shared/runtime";
+    } from "@milo-platform/ui/command";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
+    import { useActions } from "@milo-platform/workbench/actions/context";
+    import { titleOf, type ActionIcon, type Binding, type Reference } from "@milo-platform/workbench/actions/registry";
+    import { formatShortcut } from "@milo-platform/workbench/actions/shortcuts";
+    import { commandKey, loadCommandHistory, rememberCommand } from "@milo-platform/workbench/actions/history";
+    import { highlightMatch, rankMatches, searchTerms } from "@milo-platform/workbench/search/fuzzy";
+    import type { SearchGroup } from "@milo-platform/workbench/search/registry";
+    import type { WorkbenchRuntime } from "@milo-platform/workbench/shared/runtime";
     import { onDestroy, tick, untrack } from "svelte";
-    import { rankWorkbenchActions } from "$lib/workbench/shared/search";
+    import { rankWorkbenchActions } from "@milo-platform/workbench/shared/search";
 
     let {
         open = $bindable(false),
@@ -32,7 +32,7 @@
     } = $props();
 
     const actions = useActions();
-    const { preferences } = usePlatform();
+    const { preferences } = useWorkbenchPresentation();
     let groups = $state.raw<readonly SearchGroup[]>([]);
     let selected = $state("");
     let input = $state<HTMLInputElement | null>(null);

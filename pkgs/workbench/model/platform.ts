@@ -10,3 +10,7 @@ export interface WindowControls {
     close(): Promise<void>;
     observeMaximized(receive: (maximized: boolean) => void): () => void;
 }
+
+export interface NativeBack {
+    subscribe(receive: () => void): () => void;
+}

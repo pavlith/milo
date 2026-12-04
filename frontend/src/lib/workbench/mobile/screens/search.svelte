@@ -2,10 +2,10 @@
     import { untrack } from "svelte";
     import { t } from "$lib/i18n";
     import { useSystemState } from "$lib/modules/system-state";
-    import SearchField from "../components/search-field.svelte";
-    import ListItem from "../components/list-item.svelte";
-    import Section from "../components/section.svelte";
-    import State from "../components/state.svelte";
+    import SearchField from "@milo-platform/workbench/mobile/components/search-field.svelte";
+    import ListItem from "@milo-platform/workbench/mobile/components/list-item.svelte";
+    import Section from "@milo-platform/workbench/mobile/components/section.svelte";
+    import State from "@milo-platform/workbench/mobile/components/state.svelte";
     import { getMobileContext } from "../context";
     import { mobileSearchTranslation } from "../search";
 

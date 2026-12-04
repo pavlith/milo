@@ -15,7 +15,10 @@
         "./shared/*": "./shared/*.ts",
         "./state": "./state.ts",
         "./components/*.svelte": "./components/*.svelte",
-        "./components/*": "./components/*.ts"
+        "./components/*": "./components/*.ts",
+        "./mobile/components/*.svelte": "./mobile/components/*.svelte",
+        "./mobile/mobile.css": "./mobile/mobile.css",
+        "./mobile/*": "./mobile/*.ts"
     },
     "dependencies": {
         "@lucide/svelte": "^1.80.0",

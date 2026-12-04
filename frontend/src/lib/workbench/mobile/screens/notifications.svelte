@@ -7,7 +7,7 @@
     import { runGuarded } from "$lib/modules/operation-guard";
     import { useSystemState } from "$lib/modules/system-state";
     import { SvelteSet } from "svelte/reactivity";
-    import State from "../components/state.svelte";
+    import State from "@milo-platform/workbench/mobile/components/state.svelte";
     import { getMobileContext } from "../context";
 
     const {

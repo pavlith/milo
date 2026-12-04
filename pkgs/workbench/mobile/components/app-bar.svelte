@@ -1,8 +1,9 @@
 <script lang="ts">
     import ArrowLeft from "@lucide/svelte/icons/arrow-left";
     import Ellipsis from "@lucide/svelte/icons/ellipsis";
-    import { Button } from "$lib/components/ui/button";
-    import { t } from "$lib/i18n";
+    import { Button } from "@milo-platform/ui/button";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
 
     let {
         title,

@@ -13,10 +13,10 @@
     import type { ThemeMode } from "$lib/platform/types";
     import { useSystemState } from "$lib/modules/system-state";
     import type { Setting } from "../../../../../bindings/github.com/pavlith/milo/services/settings/models";
-    import ListItem from "../components/list-item.svelte";
-    import SearchField from "../components/search-field.svelte";
-    import Section from "../components/section.svelte";
-    import State from "../components/state.svelte";
+    import ListItem from "@milo-platform/workbench/mobile/components/list-item.svelte";
+    import SearchField from "@milo-platform/workbench/mobile/components/search-field.svelte";
+    import Section from "@milo-platform/workbench/mobile/components/section.svelte";
+    import State from "@milo-platform/workbench/mobile/components/state.svelte";
     import { aboutAction, getMobileContext } from "../context";
     import { diagnosticsId } from "../diagnostics";
     import { extensionsAction } from "../extensions";

@@ -1,14 +1,15 @@
 <script lang="ts">
-    import * as Menubar from "$lib/components/ui/menubar";
-    import { t } from "$lib/i18n";
-    import type { MenuRegistry } from "$lib/menu";
-    import { useActions } from "$lib/modules/action/context";
-    import { titleOf } from "$lib/modules/action/registry";
-    import { formatShortcut } from "$lib/modules/action/shortcuts";
+    import * as Menubar from "@milo-platform/ui/menubar";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
+    import type { MenuRegistry } from "@milo-platform/workbench/menu";
+    import { useActions } from "@milo-platform/workbench/actions/context";
+    import { titleOf } from "@milo-platform/workbench/actions/registry";
+    import { formatShortcut } from "@milo-platform/workbench/actions/shortcuts";
 
     let { menu }: { menu: MenuRegistry } = $props();
     const actions = useActions();
-    const select = (item: import("$lib/menu").MenuItem) => {
+    const select = (item: import("@milo-platform/workbench/menu").MenuItem) => {
         if (menu.isEnabled(item)) void actions.invoke({ id: item.action }, item.owner);
     };
 </script>

@@ -1,7 +1,8 @@
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
-    import * as Dialog from "$lib/components/ui/dialog";
-    import { t } from "$lib/i18n";
+    import { Button } from "@milo-platform/ui/button";
+    import * as Dialog from "@milo-platform/ui/dialog";
+    import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    const { translate: t } = useWorkbenchPresentation();
     import type { Snippet } from "svelte";
 
     let {

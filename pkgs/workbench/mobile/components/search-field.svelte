@@ -1,6 +1,6 @@
 <script lang="ts">
     import Search from "@lucide/svelte/icons/search";
-    import * as InputGroup from "$lib/components/ui/input-group";
+    import * as InputGroup from "@milo-platform/ui/input-group";
 
     let {
         value = $bindable(""),
