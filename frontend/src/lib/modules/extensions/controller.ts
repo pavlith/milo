@@ -21,6 +21,7 @@ import { registerExtensionEditorActions, validEditorResource } from "./editor-ac
 import { extensionName, extensionText } from "./localization";
 import ExtensionFrame from "./frame.svelte";
 import { createViewRefresh } from "@milo-platform/workbench/shared/view-refresh";
+import { resolveContactMail } from "./contact-mail";
 import { createDocumentLoader } from "./document-loader";
 import Management from "./management.svelte";
 import { connectExtensionSessions, type Installed } from "./sessions";
@@ -142,7 +143,12 @@ export function connectExtensions(
                                 return registry.actions.invoke(ref, owner, { signal });
                             return false;
                         }
-                        return JSON.parse(reply.json) as unknown;
+                        const result: unknown = JSON.parse(reply.json);
+                        if (method === "contact-mail") {
+                            return resolveContactMail(server, owner, JSON.parse(payload).operation, result, signal,
+                                (ref, target) => registry.actions.invoke(ref, target, { signal }));
+                        }
+                        return result;
                     },
                 });
             };

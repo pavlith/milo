@@ -26,7 +26,7 @@ const (
 var (
 	identifier  = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$`)
 	version     = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*)?$`)
-	permissions = []string{"action.register", "action.invoke", "search.register", "logger.write", "notify.publish", "settings.theme", "task.run", "data.query"}
+	permissions = []string{"action.register", "action.invoke", "search.register", "logger.write", "notify.publish", "settings.theme", "task.run", "data.query", contactsGrant, mailGrant}
 )
 
 func owns(owner, id string) bool {
@@ -153,6 +153,10 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 		grants[grant] = true
 	}
 
+	if (grants[contactsGrant] && m.ID != mailOwner) || (grants[mailGrant] && m.ID != contactOwner) ||
+		((grants[contactsGrant] || grants[mailGrant]) && !backend) {
+		return errors.New("invalid Mail and Contacts integration grant")
+	}
 	if grants["data.query"] && !backend {
 		return errors.New("data.query requires a backend")
 	}
@@ -162,7 +166,7 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 	check := func(e protocol.Entry, titleRequired bool) error {
 		if len(seen) >= 100 || !owns(m.ID, e.ID) || seen[e.ID] || len(e.Title) > 160 || len(e.Description) > 500 ||
 			(titleRequired && strings.TrimSpace(e.Title) == "") || e.Order < -10000 || e.Order > 10000 ||
-			!slices.Contains([]string{"", "box", "file", "search", "terminal", "mail"}, e.Icon) {
+			!slices.Contains([]string{"", "box", "file", "search", "terminal", "mail", "users"}, e.Icon) {
 			return fmt.Errorf("invalid or duplicate contribution: %s", e.ID)
 		}
 		if err := validateTranslation(m, e.TitleKey, 160); err != nil {

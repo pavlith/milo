@@ -1,4 +1,5 @@
 import { withSignal } from "$lib/modules/backend-catalog";
+import { nativeContactMail } from "$lib/modules/extensions/contact-mail";
 import { nativeExtensions } from "$lib/platform/extensions";
 import type { getMobileContext } from "$lib/workbench/mobile/context";
 import { get } from "svelte/store";
@@ -24,6 +25,7 @@ export async function connectMail({ runtime, visible, openSettingsPage }: Contex
     }
     const client = mailClient({
         subscribeVisible: visible.subscribe,
+        contactMail: nativeContactMail(server, owner, session, signal, (ref, target) => runtime.actions.invoke(ref, target, { signal })),
         async query<T>(id: string, input: Record<string, unknown>) {
             const reply = await withSignal(signal, () =>
                 server.Call(owner, session, "data.query", JSON.stringify({ id, input }))

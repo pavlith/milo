@@ -1,0 +1,121 @@
+{
+    "id": "pavlith.contact",
+    "name": "Contacts",
+    "nameKey": "contacts",
+    "version": "0.1.0",
+    "apiVersion": "1",
+    "description": "Manage people, organizations and contact groups.",
+    "descriptionKey": "description",
+    "entrypoints": {
+        "backend": {
+            "linux-amd64": "backend/linux-amd64/contact"
+        },
+        "frontend": "frontend/index.html"
+    },
+    "permissions": [
+        "action.register",
+        "action.invoke",
+        "data.query",
+        "search.register",
+        "integration.mail"
+    ],
+    "localization": {
+        "en": "locale/en.json",
+        "ru": "locale/ru.json"
+    },
+    "contributes": {
+        "activities": [
+            {
+                "id": "pavlith.contact.activity",
+                "title": "Contacts",
+                "titleKey": "contacts",
+                "icon": "users"
+            }
+        ],
+        "views": [
+            {
+                "id": "pavlith.contact.sidebar",
+                "title": "Contacts",
+                "titleKey": "contacts",
+                "region": "primary",
+                "activity": "pavlith.contact.activity"
+            }
+        ],
+        "editors": [
+            {
+                "id": "pavlith.contact.browser",
+                "title": "Contacts",
+                "titleKey": "contacts",
+                "resource": true,
+                "icon": "users"
+            },
+            {
+                "id": "pavlith.contact.editor",
+                "title": "Contact",
+                "titleKey": "contact",
+                "resource": true,
+                "icon": "users"
+            }
+        ],
+        "actions": [
+            {
+                "id": "pavlith.contact.browse",
+                "title": "Browse contacts",
+                "titleKey": "contacts",
+                "editor": "pavlith.contact.browser",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.contact.open",
+                "title": "Open contact",
+                "titleKey": "open",
+                "editor": "pavlith.contact.editor",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.contact.save",
+                "title": "Save contact",
+                "titleKey": "save",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.contact.batch",
+                "title": "Update contacts",
+                "titleKey": "bulk",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.contact.group-save",
+                "title": "Save group",
+                "titleKey": "saveGroup",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.contact.group-delete",
+                "title": "Delete group",
+                "titleKey": "deleteGroup",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.contact.merge",
+                "title": "Merge contacts",
+                "titleKey": "merge",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.contact.avatar",
+                "title": "Save avatar",
+                "titleKey": "avatar",
+                "acceptsArguments": true
+            }
+        ],
+        "searchProviders": [
+            {
+                "id": "pavlith.contact.search",
+                "title": "Contacts",
+                "titleKey": "contacts",
+                "scope": "pavlith.contact.directory"
+            }
+        ]
+    }
+}

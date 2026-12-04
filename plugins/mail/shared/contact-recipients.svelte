@@ -1,0 +1,55 @@
+<script lang="ts">
+    import ObjectSearchBox from "@milo-platform/view/object-search-box.svelte";
+    import Button from "../../../sdk/typescript/ui/button.svelte";
+    import type { ContactMail, ContactRecipient } from "../../../sdk/typescript/contact-mail";
+    import type { Translate } from "./i18n";
+    import { recipientText, replaceRecipient } from "./recipients";
+
+    let { api, t, value, change, active }: {
+        api: ContactMail; t: Translate; value: string; change: (value: string) => void; active: boolean;
+    } = $props();
+    let picker = $state(false);
+    let completed = $state("");
+    let selected = $state<ContactRecipient[]>([]);
+    let failed = $state(false);
+    let term = $derived(value.split(",").at(-1)?.trim() ?? "");
+    const load = (search: string) => api.search(search);
+    const keyOf = (item: ContactRecipient) => item.id + ":" + item.email;
+    function apply(next: string) {
+        if (new TextEncoder().encode(next).length > 512) { failed = true; return; }
+        failed = false;
+        completed = next;
+        change(next);
+        picker = false;
+        selected = [];
+    }
+</script>
+
+{#if active && !picker && value !== completed}
+    <ObjectSearchBox label={t("contactRecipients")} query={term} showInput={false} minimum={2} {load} {keyOf}
+        empty="" failed={t("contactsUnavailable")} select={(item) => apply(replaceRecipient(value, item.email))}>
+        {#snippet result(item)}{item.name} · {item.email}{/snippet}
+    </ObjectSearchBox>
+{/if}
+<Button variant="ghost" aria-expanded={picker} onclick={() => { picker = !picker; }} >{t("contactRecipients")}</Button>
+{#if picker}
+    <div class="mail-stack">
+        <ObjectSearchBox label={t("searchContacts")} minimum={2} {load} {keyOf}
+            empty={t("noContactsFound")} failed={t("contactsUnavailable")} select={(item) => {
+                if (!selected.some((current) => current.email.toLowerCase() === item.email.toLowerCase()))
+                    selected = [...selected, item];
+            }}>
+            {#snippet result(item)}{item.name} · {item.email}{/snippet}
+        </ObjectSearchBox>
+        <div class="mail-flex">
+            {#each selected as item (keyOf(item))}
+                <Button aria-label={t("removeRecipient") + " " + item.name}
+                    onclick={() => { selected = selected.filter((current) => current !== item); }}>{item.name} ×</Button>
+            {/each}
+        </div>
+        <Button disabled={!selected.length} onclick={() => apply(recipientText(value, selected.map((item) => item.email)))}>
+            {t("addRecipients")}
+        </Button>
+    </div>
+{/if}
+{#if failed}<p class="mail-error" role="alert">{t("draftLimit")}</p>{/if}

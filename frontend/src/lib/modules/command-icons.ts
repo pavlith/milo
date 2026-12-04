@@ -1,6 +1,7 @@
 import Box from "@lucide/svelte/icons/box";
 import FileText from "@lucide/svelte/icons/file-text";
 import Mail from "@lucide/svelte/icons/mail";
+import Users from "@lucide/svelte/icons/users";
 import Inbox from "@lucide/svelte/icons/inbox";
 import Send from "@lucide/svelte/icons/send";
 import Folder from "@lucide/svelte/icons/folder";
@@ -14,6 +15,8 @@ export function nativeCommandIcon(icon: string): ActionIcon | undefined {
     switch (icon) {
         case "box":
             return Box;
+        case "users":
+            return Users;
         case "mail":
             return Mail;
         case "inbox":

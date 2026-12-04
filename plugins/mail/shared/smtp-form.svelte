@@ -2,7 +2,7 @@
     import { onMount } from "svelte";
     import type { Account, MailClient, SMTPSettings } from "./client";
     import type { Translate } from "./i18n";
-    import Button from "./button.svelte";
+    import Button from "../../../sdk/typescript/ui/button.svelte";
     let { client, account, t, disabled, save }: { client:MailClient; account:Account; t:Translate; disabled:boolean; save:(args:Record<string,string>)=>void } = $props();
     let host=$state(""); let port=$state<number|undefined>(465); let username=$state(""); let mode=$state<SMTPSettings["mode"]>("tls");
     let loading=$state(true); let failed=$state(false);

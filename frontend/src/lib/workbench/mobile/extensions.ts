@@ -23,6 +23,18 @@ export interface BundledUI {
 }
 
 const bundledUI: Readonly<Record<string, BundledUI>> = {
+    "pavlith.contact": {
+        editors: {
+            "pavlith.contact.editor": () => import("../../../../../plugins/contact/mobile/editor.svelte"),
+        },
+        registerDestinations(add, title) {
+            add(
+                "mobileDestination",
+                { id: "pavlith.contact.mobile", title, placement: "primary", order: 50 },
+                { icon: nativeCommandIcon("users"), load: () => import("../../../../../plugins/contact/mobile/destination.svelte") }
+            );
+        },
+    },
     "pavlith.mail": {
         settingsPages: {
             "pavlith.mail.settings": () => import("../../../../../plugins/mail/mobile/settings.svelte"),

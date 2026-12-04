@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pavlith/milo/sdk/go/protocol"
 	"github.com/pavlith/milo/services/action"
+	"github.com/pavlith/milo/services/notification"
 	"github.com/pavlith/milo/services/search"
 	"github.com/pavlith/milo/services/settings"
 	"github.com/pavlith/milo/services/task"
-	"github.com/pavlith/milo/sdk/go/protocol"
-	"github.com/pavlith/milo/services/notification"
 )
 
 var settingsSection = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
@@ -138,6 +138,8 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 	}
 	owner := a.Manifest.ID
 	switch method {
+	case contactMailCall:
+		return h.contactMail(ctx, a, ui, params)
 	case "logger.write":
 		if !a.grant(method) {
 			return nil, denied()

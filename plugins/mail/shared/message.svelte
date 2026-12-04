@@ -4,7 +4,7 @@
     import { blankDraft, draftArgs, newDraftId, type Folder, type Locale, type MailClient, type Message } from "./client";
     import { dateFormatter, folderLabel, jobLabel, translator } from "./i18n";
     import { latestRequest } from "@milo-platform/view/pagination";
-    import Button from "./button.svelte";
+    import Button from "../../../sdk/typescript/ui/button.svelte";
     import Avatar from "../../../sdk/typescript/ui/avatar.svelte";
     import Star from "./star-icon.svelte";
     import { senderParts, senderInitials } from "./presentation";
@@ -84,6 +84,42 @@
     });
 
     let composing = $state(false);
+    let contactAvailable = $state(false);
+    let contactFound = $state<boolean>();
+    let contactBusy = $state(false);
+    let contactFailed = $state(false);
+
+    $effect(() => {
+        const address = sender.address;
+        const api = client.contactMail;
+        contactFound = undefined;
+        contactAvailable = false;
+        if (!api || !address.includes("@")) return;
+        let current = true;
+        void api.available().then(async (available) => {
+            if (!available || !current) return;
+            const matches = await api.find(address);
+            if (current) {
+                contactFound = matches.length > 0;
+                contactAvailable = true;
+            }
+        }).catch(() => {});
+        return () => { current = false; };
+    });
+
+    async function openContact() {
+        const api = client.contactMail;
+        if (!api || contactBusy) return;
+        contactFailed = false;
+        contactBusy = true;
+        const { address, name } = sender;
+        try {
+            const opened = contactFound ? await api.open(address) : await api.add(name, address);
+            if (!opened) throw new Error("Contact unavailable");
+            contactFound = true;
+        } catch { if (!disposed) contactFailed = true; }
+        finally { contactBusy = false; }
+    }
     async function composeResponse(forward: boolean) {
         if(!message || disposed || composing) return;
         composing=true;
@@ -191,9 +227,13 @@
             <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse(false)}>{t("reply")}</Button>
             <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse(true)}>{t("forward")}</Button>
             <Button variant="ghost" disabled={job.busy || moved || failed} onclick={() => chooseDestination()}>{t("move")}</Button>
+            {#if contactAvailable}
+                <Button variant="ghost" disabled={contactBusy} onclick={openContact}>{t(contactFound ? "openContact" : "addContact")}</Button>
+            {/if}
             <Button variant="ghost" onclick={() => selectText(senderText)} disabled={!message.From}>{t("selectSender")}</Button>
             <Button variant="ghost" onclick={() => selectText(body)} disabled={!message.TextBody}>{t("selectText")}</Button>
         </div>
+        {#if contactFailed}<p class="mail-chrome mail-error" role="alert">{t("contactsUnavailable")}</p>{/if}
         {#if moving && !moved}
             <div class="mail-chrome mail-stack mail-move-picker">
                 <label class="mail-select-label">

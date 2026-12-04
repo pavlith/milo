@@ -1,7 +1,7 @@
 {
     "id": "pavlith.mail",
     "name": "Mail",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "apiVersion": "1",
     "entrypoints": {
         "backend": {
@@ -12,7 +12,8 @@
     "permissions": [
         "action.register",
         "action.invoke",
-        "data.query"
+        "data.query",
+        "integration.contacts"
     ],
     "contributes": {
         "activities": [

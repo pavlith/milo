@@ -3,10 +3,13 @@
     import { blankDraft, draftArgs, type Draft, type Account, type Locale, type MailClient } from "./client";
     import { translator, jobLabel } from "./i18n";
     import { observeStatus } from "./status.svelte";
-    import Button from "./button.svelte";
+    import ContactRecipients from "./contact-recipients.svelte";
+    import Button from "../../../sdk/typescript/ui/button.svelte";
     let { client, locale, id, mobile=false, onTitle, onDirty }: {client:MailClient;locale:Locale;id:string;mobile?:boolean;onTitle?:(subject:string)=>void;onDirty?:(value:boolean)=>void}=$props();
     let t=$derived(translator(locale));
     let draft=$state<Draft>();
+    let contactPickerAvailable = $state(false);
+    let recipientEdited = $state(false);
     let accounts=$state.raw<Account[]>([]);
     let next=$state("");
     let loaded=$state(false), loadFailed=$state(false), saving=$state(false), failed=$state(false), limit=$state(false), sending=$state(false), sendRejected=$state(false);
@@ -78,6 +81,7 @@
     });
     onMount(()=>{
         void more().then(load);
+        void client.contactMail?.available().then((value) => { if (alive) contactPickerAvailable = value; }).catch(() => {});
         return()=>{alive=false;};
     });
 </script>
@@ -104,7 +108,11 @@
             </select>
         </label>
         {#if next}<Button onclick={()=>more()}>{t("moreAccounts")}</Button>{/if}
-        <label>{t("to")}<input bind:value={draft.to} oninput={edited} disabled={locked} maxlength="512"/></label>
+        <label>{t("to")}<input bind:value={draft.to} oninput={() => { edited(); recipientEdited = true; }} disabled={locked} maxlength="512"/></label>
+        {#if contactPickerAvailable && client.contactMail && !locked}
+            <ContactRecipients api={client.contactMail} {t} value={draft.to} active={recipientEdited}
+                change={(value) => { if (draft) draft.to = value; recipientEdited = false; edited(); }} />
+        {/if}
         <label>{t("cc")}<input bind:value={draft.cc} oninput={edited} disabled={locked} maxlength="512"/></label>
         <label>{t("bcc")}<input bind:value={draft.bcc} oninput={edited} disabled={locked} maxlength="512"/></label>
         <label>{t("subject")}<input bind:value={draft.subject} oninput={edited} disabled={locked} maxlength="512"/></label>

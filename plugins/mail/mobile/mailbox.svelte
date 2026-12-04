@@ -5,7 +5,7 @@
     import { paged } from "@milo-platform/view/paged.svelte";
     import { latestRequest } from "../shared/pagination";
     import { observeStatus } from "../shared/status.svelte";
-    import Button from "../shared/button.svelte";
+    import Button from "../../../sdk/typescript/ui/button.svelte";
     import DraftNavigation from "../shared/draft-navigation.svelte";
     import FolderPicker from "../shared/folder-picker.svelte";
     import Inbox from "../shared/inbox.svelte";

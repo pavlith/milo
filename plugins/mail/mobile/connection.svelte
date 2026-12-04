@@ -3,7 +3,7 @@
     import { onMount, type Snippet } from "svelte";
     import type { Locale, MailClient } from "../shared/client";
     import { translator } from "../shared/i18n";
-    import Button from "../shared/button.svelte";
+    import Button from "../../../sdk/typescript/ui/button.svelte";
     import "../shared/mail.css";
     import { connectMail, type MailView } from "./client";
 

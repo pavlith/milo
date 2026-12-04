@@ -1,0 +1,227 @@
+<script lang="ts">
+    import { onMount } from "svelte";
+    import AttributeEditor from "@milo-platform/view/attribute-editor.svelte";
+    import EmptyState from "@milo-platform/view/empty-state.svelte";
+    import ObjectPresenter from "@milo-platform/view/object-presenter.svelte";
+    import Button from "../../../sdk/typescript/ui/button.svelte";
+    import { blank, resourceContact, type Contact, type ContactClient, type Group, type Summary } from "./client";
+    import { translator, type Locale } from "./i18n";
+    import ChannelsEditor from "./channels-editor.svelte";
+    import ContactCard from "./contact-card.svelte";
+    import ContactPicker from "./contact-picker.svelte";
+    import ContactPresenter from "./contact-presenter.svelte";
+    import EditableAvatar from "./editable-avatar.svelte";
+    import MergeComparer from "./merge-comparer.svelte";
+
+    let { resource, client, locale, mobile = false, onDirty, onTitle }: {
+        resource: string; client: ContactClient; locale: Locale; mobile?: boolean;
+        onDirty: (dirty: boolean) => void; onTitle: (value: { en: string; ru: string }) => void;
+    } = $props();
+    let t = $derived(translator(locale));
+    let contact = $state<Contact>();
+    let organization = $state("");
+    let groups = $state.raw<Group[]>([]);
+    let duplicates = $state.raw<Summary[]>([]);
+    let mergeWith = $state.raw<Contact>();
+    let baseline = $state("");
+    let baselineAvatar = $state("");
+    let editing = $state(false);
+    let pickerOpen = $state(false);
+    let loading = $state(true);
+    let busy = $state(false);
+    let failed = $state(false);
+    let message = $state<"saveFailed" | "actionFailed" | "mailUnavailable">();
+    let mailReady = $state(false);
+    let alive = true;
+    const presenters = { person: ContactPresenter, organization: ContactPresenter };
+    const fingerprint = ({ avatar: _avatar, ...value }: Contact) => JSON.stringify(value);
+    let dirty = $derived(!!contact && (fingerprint(contact) !== baseline || (contact.avatar ?? "") !== baselineAvatar));
+    $effect(() => onDirty(dirty || busy));
+
+    async function readDetails(value: Contact) {
+        const [collection, possible, parent] = await Promise.all([
+            client.groups(), value.revision ? client.duplicates(value.id) : Promise.resolve([]),
+            value.organization ? client.get(value.organization) : Promise.resolve(null),
+        ]);
+        if (!alive) return;
+        groups = collection;
+        duplicates = possible;
+        organization = parent?.name ?? "";
+    }
+    function assign(value: Contact) {
+        contact = value;
+        baseline = fingerprint(value);
+        baselineAvatar = value.avatar ?? "";
+        if (value.revision) {
+            const title = Array.from(value.name.replace(/[\u0000-\u001f\u007f]/g, " ")).slice(0, 150).join("");
+            onTitle({ en: title, ru: title });
+        }
+    }
+    async function load() {
+        loading = true;
+        failed = false;
+        message = undefined;
+        try {
+            const ref = resourceContact(resource);
+            if (!ref) return;
+            const saved = await client.get(ref.id);
+            if (!alive) return;
+            const value = saved ?? (ref.fresh && blank(ref.id, ref.fresh));
+            if (!value) return;
+            assign(value);
+            editing = !value.revision;
+            await readDetails(value);
+        } catch { if (alive) failed = true; }
+        finally { if (alive) loading = false; }
+    }
+    async function save() {
+        if (!contact || busy) return;
+        const snapshot = $state.snapshot(contact);
+        const image = snapshot.avatar ?? "";
+        busy = true;
+        message = undefined;
+        try {
+            if (!snapshot.revision || fingerprint(snapshot) !== baseline) {
+                await client.save(snapshot);
+                if (!alive) return;
+                snapshot.revision++;
+                baseline = fingerprint(snapshot);
+                contact.revision = snapshot.revision;
+            }
+            if (image !== baselineAvatar) {
+                await client.avatar(snapshot, image);
+                if (!alive) return;
+                snapshot.revision++;
+                baselineAvatar = image;
+                contact.revision = snapshot.revision;
+            }
+            const result = await client.get(snapshot.id);
+            if (!result) throw new Error("Contact unavailable");
+            if (!alive) return;
+            assign(result);
+            editing = false;
+            await readDetails(result);
+        } catch { if (alive) message = "saveFailed"; }
+        finally { if (alive) busy = false; }
+    }
+    async function merge() {
+        if (!contact || !mergeWith || dirty || busy) return;
+        busy = true;
+        message = undefined;
+        try {
+            await client.merge(contact, mergeWith);
+            if (!alive) return;
+            mergeWith = undefined;
+            await load();
+        } catch { if (alive) message = "actionFailed"; }
+        finally { if (alive) busy = false; }
+    }
+    async function compare(item: Summary) {
+        message = undefined;
+        try {
+            const result = await client.get(item.id);
+            if (!result) throw new Error("Contact unavailable");
+            if (alive) mergeWith = result;
+        } catch { if (alive) message = "actionFailed"; }
+    }
+    async function write(email: string) {
+        message = undefined;
+        try {
+            if (!await client.contactMail?.compose(email)) message = "mailUnavailable";
+        } catch { if (alive) message = "mailUnavailable"; }
+    }
+    onMount(() => {
+        void load();
+        void client.contactMail?.available().then((ready) => { if (alive) mailReady = ready; }).catch(() => {});
+        return () => { alive = false; };
+    });
+</script>
+
+<section class={["contact-page contact-stack", mobile && "contact-mobile"]} aria-label={t("details")}>
+    {#if loading}<EmptyState role="status" message={t("loading")} />
+    {:else if failed}
+        <EmptyState role="alert" message={t("failed")} /><Button onclick={load}>{t("retry")}</Button>
+    {:else if !contact}<EmptyState message={t("missing")} />
+    {:else}
+        {@const current = contact}
+        {#if message}<p role="alert">{t(message)}</p>{/if}
+        {#if editing}
+            <form class="contact-stack" onsubmit={(event) => { event.preventDefault(); void save(); }}>
+                <fieldset class="contact-stack" disabled={busy}>
+                    <EditableAvatar name={current.name} image={contact.avatar} {t} change={(image) => { if (contact) contact.avatar = image; }} />
+                    <AttributeEditor label={t(contact.kind === "person" ? "name" : "orgName")}>
+                        {#snippet control()}<input bind:value={current.name} required maxlength="192" />{/snippet}
+                    </AttributeEditor>
+                    {#if contact.kind === "person"}
+                        <div class="contact-stack">
+                            <span>{t("organization")}</span>
+                            <div class="contact-row">
+                                <Button variant="ghost" aria-expanded={pickerOpen} onclick={() => { pickerOpen = !pickerOpen; }}>{organization || t("searchOrg")}</Button>
+                                {#if contact.organization}<Button variant="ghost" onclick={() => {
+                                    if (contact) contact.organization = "";
+                                    organization = "";
+                                }}>{t("remove")}</Button>{/if}
+                            </div>
+                            {#if pickerOpen}
+                                <ContactPicker {client} {t} kind="organization" select={(item) => {
+                                    if (contact) contact.organization = item.id;
+                                    organization = item.name;
+                                    pickerOpen = false;
+                                }} />
+                            {/if}
+                        </div>
+                        <AttributeEditor label={t("jobTitle")}>
+                            {#snippet control()}<input bind:value={current.jobTitle} maxlength="192" />{/snippet}
+                        </AttributeEditor>
+                    {/if}
+                    <ChannelsEditor bind:channels={contact.channels} {t} />
+                    <AttributeEditor label={t("address")}>
+                        {#snippet control()}<textarea bind:value={current.address} maxlength="480" rows="2"></textarea>{/snippet}
+                    </AttributeEditor>
+                    {#if contact.kind === "person"}
+                        <AttributeEditor label={t("birthday")}>
+                            {#snippet control()}<input type="date" bind:value={current.birthday}/>{/snippet}
+                        </AttributeEditor>
+                    {/if}
+                    <AttributeEditor label={t("notes")}>
+                        {#snippet control()}<textarea bind:value={current.notes} maxlength="1200" rows="4"></textarea>{/snippet}
+                    </AttributeEditor>
+                    {#if groups.length}
+                        <fieldset class="contact-stack">
+                            <legend>{t("groups")}</legend>
+                            {#each groups as group (group.id)}
+                                <label class="contact-inline"><input type="checkbox" value={group.id} bind:group={contact.groups} /> {group.name}</label>
+                            {/each}
+                        </fieldset>
+                    {/if}
+                </fieldset>
+                <div class="contact-row">
+                    <Button type="submit" variant="primary" disabled={busy || (!dirty && !!contact.revision)}>{t("save")}</Button>
+                    {#if contact.revision}
+                        <Button disabled={busy} onclick={() => {
+                            if (!dirty) editing = false;
+                            else void load();
+                        }}>{t(dirty ? "discard" : "cancel")}</Button>
+                    {/if}
+                </div>
+            </form>
+        {:else if mergeWith}
+            <MergeComparer keep={contact} remove={mergeWith} {t} confirm={() => void merge()} cancel={() => { mergeWith = undefined; }} />
+        {:else}
+            <ContactCard {contact} {t} {organization} write={mailReady ? write : undefined} edit={() => { editing = true; }} />
+            {#if contact.groups.length}
+                <p>{t("groups")} · {groups.filter((group) => contact?.groups.includes(group.id)).map((group) => group.name).join(", ")}</p>
+            {/if}
+            {#if duplicates.length}
+                <section class="contact-stack" aria-label={t("duplicates")}>
+                    <h3>{t("duplicates")}</h3>
+                    {#each duplicates as duplicate (duplicate.id)}
+                        <Button onclick={() => compare(duplicate)}>
+                            <ObjectPresenter value={duplicate} kind={duplicate.kind} {presenters} />
+                        </Button>
+                    {/each}
+                </section>
+            {/if}
+        {/if}
+    {/if}
+</section>

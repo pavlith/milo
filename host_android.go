@@ -57,7 +57,7 @@ func runAndroid(assets fs.FS) error {
 	}
 	host.manager = modules.Manager
 	extensionHost, err := plugins.NewBundled(paths.Data, modules.ExtensionServices(),
-		func() { publish(plugins.ChangedEvent, true) }, bundled.HelloWorld(), bundled.Mail())
+		func() { publish(plugins.ChangedEvent, true) }, bundled.HelloWorld(), bundled.Mail(), bundled.Contacts())
 	if err != nil {
 		return err
 	}

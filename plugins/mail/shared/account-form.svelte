@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Account } from "./client";
     import type { Translate } from "./i18n";
-    import Button from "./button.svelte";
+    import Button from "../../../sdk/typescript/ui/button.svelte";
 
     let {
         account,

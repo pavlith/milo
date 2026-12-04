@@ -159,6 +159,7 @@
                         "settings.theme",
                         "action.invoke",
                         "data.query",
+                        "contact-mail",
                         "settings.open",
                     ].includes(data.method) ||
                     inflight.size >= 8 ||

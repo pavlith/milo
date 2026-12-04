@@ -1,0 +1,42 @@
+@import "../../../sdk/typescript/ui/styles.css";
+
+.contact-page { padding: .75rem; min-width: 0; color: var(--foreground); font-size: .8125rem; }
+.contact-page :where(h3, p, ul, dl, dd) { margin: 0; }
+.contact-page ul { list-style: none; padding: 0; }
+.contact-page :where(input:not([type="checkbox"]), select, textarea) {
+    min-height: var(--milo-control, 1.75rem); min-width: 0; max-width: 100%; padding: .2rem .4rem;
+    color: var(--foreground); background: var(--background); border: 1px solid var(--input); border-radius: .25rem;
+}
+.contact-page :where(button, input, select, textarea):focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.contact-page label > span { display: block; color: var(--muted-foreground); }
+.contact-page label:has(> textarea) > textarea { display: block; width: min(100%, 38rem); }
+.contact-page fieldset { min-width: 0; padding: .5rem; border: 1px solid var(--border); border-radius: .35rem; }
+.contact-page legend { padding-inline: .3rem; }
+.contact-page [role="alert"] { color: var(--destructive); }
+.contact-row, .contact-list-item { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.contact-stack { display: grid; align-content: start; gap: .6rem; }
+.contact-inline, .contact-presenter { display: inline-flex; align-items: center; gap: .45rem; text-align: start; min-width: 0; }
+.contact-open, .contact-tabs button, .filter-bar > button, .view-options > button:not([data-slot]) {
+    background: transparent; color: inherit; border: 0; border-radius: .25rem; padding: .3rem .5rem; min-height: var(--milo-control, 1.75rem);
+}
+.contact-open { flex: 1; text-align: start; min-width: 9rem; }
+.contact-page button[aria-pressed="true"], .contact-open:hover, .contact-tabs button:hover, .view-options > button:not([data-slot]):hover { background: var(--accent); color: var(--accent-foreground); }
+.contact-text { display: grid; overflow-wrap: anywhere; }
+.contact-text small, .contact-secondary, .contact-attributes dt { color: var(--muted-foreground); }
+.contact-list-item { min-height: 2rem; }
+.contact-list-item + .contact-list-item { border-block-start: 1px solid var(--border); }
+.contact-table { overflow-x: auto; }
+.contact-table table { width: 100%; border-collapse: collapse; }
+.contact-table :is(th,td) { text-align: start; padding: .25rem; border-block-end: 1px solid var(--border); overflow-wrap: anywhere; }
+.contact-avatar { width: 2rem; height: 2rem; object-fit: cover; border-radius: 50%; }
+.contact-tabs { display: flex; flex-wrap: wrap; gap: .3rem; }
+.contact-sidebar .contact-tabs { display: grid; }
+.contact-sidebar .contact-tabs button { text-align: start; }
+.contact-attributes { display: grid; gap: .35rem; overflow-wrap: anywhere; }
+.contact-attributes dd { white-space: pre-wrap; }
+.contact-sheet { box-sizing: border-box; max-width: min(95vw, 22rem); padding: 1rem; color: var(--foreground); background: var(--background); border: 1px solid var(--border); border-radius: .5rem; }
+.contact-sheet::backdrop { background: color-mix(in srgb, var(--foreground) 25%, transparent); }
+.contact-mobile { --milo-control: 44px; }
+.contact-mobile .contact-sheet { position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 32rem; padding-block-end: max(1rem, env(safe-area-inset-bottom)); }
+.contact-mobile select, .contact-mobile input, .contact-mobile textarea { font-size: 16px; }
+.contact-mobile .contact-secondary { flex-basis: 100%; order: 2; padding-inline-start: .5rem; }

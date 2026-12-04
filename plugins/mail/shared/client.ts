@@ -1,3 +1,4 @@
+import type { ContactMail } from "../../../sdk/typescript/contact-mail";
 import type { ActionReference } from "../../../sdk/typescript/index";
 
 export const owner = "pavlith.mail";
@@ -83,6 +84,7 @@ export interface Status {
 export type Operation = NonNullable<Status["kind"]>;
 
 interface Transport {
+    contactMail?: ContactMail;
     subscribeVisible?: (listener: (visible: boolean) => void) => () => void;
     query: <T>(id: string, input: Record<string, unknown>) => Promise<T>;
     invoke: (reference: ActionReference) => Promise<boolean>;
@@ -99,6 +101,7 @@ export function mailClient(transport: Transport) {
     }
     return {
         subscribeVisible: transport.subscribeVisible,
+        contactMail: transport.contactMail,
         draft: (id: string) => query<Draft | null>("draft", {id}),
         drafts: (after = "") => query<Draft[]>("drafts", {after}),
         saveDraft: (draft: Draft) => invoke("draft-save", draftArgs(draft)),

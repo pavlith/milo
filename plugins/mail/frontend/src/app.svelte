@@ -9,7 +9,7 @@
     import Sidebar from "./sidebar.svelte";
     import { activeMailboxFolder } from "../../shared/sidebar-selection";
     import StatusBar from "./status-bar.svelte";
-    import Button from "../../shared/button.svelte";
+    import Button from "../../../../sdk/typescript/ui/button.svelte";
     import Inbox from "../../shared/inbox.svelte";
     import Message from "../../shared/message.svelte";
 
@@ -17,7 +17,7 @@
     let surface = $state.raw<Surface>();
     let resources = $state.raw<readonly ActiveResource[]>([]);
     let subscribeRefresh = $state.raw<(listener: () => void) => () => void>();
-    let setResourceDirty: ((value: boolean) => void) | undefined;
+    let setResourceDirty = $state.raw<((value: boolean) => void) | undefined>();
     let setResourceTitle: ((title: { en: string; ru?: string }, icon?: ResourceIcon) => void) | undefined;
     let locale = $state<Locale>("en");
     let failed = $state(false);

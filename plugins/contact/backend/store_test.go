@@ -1,0 +1,114 @@
+package backend
+
+import (
+	"bytes"
+	"encoding/base64"
+	"fmt"
+	"image"
+	"image/jpeg"
+	"testing"
+)
+
+func TestContactDirectory(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	store, err := Open(ctx, dir)
+	must(t, err)
+	t.Cleanup(func() { _ = store.Close() })
+
+	org := Contact{ID: newID(), Kind: Organization, Name: "Студия"}
+	must(t, store.Save(ctx, org))
+	group := ContactGroup{ID: newID(), Name: "Команда"}
+	must(t, store.SaveGroup(ctx, group))
+
+	first := Contact{ID: newID(), Kind: Person, Name: "Анна", Organization: org.ID, Favorite: true, Groups: []string{group.ID},
+		Channels: []ContactChannel{{Kind: "email", Value: "anna@example.test"}, {Kind: "phone", Value: "+7 123 456"}}}
+	must(t, store.Save(ctx, first))
+	if store.Save(ctx, first) == nil {
+		t.Fatal("duplicate creation succeeded")
+	}
+	second := Contact{ID: newID(), Kind: Person, Name: "Анна П.", Notes: "Example",
+		Channels: []ContactChannel{{Kind: "phone", Value: "7123456"}, {Kind: "email", Value: "other@example.test"}}}
+	must(t, store.Save(ctx, second))
+	page, err := store.List(ctx, ListRequest{Search: "АННА СтУдИя", Group: group.ID, Favorite: true, Kind: Person})
+	must(t, err)
+	if len(page.Items) != 1 || page.Items[0].ID != first.ID {
+		t.Fatalf("filtered directory: %+v", page)
+	}
+	matches, err := store.Duplicates(ctx, first.ID)
+	must(t, err)
+	if len(matches) != 1 || matches[0].ID != second.ID {
+		t.Fatalf("duplicates: %+v", matches)
+	}
+	var avatar bytes.Buffer
+	must(t, jpeg.Encode(&avatar, image.NewRGBA(image.Rect(0, 0, 8, 8)), nil))
+	avatar64 := base64.StdEncoding.EncodeToString(avatar.Bytes())
+	must(t, store.SaveAvatar(ctx, EntryRef{second.ID, 1}, avatar64))
+	if store.Merge(ctx, EntryRef{first.ID, 1}, EntryRef{second.ID, 1}) == nil {
+		t.Fatal("stale merge succeeded")
+	}
+	must(t, store.Merge(ctx, EntryRef{first.ID, 1}, EntryRef{second.ID, 2}))
+	merged, err := store.Contact(ctx, second.ID)
+	must(t, err)
+	if merged == nil || merged.ID != first.ID || len(merged.Channels) != 3 || merged.Notes != "Example" ||
+		merged.Avatar != avatar64 || merged.Organization != org.ID || !merged.Favorite {
+		t.Fatalf("merged contact: %+v", merged)
+	}
+	must(t, store.Batch(ctx, Batch{Operation: "unfavorite", Entries: []EntryRef{{first.ID, merged.Revision}}}))
+	if store.Batch(ctx, Batch{Operation: "delete", Entries: []EntryRef{{org.ID, 1}, {first.ID, 1}}}) == nil {
+		t.Fatal("stale bulk operation succeeded")
+	}
+	after, err := store.Contact(ctx, first.ID)
+	must(t, err)
+	if after == nil || after.Organization != org.ID || after.Favorite {
+		t.Fatalf("rollback: %+v", after)
+	}
+	must(t, store.DeleteGroup(ctx, group.ID, 1))
+	after, err = store.Contact(ctx, first.ID)
+	must(t, err)
+	if len(after.Groups) != 0 {
+		t.Fatalf("group was not removed: %+v", after)
+	}
+	must(t, store.Batch(ctx, Batch{Operation: "delete", Entries: []EntryRef{{org.ID, 1}, {first.ID, after.Revision}}}))
+	must(t, store.Close())
+	store, err = Open(ctx, dir)
+	must(t, err)
+	gone, err := store.Contact(ctx, second.ID)
+	must(t, err)
+	if gone != nil {
+		t.Fatalf("deleted contact returned after reopen: %+v", gone)
+	}
+}
+
+func TestCursorAndSender(t *testing.T) {
+	ctx := t.Context()
+	store, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer store.Close()
+	for i := range pageSize + 2 {
+		must(t, store.Save(ctx, Contact{ID: newID(), Kind: Person, Name: fmt.Sprintf("Person %02d", i)}))
+	}
+	first, err := store.List(ctx, ListRequest{Sort: "reverse"})
+	must(t, err)
+	next, err := store.List(ctx, ListRequest{Sort: "reverse", After: first.Next})
+	must(t, err)
+	if len(first.Items) != pageSize || len(next.Items) != 2 || next.Next != "" || next.Items[1].Name != "Person 00" {
+		t.Fatalf("cursor pages: %+v %+v", first, next)
+	}
+	id, err := store.AddSender(ctx, "Ева", "Eva@example.test")
+	must(t, err)
+	same, err := store.AddSender(ctx, "Other name", "eva@example.test")
+	must(t, err)
+	matches, err := store.Recipients(ctx, "ева", false)
+	must(t, err)
+	if id != same || len(matches) != 1 || matches[0].Email != "Eva@example.test" || matches[0].Name != "Ева" {
+		t.Fatalf("recipient lookup: %+v", matches)
+	}
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}

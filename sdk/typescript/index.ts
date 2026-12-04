@@ -1,5 +1,7 @@
 import { normalizeLocale, type Locale } from "#i18n";
 
+import { contactMail, type ContactMail } from "#contact-mail";
+
 export * from "#i18n";
 
 /** Milo extension UI bridge, API version 1. Bundle this module into your HTML entrypoint. */
@@ -82,6 +84,7 @@ export function connect(timeoutMS = 3000): Promise<{
     notify: (message: Notification) => Promise<string>;
     invoke: (reference: ActionReference) => Promise<boolean>;
     query: <T>(id: string, input: Record<string, unknown>) => Promise<T>;
+    contactMail: ContactMail;
     themePreference: () => Promise<"light" | "dark" | "system">;
     close: () => void;
 }> {
@@ -187,6 +190,7 @@ export function connect(timeoutMS = 3000): Promise<{
                         call("settings.open", { id, args: section ? { section } : undefined }),
                     log: (message, level) => call("logger.write", { message, level }),
                     notify: (message) => call("notify.publish", message),
+                    contactMail: contactMail((request) => call("contact-mail", request)),
                     invoke: (reference) => call("action.invoke", reference),
                     query: (id, input) => call("data.query", { id, input }),
                     themePreference: () => call("settings.theme", null),

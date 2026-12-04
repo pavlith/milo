@@ -4,11 +4,13 @@
     "type": "module",
     "exports": {
         ".": "./index.ts",
+        "./contact-mail": "./contact-mail.ts",
         "./settings.css": "./settings.css",
         "./ui/*": "./ui/*"
     },
     "imports": {
-        "#i18n": "./i18n.ts"
+        "#i18n": "./i18n.ts",
+        "#contact-mail": "./contact-mail.ts"
     },
     "peerDependencies": {
         "svelte": "^5.0.0"
