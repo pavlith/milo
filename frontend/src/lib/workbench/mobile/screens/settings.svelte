@@ -8,7 +8,7 @@
     import { Switch } from "@milo-platform/ui/switch";
     import { t } from "$lib/i18n";
     import { actionIDs, workbenchOwner } from "@milo-platform/workbench/actions/ids";
-    import { availableSettingsCategory, filterSettings, filterSettingsPages } from "$lib/modules/settings/entries";
+    import { availableSettingsCategory, filterSettings, filterSettingsPages, groupSettings } from "$lib/modules/settings/entries";
     import { themeID } from "$lib/modules/settings/ids";
     import type { ThemeMode } from "$lib/platform/types";
     import { useSystemState } from "$lib/modules/system-state";
@@ -34,9 +34,10 @@
     let query = $state("");
     let failed = $state(false);
     const entries = $derived($settings.status === "ready" ? ($settings.value.entries ?? []).filter(mobileSetting) : []);
-    const categories = $derived([...new Set(entries.map(({ schema }) => schema.category))]);
+    const grouped = $derived(groupSettings(entries));
+    const categories = $derived([...grouped.keys()]);
     const category = $derived(availableSettingsCategory(categories, $settingsCategory ?? "appearance"));
-    const categoryEntries = $derived(entries.filter(({ schema }) => schema.category === category));
+    const categoryEntries = $derived(grouped.get(category) ?? []);
     const searching = $derived(!!query.trim());
     const results = $derived(searching ? filterSettings(entries, query, $t) : categoryEntries);
     const pages = $derived(filterSettingsPages($settingsPages, query, $t));

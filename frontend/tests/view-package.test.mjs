@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 import { latestRequest, mergePage, readPages } from "@milo-platform/view/pagination";
 import { toggleSelection } from "@milo-platform/view/selection";
 import { listDate, listDateFormatter } from "@milo-platform/view/dates";
+import { sortBy } from "@milo-platform/view/sorting";
+import { filterByText, searchTerms } from "@milo-platform/view/filtering";
+import { groupBy } from "@milo-platform/view/grouping";
 import * as mailPagination from "../../plugins/mail/shared/pagination.ts";
 import * as mailPresentation from "../../plugins/mail/shared/presentation.ts";
 
@@ -61,4 +64,29 @@ test("Mail and mobile Notifications consume keyed native lists from the view pac
         assert.ok(source.includes("<ListItem"));
     }
     assert.ok(read("plugins/mail/shared/inbox.svelte").includes("<EmptyState"));
+});
+
+test("view collection helpers preserve stable order, source arrays and multi-word matching", () => {
+    const items = [{ id: "a", group: "work", rank: 2, label: "Иван Петров" },
+        { id: "b", group: "home", rank: 1, label: "Alex Smith" },
+        { id: "c", group: "work", rank: 1, label: "Иван Сидоров" }];
+    assert.deepEqual(sortBy(items, item => item.rank, (a, b) => a - b).map(item => item.id), ["b", "c", "a"]);
+    assert.deepEqual(items.map(item => item.id), ["a", "b", "c"]);
+    assert.deepEqual(searchTerms("  ИВАН   петров "), ["иван", "петров"]);
+    assert.deepEqual(filterByText(items, searchTerms("ИВАН петров"), item => item.label), [items[0]]);
+    assert.equal(filterByText(items, [], item => item.label), items);
+    const groups = groupBy(items, item => item.group);
+    assert.deepEqual([...groups.keys()], ["work", "home"]);
+    assert.deepEqual(groups.get("work"), [items[0], items[2]]);
+});
+
+test("Mail sidebar shares disclosure branches while mounting folder queries only when expanded", () => {
+    const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
+    const tree = read("pkgs/view/tree-view.svelte");
+    assert.ok(tree.includes("{#each items as item (keyOf(item))}"));
+    assert.match(tree, /\{#if open\}\s*\{@render branchChildren\(item\)\}/);
+    const sidebar = read("plugins/mail/frontend/src/sidebar.svelte");
+    assert.ok(sidebar.includes("@milo-platform/view/tree-view.svelte"));
+    assert.ok(sidebar.includes("aria-expanded={isOpen}"));
+    assert.match(sidebar, /\{#snippet branchChildren\(account\)\}\s*<FolderPicker/);
 });

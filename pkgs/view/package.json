@@ -10,7 +10,11 @@
         "./dates": "./dates.ts",
         "./list-view.svelte": "./list-view.svelte",
         "./list-item.svelte": "./list-item.svelte",
-        "./empty-state.svelte": "./empty-state.svelte"
+        "./empty-state.svelte": "./empty-state.svelte",
+        "./sorting": "./sorting.ts",
+        "./filtering": "./filtering.ts",
+        "./grouping": "./grouping.ts",
+        "./tree-view.svelte": "./tree-view.svelte"
     },
     "peerDependencies": {
         "svelte": "^5.0.0"

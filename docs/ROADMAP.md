@@ -19,7 +19,7 @@ Huly Platform is an architectural reference, not a runtime dependency. Preserve 
 | A03 | Shared shadcn-svelte UI library | Completed; theme, portable UI and all 17 shadcn groups extracted | A02 |
 | A04 | Platform and plugin runtime consolidation | In progress; shared registries extracted; host adapters and resource model alignment remain | A02 |
 | A05 | Shared Workbench extraction | Implemented; latest package-export CI verification pending | A03, A04 |
-| A06 | Model and presentation primitives | In progress; shared view pagination, dates, selection and keyed list components extracted; CI pending | A04, A05 |
+| A06 | Model and presentation primitives | In progress; shared view collections, keyed lists and lazy disclosure trees extracted; DataTable and object presentation remain; CI pending | A04, A05 |
 | A07 | Mail plugin migration to shared primitives | In progress; initial view consumers migrated with A06 | A06 |
 | A08 | Consolidation, cleanup and Linux/Android verification | Planned | A07 |
 

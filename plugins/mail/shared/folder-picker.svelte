@@ -5,6 +5,8 @@
     import Button from "./button.svelte";
     import Icon from "./sidebar-icon.svelte";
     import { folderIcon } from "./folder-icon";
+    import ListView from "@milo-platform/view/list-view.svelte";
+    import ListItem from "@milo-platform/view/list-item.svelte";
 
     let {
         client,
@@ -80,9 +82,9 @@
         </select>
     </label>
 {:else if options.length}
-    <ul>
-        {#each options as folder (folder.id)}
-            <li>
+    <ListView items={options} keyOf={(folder) => folder.id}>
+        {#snippet row(folder)}
+            <ListItem>
                 <button
                     class="mail-folder"
                     data-selected={accountFolder?.id === folder.id || undefined}
@@ -94,9 +96,9 @@
                     <span class="mail-clip mail-folder-label">{folderLabel(t, folder)}</span>
                     {#if folder.unread}<span class="mail-unread-count" aria-label={`${t("cachedUnread")}: ${folder.unread}`}>{folder.unread}</span>{/if}
                 </button>
-            </li>
-        {/each}
-    </ul>
+            </ListItem>
+        {/snippet}
+    </ListView>
 {/if}
 {#if list.next}
     {#if mobile}

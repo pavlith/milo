@@ -16,6 +16,7 @@
         availableSettingsCategory,
         filterSettings,
         filterSettingsPages,
+        groupSettings,
         highlightSettingMatch,
         settingsSearchTerms,
     } from "./entries";
@@ -50,7 +51,8 @@
     });
     let terms = $derived(settingsSearchTerms(query));
     let all = $derived($settings.status === "ready" ? ($settings.value.entries ?? []) : []);
-    let categories = $derived([...new Set(all.map(({ schema }) => schema.category)), "extensions"]);
+    let grouped = $derived(groupSettings(all));
+    let categories = $derived([...grouped.keys(), "extensions"]);
     let page = $derived($pages.find(({ id }) => id === $selectedCategory));
     let pageResults = $derived(terms.length ? filterSettingsPages($pages, query, $t) : []);
     let previousPage: string | undefined;
@@ -62,7 +64,7 @@
         previousPage = page?.id;
     });
     let category = $derived(availableSettingsCategory(categories, $selectedCategory));
-    let categoryEntries = $derived(all.filter(({ schema }) => schema.category === category));
+    let categoryEntries = $derived(grouped.get(category) ?? []);
     let results = $derived(terms.length ? filterSettings(all, query, $t) : categoryEntries);
     let canReset = $derived(
         categoryEntries.some(({ overridden }) => overridden) &&

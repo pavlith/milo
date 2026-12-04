@@ -8,6 +8,7 @@
     import DraftNavigation from "../../shared/draft-navigation.svelte";
     import FolderPicker from "../../shared/folder-picker.svelte";
     import Icon from "../../shared/sidebar-icon.svelte";
+    import TreeView from "@milo-platform/view/tree-view.svelte";
 
     let { client, locale, activeFolder, subscribeRefresh }: {
         client: MailClient;
@@ -132,10 +133,9 @@
             </button>
         {/if}
 
-        {#each list.items as account (account.id)}
-            {@const isOpen = expanded.has(account.id)}
-            {@const syncing = job.current?.kind === "sync" && job.current.accountId === account.id && job.current.state === "running"}
-            <section class="mail-sidebar-account">
+        <TreeView items={list.items} keyOf={(account) => account.id} isExpanded={(account) => expanded.has(account.id)} branchClass="mail-sidebar-account">
+            {#snippet header(account, isOpen)}
+                {@const syncing = job.current?.kind === "sync" && job.current.accountId === account.id && job.current.state === "running"}
                 <div class="mail-sidebar-account-header">
                     <button class="mail-sidebar-account-toggle" type="button" aria-expanded={isOpen} title={account.address} onclick={() => toggle(account.id)}>
                         <span class="mail-sidebar-chevron" class:expanded={isOpen}><Icon name="chevron" /></span>
@@ -154,16 +154,18 @@
                         {/if}
                     {/if}
                 </div>
-                {#if isOpen}
-                    <FolderPicker {client} account={account.id} revision={job.current?.revision} {refreshVersion} {selected} {t} choose={(folder) => void open(folder)} />
-                {/if}
+            {/snippet}
+            {#snippet branchChildren(account)}
+                <FolderPicker {client} account={account.id} revision={job.current?.revision} {refreshVersion} {selected} {t} choose={(folder) => void open(folder)} />
+            {/snippet}
+            {#snippet footer(account)}
                 {#if job.current?.kind === "sync" && job.current.accountId === account.id && job.current.state !== "done"}
                     <p class="mail-sidebar-note mail-account-status" class:mail-error={job.current.state === "failed"} class:mail-muted={job.current.state !== "failed"} role={job.current.state === "failed" ? "alert" : "status"}>
                         {t(jobLabel(job.current))}
                     </p>
                 {/if}
-            </section>
-        {/each}
+            {/snippet}
+        </TreeView>
 
         {#if job.unavailable}<p class="mail-sidebar-note mail-error" role="alert">{t("statusFailed")}</p>{/if}
         {#if job.rejected === "sync" || job.rejected === "cancel"}

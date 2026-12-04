@@ -1,3 +1,6 @@
+import { sortBy } from "@milo-platform/view/sorting";
+import { filterByText, searchTerms } from "@milo-platform/view/filtering";
+import { groupBy } from "@milo-platform/view/grouping";
 import type { Translate } from "../../i18n.ts";
 import type { SettingsPage } from "@milo-platform/workbench/contributions";
 import type { PreferenceStorage } from "../../platform/types.ts";
@@ -9,29 +12,23 @@ export function applySettings(snapshot: Snapshot, change: Change): Snapshot {
     for (const entry of change.upsert ?? []) entries.set(entry.schema.id, entry);
     return {
         revision: change.revision,
-        entries: [...entries.values()].sort((a, b) => a.schema.id.localeCompare(b.schema.id)),
+        entries: sortBy([...entries.values()], entry => entry.schema.id, (a, b) => a.localeCompare(b)),
     };
 }
 
 export function filterSettings(entries: readonly Setting[], query: string, translate: (key: string) => string) {
     const words = settingsSearchTerms(query);
-    if (!words.length) return entries;
-    return entries.filter(({ schema }) => {
-        const text = [
+    return filterByText(entries, words, ({ schema }) => [
             schema.id,
             translate("settings.category." + schema.category),
             translate(schema.label),
             translate(schema.description ?? ""),
             ...(schema.options ?? []).map((option) => translate("settings.option." + option)),
-        ]
-            .join(" ")
-            .toLowerCase();
-        return words.every((word) => text.includes(word));
-    });
+        ].join(" "));
 }
 
 export function settingsSearchTerms(query: string) {
-    return query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return searchTerms(query);
 }
 
 export function highlightSettingMatch(text: string, terms: readonly string[]) {
@@ -71,8 +68,11 @@ export function availableSettingsCategory(categories: readonly string[], selecte
 
 export function filterSettingsPages(pages: readonly SettingsPage[], query: string, translate: Translate) {
     const terms = settingsSearchTerms(query);
-    return pages.filter(({ id, title, owner, extensionName, description }) => {
-        const text = [translate(title), id, owner, translate(extensionName), description && translate(description)].join(" ").toLowerCase();
-        return terms.every((term) => text.includes(term));
-    });
+    return filterByText(pages, terms, ({ id, title, owner, extensionName, description }) =>
+        [translate(title), id, owner, translate(extensionName), description && translate(description)].join(" ")
+    );
+}
+
+export function groupSettings(entries: readonly Setting[]) {
+    return groupBy(entries, entry => entry.schema.category);
 }
