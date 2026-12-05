@@ -47,7 +47,7 @@
             disabled={ref && actionDisabled(ref, activity.owner)}
             onclick={() => select(activity)}
         >
-            <Icon class="size-activity-icon" />
+            <Icon class="size-activity-icon" aria-hidden="true" />
         </Sidebar.MenuButton>
     </Sidebar.MenuItem>
 {/snippet}
@@ -56,19 +56,11 @@
     <Sidebar.Content>
         <Sidebar.Group class="px-1.5 py-2" role="navigation" aria-label={$t("workbench.left")}>
             <Sidebar.GroupContent>
-                <Sidebar.Menu class="gap-1">
-                    {#each activities.filter(({ placement }) => placement !== "footer") as activity (activity.id)}
-                        {@render activityButton(activity)}
-                    {/each}
-                </Sidebar.Menu>
+                {@render activityList(false)}
             </Sidebar.GroupContent>
         </Sidebar.Group>
     </Sidebar.Content>
     <Sidebar.Footer class="shrink-0 px-1.5 py-2">
-        <Sidebar.Menu class="gap-1">
-            {#each activities.filter(({ placement }) => placement === "footer") as activity (activity.id)}
-                {@render activityButton(activity)}
-            {/each}
-        </Sidebar.Menu>
+        {@render activityList(true)}
     </Sidebar.Footer>
 </Sidebar.Root>
