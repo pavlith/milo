@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Toolbar } from "@milo-platform/ui/toolbar";
     import { Button } from "@milo-platform/ui/button";
     import { MasterDetail } from "@milo-platform/view/layout";
     import ContactCard from "./contact-card.svelte";
@@ -15,8 +16,8 @@
         {#snippet master()}<strong>{t("keep")}</strong><ContactCard contact={keep} {t} />{/snippet}
         {#snippet detail()}<ContactCard contact={remove} {t} />{/snippet}
     </MasterDetail>
-    <div class="plugin-row">
+    <Toolbar aria-label={t("compare")}>
         <Button variant="primary" onclick={confirm}>{t("merge")}</Button>
         <Button variant="outline" onclick={cancel}>{t("cancel")}</Button>
-    </div>
+    </Toolbar>
 </section>
