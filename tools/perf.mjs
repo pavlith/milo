@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { resolve, relative } from "node:path";
 import { performance } from "node:perf_hooks";
 import { gzipSync } from "node:zlib";
 
@@ -22,28 +22,40 @@ for (const file of sources) {
 }
 const pkg = JSON.parse(read("frontend/package.json"));
 const assets = { files: 0, bytes: 0, gzipBytes: 0 };
+const assetRoot = resolve(root, "frontend/dist");
+const assetDetails = [];
+const byType = { js: { files: 0, bytes: 0, gzipBytes: 0 }, css: { files: 0, bytes: 0, gzipBytes: 0 } };
 function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const path = resolve(dir, entry.name);
         if (entry.isDirectory()) walk(path);
         else if (/\.(js|css)$/.test(entry.name)) {
             const data = readFileSync(path);
-            assets.files++;
-            assets.bytes += data.length;
-            assets.gzipBytes += gzipSync(data).length;
+            const gzipBytes = gzipSync(data).length;
+            const type = entry.name.endsWith(".css") ? "css" : "js";
+            for (const totals of [assets, byType[type]]) {
+                totals.files++;
+                totals.bytes += data.length;
+                totals.gzipBytes += gzipBytes;
+            }
+            assetDetails.push({ path: relative(assetRoot, path), type, bytes: data.length, gzipBytes });
         }
     }
 }
 let frontend = null, executableBytes = null;
-try { walk(resolve(root, "frontend/dist")); frontend = assets; } catch {}
+try {
+    walk(assetRoot);
+    frontend = { ...assets, byType, largest: assetDetails.sort((a, b) => b.gzipBytes - a.gzipBytes).slice(0, 10) };
+} catch {}
 try { executableBytes = statSync(resolve(root, "bin/milo")).size; } catch {}
 const report = {
     commit: git("rev-parse", "HEAD"),
     dirty: !!git("status", "--porcelain"),
-    environment: { platform: process.platform, arch: process.arch, node: process.version },
+    environment: { platform: process.platform, arch: process.arch, node: process.version, session: process.env.XDG_SESSION_TYPE ?? null },
     source,
     frontendDirectDependencies: Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).length,
     frontend,
+    buildCaveat: "Measures existing artifacts; rebuild at the recorded revision before comparing.",
     executableBytes,
     android: Object.fromEntries(["arm64", "amd64"].map(arch => {
         let apkBytes = null;
