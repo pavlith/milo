@@ -1,6 +1,7 @@
 <script lang="ts">
-    import Search from "@lucide/svelte/icons/search";
-    import * as InputGroup from "@milo-platform/ui/input-group";
+    import { SearchInput } from "@milo-platform/ui/search-input";
+    import { useWorkbenchPresentation } from "../../shared/components/context";
+    const { translate: t } = useWorkbenchPresentation();
 
     let {
         value = $bindable(""),
@@ -13,16 +14,6 @@
     } = $props();
 </script>
 
-<InputGroup.Root class="min-h-(--mobile-touch)">
-    <InputGroup.Addon><Search class="size-5" aria-hidden="true" /></InputGroup.Addon>
-    <InputGroup.Input
-        type="search"
-        class="mobile-search-input min-h-(--mobile-touch) text-(length:--mobile-input)"
-        bind:value
-        maxlength={256}
-        autocomplete="off"
-        enterkeyhint="search"
-        aria-label={label}
-        {placeholder}
-    />
-</InputGroup.Root>
+<SearchInput {value} {label} {placeholder} clearLabel={$t("settings.clearSearch")}
+    class="mobile-search-input" maxlength={256} autocomplete="off" enterkeyhint="search"
+    change={(next) => value = next} />
