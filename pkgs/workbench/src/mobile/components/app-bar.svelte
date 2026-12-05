@@ -27,7 +27,7 @@
 <header class="mobile-app-bar">
     {#if onback}
         <Button class="mobile-icon-button" size="icon" variant="ghost" aria-label={$t("mobile.back")} onclick={onback}>
-            <ArrowLeft />
+            <ArrowLeft aria-hidden="true" />
         </Button>
     {:else if home}
         <span class="mobile-mark" aria-hidden="true">m</span>
@@ -44,7 +44,7 @@
             bind:ref={overflowButton}
             onclick={onoverflow}
         >
-            <Ellipsis />
+            <Ellipsis aria-hidden="true" />
         </Button>
     {/if}
 </header>
