@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Toolbar } from "@milo-platform/ui/toolbar";
     import ContributionContent from "@milo-platform/workbench/components/contribution-content.svelte";
     import { horizontalScroll } from "@milo-platform/workbench/components/horizontal-scroll";
     import type { EditorStatus, StatusItem } from "@milo-platform/workbench/contributions";
@@ -25,20 +26,20 @@
         </div>
     {/if}
     <div use:horizontalScroll class="min-w-0 flex-1 scrollbar-none overflow-x-auto">
-        <div class="flex w-max min-w-full items-center gap-1">
+        <Toolbar variant="chrome" class="w-max min-w-full">
             {#each start as entry (entry)}
                 <div class="flex shrink-0 items-center">
                     <ContributionContent {entry} props={{}} />
                 </div>
             {/each}
-            <div class="ml-auto flex shrink-0 items-center gap-1">
+            <Toolbar variant="chrome" class="ms-auto shrink-0">
                 {#each end as entry (entry)}
                     <div class="flex shrink-0 items-center">
                         <ContributionContent {entry} props={{}} />
                     </div>
                 {/each}
-            </div>
-        </div>
+            </Toolbar>
+        </Toolbar>
     </div>
     {#each pinned as entry (entry)}
         <ContributionContent {entry} props={{}} />
