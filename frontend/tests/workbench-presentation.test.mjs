@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { splitHeaderActions } from "@milo-platform/workbench/components/header-actions";
+import { tabNavigationTarget } from "@milo-platform/workbench/components/editor-area/tab-navigation";
+import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
 const read = (path) => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
 
 test("desktop and editor presentation use host-independent contracts", () => {
@@ -97,4 +99,71 @@ test("desktop shell shares non-wrapping chrome without replacing pane or menu co
     assert.match(toolbar, /\.chrome\s*\{\s*flex-wrap:\s*nowrap/);
     const action = read("pkgs/workbench/src/shared/components/shell-action.svelte");
     assert.match(action, /aria-label=\{label\}/);
+});
+
+test("editor tab keyboard navigation wraps, respects visual direction and leaves modified keys alone", () => {
+    const ids = ["a", "b", "c"];
+    const event = (key, extra = {}) => ({ key, ...extra });
+    assert.equal(tabNavigationTarget(ids, "a", event("ArrowLeft")), "c");
+    assert.equal(tabNavigationTarget(ids, "c", event("ArrowRight")), "a");
+    assert.equal(tabNavigationTarget(ids, "b", event("Home")), "a");
+    assert.equal(tabNavigationTarget(ids, "b", event("End")), "c");
+    assert.equal(tabNavigationTarget(ids, "b", event("ArrowRight"), true), "a");
+    assert.equal(tabNavigationTarget(ids, "b", event("ArrowLeft"), true), "c");
+    assert.equal(tabNavigationTarget(ids, "b", event("ArrowRight", { ctrlKey: true })), undefined);
+    assert.equal(tabNavigationTarget(ids, "b", event("Home", { shiftKey: true })), undefined);
+    assert.equal(tabNavigationTarget(ids, "b", event("End", { isComposing: true })), undefined);
+    assert.equal(tabNavigationTarget(ids, "b", event("ArrowLeft", { defaultPrevented: true })), undefined);
+    assert.equal(tabNavigationTarget(ids, "missing", event("Home")), undefined);
+    assert.equal(tabNavigationTarget([], "a", event("ArrowRight")), undefined);
+    assert.equal(tabNavigationTarget(ids, "b", event("F10")), undefined);
+});
+
+test("focus restoration uses the current group's tab or falls back to its open-editor action", async (t) => {
+    const focused = [];
+    const button = { focus: () => focused.push("tab") };
+    const open = { focus: () => focused.push("open") };
+    const tab = { querySelector: () => button };
+    const group = {
+        contains: (node) => node === tab,
+        querySelector: () => open,
+    };
+    const nodes = new Map([["editor-group-main", group], ["editor-tab-a", tab]]);
+    const previous = Object.getOwnPropertyDescriptor(globalThis, "document");
+    Object.defineProperty(globalThis, "document", {
+        configurable: true, value: { getElementById: (id) => nodes.get(id) ?? null },
+    });
+    t.after(() => {
+        if (previous) Object.defineProperty(globalThis, "document", previous);
+        else delete globalThis.document;
+    });
+    const manager = { focusedGroup: { id: "main", activeId: "a" } };
+    await focusActiveEditor(manager);
+    nodes.set("editor-tab-a", { querySelector: () => button });
+    await focusActiveEditor(manager);
+    nodes.delete("editor-tab-a");
+    await focusActiveEditor(manager);
+    manager.focusedGroup.activeId = null;
+    await focusActiveEditor(manager);
+    assert.deepEqual(focused, ["tab", "open", "open", "open"]);
+});
+
+test("editor group controls and command center reuse shared UI without bypassing the editor runtime", () => {
+    const root = "pkgs/workbench/src/desktop/components/";
+    const group = read(root + "editor-area/editor-group.svelte");
+    assert.match(group, /tabNavigationTarget/);
+    assert.match(group, /manager\.focusTab\(target\)/);
+    assert.match(group, /actionIDs\.closeGroup/);
+    assert.match(group, /actionIDs\.split/);
+    assert.match(group, /<EmptyState/);
+    const menu = read(root + "editor-area/open-editor-menu.svelte");
+    assert.match(menu, /<Toolbar variant="chrome"/);
+    assert.match(menu, /<ShellAction/);
+    assert.match(menu, /data-open-tab/);
+    const command = read(root + "command.svelte");
+    for (const component of ["LoadingState", "EmptyState", "ErrorState"]) {
+        assert.ok(command.includes("<" + component));
+    }
+    assert.match(command, /onCloseAutoFocus=\{restoreFocus\}/);
+    assert.match(command, /session\.cancel\(\)/);
 });
