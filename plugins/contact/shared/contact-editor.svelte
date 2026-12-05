@@ -10,7 +10,8 @@
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { EmptyState } from "@milo-platform/ui/empty-state";
     import { Button } from "@milo-platform/ui/button";
-    import { blank, resourceContact, type Contact, type ContactClient, type Group, type Summary } from "./client";
+    import { blank, contactTitle, resourceContact, type Contact, type ContactClient, type Group, type Summary } from "./client";
+    import { latestRequest } from "@milo-platform/view/pagination";
     import { translator, type Locale } from "./i18n";
     import ChannelsEditor from "./channels-editor.svelte";
     import ContactCard from "./contact-card.svelte";
@@ -39,6 +40,7 @@
     let message = $state<"saveFailed" | "actionFailed" | "mailUnavailable">();
     let mailReady = $state(false);
     let alive = true;
+    const comparison = latestRequest();
     const presenters = { person: ContactPresenter, organization: ContactPresenter };
     const fingerprint = ({ avatar: _avatar, ...value }: Contact) => JSON.stringify(value);
     let dirty = $derived(!!contact && (fingerprint(contact) !== baseline || (contact.avatar ?? "") !== baselineAvatar));
@@ -58,10 +60,7 @@
         contact = value;
         baseline = fingerprint(value);
         baselineAvatar = value.avatar ?? "";
-        if (value.revision) {
-            const title = Array.from(value.name.replace(/[\u0000-\u001f\u007f]/g, " ")).slice(0, 150).join("");
-            onTitle({ en: title, ru: title });
-        }
+        if (value.revision) onTitle(contactTitle(value.name));
     }
     async function load() {
         loading = true;
@@ -123,12 +122,13 @@
         finally { if (alive) busy = false; }
     }
     async function compare(item: Summary) {
+        const current = comparison.begin();
         message = undefined;
         try {
             const result = await client.get(item.id);
             if (!result) throw new Error("Contact unavailable");
-            if (alive) mergeWith = result;
-        } catch { if (alive) message = "actionFailed"; }
+            if (current()) mergeWith = result;
+        } catch { if (current()) message = "actionFailed"; }
     }
     async function write(email: string) {
         message = undefined;
@@ -139,7 +139,7 @@
     onMount(() => {
         void load();
         void client.contactMail?.available().then((ready) => { if (alive) mailReady = ready; }).catch(() => {});
-        return () => { alive = false; };
+        return () => { alive = false; comparison.invalidate(); };
     });
 </script>
 
@@ -214,7 +214,8 @@
                 </Toolbar>
             </form>
         {:else if mergeWith}
-            <MergeComparer keep={contact} remove={mergeWith} {t} confirm={() => void merge()} cancel={() => { mergeWith = undefined; }} />
+            <MergeComparer keep={contact} remove={mergeWith} {t} {busy}
+                confirm={() => void merge()} cancel={() => { comparison.invalidate(); mergeWith = undefined; }} />
         {:else}
             <ContactCard {contact} {t} {organization} write={mailReady ? write : undefined} edit={() => { editing = true; }} />
             {#if contact.groups.length}

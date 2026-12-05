@@ -19,7 +19,6 @@
 .contact-avatar { width: 2rem; height: 2rem; object-fit: cover; border-radius: 50%; }
 .contact-tabs { display: flex; flex-wrap: wrap; gap: .3rem; }
 .contact-sidebar .contact-tabs { display: grid; }
-.contact-sidebar .contact-tabs button { justify-content: flex-start; text-align: start; }
 .contact-attributes { display: grid; gap: .35rem; overflow-wrap: anywhere; }
 .contact-attributes dd { white-space: pre-wrap; }
 .plugin-mobile .contact-secondary { flex-basis: 100%; order: 2; padding-inline-start: .5rem; }

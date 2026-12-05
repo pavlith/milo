@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { onMount } from "svelte";
+    import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
+    import { NavigationItem } from "@milo-platform/ui/sidebar/navigation";
     import ContactsTabs from "../../shared/contacts-tabs.svelte";
     import { type ContactClient, type Group } from "../../shared/client";
     import { translator, type Locale } from "../../shared/i18n";
@@ -21,8 +22,11 @@
     function browse(section: string) {
         void client.browse(section).catch(() => { failed = true; });
     }
+    $effect(() => {
+        active;
+        untrack(() => void refresh());
+    });
     onMount(() => {
-        void refresh();
         const release = onRefresh(refresh);
         return () => { revision++; release(); };
     });
@@ -33,8 +37,8 @@
     {#if groups.length}
         <ul class="plugin-stack">
             {#each groups as group (group.id)}
-                <li><Button variant="ghost" aria-current={active === "group:" + group.id ? "page" : undefined}
-                    onclick={() => browse("group:" + group.id)}>{group.name}</Button></li>
+                <li><NavigationItem label={group.name} selected={active === "group:" + group.id}
+                    onclick={() => browse("group:" + group.id)} /></li>
             {/each}
         </ul>
     {/if}

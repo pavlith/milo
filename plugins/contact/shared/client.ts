@@ -69,6 +69,12 @@ export function contactClient(bridge: OwnedTransport) {
 
 export type ContactClient = ReturnType<typeof contactClient>;
 export const sections = ["all", "favorites", "persons", "organizations", "groups"] as const;
+
+export function contactTitle(name: string) {
+    const text = name.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 160).replace(/[\uD800-\uDBFF]$/u, "").trim();
+    return { en: text, ru: text };
+}
+
 export function viewFor(resource: string): View {
     return {
         search: "", kind: resource === "persons" ? "person" : resource === "organizations" ? "organization" : "",

@@ -5,7 +5,7 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
     import { clearSelection, resolveSelection, selectedCount, selectPage } from "@milo-platform/view/selection";
-    import { untrack } from "svelte";
+    import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { DataTable } from "@milo-platform/view/table";
     import { PageStatus } from "@milo-platform/view/page-status";
@@ -21,8 +21,9 @@
     import { viewFor, type BatchOperation, type ContactClient, type Group, type Summary, type View } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource = "all", mobile = false }: {
-        client: ContactClient; locale: Locale; resource?: string; mobile?: boolean;
+    let { client, locale, resource = "all", mobile = false, onGroupTitle, onReturn }: {
+        client: ContactClient; locale: Locale; resource?: string; mobile?: boolean; onGroupTitle?: (name: string) => void;
+        onReturn?: (refresh: () => void) => () => void;
     } = $props();
     let t = $derived(translator(locale));
     let section = $state(untrack(() => resource));
@@ -30,6 +31,7 @@
     let layout = $state<"list" | "table">("list");
     let grouped = $state(false);
     let groups = $state.raw<Group[]>([]);
+    let sectionGroup = $derived(groups.find((group) => "group:" + group.id === section));
     let groupError = $state(false);
     let batchGroup = $state("");
     let selectMode = $state(false);
@@ -64,6 +66,12 @@
     });
 
     $effect(() => {
+        if (sectionGroup) onGroupTitle?.(sectionGroup.name);
+    });
+
+    onMount(() => onReturn?.(refresh));
+
+    $effect(() => {
         section;
         view.search; view.kind; view.favorite; view.group; view.sort;
         untrack(() => {
@@ -77,6 +85,11 @@
         section = next;
         view = viewFor(next);
     }
+    function openGroup(id: string) {
+        const next = "group:" + id;
+        if (mobile) switchSection(next);
+        else void launch(() => client.browse(next));
+    }
     async function loadGroups() {
         const current = groupsRequest.begin();
         groupError = false;
@@ -84,6 +97,11 @@
             const loaded = await client.groups();
             if (current()) groups = loaded;
         } catch { if (current()) groupError = true; }
+    }
+    function refresh() {
+        selection = clearSelection();
+        void loadGroups();
+        if (section !== "groups") void list.refresh();
     }
     async function launch(operation: () => Promise<void>) {
         failed = false;
@@ -126,7 +144,10 @@
 </script>
 
 <section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("contacts")} tabindex="-1" bind:this={surface}>
-    {#if mobile}<ContactsTabs {t} active={section} change={switchSection} />{/if}
+    {#if mobile}
+        <ContactsTabs {t} active={section} change={switchSection} mobile />
+        {#if sectionGroup}<h2>{sectionGroup.name}</h2>{/if}
+    {/if}
     <Toolbar aria-label={t("actions")}>
         <Button variant="primary" onclick={() => launch(() => client.create("person"))}>{t("create")}</Button>
         <Button variant="outline" onclick={() => launch(() => client.create("organization"))}>{t("createOrg")}</Button>
@@ -138,10 +159,10 @@
         </ErrorState>
     {/if}
     {#if section === "groups"}
-        <Groups {client} {groups} {t} {mobile} refresh={loadGroups} open={(id) => switchSection("group:" + id)} />
+        <Groups {client} {groups} {t} {mobile} refresh={loadGroups} open={openGroup} />
     {:else}
         <FilterBar label={t("filters")}>
-            {#snippet search()}<ContactSearch bind:value={view.search} label={t("search")} clearLabel={t("clear")} />{/snippet}
+            {#snippet search()}<ContactSearch bind:value={view.search} label={t("search")} clearLabel={t("clearSearch")} />{/snippet}
             <FilterButton label={t("favorites")} active={view.favorite} onclick={() => { view.favorite = !view.favorite; }} />
             <ValueSelector label={t("kind")} value={view.kind} change={(kind) => { view.kind = kind; }}
                 options={[{ value: "", label: t("everyone") }, { value: "person", label: t("person") }, { value: "organization", label: t("organization") }]} />
@@ -160,7 +181,7 @@
                 <FilterButton label={t("grouped")} active={grouped} onclick={() => { grouped = !grouped; }} />
             {/if}
             <FilterButton label={t("select")} active={selectMode} onclick={() => { selectMode = !selectMode; selection = clearSelection(); }} />
-            <Button variant="ghost" disabled={list.loading} onclick={() => { selection = clearSelection(); void list.refresh(); }}>{t("reload")}</Button>
+            <Button variant="ghost" disabled={list.loading} onclick={refresh}>{t("reload")}</Button>
         </ViewOptions>
         {#if selectMode}
             <SelectionToolbar label={t("bulk")} count={selectedCount(selection)} limit={selectionLimit}
@@ -188,7 +209,8 @@
         {#if list.items.length}
             {#if layout === "table" && !mobile}
                 <DataTable items={list.items} {columns} keyOf={(item) => item.id} minWidth="30rem" aria-label={t("contacts")}
-                    selected={(item) => selection.includes(item.id)} selection={{ label: t("select"), render: selectItem }}
+                    selected={(item) => selection.includes(item.id)}
+                    selection={selectMode ? { label: t("select"), render: selectItem } : undefined}
                     actions={{ label: t("actions"), render: itemActions }}>
                     {#snippet cell(item, column)}
                         {#if column.id === "name"}{@render openItem(item)}
