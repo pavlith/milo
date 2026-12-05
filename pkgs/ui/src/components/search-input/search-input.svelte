@@ -10,18 +10,17 @@
         label: string;
         clearLabel: string;
         change: (value: string) => void;
+        ref?: HTMLInputElement | null;
     };
 
     let {
-        value, label, clearLabel, maxlength = 64, change, disabled, readonly, oninput,
+        value, label, clearLabel, maxlength = 64, change, disabled, readonly, oninput, ref = $bindable(null),
         placeholder = label, "aria-label": ariaLabel = label, ...attributes
     }: Props = $props();
 
-    let input = $state<HTMLInputElement | null>(null);
-
     function clear() {
         change("");
-        input?.focus();
+        ref?.focus();
     }
 </script>
 
@@ -29,7 +28,7 @@
     <SearchIcon aria-hidden="true" />
     <Input
         {...attributes}
-        bind:ref={input}
+        bind:ref
         type="search"
         {value}
         {maxlength}
