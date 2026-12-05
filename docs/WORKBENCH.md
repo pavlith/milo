@@ -71,6 +71,10 @@ The 24 px Status Bar truncates long editor titles and gives contributed items ho
 
 The Activity Bar follows the fixed icon sidebar from `sidebar-09` and the content and footer structure in `sidebar-16`. The selected activity has a blue marker. Its button is filled while its Primary Sidebar is visible. Clicking the selected activity toggles the sidebar. Clicking another selects it and shows its views when available. The selected ID and its owner are stored in the WebKit profile and restored when the contribution returns. Deactivation hides its views and removes the active marker. Uninstall through Milo clears that owner’s selection. Both sidebars have close controls and remain hidden when they have no content. Settings opens the application dialog from the Activity Bar footer. Welcome is available through Help, Open Tab and Search. [Official sidebar blocks](https://www.shadcn-svelte.com/blocks/sidebar)
 
+## Shared settings controls
+
+Desktop and Android system settings share a schema-driven SettingControl for choice and boolean values and the UI SearchInput with a localized clear action. Desktop retains SettingsRow, search focus restoration, contributed settings pages and reset confirmation. Android retains its touch-oriented section layout and theme migration/session fallback. The host owns asynchronous setting updates, reset operations and pending state; the controls do not persist settings themselves.
+
 ## Mobile Workbench
 
 Android renders Home, Search and Settings with an App Bar and Bottom
