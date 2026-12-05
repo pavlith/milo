@@ -99,6 +99,7 @@
     </ErrorState>
     {:else if !loaded||!draft}<LoadingState message={t("draftLoading")} />
     {:else}
+        {@const current = draft}
         <Toolbar aria-label={t("draft")}>
             <Button variant="primary" loading={job.busy} disabled={locked||saving||!draft.account||!(draft.to||draft.cc||draft.bcc)} onclick={send}>{t("sendMail")}</Button>
             <Button variant="outline" disabled={locked||saving||!draft.account||(!dirty&&draft.version>0)} onclick={()=>save()}>{t("saveDraft")}</Button>
@@ -114,32 +115,32 @@
         {#if draft.state==="uncertain"}<ErrorState message={t("sendUncertain")} />{/if}
         {#if !accounts.length}<p class="mail-muted">{t("noAccounts")} <Button variant="ghost" onclick={()=>client.settings("add").catch(()=>{loadFailed=true;})}>{t("settings")}</Button></p>{/if}
         <FormField label={t("account")} disabled={locked}>
-            {#snippet children(control)}<Select {...control} bind:value={draft.account} onchange={edited}>
+            {#snippet children(control)}<Select {...control} bind:value={current.account} onchange={edited}>
                 <option value="">{t("account")}</option>
-                {#if draft.account&&!accounts.some(a=>a.id===draft?.account)}<option value={draft.account}>{draft.account}</option>{/if}
+                {#if current.account&&!accounts.some(a=>a.id===current.account)}<option value={current.account}>{current.account}</option>{/if}
                 {#each accounts as item (item.id)}<option value={item.id}>{item.address}</option>{/each}
             </Select>{/snippet}
         </FormField>
         {#if next}<Button variant="outline" onclick={()=>more()}>{t("moreAccounts")}</Button>{/if}
         <FormField label={t("to")} disabled={locked}>
-            {#snippet children(control)}<Input {...control} bind:value={draft.to} oninput={() => { edited(); recipientEdited = true; }} maxlength={512} />{/snippet}
+            {#snippet children(control)}<Input {...control} bind:value={current.to} oninput={() => { edited(); recipientEdited = true; }} maxlength={512} />{/snippet}
         </FormField>
         {#if contactPickerAvailable && client.contactMail && !locked}
             <ContactRecipients api={client.contactMail} {t} value={draft.to} active={recipientEdited}
                 change={(value) => { if (draft) draft.to = value; recipientEdited = false; edited(); }} />
         {/if}
         <FormField label={t("cc")} disabled={locked}>
-            {#snippet children(control)}<Input {...control} bind:value={draft.cc} oninput={edited} maxlength={512}/>{/snippet}
+            {#snippet children(control)}<Input {...control} bind:value={current.cc} oninput={edited} maxlength={512}/>{/snippet}
         </FormField>
         <FormField label={t("bcc")} disabled={locked}>
-            {#snippet children(control)}<Input {...control} bind:value={draft.bcc} oninput={edited} maxlength={512}/>{/snippet}
+            {#snippet children(control)}<Input {...control} bind:value={current.bcc} oninput={edited} maxlength={512}/>{/snippet}
         </FormField>
         <FormField label={t("subject")} disabled={locked}>
-            {#snippet children(control)}<Input {...control} bind:value={draft.subject} oninput={edited} maxlength={512}/>{/snippet}
+            {#snippet children(control)}<Input {...control} bind:value={current.subject} oninput={edited} maxlength={512}/>{/snippet}
         </FormField>
         <div class="mail-compose-body">
             <FormField label={t("body")} disabled={locked}>
-                {#snippet children(control)}<Textarea {...control} bind:value={draft.body} oninput={edited} maxlength={5000} rows={12} />{/snippet}
+                {#snippet children(control)}<Textarea {...control} bind:value={current.body} oninput={edited} maxlength={5000} rows={12} />{/snippet}
             </FormField>
         </div>
         <p class="mail-muted">{t("draftCloseHint")}</p>
