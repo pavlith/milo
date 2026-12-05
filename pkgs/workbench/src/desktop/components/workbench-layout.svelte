@@ -6,7 +6,8 @@
     import LeftSidebar from "@milo-platform/workbench/components/left-sidebar.svelte";
     import EditorArea from "@milo-platform/workbench/components/editor-area/editor-area.svelte";
     import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
-    import { Button } from "@milo-platform/ui/button";
+    import { Toolbar } from "@milo-platform/ui/toolbar";
+    import ShellAction from "../../shared/components/shell-action.svelte";
     import * as Sidebar from "@milo-platform/ui/sidebar";
     import { ResizableHandle, ResizablePane, ResizablePaneGroup } from "@milo-platform/ui/resizable";
     import type { EditorManager } from "@milo-platform/workbench/editors/manager";
@@ -217,25 +218,23 @@
 {/snippet}
 
 {#snippet sidebarHeader(region: "primary" | "secondary", title: string)}
-    <div class={["h-editor-tab flex shrink-0 items-center justify-between gap-1 ps-3 pe-1", region === "secondary" && "border-b"]}>
+    <Toolbar variant="chrome" class={["h-editor-tab shrink-0 justify-between ps-3 pe-1", region === "secondary" && "border-b"]}>
         <h2 id={`${region}-title`} data-workbench-focus tabindex="-1" class="ui-focus min-w-0 truncate text-sm font-medium">{title}</h2>
         {#if region === "primary"}
-            <div class="flex shrink-0 items-center gap-0.5">
+            <Toolbar variant="chrome" class="shrink-0" style="--milo-toolbar-gap: 2px">
                 {#each primaryViews as entry (entry.id)}
                     {#if entry.refresh}<ViewRefreshButton refresh={entry.refresh} title={entry.title} />{/if}
                 {/each}
-            </div>
+            </Toolbar>
         {:else}
-            <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={$t("workbench.layout.close", title)}
+            <ShellAction
+                label={$t("workbench.layout.close", title)}
                 onclick={() => void actions.invoke({ id: paneAction(region) })}
             >
                 <X />
-            </Button>
+            </ShellAction>
         {/if}
-    </div>
+    </Toolbar>
 {/snippet}
 
 <Sidebar.Provider data-region="body" class="h-auto flex-1 overflow-hidden">
