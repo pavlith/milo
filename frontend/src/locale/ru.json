@@ -211,6 +211,7 @@
     "settings.option.system": "Как в системе",
     "settings.description": "Поиск и изменение настроек Milo.",
     "settings.search": "Поиск настроек",
+    "settings.clearSearch": "Очистить поиск",
     "settings.results": "Результаты поиска",
     "settings.resultCount": "Найдено: {0}",
     "settings.overridden": "Изменено",
