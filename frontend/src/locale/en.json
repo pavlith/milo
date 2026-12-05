@@ -211,6 +211,7 @@
     "settings.option.system": "System",
     "settings.description": "Search and change Milo preferences.",
     "settings.search": "Search settings",
+    "settings.clearSearch": "Clear search",
     "settings.results": "Search results",
     "settings.resultCount": "{0} found",
     "settings.overridden": "Overridden",
