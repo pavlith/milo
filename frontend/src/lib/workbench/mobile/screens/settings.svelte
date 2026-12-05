@@ -15,7 +15,7 @@
     import { useSystemState } from "$lib/modules/system-state";
     import type { Setting } from "../../../../../bindings/github.com/pavlith/milo/services/settings/models";
     import ListItem from "@milo-platform/workbench/mobile/components/list-item.svelte";
-    import SearchField from "@milo-platform/workbench/mobile/components/search-field.svelte";
+    import { SearchInput } from "@milo-platform/ui/search-input";
     import Section from "@milo-platform/workbench/mobile/components/section.svelte";
     import State from "@milo-platform/workbench/mobile/components/state.svelte";
     import { aboutAction, getMobileContext } from "../context";
@@ -115,7 +115,8 @@
         {@render themeOptions("mobile-session-theme", themeModes)}
     </div>
 {:else}
-    <SearchField bind:value={query} label={$t("settings.search")} />
+    <SearchInput value={query} label={$t("settings.search")} clearLabel={$t("settings.clearSearch")}
+        maxlength={256} autocomplete="off" enterkeyhint="search" change={(value) => query = value} />
     {#if !searching}
         <label class="grid gap-1">
             <span class="font-medium">{$t("settings.categories")}</span>
