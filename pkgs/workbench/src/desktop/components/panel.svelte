@@ -2,6 +2,8 @@
     import ContributionContent from "@milo-platform/workbench/components/contribution-content.svelte";
     import { horizontalScroll } from "@milo-platform/workbench/components/horizontal-scroll";
     import { Button } from "@milo-platform/ui/button";
+    import { Toolbar } from "@milo-platform/ui/toolbar";
+    import ShellAction from "../../shared/components/shell-action.svelte";
     import {
         DropdownMenu,
         DropdownMenuContent,
@@ -64,7 +66,7 @@
     class="@container/output-panel h-full min-h-0 min-w-0 gap-0 overflow-hidden"
     aria-label={$t("workbench.panel")}
 >
-    <div class="bg-sidebar flex shrink-0 items-center gap-1 border-b px-1">
+    <Toolbar variant="chrome" class="bg-sidebar shrink-0 border-b px-1">
         <div class="flex min-w-0 flex-1 items-center" bind:clientWidth={railWidth}>
             <div bind:this={tabs} use:horizontalScroll class="min-w-0 flex-1 scrollbar-thin overflow-x-auto">
                 <div class="w-max" bind:clientWidth={tabsWidth}>
@@ -103,26 +105,20 @@
                 </DropdownMenu>
             {/if}
         </div>
-        <Button
-            variant="ghost"
-            size="icon-xs"
-            title={maximizeLabel}
-            aria-label={maximizeLabel}
+        <ShellAction
+            label={maximizeLabel}
             aria-pressed={maximized}
             onclick={() => void actions.invoke({ id: actionIDs.maximizePanel })}
         >
             {#if maximized}<Minimize2 />{:else}<Maximize2 />{/if}
-        </Button>
-        <Button
-            variant="ghost"
-            size="icon-xs"
-            title={closeLabel}
-            aria-label={closeLabel}
+        </ShellAction>
+        <ShellAction
+            label={closeLabel}
             onclick={() => void actions.invoke({ id: paneAction("panel") })}
         >
             <X />
-        </Button>
-    </div>
+        </ShellAction>
+    </Toolbar>
     {#each panels as entry (entry)}
         {@const visible = open && selected === entry}
         <Tabs.Content value={entry.id} class="min-h-0 min-w-0 overflow-hidden">
