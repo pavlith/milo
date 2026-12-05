@@ -167,3 +167,32 @@ test("editor group controls and command center reuse shared UI without bypassing
     assert.match(command, /onCloseAutoFocus=\{restoreFocus\}/);
     assert.match(command, /session\.cancel\(\)/);
 });
+
+test("settings share schema controls and search without changing platform preference ownership", () => {
+    const desktop = read("frontend/src/lib/modules/settings/settings-dialog.svelte");
+    const mobile = read("frontend/src/lib/workbench/mobile/screens/settings.svelte");
+    const control = read("frontend/src/lib/modules/settings/setting-control.svelte");
+    for (const source of [desktop, mobile]) {
+        assert.match(source, /<SettingControl/);
+        assert.match(source, /<SearchInput/);
+        assert.match(source, /settings\.clearSearch/);
+        assert.match(source, /updateSetting\(schema,/);
+        assert.match(source, /resetSettingsCategory\(/);
+        assert.doesNotMatch(source, /<Switch\b/);
+    }
+    assert.match(desktop, /bind:ref=\{search\}/);
+    assert.match(desktop, /<SettingsRow>/);
+    assert.match(mobile, /preferences\.finishMigration\(\)/);
+    assert.match(mobile, /themeOptions/);
+    assert.match(control, /<Select/);
+    assert.match(control, /<Switch/);
+    assert.match(control, /settingOptionLabel/);
+    assert.match(control, /next !== text/);
+    const search = read("pkgs/ui/src/components/search-input/search-input.svelte");
+    assert.match(search, /ref = \$bindable\(null\)/);
+    assert.match(search, /ref\?\.focus\(\)/);
+    const left = read("pkgs/workbench/src/desktop/components/left-sidebar.svelte");
+    assert.match(left, /\{#snippet activityList\(/);
+    assert.match(left, /\{@render activityList\(false\)\}/);
+    assert.match(left, /\{@render activityList\(true\)\}/);
+});
