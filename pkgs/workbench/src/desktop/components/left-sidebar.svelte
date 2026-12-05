@@ -52,6 +52,14 @@
     </Sidebar.MenuItem>
 {/snippet}
 
+{#snippet activityList(footer: boolean)}
+    <Sidebar.Menu class="gap-1">
+        {#each activities.filter(({ placement }) => (placement === "footer") === footer) as activity (activity.id)}
+            {@render activityButton(activity)}
+        {/each}
+    </Sidebar.Menu>
+{/snippet}
+
 <Sidebar.Root data-region="left" class="w-activity-bar shrink-0 border-e">
     <Sidebar.Content>
         <Sidebar.Group class="px-1.5 py-2" role="navigation" aria-label={$t("workbench.left")}>
