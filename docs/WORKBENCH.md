@@ -77,6 +77,11 @@ Desktop and Android system settings share a schema-driven SettingControl for cho
 
 ## Mobile Workbench
 
+Mobile search uses the shared clearable SearchInput with touch density. Bottom navigation remains horizontally scrollable and brings the active destination into view. The shell uses the unzoomed visual viewport when available and the layout viewport as fallback, and releases resize listeners with the runtime lifetime. In a compact or obscured viewport, focused text fields can hide the navigation rail to preserve editing space. Native plugin overlays consume Back through their cancel event before route navigation; busy overlays retain ownership of dismissal. Sheets use native system bar or CSS safe-area insets and the visible viewport. Narrow (up to 360 CSS px) and tablet (768 CSS px and wider) rules supplement the shared density tokens.
+
+The UI07 acceptance matrix for UI08 includes 320/360/412 CSS px, tablet and landscape, software keyboard resize and pan, active destination visibility, screen-reader focus, Back while an overlay is open or busy, and safe areas on a native Android device. The implementation and source contracts do not replace device testing.
+
+
 Android renders Home, Search and Settings with an App Bar and Bottom
 Navigation. Nested screens and editor resources use the full screen.
 Shared editor navigation opens and focuses resources, and Back closes
