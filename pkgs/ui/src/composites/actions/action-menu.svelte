@@ -24,16 +24,28 @@
     import Button from "../../components/button/button.svelte";
     import NativeOverlay from "./native-overlay.svelte";
 
-    let { label, context, closeLabel, groups, sheet, fallback }: {
+    let { label, context, closeLabel, groups, sheet, fallback, onError }: {
         label: string;
         context?: string;
         closeLabel: string;
         groups: readonly ActionGroup[];
         sheet?: boolean;
         fallback?: () => HTMLElement | undefined;
+        onError?: (error: unknown, action: LocalAction) => void;
     } = $props();
 
     let overlay: NativeOverlay;
+    async function invoke(action: LocalAction) {
+        if (action.disabled) return;
+        const origin = overlay.dismiss();
+        try {
+            await action.run(origin);
+        } catch (error) {
+            if (onError) onError(error, action);
+            else console.error("Local action failed", action.id, error);
+        }
+    }
+
     export function show(origin?: HTMLElement) {
         void tick().then(() => overlay?.show(origin));
     }
@@ -45,10 +57,7 @@
         <div class="actions" role="group" aria-label={group.label}>
             {#each group.actions as action (action.id)}
                 <Button variant={action.destructive ? "destructive" : "outline"} disabled={action.disabled}
-                    aria-pressed={action.pressed} onclick={() => {
-                        const origin = overlay.dismiss();
-                        void action.run(origin);
-                    }}>
+                    aria-pressed={action.pressed} onclick={() => invoke(action)}>
                     {@render action.icon?.()}
                     <span>{action.label}</span>
                     {#if action.shortcut}<kbd>{action.shortcut}</kbd>{/if}

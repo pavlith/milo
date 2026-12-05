@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { Select } from "@milo-platform/ui/select";
     import { onMount, untrack } from "svelte";
     import { observeStatus } from "./status.svelte";
@@ -234,7 +237,7 @@
             <Button variant="ghost" onclick={() => selectText(senderText)} disabled={!message.From}>{t("selectSender")}</Button>
             <Button variant="ghost" onclick={() => selectText(body)} disabled={!message.TextBody}>{t("selectText")}</Button>
         </div>
-        {#if contactFailed}<p class="mail-chrome mail-error" role="alert">{t("contactsUnavailable")}</p>{/if}
+        {#if contactFailed}<ErrorState class="mail-chrome mail-error" message={t("contactsUnavailable")} />{/if}
         {#if moving && !moved}
             <div class="mail-chrome mail-stack mail-move-picker">
                 <label class="mail-select-label">
@@ -255,17 +258,17 @@
             </div>
         {/if}
         {#if moved}
-            <p class="mail-chrome mail-muted" role="status">{t("moveDone")}</p>
+            <InlineStatus class="mail-chrome mail-muted" message={t("moveDone")} />
         {:else if actionError || ownJob?.state === "failed"}
-            <p class="mail-chrome mail-error" role="alert">{t(actionError ?? jobLabel(ownJob))}</p>
+            <ErrorState class="mail-chrome mail-error" message={t(actionError ?? jobLabel(ownJob))} />
         {:else if job.pending === "seen" || job.pending === "favorite" || job.pending === "move" || ownJob?.state === "running"}
-            <p class="mail-chrome mail-muted" role="status">{t((job.pending ?? ownJob?.kind) === "move" ? "moveRunning" : (job.pending ?? ownJob?.kind) === "favorite" ? "favoriteRunning" : "seenRunning")}</p>
+            <InlineStatus class="mail-chrome mail-muted" message={t((job.pending ?? ownJob?.kind) === "move" ? "moveRunning" : (job.pending ?? ownJob?.kind) === "favorite" ? "favoriteRunning" : "seenRunning")} />
         {:else if autoWanted && job.unavailable}
-            <p class="mail-chrome mail-error" role="alert">{t("statusFailed")}</p>
+            <ErrorState class="mail-chrome mail-error" message={t("statusFailed")} />
         {/if}
         {#if failed}
             <div class="mail-chrome mail-flex">
-                <p class="mail-error" role="alert">{t("messageFailed")}</p>
+                <ErrorState class="mail-error" message={t("messageFailed")} />
                 <Button variant="outline" onclick={() => load(false)}>{t("retry")}</Button>
             </div>
         {/if}
@@ -293,10 +296,10 @@
         </article>
     {:else if failed}
         <div class="mail-chrome mail-stack">
-            <p class="mail-error" role="alert">{t("messageFailed")}</p>
+            <ErrorState class="mail-error" message={t("messageFailed")} />
             <div><Button variant="outline" onclick={() => load()}>{t("retry")}</Button></div>
         </div>
     {:else}
-        <p class="mail-chrome mail-muted" role="status">{t("loading")}</p>
+        <LoadingState class="mail-chrome mail-muted" message={t("loading")} />
     {/if}
 </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount, untrack } from "svelte";
-    import { EmptyState } from "@milo-platform/ui/empty-state";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { PageStatus } from "@milo-platform/view/page-status";
     import { ListItem, ListView } from "@milo-platform/view/list";
     import { paged } from "@milo-platform/view/pagination";
     import type { Locale, MailClient } from "./client";
@@ -47,15 +48,11 @@
 <div class={["mail-draft-navigation", mobile && "mail-stack"]}>
     <Button variant="primary" onclick={() => launch()}>+ {t("compose")}</Button>
     <button type="button" class="mail-sidebar-link" aria-expanded={open} onclick={toggleDrafts}>{t("drafts")}</button>
-    {#if openFailed}<p class="mail-error" role="alert">{t("draftOpenFailed")}</p>{/if}
+    {#if openFailed}<ErrorState class="mail-error" message={t("draftOpenFailed")} />{/if}
     {#if open}
-        {#if drafts.loading && !drafts.items.length}
-            <EmptyState class="mail-muted" role="status" message={t("loading")} />
-        {:else if drafts.failed}
-            <p class="mail-error" role="alert">{t("draftListFailed")}</p>
-        {:else if drafts.loaded && !drafts.items.length}
-            <EmptyState class="mail-muted" message={t("draftEmpty")} />
-        {/if}
+        <PageStatus page={drafts} class={drafts.failed ? "mail-error" : "mail-muted"} loading={t("loading")} failed={t("draftListFailed")} empty={t("draftEmpty")}>
+            {#snippet retry()}<Button variant="outline" onclick={drafts.retry}>{t("retry")}</Button>{/snippet}
+        </PageStatus>
         {#if drafts.items.length}
             <ListView class="mail-draft-list" items={drafts.items} keyOf={(draft) => draft.id}>
                 {#snippet row(draft)}
@@ -70,6 +67,5 @@
             </ListView>
         {/if}
         {#if drafts.next}<Button variant="outline" disabled={drafts.loading} onclick={drafts.more}>{t("draftMore")}</Button>{/if}
-        {#if drafts.failed}<Button variant="outline" onclick={() => drafts.refresh()}>{t("retry")}</Button>{/if}
     {/if}
 </div>

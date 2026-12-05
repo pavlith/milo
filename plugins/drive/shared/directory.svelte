@@ -115,8 +115,8 @@
         ]} />
         {#if !trash}<Button variant="ghost" onclick={() => open("trash")}>{t("trash")}</Button>{/if}
     </Toolbar>
-    <Toolbar aria-label={t("view")}>
-        {#snippet search()}<SearchInput value={search} label={t("search")} clearLabel={t("clear")} maxlength={192} change={(value) => { search = value; }} />{/snippet}
+    {#snippet searchControl()}<SearchInput value={search} label={t("search")} clearLabel={t("clear")} maxlength={192} change={(value) => { search = value; }} />{/snippet}
+    <Toolbar aria-label={t("view")} search={searchControl}>
         {#if !trash}<FilterButton label={t("searchAll")} active={global} onclick={() => { global = !global; }} />{/if}
         {#if !mobile}<ViewSelector label={t("view")} value={layout} list={t("list")} table={t("table")} change={(value) => { layout = value; }} />{/if}
         <Button variant="ghost" disabled={entries.loading} onclick={() => entries.refresh()}>{t("refresh")}</Button>
@@ -192,7 +192,7 @@
     {/if}
     {#if entries.next}<Button variant="outline" disabled={entries.loading} onclick={entries.more}>{t("more")}</Button>{/if}
     <ActionMenu bind:this={menu} label={t("actions")} context={menuTarget?.name} closeLabel={t("cancel")}
-        groups={menuGroups} sheet={mobile} fallback={() => surface} />
+        groups={menuGroups} sheet={mobile} fallback={() => surface} onError={() => { failed = "actionFailed"; }} />
 </section>
 {#snippet entryName(entry: Entry)}
     {#if trash}<span class="plugin-grow">{entry.name} <small>{t(entry.kind)}</small></span>
@@ -202,5 +202,5 @@
 {/snippet}
 {#snippet entryActions(entry: Entry)}
     <Button variant="ghost" disabled={busy} aria-label={t("actions") + " " + entry.name}
-        aria-haspopup="dialog" onclick={(event) => { menuTarget = entry; menu.show(event.currentTarget); }}>{t("actions")}</Button>
+        aria-haspopup="dialog" onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => { menuTarget = entry; menu.show(event.currentTarget); }}>{t("actions")}</Button>
 {/snippet}

@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
     import { Button } from "@milo-platform/ui/button";
     import { validResourceID } from "@milo-platform/extension-ui/workspace";
     import Directory from "./directory.svelte";
@@ -42,10 +44,10 @@
 {:else if entry?.kind === "file"}
     <FileView {client} {locale} {entry} {mobile} {saveCopy} {shareCopy} reload={() => load(resource)} />
 {:else if failed || !validResourceID(resource)}
-    <div class="plugin-page plugin-stack"><p role="alert">{t("failed")}</p>
+    <div class="plugin-page plugin-stack"><ErrorState message={t("failed")} />
         <Button variant="outline" onclick={() => load(resource)}>{t("retry")}</Button>
         <Button variant="outline" onclick={() => client.open("root")}>{t("home")}</Button>
     </div>
 {:else}
-    <p class="plugin-page" role="status">{t("loading")}</p>
+    <LoadingState class="plugin-page" message={t("loading")} />
 {/if}

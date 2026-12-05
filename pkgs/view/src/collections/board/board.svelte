@@ -20,6 +20,7 @@
     const id = $props.id();
 </script>
 
+<!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard access to the named scroll region) -->
 <div class="board" aria-label={label} role={label ? "region" : undefined} tabindex={label ? 0 : undefined}>
     {#each columns as { value, label: title, count } (value)}
         {@const heading = id + "-" + encodeURIComponent(value)}

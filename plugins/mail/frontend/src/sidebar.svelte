@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { NavigationItem } from "@milo-platform/ui/sidebar/navigation";
     import { onMount, untrack } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
@@ -111,12 +114,12 @@
 
 <nav class="mail-ui milo-form mail-sidebar" aria-label={t("mail")}>
     <div class="mail-sidebar-scroll" aria-busy={list.loading}>
-        {#if error}<p class="mail-sidebar-note mail-error" role="alert">{t("openFailed")}</p>{/if}
+        {#if error}<ErrorState class="mail-sidebar-note mail-error" message={t("openFailed")} />{/if}
         {#if list.failed}
-            <p class="mail-sidebar-note mail-error" role="alert">{t("accountsFailed")}</p>
-            <button class="mail-sidebar-link" type="button" onclick={() => list.refresh()}>{t("retry")}</button>
+            <ErrorState class="mail-sidebar-note mail-error" message={t("accountsFailed")} />
+            <button class="mail-sidebar-link" type="button" onclick={list.retry}>{t("retry")}</button>
         {:else if !list.loaded}
-            <p class="mail-sidebar-note mail-muted" role="status">{t("loading")}</p>
+            <LoadingState class="mail-sidebar-note mail-muted" message={t("loading")} />
         {:else if !list.items.length}
             <div class="mail-sidebar-empty">
                 <Icon name="mail" />
@@ -161,16 +164,14 @@
             {/snippet}
             {#snippet footer(account)}
                 {#if job.current?.kind === "sync" && job.current.accountId === account.id && job.current.state !== "done"}
-                    <p class="mail-sidebar-note mail-account-status" class:mail-error={job.current.state === "failed"} class:mail-muted={job.current.state !== "failed"} role={job.current.state === "failed" ? "alert" : "status"}>
-                        {t(jobLabel(job.current))}
-                    </p>
+                    <InlineStatus class="mail-sidebar-note mail-account-status" tone={job.current.state === "failed" ? "error" : "muted"} message={t(jobLabel(job.current))} />
                 {/if}
             {/snippet}
         </TreeView>
 
-        {#if job.unavailable}<p class="mail-sidebar-note mail-error" role="alert">{t("statusFailed")}</p>{/if}
+        {#if job.unavailable}<ErrorState class="mail-sidebar-note mail-error" message={t("statusFailed")} />{/if}
         {#if job.rejected === "sync" || job.rejected === "cancel"}
-            <p class="mail-sidebar-note mail-error" role="alert">{t(job.rejected === "cancel" ? "cancelFailed" : "syncStartFailed")}</p>
+            <ErrorState class="mail-sidebar-note mail-error" message={t(job.rejected === "cancel" ? "cancelFailed" : "syncStartFailed")} />
         {/if}
         {#if list.next}
             <button class="mail-sidebar-link" type="button" disabled={list.loading} onclick={list.more}>{t("moreAccounts")}</button>

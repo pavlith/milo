@@ -424,12 +424,13 @@ test("dialog focus returns to the menu trigger after its portaled item is remove
         modal = false;
         closest(selector) {
             if (selector === '[data-slot="menubar-content"]') return this.menu;
-            if (selector === '[aria-modal="true"][data-state="open"]') return this.modal ? this : null;
+            if (selector.includes('dialog:modal')) return this.modal ? this : null;
             return null;
         }
         matches() {
             return this.disabled;
         }
+        contains(element) { return element === this; }
         focus() {
             document.activeElement = this;
         }
@@ -445,7 +446,7 @@ test("dialog focus returns to the menu trigger after its portaled item is remove
         body,
         activeElement: item,
         getElementById: (id) => (id === "edit-menu" ? trigger : null),
-        querySelector: () => fallback,
+        querySelector: (selector) => selector.includes("dialog:modal") ? null : fallback,
     };
 
     const focus = dialogFocus("[data-command-center]");

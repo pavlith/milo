@@ -17,7 +17,7 @@
 
 <li {...attributes} class={[attributes.class, composed && "view-item", separator && "separator"]}
     data-selected={selected || undefined} aria-current={active ? "true" : attributes["aria-current"]}
-    aria-disabled={disabled || attributes["aria-disabled"]}>
+    data-disabled={disabled || undefined}>
     {#if composed}
         {@render leading?.()}
         <div class="main">
@@ -36,6 +36,6 @@
     .secondary { color: var(--muted-foreground); }
     li[data-selected] { background: var(--selection); color: var(--selection-foreground); }
     li[data-selected] .secondary { color: inherit; }
-    li[aria-disabled="true"] { opacity: .65; }
+    li[data-disabled] { opacity: .65; }
     .separator { border-block-end: var(--milo-border-width) solid var(--border); }
 </style>

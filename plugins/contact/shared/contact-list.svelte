@@ -177,7 +177,7 @@
                         <Button variant="outline" disabled={disabled || !batchGroup} onclick={() => batch("group", selected(), batchGroup)}>{t("assignGroup")}</Button>
                         <Button variant="outline" disabled={disabled || !batchGroup} onclick={() => batch("ungroup", selected(), batchGroup)}>{t("removeGroup")}</Button>
                     {/if}
-                    <Button variant="outline" {disabled} onclick={(event) => askDelete(selected(), event.currentTarget)}>{t("delete")}</Button>
+                    <Button variant="outline" {disabled} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => askDelete(selected(), event.currentTarget)}>{t("delete")}</Button>
                 {/snippet}
             </SelectionToolbar>
         {/if}
@@ -209,7 +209,7 @@
         confirmLabel={t("delete")} cancelLabel={t("cancel")} errorMessage={t("actionFailed")}
         confirm={deleteContacts} destructive sheet={mobile} fallback={() => surface} />
     <ActionMenu bind:this={menu} label={t("actions")} context={menuItem?.name} closeLabel={t("cancel")}
-        groups={menuGroups} sheet={mobile} fallback={() => surface} />
+        groups={menuGroups} sheet={mobile} fallback={() => surface} onError={() => { failed = true; }} />
 </section>
 
 {#snippet openItem(item: Summary)}
@@ -223,7 +223,7 @@
 {/snippet}
 {#snippet itemActions(item: Summary)}
     <Button variant="ghost" aria-label={t("actions") + " " + item.name} aria-haspopup="dialog"
-        onclick={(event) => showMenu(item, event.currentTarget)}>{t("actions")}</Button>
+        onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => showMenu(item, event.currentTarget)}>{t("actions")}</Button>
 {/snippet}
 {#snippet listRow(item: Summary)}
     <ListItem selected={selection.includes(item.id)} separator>

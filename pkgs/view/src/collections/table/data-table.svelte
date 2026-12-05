@@ -82,6 +82,7 @@
 {/snippet}
 
 {#if scroll}
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard access to the named scroll region) -->
     <div class="scroll" role={attributes["aria-label"] ? "region" : undefined} aria-label={attributes["aria-label"]}
         tabindex={attributes["aria-label"] ? 0 : undefined}>
         {@render table()}

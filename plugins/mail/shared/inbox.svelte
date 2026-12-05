@@ -271,11 +271,9 @@
             <InlineStatus message={t((job.pending ?? ownJob?.kind) === "favorite" ? "favoriteRunning" : "seenRunning")} />
         {/if}
         {#if job.rejected === "sync" || job.rejected === "cancel"}
-            <p class="mail-error" role="alert">{t(job.rejected === "cancel" ? "cancelFailed" : "syncStartFailed")}</p>
+            <ErrorState class="mail-error" message={t(job.rejected === "cancel" ? "cancelFailed" : "syncStartFailed")} />
         {:else if job.current?.kind === "sync" && job.current.accountId === folder.accountId}
-            <p class={job.current.state === "failed" ? "mail-error" : "mail-muted"} role="status">
-                {t(jobLabel(job.current))}
-            </p>
+            <InlineStatus tone={job.current.state === "failed" ? "error" : "muted"} message={t(jobLabel(job.current))} />
         {/if}
     </header>
 
@@ -285,7 +283,7 @@
             loading={t("loading")} failed={t("messagesFailed")}
             empty={t(filter === "unread" ? "noUnread" : filter === "favorite" ? "noFavorites" : "noMessages")}
             searching={!!search.trim()} noResults={t("noMatches")}>
-            {#snippet retryMore()}<Button variant="outline" onclick={messages.more}>{t("retry")}</Button>{/snippet}
+            {#snippet retryMore()}<Button variant="outline" onclick={messages.retry}>{t("retry")}</Button>{/snippet}
             {#snippet retry()}<div class="mail-chrome"><Button variant="outline" onclick={refresh}>{t("retry")}</Button></div>{/snippet}
         </PageStatus>
         <ListView items={messages.items} keyOf={(message) => message.ID}>
@@ -309,7 +307,7 @@
                         <Button variant="ghost" size="icon" class={["mail-message-menu", message.Flagged && "mail-starred"].filter(Boolean).join(" ")} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd") + ": " + (message.Subject || t("noSubject"))} aria-pressed={!!message.Flagged} disabled={job.busy} onclick={() => favorite(message)}>
                             <Star filled={!!message.Flagged} />
                         </Button>
-                        <Button variant="ghost" size="icon" class="mail-message-menu" title={t("messageActions")} aria-label={t("messageActions") + ": " + (message.Subject || t("noSubject"))} aria-haspopup="dialog" onclick={(event) => showMenu(message, event.currentTarget)}>
+                        <Button variant="ghost" size="icon" class="mail-message-menu" title={t("messageActions")} aria-label={t("messageActions") + ": " + (message.Subject || t("noSubject"))} aria-haspopup="dialog" onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => showMenu(message, event.currentTarget)}>
                             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/></svg>
                         </Button>
                     </div>
@@ -323,5 +321,8 @@
         {/if}
     </div>
     <ActionMenu bind:this={menu} label={t("messageActions")} context={menuItem?.Subject || t("noSubject")}
-        closeLabel={t("closeActions")} groups={menuGroups} sheet={mobile} fallback={() => surface} />
+        closeLabel={t("closeActions")} groups={menuGroups} sheet={mobile} fallback={() => surface} onError={(_error, action) => {
+            if (action.id === "open") openingFailed = true;
+            else actionFailed = "seenFailed";
+        }} />
 </section>

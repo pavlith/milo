@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { latestRequest, mergePage, readPages } from "@milo-platform/view/pagination";
-import { toggleSelection } from "@milo-platform/view/selection";
+import { pagePhase } from "../../pkgs/view/src/feedback/page-phase.ts";
+import { toggleSelection, selectPage, reconcileSelection, resolveSelection } from "@milo-platform/view/selection";
 import { listDate, listDateFormatter } from "@milo-platform/view/dates";
 import { sortBy } from "@milo-platform/view/sorting";
 import { filterByText, searchTerms } from "@milo-platform/view/filtering";
@@ -55,7 +56,7 @@ test("Mail and mobile Notifications consume keyed native lists from the view pac
     const list = read("pkgs/view/src/collections/list/list-view.svelte");
     assert.ok(list.includes("{#each items as item (keyOf(item))}"));
     assert.ok(list.includes("<ul {...attributes}>"));
-    assert.ok(read("pkgs/view/src/collections/list/list-item.svelte").includes("<li {...attributes}>"));
+    assert.ok(read("pkgs/view/src/collections/list/list-item.svelte").includes("<li {...attributes}"));
     for (const path of ["plugins/mail/shared/inbox.svelte", "frontend/src/lib/workbench/mobile/screens/notifications.svelte"]) {
         const source = read(path);
         assert.match(source, /import \{[^}]*ListView[^}]*\} from "@milo-platform\/view\/list"/);
@@ -87,7 +88,7 @@ test("Mail sidebar shares disclosure branches while mounting folder queries only
     assert.match(tree, /\{#if open\}\s*\{@render branchChildren\(item\)\}/);
     const sidebar = read("plugins/mail/frontend/src/sidebar.svelte");
     assert.ok(sidebar.includes("@milo-platform/view/tree"));
-    assert.ok(sidebar.includes("aria-expanded={isOpen}"));
+    assert.match(sidebar, /expanded=\{isOpen\} \{controls\}/);
     assert.match(sidebar, /\{#snippet branchChildren\(account\)\}\s*<FolderPicker/);
 });
 
@@ -109,4 +110,26 @@ test("Logger uses native table semantics and both task views use a registered pr
     for (const path of ["frontend/src/lib/modules/task/panel.svelte", "frontend/src/lib/workbench/mobile/screens/tasks.svelte"]) {
         assert.ok(read(path).includes('<ObjectPresenter kind="task" presenters={taskPresenters}'));
     }
+});
+
+test("page feedback distinguishes initial, refresh and pagination phases", () => {
+    const page = { loaded: false, failed: false, loading: true, items: [] };
+    assert.equal(pagePhase(page), "initial");
+    assert.equal(pagePhase({ ...page, failed: true }), "initial-failed");
+    const loaded = { ...page, loaded: true, items: ["a"] };
+    assert.equal(pagePhase({ ...loaded, operation: "refresh" }), "refreshing");
+    assert.equal(pagePhase({ ...loaded, operation: "more" }), "more");
+    assert.equal(pagePhase({ ...loaded, failed: true, operation: "more" }), "more-failed");
+    assert.equal(pagePhase({ ...loaded, failed: true, operation: "refresh" }), "refresh-failed");
+    assert.equal(pagePhase({ ...loaded, loading: false }), "loaded");
+    assert.equal(pagePhase({ ...loaded, loading: false, items: [] }), "empty");
+    assert.equal(pagePhase({ ...loaded, loading: false, items: [] }, true), "no-results");
+});
+
+test("page selection respects unique keys, bounds and authoritative reconciliation", () => {
+    const items = [{ id: "a" }, { id: "a" }, { id: "b" }, { id: "c" }];
+    assert.deepEqual(selectPage(items, item => item.id, 2), ["a", "b"]);
+    assert.deepEqual(selectPage(items, item => item.id, 0), []);
+    assert.deepEqual(reconcileSelection(["a", "c"], new Set(["c"])), ["c"]);
+    assert.deepEqual(resolveSelection(items.slice(2), ["c", "missing"], item => item.id), [{ id: "c" }]);
 });

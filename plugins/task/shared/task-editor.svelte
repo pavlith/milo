@@ -1,4 +1,9 @@
 <script lang="ts">
+    import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
+    import { EmptyState } from "@milo-platform/ui/empty-state";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { PageStatus } from "@milo-platform/view/page-status";
     import { Textarea } from "@milo-platform/ui/textarea";
     import { Button } from "@milo-platform/ui/button";
     import { AttributeEditor } from "@milo-platform/view/presentation";
@@ -20,7 +25,8 @@
     let busy = $state(false);
     let warning = $state(false);
     let revision = 0;
-    let confirm: HTMLDialogElement;
+    let confirm: ConfirmDialog;
+    let surface: HTMLElement;
     const children = paged(
         (after, signal) => client.list({ ...filters(), parent: task?.id ?? "" }, after, signal),
         "", (child: Task) => child.id
@@ -92,8 +98,7 @@
             if (current !== revision) return;
             assign(undefined);
             onDirty(false);
-        } catch { if (current === revision) warning = true; }
-        finally { if (current === revision) busy = false; }
+        } finally { if (current === revision) busy = false; }
     }
     async function open(id: string, fresh = false) {
         try {
@@ -103,14 +108,16 @@
     }
 </script>
 
-<section class={["plugin-page plugin-stack task-editor", mobile && "plugin-mobile"]} aria-label={t("task")}>
-    {#if loading}<p role="status">{t("loading")}</p>
+<section bind:this={surface} tabindex="-1" class={["plugin-page plugin-stack task-editor", mobile && "plugin-mobile"]} aria-label={t("task")}>
+    {#if loading}<LoadingState message={t("loading")} />
     {:else if failed}
-        <p role="alert">{t("failed")}</p><Button variant="outline" onclick={load}>{t("retry")}</Button>
-    {:else if !task}<p>{t("missing")}</p>
+        <ErrorState message={t("failed")}>
+            {#snippet retry()}<Button variant="outline" onclick={load}>{t("retry")}</Button>{/snippet}
+        </ErrorState>
+    {:else if !task}<EmptyState message={t("missing")} />
     {:else}
         {@const current = task}
-        {#if warning}<p role="alert">{t("actionFailed")}</p>{/if}
+        {#if warning}<ErrorState message={t("actionFailed")} />{/if}
         <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); void save(); }}>
             <fieldset class="plugin-stack" disabled={busy}>
                 <AttributeEditor label={t("name")}>
@@ -133,7 +140,7 @@
             <div class="plugin-row">
                 <Button type="submit" variant="primary" disabled={busy || (!dirty && !!current.revision)}>{t("save")}</Button>
                 {#if dirty && current.revision}<Button variant="outline" disabled={busy} onclick={load}>{t("discard")}</Button>{/if}
-                {#if current.revision}<Button variant="outline" disabled={busy} onclick={() => confirm.showModal()}>{t("remove")}</Button>{/if}
+                {#if current.revision}<Button variant="outline" disabled={busy} aria-haspopup="dialog" onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirm.show(event.currentTarget)}>{t("remove")}</Button>{/if}
             </div>
         </form>
         {#if current.parent}<Button variant="ghost" onclick={() => open(current.parent)}>{t("parent")}</Button>{/if}
@@ -142,7 +149,9 @@
                 <div class="plugin-row">
                     <strong>{t("subtasks")}</strong><Button variant="outline" onclick={() => open(current.id, true)}>{t("newChild")}</Button>
                 </div>
-                {#if children.failed}<p role="alert">{t("failed")}</p><Button variant="outline" onclick={() => children.refresh()}>{t("retry")}</Button>{/if}
+                <PageStatus page={children} loading={t("loading")} failed={t("failed")} empty={t("empty")}>
+                    {#snippet retry()}<Button variant="outline" onclick={children.retry}>{t("retry")}</Button>{/snippet}
+                </PageStatus>
                 <ListView items={children.items} keyOf={(item) => item.id}>
                     {#snippet row(child)}
                         <ListItem class="plugin-list-row">
@@ -154,11 +163,7 @@
             </section>
         {/if}
     {/if}
-    <dialog bind:this={confirm} class="plugin-dialog" aria-label={t("remove")}>
-        <p>{t("confirmRemove")}</p>
-        <div class="plugin-row">
-            <Button variant="outline" onclick={() => { confirm.close(); void remove(); }}>{t("remove")}</Button>
-            <Button variant="outline" onclick={() => confirm.close()}>{t("cancel")}</Button>
-        </div>
-    </dialog>
+    <ConfirmDialog bind:this={confirm} title={t("remove")} description={t("confirmRemove")}
+        confirmLabel={t("remove")} cancelLabel={t("cancel")} errorMessage={t("actionFailed")}
+        confirm={remove} destructive sheet={mobile} fallback={() => surface} />
 </section>

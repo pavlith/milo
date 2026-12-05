@@ -1,5 +1,8 @@
 <script lang="ts">
     import { onMount } from "svelte";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { PageStatus } from "@milo-platform/view/page-status";
     import { Button } from "@milo-platform/ui/button";
     import { paged } from "@milo-platform/view/pagination";
     import { sizeLabel, maxBytes, type DriveClient, type Entry, type Version } from "./client";
@@ -124,15 +127,17 @@
             })}>{t("restore")}</Button>
         {/if}
     </div>
-    {#if failure}<p role="alert">{t(failure)}</p>{/if}
+    {#if failure}<ErrorState message={t(failure)} />{/if}
     {#if replacing}<progress max="1" value={progress} aria-label={t("transfer")}></progress>{/if}
-    {#if loading}<p role="status">{t("prepare")}</p>{/if}
+    {#if loading}<LoadingState message={t("prepare")} />{/if}
     {#if preview === "text"}<div class="drive-preview"><pre>{text}</pre></div>
     {:else if preview === "image"}<div class="drive-preview"><img src={image} alt={entry.name} /></div>
     {:else if !canPreview}<small>{t("previewUnavailable")}</small>{/if}
     <section class="plugin-stack" aria-label={t("versions")}>
         <h3>{t("versions")}</h3>
-        {#if changes.failed}<p role="alert">{t("failed")}</p><Button variant="outline" onclick={() => changes.refresh()}>{t("retry")}</Button>{/if}
+        <PageStatus page={changes} loading={t("loading")} failed={t("failed")} empty={t("empty")}>
+            {#snippet retry()}<Button variant="outline" onclick={changes.retry}>{t("retry")}</Button>{/snippet}
+        </PageStatus>
         <ul>
             {#each changes.items as item (item.version)}
                 <li class="plugin-list-row">

@@ -11,6 +11,8 @@
 
 ## Shared UI
 
+UI04 composites and collection improvements are implemented. UI04.1 consolidates editor and picker feedback, pagination retry, native confirmation and addresses frontend diagnostics from `1192b62`. CI and native interaction acceptance are not yet confirmed. UI04.2–UI04.3 retain form adoption, CSS cleanup, regression coverage and final verification.
+
 | Stage | Scope | Status |
 | --- | --- | --- |
 | UI03 | Package Restructuring & UI Primitives Consolidation | Completed. Workbench and five standalone packages built, SDK and frontend checks passed |

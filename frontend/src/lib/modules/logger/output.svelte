@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { EmptyState } from "@milo-platform/ui/empty-state";
     import { Checkbox } from "@milo-platform/ui/checkbox";
     import { Select } from "@milo-platform/ui/select";
     import { Button } from "@milo-platform/ui/button";
@@ -102,7 +105,7 @@
 
 {#if visible}
     <div class="flex h-full min-h-0 flex-col">
-        {#if error}<p class="text-destructive px-2 py-1 text-xs" role="alert">{error}</p>{/if}
+        {#if error}<ErrorState class="text-destructive px-2 py-1 text-xs" message={error} />{/if}
         <div
             bind:this={list}
             bind:clientHeight={listHeight}
@@ -111,13 +114,11 @@
             class="min-h-0 flex-1 overflow-auto [overflow-anchor:none]"
         >
             {#if snapshot.status === "loading"}
-                <p class="text-muted-foreground px-3 py-2 text-xs" role="status">{$t("system.loading")}</p>
+                <LoadingState class="text-muted-foreground px-3 py-2 text-xs" message={$t("system.loading")} />
             {:else if snapshot.status === "error"}
-                <p class="text-destructive px-3 py-2 text-xs" role="alert">{$t(snapshot.error)}</p>
+                <ErrorState class="text-destructive px-3 py-2 text-xs" message={$t(snapshot.error)} />
             {:else if !matching.length}
-                <p class="text-muted-foreground px-3 py-2 text-xs" role="status">
-                    {$t(records.length ? "output.empty" : "output.noLogs")}
-                </p>
+                <EmptyState class="text-muted-foreground px-3 py-2 text-xs" role="status" message={$t(records.length ? "output.empty" : "output.noLogs")} />
             {:else}
                 <DataTable
                     items={matching}

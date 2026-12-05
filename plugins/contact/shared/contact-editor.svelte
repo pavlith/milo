@@ -2,6 +2,8 @@
     import { Textarea } from "@milo-platform/ui/textarea";
     import { onMount } from "svelte";
     import { AttributeEditor, ObjectPresenter } from "@milo-platform/view/presentation";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
     import { EmptyState } from "@milo-platform/ui/empty-state";
     import { Button } from "@milo-platform/ui/button";
     import { blank, resourceContact, type Contact, type ContactClient, type Group, type Summary } from "./client";
@@ -138,13 +140,15 @@
 </script>
 
 <section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("details")}>
-    {#if loading}<EmptyState role="status" message={t("loading")} />
+    {#if loading}<LoadingState message={t("loading")} />
     {:else if failed}
-        <EmptyState role="alert" message={t("failed")} /><Button variant="outline" onclick={load}>{t("retry")}</Button>
+        <ErrorState message={t("failed")}>
+            {#snippet retry()}<Button variant="outline" onclick={load}>{t("retry")}</Button>{/snippet}
+        </ErrorState>
     {:else if !contact}<EmptyState message={t("missing")} />
     {:else}
         {@const current = contact}
-        {#if message}<p role="alert">{t(message)}</p>{/if}
+        {#if message}<ErrorState message={t(message)} />{/if}
         {#if editing}
             <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); void save(); }}>
                 <fieldset class="plugin-stack" disabled={busy}>
