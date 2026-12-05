@@ -138,7 +138,7 @@
         </ErrorState>
     {/if}
     {#if section === "groups"}
-        <Groups {client} {groups} {t} refresh={loadGroups} open={(id) => switchSection("group:" + id)} />
+        <Groups {client} {groups} {t} {mobile} refresh={loadGroups} open={(id) => switchSection("group:" + id)} />
     {:else}
         <FilterBar label={t("filters")}>
             {#snippet search()}<ContactSearch bind:value={view.search} label={t("search")} clearLabel={t("clear")} />{/snippet}
