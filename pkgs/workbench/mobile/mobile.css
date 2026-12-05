@@ -1,19 +1,19 @@
 .mobile-shell {
-    --mobile-touch: 48px;
-    --mobile-app-bar: 56px;
-    --mobile-bottom-nav: 64px;
-    --mobile-icon: 24px;
-    --mobile-icon-small: 20px;
-    --mobile-body: 14px;
-    --mobile-input: 16px;
-    --mobile-caption: 12px;
-    --mobile-title: 18px;
-    --mobile-heading: 28px;
-    --mobile-gap: 8px;
-    --mobile-padding: 16px;
-    --mobile-section-gap: 24px;
-    --mobile-radius: 6px;
-    --mobile-border: 1px solid var(--border);
+    --mobile-touch: var(--milo-control);
+    --mobile-app-bar: var(--milo-workbench-mobile-app-bar);
+    --mobile-bottom-nav: var(--milo-workbench-mobile-nav);
+    --mobile-icon: var(--milo-icon-navigation);
+    --mobile-icon-small: var(--milo-icon-size);
+    --mobile-body: var(--milo-text-comfortable);
+    --mobile-input: var(--milo-text-touch);
+    --mobile-caption: var(--milo-text-caption);
+    --mobile-title: var(--milo-text-title);
+    --mobile-heading: var(--milo-text-heading);
+    --mobile-gap: var(--milo-space-4);
+    --mobile-padding: var(--milo-space-8);
+    --mobile-section-gap: var(--milo-space-12);
+    --mobile-radius: var(--milo-radius-surface);
+    --mobile-border: var(--milo-border-width) solid var(--border);
     --mobile-top: max(env(safe-area-inset-top, 0px), var(--mobile-system-top, 0px));
     --mobile-right: max(env(safe-area-inset-right, 0px), var(--mobile-system-right, 0px));
     --mobile-bottom: max(env(safe-area-inset-bottom, 0px), var(--mobile-system-bottom, 0px));
@@ -21,7 +21,7 @@
     --mobile-pressed: var(--pressed);
     --mobile-selected: var(--selection);
     --mobile-selected-text: var(--selection-foreground);
-    --mobile-content-width: 42rem;
+    --mobile-content-width: var(--milo-workbench-mobile-content);
 
     display: flex;
     flex-direction: column;
@@ -182,7 +182,7 @@
 
 .mobile-shell button.mobile-row {
     display: flex;
-    min-block-size: calc(var(--mobile-touch) + 8px);
+    min-block-size: var(--milo-row);
     block-size: auto;
     inline-size: 100%;
     justify-content: flex-start;

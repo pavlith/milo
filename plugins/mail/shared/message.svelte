@@ -219,7 +219,7 @@
     });
 </script>
 
-<div class={["mail-ui mail-reading", mobile && "mail-touch"]}>
+<div class={["mail-ui milo-form mail-reading", mobile && "mail-touch"]}>
     {#if message}
         <div class="mail-reader-toolbar">
             <Button variant="ghost" size="icon" class={message.Flagged ? "mail-starred" : ""} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-pressed={!!message.Flagged} disabled={job.busy || moved || failed} onclick={favorite}><Star filled={!!message.Flagged} /></Button>

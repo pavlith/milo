@@ -17,10 +17,10 @@
         {@const client = mailClient(connection)}
         {@render content(client, locale, mailView(runtime, connection))}
     {/snippet}
-    {#snippet loading(locale)}<p class="mail-ui mail-muted" role="status">{translator(locale)("loading")}</p>{/snippet}
+    {#snippet loading(locale)}<p class="mail-ui milo-form mail-muted" role="status">{translator(locale)("loading")}</p>{/snippet}
     {#snippet failed(locale, retry)}
         {@const t = translator(locale)}
-        <div class="mail-ui mail-touch mail-stack">
+        <div class="mail-ui milo-form mail-touch mail-stack">
             <p class="mail-error" role="alert">{t("connectFailed")}</p>
             <div><Button onclick={retry}>{t("retry")}</Button></div>
         </div>

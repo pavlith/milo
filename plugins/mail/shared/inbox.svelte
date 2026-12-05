@@ -211,7 +211,8 @@
 </script>
 
 <section
-    class={["mail-ui mail-workspace", mobile && "mail-touch", density === "comfortable" && "mail-comfortable"]}
+    data-density={mobile ? "touch" : density === "comfortable" ? "comfortable" : undefined}
+    class={["mail-ui milo-form mail-workspace", mobile && "mail-touch", density === "comfortable" && "mail-comfortable"]}
     aria-label={folderLabel(t, folder)}
 >
     <header class="mail-toolbar">

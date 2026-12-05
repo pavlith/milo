@@ -8,6 +8,7 @@ Milo is a universal, extensible Linux-first desktop platform. The native host an
 - [Modules](MODULES.md) documents the implemented APIs and the remaining Core MVP module contracts.
 - [Extensions](EXTENSIONS.md) documents the SDK, lifecycle, trust boundary and local package format.
 - [Shared packages](PACKAGES.md) describes the canonical UI, theme, view and Workbench entrypoints and the first-party plugin layout.
+- [Design system](DESIGN_SYSTEM.md) records the UI inventory, shared tokens, density and extension appearance contract.
 - [CI/CD](CI.md) describes the platform workflows, toolchain, artifact names and local verification.
 - [Performance](PERFORMANCE.md) describes the measurement procedure and background reconciliation policy.
 - [Codex workflow](DEVELOPMENT.md) covers focused development and the token measurement baseline.

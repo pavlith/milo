@@ -37,10 +37,10 @@
 
     const severityStyles = {
         "": "text-muted-foreground",
-        info: "text-primary",
-        success: "text-foreground",
-        warning: "text-amber-700 dark:text-amber-400",
-        error: "text-destructive",
+        info: "text-status-info",
+        success: "text-status-success",
+        warning: "text-status-warning",
+        error: "text-status-error",
     };
     let timeLabel = $derived($dateTime({ dateStyle: "medium", timeStyle: "short" }));
 

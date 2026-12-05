@@ -8,6 +8,6 @@
 <AlertDialogPrimitive.Overlay
     bind:ref
     data-slot="alert-dialog-overlay"
-    class={cn("fixed inset-0 z-50 bg-black/35", className)}
+    class={cn("fixed inset-0 z-(--milo-layer-dialog) ui-overlay-reveal bg-scrim", className)}
     {...restProps}
 />

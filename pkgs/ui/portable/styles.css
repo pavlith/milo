@@ -1,25 +1,112 @@
-/* Portable, shadcn-inspired primitives using Milo semantic tokens. */
+/* Native controls shared by isolated and trusted extension surfaces. */
 .milo-ui-button {
-    display: inline-flex; min-height: var(--milo-control, 30px);
-    align-items: center; justify-content: center; gap: 6px; padding: 3px 9px;
-    border: 1px solid var(--border); border-radius: 4px; color: inherit;
-    background: transparent; font: inherit; text-align: center; cursor: pointer;
+    display: inline-flex;
+    min-height: var(--milo-control);
+    align-items: center;
+    justify-content: center;
+    gap: var(--milo-space-3);
+    padding: var(--milo-space-2) var(--milo-space-4);
+    border: var(--milo-border-width) solid var(--border);
+    border-radius: var(--milo-radius-control);
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color var(--milo-motion-fast), color var(--milo-motion-fast);
 }
 .milo-ui-button:hover:not(:disabled) { background: var(--accent); color: var(--accent-foreground); }
-.milo-ui-button:disabled { opacity: .55; cursor: default; }
+.milo-ui-button:active:not(:disabled) { background: var(--pressed); }
+.milo-ui-button[aria-pressed="true"], .milo-ui-button[aria-expanded="true"] {
+    background: var(--selection);
+    color: var(--selection-foreground);
+}
+.milo-ui-button:disabled { opacity: var(--milo-disabled-opacity); cursor: default; }
 .milo-ui-button-primary { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
-.milo-ui-button-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 88%, var(--foreground)); color: var(--primary-foreground); }
+.milo-ui-button-primary:hover:not(:disabled) { background: var(--primary-hover); color: var(--primary-foreground); }
+.milo-ui-button-primary:active:not(:disabled) { background: var(--primary-active); }
 .milo-ui-button-ghost { border-color: transparent; }
-.milo-ui-icon-button { width: var(--milo-control, 30px); padding: 0; flex: none; }
+.milo-ui-icon-button { width: var(--milo-control); padding: 0; flex: none; }
+.milo-ui-icon-button > svg, .milo-ui-search svg {
+    inline-size: var(--milo-icon-size);
+    block-size: var(--milo-icon-size);
+    flex: none;
+    pointer-events: none;
+}
+.milo-ui-search svg { stroke-width: var(--milo-icon-stroke); }
+
 .milo-ui-search { position: relative; display: flex; align-items: center; min-width: 0; }
-.milo-ui-search > svg { position: absolute; inset-inline-start: 9px; color: var(--muted-foreground); pointer-events: none; }
-.milo-ui-search > input { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--milo-control, 30px); padding: 4px 32px; padding-inline-end: calc(var(--milo-search-clear, 26px) + 6px); border: 1px solid var(--input); border-radius: 4px; background: var(--background); color: var(--foreground); font: inherit; }
+.milo-ui-search > svg { position: absolute; inset-inline-start: var(--milo-space-4); color: var(--muted-foreground); }
+.milo-ui-search > input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: var(--milo-control);
+    padding: var(--milo-space-2) calc(var(--milo-icon-size) + var(--milo-space-8));
+    padding-inline-end: calc(var(--milo-search-clear) + var(--milo-space-3));
+    border: var(--milo-border-width) solid var(--input);
+    border-radius: var(--milo-radius-control);
+    background: var(--background);
+    color: var(--foreground);
+    font: inherit;
+}
 .milo-ui-search > input::-webkit-search-cancel-button { display: none; }
 .milo-ui-search > input::placeholder { color: var(--muted-foreground); }
-.milo-ui-search > button { position: absolute; inset-inline-end: 4px; background: transparent; border: 0; color: var(--muted-foreground); cursor: pointer; display: grid; place-items: center; width: var(--milo-search-clear, 26px); height: var(--milo-search-clear, 26px); }
-.milo-ui-segmented { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 5px; background: var(--muted); }
-.milo-ui-segmented > button { border: 0; border-radius: 3px; background: transparent; color: var(--muted-foreground); font: inherit; padding: 3px 9px; min-height: calc(var(--milo-control, 30px) - 4px); cursor: pointer; }
+.milo-ui-search > button {
+    position: absolute;
+    inset-inline-end: var(--milo-space-2);
+    display: grid;
+    place-items: center;
+    width: var(--milo-search-clear);
+    height: var(--milo-search-clear);
+    border: 0;
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+}
+.milo-ui-search > button:hover { color: var(--foreground); }
+
+.milo-ui-segmented {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--milo-space-1);
+    padding: var(--milo-space-1);
+    border-radius: var(--milo-radius-medium);
+    background: var(--muted);
+}
+.milo-ui-segmented > button {
+    border: 0;
+    border-radius: var(--milo-radius-control);
+    background: transparent;
+    color: var(--muted-foreground);
+    font: inherit;
+    padding: var(--milo-space-2) var(--milo-space-4);
+    min-height: calc(var(--milo-control) - 2 * var(--milo-space-1));
+    cursor: pointer;
+}
 .milo-ui-segmented > button:hover { color: var(--foreground); }
-.milo-ui-segmented > button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: 0 0 0 1px var(--border); }
-.milo-ui-avatar { display: inline-flex; width: 36px; height: 36px; flex: none; align-items: center; justify-content: center; border-radius: 50%; background: var(--muted); color: var(--foreground); font-weight: 600; }
-:is(.milo-ui-button, .milo-ui-search > input, .milo-ui-search > button, .milo-ui-segmented > button):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.milo-ui-segmented > button[aria-pressed="true"] {
+    background: var(--background);
+    color: var(--foreground);
+    box-shadow: 0 0 0 var(--milo-border-width) var(--border);
+}
+.milo-ui-avatar { display: inline-flex; width: 36px; height: 36px; flex: none; align-items: center; justify-content: center; border-radius: var(--milo-radius-pill); background: var(--muted); color: var(--foreground); font-weight: 600; }
+
+:where(.plugin-page, .milo-form) :where(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    min-height: var(--milo-control);
+    padding: var(--milo-space-2) var(--milo-space-4);
+    color: var(--foreground);
+    background: var(--background);
+    border: var(--milo-border-width) solid var(--input);
+    border-radius: var(--milo-radius-control);
+    font: inherit;
+}
+
+:is(.milo-ui-button, .milo-ui-search > input, .milo-ui-search > button, .milo-ui-segmented > button):focus-visible,
+:where(.plugin-page, .milo-form) :where(button, input, select, textarea, summary):focus-visible {
+    outline: var(--milo-focus-width) solid var(--ring);
+    outline-offset: var(--milo-focus-offset);
+}

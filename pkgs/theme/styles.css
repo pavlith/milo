@@ -2,22 +2,21 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@theme {
-    --font-sans: system-ui, sans-serif;
-    --text-sm: 0.8125rem;
-    --radius-sm: 4px;
-    --radius-md: 5px;
-    --radius-lg: 6px;
-    --radius-xl: 6px;
-    --spacing-workbench-header: 36px;
-    --spacing-activity-bar: 44px;
-    --spacing-editor-tab: 32px;
-    --spacing-status-bar: 24px;
-    --spacing-toolbar-icon: 16px;
-    --spacing-activity-icon: 20px;
-}
-
 @theme inline {
+    --font-sans: var(--milo-font-sans);
+    --text-sm: var(--milo-text-compact);
+    --radius-sm: var(--milo-radius-control);
+    --radius-md: var(--milo-radius-medium);
+    --radius-lg: var(--milo-radius-surface);
+    --radius-xl: var(--milo-radius-surface);
+    --spacing-workbench-header: var(--milo-workbench-header);
+    --spacing-activity-bar: var(--milo-workbench-activity-bar);
+    --spacing-editor-tab: var(--milo-workbench-editor-tab);
+    --spacing-status-bar: var(--milo-workbench-status-bar);
+    --spacing-toolbar-icon: var(--milo-icon-size);
+    --spacing-activity-icon: var(--milo-icon-touch);
+    --shadow-md: var(--milo-shadow-raised);
+    --shadow-lg: var(--milo-shadow-overlay);
     --color-background: var(--background);
     --color-foreground: var(--foreground);
     --color-muted: var(--muted);
@@ -46,4 +45,10 @@
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
+    --color-status-info: var(--status-info);
+    --color-status-success: var(--status-success);
+    --color-status-warning: var(--status-warning);
+    --color-status-warning-background: var(--status-warning-background);
+    --color-status-error: var(--status-error);
+    --color-scrim: var(--scrim);
 }

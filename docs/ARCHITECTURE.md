@@ -17,6 +17,8 @@
 
 ## Platform boundaries
 
+The frontend composition root selects the density for each platform. Trusted Android extensions inherit it from the document. Isolated Linux frames receive resolved appearance through the existing SDK channel and apply the shared token allowlist inside their own document. [Design system](DESIGN_SYSTEM.md)
+
 | Layer | Responsibility |
 | --- | --- |
 | Core | Bootstrap, platform paths, service lifecycle, registration infrastructure, IPC and extension supervision |

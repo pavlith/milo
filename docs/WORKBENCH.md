@@ -82,7 +82,7 @@ Milo uses Wails 3 frameless mode on Linux. Empty Header space uses Wails drag re
 
 The Header Command Center opens Search and displays its registered shortcut. Search and Command Palette share one dialog. File opens the palette and can quit the native app. Edit opens Settings. View controls the three panes, offers Focus Mode and Reset Layout, and exposes editor operations including split, navigation, focus and close. It also opens Output and the Notification Center. Help opens Welcome. Menubar supports keyboard navigation and View exposes each pane's open state as a checkmark.
 
-Customize Layout offers the same layout commands as View and the Command Palette, with checked states for pane visibility and Focus Mode. A divider separates layout controls from native window buttons. At widths below 960 CSS pixels all contributed Header Actions appear in the overflow menu. At wider widths up to two icon actions appear inline, with the remaining actions in overflow. The Command Center and window controls use the shared 200 ms tooltip delay. Buttons and menus give immediate visual feedback.
+Customize Layout offers the same layout commands as View and the Command Palette, with checked states for pane visibility and Focus Mode. A divider separates layout controls from native window buttons. At widths below 960 CSS pixels all contributed Header Actions appear in the overflow menu. At wider widths up to two icon actions appear inline, with the remaining actions in overflow. The Command Center and window controls use the shared tooltip provider.
 
 ## Menu Registry
 
@@ -94,9 +94,7 @@ The component sends selections to the Action dispatcher. The Contribution Regist
 
 ## UI standards
 
-Use Svelte 5 runes where appropriate, TypeScript strictness, existing shadcn-svelte primitives and Lucide icons. Shared design tokens live in `frontend/src/main.css` and retain the shadcn semantic color names. Mode Watcher selects light, dark or system appearance. The palettes take their neutral surfaces and blue accent from Carbon, and VS Code informs the compact desktop layout. [Carbon color tokens](https://www.carbondesignsystem.com/building-blocks/foundations/color/tokens) · [VS Code Workbench](https://code.visualstudio.com/docs/editing/getting-started/userinterface)
-
-Standard controls use 13 CSS pixel text, 16 pixel toolbar icons, 20 pixel Activity Bar icons and 4–6 pixel corner radii. Use the shared hover, pressed, selected and keyboard focus styles without changing control geometry. Workbench tooltips open after 200 ms. Native title hints, such as full labels on truncated tabs, follow the webview's timing. Menus, popovers and dialogs open immediately. Indeterminate progress respects the system's reduced-motion preference.
+Desktop starts at compact density and Android starts at touch density. The platform resolves the stored light, dark or system preference and the document provides inherited density tokens to both shells. Keep the existing Workbench geometry for header, activity bar, editor tabs and status bar. Native title hints, such as full labels on truncated tabs, follow the webview's timing. [Design system](DESIGN_SYSTEM.md)
 
 ## Tab and editor model
 

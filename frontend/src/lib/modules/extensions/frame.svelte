@@ -1,10 +1,10 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { Button } from "@milo-platform/ui/button";
+    import { collectAppearanceColors, normalizeDensity } from "@milo-platform/theme/appearance";
     import { get } from "svelte/store";
     import { language, t, type DisplayText } from "$lib/i18n";
     import {
-        colorTokens,
         type ActiveResource,
         type Appearance,
         type Surface,
@@ -83,29 +83,27 @@
         const root = document.documentElement;
         function appearance(): Appearance {
             const style = getComputedStyle(root);
-            const colors: Appearance["colors"] = {};
-            for (const token of colorTokens) {
-                const value = style.getPropertyValue("--" + token).trim();
-                if (value && value.length <= 96 && CSS.supports("color", value)) colors[token] = value;
-            }
             return {
                 theme: root.classList.contains("dark") ? "dark" : "light",
                 locale: get(language),
-                colors,
+                density: normalizeDensity(root.dataset.density) ?? "compact",
+                colors: collectAppearanceColors((token) => style.getPropertyValue("--" + token).trim()),
             };
         }
-        let last = "";
-        const updateAppearance = () => {
+        let last: Appearance | undefined;
+        const publishAppearance = (value: Appearance) => {
             if (!port || lifetime.signal.aborted) return;
-            const value = appearance();
-            const key = JSON.stringify(value);
-            if (last === key) return;
-            last = key;
+            if (JSON.stringify(last) === JSON.stringify(value)) return;
+            last = value;
             port.postMessage({ type: "milo.appearance", appearance: value });
         };
-        const observer = new MutationObserver(updateAppearance);
-        observer.observe(root, { attributes: true, attributeFilter: ["class", "style"] });
-        const unsubscribe = language.subscribe(updateAppearance);
+        const observer = new MutationObserver(() => {
+            if (port) publishAppearance(appearance());
+        });
+        observer.observe(root, { attributes: true, attributeFilter: ["class", "style", "data-density"] });
+        const unsubscribe = language.subscribe((locale) => {
+            if (last && last.locale !== locale) publishAppearance({ ...last, locale });
+        });
 
         const connect = (event: MessageEvent) => {
             if (
@@ -191,7 +189,7 @@
                     .finally(() => inflight.delete(id));
             };
             const value = appearance();
-            last = JSON.stringify(value);
+            last = value;
             port.postMessage({
                 type: "milo.connected",
                 version: "1",

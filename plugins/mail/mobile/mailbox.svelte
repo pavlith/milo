@@ -108,7 +108,7 @@
     });
 </script>
 
-<div class="mail-ui mail-touch mail-stack">
+<div class="mail-ui milo-form mail-touch mail-stack">
     <div class="mail-flex">
         <Button variant="ghost" onclick={() => settings()}>{t("settings")}</Button>
         {#if !list.items.length}<Button variant="ghost" onclick={() => settings(true)}>+ {t("add")}</Button>{/if}

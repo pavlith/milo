@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { appearanceColorTokens, colorTokens, normalizeDensity, tooltipDelay } from "@milo-platform/theme/appearance";
+import { colorTokens as sdkColorTokens } from "@milo-platform/extension-ui";
 
 const read = (path) => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
 
@@ -20,6 +22,19 @@ test("host theme is sourced from the shared package", () => {
     assert.match(read("pkgs/theme/tokens.css"), /--background:\s*#ffffff/);
     assert.match(read("pkgs/theme/tokens.css"), /\.dark\s*\{/);
     assert.match(read("pkgs/theme/styles.css"), /@theme inline/);
+});
+
+test("the public SDK keeps its color tuple and the bridge allowlist references defined tokens", () => {
+    assert.equal(sdkColorTokens, colorTokens);
+    assert.equal(colorTokens.length, 16);
+    const palette = read("pkgs/theme/tokens.css");
+    for (const token of appearanceColorTokens) assert.match(palette, new RegExp("--" + token + ":"));
+    assert.equal(new Set(appearanceColorTokens).size, appearanceColorTokens.length);
+    assert.equal(tooltipDelay, 450);
+    assert.equal(normalizeDensity("compact"), "compact");
+    assert.equal(normalizeDensity("comfortable"), "comfortable");
+    assert.equal(normalizeDensity("touch"), "touch");
+    assert.equal(normalizeDensity("48px"), undefined);
 });
 
 test("shared shadcn groups expose package entrypoints", () => {

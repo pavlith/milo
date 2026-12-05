@@ -357,6 +357,7 @@
 
 <div
     class="mobile-shell"
+    data-density="touch"
     data-compact-viewport={(viewportHeight !== undefined && viewportHeight < 360) || undefined}
     style:--mobile-visible-height={viewportHeight === undefined ? undefined : viewportHeight + "px"}
     style:--mobile-visible-top={viewportTop + "px"}

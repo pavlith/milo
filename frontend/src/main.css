@@ -7,21 +7,9 @@
 @source "../../pkgs/workbench/mobile";
 @source "../../plugins/mail/accounts.svelte";
 
-@utility scrollbar-thin {
-    scrollbar-width: thin;
-}
-
-@utility scrollbar-none {
-    scrollbar-width: none;
-
-    &::-webkit-scrollbar {
-        display: none;
-    }
-}
-
 /* indeterminate progress bar */
 @theme {
-    --animate-progress: progress 1s infinite linear;
+    --animate-progress: progress var(--milo-motion-progress) infinite linear;
 
     @keyframes progress {
         0% {

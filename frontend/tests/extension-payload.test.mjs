@@ -60,6 +60,10 @@ test("cancelling an isolated query releases its pending request and notifies the
     });
     const bridge = await connect();
     t.after(bridge.close);
+    let legacyAppearance;
+    const stop = bridge.onAppearance(value => { legacyAppearance = value; });
+    stop();
+    assert.deepEqual(legacyAppearance, { theme: "light", locale: "en", colors: {} });
     const controller = new AbortController();
     const before = once(remote, "message");
     const result = bridge.query("example.owner.list", {}, controller.signal);
@@ -77,4 +81,49 @@ test("cancelling an isolated query releases its pending request and notifies the
     const [replacement] = await next;
     remote.postMessage({ id: replacement.id, result: ["ready"] });
     assert.deepEqual(await nextResult, ["ready"]);
+});
+
+test("isolated surfaces receive supported density and allowlisted colors only", async (t) => {
+    let remote;
+    globalThis.CSS = { supports: (property, value) => property === "color" && /^(?:#161616|#f4f4f4|var\(--ring\))$/.test(value) };
+    globalThis.document = { querySelector: () => ({ content: "nonce" }) };
+    globalThis.window = {
+        parent: {
+            postMessage(_request, _origin, [port]) {
+                remote = port;
+                port.postMessage({
+                    type: "milo.connected", version: "1",
+                    surface: { kind: "view", id: "example.owner.view", theme: "light", locale: "en" },
+                    appearance: { theme: "dark", locale: "ru", density: "touch", colors: {
+                        background: " #161616 ", "popover-foreground": "#f4f4f4",
+                        foreground: "var(--ring)", position: "#161616",
+                    } },
+                });
+            },
+        },
+    };
+    t.after(() => {
+        remote?.close();
+        delete globalThis.window;
+        delete globalThis.document;
+        delete globalThis.CSS;
+    });
+    const bridge = await connect();
+    t.after(bridge.close);
+    const updates = [];
+    const updated = new Promise(resolve => {
+        bridge.onAppearance(appearance => {
+            updates.push(appearance);
+            if (updates.length === 2) resolve();
+        });
+    });
+    remote.postMessage({
+        type: "milo.appearance",
+        appearance: { theme: "light", locale: "en", density: "48px", colors: { background: "url(example)" } },
+    });
+    await updated;
+    assert.deepEqual(updates, [
+        { theme: "dark", locale: "ru", density: "touch", colors: { background: "#161616", "popover-foreground": "#f4f4f4" } },
+        { theme: "light", locale: "en", colors: {} },
+    ]);
 });

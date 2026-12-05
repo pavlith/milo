@@ -104,7 +104,7 @@
     });
 </script>
 
-<div class={["mail-ui mail-settings milo-settings-content", mobile && "mail-touch"]}>
+<div class={["mail-ui milo-form mail-settings milo-settings-content", mobile && "mail-touch"]}>
     <section class="milo-settings-group">
         <div class="milo-settings-heading">
             <h2>{t("accounts")}</h2>

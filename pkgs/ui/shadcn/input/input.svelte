@@ -21,7 +21,7 @@
 
     const fieldClass = $derived(
         cn(
-            "ui-focus border-input bg-background text-foreground placeholder:text-muted-foreground h-8 w-full min-w-0 rounded-md border px-2.5 text-sm focus-visible:border-ring aria-invalid:border-destructive disabled:pointer-events-none disabled:opacity-50 file:text-foreground file:me-2 file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium",
+            "ui-focus border-input bg-background text-foreground placeholder:text-muted-foreground h-[max(2rem,var(--milo-control))] w-full min-w-0 rounded-md border px-2.5 text-(length:--milo-font-size) focus-visible:border-ring aria-invalid:border-destructive disabled:pointer-events-none disabled:opacity-(--milo-disabled-opacity) file:text-foreground file:me-2 file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium",
             className
         )
     );

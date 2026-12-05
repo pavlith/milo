@@ -4,34 +4,11 @@
 .mail-ui {
     min-width: 0;
     color: var(--foreground);
-    font-size: 13px;
-    line-height: 1.45;
-    --milo-control: 30px;
-}
-.mail-touch {
-    font-size: 14px;
-    --milo-search-clear: 40px;
-    --milo-control: var(--mobile-touch, 48px);
-}
-.mail-ui :is(button, input, select, summary):focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: -2px;
+    font-size: var(--milo-font-size);
+    line-height: var(--milo-leading-body);
 }
 .mail-row:hover, .mail-folder:hover { background: var(--accent); color: var(--accent-foreground); }
-.mail-ui :where(input:not([type="checkbox"], [type="search"]), select) {
-    width: 100%;
-    min-height: var(--milo-control);
-    min-width: 0;
-    border: 1px solid var(--input);
-    border-radius: 4px;
-    padding: 4px 8px;
-    background: var(--background);
-    color: var(--foreground);
-    font: inherit;
-}
-.mail-touch :is(input, select, textarea) {
-    font-size: 16px;
-}
+.mail-ui :where(input:not([type="checkbox"], [type="search"]), select) { width: 100%; }
 .mail-ui summary {
     cursor: pointer;
     min-height: var(--milo-control);
@@ -102,7 +79,7 @@
     display: grid;
     gap: 6px;
     padding: 8px 10px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: var(--milo-border-width) solid var(--border);
 }
 .mail-toolbar .mail-flex {
     justify-content: space-between;
@@ -115,12 +92,12 @@
 .mail-row {
     display: grid;
     width: 100%;
-    min-height: 40px;
+    min-height: max(40px, var(--milo-row));
     grid-template-columns: minmax(0, 1fr) max-content;
     gap: 1px 5px;
     padding: 4px 10px;
     border: 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: var(--milo-border-width) solid var(--border);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -194,7 +171,7 @@
     align-items: center;
     justify-content: center;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--milo-radius-control);
     background: transparent;
     color: var(--muted-foreground);
     cursor: pointer;
@@ -209,10 +186,10 @@
     min-height: 0;
     overflow: auto;
     padding: 2px 6px 6px;
-    scrollbar-width: thin;
+    scrollbar-width: var(--milo-scrollbar-width);
 }
 .mail-sidebar-account { min-width: 0; margin-bottom: 2px; }
-.mail-sidebar-account-header { min-height: 28px; }
+.mail-sidebar-account-header { min-height: var(--milo-toolbar-control); }
 .mail-sidebar-account-toggle,
 .mail-sidebar-link,
 .mail-folder {
@@ -231,7 +208,7 @@
 .mail-sidebar-account-toggle {
     flex: 1;
     padding: 3px 4px;
-    min-height: 28px;
+    min-height: var(--milo-toolbar-control);
     font-weight: 500;
 }
 .mail-sidebar :is(svg, .mail-sidebar-chevron) { flex: none; }
@@ -241,7 +218,7 @@
 .mail-sidebar-chevron.expanded { transform: rotate(90deg); }
 .mail-folder {
     width: 100%;
-    min-height: 28px;
+    min-height: var(--milo-toolbar-control);
     padding: 3px 6px 3px 26px;
 }
 .mail-folder > svg { color: var(--muted-foreground); }
@@ -258,7 +235,7 @@
 .mail-account-status { padding-inline-start: 25px; }
 .mail-sidebar-link {
     width: 100%;
-    min-height: 28px;
+    min-height: var(--milo-toolbar-control);
     padding: 4px 8px;
     color: var(--muted-foreground);
 }
@@ -280,7 +257,7 @@
     display: grid;
     gap: 5px;
     padding: 16px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: var(--milo-border-width) solid var(--border);
 }
 .mail-reading .mail-body {
     margin: 0;
@@ -290,12 +267,10 @@
     overflow-wrap: anywhere;
 }
 .mail-settings {
-    --milo-control: 32px;
     min-height: 100%;
     overflow-wrap: anywhere;
 }
 .mail-settings.mail-touch {
-    --milo-control: var(--mobile-touch, 48px);
     min-height: auto;
 }
 .mail-settings > section { overflow-wrap: anywhere; }
@@ -318,18 +293,18 @@
 }
 .mail-settings-form {
     padding: 12px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border: var(--milo-border-width) solid var(--border);
+    border-radius: var(--milo-radius-control);
     min-width: 0;
 }
 .mail-settings-empty {
     padding: 12px;
     color: var(--muted-foreground);
     border: 1px dashed var(--border);
-    border-radius: 4px;
+    border-radius: var(--milo-radius-control);
 }
 .mail-account {
-    border-bottom: 1px solid var(--border);
+    border-bottom: var(--milo-border-width) solid var(--border);
 }
 .mail-account:last-child { border-bottom: 0; }
 .mail-account-summary {
@@ -362,7 +337,7 @@
 
 /* Reader shares Workbench tabs; only the content scrolls. */
 .mail-reading { display: flex; flex-direction: column; overflow: hidden; }
-.mail-reader-toolbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 10px; border-bottom: 1px solid var(--border); }
+.mail-reader-toolbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 10px; border-bottom: var(--milo-border-width) solid var(--border); }
 .mail-reading article { min-height: 0; flex: 1; overflow: auto; }
 .mail-reading header { gap: 14px; padding: 16px; }
 .mail-reading header h1 { font-size: 1.2rem; }
@@ -380,15 +355,15 @@
 .mail-folder[data-selected] .mail-unread-count { color: inherit; }
 
 /* Row actions are siblings, never nested buttons inside the message row. */
-.mail-message-item { border-bottom: 1px solid var(--border); }
+.mail-message-item { border-bottom: var(--milo-border-width) solid var(--border); }
 .mail-message-line { display: flex; align-items: stretch; min-width: 0; }
 .mail-message-line .mail-row { flex: 1; min-width: 0; border-bottom: 0; }
 .mail-message-check { display: grid; place-items: center; flex: none; width: 30px; }
 .mail-message-check input { width: 15px; height: 15px; min-height: 0; padding: 0; accent-color: var(--primary); }
 .mail-message-menu { align-self: center; flex: none; margin-inline-end: 4px; color: var(--muted-foreground); }
 .mail-message-actions, .mail-bulk-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 8px; background: var(--muted); }
-.mail-message-actions { border-top: 1px solid var(--border); }
-.mail-bulk-toolbar { border-radius: 4px; }
+.mail-message-actions { border-top: var(--milo-border-width) solid var(--border); }
+.mail-bulk-toolbar { border-radius: var(--milo-radius-control); }
 .mail-touch .mail-message-check { width: 44px; }
 .mail-touch .mail-message-check input { width: 20px; height: 20px; }
 .mail-touch .mail-message-menu { margin-inline-end: 2px; }
@@ -406,12 +381,12 @@
 .mail-message-account { grid-column: 1 / -1; padding-inline-start: 12px; font-size: 11px; color: var(--muted-foreground); }
 .mail-row[data-selected] .mail-message-account { color: inherit; opacity: .8; }
 
-.mail-move-picker { border-bottom: 1px solid var(--border); background: var(--muted); }
+.mail-move-picker { border-bottom: var(--milo-border-width) solid var(--border); background: var(--muted); }
 
 .mail-composer { overflow:auto; min-height:0; }
 .mail-composer label { display:grid; gap:4px; }
-.mail-compose-body textarea { box-sizing:border-box; width:100%; min-height:180px; resize:vertical; font:inherit; background:var(--background); color:var(--foreground); border:1px solid var(--input); border-radius:4px; padding:10px; }
-.mail-compose-body textarea:focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }
+.mail-compose-body textarea { box-sizing:border-box; width:100%; min-height:180px; resize:vertical; font:inherit; background:var(--background); color:var(--foreground); border:var(--milo-border-width) solid var(--input); border-radius:4px; padding:10px; }
+.mail-compose-body textarea:focus-visible { outline:var(--milo-focus-width) solid var(--ring); outline-offset:var(--milo-focus-offset); }
 
 .mail-draft-navigation { display:grid; gap:4px; padding:4px 2px 6px; }
 .mail-draft-navigation > .milo-ui-button { justify-content:center; }

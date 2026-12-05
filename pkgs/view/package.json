@@ -33,6 +33,9 @@
         "./attribute-presenter.svelte": "./attribute-presenter.svelte",
         "./attribute-editor.svelte": "./attribute-editor.svelte"
     },
+    "dependencies": {
+        "@milo-platform/ui": "workspace:*"
+    },
     "peerDependencies": {
         "svelte": "^5.0.0"
     },

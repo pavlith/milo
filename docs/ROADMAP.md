@@ -4,6 +4,7 @@
 
 ## Active work
 
+- UI01–UI02 implemented the shared UI inventory, tokens, density and extension appearance contract. `task ai:check`, the Workbench and Mail frontend builds, and a Chromium smoke for density, focus, appearance and reduced motion passed. Native platform acceptance belongs to UI08. [Design system and UI03–UI08 backlog](DESIGN_SYSTEM.md)
 - Desktop 10.3.6 covers final cleanup, measurements and native X11/Wayland regression. Implemented increments with pending checks are listed below.
 - Mobile M09–M10 stabilize Android Core 0.0.1. See the [performance record](stages/mobile/performance-verification.md) and [package/device acceptance](stages/mobile/android-core.md).
 - Mail 11.2 verifies IMAP account setup and manual Inbox sync on Linux and Android. Stage 11.3 extends folder browsing and adds local search. [Mail stages](stages/extensions/mail.md)

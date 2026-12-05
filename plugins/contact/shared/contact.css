@@ -4,17 +4,24 @@
 .plugin-page fieldset { padding: .5rem; border: 1px solid var(--border); border-radius: .35rem; }
 .plugin-page legend { padding-inline: .3rem; }
 .contact-inline, .contact-presenter { display: inline-flex; align-items: center; gap: .45rem; text-align: start; min-width: 0; }
-.contact-open, .contact-tabs button, .filter-bar > button, .view-options > button:not([data-slot]) {
-    background: transparent; color: inherit; border: 0; border-radius: .25rem; padding: .3rem .5rem; min-height: var(--milo-control, 1.75rem);
+.contact-open {
+    flex: 1;
+    min-width: 9rem;
+    text-align: start;
+    padding: var(--milo-space-2) var(--milo-space-4);
+    min-height: var(--milo-control);
+    border: 0;
+    border-radius: var(--milo-radius-control);
+    background: transparent;
+    color: inherit;
 }
-.contact-open { flex: 1; text-align: start; min-width: 9rem; }
-.plugin-page button[aria-pressed="true"], .contact-open:hover, .contact-tabs button:hover, .view-options > button:not([data-slot]):hover { background: var(--accent); color: var(--accent-foreground); }
+.contact-open:hover { background: var(--accent); color: var(--accent-foreground); }
 .contact-text { display: grid; overflow-wrap: anywhere; }
 .contact-text small, .contact-secondary, .contact-attributes dt { color: var(--muted-foreground); }
 .contact-avatar { width: 2rem; height: 2rem; object-fit: cover; border-radius: 50%; }
 .contact-tabs { display: flex; flex-wrap: wrap; gap: .3rem; }
 .contact-sidebar .contact-tabs { display: grid; }
-.contact-sidebar .contact-tabs button { text-align: start; }
+.contact-sidebar .contact-tabs button { justify-content: flex-start; text-align: start; }
 .contact-attributes { display: grid; gap: .35rem; overflow-wrap: anywhere; }
 .contact-attributes dd { white-space: pre-wrap; }
 .plugin-mobile .contact-secondary { flex-basis: 100%; order: 2; padding-inline-start: .5rem; }

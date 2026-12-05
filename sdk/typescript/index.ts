@@ -1,9 +1,12 @@
 import { normalizeLocale, type Locale } from "#i18n";
+import { collectAppearanceColors, normalizeDensity, type AppearanceColors, type Density } from "@milo-platform/theme/appearance";
 
 import { contactMail, type ContactMail } from "#contact-mail";
 import type { OwnedTransport } from "./workspace";
 
 export * from "#i18n";
+export { colorTokens } from "@milo-platform/theme/appearance";
+export type { Density } from "@milo-platform/theme/appearance";
 
 /** Milo extension UI bridge, API version 1. Bundle this module into your HTML entrypoint. */
 export const apiVersion = "1";
@@ -20,29 +23,11 @@ export interface Notification {
     actions?: ActionReference[];
 }
 
-export const colorTokens = [
-    "background",
-    "foreground",
-    "sidebar",
-    "sidebar-foreground",
-    "muted",
-    "muted-foreground",
-    "border",
-    "input",
-    "selection",
-    "selection-foreground",
-    "accent",
-    "accent-foreground",
-    "ring",
-    "destructive",
-    "primary",
-    "primary-foreground",
-] as const;
-
 export interface Appearance {
     theme: "light" | "dark";
     locale: Locale;
-    colors: Partial<Record<(typeof colorTokens)[number], string>>;
+    colors: AppearanceColors;
+    density?: Density;
 }
 
 export interface Surface {
@@ -95,7 +80,13 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     const listeners = new Set<(appearance: Appearance) => void>();
     let appearance: Appearance;
     const setAppearance = (value: Appearance) => {
-        appearance = { ...value, locale: normalizeLocale(value.locale) };
+        const density = normalizeDensity(value.density);
+        appearance = {
+            theme: value.theme === "dark" ? "dark" : "light",
+            locale: normalizeLocale(value.locale),
+            colors: collectAppearanceColors((token) => value.colors?.[token]),
+            ...(density ? { density } : {}),
+        };
     };
     function onAppearance(listener: (appearance: Appearance) => void) {
         if (closed) return () => {};

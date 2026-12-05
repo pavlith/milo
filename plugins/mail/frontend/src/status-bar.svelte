@@ -15,4 +15,4 @@
     let caption = $derived(status.current?.kind === "sync" ? label : t("mail"));
 </script>
 
-<p class="mail-ui mail-status-bar mail-inline-status mail-muted" role="status" title={label}>{caption}</p>
+<p class="mail-ui milo-form mail-status-bar mail-inline-status mail-muted" role="status" title={label}>{caption}</p>

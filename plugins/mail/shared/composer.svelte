@@ -85,7 +85,7 @@
         return()=>{alive=false;};
     });
 </script>
-<div class={["mail-ui mail-chrome mail-stack mail-composer",mobile&&"mail-touch"]}>
+<div class={["mail-ui milo-form mail-chrome mail-stack mail-composer",mobile&&"mail-touch"]}>
     {#if loadFailed}<p class="mail-error" role="alert">{t("draftOpenFailed")}</p><Button onclick={load}>{t("retry")}</Button>
     {:else if !loaded||!draft}<p role="status">{t("draftLoading")}</p>
     {:else}

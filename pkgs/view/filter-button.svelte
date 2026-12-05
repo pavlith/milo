@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "@milo-platform/ui/portable/button.svelte";
     import type { HTMLButtonAttributes } from "svelte/elements";
     let { label, active, ...button }: Omit<HTMLButtonAttributes, "children" | "type"> & {
         label: string;
@@ -6,4 +7,4 @@
     } = $props();
 </script>
 
-<button type="button" aria-pressed={active} {...button}>{label}</button>
+<Button variant="ghost" aria-pressed={active} {...button}>{label}</Button>

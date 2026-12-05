@@ -72,15 +72,15 @@
             {:else if folder}
                 <Inbox {client} {locale} {folder} selectedMessage={resources.find(({ id }) => id === messageId)?.resource} />
             {:else if folderFailed || folder === null}
-                <div class="mail-ui mail-chrome mail-stack">
+                <div class="mail-ui milo-form mail-chrome mail-stack">
                     <p class="mail-error" role="alert">{t(folderFailed ? "foldersFailed" : "folderMissing")}</p>
                     <div><Button onclick={readFolder}>{t("retry")}</Button></div>
                 </div>
             {:else}
-                <p class="mail-ui mail-chrome mail-muted" role="status">{t("loading")}</p>
+                <p class="mail-ui milo-form mail-chrome mail-muted" role="status">{t("loading")}</p>
             {/if}
         {/if}
     {/snippet}
-    {#snippet failed()}<p class="mail-ui mail-chrome mail-error" role="alert">{translator("en")("connectFailed")}</p>{/snippet}
-    {#snippet loading()}<p class="mail-ui mail-chrome mail-muted" role="status">{translator("en")("loading")}</p>{/snippet}
+    {#snippet failed()}<p class="mail-ui milo-form mail-chrome mail-error" role="alert">{translator("en")("connectFailed")}</p>{/snippet}
+    {#snippet loading()}<p class="mail-ui milo-form mail-chrome mail-muted" role="status">{translator("en")("loading")}</p>{/snippet}
 </Surface>

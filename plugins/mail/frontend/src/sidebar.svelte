@@ -108,7 +108,7 @@
     });
 </script>
 
-<nav class="mail-ui mail-sidebar" aria-label={t("mail")}>
+<nav class="mail-ui milo-form mail-sidebar" aria-label={t("mail")}>
     <div class="mail-sidebar-scroll" aria-busy={list.loading}>
         {#if error}<p class="mail-sidebar-note mail-error" role="alert">{t("openFailed")}</p>{/if}
         {#if list.failed}

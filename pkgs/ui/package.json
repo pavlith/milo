@@ -36,13 +36,13 @@
         "svelte": "5.59.1"
     },
     "dependencies": {
+        "@milo-platform/theme": "workspace:*",
         "@lucide/svelte": "^1.80.0",
         "bits-ui": "2.22.0",
         "clsx": "^2.1.1",
         "paneforge": "1.0.2",
         "tailwind-merge": "^3.7.1",
         "tailwind-variants": "^4.0.2",
-        "mode-watcher": "^1.1.0",
         "svelte-sonner": "^1.2.3"
     }
 }

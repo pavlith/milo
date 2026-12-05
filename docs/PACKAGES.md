@@ -4,6 +4,8 @@ Milo uses a single pnpm workspace. Packages are internal MIT-licensed implementa
 
 ## Package boundaries
 
+The UI component inventory, token ownership and upcoming consolidation work are maintained in the [design system](DESIGN_SYSTEM.md).
+
 - `@milo-platform/theme`: canonical Carbon-inspired semantic colors and Tailwind mappings. The Workbench imports `styles.css` and isolated extensions use `extension.css` for the same tokens and a transparent document surface.
 - `@milo-platform/ui`: portable Button, Avatar, SearchInput and Segmented plus shared workspace and settings styles. SDK entrypoints delegate to these implementations without changing their public props.
 - All seventeen shadcn groups live in `pkgs/ui/shadcn/`; the host and tests import package exports directly. Shared class utilities and Tailwind menu/focus utilities also live in the package. Dialog, Command and Sonner receive reactive labels through the shared UI context; host translation dictionaries remain in frontend. Isolated plugins start from the same semantic theme and receive host appearance through the SDK bridge.

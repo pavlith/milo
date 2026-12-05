@@ -9,5 +9,6 @@ body {
 body {
     background: transparent;
     color: var(--foreground);
-    font-family: var(--font-sans);
+    font-family: var(--milo-font-sans);
+    font-size: var(--milo-font-size);
 }

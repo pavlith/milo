@@ -28,6 +28,61 @@
     --sidebar-accent-foreground: var(--accent-foreground);
     --sidebar-border: var(--border);
     --sidebar-ring: var(--ring);
+    --status-info: var(--primary);
+    --status-success: var(--foreground);
+    --status-warning: oklch(55.5% 0.163 48.998);
+    --status-warning-background: oklch(76.9% 0.188 70.08 / 10%);
+    --status-error: var(--destructive);
+    --scrim: rgb(0 0 0 / 35%);
+    --milo-native-scrim: color-mix(in srgb, var(--foreground) 25%, transparent);
+
+    --milo-font-sans: system-ui, sans-serif;
+    --milo-text-caption: 12px;
+    --milo-text-compact: 13px;
+    --milo-text-comfortable: 14px;
+    --milo-text-touch: 16px;
+    --milo-text-title: 18px;
+    --milo-text-heading: 28px;
+    --milo-leading-body: 1.45;
+    --milo-space-1: 2px;
+    --milo-space-2: 4px;
+    --milo-space-3: 6px;
+    --milo-space-4: 8px;
+    --milo-space-6: 12px;
+    --milo-space-8: 16px;
+    --milo-space-12: 24px;
+    --milo-radius-control: 4px;
+    --milo-radius-medium: 5px;
+    --milo-radius-surface: 6px;
+    --milo-radius-pill: 9999px;
+    --milo-border-width: 1px;
+    --milo-focus-width: 2px;
+    --milo-focus-offset: -2px;
+    --milo-focus-outset: 1px;
+    --milo-disabled-opacity: .55;
+    --milo-icon-compact: 16px;
+    --milo-icon-touch: 20px;
+    --milo-icon-navigation: 24px;
+    --milo-icon-stroke: 2;
+    --milo-shadow-raised: 0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -2px rgb(0 0 0 / 10%);
+    --milo-shadow-overlay: 0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%);
+    --milo-layer-handle: 10;
+    --milo-layer-menu: 50;
+    --milo-layer-dialog: 50;
+    --milo-layer-tooltip: 50;
+    --milo-motion-instant: 0ms;
+    --milo-motion-fast: 80ms;
+    --milo-motion-normal: 120ms;
+    --milo-motion-slow: 150ms;
+    --milo-motion-progress: 1s;
+    --milo-scrollbar-width: thin;
+    --milo-workbench-header: 36px;
+    --milo-workbench-activity-bar: 44px;
+    --milo-workbench-editor-tab: 32px;
+    --milo-workbench-status-bar: 24px;
+    --milo-workbench-mobile-app-bar: 56px;
+    --milo-workbench-mobile-nav: 64px;
+    --milo-workbench-mobile-content: 42rem;
 }
 
 .dark {
@@ -51,4 +106,40 @@
     --border: #525252;
     --ring: #78a9ff;
     --sidebar: #202020;
+    --status-warning: oklch(82.8% 0.189 84.429);
+}
+
+:root, [data-density="compact"] {
+    --milo-control: 28px;
+    --milo-row: 32px;
+    --milo-toolbar-control: var(--milo-control);
+    --milo-font-size: var(--milo-text-compact);
+    --milo-icon-size: var(--milo-icon-compact);
+    --milo-search-clear: 26px;
+}
+
+[data-density="comfortable"] {
+    --milo-control: 36px;
+    --milo-row: 40px;
+    --milo-toolbar-control: var(--milo-control);
+    --milo-font-size: var(--milo-text-comfortable);
+    --milo-icon-size: var(--milo-icon-compact);
+    --milo-search-clear: 32px;
+}
+
+[data-density="touch"] {
+    --milo-control: 48px;
+    --milo-row: 56px;
+    --milo-toolbar-control: var(--milo-control);
+    --milo-font-size: var(--milo-text-touch);
+    --milo-icon-size: var(--milo-icon-touch);
+    --milo-search-clear: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --milo-motion-fast: var(--milo-motion-instant);
+        --milo-motion-normal: var(--milo-motion-instant);
+        --milo-motion-slow: var(--milo-motion-instant);
+    }
 }

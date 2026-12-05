@@ -96,9 +96,9 @@ export function atLogBottom({
 export function severityClass(level: Level) {
     switch (level) {
         case "warn":
-            return "bg-amber-500/10 text-amber-700 dark:text-amber-400";
+            return "bg-status-warning-background text-status-warning";
         case "error":
-            return "bg-destructive/10 text-destructive";
+            return "bg-destructive/10 text-status-error";
         case "debug":
             return "bg-muted text-muted-foreground";
         default:

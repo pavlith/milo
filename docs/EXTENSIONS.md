@@ -174,7 +174,9 @@ The optional second argument to `bridge.setResourceTitle(title, icon)` changes t
 
 ### Portable UI primitives
 
-Extensions can use the dependency-free Svelte components under `sdk/typescript/ui/` (Button, SearchInput, Segmented, Avatar), exported through `@milo-platform/extension-ui/ui/*`. Import `@milo-platform/extension-ui/ui/styles.css` into the extension bundle. Components use the host semantic theme tokens and optional `--milo-control` for control sizing. Labels are supplied by the extension, not embedded in the components. Use native accessible button states and localized tooltips for icon-only controls. These are small shadcn-inspired primitives, not a second complete shadcn-svelte registry. Mail shares the same components across desktop and Android. The isolated renderer does not gain access to clipboard APIs or the host DOM.
+Extensions can use Button, SearchInput, Segmented and Avatar through `@milo-platform/extension-ui/ui/*`. Import `@milo-platform/extension-ui/ui/styles.css` into the bundle. It includes theme defaults, and `@milo-platform/theme/extension.css` provides the full isolated document base. Labels come from the extension. Give icon-only buttons accessible names and localized hints.
+
+The existing `onAppearance` listener reports the resolved light or dark theme, locale, allowlisted colors and optional `density`. Supported values are `compact`, `comfortable` and `touch`. The shared SDK Surface applies the allowlisted colors and density to the extension document and defaults to compact with older API v1 hosts. [Appearance and density](DESIGN_SYSTEM.md#extension-compatibility)
 
 
 ### Dirty resource editors

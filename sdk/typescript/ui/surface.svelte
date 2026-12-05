@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount, type Snippet } from "svelte";
-    import { colorTokens, connect, type Locale } from "../index";
+    import { appearanceColorTokens, type AppearanceColors } from "@milo-platform/theme/appearance";
+    import { connect, type Locale } from "../index";
 
     type Bridge = Awaited<ReturnType<typeof connect>>;
     let { children, failed, loading, onConnected }: {
@@ -19,18 +20,20 @@
         void connect().then((connected) => {
             if (!alive) { connected.close(); return; }
             close = connected.close;
-            connected.onLocale((value) => {
-                locale = value;
-                document.documentElement.lang = value;
-            });
-            connected.onAppearance(({ theme, colors }) => {
-                const root = document.documentElement;
+            const root = document.documentElement;
+            let appliedColors: AppearanceColors = {};
+            connected.onAppearance(({ theme, density = "compact", colors, locale: language }) => {
+                locale = language;
+                root.lang = language;
                 root.classList.toggle("dark", theme === "dark");
-                for (const token of colorTokens) {
+                root.dataset.density = density;
+                for (const token of appearanceColorTokens) {
                     const value = colors[token];
+                    if (value === appliedColors[token]) continue;
                     if (value) root.style.setProperty("--" + token, value);
                     else root.style.removeProperty("--" + token);
                 }
+                appliedColors = colors;
             });
             onConnected?.(connected);
             bridge = connected;
