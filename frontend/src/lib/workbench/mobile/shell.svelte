@@ -40,6 +40,7 @@
     import { diagnosticsId, diagnosticsOwner, probeAction, registerMobileDiagnostics } from "./diagnostics";
     import { connectMobileExtensions } from "./extensions";
     import "@milo-platform/workbench/mobile/mobile.css";
+    import { mobileViewportMetrics, dismissNativeOverlay } from "@milo-platform/workbench/mobile/viewport";
     import { createMobileNavigation } from "@milo-platform/workbench/mobile/navigation";
     import { createMobilePreferences } from "./preferences";
     import { createMobileSearch, mobileSearchTranslation } from "@milo-platform/workbench/mobile/search";
@@ -60,6 +61,7 @@
     let overflowButton = $state<HTMLButtonElement | null>(null);
     let viewportHeight = $state<number>();
     let viewportTop = $state(0);
+    let compactViewport = $state(false);
     let obscuredBottom = $state(0);
     let systemBars = $state<SystemBarInsets | null>(null);
 
@@ -163,7 +165,7 @@
     function dismissOverlay() {
         if (dialog.prompt || dialog.failure) dialog.dismiss();
         else if (overflow) overflow = false;
-        else return false;
+        else return dismissNativeOverlay(document);
         return true;
     }
 
@@ -309,20 +311,18 @@
         // WebView adjustResize covers the layout viewport. Some hosts resize only the visual viewport.
         const viewport = window.visualViewport;
         function resize() {
-            if (!viewport || viewport.scale !== 1) {
-                viewportHeight = undefined;
-                viewportTop = 0;
-                obscuredBottom = 0;
-            } else {
-                viewportHeight = Math.round(viewport.height);
-                viewportTop = viewport.offsetTop;
-                obscuredBottom = Math.max(0, window.innerHeight - viewportHeight - viewportTop);
-            }
+            const metrics = mobileViewportMetrics(window.innerHeight, viewport);
+            viewportHeight = metrics.height;
+            viewportTop = metrics.top;
+            obscuredBottom = metrics.obscuredBottom;
+            compactViewport = metrics.compact;
         }
         resize();
+        window.addEventListener("resize", resize);
         viewport?.addEventListener("resize", resize);
         viewport?.addEventListener("scroll", resize);
         lifetime.add(() => {
+            window.removeEventListener("resize", resize);
             viewport?.removeEventListener("resize", resize);
             viewport?.removeEventListener("scroll", resize);
         });
@@ -358,7 +358,8 @@
 <div
     class="mobile-shell"
     data-density="touch"
-    data-compact-viewport={(viewportHeight !== undefined && viewportHeight < 360) || undefined}
+    data-compact-viewport={compactViewport || undefined}
+    data-obscured-viewport={obscuredBottom > 80 || undefined}
     style:--mobile-visible-height={viewportHeight === undefined ? undefined : viewportHeight + "px"}
     style:--mobile-visible-top={viewportTop + "px"}
     style:--mobile-obscured-bottom={obscuredBottom + "px"}
@@ -418,7 +419,7 @@
             open={overflow}
             onOpenChange={(open) => (overflow = open)}
             {portal}
-            restoreFocus={() => overflowButton?.focus({ preventScroll: true })}
+            restoreFocus={() => (overflowButton?.isConnected ? overflowButton : heading)?.focus({ preventScroll: true })}
         >
             <ul class="mobile-panel" role="list">
                 {#each contextual as item (item.id)}
