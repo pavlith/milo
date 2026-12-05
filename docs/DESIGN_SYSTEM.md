@@ -61,3 +61,24 @@ Load the theme and `ui/controls.css` once per document. Control recipes live in 
 SDK v1 retains its public UI and CSS paths, appearance and locale listeners, and original color tuple. Its compatibility styles supply tokens in the low-priority `milo-ui-defaults` layer. The host resolves light, dark or system appearance. The SDK and host validate the same appearance color allowlist. The shared SDK surface defaults to compact when the host omits density. Android trusts the bundled adapters and provides appearance through the common document. [Extension contract](EXTENSIONS.md)
 
 UI01–UI02 baseline on `8a1f1f2` measured 87 Workbench assets, 1,175,449 bytes raw and 365,459 bytes gzip. See the [roadmap](ROADMAP.md) for UI03 verification and the UI04–UI08 scope.
+
+
+## Development playground and UI08 acceptance
+
+Run `task ui:playground` and open `http://127.0.0.1:9245/playground.html` (or the configured Vite port). This separate development HTML entry uses the actual UI and View packages, without Go bindings, native runtime or extension sessions. The default production entry remains `index.html`. The examples use synthetic data and English fixture labels only; they are not shipped as a user-facing settings page.
+
+Exercise Light/Dark, Compact/Comfortable/Touch, available width and 320/360/412/768 px preview widths. Check form labels, required/invalid states, disabled/loading actions, search clear and focus, confirmation success/failure, menu focus recovery, lists, tables and boards. Use the 1,000-row list scenario for manual profiling. Width presets constrain the fixture, not the browser viewport: also resize the actual browser viewport for media-query and overlay checks.
+
+### Performance measurements
+
+Use clean, equivalent builds at the baseline and current revisions with the same toolchain, architecture and build settings. `node tools/perf.mjs > /tmp/milo-current.json` reports existing artifacts, source counts, JS/CSS raw and gzip totals and the ten largest frontend assets. It does not establish that artifacts match HEAD. Rebuild before recording each report. Compare saved reports with `task perf:compare BASELINE=/tmp/milo-baseline.json CURRENT=/tmp/milo-current.json`. Old reports remain comparable for total size even if their type breakdown is absent.
+
+For Linux runtime measurements use `task perf PID=<milo-pid> SECONDS=30` in the same workload on X11 and Wayland. Record startup time separately, along with RSS/PSS and CPU sample limitations. On Android measure startup, scrolling, memory and keyboard behavior on the same device and APK configuration. A browser fixture is not a substitute for native performance.
+
+### Final acceptance matrix
+
+- Run the full Linux and Android CI once after the UI08 implementation batch; include standalone plugin packages, SDKs, frontend diagnostics/tests, Go tests and localization.
+- Test keyboard-only Workbench navigation, editor split/close, command search, settings, overlay focus and busy/error recovery. Check contrast and reduced motion.
+- Check every first-party plugin on Linux and Android, including Mail compose and folder actions, Contacts group deletion, Drive transfer/history and My Tasks editor/subtasks.
+- Check actual viewport widths 320/360/412/768 CSS px, tablet/landscape, native Back, system bars, touch targets and software keyboard. Use assistive technology for screen-reader acceptance.
+- Record actual CI runs, browser/device evidence and performance deltas before declaring the UI stages verified. Source-level assertions do not establish native accessibility or performance.
