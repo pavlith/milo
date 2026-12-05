@@ -7,6 +7,9 @@
         CommandList,
         CommandShortcut,
     } from "@milo-platform/ui/command";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { EmptyState } from "@milo-platform/ui/empty-state";
+    import { ErrorState } from "@milo-platform/ui/error-state";
     import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
     const { translate: t } = useWorkbenchPresentation();
     import { useActions } from "@milo-platform/workbench/actions/context";
@@ -235,7 +238,7 @@
                 {/each}
             </ul>
             {#if !hasResults}
-                <p role="status" class="text-muted-foreground px-3 py-8">{$t("workbench.shortcuts.empty")}</p>
+                <EmptyState role="status" class="text-muted-foreground px-3 py-8" message={$t("workbench.shortcuts.empty")} />
             {/if}
         </div>
     {:else}
@@ -269,18 +272,14 @@
                     </CommandGroup>
                 {/if}
                 {#if group.error}
-                    <p role="status" class="text-destructive px-3 py-1.5 text-xs">
-                        {$t("workbench.search." + group.error, $t(group.provider.label))}
-                    </p>
+                    <ErrorState role="status" class="px-3 py-1.5 text-xs" message={$t("workbench.search." + group.error, $t(group.provider.label))} />
                 {/if}
             {/each}
         {/if}
         {#if loading}
-            <p role="status" class="text-muted-foreground px-3 py-2 text-xs">{$t("system.loading")}</p>
+            <LoadingState class="px-3 py-2 text-xs" message={$t("system.loading")} />
         {:else if !hasResults}
-            <p role="status" class="text-muted-foreground px-3 py-8">
-                {$t(commandMode ? "workbench.command.empty" : "workbench.search.empty")}
-            </p>
+            <EmptyState role="status" class="text-muted-foreground px-3 py-8" message={$t(commandMode ? "workbench.command.empty" : "workbench.search.empty")} />
         {/if}
     </CommandList>
     {/if}
