@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Progress } from "@milo-platform/ui/progress";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { Breadcrumbs } from "@milo-platform/ui/breadcrumbs";
     import { ActionMenu, type ActionGroup } from "@milo-platform/ui/action-menu";
@@ -124,19 +125,19 @@
     {#if !trash}
         <Toolbar aria-label={t("actions")} {busy}>
             <Button variant="outline" disabled={busy} onclick={() => { name = ""; form = "folder"; }}>{t("newFolder")}</Button>
-            <label class="plugin-inline">{t("upload")}
-                <input type="file" multiple disabled={busy} onchange={(event) => {
+            <FormField label={t("upload")} disabled={busy}>
+                {#snippet children(control)}<input {...control} type="file" multiple onchange={(event) => {
                     void importFiles(event.currentTarget.files);
                     event.currentTarget.value = "";
-                }} />
-            </label>
+                }} />{/snippet}
+            </FormField>
         </Toolbar>
     {/if}
     {#if progress !== undefined}
-        <div class="plugin-row">
-            <progress max={1} value={progress} aria-label={t("transfer")}></progress>
+        <Toolbar aria-label={t("transfer")}>
+            <Progress max={1} value={progress} class="min-w-24 flex-1" aria-label={t("transfer")} />
             <Button variant="outline" onclick={() => currentTransfer?.abort()}>{t("cancel")}</Button>
-        </div>
+        </Toolbar>
     {/if}
     {#if form === "folder" || form === "rename"}
         <form class="plugin-row" onsubmit={(event) => {
