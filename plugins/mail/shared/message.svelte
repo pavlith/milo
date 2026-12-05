@@ -2,6 +2,8 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { InlineStatus } from "@milo-platform/ui/inline-status";
+    import { FormField } from "@milo-platform/ui/form-field";
+    import { Toolbar } from "@milo-platform/ui/toolbar";
     import { Select } from "@milo-platform/ui/select";
     import { onMount, untrack } from "svelte";
     import { observeStatus } from "./status.svelte";
@@ -225,7 +227,7 @@
 
 <div class={["mail-ui milo-form mail-reading", mobile && "mail-touch"]}>
     {#if message}
-        <div class="mail-reader-toolbar">
+        <Toolbar class="mail-reader-toolbar" aria-label={t("messageActions")}>
             <Button variant="ghost" size="icon" class={message.Flagged ? "mail-starred" : ""} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-pressed={!!message.Flagged} disabled={job.busy || moved || failed} onclick={favorite}><Star filled={!!message.Flagged} /></Button>
             <Button variant="ghost" disabled={job.busy || moved || failed} onclick={() => mark(!message!.Unread)}>{t(message.Unread ? "markRead" : "markUnread")}</Button>
             <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse(false)}>{t("reply")}</Button>
@@ -236,19 +238,18 @@
             {/if}
             <Button variant="ghost" onclick={() => selectText(senderText)} disabled={!message.From}>{t("selectSender")}</Button>
             <Button variant="ghost" onclick={() => selectText(body)} disabled={!message.TextBody}>{t("selectText")}</Button>
-        </div>
+        </Toolbar>
         {#if contactFailed}<ErrorState class="mail-chrome mail-error" message={t("contactsUnavailable")} />{/if}
         {#if moving && !moved}
             <div class="mail-chrome mail-stack mail-move-picker">
-                <label class="mail-select-label">
-                    {t("moveChoose")}
-                    <Select bind:value={destination} disabled={loadingDestinations || job.busy}>
+                <FormField label={t("moveChoose")} disabled={loadingDestinations || job.busy}>
+                    {#snippet children(control)}<Select {...control} bind:value={destination}>
                         <option value="">{t("moveChoose")}</option>
                         {#each destinations as item (item.id)}
                             <option value={item.id}>{item.role === "trash" ? t("moveToTrash") : item.role === "archive" ? t("moveToArchive") : folderLabel(t,item)}</option>
                         {/each}
-                    </Select>
-                </label>
+                    </Select>{/snippet}
+                </FormField>
                 {#if !loadingDestinations && !destinations.length && !nextDestination}<p class="mail-muted">{t("moveNoFolders")}</p>{/if}
                 <div class="mail-flex">
                     {#if nextDestination}<Button variant="outline" disabled={loadingDestinations || job.busy} onclick={() => chooseDestination(true)}>{t("moreFolders")}</Button>{/if}
