@@ -9,6 +9,8 @@
     import Sidebar from "./sidebar.svelte";
     import { activeMailboxFolder } from "../../shared/sidebar-selection";
     import StatusBar from "./status-bar.svelte";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { ErrorState } from "@milo-platform/ui/error-state";
     import { Button } from "@milo-platform/ui/button";
     import Inbox from "../../shared/inbox.svelte";
     import Message from "../../shared/message.svelte";
@@ -73,14 +75,15 @@
                 <Inbox {client} {locale} {folder} selectedMessage={resources.find(({ id }) => id === messageId)?.resource} />
             {:else if folderFailed || folder === null}
                 <div class="mail-ui milo-form mail-chrome mail-stack">
-                    <p class="mail-error" role="alert">{t(folderFailed ? "foldersFailed" : "folderMissing")}</p>
-                    <div><Button variant="outline" onclick={readFolder}>{t("retry")}</Button></div>
+                    <ErrorState class="mail-error" message={t(folderFailed ? "foldersFailed" : "folderMissing")}>
+                        {#snippet retry()}<Button variant="outline" onclick={readFolder}>{t("retry")}</Button>{/snippet}
+                    </ErrorState>
                 </div>
             {:else}
-                <p class="mail-ui milo-form mail-chrome mail-muted" role="status">{t("loading")}</p>
+                <LoadingState class="mail-ui milo-form mail-chrome mail-muted" message={t("loading")} />
             {/if}
         {/if}
     {/snippet}
-    {#snippet failed()}<p class="mail-ui milo-form mail-chrome mail-error" role="alert">{translator("en")("connectFailed")}</p>{/snippet}
-    {#snippet loading()}<p class="mail-ui milo-form mail-chrome mail-muted" role="status">{translator("en")("loading")}</p>{/snippet}
+    {#snippet failed()}<ErrorState class="mail-ui milo-form mail-chrome mail-error" message={translator("en")("connectFailed")} />{/snippet}
+    {#snippet loading()}<LoadingState class="mail-ui milo-form mail-chrome mail-muted" message={translator("en")("loading")} />{/snippet}
 </Surface>
