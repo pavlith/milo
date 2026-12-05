@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { splitHeaderActions } from "@milo-platform/workbench/components/header-actions";
 const read = (path) => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
 
 test("desktop and editor presentation use host-independent contracts", () => {
@@ -56,4 +57,44 @@ test("Workbench source layers retain compatible exports and a platform-neutral r
         const source = readFileSync(file.parentPath + "/" + file.name, "utf8");
         assert.doesNotMatch(source, /from\s+["'](?:@milo-platform\/workbench\/(?:components|mobile)\/|(?:\.\.\/)+(?:desktop|mobile|shared\/components)\/)/);
     }
+});
+
+test("header action overflow keeps registry order and text actions reachable at all widths", () => {
+    const icon = () => {};
+    const items = [{ id: "text" }, { id: "a", icon }, { id: "b", icon }, { id: "c", icon }];
+    assert.deepEqual(splitHeaderActions(items, 959), { inline: [], overflow: items });
+    const wide = splitHeaderActions(items, 960);
+    assert.deepEqual(wide.inline, [items[1], items[2]]);
+    assert.deepEqual(wide.overflow, [items[0], items[3]]);
+    assert.deepEqual(splitHeaderActions(items, 0), { inline: [], overflow: items });
+    assert.deepEqual(splitHeaderActions([], 1200), { inline: [], overflow: [] });
+});
+
+test("desktop shell shares non-wrapping chrome without replacing pane or menu contracts", () => {
+    const root = "pkgs/workbench/src/desktop/components/";
+    for (const component of ["workbench-header.svelte", "workbench-layout.svelte", "panel.svelte", "status-bar.svelte"]) {
+        const source = read(root + component);
+        assert.match(source, /@milo-platform\/ui\/toolbar/);
+        assert.match(source, /<Toolbar variant="chrome"/);
+    }
+    const header = read(root + "workbench-header.svelte");
+    assert.match(header, /data-header-control/);
+    assert.match(header, /DropdownMenuContent/);
+    assert.match(header, /actions\.invoke\(item\.action, item\.owner\)/);
+    const layout = read(root + "workbench-layout.svelte");
+    assert.match(layout, /<NavigationItem/);
+    assert.match(layout, /selected=\{isActive\}/);
+    assert.match(layout, /data-workbench-focus/);
+    assert.match(layout, /<ResizablePaneGroup/);
+    const panel = read(root + "panel.svelte");
+    assert.match(panel, /use:attachToolbar=\{entry\}/);
+    assert.match(panel, /<ShellAction/);
+    assert.match(panel, /Tabs\.Root/);
+    const status = read(root + "status-bar.svelte");
+    assert.match(status, /use:horizontalScroll/);
+    assert.match(status, /\{#each pinned as entry/);
+    const toolbar = read("pkgs/ui/src/composites/toolbar/toolbar.svelte");
+    assert.match(toolbar, /\.chrome\s*\{\s*flex-wrap:\s*nowrap/);
+    const action = read("pkgs/workbench/src/shared/components/shell-action.svelte");
+    assert.match(action, /aria-label=\{label\}/);
 });
