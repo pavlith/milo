@@ -216,3 +216,19 @@ test("mail compose and read surfaces reuse canonical UI on both platform entrypo
     assert.match(read("mobile/mailbox.svelte"), /<FormField\b/);
     assert.match(read("mobile/connection.svelte"), /<ErrorState\b/);
 });
+
+test("contacts, drive and tasks share editor and collection compositions", () => {
+    const surfaces = {
+        "contact/shared/channels-editor.svelte": ["FormField", "Input", "Toolbar"],
+        "contact/shared/groups.svelte": ["FormField", "ConfirmDialog", "ListView", "ListItem", "EmptyState", "ErrorState"],
+        "contact/shared/contact-editor.svelte": ["FormField", "Toolbar", "SectionHeader"],
+        "drive/shared/directory.svelte": ["FormField", "Progress", "Toolbar"],
+        "drive/shared/file-view.svelte": ["FormField", "Progress", "SectionHeader", "ListView", "PageStatus"],
+        "task/shared/task-editor.svelte": ["FormField", "Input", "Toolbar", "SectionHeader", "ConfirmDialog"],
+        "task/shared/task-list.svelte": ["Board", "ListView", "FilterBar", "PageStatus"],
+    };
+    for (const [path, components] of Object.entries(surfaces)) {
+        const source = readFileSync(resolve(root, "plugins", path), "utf8");
+        for (const component of components) assert.ok(source.includes("<" + component), path + ": " + component);
+    }
+});
