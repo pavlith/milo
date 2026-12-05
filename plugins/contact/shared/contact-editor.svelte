@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { Input } from "@milo-platform/ui/input";
+    import { Toolbar } from "@milo-platform/ui/toolbar";
+    import { SectionHeader } from "@milo-platform/ui/section";
     import { Textarea } from "@milo-platform/ui/textarea";
     import { onMount } from "svelte";
     import { FormField } from "@milo-platform/ui/form-field";
@@ -155,7 +158,7 @@
                 <fieldset class="plugin-stack" disabled={busy}>
                     <EditableAvatar name={current.name} image={contact.avatar} {t} change={(image) => { if (contact) contact.avatar = image; }} />
                     <FormField label={t(contact.kind === "person" ? "name" : "orgName")} required>
-                        {#snippet children(field)}<input {...field} bind:value={current.name} maxlength="192" />{/snippet}
+                        {#snippet children(field)}<Input {...field} bind:value={current.name} maxlength={192} />{/snippet}
                     </FormField>
                     {#if contact.kind === "person"}
                         <div class="plugin-stack">
@@ -176,7 +179,7 @@
                             {/if}
                         </div>
                         <FormField label={t("jobTitle")}>
-                        {#snippet children(field)}<input {...field} bind:value={current.jobTitle} maxlength="192" />{/snippet}
+                        {#snippet children(field)}<Input {...field} bind:value={current.jobTitle} maxlength={192} />{/snippet}
                     </FormField>
                     {/if}
                     <ChannelsEditor bind:channels={contact.channels} {t} />
@@ -185,7 +188,7 @@
                     </FormField>
                     {#if contact.kind === "person"}
                         <FormField label={t("birthday")}>
-                        {#snippet children(field)}<input {...field} type="date" bind:value={current.birthday}/>{/snippet}
+                        {#snippet children(field)}<Input {...field} type="date" bind:value={current.birthday}/>{/snippet}
                     </FormField>
                     {/if}
                     <FormField label={t("notes")}>
@@ -200,7 +203,7 @@
                         </fieldset>
                     {/if}
                 </fieldset>
-                <div class="plugin-row">
+                <Toolbar aria-label={t("actions")}>
                     <Button type="submit" variant="primary" disabled={busy || (!dirty && !!contact.revision)}>{t("save")}</Button>
                     {#if contact.revision}
                         <Button variant="outline" disabled={busy} onclick={() => {
@@ -208,7 +211,7 @@
                             else void load();
                         }}>{t(dirty ? "discard" : "cancel")}</Button>
                     {/if}
-                </div>
+                </Toolbar>
             </form>
         {:else if mergeWith}
             <MergeComparer keep={contact} remove={mergeWith} {t} confirm={() => void merge()} cancel={() => { mergeWith = undefined; }} />
@@ -219,7 +222,7 @@
             {/if}
             {#if duplicates.length}
                 <section class="plugin-stack" aria-label={t("duplicates")}>
-                    <h3>{t("duplicates")}</h3>
+                    <SectionHeader title={t("duplicates")} />
                     {#each duplicates as duplicate (duplicate.id)}
                         <Button variant="outline" onclick={() => compare(duplicate)}>
                             <ObjectPresenter value={duplicate} kind={duplicate.kind} {presenters} />
