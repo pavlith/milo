@@ -9,7 +9,7 @@ The Workbench package uses four source layers under `pkgs/workbench/src/`:
 - `desktop/components/`: desktop header, activity sidebar, panes, editor area, command center, menu and status bar. PaneForge remains responsible for pane geometry.
 - `mobile/`: mobile navigation/search and presentation components, with native host composition in `frontend/src/lib/workbench/mobile/`.
 
-The existing package export names remain compatible; consumers must import through the manifest rather than use physical source paths. Platform services, translations, native bindings and registration remain in the host composition root. UI05 moves sources first, then consolidates UX using the UI04 shared components.
+The existing package export names remain compatible; consumers must import through the manifest rather than use physical source paths. Platform services, translations, native bindings and registration remain in the host composition root. UI05 moves sources first, then consolidates UX using the UI04 shared components. Header actions, both sidebar headers, Bottom Panel and Status Bar use the shared Toolbar chrome variant without changing PaneForge geometry or the existing menu registries. ShellAction shares icon-button semantics for view refresh and pane actions. Primary navigation uses NavigationItem; the icon-only Activity Bar retains Sidebar.MenuButton and the shared tooltip provider. Header overflow preserves registry order and limits inline icon actions to two at widths of at least 960 CSS pixels. Native drag regions, editor focus targets and contribution toolbar mount points remain unchanged.
 
 ## App Shell
 
