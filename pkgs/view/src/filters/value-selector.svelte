@@ -1,4 +1,5 @@
 <script lang="ts" generics="T extends string">
+    import { Select } from "@milo-platform/ui/select";
     let { label, value, options, change, disabled = false }: {
         label: string;
         value: T;
@@ -10,12 +11,12 @@
 
 <label>
     <span>{label}</span>
-    <select {value} {disabled} onchange={(event) => {
+    <Select {value} {disabled} onchange={(event) => {
         const option = options.find((item) => item.value === event.currentTarget.value);
         if (option) change(option.value);
     }}>
         {#each options as option (option.value)}
             <option value={option.value}>{option.label}</option>
         {/each}
-    </select>
+    </Select>
 </label>
