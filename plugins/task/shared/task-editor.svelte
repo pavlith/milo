@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { Input } from "@milo-platform/ui/input";
+    import { Toolbar } from "@milo-platform/ui/toolbar";
+    import { SectionHeader } from "@milo-platform/ui/section";
     import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
     import { EmptyState } from "@milo-platform/ui/empty-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
@@ -121,34 +124,34 @@
         <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); void save(); }}>
             <fieldset class="plugin-stack" disabled={busy}>
                 <FormField label={t("name")} required>
-                    {#snippet children(field)}<input {...field} type="text" maxlength={220} bind:value={current.title} />{/snippet}
+                    {#snippet children(field)}<Input {...field} type="text" maxlength={220} bind:value={current.title} />{/snippet}
                 </FormField>
-                <div class="plugin-row">
+                <Toolbar aria-label={t("task")}>
                     <ValueSelector label={t("status")} value={current.status} options={statusOptions} change={(value) => { current.status = value; }} />
                     <ValueSelector label={t("priority")} value={current.priority} options={priorityOptions} change={(value) => { current.priority = value; }} />
                     <FormField label={t("due")}>
-                    {#snippet children(field)}<input {...field} type="date" bind:value={current.due} />{/snippet}
-                </FormField>
-                </div>
+                    {#snippet children(field)}<Input {...field} type="date" bind:value={current.due} />{/snippet}
+                    </FormField>
+                </Toolbar>
                 <FormField label={t("project")}>
-                    {#snippet children(field)}<input {...field} type="text" maxlength={120} bind:value={current.project} />{/snippet}
+                    {#snippet children(field)}<Input {...field} type="text" maxlength={120} bind:value={current.project} />{/snippet}
                 </FormField>
                 <FormField label={t("notes")}>
                     {#snippet children(field)}<Textarea {...field} maxlength={3800} rows={6} bind:value={current.notes}></Textarea>{/snippet}
                 </FormField>
             </fieldset>
-            <div class="plugin-row">
+            <Toolbar aria-label={t("actions")}>
                 <Button type="submit" variant="primary" disabled={busy || (!dirty && !!current.revision)}>{t("save")}</Button>
                 {#if dirty && current.revision}<Button variant="outline" disabled={busy} onclick={load}>{t("discard")}</Button>{/if}
                 {#if current.revision}<Button variant="outline" disabled={busy} aria-haspopup="dialog" onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirm.show(event.currentTarget)}>{t("remove")}</Button>{/if}
-            </div>
+            </Toolbar>
         </form>
         {#if current.parent}<Button variant="ghost" onclick={() => open(current.parent)}>{t("parent")}</Button>{/if}
         {#if current.revision}
             <section class="plugin-stack" aria-label={t("subtasks")}>
-                <div class="plugin-row">
-                    <strong>{t("subtasks")}</strong><Button variant="outline" onclick={() => open(current.id, true)}>{t("newChild")}</Button>
-                </div>
+                <SectionHeader title={t("subtasks")}>
+                    {#snippet actions()}<Button variant="outline" onclick={() => open(current.id, true)}>{t("newChild")}</Button>{/snippet}
+                </SectionHeader>
                 <PageStatus page={children} loading={t("loading")} failed={t("failed")} empty={t("empty")}>
                     {#snippet retry()}<Button variant="outline" onclick={children.retry}>{t("retry")}</Button>{/snippet}
                 </PageStatus>
