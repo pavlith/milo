@@ -11,9 +11,9 @@
     import * as AlertDialog from "@milo-platform/ui/alert-dialog";
     import { Button } from "@milo-platform/ui/button";
     import * as Dialog from "@milo-platform/ui/dialog";
-    import { Input } from "@milo-platform/ui/input";
+    import { SearchInput } from "@milo-platform/ui/search-input";
     import { t } from "$lib/i18n";
-    import { PanelsTopLeft, Puzzle, RotateCcw, Search, Settings, SunMoon } from "@lucide/svelte";
+    import { PanelsTopLeft, Puzzle, RotateCcw, Settings, SunMoon } from "@lucide/svelte";
     import { onDestroy } from "svelte";
     import {
         availableSettingsCategory,
@@ -168,19 +168,15 @@
             </nav>
             <section class="flex min-h-0 min-w-0 flex-1 flex-col">
                 <div class="shrink-0 border-b px-4 py-2.5">
-                    <div class="relative">
-                        <Search
-                            class="text-muted-foreground pointer-events-none absolute start-2 top-1/2 size-4 -translate-y-1/2"
-                        />
-                        <Input
-                            bind:ref={search}
-                            bind:value={query}
-                            type="search"
-                            class="h-8 ps-8"
-                            aria-label={$t("settings.search")}
-                            placeholder={$t("settings.search")}
-                        />
-                    </div>
+                    <SearchInput
+                        bind:ref={search}
+                        value={query}
+                        label={$t("settings.search")}
+                        clearLabel={$t("settings.clearSearch")}
+                        maxlength={256}
+                        class="h-8"
+                        change={(value) => query = value}
+                    />
                 </div>
                 <header class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
                     <div class="min-w-0 flex-1">
