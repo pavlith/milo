@@ -1,4 +1,10 @@
 <script lang="ts">
+    import { Toolbar } from "@milo-platform/ui/toolbar";
+    import { FormField } from "@milo-platform/ui/form-field";
+    import { SectionHeader } from "@milo-platform/ui/section";
+    import { Progress } from "@milo-platform/ui/progress";
+    import { InlineStatus } from "@milo-platform/ui/inline-status";
+    import { ListView, ListItem } from "@milo-platform/view/list";
     import { onMount } from "svelte";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
@@ -91,19 +97,19 @@
 </script>
 
 <section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={entry.name}>
-    <div class="plugin-row">
+    <Toolbar aria-label={entry.name}>
         <Button variant="ghost" onclick={() => client.open(entry.parent || "root")}>{t("back")}</Button>
         <strong class="plugin-grow">{entry.name}</strong>
         <small>{t("version")} {version.version} · {sizeLabel(version.size, locale)}</small>
-    </div>
-    <div class="plugin-row">
-        <label>{t("replace")}
-            <input type="file" disabled={loading || replacing} onchange={(event) => {
+    </Toolbar>
+    <Toolbar aria-label={t("actions")} busy={loading || replacing}>
+        <FormField label={t("replace")} disabled={loading || replacing}>
+            {#snippet children(control)}<input {...control} type="file" onchange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = "";
                 if (file) void replace(file);
-            }} />
-        </label>
+            }} />{/snippet}
+        </FormField>
         {#if canPreview}<Button variant="outline" disabled={loading || replacing} onclick={showPreview}>{t("preview")}</Button>{/if}
         {#if client.exportDrive}
             <Button variant="outline" disabled={loading || replacing} onclick={() => run(async () => { await client.exportDrive?.(entry.id, version.version); })}>{t("export")}</Button>
@@ -126,29 +132,29 @@
                 await reload();
             })}>{t("restore")}</Button>
         {/if}
-    </div>
+    </Toolbar>
     {#if failure}<ErrorState message={t(failure)} />{/if}
-    {#if replacing}<progress max="1" value={progress} aria-label={t("transfer")}></progress>{/if}
+    {#if replacing}<Progress max={1} value={progress} aria-label={t("transfer")} />{/if}
     {#if loading}<LoadingState message={t("prepare")} />{/if}
     {#if preview === "text"}<div class="drive-preview"><pre>{text}</pre></div>
     {:else if preview === "image"}<div class="drive-preview"><img src={image} alt={entry.name} /></div>
-    {:else if !canPreview}<small>{t("previewUnavailable")}</small>{/if}
+    {:else if !canPreview}<InlineStatus message={t("previewUnavailable")} />{/if}
     <section class="plugin-stack" aria-label={t("versions")}>
-        <h3>{t("versions")}</h3>
+        <SectionHeader title={t("versions")} />
         <PageStatus page={changes} loading={t("loading")} failed={t("failed")} empty={t("empty")}>
             {#snippet retry()}<Button variant="outline" onclick={changes.retry}>{t("retry")}</Button>{/snippet}
         </PageStatus>
-        <ul>
-            {#each changes.items as item (item.version)}
-                <li class="plugin-list-row">
+        <ListView items={changes.items} keyOf={(item) => item.version} aria-label={t("versions")}>
+            {#snippet row(item)}
+                <ListItem class="plugin-list-row" selected={version.version === item.version}>
                     <Button disabled={loading || replacing} variant="ghost" aria-pressed={version.version === item.version} onclick={() => select(item)}>
                         {t("version")} {item.version}
                     </Button>
                     <time datetime={new Date(item.created).toISOString()}>{new Intl.DateTimeFormat(locale).format(item.created)}</time>
                     {#if entry.version === item.version}<small>{t("current")}</small>{/if}
-                </li>
-            {/each}
-        </ul>
+                </ListItem>
+            {/snippet}
+        </ListView>
         {#if changes.next}<Button variant="outline" disabled={changes.loading} onclick={changes.more}>{t("more")}</Button>{/if}
     </section>
 </section>
