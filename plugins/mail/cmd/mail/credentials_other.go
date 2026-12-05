@@ -2,6 +2,6 @@
 
 package main
 
-import "github.com/pavlith/milo/extensions/mail/backend"
+import "github.com/pavlith/milo/plugins/mail/backend"
 
 func platformCredentials() backend.CredentialStore { return nil }

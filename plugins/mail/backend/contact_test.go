@@ -2,6 +2,7 @@ package backend
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 )
 
@@ -14,9 +15,9 @@ func TestComposeContactCreatesUnsentDraft(t *testing.T) {
 	defer store.Close()
 
 	jobs := newAccountJobs(nil)
-	compose := jobs.composeContact(func() (*Store, error) { return store, nil })
-	args := map[string]string{"id": "test-integration", "email": "recipient@example.test"}
-	if compose(ctx, args) == nil {
+	compose := jobs.composeRecipient(func() (*Store, error) { return store, nil })
+	args := json.RawMessage(`{"email":"recipient@example.test"}`)
+	if _, err := compose(ctx, args); err == nil {
 		t.Fatal("composed without an IMAP account")
 	}
 	_, err = store.AddIMAPAccount(ctx, IMAPConfig{
@@ -25,11 +26,12 @@ func TestComposeContactCreatesUnsentDraft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := compose(ctx, args); err != nil {
-		t.Fatal(err)
+	result, err := compose(ctx, args)
+	if err != nil || result.Action == nil || result.Action.ID != ID+".open-draft" {
+		t.Fatalf("draft action: %+v, %v", result.Action, err)
 	}
-	draft, err := store.draft(context.Background(), args["id"])
-	if err != nil || draft.To != args["email"] || draft.State != "draft" || draft.Version != 1 {
+	draft, err := store.draft(context.Background(), result.Action.Args["resource"])
+	if err != nil || draft.To != "recipient@example.test" || draft.State != "draft" || draft.Version != 1 {
 		t.Fatalf("draft: %+v %v", draft, err)
 	}
 }

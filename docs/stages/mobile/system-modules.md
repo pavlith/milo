@@ -7,7 +7,7 @@ and Search. Home, Search and Settings remain the primary destinations.
 
 `services/system` composes the platform-independent Go graph with host-supplied
 paths, logging and event dispatch. The Desktop host extends this manager
-with Extensions. Both hosts use the same Workbench facades, typed events,
+with Plugins. Both hosts use the same Workbench facades, typed events,
 dependency ordering, startup rollback and scoped disposers.
 
 In Wails `v3.2.0-nightly.20261123`, Android's `nativeInit` installs the JNI
@@ -121,5 +121,5 @@ Native Android runtime verification remains pending.
   focus, reduced motion and resource close protection.
 
 The mobile Output screen omits clipboard copying pending device
-verification. Notifications are in-app. Extensions, OS notification
+verification. Notifications are in-app. Plugins, OS notification
 delivery, push and background sync remain future work.

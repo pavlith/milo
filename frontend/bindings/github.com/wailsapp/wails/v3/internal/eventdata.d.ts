@@ -23,9 +23,9 @@ declare module "@wailsio/runtime" {
         interface CustomEvents {
             "milo:action-catalog-changed": boolean;
             "milo:close-requested": number;
-            "milo:extensions-changed": boolean;
             "milo:log-changed": logger$0.Change;
             "milo:notification-changed": notification$0.Change;
+            "milo:plugins-changed": boolean;
             "milo:search-catalog-changed": boolean;
             "milo:settings-changed": settings$0.Change;
             "milo:task-changed": task$0.Change;

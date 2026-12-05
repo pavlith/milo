@@ -143,16 +143,16 @@ test("panel preference restores only the saved owner and falls back without repl
         removeItem: (key) => data.delete(key),
     };
     const output = { id: "milo.logger.output", owner: "milo.logger" };
-    const extension = { id: "example.ext.panel", owner: "example.ext" };
-    const foreign = { ...extension, owner: "example" };
-    saveContributionSelection(panelStorageKey, extension, storage);
+    const plugin = { id: "example.ext.panel", owner: "example.ext" };
+    const foreign = { ...plugin, owner: "example" };
+    saveContributionSelection(panelStorageKey, plugin, storage);
     const saved = loadContributionSelection(panelStorageKey, storage);
-    assert.deepEqual(saved, extension);
+    assert.deepEqual(saved, plugin);
     assert.equal(selectedPanel([output, foreign], saved), output);
     assert.equal(selectedPanel([], saved), undefined);
-    assert.equal(selectedPanel([output, extension], saved), extension);
+    assert.equal(selectedPanel([output, plugin], saved), plugin);
     saveContributionSelection(panelStorageKey, undefined, storage);
-    assert.equal(selectedPanel([output, extension], loadContributionSelection(panelStorageKey, storage)), output);
+    assert.equal(selectedPanel([output, plugin], loadContributionSelection(panelStorageKey, storage)), output);
 });
 
 test("Bottom Panel maximization and Focus Mode preserve PaneForge height and respect collapse", () => {

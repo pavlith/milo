@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { appearanceColorTokens, colorTokens, normalizeDensity, tooltipDelay } from "@milo-platform/theme/appearance";
-import { apiVersion, colorTokens as sdkColorTokens } from "@milo-platform/extension-ui";
+import { apiVersion, colorTokens as sdkColorTokens } from "@milo-platform/plugin-ui";
 
 const root = new URL("../../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -11,18 +11,18 @@ const exportedSource = (specifier) => readFileSync(new URL(import.meta.resolve(s
 test("SDK v1 entrypoints delegate to shared controls and keep low-priority defaults", () => {
     assert.equal(apiVersion, "1");
     for (const component of ["button", "avatar", "search-input", "segmented"]) {
-        const adapter = exportedSource("@milo-platform/extension-ui/ui/" + component + ".svelte");
+        const adapter = exportedSource("@milo-platform/plugin-ui/ui/" + component + ".svelte");
         assert.ok(adapter.includes('from "@milo-platform/ui/' + component + '"'));
     }
-    assert.match(exportedSource("@milo-platform/extension-ui/ui/button.svelte"), /variant = "outline"/);
-    assert.match(exportedSource("@milo-platform/extension-ui/ui/surface.svelte"), /onAppearance/);
-    const styles = exportedSource("@milo-platform/extension-ui/ui/styles.css");
+    assert.match(exportedSource("@milo-platform/plugin-ui/ui/button.svelte"), /variant = "outline"/);
+    assert.match(exportedSource("@milo-platform/plugin-ui/ui/surface.svelte"), /onAppearance/);
+    const styles = exportedSource("@milo-platform/plugin-ui/ui/styles.css");
     assert.match(styles, /@milo-platform\/theme\/tokens\.css" layer\(milo-ui-defaults\)/);
     assert.match(styles, /@milo-platform\/ui\/controls\.css/);
-    const workspace = exportedSource("@milo-platform/extension-ui/ui/workspace.css");
+    const workspace = exportedSource("@milo-platform/plugin-ui/ui/workspace.css");
     assert.match(workspace, /@import "\.\/styles\.css";/);
     assert.match(workspace, /@milo-platform\/ui\/workspace\.css/);
-    assert.match(exportedSource("@milo-platform/extension-ui/settings.css"), /@milo-platform\/ui\/settings\.css/);
+    assert.match(exportedSource("@milo-platform/plugin-ui/settings.css"), /@milo-platform\/ui\/settings\.css/);
 });
 
 function cssWithRelativeImports(url) {
@@ -38,7 +38,7 @@ test("host and isolated documents load the shared theme", () => {
     assert.match(themeTokens(), /\.dark\s*\{/);
     assert.match(themeTokens(), /prefers-reduced-motion: reduce/);
     assert.match(exportedSource("@milo-platform/theme/styles.css"), /@theme inline/);
-    assert.match(exportedSource("@milo-platform/theme/extension.css"), /background: transparent/);
+    assert.match(exportedSource("@milo-platform/theme/plugin.css"), /background: transparent/);
 });
 
 test("the public SDK keeps its color tuple and the bridge allowlist references defined tokens", () => {

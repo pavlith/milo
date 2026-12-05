@@ -19,11 +19,6 @@ export const MiloActionCatalogChanged = "milo:action-catalog-changed";
 export const MiloCloseRequested = "milo:close-requested";
 
 /**
- * Name of the custom event "milo:extensions-changed".
- */
-export const MiloExtensionsChanged = "milo:extensions-changed";
-
-/**
  * Name of the custom event "milo:log-changed".
  */
 export const MiloLogChanged = "milo:log-changed";
@@ -32,6 +27,11 @@ export const MiloLogChanged = "milo:log-changed";
  * Name of the custom event "milo:notification-changed".
  */
 export const MiloNotificationChanged = "milo:notification-changed";
+
+/**
+ * Name of the custom event "milo:plugins-changed".
+ */
+export const MiloPluginsChanged = "milo:plugins-changed";
 
 /**
  * Name of the custom event "milo:search-catalog-changed".

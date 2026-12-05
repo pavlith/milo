@@ -40,7 +40,7 @@
         general: Settings,
         appearance: SunMoon,
         workbench: PanelsTopLeft,
-        extensions: Puzzle,
+        plugins: Puzzle,
     };
     let query = $state("");
     let search = $state<HTMLInputElement | null>(null);
@@ -56,7 +56,7 @@
     let terms = $derived(settingsSearchTerms(query));
     let all = $derived($settings.status === "ready" ? ($settings.value.entries ?? []) : []);
     let grouped = $derived(groupSettings(all));
-    let categories = $derived([...grouped.keys(), "extensions"]);
+    let categories = $derived([...grouped.keys(), "plugins"]);
     let page = $derived($pages.find(({ id }) => id === $selectedCategory));
     let pageResults = $derived(terms.length ? filterSettingsPages($pages, query, $t) : []);
     let previousPage: string | undefined;
@@ -75,7 +75,7 @@
             !categoryEntries.some(({ schema }) => settingPending(schema))
     );
     const categoryLabel = (category: string) => {
-        if (category === "extensions") return $t("extensions.title");
+        if (category === "plugins") return $t("plugins.title");
         const key = "settings.category." + category;
         const label = $t(key);
         return label === key ? category : label;
@@ -142,7 +142,7 @@
                 {/each}
                 {#if $pages.length}
                     <span class="text-muted-foreground shrink-0 self-center px-2 pt-3 pb-1 text-xs font-medium @xl/settings:self-start">
-                        {$t("settings.extensionPages")}
+                        {$t("settings.pluginPages")}
                     </span>
                     {#each $pages as item (item.id)}
                         {@const Icon = item.icon ?? Puzzle}
@@ -188,7 +188,7 @@
                             <p class="text-muted-foreground mt-1 text-xs">{$t(page.description)}</p>
                         {/if}
                     </div>
-                    {#if !terms.length && !page && category !== "extensions" && $settings.status === "ready"}
+                    {#if !terms.length && !page && category !== "plugins" && $settings.status === "ready"}
                         <Button size="xs" variant="ghost" disabled={!canReset} onclick={() => (confirmation = category)}>
                             <RotateCcw />{$t("settings.resetCategory")}
                         </Button>
@@ -202,7 +202,7 @@
                             </div>
                         {/key}
                     {/key}
-                {:else if !terms.length && category === "extensions"}
+                {:else if !terms.length && category === "plugins"}
                     {#if $management}
                         {@const Management = $management}
                         <Management />
@@ -219,7 +219,7 @@
                                 }}
                             >
                                 {@render highlight($t(item.title))}
-                                <span class="text-muted-foreground truncate">{$t(item.extensionName)}</span>
+                                <span class="text-muted-foreground truncate">{$t(item.pluginName)}</span>
                             </Button>
                         {/each}
                         {#if $settings.status === "loading"}

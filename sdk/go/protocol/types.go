@@ -1,4 +1,4 @@
-// Package protocol defines the Milo extension wire contract for API version 1.
+// Package protocol defines the Milo plugin wire contract for API version 1.
 package protocol
 
 import (
@@ -127,6 +127,8 @@ type Manifest struct {
 	Entrypoints    EntryPoints       `json:"entrypoints"`
 	Permissions    []string          `json:"permissions"`
 	Contributes    Contributions     `json:"contributes"`
+	Capabilities   *Capabilities     `json:"capabilities,omitempty"`
+	FileSources    []FileSource      `json:"fileSources,omitempty"`
 }
 
 const (
@@ -134,7 +136,7 @@ const (
 	MaxDataReply   = 64 << 10
 )
 
-// DataRequest addresses an owner-scoped, read-only extension operation.
+// DataRequest addresses an owner-scoped, read-only plugin operation.
 // Input must be a JSON object; individual handlers validate its fields.
 type DataRequest struct {
 	ID    string          `json:"id"`
@@ -142,10 +144,7 @@ type DataRequest struct {
 }
 
 func (r DataRequest) Valid() bool {
-	input := bytes.TrimSpace(r.Input)
-	return len(r.ID) > 0 && len(r.ID) <= 128 &&
-		len(input) > 0 && len(input) <= MaxDataRequest &&
-		input[0] == '{' && json.Valid(input)
+	return len(r.ID) > 0 && len(r.ID) <= 128 && ValidObject(r.Input)
 }
 
 type Reference struct {

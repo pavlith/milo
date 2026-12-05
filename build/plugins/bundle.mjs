@@ -11,10 +11,10 @@ if (/\bprocess\.env\b/.test(js)) throw new Error("The frontend bundle requires N
 const title = name.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const document = "<head><title>" + title + "</title><style>" +
     css.replaceAll(/<\/style/gi, "<\\/style") +
-    '</style></head><body><main id="milo-extension"></main><script>' +
+    '</style></head><body><main id="milo-plugin"></main><script>' +
     js.replaceAll(/<\/script/gi, "<\\/script") +
     "</script></body>";
-if (Buffer.byteLength(document) > maxFrontendBytes) throw new Error("Extension HTML exceeds the host limit of 1 MiB");
+if (Buffer.byteLength(document) > maxFrontendBytes) throw new Error("Plugin HTML exceeds the host limit of 1 MiB");
 
 await mkdir("dist", { recursive: true });
 await Promise.all([

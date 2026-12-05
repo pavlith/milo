@@ -83,7 +83,7 @@ func withRegistration(definition lifecycle.Definition, dependency string, regist
 	return definition
 }
 
-func (m *Modules) ExtensionServices() plugins.Services {
+func (m *Modules) PluginServices() plugins.Services {
 	return plugins.Services{Actions: m.Actions, Search: m.Search, Logger: m.Logger,
 		Notify: m.Notify, Settings: m.Settings, Tasks: m.Tasks}
 }

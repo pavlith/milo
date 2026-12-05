@@ -11,7 +11,7 @@ import (
 
 func main() {
 	if err := milo.Serve(context.Background(), backend.HandlerWithCredentials(platformCredentials())); err != nil {
-		fmt.Fprintln(os.Stderr, "mail extension transport failed")
+		fmt.Fprintln(os.Stderr, "mail plugin transport failed")
 		os.Exit(1)
 	}
 }

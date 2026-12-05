@@ -38,7 +38,7 @@
     import State from "@milo-platform/workbench/mobile/components/state.svelte";
     import { aboutAction, aboutId, homeId, mobileOwner, searchId, settingsId, setMobileContext } from "./context";
     import { diagnosticsId, diagnosticsOwner, probeAction, registerMobileDiagnostics } from "./diagnostics";
-    import { connectMobileExtensions } from "./extensions";
+    import { connectMobilePlugins, type BundledUI } from "./plugins";
     import "@milo-platform/workbench/mobile/mobile.css";
     import { mobileViewportMetrics, dismissNativeOverlay } from "@milo-platform/workbench/mobile/viewport";
     import { createMobileNavigation } from "@milo-platform/workbench/mobile/navigation";
@@ -47,7 +47,7 @@
     import Home from "./screens/home.svelte";
     import { mobileSetting, registerMobileSystem } from "./system";
 
-    const props: { platform: AndroidPlatform } = $props();
+    const props: { platform: AndroidPlatform; bundledUI: Readonly<Record<string, BundledUI>> } = $props();
     const platform = untrack(() => props.platform);
     providePlatform(platform);
     provideWorkbenchPresentation({ translate: t, preferences: platform.preferences });
@@ -176,8 +176,8 @@
         });
     };
 
-    const extensions = connectMobileExtensions(runtime, navigation.openScreen, navigation.showActiveResource, visible);
-    if (presentation) lifetime.add(presentation.onResume(() => void extensions.refresh(true)));
+    const plugins = connectMobilePlugins(runtime, untrack(() => props.bundledUI), navigation.openScreen, navigation.showActiveResource, visible);
+    if (presentation) lifetime.add(presentation.onResume(() => void plugins.refresh(true)));
 
     setMobileContext({
         locale: language,
@@ -187,7 +187,7 @@
         preferences,
         settingsCategory,
         diagnostics,
-        extensions,
+        plugins,
         search,
         choices,
         openResource,

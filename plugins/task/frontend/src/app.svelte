@@ -1,7 +1,7 @@
 <script lang="ts">
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
-    import Surface from "@milo-platform/extension-ui/ui/surface.svelte";
+    import Surface from "@milo-platform/plugin-ui/ui/surface.svelte";
     import { Button } from "@milo-platform/ui/button";
     import TaskList from "../../shared/task-list.svelte";
     import TaskEditor from "../../shared/task-editor.svelte";

@@ -12,14 +12,14 @@ async function verify(directory) {
     for (const file of ["manifest.json", manifest.binary, manifest.html, ...manifest.locales, "LICENSE",
         "licenses/frontend.md", "licenses/tailwindcss.txt", "licenses/go/LICENSE"]) {
         const info = await lstat(join(directory, file));
-        if (!info.isFile() || !info.size) throw new Error("Missing, empty or non-regular extension package file: " + file);
-        if (file === manifest.binary && (info.mode & 0o111) === 0) throw new Error("Extension backend is not executable");
-        if (file === manifest.html && info.size > maxFrontendBytes) throw new Error("Extension HTML exceeds the host limit of 1 MiB");
+        if (!info.isFile() || !info.size) throw new Error("Missing, empty or non-regular plugin package file: " + file);
+        if (file === manifest.binary && (info.mode & 0o111) === 0) throw new Error("Plugin backend is not executable");
+        if (file === manifest.html && info.size > maxFrontendBytes) throw new Error("Plugin HTML exceeds the host limit of 1 MiB");
     }
     const build = execFileSync("go", ["version", "-m", join(directory, manifest.binary)], { encoding: "utf8" });
     const settings = new Set(build.split("\n").filter(line => line.startsWith("\tbuild\t")).map(line => line.slice(7)));
     if (!settings.has("GOOS=linux") || !settings.has("GOARCH=amd64"))
-        throw new Error("Extension backend must target Linux amd64");
+        throw new Error("Plugin backend must target Linux amd64");
 
     let count = 0;
     let size = 0;
@@ -31,8 +31,8 @@ async function verify(directory) {
             const info = await lstat(path);
             if (info.isDirectory()) pending.push(path);
             else if (info.isFile()) size += info.size;
-            else throw new Error("Unexpected extension package entry: " + path);
-            if (++count > 512 || size > 64 * 1024 * 1024) throw new Error("Extension package exceeds the host limit");
+            else throw new Error("Unexpected plugin package entry: " + path);
+            if (++count > 512 || size > 64 * 1024 * 1024) throw new Error("Plugin package exceeds the host limit");
         }
     }
 }

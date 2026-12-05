@@ -1,4 +1,4 @@
-// Package bundled defines the extensions compiled into Milo for Android.
+// Package bundled defines the plugins compiled into Milo for Android.
 package bundled
 
 import (
@@ -17,7 +17,7 @@ import (
 	"github.com/pavlith/milo/services/plugins"
 )
 
-func Extensions() []plugins.Bundle {
+func Plugins() []plugins.Bundle {
 	return []plugins.Bundle{
 		standardBundle(hello.BundledManifest(), hello.Locales, helloBackend.Handler),
 		mailBundle(),

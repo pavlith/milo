@@ -11,7 +11,7 @@ import (
 
 func main() {
 	if err := milo.Serve(context.Background(), backend.Handler()); err != nil {
-		fmt.Fprintln(os.Stderr, "Contacts extension transport failed")
+		fmt.Fprintln(os.Stderr, "Contacts plugin transport failed")
 		os.Exit(1)
 	}
 }

@@ -4,7 +4,7 @@ import type { Locale } from "../../i18n.ts";
 import type { EditorChoice } from "@milo-platform/workbench/editors/model";
 import type { WorkbenchRuntime } from "@milo-platform/workbench/shared/runtime";
 import type { registerMobileDiagnostics } from "./diagnostics.ts";
-import type { connectMobileExtensions } from "./extensions.ts";
+import type { connectMobilePlugins } from "./plugins.ts";
 import type { createMobileNavigation } from "@milo-platform/workbench/mobile/navigation";
 import type { createMobilePreferences } from "./preferences.ts";
 import type { createMobileSearch } from "@milo-platform/workbench/mobile/search";
@@ -23,7 +23,7 @@ export const [getMobileContext, setMobileContext] = createContext<{
     navigation: ReturnType<typeof createMobileNavigation>;
     preferences: ReturnType<typeof createMobilePreferences>;
     settingsCategory: import("svelte/store").Writable<string | undefined>;
-    extensions: ReturnType<typeof connectMobileExtensions>;
+    plugins: ReturnType<typeof connectMobilePlugins>;
     diagnostics: ReturnType<typeof registerMobileDiagnostics>;
     search: ReturnType<typeof createMobileSearch>;
     choices: Readable<readonly EditorChoice[]>;

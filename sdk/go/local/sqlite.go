@@ -15,7 +15,7 @@ import (
 	"unicode/utf8"
 )
 
-// OpenSQLite uses a driver supplied by the extension, enables WAL and applies
+// OpenSQLite uses a driver supplied by the plugin, enables WAL and applies
 // its migrations in one transaction.
 func OpenSQLite(ctx context.Context, dir, file string, migrations []string) (*sql.DB, error) {
 	db, err := openSQLite(ctx, dir, file, true)
@@ -52,7 +52,7 @@ func MigrateSQLite(ctx context.Context, db *sql.DB, migrations []string) error {
 	})
 }
 
-// OpenSQLiteDatabase opens a private SQLite database for an extension with its
+// OpenSQLiteDatabase opens a private SQLite database for an plugin with its
 // own migration lifecycle. SQLite's existing journal mode is preserved.
 func OpenSQLiteDatabase(ctx context.Context, dir, file string) (*sql.DB, error) {
 	return openSQLite(ctx, dir, file, false)
@@ -86,7 +86,7 @@ func prepareDatabase(ctx context.Context, dir, file string) (string, error) {
 		return "", err
 	}
 	if !filepath.IsAbs(dir) || !filepath.IsLocal(file) || filepath.Base(file) != file || strings.ContainsRune(file, 0) {
-		return "", errors.New("invalid extension database path")
+		return "", errors.New("invalid plugin database path")
 	}
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return "", err
@@ -109,7 +109,7 @@ func prepareFile(path string, create bool) error {
 	info, err := os.Lstat(path)
 	switch {
 	case err == nil && !info.Mode().IsRegular():
-		return errors.New("extension database and journals must be regular files")
+		return errors.New("plugin database and journals must be regular files")
 	case err == nil && info.Mode().Perm() == 0600:
 		// Opening and closing another descriptor can release SQLite's process locks.
 		return nil
@@ -127,7 +127,7 @@ func prepareFile(path string, create bool) error {
 			return err
 		}
 		if !os.SameFile(info, opened) {
-			return errors.New("extension database path changed")
+			return errors.New("plugin database path changed")
 		}
 		return file.Chmod(0600)
 	case !errors.Is(err, os.ErrNotExist):

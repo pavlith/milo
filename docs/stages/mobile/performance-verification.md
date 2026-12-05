@@ -8,13 +8,13 @@ The reference build is `4ac2062`. [Linux CI](https://github.com/pavlith/milo/act
 
 ## Focused changes
 
-Extension catalog reads and the change subscription now belong to a visibility scope. Pausing the Activity or hiding the WebView cancels in-flight catalog reads, removes the event listener and stops polling. Resume creates a fresh scope and refreshes the current activation list. A stale response from the previous scope cannot remount contributions or publish an error. Explicit owner activation and deactivation retain their shell lifetime, including guarded resource cleanup.
+Plugin catalog reads and the change subscription now belong to a visibility scope. Pausing the Activity or hiding the WebView cancels in-flight catalog reads, removes the event listener and stops polling. Resume creates a fresh scope and refreshes the current activation list. A stale response from the previous scope cannot remount contributions or publish an error. Explicit owner activation and deactivation retain their shell lifetime, including guarded resource cleanup.
 
 A deterministic regression checks request and listener counts: one subscription while visible, zero while hidden; a hidden refresh issues no request; a new visible scope can apply a fresh response without waiting for a cancelled stale read. The isolated regression passed locally using Node 22.16.0 with type stripping (one test against the exact catalog source). The full repository suite uses the pinned CI toolchain. This is operation-count evidence, not a measured improvement in CPU, launch time or memory.
 
 The existing Android package verification now records exact APK bytes and uncompressed native library bytes in its inspection report. The native library embeds the frontend. `task perf` reports available APK file sizes and counts Android implementation sources; the existing Android build report also captures this JSON after packaging. Keep build-size comparisons on equivalent production builds, with the same ABI and toolchain.
 
-Android CI now also executes the existing frontend suite and focused Go mobile, extension and system graph tests before packaging. Linux keeps its independent checks and Hello World packaging.
+Android CI now also executes the existing frontend suite and focused Go mobile, plugin and system graph tests before packaging. Linux keeps its independent checks and Hello World packaging.
 
 ## Remaining verification
 

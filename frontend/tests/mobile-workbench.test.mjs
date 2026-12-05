@@ -101,9 +101,9 @@ test("mobile destinations follow registration and Back works with unavailable na
 
 test("Back and deactivation return from a contributed Settings page", async (t) => {
     const { contributions, navigation, current } = setup(t);
-    const id = "fixture.extension.preferences";
+    const id = "fixture.plugin.preferences";
     const dispose = contributions.register(
-        "fixture.extension", "settingsPage", { id, title: "Test", extensionName: "Fixture" }, { component }
+        "fixture.plugin", "settingsPage", { id, title: "Test", pluginName: "Fixture" }, { component }
     );
     navigation.selectPrimary(settings);
     navigation.openScreen(id, "add");
@@ -401,17 +401,17 @@ test("mobile runtime disposal stops native listeners, provider requests and reso
     assert.deepEqual(get(contributions.mobileDestinations), []);
 });
 
-test("extension deactivation guards dirty resources and prunes its destination and actions together", async (t) => {
+test("plugin deactivation guards dirty resources and prunes its destination and actions together", async (t) => {
     let choice;
     let dirty;
     const { contributions, manager, navigation, current, actions } = setup(t, {
         editorFeedback: { confirm: () => new Promise((resolve) => (choice = resolve)) },
     });
-    const extension = "example.bundled";
-    const destination = extension + ".main";
-    const resource = extension + ".editor";
-    const open = extension + ".open";
-    const release = contributions.activate(extension, (add) => {
+    const plugin = "example.bundled";
+    const destination = plugin + ".main";
+    const resource = plugin + ".editor";
+    const open = plugin + ".open";
+    const release = contributions.activate(plugin, (add) => {
         add("mobileDestination", { id: destination, title: "Main", placement: "primary" }, { component });
         add(
             "editor",
@@ -436,7 +436,7 @@ test("extension deactivation guards dirty resources and prunes its destination a
         );
     });
     navigation.selectPrimary(destination);
-    assert.equal(await actions.invoke({ id: open }, extension), true);
+    assert.equal(await actions.invoke({ id: open }, plugin), true);
     assert.equal(current().kind, "resource");
     manager.context(current().id);
     dirty(true);
@@ -445,7 +445,7 @@ test("extension deactivation guards dirty resources and prunes its destination a
     choice("cancel");
     assert.equal(await cancelled, false);
     assert.equal(current().kind, "resource");
-    assert.equal(actions.lookup(open).owner, extension);
+    assert.equal(actions.lookup(open).owner, plugin);
 
     const deactivated = release();
     choice("discard");

@@ -14,6 +14,29 @@ export interface Action {
     "acceptsArguments"?: boolean;
 }
 
+export interface Capabilities {
+    "provides"?: CapabilityProvider[] | null;
+    "requires"?: CapabilityUse[] | null;
+}
+
+export interface CapabilityOperation {
+    "name": string;
+    "handler": string;
+    "action"?: string;
+}
+
+export interface CapabilityProvider {
+    "id": string;
+    "version": number;
+    "operations": CapabilityOperation[] | null;
+}
+
+export interface CapabilityUse {
+    "id": string;
+    "version": number;
+    "operations": string[] | null;
+}
+
 export interface Contributions {
     "activities"?: Entry[] | null;
     "views"?: View[] | null;
@@ -60,6 +83,16 @@ export interface Error {
     "message": string;
 }
 
+/**
+ * FileSource names owner-scoped data handlers used for an editor export.
+ * The host supplies the editor resource and a sequential byte offset.
+ */
+export interface FileSource {
+    "id": string;
+    "info": string;
+    "read": string;
+}
+
 export interface HeaderAction {
     "id": string;
     "title": string;
@@ -83,6 +116,8 @@ export interface Manifest {
     "entrypoints": EntryPoints;
     "permissions": string[] | null;
     "contributes": Contributions;
+    "capabilities"?: Capabilities | null;
+    "fileSources"?: FileSource[] | null;
 }
 
 export interface Menu {

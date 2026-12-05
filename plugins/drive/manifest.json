@@ -2,7 +2,7 @@
     "id": "pavlith.drive",
     "name": "Drive",
     "nameKey": "title",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "apiVersion": "1",
     "description": "Organize local files and folders with version history.",
     "descriptionKey": "description",
@@ -17,7 +17,7 @@
         "action.invoke",
         "data.query",
         "search.register",
-        "drive.export"
+        "file.save"
     ],
     "localization": {
         "en": "locale/en.json",
@@ -115,5 +115,12 @@
                 "scope": "pavlith.drive.directory"
             }
         ]
-    }
+    },
+    "fileSources": [
+        {
+            "id": "pavlith.drive.version-file",
+            "info": "pavlith.drive.export-info",
+            "read": "pavlith.drive.export-read"
+        }
+    ]
 }

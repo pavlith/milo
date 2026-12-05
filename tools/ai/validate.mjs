@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, relative, resolve } from "node:path";
 import { git } from "./changes.mjs";
 
-const requiredSkills = ["milo-module", "milo-workbench", "milo-extension", "milo-android", "milo-ci"];
+const requiredSkills = ["milo-module", "milo-workbench", "milo-plugin", "milo-android", "milo-ci"];
 
 function prose(text) {
     return text.replace(/^`{3,}[^\n]*\n[\s\S]*?^`{3,}[^\n]*$/gm, "");

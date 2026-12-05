@@ -102,7 +102,7 @@
         contactAvailable = false;
         if (!api || !address.includes("@")) return;
         let current = true;
-        void api.available().then(async (available) => {
+        void api.available("find").then(async (available) => {
             if (!available || !current) return;
             const matches = await api.find(address);
             if (current) {

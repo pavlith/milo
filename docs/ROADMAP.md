@@ -4,10 +4,10 @@
 
 ## Active work
 
-- UI01–UI02 implemented the shared UI inventory, tokens, density and extension appearance contract. `task ai:check`, the Workbench and Mail frontend builds, and a Chromium smoke for density, focus, appearance and reduced motion passed. Native platform acceptance belongs to UI08. [Design system](DESIGN_SYSTEM.md)
+- UI01–UI02 implemented the shared UI inventory, tokens, density and plugin appearance contract. `task ai:check`, the Workbench and Mail frontend builds, and a Chromium smoke for density, focus, appearance and reduced motion passed. Native platform acceptance belongs to UI08. [Design system](DESIGN_SYSTEM.md)
 - Desktop 10.3.6 covers final cleanup, measurements and native X11/Wayland regression. Implemented increments with pending checks are listed below.
 - Mobile M09–M10 stabilize Android Core 0.0.1. See the [performance record](stages/mobile/performance-verification.md) and [package/device acceptance](stages/mobile/android-core.md).
-- Mail 11.2 verifies IMAP account setup and manual Inbox sync on Linux and Android. Stage 11.3 extends folder browsing and adds local search. [Mail stages](stages/extensions/mail.md)
+- Mail 11.2 verifies IMAP account setup and manual Inbox sync on Linux and Android. Stage 11.3 extends folder browsing and adds local search. [Mail stages](stages/plugins/mail.md)
 
 ## Shared UI
 
@@ -17,12 +17,12 @@ UI04 composites and collection improvements are implemented. UI04.1 consolidates
 | --- | --- | --- |
 | UI03 | Package Restructuring & UI Primitives Consolidation | Completed. Workbench and five standalone packages built, SDK and frontend checks passed |
 | UI04 | Composite Components & View System | Implementation and Linux/Android CI complete; browser and native interaction acceptance pending. See [Design system](DESIGN_SYSTEM.md#shared-compositions-and-views). |
-| UI05 | Workbench Architecture & UX | In progress: UI05.1 source layers and UI05.2–UI05.3 shared chrome actions, non-wrapping toolbars, navigation and responsive Header overflow, and UI05.4 editor toolbar, visual-order keyboard navigation, focus recovery and Command Center feedback, and UI05.5 shared Desktop/Android settings schema controls and search implemented. Native theme migration, extension contributions and persistence remain platform-owned. Final CI and interaction verification pending; intermediate runs are deferred until UI08. |
+| UI05 | Workbench Architecture & UX | In progress: UI05.1 source layers and UI05.2–UI05.3 shared chrome actions, non-wrapping toolbars, navigation and responsive Header overflow, and UI05.4 editor toolbar, visual-order keyboard navigation, focus recovery and Command Center feedback, and UI05.5 shared Desktop/Android settings schema controls and search implemented. Native theme migration, plugin contributions and persistence remain platform-owned. Final CI and interaction verification pending; intermediate runs are deferred until UI08. |
 | UI06 | Plugins Architecture & UI Unification | In progress: UI06.1 documents and tests the common first-party plugin layout; UI06.2 adopts shared forms, toolbar and feedback in Mail composer, reader and connection adapters. UI06.3–UI06.5 consolidate Contacts groups and editor, Drive transfer and version views, and My Tasks editor. UI06.6 consolidates remaining Mail settings and folder picker, Contacts avatar form and shared connection feedback across four first-party plugins on Desktop/Android, and adds regression coverage. Implementation pass complete; full build, runtime and remaining CSS audit deferred to UI08. Intermediate CI is deferred by request; run the full Linux and Android verification in UI08. |
 | UI07 | Mobile & Responsive Consolidation | Implementation pass complete: shared SearchInput, active destination visibility, viewport and keyboard metrics, narrow/tablet layout and touch targets, native overlay cancellation and safe-area-aware sheets, plus regression contracts. Device, orientation, accessibility and browser acceptance remain pending until UI08. |
 | UI08 | Performance, Playground & Verification | In progress: UI08.1 adds a standalone development playground with themes, densities, width presets, shared components and a 1,000-row fixture. UI08.2 extends performance reports with JS/CSS totals and comparison tooling. UI08.3 consolidates select styles, toolbar wrapping and board focus, and adds token contrast and source-contract tests. UI08.4 starts the consolidated Linux and Android CI on the current implementation batch. UI08.5 addresses failures; browser/native acceptance and actual performance measurements remain pending. See [Design system](DESIGN_SYSTEM.md#development-playground-and-ui08-acceptance). |
 
-UI03 passed `task ai:check`, including 170 frontend tests, localization, SDK checks and independent extension checks. The Workbench build covered the trusted Android frontend imports. Mail, Contacts, Drive, My Tasks and Hello World built and passed package validation. Chromium covered keyboard search clearing and focus return, native form bindings, disabled and loading states, touch sizes, dark appearance and reduced motion.
+UI03 passed `task ai:check`, including 170 frontend tests, localization, SDK checks and independent plugin checks. The Workbench build covered the trusted Android frontend imports. Mail, Contacts, Drive, My Tasks and Hello World built and passed package validation. Chromium covered keyboard search clearing and focus return, native form bindings, disabled and loading states, touch sizes, dark appearance and reduced motion.
 
 On equivalent local Workbench builds, `task perf` measured 87 assets in both revisions. Raw size went from 1,175,449 to 1,140,021 bytes, and gzip size went from 365,459 to 357,089 bytes. Native acceptance and runtime profiling are tracked in UI08.
 
@@ -51,17 +51,17 @@ The consolidation passed `task linux:verify`, including 168 frontend tests, loca
 
 | Stage | Scope | Status |
 | --- | --- | --- |
-| A | [Huly adaptation and Contacts](stages/extensions/contact.md) | Implemented. Native device acceptance pending |
+| A | [Huly adaptation and Contacts](stages/plugins/contact.md) | Implemented. Native device acceptance pending |
 | B | Calendar | Planned |
-| C | [My Tasks and status board](stages/extensions/drive-tasks.md#my-tasks) | Local tasks implemented. Native acceptance pending |
-| D | Editor and Media | [Drive available](stages/extensions/drive-tasks.md#drive). Shared editor and media work remains planned |
+| C | [My Tasks and status board](stages/plugins/drive-tasks.md#my-tasks) | Local tasks implemented. Native acceptance pending |
+| D | Editor and Media | [Drive available](stages/plugins/drive-tasks.md#drive). Shared editor and media work remains planned |
 | E | Mail consolidation | Planned |
 | F | Unified Inbox | Planned |
 | G | Final platform consolidation | Planned |
 
 ## Desktop
 
-Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `settings`, `notify`, `logger`, `task`, `search`, `action` and `extensions`. Mail, Contacts and Calendar are independent follow-up extensions. Public third-party distribution depends on the isolation and trust requirements in Stage 12.
+Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `settings`, `notify`, `logger`, `task`, `search`, `action` and `plugins`. Mail, Contacts and Calendar are independent follow-up plugins. Public third-party distribution depends on the isolation and trust requirements in Stage 12.
 
 | Stage | Scope | Status | Depends on |
 | --- | --- | --- | --- |
@@ -74,15 +74,15 @@ Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `s
 | 05 | [Settings, Notify, Logger & Task](stages/desktop/core.md#stage-05-verification) | Completed | 04 |
 | 06 | [Action, Search and Command Palette](stages/desktop/core.md#stage-06-verification) | Completed | 05 |
 | 07 | [Contribution registry](stages/desktop/core.md#stage-07-verification) | Completed | 03, 06 |
-| 08 | [SDK and extension host](stages/desktop/core.md#stage-08-verification) | Completed | 07 |
-| 09 | [Independent Hello World extension](stages/desktop/core.md#stage-09-verification) | Completed | 08 |
+| 08 | [SDK and plugin host](stages/desktop/core.md#stage-08-verification) | Completed | 07 |
+| 09 | [Independent Hello World plugin](stages/desktop/core.md#stage-09-verification) | Completed | 08 |
 | 10 | [Core 0.0.1](stages/desktop/core.md#stage-10-verification) | Completed | 00–09 |
 | 10.1 | [Legacy cleanup and optimization](stages/desktop/core.md#stage-101-verification) | Completed | 10 |
 | 10.2 | [Workbench UX and editor optimization](stages/desktop/workbench.md#stage-102-implementation--verification-pending) | Implemented; verification pending | 10.1 |
 | 10.3.1 | [Design system and UI responsiveness](stages/desktop/workbench.md#stage-1031-verification) | Completed | 10.1 |
 | 10.3.2 | [Header, Activity Bar and layout management](stages/desktop/workbench.md#stage-1032-verification) | Completed | 10.3.1 |
 | 10.3.3 | [Bottom Panel, Output, Tasks and Status Bar](stages/desktop/workbench.md#stage-1033-verification) | Completed | 05, 10.3.2 |
-| 10.3.4 | [Settings, Extensions and Notification Center](stages/desktop/workbench.md#stage-1034-verification) | Completed | 08, 10.3.1 |
+| 10.3.4 | [Settings, Plugins and Notification Center](stages/desktop/workbench.md#stage-1034-verification) | Completed | 08, 10.3.1 |
 | 10.3.5 | [Command Center and keyboard navigation](stages/desktop/workbench.md#stage-1035-implementation--verification-pending) | Implemented; verification pending | 06, 10.3.2 |
 | 10.3.6 | [Performance, final cleanup and verification](stages/desktop/delivery.md#acceptance-criteria) | In progress | 10.2, 10.3.1–10.3.5 |
 | 10.3.6.1 | [Baseline and background performance](stages/desktop/delivery.md#stage-10361-implementation--native-verification-pending) | Implemented; native verification pending | 10.1 |
@@ -92,7 +92,7 @@ Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `s
 | 10.3.6.5 | [GitHub Actions & CI/CD](stages/desktop/delivery.md#stage-10365-implementation--first-ci-run-pending) | Implemented; Linux CI passed | 10, 10.3.6.4 |
 | 10.3.6.5.1 | [CI/CD consolidation and artifact standardization](stages/desktop/delivery.md#stage-103651-implementation--refactored-ci-verification-pending) | Implemented; refactored CI verification pending | 10.3.6.5 |
 | 10.3.6.6 | [Final verification and Mail readiness](stages/desktop/delivery.md#acceptance-criteria) | Planned | 10.3.6.1–10.3.6.5.1 |
-| 11 | [Cross-platform Mail extension](stages/extensions/mail.md) | 11.2 complete. Account setup and manual IMAP Inbox sync verified on Linux X11 and an Android 16 emulator. Physical-device acceptance pending | 10.3.6.6, M07–M10, 08 |
+| 11 | [Cross-platform Mail plugin](stages/plugins/mail.md) | 11.2 complete. Account setup and manual IMAP Inbox sync verified on Linux X11 and an Android 16 emulator. Physical-device acceptance pending | 10.3.6.6, M07–M10, 08 |
 | 12 | [Marketplace and public distribution](stages/desktop/delivery.md#acceptance-criteria) | Planned | 08 |
 
 ## Mobile Foundation (parallel roadmap)
@@ -109,7 +109,7 @@ Stages 00–10.1, including 01.1, make up Core MVP. Its mandatory modules are `s
 | M04 | [Mobile Design System](stages/mobile/design-system.md) | Implemented; Linux/Android CI and browser smoke passed, native regression pending | M03 |
 | M05 | [Mobile Workbench & Navigation](stages/mobile/mobile-workbench.md) | Implemented; Linux/Android CI and browser smoke passed, native regression pending | M03, M04 |
 | M06 | [System Module Mobile UI](stages/mobile/system-modules.md) | Implemented; Linux/Android CI and browser smoke passed, native Android verification pending | M03–M05 |
-| M07 | [Mobile Extension Runtime](stages/mobile/extension-runtime.md) | Implemented; Linux/Android regression CI passed, device acceptance pending | M06 |
+| M07 | [Mobile Plugin Runtime](stages/mobile/plugin-runtime.md) | Implemented; Linux/Android regression CI passed, device acceptance pending | M06 |
 | M08 | [Android Native Integration](stages/mobile/native-integration.md) | Implemented for supported capabilities; lifecycle regression CI passed, device acceptance pending | M03, M07 |
 | M09 | [Performance & Verification](stages/mobile/performance-verification.md) | Implemented; Linux CI and Android tests passed; device metrics pending | M05–M08 |
 | M10 | [Android Core 0.0.1](stages/mobile/android-core.md) | Package CI and Android 16 emulator smoke passed. Physical-device acceptance pending | M09 |

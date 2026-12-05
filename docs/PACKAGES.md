@@ -1,10 +1,10 @@
 # Shared frontend packages
 
-Milo uses a single pnpm workspace. The four shared frontend packages are private, MIT-licensed implementation. The extension API lives in `sdk/typescript`.
+Milo uses a single pnpm workspace. The four shared frontend packages are private, MIT-licensed implementation. The plugin API lives in `sdk/typescript`.
 
 | Package | Source structure | Public entrypoints |
 | --- | --- | --- |
-| `@milo-platform/theme` | `src/tokens/` for colors, foundations and density, `src/styles/` for Tailwind mappings and the extension document, `src/appearance.ts` for the appearance contract | `styles.css`, `tokens.css`, `extension.css`, `appearance` |
+| `@milo-platform/theme` | `src/tokens/` for colors, foundations and density, `src/styles/` for Tailwind mappings and the plugin document, `src/appearance.ts` for the appearance contract | `styles.css`, `tokens.css`, `plugin.css`, `appearance` |
 | `@milo-platform/ui` | `src/components/<name>/`, `src/composites/` for actions, breadcrumbs, forms, section, settings and toolbar, `src/feedback/`, `src/styles/` and `src/internal/` | Functional component subpaths such as `button`, `search-input`, `dialog`, `toolbar`, `action-menu`, `confirm-dialog`, `form-field`, `settings`, `section`, `breadcrumbs`, `sidebar/navigation` and feedback entrypoints. Styles use `controls.css`, `workspace.css`, `settings.css` and `tailwind.css`. |
 | `@milo-platform/view` | `src/collections/` for list, table, tree and board, plus `filters/`, `presentation/`, `layout/`, `state/`, `feedback/` and `utils/` | `list`, `table`, `tree`, `board`, `selection-toolbar`, `filters`, `presentation`, `layout`, `page-status`, `pagination` and focused helpers for filtering, grouping, sorting, selection, presenters and dates |
 | `@milo-platform/workbench` | `src/runtime/` for registries, editor models and lifecycle, actions, search and state; `src/shared/components/` for shared presentation; `src/desktop/components/` and `src/mobile/` for platform shell UI and adapters | Existing functional runtime and shell entrypoints are preserved; their source targets are under `src/`. See [Workbench](WORKBENCH.md). |
@@ -27,11 +27,11 @@ import { paged } from "@milo-platform/view/pagination";
 
 View owns collection structure and generic state. Loaders own their queries and receive an abort signal from `paged`, which ignores replaced requests. Lists, tables and disclosure branches preserve keyed identity and native HTML semantics. Callers provide row actions, cards and columns. ObjectPresenter uses a caller-owned typed catalog. Object editing delegates to the existing owner-scoped Workbench EditorRegistry and EditorManager after host authorization. PageStatus uses UI feedback components and distinguishes refresh and append failures. The selection toolbar and state helpers share stable keys and caller-defined bounds. See [Design system](DESIGN_SYSTEM.md#shared-compositions-and-views) for the UI04 interaction contracts.
 
-Shared packages and the SDK receive host capabilities through explicit contracts. Host composition roots own native bindings, translations, platform selection and registration. Tests check declared imports, dependency cycles, literal lazy imports and the boundary between the Workbench, packages, SDK and extensions.
+Shared packages and the SDK receive host capabilities through explicit contracts. Host composition roots own native bindings, translations, platform selection and registration. Tests check declared imports, dependency cycles, literal lazy imports and the boundary between the Workbench, packages, SDK and plugins.
 
-## Extension maintenance
+## Plugin maintenance
 
-Desktop extension iframes bundle their theme and canonical control styles independently. Android trusted bundles inherit the host document and load domain styles with their adapters. The TypeScript SDK keeps API v1, its surface and bridge, and the published component and CSS paths. The UI adapters delegate to the shared controls. See the [design system](DESIGN_SYSTEM.md) and [extension contract](EXTENSIONS.md).
+Desktop plugin iframes bundle their theme and canonical control styles independently. Android trusted bundles inherit the host document and load domain styles with their adapters. The TypeScript SDK keeps API v1, its surface and bridge under the package name `@milo-platform/plugin-ui`. The UI adapters delegate to the shared controls. See the [design system](DESIGN_SYSTEM.md) and [plugin contract](PLUGINS.md).
 
 Mail, Contacts, Drive and My Tasks keep their backend, manifests, dictionaries, domain UI, isolated entrypoints and trusted adapters in their own plugin directories. The four plugins and Hello World share the build and packaging scripts under `build/plugins/`. Each package carries the Milo license and applicable notices. The Core retains Slicer attribution and the shared shadcn components retain their MIT notice. [Third-party notices](../build/linux/NOTICES.md)
 
@@ -39,10 +39,10 @@ Mail, Contacts, Drive and My Tasks keep their backend, manifests, dictionaries, 
 
 UI06 uses the existing common layout for Mail, Contacts, Drive and My Tasks:
 
-- `manifest.json`: extension identity, entrypoints, capabilities and contributions.
+- `manifest.json`: plugin identity, entrypoints, capabilities and contributions.
 - `locale/`: English and Russian dictionaries.
 - `shared/`: domain contracts, client, state, presenters, reusable Svelte surfaces and domain CSS, independent of the host and platform.
-- `frontend/`: isolated extension entrypoint, bridge composition and independent build.
+- `frontend/`: isolated plugin entrypoint, bridge composition and independent build.
 - `mobile/`: trusted Android adapters and navigation/connection composition. Reuse shared domain surfaces rather than duplicating editors.
 - Backend and packaging retain their existing service and build contracts.
 

@@ -57,7 +57,7 @@ func Handler() milo.Handler {
 					return nil, nil
 				}
 				return []protocol.Result{{
-					ID: ID + ".result", Title: "Hello World Extension", Description: "Open the greeting resource",
+					ID: ID + ".result", Title: "Hello World Plugin", Description: "Open the greeting resource",
 					TitleMessage:       &protocol.MessageRef{Key: "search.title"},
 					DescriptionMessage: &protocol.MessageRef{Key: "search.description"},
 					Action:             &protocol.Reference{ID: ID + ".open"},

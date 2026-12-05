@@ -1,8 +1,8 @@
 <script lang="ts">
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
-    import type { ActiveResource, connect } from "@milo-platform/extension-ui";
-    import Surface from "@milo-platform/extension-ui/ui/surface.svelte";
+    import type { ActiveResource, connect } from "@milo-platform/plugin-ui";
+    import Surface from "@milo-platform/plugin-ui/ui/surface.svelte";
     import ContactList from "../../shared/contact-list.svelte";
     import ContactEditor from "../../shared/contact-editor.svelte";
     import { contactClient } from "../../shared/client";

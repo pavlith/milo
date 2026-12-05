@@ -2,7 +2,7 @@
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import type { Snippet } from "svelte";
-    import ExtensionSurface from "$lib/workbench/mobile/extension-surface.svelte";
+    import Pluginsurface from "$lib/workbench/mobile/plugin-surface.svelte";
     import { Button } from "@milo-platform/ui/button";
     import { contactClient, owner, type ContactClient } from "../shared/client";
     import { translator, type Locale } from "../shared/i18n";
@@ -11,7 +11,7 @@
     let { children: content }: { children: Snippet<[ContactClient, Locale]> } = $props();
 </script>
 
-<ExtensionSurface {owner}>
+<Pluginsurface {owner}>
     {#snippet children(connection, locale)}
         {@const client = contactClient(connection)}
         {@render content(client, locale)}
@@ -22,4 +22,4 @@
             {#snippet action()}<Button variant="outline" onclick={retry}>{translator(locale)("retry")}</Button>{/snippet}
         </ErrorState>
     {/snippet}
-</ExtensionSurface>
+</Pluginsurface>

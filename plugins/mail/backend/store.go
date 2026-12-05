@@ -24,7 +24,7 @@ func init() {
 }
 
 // CredentialStore is implemented by a platform-specific secure storage adapter.
-// Account IDs are opaque and local to this extension. No credentials are stored
+// Account IDs are opaque and local to this plugin. No credentials are stored
 // in the Mail database. Implementations must not log or persist plaintext secrets.
 type CredentialStore interface {
 	Get(ctx context.Context, accountID string) ([]byte, error)
@@ -76,7 +76,7 @@ type Store struct {
 }
 
 // Open creates or opens a private Mail database within the host-assigned
-// extension data directory. It does not import donor profiles or seed mail.
+// plugin data directory. It does not import donor profiles or seed mail.
 func Open(ctx context.Context, dataDir string) (*Store, error) {
 	db, err := local.OpenSQLiteDatabase(ctx, dataDir, "mail.sqlite")
 	if err != nil {

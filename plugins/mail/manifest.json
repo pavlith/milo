@@ -1,7 +1,7 @@
 {
     "id": "pavlith.mail",
     "name": "Mail",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "apiVersion": "1",
     "entrypoints": {
         "backend": {
@@ -13,7 +13,8 @@
         "action.register",
         "action.invoke",
         "data.query",
-        "integration.contacts"
+        "integration.call",
+        "integration.provide"
     ],
     "contributes": {
         "activities": [
@@ -184,5 +185,32 @@
     "localization": {
         "en": "locale/en.json",
         "ru": "locale/ru.json"
+    },
+    "capabilities": {
+        "provides": [
+            {
+                "id": "mail.compose",
+                "version": 1,
+                "operations": [
+                    {
+                        "name": "draft",
+                        "handler": "pavlith.mail.compose-recipient",
+                        "action": "pavlith.mail.open-draft"
+                    }
+                ]
+            }
+        ],
+        "requires": [
+            {
+                "id": "contacts.recipients",
+                "version": 1,
+                "operations": [
+                    "search",
+                    "find",
+                    "open",
+                    "add"
+                ]
+            }
+        ]
     }
 }

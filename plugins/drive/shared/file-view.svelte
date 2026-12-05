@@ -112,7 +112,7 @@
         </FormField>
         {#if canPreview}<Button variant="outline" disabled={loading || replacing} onclick={showPreview}>{t("preview")}</Button>{/if}
         {#if client.exportDrive}
-            <Button variant="outline" disabled={loading || replacing} onclick={() => run(async () => { await client.exportDrive?.(entry.id, version.version); })}>{t("export")}</Button>
+            <Button variant="outline" disabled={loading || replacing} onclick={() => run(async () => { await client.exportDrive?.(entry.id, version.version, lifetime.signal); })}>{t("export")}</Button>
         {:else if saveCopy || shareCopy}
             {#if response}
                 {@const copy = response}

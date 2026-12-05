@@ -12,8 +12,8 @@ import (
 // Workbench is solely for the trusted native UI. Child frames see a separate
 // MessagePort API without package management or session tokens.
 type Workbench struct {
-	host      *Host
-	saveDrive driveSaver
+	host     *Host
+	saveFile fileSaver
 }
 
 func NewWorkbench(host *Host) *Workbench { return &Workbench{host: host} }
@@ -50,7 +50,7 @@ func (w *Workbench) Active(id string) (Activation, error) {
 	if a := w.host.sessions[id]; a != nil && a.ready.Load() {
 		return a.Activation, nil
 	}
-	return Activation{}, errors.New("extension is inactive")
+	return Activation{}, errors.New("plugin is inactive")
 }
 
 func (w *Workbench) Deactivate(id, token string) {

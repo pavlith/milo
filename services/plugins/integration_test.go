@@ -1,0 +1,188 @@
+package plugins
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	milo "github.com/pavlith/milo/sdk/go"
+	"github.com/pavlith/milo/sdk/go/protocol"
+)
+
+var testCapability = protocol.Capability{ID: "example.lookup", Version: 1}
+
+const lookupAvailable = `{"id":"example.lookup","version":1,"operation":"find"}`
+const lookupCall = `{"id":"example.lookup","version":1,"operation":"find","input":{}}`
+
+func capabilityUse() *protocol.Capabilities {
+	return &protocol.Capabilities{Requires: []protocol.CapabilityUse{{Capability: testCapability, Operations: []string{"find"}}}}
+}
+
+func capabilityProvide(owner string) *protocol.Capabilities {
+	return &protocol.Capabilities{Provides: []protocol.CapabilityProvider{{
+		Capability: testCapability,
+		Operations: []protocol.CapabilityOperation{{Name: "find", Handler: owner + ".lookup"}},
+	}}}
+}
+
+func startPlugin(t *testing.T, w *Workbench, owner string) string {
+	t.Helper()
+	lease, err := w.Prepare(t.Context(), owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Commit(t.Context(), owner, lease.Session); err != nil {
+		t.Fatal(err)
+	}
+	return lease.Session
+}
+
+func TestCapabilityLifecycleAndResolution(t *testing.T) {
+	source := testBundle()
+	source.Manifest.Permissions = []string{integrationCall}
+	source.Manifest.Capabilities = capabilityUse()
+	provide := func(owner string, handler func(context.Context, json.RawMessage) (protocol.IntegrationResult, error)) Bundle {
+		bundle := testBundle()
+		bundle.Manifest.ID = owner
+		bundle.Manifest.Permissions = []string{integrationProvide}
+		bundle.Manifest.Capabilities = capabilityProvide(owner)
+		bundle.Backend = func() milo.Handler {
+			return milo.Handler{Integrations: map[string]func(context.Context, json.RawMessage) (protocol.IntegrationResult, error){
+				owner + ".lookup": handler,
+			}}
+		}
+		return bundle
+	}
+	started := make(chan struct{}, 1)
+	a := provide("example.alpha", func(ctx context.Context, _ json.RawMessage) (protocol.IntegrationResult, error) {
+		started <- struct{}{}
+		<-ctx.Done()
+		return protocol.IntegrationResult{}, ctx.Err()
+	})
+	b := provide("example.beta", func(_ context.Context, _ json.RawMessage) (protocol.IntegrationResult, error) {
+		return protocol.IntegrationResult{Value: json.RawMessage(`"beta"`)}, nil
+	})
+	host, _ := testHost(t, func(dir string, services Services) *Host {
+		host, err := newBundled(dir, services, nil, "android-arm64", []Bundle{source, b, a})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return host
+	})
+	w := NewWorkbench(host)
+	sourceToken := startPlugin(t, w, fixture)
+	available := func(expected bool) {
+		t.Helper()
+		reply := w.Call(t.Context(), fixture, sourceToken, integrationAvailable, lookupAvailable)
+		if reply.Error != nil || (reply.JSON == "true") != expected {
+			t.Fatalf("available = %+v, want %v", reply, expected)
+		}
+	}
+	available(false)
+	betaToken := startPlugin(t, w, b.Manifest.ID)
+	available(true)
+	alphaToken := startPlugin(t, w, a.Manifest.ID)
+
+	callAndCancel := func(deactivate func()) {
+		t.Helper()
+		replies := make(chan Reply, 1)
+		go func() { replies <- w.Call(t.Context(), fixture, sourceToken, integrationCall, lookupCall) }()
+		select {
+		case <-started:
+		case <-time.After(time.Second):
+			t.Fatal("lowest active owner was not selected")
+		}
+		deactivate()
+		select {
+		case reply := <-replies:
+			if reply.Error == nil || reply.Error.Code != protocol.Cancelled {
+				t.Fatalf("expected cancelled call: %+v", reply)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("call did not cancel")
+		}
+	}
+	callAndCancel(func() { w.Deactivate(a.Manifest.ID, alphaToken) })
+	if reply := w.Call(t.Context(), fixture, sourceToken, integrationCall, lookupCall); reply.Error != nil || reply.JSON != `{"value":"beta"}` {
+		t.Fatalf("fallback after provider removal: %+v", reply)
+	}
+	startPlugin(t, w, a.Manifest.ID)
+	callAndCancel(func() { w.Deactivate(fixture, sourceToken) })
+	if reply := w.Call(t.Context(), fixture, sourceToken, integrationCall, lookupCall); reply.Error == nil || reply.Error.Code != protocol.Unavailable {
+		t.Fatalf("expired source lease accepted: %+v", reply)
+	}
+	w.Deactivate(b.Manifest.ID, betaToken)
+}
+
+func TestCapabilityManifestAuthorization(t *testing.T) {
+	for name, modify := range map[string]func(*protocol.Manifest){
+		"missing grant": func(m *protocol.Manifest) { m.Permissions = nil },
+		"foreign handler": func(m *protocol.Manifest) {
+			m.Capabilities.Provides[0].Operations[0].Handler = "example.foreign.lookup"
+		},
+		"undeclared action": func(m *protocol.Manifest) {
+			m.Capabilities.Provides[0].Operations[0].Action = m.ID + ".open"
+		},
+		"duplicate operation": func(m *protocol.Manifest) {
+			provider := &m.Capabilities.Provides[0]
+			provider.Operations = append(provider.Operations, provider.Operations[0])
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := basicManifest()
+			m.Permissions = []string{integrationProvide}
+			m.Capabilities = capabilityProvide(m.ID)
+			modify(&m)
+			if err := validateContributions(m, true, true); err == nil {
+				t.Fatal("invalid provider accepted")
+			}
+		})
+	}
+}
+
+func TestStandaloneCapabilityTransport(t *testing.T) {
+	if !strings.HasPrefix(currentPlatform(), "linux-") {
+		t.Skip("requires Linux subprocess supervision")
+	}
+	host, _ := newTestHost(t)
+	provider := basicManifest()
+	provider.Capabilities = capabilityProvide(fixture)
+	provider.Entrypoints.Backend = map[string]string{currentPlatform(): "fixture-backend"}
+	provider.Permissions = []string{integrationProvide, "notify.publish"}
+	source := basicManifest()
+	source.ID = "example.consumer"
+	source.Capabilities = capabilityUse()
+	source.Permissions = []string{integrationCall}
+	w := NewWorkbench(host)
+	for _, manifest := range []protocol.Manifest{source, provider} {
+		if err := w.Install(writeFixture(t, manifest)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	startPlugin(t, w, fixture)
+	token := startPlugin(t, w, source.ID)
+	if reply := w.Call(t.Context(), source.ID, token, integrationCall, lookupCall); reply.Error != nil || reply.JSON != `{"value":"standalone"}` {
+		t.Fatalf("standalone capability result: %+v", reply)
+	}
+	client := milo.NewClient(func(ctx context.Context, method string, params, result any) error {
+		payload, err := json.Marshal(params)
+		if err != nil {
+			return err
+		}
+		value, failure := host.handler(host.find(source.ID, token))(ctx, method, payload)
+		if failure != nil {
+			return failure
+		}
+		data, err := json.Marshal(value)
+		if err != nil {
+			return err
+		}
+		return protocol.Decode(data, result)
+	})
+	var value string
+	if err := client.CallIntegration(t.Context(), testCapability, "find", struct{}{}, &value); err != nil || value != "standalone" {
+		t.Fatalf("Go client result: %q, %v", value, err)
+	}
+}

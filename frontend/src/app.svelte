@@ -27,7 +27,7 @@
     import { nativeCommandIcon } from "$lib/modules/command-icons";
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { registerSystemContributions } from "$lib/modules/contributions";
-    import { connectExtensions } from "$lib/modules/extensions/controller";
+    import { connectPlugins } from "$lib/modules/plugins/controller";
     import SystemFooter from "$lib/modules/footer.svelte";
     import SystemPanel from "@milo-platform/workbench/components/panel.svelte";
     import { registerBuiltinSearch } from "$lib/modules/search/builtins";
@@ -241,11 +241,11 @@
             toast.error($t("workbench.command.catalogError"));
         }, nativeCommandIcon);
         lifetime.add(disconnect);
-        const disconnectExtensions = connectExtensions(contributions, manager, systemContributions.navigation, (owner) => {
+        const disconnectPlugins = connectPlugins(contributions, manager, systemContributions.navigation, (owner) => {
             layout?.forgetActivity(owner);
             if (panelPreference?.owner === owner) setPanelPreference();
         });
-        lifetime.add(disconnectExtensions);
+        lifetime.add(disconnectPlugins);
         const unbind = bindShortcuts(actions);
         lifetime.add(unbind);
         const endNavigation = () => manager.endNavigation();

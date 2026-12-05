@@ -7,7 +7,7 @@
         "build": "svelte-check --tsconfig ./tsconfig.json && vite build && node ../../../build/plugins/bundle.mjs"
     },
     "dependencies": {
-        "@milo-platform/extension-ui": "workspace:*",
+        "@milo-platform/plugin-ui": "workspace:*",
         "@milo-platform/theme": "workspace:*",
         "@milo-platform/ui": "workspace:*",
         "svelte": "5.59.1"

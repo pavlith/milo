@@ -2,31 +2,43 @@ package backend
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/json"
 	"net/mail"
+
+	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
-func (j *accountJobs) composeContact(current func() (*Store, error)) func(context.Context, map[string]string) error {
-	return func(ctx context.Context, args map[string]string) error {
-		email := args["email"]
-		address, err := mail.ParseAddress(email)
-		if len(args) != 2 || len(email) > 160 || err != nil || address.Address != email || address.Name != "" {
-			return invalidInput()
+func (j *accountJobs) composeRecipient(current func() (*Store, error)) func(context.Context, json.RawMessage) (protocol.IntegrationResult, error) {
+	return func(ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
+		var req struct {
+			Email string `json:"email"`
+		}
+		if protocol.Decode(input, &req) != nil {
+			return protocol.IntegrationResult{}, invalidInput()
+		}
+		address, err := mail.ParseAddress(req.Email)
+		if len(req.Email) > 160 || err != nil || address.Address != req.Email || address.Name != "" {
+			return protocol.IntegrationResult{}, invalidInput()
 		}
 		store, err := current()
 		if err != nil {
-			return err
+			return protocol.IntegrationResult{}, err
 		}
 		accounts, _, err := store.listAccounts(ctx, "", true)
 		if err != nil {
-			return err
+			return protocol.IntegrationResult{}, err
 		}
 		if len(accounts) == 0 {
-			return ErrSMTPConfig
+			return protocol.IntegrationResult{}, ErrSMTPConfig
 		}
-		if err := store.saveDraft(ctx, Draft{ID: args["id"], Account: accounts[0].ID, To: email}); err != nil {
-			return err
+		id := rand.Text()
+		if err := store.saveDraft(ctx, Draft{ID: id, Account: accounts[0].ID, To: req.Email}); err != nil {
+			return protocol.IntegrationResult{}, err
 		}
 		j.changed()
-		return nil
+		return protocol.IntegrationResult{
+			Action: &protocol.Reference{ID: ID + ".open-draft", Args: map[string]string{"resource": id}},
+		}, nil
 	}
 }

@@ -6,7 +6,7 @@
     "license": "MIT",
     "exports": {
         "./appearance": "./src/appearance.ts",
-        "./extension.css": "./src/styles/extension.css",
+        "./plugin.css": "./src/styles/plugin.css",
         "./styles.css": "./src/styles/tailwind.css",
         "./tokens.css": "./src/tokens.css"
     }

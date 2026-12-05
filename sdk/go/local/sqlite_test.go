@@ -9,7 +9,7 @@ import (
 )
 
 func TestPrepareDatabaseCreatesPrivateFile(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "extension")
+	dir := filepath.Join(t.TempDir(), "plugin")
 	path, err := prepareDatabase(t.Context(), dir, "local.sqlite")
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestPrepareDatabaseRejectsInvalidPaths(t *testing.T) {
 func TestPrepareDatabaseHonorsCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	dir := filepath.Join(t.TempDir(), "extension")
+	dir := filepath.Join(t.TempDir(), "plugin")
 	if _, err := prepareDatabase(ctx, dir, "local.sqlite"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected cancellation, got %v", err)
 	}

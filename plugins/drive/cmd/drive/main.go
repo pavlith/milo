@@ -11,7 +11,7 @@ import (
 
 func main() {
 	if err := milo.Serve(context.Background(), backend.Handler()); err != nil {
-		fmt.Fprintln(os.Stderr, "drive extension transport failed")
+		fmt.Fprintln(os.Stderr, "drive plugin transport failed")
 		os.Exit(1)
 	}
 }

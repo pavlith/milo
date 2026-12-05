@@ -2,7 +2,7 @@
 
 [Roadmap](../../ROADMAP.md) · [Mobile build workflow](../../MOBILE.md) · [Performance verification](performance-verification.md)
 
-Android Core 0.0.1 is an experimental test-signed build, not a Play Store release. Linux remains the supported release platform. The Workbench uses the shared runtime, platform adapters, six system services and the trusted bundled extension host. Hello World and the Stage 11.1 read-only Mail fixture are available as arm64 bundles.
+Android Core 0.0.1 is an experimental test-signed build, not a Play Store release. Linux remains the supported release platform. The Workbench uses the shared runtime, platform adapters, six system services and the trusted bundled plugin host. Hello World and the Stage 11.1 read-only Mail fixture are available as arm64 bundles.
 
 ## Package
 
@@ -28,7 +28,7 @@ task android:logs -- -s SERIAL
 - [ ] Cold launch: Home, Go runtime connected, version/ABI, private storage probe and correlated Go event.
 - [ ] Search, Settings and resources: open/return using App Bar, theme and preference changes/resets, relaunch persistence. Check guarded editor close where a dirty editor is available.
 - [ ] System modules: real notification read/dismiss/actions and no replay after resume; Tasks cancellation targets the selected run; native Search results; Output filters, clear and clipboard read-back.
-- [ ] Hello World: activate in Settings → Extensions; open resource, invoke greeting and Search, check log and notification, start/cancel a demo task, deactivate and confirm owned contributions disappear. Reactivate and verify private data retention. Process restart leaves bundles inactive by design.
+- [ ] Hello World: activate in Settings → Plugins; open resource, invoke greeting and Search, check log and notification, start/cancel a demo task, deactivate and confirm owned contributions disappear. Reactivate and verify private data retention. Process restart leaves bundles inactive by design.
 - [ ] Activity: background/resume, rotate and recreate the Activity. Confirm one Go module graph, restored active contributions, fresh snapshots, no duplicate presentation subscriptions or stale results.
 - [ ] Native capabilities: document selection/cancellation and bounded reading with a trusted development fixture, network status, conditional export/share where available. No fake production actions are needed.
 - [ ] UI: narrow portrait, landscape, safe areas, input keyboard, screen reader focus, reduced motion and responsive touch targets.

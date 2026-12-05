@@ -1,8 +1,8 @@
 <script lang="ts">
     import { Input } from "@milo-platform/ui/input";
-    import { connect, type Locale } from "@milo-platform/extension-ui";
+    import { connect, type Locale } from "@milo-platform/plugin-ui";
     import { onMount } from "svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import Button from "@milo-platform/plugin-ui/ui/button.svelte";
 
     import { translator, type GreetingLabel } from "../../i18n";
 

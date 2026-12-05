@@ -3,7 +3,7 @@ import test from "node:test";
 import { get } from "svelte/store";
 import { ContributionRegistry } from "@milo-platform/workbench/contributions";
 import { ActionRegistry } from "@milo-platform/workbench/actions/registry";
-import { extensionPollInterval, createExtensionRefreshScope, extensionRefresh } from "../src/lib/modules/extensions/catalog.ts";
+import { pluginPollInterval, createPluginRefreshScope, pluginRefresh } from "../src/lib/modules/plugins/catalog.ts";
 import { applyLogChange, atLogBottom, copyText, fieldsText, filterLogs } from "../src/lib/modules/logger/records.ts";
 import { applyNotificationChange, filterNotifications, notificationDelivery } from "../src/lib/modules/notify/inbox.ts";
 import { runGuarded } from "../src/lib/modules/operation-guard.ts";
@@ -203,12 +203,12 @@ test("settings remembers an unavailable category and falls back without replacin
         setItem: (key, value) => data.set(key, value),
     };
     assert.equal(loadSettingsCategory(storage), "general");
-    saveSettingsCategory("local-extension", storage);
+    saveSettingsCategory("local-plugin", storage);
     assert.equal(availableSettingsCategory(["general", "workbench"], loadSettingsCategory(storage)), "general");
     assert.equal(availableSettingsCategory(["other"], loadSettingsCategory(storage)), "other");
     assert.equal(
-        availableSettingsCategory(["general", "local-extension"], loadSettingsCategory(storage)),
-        "local-extension"
+        availableSettingsCategory(["general", "local-plugin"], loadSettingsCategory(storage)),
+        "local-plugin"
     );
     const denied = {
         getItem() {
@@ -229,30 +229,30 @@ test("settings highlighting handles literal search terms and preserves original 
     );
 });
 
-test("lifecycle operations for one extension exclude conflicting operations and release on failure", async () => {
+test("lifecycle operations for one plugin exclude conflicting operations and release on failure", async () => {
     const pending = new Set();
     const calls = [];
     const activation = Promise.withResolvers();
-    const first = runGuarded(pending, ["one.extension"], () => {
+    const first = runGuarded(pending, ["one.plugin"], () => {
         calls.push("activate");
         return activation.promise;
     });
-    await runGuarded(pending, ["one.extension"], async () => calls.push("uninstall"));
-    await runGuarded(pending, ["two.extension"], async () => calls.push("other"));
+    await runGuarded(pending, ["one.plugin"], async () => calls.push("uninstall"));
+    await runGuarded(pending, ["two.plugin"], async () => calls.push("other"));
     assert.deepEqual(calls, ["activate", "other"]);
     activation.reject(Error("activation failed"));
     await assert.rejects(first, /activation failed/);
-    await runGuarded(pending, ["one.extension"], async () => calls.push("retry"));
+    await runGuarded(pending, ["one.plugin"], async () => calls.push("retry"));
     assert.deepEqual(calls, ["activate", "other", "retry"]);
     assert.equal(pending.size, 0);
 });
 
-test("extension refresh joins redundant requests and discards results invalidated during a read", async () => {
+test("plugin refresh joins redundant requests and discards results invalidated during a read", async () => {
     const responses = [];
     const applied = [];
     const errors = [];
     const lifetime = new AbortController();
-    const refresh = extensionRefresh(
+    const refresh = pluginRefresh(
         () => {
             const response = Promise.withResolvers();
             responses.push(response);
@@ -334,21 +334,21 @@ test("notifications from snapshots and repeated live events are delivered as toa
 });
 
 
-test("task and extension polling policies retain active fallbacks without idle churn", () => {
+test("task and plugin polling policies retain active fallbacks without idle churn", () => {
     assert.equal(taskReconcileInterval(undefined), 1000);
     assert.equal(taskReconcileInterval({ revision: 1, active: [] }), 15000);
     assert.equal(taskReconcileInterval({ revision: 2, active: [{}] }), 1000);
-    assert.equal(extensionPollInterval(false, false, false), 0);
-    assert.equal(extensionPollInterval(true, false, false), 0);
-    assert.equal(extensionPollInterval(false, true, false), 10000);
-    assert.equal(extensionPollInterval(true, true, false), 5000);
-    assert.equal(extensionPollInterval(false, false, true), 5000);
+    assert.equal(pluginPollInterval(false, false, false), 0);
+    assert.equal(pluginPollInterval(true, false, false), 0);
+    assert.equal(pluginPollInterval(false, true, false), 10000);
+    assert.equal(pluginPollInterval(true, true, false), 5000);
+    assert.equal(pluginPollInterval(false, false, true), 5000);
 });
 
 
 test("log snapshots retain immutable records and filtering after front eviction", () => {
     const first = { id: 1, level: "info", owner: "milo", message: "Started" };
-    const second = { id: 2, level: "warn", owner: "extension", message: "Retry", fields: { count: 2 } };
+    const second = { id: 2, level: "warn", owner: "plugin", message: "Retry", fields: { count: 2 } };
     const third = { id: 3, level: "error", owner: "milo", message: "Failed" };
     const before = { revision: 2, records: [first, second] };
     assert.deepEqual(filterLogs(before.records, "", "", "RETRY"), [second]);
@@ -361,18 +361,18 @@ test("log snapshots retain immutable records and filtering after front eviction"
     assert.deepEqual(applyLogChange(after, { revision: 4, evicted: 3 }).records, [second]);
 });
 
-test("extension catalog cancels hidden reads and reconnects only once on resume", async () => {
+test("plugin catalog cancels hidden reads and reconnects only once on resume", async () => {
     const lifetime = new AbortController();
     const requests = [];
     const applied = [];
     const errors = [];
     let subscriptions = 0;
     let connections = 0;
-    const catalog = createExtensionRefreshScope((signal) => {
+    const catalog = createPluginRefreshScope((signal) => {
         connections++;
         subscriptions++;
         return {
-            refresh: extensionRefresh(
+            refresh: pluginRefresh(
                 () => {
                     const response = Promise.withResolvers();
                     requests.push({ ...response, signal });

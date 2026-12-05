@@ -1,8 +1,8 @@
 import { Clipboard, Dialogs } from "@wailsio/runtime";
-import { nativeExtensions as extensionService } from "../extensions";
+import { nativePlugins as pluginService } from "../plugins";
 
-export const nativeExtensions = {
-    ...extensionService,
+export const nativePlugins = {
+    ...pluginService,
     chooseDirectory: (title: string) =>
         Dialogs.OpenFile({
             Title: title,

@@ -102,7 +102,7 @@ function checkManifest(dir, firstParty) {
     const sources = firstParty ? localeDirectory(join(dir, "locale")) : undefined;
     if (sources) {
         for (const locale of locales) {
-            if (sources[locale] !== files[locale]) fail(file, `use the extension's locale/${locale}.json dictionary`);
+            if (sources[locale] !== files[locale]) fail(file, `use the plugin's locale/${locale}.json dictionary`);
         }
     }
     const en = Object.keys(files).length || firstParty ? dictionaries(files, firstParty) : {};
@@ -189,7 +189,7 @@ try {
         references(join(root, "pkgs/workbench"), en, new Set(["$t", "t", "translate"]));
         // These registries construct keys from stable IDs and enum values.
         const families = {
-            "extensions.state": ["disabled", "activating", "active", "failed", "incompatible"],
+            "plugins.state": ["disabled", "activating", "active", "failed", "incompatible"],
             "settings.category": ["general", "appearance", "workbench"],
             "settings.option": ["light", "dark", "system", "en", "ru", "debug", "info", "warn", "error"],
             "notify.severity": ["info", "success", "warning", "error"],
@@ -212,12 +212,12 @@ try {
         const pluginDirectories = readdirSync(join(root, "plugins"), { withFileTypes: true })
             .filter(entry => entry.isDirectory() && existsSync(join(root, "plugins", entry.name, "manifest.json")))
             .map(entry => "plugins/" + entry.name);
-        for (const extension of [...pluginDirectories, "examples/hello-world"]) {
-            const dir = join(root, extension);
+        for (const plugin of [...pluginDirectories, "examples/hello-world"]) {
+            const dir = join(root, plugin);
             const translations = checkManifest(dir, true);
             for (const folder of ["frontend/src", "mobile"])
                 references(join(dir, folder), translations, new Set(["t"]));
-            if (extension.startsWith("plugins/")) references(join(dir, "shared"), translations, new Set(["t"]));
+            if (plugin.startsWith("plugins/")) references(join(dir, "shared"), translations, new Set(["t"]));
         }
     } else {
         throw new Error("Usage: node tools/ai/i18n.mjs [--package DIRECTORY]");

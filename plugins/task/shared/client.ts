@@ -1,4 +1,4 @@
-import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@milo-platform/extension-ui/workspace";
+import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
 
 export const owner = "pavlith.task";
 export const statuses = ["todo", "doing", "done"] as const;

@@ -96,6 +96,6 @@ actions, editor sessions, platform and subscriptions.
   the test-signed APK. Check the keyboard and safe-area behavior in both
   orientations on the device.
 
-System module mobile UI and Android extension execution remain in M06 and
+System module mobile UI and Android plugin execution remain in M06 and
 M07. The Android package retains its experimental test-signing distribution
 policy. [Android build and device workflow](../../MOBILE.md)

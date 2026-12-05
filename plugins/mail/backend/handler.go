@@ -87,6 +87,9 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 			}
 			return nil
 		},
+		Integrations: map[string]func(context.Context, json.RawMessage) (protocol.IntegrationResult, error){
+			ID + ".compose-recipient": jobs.composeRecipient(current),
+		},
 		Actions: map[string]func(context.Context, map[string]string) error{
 			ID + ".imap-add":      jobs.action(current, "add"),
 			ID + ".imap-update":   jobs.action(current, "update"),
@@ -107,13 +110,12 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 				jobs.changed()
 				return nil
 			},
-			ID + ".seen-set":        jobs.flagAction(current, "seen"),
-			ID + ".favorite-set":    jobs.flagAction(current, "favorite"),
-			ID + ".move-message":    jobs.moveAction(current),
-			ID + ".draft-save":      jobs.draftSave(current),
-			ID + ".compose-contact": jobs.composeContact(current),
-			ID + ".smtp-save":       jobs.smtpSave(current),
-			ID + ".draft-send":      jobs.sendDraft(current),
+			ID + ".seen-set":     jobs.flagAction(current, "seen"),
+			ID + ".favorite-set": jobs.flagAction(current, "favorite"),
+			ID + ".move-message": jobs.moveAction(current),
+			ID + ".draft-save":   jobs.draftSave(current),
+			ID + ".smtp-save":    jobs.smtpSave(current),
+			ID + ".draft-send":   jobs.sendDraft(current),
 			ID + ".density-set": func(ctx context.Context, args map[string]string) error {
 				density := args["density"]
 				if len(args) != 1 || (density != "compact" && density != "comfortable") {

@@ -2,7 +2,7 @@
     "id": "pavlith.contact",
     "name": "Contacts",
     "nameKey": "contacts",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "apiVersion": "1",
     "description": "Manage people, organizations and contact groups.",
     "descriptionKey": "description",
@@ -17,7 +17,8 @@
         "action.invoke",
         "data.query",
         "search.register",
-        "integration.mail"
+        "integration.call",
+        "integration.provide"
     ],
     "localization": {
         "en": "locale/en.json",
@@ -115,6 +116,43 @@
                 "title": "Contacts",
                 "titleKey": "contacts",
                 "scope": "pavlith.contact.directory"
+            }
+        ]
+    },
+    "capabilities": {
+        "provides": [
+            {
+                "id": "contacts.recipients",
+                "version": 1,
+                "operations": [
+                    {
+                        "name": "search",
+                        "handler": "pavlith.contact.recipient-search"
+                    },
+                    {
+                        "name": "find",
+                        "handler": "pavlith.contact.recipient-find"
+                    },
+                    {
+                        "name": "open",
+                        "handler": "pavlith.contact.recipient-open",
+                        "action": "pavlith.contact.open"
+                    },
+                    {
+                        "name": "add",
+                        "handler": "pavlith.contact.recipient-add",
+                        "action": "pavlith.contact.open"
+                    }
+                ]
+            }
+        ],
+        "requires": [
+            {
+                "id": "mail.compose",
+                "version": 1,
+                "operations": [
+                    "draft"
+                ]
             }
         ]
     }

@@ -3,7 +3,7 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
     import { getMobileContext } from "$lib/workbench/mobile/context";
-    import ExtensionSurface from "$lib/workbench/mobile/extension-surface.svelte";
+    import Pluginsurface from "$lib/workbench/mobile/plugin-surface.svelte";
     import { Button } from "@milo-platform/ui/button";
     import TaskList from "../shared/task-list.svelte";
     import TaskEditor from "../shared/task-editor.svelte";
@@ -14,7 +14,7 @@
     const { runtime } = getMobileContext();
 </script>
 
-<ExtensionSurface {owner}>
+<Pluginsurface {owner}>
     {#snippet children(transport, locale)}
         {@const client = taskClient(transport)}
         {#if tab?.resource}
@@ -32,4 +32,4 @@
             {#snippet action()}<Button variant="outline" onclick={retry}>{translator(locale)("retry")}</Button>{/snippet}
         </ErrorState>
     {/snippet}
-</ExtensionSurface>
+</Pluginsurface>

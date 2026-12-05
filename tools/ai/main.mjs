@@ -31,13 +31,13 @@ function context() {
   pkgs/                  Shared theme, UI, view and Workbench packages
   sdk/, plugins/, examples/  Public plugin contracts and implementations
   mobile/, host_android.go, build/android/  Android host and packaging
-  build/plugins/         Shared extension build tasks and package validation
+  build/plugins/         Shared plugin build tasks and package validation
   build/linux/, wails.yaml, .github/          Linux packaging and platform CI
   .agents/skills/, tools/ai/                 Codex workflows and tooling
 Documentation
   AGENTS.md, CONTRIBUTING.md, docs/README.md       Start here
   docs/ARCHITECTURE.md, docs/MODULES.md            Core contracts
-  docs/WORKBENCH.md, docs/EXTENSIONS.md            UI and extension contracts
+  docs/WORKBENCH.md, docs/PLUGINS.md            UI and plugin contracts
   docs/PACKAGES.md                                Shared package boundaries
   docs/MOBILE.md, docs/CI.md                      Platform verification
   docs/ROADMAP.md, docs/stages/, docs/DEVELOPMENT.md`);

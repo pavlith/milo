@@ -2,12 +2,12 @@
     import { ObjectSearchBox } from "@milo-platform/view/layout";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { Button } from "@milo-platform/ui/button";
-    import type { ContactMail, ContactRecipient } from "@milo-platform/extension-ui/contact-mail";
+    import type { ContactRecipients, ContactRecipient } from "./contact-recipients";
     import type { Translate } from "./i18n";
     import { recipientText, replaceRecipient } from "./recipients";
 
     let { api, t, value, change, active }: {
-        api: ContactMail; t: Translate; value: string; change: (value: string) => void; active: boolean;
+        api: ContactRecipients; t: Translate; value: string; change: (value: string) => void; active: boolean;
     } = $props();
     let picker = $state(false);
     let completed = $state("");

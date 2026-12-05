@@ -1,5 +1,4 @@
-import { ownedClient, type OwnedTransport } from "@milo-platform/extension-ui/workspace";
-import type { ContactMail } from "@milo-platform/extension-ui/contact-mail";
+import { ownedClient, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
 
 export const owner = "pavlith.contact";
 export const channelKinds = ["email", "phone", "website", "social"] as const;
@@ -39,9 +38,10 @@ export function resourceContact(resource: string): { id: string; fresh?: Kind } 
         return { id, fresh: kind };
 }
 
-type ContactTransport = OwnedTransport & { contactMail?: ContactMail };
+const compose = { id: "mail.compose", version: 1 };
 
-export function contactClient(bridge: ContactTransport) {
+export function contactClient(bridge: OwnedTransport) {
+    const integrations = bridge.integrations;
     const { query, mutate, open } = ownedClient(owner, bridge);
     const ref = ({ id, revision }: Ref) => ({ id, revision });
     return {
@@ -60,7 +60,10 @@ export function contactClient(bridge: ContactTransport) {
         browse: (resource = "all") => open("browse", resource),
         open: (resource: string) => open("open", resource),
         create: (kind: Kind) => open("open", kind + ":" + newID()),
-        contactMail: bridge.contactMail,
+        contactMail: integrations && {
+            available: () => integrations.available(compose, "draft"),
+            compose: (email: string) => integrations.open(compose, "draft", { email }),
+        },
     };
 }
 

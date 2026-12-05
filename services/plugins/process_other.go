@@ -15,7 +15,7 @@ type process struct {
 }
 
 func startProcess(string, string, protocol.Handler) (*process, error) {
-	return nil, errors.New("extension subprocesses require Linux")
+	return nil, errors.New("plugin subprocesses require Linux")
 }
 
 func (*process) stop(context.Context) {}

@@ -28,7 +28,7 @@ func TestDriveExportAndBundledRegistration(t *testing.T) {
 		return host
 	})
 	var out bytes.Buffer
-	w := NewWorkbenchWithDriveExport(host, func(_ context.Context, name string, write func(io.Writer) error) (bool, error) {
+	w := NewWorkbenchWithFileSave(host, func(_ context.Context, name string, write func(io.Writer) error) (bool, error) {
 		if name != "notes.txt" {
 			t.Errorf("unexpected filename: %q", name)
 		}
@@ -46,32 +46,32 @@ func TestDriveExportAndBundledRegistration(t *testing.T) {
 		}
 		return lease.Session
 	}
-	token := activate(driveOwner)
+	token := activate(driveBackend.ID)
 	taskToken := activate(taskBackend.ID)
 	entryID := fmt.Sprintf("%032x", 1)
 	uploadID := fmt.Sprintf("%032x", 2)
-	backend := host.find(driveOwner, token).backend
+	backend := host.find(driveBackend.ID, token).backend
 	for _, operation := range []struct{ name, payload string }{
 		{"upload-begin", fmt.Sprintf(`{"id":%q,"entry":%q,"parent":"","name":"notes.txt","mime":"text/plain","size":5,"revision":0}`, uploadID, entryID)},
 		{"upload-write", fmt.Sprintf(`{"id":%q,"offset":0,"data":"aGVsbG8="}`, uploadID)},
 		{"upload-finish", fmt.Sprintf(`{"id":%q}`, uploadID)},
 	} {
-		if err := backend.invoke(t.Context(), protocol.Reference{ID: driveOwner + "." + operation.name, Args: map[string]string{"p0": operation.payload}}); err != nil {
+		if err := backend.invoke(t.Context(), protocol.Reference{ID: driveBackend.ID + "." + operation.name, Args: map[string]string{"p0": operation.payload}}); err != nil {
 			t.Fatal(operation.name, err)
 		}
 	}
-	ok, err := w.ExportDrive(t.Context(), driveOwner, token, entryID, 1)
+	ok, err := w.SaveFile(t.Context(), driveBackend.ID, token, entryID, driveBackend.ID+".version-file", `{"version":1}`)
 	if err != nil || !ok || out.String() != "hello" {
 		t.Fatalf("export: %v %v %q", ok, err, out.String())
 	}
-	if ok, err := w.ExportDrive(t.Context(), taskBackend.ID, taskToken, entryID, 1); ok || err == nil {
+	if ok, err := w.SaveFile(t.Context(), taskBackend.ID, taskToken, entryID, driveBackend.ID+".version-file", `{"version":1}`); ok || err == nil {
 		t.Fatal("non-Drive export accepted")
 	}
-	if ok, err := NewWorkbench(host).ExportDrive(t.Context(), driveOwner, token, entryID, 1); ok || err == nil {
+	if ok, err := NewWorkbench(host).SaveFile(t.Context(), driveBackend.ID, token, entryID, driveBackend.ID+".version-file", `{"version":1}`); ok || err == nil {
 		t.Fatal("export accepted without a native saver")
 	}
-	w.Deactivate(driveOwner, token)
-	if ok, err := w.ExportDrive(t.Context(), driveOwner, token, entryID, 1); ok || err == nil {
+	w.Deactivate(driveBackend.ID, token)
+	if ok, err := w.SaveFile(t.Context(), driveBackend.ID, token, entryID, driveBackend.ID+".version-file", `{"version":1}`); ok || err == nil {
 		t.Fatal("export from inactive session accepted")
 	}
 }

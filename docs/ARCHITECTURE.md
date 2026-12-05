@@ -15,25 +15,25 @@
 
 The four shared frontend packages expose explicit functional entrypoints. Theme owns colors, foundation and density tokens and the appearance allowlist. UI groups native form controls, Bits UI widgets, settings and feedback by function. View owns keyed collections, typed presentation and generic state, including cancellable cursor pagination. Workbench owns the shared runtime, contributions, editor lifecycle, actions, menus, search and shell components. Package code receives platform services through explicit contracts.
 
-`frontend/` composes the desktop and Android shells and owns native adapters, service-specific screens and translation dictionaries. Both shells load shared theme and control styles in the host document. Desktop extension frames bundle their own styles and receive validated appearance through the SDK. Android trusted bundles share host styles while retaining their domain UI and platform adapters. The public TypeScript SDK keeps its v1 paths and delegates primitive rendering to UI. See [package architecture](PACKAGES.md).
+`frontend/` composes the desktop and Android shells and owns native adapters, service-specific screens and translation dictionaries. Both shells load shared theme and control styles in the host document. Desktop plugin frames bundle their own styles and receive validated appearance through the SDK. Android trusted bundles share host styles while retaining their domain UI and platform adapters. The public TypeScript SDK keeps its v1 paths and delegates primitive rendering to UI. See [package architecture](PACKAGES.md).
 
 ## Platform boundaries
 
-The frontend composition root selects the density for each platform. Trusted Android extensions inherit it from the document. Isolated Linux frames receive resolved appearance through the existing SDK channel and apply the shared token allowlist inside their own document. [Design system](DESIGN_SYSTEM.md)
+The frontend composition root selects the density for each platform. Trusted Android plugins inherit it from the document. Isolated Linux frames receive resolved appearance through the existing SDK channel and apply the shared token allowlist inside their own document. [Design system](DESIGN_SYSTEM.md)
 
 | Layer | Responsibility |
 | --- | --- |
-| Core | Bootstrap, platform paths, service lifecycle, registration infrastructure, IPC and extension supervision |
+| Core | Bootstrap, platform paths, service lifecycle, registration infrastructure, IPC and plugin supervision |
 | Modules | Trusted system services and their Workbench contributions |
-| Extensions | Domain logic, storage and UI distributed as Linux packages or Android APK bundles |
+| Plugins | Domain logic, storage and UI distributed as Linux packages or Android APK bundles |
 | Workbench | Svelte rendering, layout, tabs, reactive UI state, keyboard interaction, themes and translations |
-| SDK | Versioned public schemas, protocol and clients for capability-scoped extension access |
+| SDK | Versioned public schemas, protocol and clients for capability-scoped plugin access |
 
-Go owns system services, background operations, persistent application data and extension supervision. Use standard Go facilities and official Wails services where they fit. Wails 3 owns native desktop integration, lifecycle hooks, service registration, generated bindings and frontend event delivery. Reuse Wails facilities before adding infrastructure, and use one authoritative implementation for each system module.
+Go owns system services, background operations, persistent application data and plugin supervision. Use standard Go facilities and official Wails services where they fit. Wails 3 owns native desktop integration, lifecycle hooks, service registration, generated bindings and frontend event delivery. Reuse Wails facilities before adding infrastructure, and use one authoritative implementation for each system module.
 
-The trusted Workbench calls a small typed Wails bridge and receives scoped events. A module may expose Go operations through that bridge and contribute a Svelte view. Untrusted extension UI must never receive privileged Wails bindings. The extension host mediates SDK calls and UI messages using session identity and capabilities. SDK clients depend on public contracts without importing host internals or generated Wails bindings. [Extension boundary](EXTENSIONS.md)
+The trusted Workbench calls a small typed Wails bridge and receives scoped events. A module may expose Go operations through that bridge and contribute a Svelte view. Untrusted plugin UI must never receive privileged Wails bindings. The plugin host mediates SDK calls and UI messages using session identity and capabilities. SDK clients depend on public contracts without importing host internals or generated Wails bindings. [Plugin boundary](PLUGINS.md)
 
-Built-in service code lives in `services/`. Notifications live in `services/notification/` and the plugin host in `services/plugins/`. Public extension contracts and clients live in `sdk/`. The standalone Go SDK has its own module and checkout-local consumers use a module replacement. First-party plugins live in `plugins/` and independently buildable examples live in `examples/`. Both produce isolated extension packages through `build/plugins/`. The Android host registers their bundled Go backends through `mobile/bundled/` and the Workbench registers their trusted mobile surfaces.
+Built-in service code lives in `services/`. Notifications live in `services/notification/` and the plugin host in `services/plugins/`. Public plugin contracts and clients live in `sdk/`. The standalone Go SDK has its own module and checkout-local consumers use a module replacement. First-party plugins live in `plugins/` and independently buildable examples live in `examples/`. Both produce isolated plugin packages through `build/plugins/`. The Android host registers their bundled Go backends through `mobile/bundled/` and the Workbench registers their trusted mobile surfaces.
 
 ## Built-in module lifecycle
 
@@ -41,7 +41,7 @@ Each native host creates one `core/lifecycle.Manager` through `services/system`.
 The first Wails service starts the graph with the application context and
 shuts it down with a fresh five-second deadline. The manager validates the
 graph, starts modules in dependency order and rolls back partial startup
-with owner-scoped resource disposal. Desktop adds Extensions before
+with owner-scoped resource disposal. Desktop adds Plugins before
 startup. Approved Desktop close routes through the Workbench's dirty-editor
 decision before Wails calls the host shutdown hook.
 [Module lifecycle](MODULES.md#common-lifecycle)
@@ -73,21 +73,33 @@ Search providers run independently. The Workbench merges results as each local p
 
 The trusted Workbench uses the Contribution Registry to register activities, views, editors, menus, Header actions, panel tabs, status items, actions and search providers. It forwards registrations to their authoritative registries and tracks their disposers by owner. Metadata and trusted runtime values are supplied separately. The shell consumes live catalogs for navigation, panels, controls and status. Editor cleanup uses the same protected close flow as tab closing. [Workbench contract](WORKBENCH.md#contribution-registry)
 
-## Local extension runtime
+## Local plugin runtime
 
-Linux extensions install from local directories. The host validates their manifests and negotiates the API version over a bounded JSON-RPC subprocess connection. Their external frames use opaque origins and a validated MessagePort. Android registers trusted bundles at build time and uses their compiled Go handlers and Svelte components. Both modes use the same Go service permissions, session ownership, module scopes and Workbench contribution lifecycle. EditorManager guards closing extension resources. [Extension boundary](EXTENSIONS.md)
+Linux plugins install from local directories. The host validates their manifests and negotiates the API version over a bounded JSON-RPC subprocess connection. Their external frames use opaque origins and a validated MessagePort. Android registers trusted bundles at build time and uses their compiled Go handlers and Svelte components. Both modes use the same Go service permissions, session ownership, module scopes and Workbench contribution lifecycle. EditorManager guards closing plugin resources. [Plugin boundary](PLUGINS.md)
 
 
-## Contacts and Mail
+## Plugin dependencies and composition
 
-Contacts is an independent plugin with private SQLite storage. It projects domain records into the shared view components and opens resources through the existing Workbench registries. The Linux subprocess and Android bundle share the Go handler. The host brokers optional Mail and Contacts integration through an action and a narrow recipient projection. The two plugins have independent activation, storage and UI code. [Integration contract](EXTENSIONS.md#mail-and-contacts)
+The Plugins module owns activation, capability resolution and session-bound
+routing. Manifests declare exact capability contracts and their operations.
+Providers own domain models and behavior. Mail, Contacts and Drive use the same
+host calls as any other package declaring those capabilities. The SDK and
+Workbench depend only on the generic contracts. [Plugin SDK and migrations](PLUGINS.md)
+
+`mobile/bundled/` composes trusted Go backends for the APK.
+`frontend/src/composition/android-plugins.ts` composes the plugin-owned Svelte
+loaders. The Android branch in the frontend bootstrap loads that catalog.
+The Mobile Workbench receives the catalog and registers contributions by owner.
+Go integration fixtures under `services/plugins/` may import concrete plugins
+to exercise real manifests and handlers. Production Core, services, Workbench
+and SDK code use generic imports and IDs.
 
 ## Current frontend mechanisms and planned transitions
 
 | Current mechanism | Planned transition |
 | --- | --- |
 | PaneForge layout keys, version 3 `milo.workbench` storage and Go-owned durable settings | Move restorable workspace metadata to host persistence as its contract matures. |
-| Owner-scoped Contribution Registry and protected editor cleanup | The local extension host binds owners to activations. Public distribution will require a stronger isolation and trust policy. |
+| Owner-scoped Contribution Registry and protected editor cleanup | The local plugin host binds owners to activations. Public distribution will require a stronger isolation and trust policy. |
 
 
 ## Experimental Android host
@@ -97,7 +109,7 @@ Mutually exclusive build constraints select `host_desktop.go` and
 configuration, data and cache paths. Wails installs its JNI bridge before
 the Go entry point and starts the graph before serving the embedded
 Workbench. The Android process owns one module graph with the six shared system
-modules, the bundled Extensions host and the diagnostics service. Activity
+modules, the bundled Plugins host and the diagnostics service. Activity
 recreation reconnects to the running graph. Desktop supplies the native
 window protocol and Linux subprocess execution. [Android lifecycle](stages/mobile/native-integration.md)
 
@@ -125,7 +137,7 @@ and search registries on both platforms. Android suspends presentation
 subscriptions when hidden and reconciles revisions after resuming.
 
 Terminal teardown aborts the Workbench lifetime and disposes native
-subscriptions and the adapter. Normal extension deactivation still closes
+subscriptions and the adapter. Normal plugin deactivation still closes
 owned editors through the guarded flow. Native Desktop close uses the editor
 manager's shutdown decision and flushes the workspace before approving the
 host's request. [Capabilities and verification](stages/mobile/platform-abstraction.md)

@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pavlith/milo/services/action"
 	milo "github.com/pavlith/milo/sdk/go"
 	"github.com/pavlith/milo/sdk/go/protocol"
+	"github.com/pavlith/milo/services/action"
 )
 
 func testBundle() Bundle {
@@ -51,7 +51,7 @@ func TestBundledRegistration(t *testing.T) {
 		t.Fatalf("unexpected bundle catalog: %+v, %v", items, err)
 	}
 	if host.install(t.TempDir()) == nil || host.uninstall(bundle.Manifest.ID) == nil {
-		t.Fatal("dynamic package operation enabled for bundled extensions")
+		t.Fatal("dynamic package operation enabled for bundled plugins")
 	}
 }
 

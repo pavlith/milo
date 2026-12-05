@@ -1,4 +1,4 @@
-import { ownedClient, resourceID, type OwnedTransport } from "@milo-platform/extension-ui/workspace";
+import { ownedClient, resourceID, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
 
 export const owner = "pavlith.drive";
 export const maxBytes = 16 * 1024 * 1024;
@@ -13,7 +13,7 @@ export type PathItem = { id: string; name: string };
 export type Version = { version: number; size: number; mime: string; created: number };
 export type Directory = { items: Entry[]; path: PathItem[]; next: string };
 
-export function driveClient(transport: OwnedTransport, exportDrive?: (id: string, version: number) => Promise<boolean>) {
+export function driveClient(transport: OwnedTransport, exportDrive?: (id: string, version: number, signal: AbortSignal) => Promise<boolean>) {
     const { query, mutate, open } = ownedClient(owner, transport);
     const ref = ({ id, revision }: Ref) => ({ id, revision });
     return {

@@ -4,7 +4,7 @@
 
 | Area | Canonical implementation |
 | --- | --- |
-| Theme | `@milo-platform/theme` owns semantic colors, foundations, density and appearance validation. The host uses `styles.css`, and isolated documents use `extension.css`. |
+| Theme | `@milo-platform/theme` owns semantic colors, foundations, density and appearance validation. The host uses `styles.css`, and isolated documents use `plugin.css`. |
 | Actions | `ui/button` provides Button for native buttons and links. Icon-only actions use the same Button with an icon size and a localized accessible name. |
 | Forms | `ui/input`, `ui/search-input`, `ui/textarea`, `ui/checkbox`, `ui/select` and `ui/input-group`. SearchInput reuses Input and restores focus after clearing. |
 | Composable widgets | Dialog, AlertDialog, Menubar, DropdownMenu, ContextMenu, Tooltip, Popover, Command, Switch, Tabs and Progress keep their existing APIs. Avatar and Segmented are shared natively. |
@@ -12,7 +12,7 @@
 | Local actions | `ui/action-menu` exports ActionMenu, ActionSheet and typed action groups; `ui/confirm-dialog` owns async confirmation. |
 | Feedback and collections | `ui/empty-state`, `ui/error-state`, `ui/loading-state` and `ui/inline-status` share feedback. View owns PageStatus, collection layout, selection, filters, presenters and reactive pagination. |
 
-Keep primitives in `pkgs/ui/src/components/<name>/`, compositions in `src/composites/` and feedback in `src/feedback/`. Expose reusable APIs through explicit package subpaths. Use native controls for platform keyboard, form and picker behavior. Use Bits UI where interaction needs managed focus, overlays, roving tab stops or widget state. Isolated extensions can use the native controls without loading Bits UI. Keep composed widget parts together and reuse existing parts before adding a new component.
+Keep primitives in `pkgs/ui/src/components/<name>/`, compositions in `src/composites/` and feedback in `src/feedback/`. Expose reusable APIs through explicit package subpaths. Use native controls for platform keyboard, form and picker behavior. Use Bits UI where interaction needs managed focus, overlays, roving tab stops or widget state. Isolated plugins can use the native controls without loading Bits UI. Keep composed widget parts together and reuse existing parts before adding a new component.
 
 ### Control states
 
@@ -50,22 +50,22 @@ Use the system sans-serif stack. The compact baseline is 13 CSS pixels, with sha
 
 Set `data-density` at a document or surface boundary. Descendants inherit the control, row, toolbar, font and icon tokens. Desktop starts at compact and Android at touch, including portaled controls. Existing Workbench header, tabs and activity-bar dimensions stay fixed. Mail can scope the existing comfortable preference to its inbox on desktop. Android inherits touch control sizes and still honors Mail's taller comfortable rows. Multi-line message rows and explicit control size variants can exceed the base.
 
-Use individual imports from `@lucide/svelte/icons`. Standard controls use the density icon size, navigation can use the larger navigation token, and stroke defaults to Lucide's 2. Icons inherit the control color through `currentColor`. Use the shared icon button sizing and give the button a localized accessible name. Mark internal decorative SVGs as hidden to assistive technology. Keep brand marks and the host's public extension icon IDs compatible.
+Use individual imports from `@lucide/svelte/icons`. Standard controls use the density icon size, navigation can use the larger navigation token, and stroke defaults to Lucide's 2. Icons inherit the control color through `currentColor`. Use the shared icon button sizing and give the button a localized accessible name. Mark internal decorative SVGs as hidden to assistive technology. Keep brand marks and the host's public plugin icon IDs compatible.
 
 Use 0, 80, 120 and 150 ms for instant, fast, normal and slow motion. The shared tooltip provider opens after 450 ms. Use color transitions on controls and opacity on floating surfaces. Preserve immediate interaction and use the reduced-motion tokens to eliminate those transitions when requested. Window and panel resizing stays direct.
 
-## Styles and extension compatibility
+## Styles and plugin compatibility
 
-Load the theme and `ui/controls.css` once per document. Control recipes live in the CSS components layer, so layout utilities and domain styles can refine their geometry. Load `ui/workspace.css` for shared extension page layout, `ui/settings.css` for settings layout and `ui/tailwind.css` for Workbench menu, overlay and scrollbar utilities. The Workbench imports shared styles centrally. Standalone extensions import the styles their documents use. Shared plugin styles contain domain-specific rules and travel with the same components to Android.
+Load the theme and `ui/controls.css` once per document. Control recipes live in the CSS components layer, so layout utilities and domain styles can refine their geometry. Load `ui/workspace.css` for shared plugin page layout, `ui/settings.css` for settings layout and `ui/tailwind.css` for Workbench menu, overlay and scrollbar utilities. The Workbench imports shared styles centrally. Standalone plugins import the styles their documents use. Shared plugin styles contain domain-specific rules and travel with the same components to Android.
 
-SDK v1 retains its public UI and CSS paths, appearance and locale listeners, and original color tuple. Its compatibility styles supply tokens in the low-priority `milo-ui-defaults` layer. The host resolves light, dark or system appearance. The SDK and host validate the same appearance color allowlist. The shared SDK surface defaults to compact when the host omits density. Android trusts the bundled adapters and provides appearance through the common document. [Extension contract](EXTENSIONS.md)
+SDK v1 retains its public UI and CSS paths, appearance and locale listeners, and original color tuple. Its compatibility styles supply tokens in the low-priority `milo-ui-defaults` layer. The host resolves light, dark or system appearance. The SDK and host validate the same appearance color allowlist. The shared SDK surface defaults to compact when the host omits density. Android trusts the bundled adapters and provides appearance through the common document. [Plugin contract](PLUGINS.md)
 
 UI01–UI02 baseline on `8a1f1f2` measured 87 Workbench assets, 1,175,449 bytes raw and 365,459 bytes gzip. See the [roadmap](ROADMAP.md) for UI03 verification and the UI04–UI08 scope.
 
 
 ## Development playground and UI08 acceptance
 
-Run `task ui:playground` and open `http://127.0.0.1:9245/playground.html` (or the configured Vite port). This separate development HTML entry uses the actual UI and View packages, without Go bindings, native runtime or extension sessions. The default production entry remains `index.html`. The examples use synthetic data and English fixture labels only; they are not shipped as a user-facing settings page.
+Run `task ui:playground` and open `http://127.0.0.1:9245/playground.html` (or the configured Vite port). This separate development HTML entry uses the actual UI and View packages, without Go bindings, native runtime or plugin sessions. The default production entry remains `index.html`. The examples use synthetic data and English fixture labels only; they are not shipped as a user-facing settings page.
 
 Exercise Light/Dark, Compact/Comfortable/Touch, available width and 320/360/412/768 px preview widths. Check form labels, required/invalid states, disabled/loading actions, search clear and focus, confirmation success/failure, menu focus recovery, lists, tables and boards. Use the 1,000-row list scenario for manual profiling. Width presets constrain the fixture, not the browser viewport: also resize the actual browser viewport for media-query and overlay checks.
 

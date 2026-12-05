@@ -37,7 +37,7 @@ The installer copies the executable to `$HOME/.local/bin/milo`, registers the de
 
 The application ID, desktop filename, icon name and GTK program name are all `io.github.pavlith.milo.platform`. On some desktops the shell may need to refresh before it displays a newly registered icon.
 
-To remove Milo without deleting its settings, workspace or extensions:
+To remove Milo without deleting its settings, workspace or plugins:
 
 ```sh
 data_home=${XDG_DATA_HOME:-$HOME/.local/share}
@@ -51,4 +51,4 @@ rm -f -- "$HOME/.local/bin/milo" \
 
 Use `GDK_BACKEND=x11 ./milo` or `GDK_BACKEND=wayland ./milo` to select the windowing backend. With `MILO_NATIVE_TITLEBAR=1`, Milo uses system window decorations.
 
-The Extensions dialog accepts explicitly trusted local developer packages. Native backends run with your user account's privileges. API v1 supports single-document sandboxed extension UI and transient singleton editors. Installed packages start disabled on each launch. Uninstalling an extension preserves its data.
+The Plugins dialog accepts explicitly trusted local developer packages. Native backends run with your user account's privileges. API v1 supports single-document sandboxed plugin UI and transient singleton editors. Installed packages start disabled on each launch. Uninstalling a plugin preserves its data.

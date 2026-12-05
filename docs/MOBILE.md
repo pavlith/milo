@@ -4,16 +4,16 @@ Android opens the Mobile Workbench with Home, Search and Settings. Home
 shows the Go runtime connection, unread notifications, active tasks and
 registered resources. Tap Notifications or Tasks on Home, or open Output
 from Settings. Search includes system actions, preferences and native task
-history. Settings also links to Extensions, About Milo and Runtime diagnostics.
+history. Settings also links to Plugins, About Milo and Runtime diagnostics.
 [Design system](stages/mobile/design-system.md) · [Navigation](stages/mobile/mobile-workbench.md)
 
 Android uses Wails `v3.2.0-nightly.20261123`, Wake and the shared Svelte/Vite
 frontend. The host starts Settings, Logger, Notify, Task, Action and Search
-alongside bundled Extensions and Runtime diagnostics. Go stores preferences, including theme, in
+alongside bundled Plugins and Runtime diagnostics. Go stores preferences, including theme, in
 app-private storage. Linux remains the supported release platform.
 [System modules and verification](stages/mobile/system-modules.md) · [M01 acceptance](stages/mobile/bootstrap.md#verification)
 
-The [Android bundle catalog](../mobile/bundled/) registers the compiled Go backends. The [mobile Workbench catalog](../frontend/src/lib/workbench/mobile/extensions.ts) registers destinations, editors and settings for active bundles. Its shared surface adapter binds calls to the current session, uses the Workbench locale, and cancels pending requests when the surface closes. Mail integrates with Android secure storage through its native adapter.
+The [Android bundle catalog](../mobile/bundled/) registers the compiled Go backends. The [mobile Workbench catalog](../frontend/src/lib/workbench/mobile/plugins.ts) registers destinations, editors and settings for active bundles. Its shared surface adapter binds calls to the current session, uses the Workbench locale, and cancels pending requests when the surface closes. Mail integrates with Android secure storage through its native adapter.
 
 ## Prerequisites
 
@@ -101,12 +101,12 @@ successful CI execution and owner phone smoke are recorded with [M01](stages/mob
 Android is experimental in the pinned Wails release. The App Bar Back control
 handles resource close protection, including dirty editors. Android handles
 system Back. The app keeps the Go graph across Activity recreation, and the
-Workbench reconnects to active extensions and revisioned services. Output
+Workbench reconnects to active plugins and revisioned services. Output
 can copy visible records to the clipboard. The trusted Workbench exposes
 bounded document selection and reports native capabilities according to
 the host and WebView. [Capabilities and device verification](stages/mobile/native-integration.md)
 
-The APK includes Hello World, Mail, Contacts, Drive and My Tasks. Open **Settings → Extensions** to activate each bundle. Contacts has a mobile directory with filters and groups, full-screen details and editing, and a touch action sheet. Mail and Contacts can exchange recipient data when both are active. [Contacts](stages/extensions/contact.md) · [Drive and My Tasks](stages/extensions/drive-tasks.md) · [Extension runtime](stages/mobile/extension-runtime.md)
+The APK includes Hello World, Mail, Contacts, Drive and My Tasks. Open **Settings → Plugins** to activate each bundle. Contacts has a mobile directory with filters and groups, full-screen details and editing, and a touch action sheet. Mail and Contacts can exchange recipient data when both are active. [Contacts](stages/plugins/contact.md) · [Drive and My Tasks](stages/plugins/drive-tasks.md) · [Plugin runtime](stages/mobile/plugin-runtime.md)
 
 Notifications use the in-app inbox and toasts. Push, background sync, iOS
 and store publishing are outside the current Android build.

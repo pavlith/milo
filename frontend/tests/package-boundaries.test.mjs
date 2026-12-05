@@ -45,7 +45,7 @@ function forbidden(file, specifier) {
     if (source[0] === "pkgs" || source[0] === "sdk") return domain || host;
     if (source[0] === "frontend") {
         return target === "sdk/typescript" || (domain &&
-            source.join("/") !== "frontend/src/lib/workbench/mobile/extensions.ts");
+            source.join("/") !== "frontend/src/composition/android-plugins.ts");
     }
     if (source[0] === "plugins" || source[0] === "examples") {
         const own = source.slice(0, 2).join("/");
@@ -112,11 +112,12 @@ test("package boundary detection covers host aliases, package names, SDK paths a
 
     const plugin = resolve(root, "plugins/task/shared/client.ts");
     assert.equal(forbidden(plugin, "../../../sdk/typescript/workspace"), true);
-    assert.equal(forbidden(plugin, "@milo-platform/extension-ui/workspace"), false);
+    assert.equal(forbidden(plugin, "@milo-platform/plugin-ui/workspace"), false);
     assert.equal(forbidden(plugin, "../../drive/shared/client"), true);
-    assert.equal(forbidden(plugin, "$lib/platform/extensions"), true);
-    assert.equal(forbidden(resolve(root, "plugins/task/mobile/surface.svelte"), "$lib/platform/extensions"), false);
-    assert.equal(forbidden(resolve(root, "frontend/src/lib/workbench/mobile/extensions.ts"), "@milo-platform/task-ui"), false);
+    assert.equal(forbidden(plugin, "$lib/platform/plugins"), true);
+    assert.equal(forbidden(resolve(root, "plugins/task/mobile/surface.svelte"), "$lib/platform/plugins"), false);
+    assert.equal(forbidden(resolve(root, "frontend/src/lib/workbench/mobile/plugins.ts"), "@milo-platform/task-ui"), true);
+    assert.equal(forbidden(resolve(root, "frontend/src/composition/android-plugins.ts"), "@milo-platform/task-ui"), false);
 });
 
 test("shared packages, plugins and host composition preserve source boundaries and declare imports", () => {
@@ -233,7 +234,7 @@ test("contacts, drive and tasks share editor and collection compositions", () =>
     }
 });
 
-test("first-party extension entrypoints use shared connection feedback", () => {
+test("first-party plugin entrypoints use shared connection feedback", () => {
     const paths = [
         "mail/frontend/src/app.svelte", "mail/mobile/connection.svelte",
         "contact/frontend/src/app.svelte", "contact/mobile/connection.svelte",

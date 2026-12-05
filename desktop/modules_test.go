@@ -36,7 +36,7 @@ func TestHostRunsBuiltinModulesAndOwnerDisposers(t *testing.T) {
 	if err := host.ServiceStartup(t.Context(), application.ServiceOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"settings", "logger", "notify", "task", "action", "search", "extensions", "test.owner"} {
+	for _, id := range []string{"settings", "logger", "notify", "task", "action", "search", "plugins", "test.owner"} {
 		if entry, ok := host.modules.Lookup(id); !ok || entry.State != lifecycle.Running {
 			t.Fatalf("module %s did not start: %+v", id, entry)
 		}

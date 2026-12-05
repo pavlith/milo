@@ -8,11 +8,11 @@
 | Task | Tasks tab and Status Bar progress | Tasks screen and Home count |
 | Action | Command Palette, menus and shortcuts | Search, system destinations and contextual actions |
 | Search | Provider search in the Command Center | Provider search in the Search screen |
-| Extensions | Local packages, activation, supervised backend processes and isolated Workbench UI | Desktop only |
+| Plugins | Local packages, activation, supervised backend processes and isolated Workbench UI | Desktop only |
 
 ## Common lifecycle
 
-The Go lifecycle manager in `core/lifecycle` runs explicit registrations from `services/system`. Desktop adds Extensions to the same manager. Logger depends on Settings for its minimum level. Logger also depends on Action for the Output command. Task depends on Logger and Notify for diagnostics and outcomes and Search for task history. Settings, Notify, Action and Search have no declared dependencies.
+The Go lifecycle manager in `core/lifecycle` runs explicit registrations from `services/system`. Desktop adds Plugins to the same manager. Logger depends on Settings for its minimum level. Logger also depends on Action for the Output command. Task depends on Logger and Notify for diagnostics and outcomes and Search for task history. Settings, Notify, Action and Search have no declared dependencies.
 
 | `module.Definition` field | Contract |
 | --- | --- |
@@ -89,9 +89,9 @@ Register an owner-namespaced provider ID, localization key for its label, option
 
 The Workbench has local Actions, Editors and Settings providers. Settings results open the matching category. Android filters out the Desktop editor status preference. Editor results use the existing Editor Manager. The Go Tasks provider searches the bounded in-memory Task service. Search exposes native provider metadata and one cancellable call per Go provider through generated bindings. The Workbench debounces native queries by 120 ms and merges provider groups as calls complete. Groups sort by provider ID and preserve provider result order. Each group has at most 25 results and the displayed batch has at most 80. A timeout or provider failure affects only its group. Changing the query or closing the dialog aborts existing calls and invalidates the request. Provider removal cancels owned queries. Go providers must observe cancellation to release their own work promptly.
 
-### Extensions
+### Plugins
 
-The Extensions module depends on Action, Search, Logger, Notify, Settings and Task. It supervises installed subprocesses on Linux and invokes trusted bundled Go handlers directly on Android. Native registrations and task owners belong to a Go scope for each activation. Both Workbenches register their UI through the Contribution Registry, close owned editors through EditorManager and release the activation after deactivation or rollback. The module stops active sessions during Go host shutdown. Android Activity recreation reconnects to the current session catalog. [Package, SDK and permissions](EXTENSIONS.md) · [Android lifecycle](stages/mobile/native-integration.md)
+The Plugins module depends on Action, Search, Logger, Notify, Settings and Task. It supervises installed subprocesses on Linux and invokes trusted bundled Go handlers directly on Android. Native registrations and task owners belong to a Go scope for each activation. Both Workbenches register their UI through the Contribution Registry, close owned editors through EditorManager and release the activation after deactivation or rollback. The module stops active sessions during Go host shutdown. Android Activity recreation reconnects to the current session catalog. [Package, SDK and permissions](PLUGINS.md) · [Android lifecycle](stages/mobile/native-integration.md)
 
 
 ## Verification

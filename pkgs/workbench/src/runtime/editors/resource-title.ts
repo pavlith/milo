@@ -1,6 +1,6 @@
 import type { LocalizedText } from "../model/text.ts";
 
-// Resource labels are plain extension-owned text, not Core translation keys.
+// Resource labels are plain plugin-owned text, not Core translation keys.
 export function resourceTitle(value: unknown): LocalizedText | undefined {
     if (!value || typeof value !== "object" || Array.isArray(value)) return;
     if (Object.keys(value).some((key) => key !== "en" && key !== "ru")) return;

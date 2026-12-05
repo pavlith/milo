@@ -26,9 +26,10 @@ func Handler() milo.Handler {
 			"entry": local.DataJSON(func(s *Store, ctx context.Context, input EntryID) (Entry, error) {
 				return s.Get(ctx, input.ID)
 			}),
-			"read":      local.DataJSON((*Store).Read),
-			"file-info": local.DataJSON((*Store).FileInfo),
-			"versions":  local.DataJSON((*Store).Versions),
+			"read":        local.DataJSON((*Store).Read),
+			"export-info": local.DataJSON(exportRequest((*Store).FileInfo)),
+			"export-read": local.DataJSON(exportRequest((*Store).Read)),
+			"versions":    local.DataJSON((*Store).Versions),
 		},
 		Search: map[string]func(*Store, context.Context, protocol.Query) ([]protocol.Result, error){
 			"search": func(s *Store, ctx context.Context, query protocol.Query) ([]protocol.Result, error) {
@@ -48,4 +49,17 @@ func Handler() milo.Handler {
 			},
 		},
 	})
+}
+
+func exportRequest[T any](read func(*Store, context.Context, ReadRequest) (T, error)) func(*Store, context.Context, protocol.FileRequest) (T, error) {
+	return func(store *Store, ctx context.Context, request protocol.FileRequest) (T, error) {
+		var options struct {
+			Version int `json:"version"`
+		}
+		if protocol.Decode(request.Options, &options) != nil {
+			var zero T
+			return zero, local.Invalid()
+		}
+		return read(store, ctx, ReadRequest{ID: request.Resource, Version: options.Version, Offset: request.Offset})
+	}
 }

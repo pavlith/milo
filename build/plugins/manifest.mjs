@@ -4,7 +4,7 @@ import { basename, join } from "node:path";
 function localPath(value) {
     if (typeof value !== "string" || /[\\:\u0000-\u001f]/u.test(value) ||
         value.split("/").some(part => !part || part === "." || part === "..")) {
-        throw new Error("Invalid extension package path");
+        throw new Error("Invalid plugin package path");
     }
     return value;
 }

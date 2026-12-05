@@ -1,4 +1,4 @@
-// Package plugins manages explicitly trusted, locally installed extensions.
+// Package plugins manages explicitly trusted, locally installed plugins.
 package plugins
 
 import (
@@ -15,18 +15,18 @@ import (
 	"time"
 
 	"github.com/pavlith/milo/core/lifecycle"
+	"github.com/pavlith/milo/sdk/go/protocol"
 	"github.com/pavlith/milo/services/action"
 	"github.com/pavlith/milo/services/logger"
+	"github.com/pavlith/milo/services/notification"
 	"github.com/pavlith/milo/services/search"
 	"github.com/pavlith/milo/services/settings"
 	"github.com/pavlith/milo/services/task"
-	"github.com/pavlith/milo/sdk/go/protocol"
-	"github.com/pavlith/milo/services/notification"
 )
 
 const (
-	ID           = "extensions"
-	ChangedEvent = "milo:extensions-changed"
+	ID           = "plugins"
+	ChangedEvent = "milo:plugins-changed"
 )
 
 type Services struct {
@@ -82,7 +82,7 @@ type Host struct {
 }
 
 func New(data string, services Services, changed func()) *Host {
-	base := filepath.Join(data, "extensions")
+	base := filepath.Join(data, "plugins")
 	return &Host{packages: filepath.Join(base, "packages"), data: filepath.Join(base, "data"),
 		services: services, changed: changed, platform: currentPlatform(), sessions: make(map[string]*session), failures: make(map[string]string)}
 }
@@ -91,6 +91,9 @@ func (h *Host) Definition() lifecycle.Definition {
 	return lifecycle.Definition{
 		ID: ID, Dependencies: []string{action.ID, search.ID, logger.ID, notification.ID, settings.ID, task.ID},
 		Start: func(ctx context.Context, _ *lifecycle.Scope) error {
+			if err := movePluginStorage(filepath.Dir(h.data)); err != nil {
+				return err
+			}
 			h.mu.Lock()
 			defer h.mu.Unlock()
 			h.ctx = ctx
@@ -110,15 +113,15 @@ func (h *Host) load(id string) (protocol.Manifest, string, error) {
 	if h.bundles != nil {
 		bundle, ok := h.bundles[id]
 		if !ok {
-			return protocol.Manifest{}, "", errors.New("extension is not bundled")
+			return protocol.Manifest{}, "", errors.New("plugin is not bundled")
 		}
 		if !slices.Contains(bundle.Platforms, h.platform) {
-			return bundle.Manifest, "", &protocol.Error{Code: protocol.Incompatible, Message: "bundled extension is unavailable for this platform"}
+			return bundle.Manifest, "", &protocol.Error{Code: protocol.Incompatible, Message: "bundled plugin is unavailable for this platform"}
 		}
 		return bundle.Manifest, "", nil
 	}
 	if !identifier.MatchString(id) || len(id) > 90 {
-		return protocol.Manifest{}, "", errors.New("invalid extension ID")
+		return protocol.Manifest{}, "", errors.New("invalid plugin ID")
 	}
 	base := filepath.Join(h.packages, id)
 	versions, err := os.ReadDir(base)
@@ -200,7 +203,7 @@ func (h *Host) install(source string) error {
 	}
 	target := filepath.Join(h.packages, m.ID)
 	if _, err := os.Lstat(target); !errors.Is(err, os.ErrNotExist) {
-		return errors.New("extension already installed; uninstall before reinstalling")
+		return errors.New("plugin already installed; uninstall before reinstalling")
 	}
 	stage, err := os.MkdirTemp(h.packages, ".install-")
 	if err != nil {
@@ -231,12 +234,12 @@ func (h *Host) uninstall(id string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if !identifier.MatchString(id) || len(id) > 90 || h.sessions[id] != nil {
-		return errors.New("extension must be installed and disabled")
+		return errors.New("plugin must be installed and disabled")
 	}
 	dir := filepath.Join(h.packages, id)
 	info, err := os.Lstat(dir)
 	if err != nil || !info.IsDir() {
-		return errors.New("extension is not installed")
+		return errors.New("plugin is not installed")
 	}
 	if err := os.RemoveAll(dir); err != nil {
 		return err
@@ -249,7 +252,7 @@ func (h *Host) reserve(id string) (*session, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.ctx == nil || h.ctx.Err() != nil || h.sessions[id] != nil {
-		return nil, errors.New("extension activation unavailable")
+		return nil, errors.New("plugin activation unavailable")
 	}
 	m, dir, err := h.load(id)
 	if err != nil {
@@ -427,7 +430,7 @@ func (h *Host) stop(ctx context.Context) error {
 func (h *Host) document(id, token string) (string, error) {
 	a := h.find(id, token)
 	if a == nil || !a.ready.Load() || a.Manifest.Entrypoints.Frontend == "" {
-		return "", errors.New("extension frontend unavailable")
+		return "", errors.New("plugin frontend unavailable")
 	}
 	root, err := os.OpenRoot(a.dir)
 	if err != nil {
@@ -436,7 +439,7 @@ func (h *Host) document(id, token string) (string, error) {
 	defer root.Close()
 	data, err := readBounded(root, a.Manifest.Entrypoints.Frontend, maxFrontend)
 	if err != nil {
-		return "", fmt.Errorf("load extension frontend: %w", err)
+		return "", fmt.Errorf("load plugin frontend: %w", err)
 	}
 	return strings.TrimPrefix(string(data), "\uFEFF"), nil
 }

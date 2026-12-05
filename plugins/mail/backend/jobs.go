@@ -25,7 +25,7 @@ type accountJob struct {
 }
 
 // Account operations can outlive an action RPC. Their lifetime belongs to the
-// extension activation so the same flow works over both SDK transports.
+// plugin activation so the same flow works over both SDK transports.
 type accountJobs struct {
 	credentials CredentialStore
 	lifetime    context.Context

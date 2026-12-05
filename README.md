@@ -45,7 +45,7 @@ Dev mode serves frontend updates via Vite on loopback. End a dev session with **
 
 Click **Search** in the Header or press **Ctrl+P** to find open tabs, editor choices, settings, commands and tasks. Press **Ctrl+Shift+P** or type **>** in Search to switch to commands. Use the arrow keys and Enter to select a result, and Escape to return focus to the Workbench.
 
-Open Welcome from **Help → Welcome**, **Open tab** or Search. Installed extensions can add activities, views and editor types. Click a selected activity again to close or reopen its Primary Sidebar. The tab context menu offers pinning, reordering, moving between groups and closing. Editors that provide editable sessions participate in save, discard and dirty-close confirmation.
+Open Welcome from **Help → Welcome**, **Open tab** or Search. Installed plugins can add activities, views and editor types. Click a selected activity again to close or reopen its Primary Sidebar. The tab context menu offers pinning, reordering, moving between groups and closing. Editors that provide editable sessions participate in save, discard and dirty-close confirmation.
 
 Use the group toolbar, **View → Split Editor Right** or **Ctrl+\** to split. Each split group has its own close button and an ellipsis menu for open tabs, merge and maximize/restore. Drag tabs between groups; double-click the divider to reset the split. Groups emptied by closing or moving their last tab collapse automatically. **Ctrl+Tab** and **Ctrl+Shift+Tab** cycle recently used tabs. **Ctrl+W** closes the active tab or an empty split group, and **Ctrl+Shift+T** reopens a closed tab. Pane visibility and tab layout are restored from the WebKit profile. Go stores the theme and other durable preferences in `${XDG_CONFIG_HOME:-$HOME/.config}/milo-platform/settings.json`.
 
@@ -53,15 +53,15 @@ Use **Customize Layout** or **View** to toggle panes, enter Focus Mode or reset 
 
 Open **Settings** from the Activity Bar, **Edit → Settings** or the command palette to search preferences, reset a category, choose a color theme or select English, Russian or System under General → Language. **View → Output** opens the Bottom Panel. Select **Tasks** in its tab strip or use the Command Palette. The panel header can maximize, restore or close the panel. Double-click its divider to reset the height. The Status Bar opens the Notification Center. Click the active task progress indicator to open the Tasks tab directly. Task notifications include a **Tasks** action in the center and on live toasts. Launch with `task run:native` to use Linux system window decorations. [Workbench behavior](./docs/WORKBENCH.md)
 
-Open **Edit → Extensions** to choose a trusted local package folder, review its permissions and activate it explicitly. The Notification Center supports unread and severity filters and a Do Not Disturb toggle. The [Hello World example](examples/hello-world/README.md) builds separately and exercises the Go and TypeScript SDKs.
+Open **Edit → Plugins** to choose a trusted local package folder, review its permissions and activate it explicitly. The Notification Center supports unread and severity filters and a Do Not Disturb toggle. The [Hello World example](examples/hello-world/README.md) builds separately and exercises the Go and TypeScript SDKs.
 
 ## Contacts companion plugin
 
-Run `task contact:package` to build the standalone Linux extension. Install the printed directory from **Edit → Extensions** and activate **Contacts**. The Android test APK includes the same plugin as a trusted bundle. Contacts manages people, organizations, groups, avatars and duplicate merges. Activating Mail 0.1.1 alongside Contacts adds sender actions and recipient suggestions. [Stage A and installation](docs/stages/extensions/contact.md)
+Run `task contact:package` to build the standalone Linux plugin. Install the printed directory from **Edit → Plugins** and activate **Contacts**. The Android test APK includes the same plugin as a trusted bundle. Contacts manages people, organizations, groups, avatars and duplicate merges. Activating Mail 0.1.2 alongside Contacts 0.1.1 adds sender actions and recipient suggestions. [Stage A and installation](docs/stages/plugins/contact.md)
 
 ## Drive and My Tasks
 
-Run `task drive:package` and `task task:package` to build the standalone Linux extensions. The Android APK also bundles both. Drive organizes local files, folders and versions. My Tasks supports projects, priorities, deadlines, subtasks and a status board. [Build and install](docs/stages/extensions/drive-tasks.md)
+Run `task drive:package` and `task task:package` to build the standalone Linux plugins. The Android APK also bundles both. Drive organizes local files, folders and versions. My Tasks supports projects, priorities, deadlines, subtasks and a status board. [Build and install](docs/stages/plugins/drive-tasks.md)
 
 ## Generate and verify
 

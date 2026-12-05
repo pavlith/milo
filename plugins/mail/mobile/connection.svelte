@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
     import { getMobileContext } from "$lib/workbench/mobile/context";
-    import ExtensionSurface from "$lib/workbench/mobile/extension-surface.svelte";
+    import Pluginsurface from "$lib/workbench/mobile/plugin-surface.svelte";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { Button } from "@milo-platform/ui/button";
@@ -14,7 +14,7 @@
     const { runtime } = getMobileContext();
 </script>
 
-<ExtensionSurface {owner}>
+<Pluginsurface {owner}>
     {#snippet children(connection, locale)}
         {@const client = mailClient(connection)}
         {@render content(client, locale, mailView(runtime, connection))}
@@ -28,4 +28,4 @@
             </ErrorState>
         </div>
     {/snippet}
-</ExtensionSurface>
+</Pluginsurface>

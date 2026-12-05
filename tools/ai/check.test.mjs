@@ -93,7 +93,7 @@ test("quick, full and fallback plans select applicable read-only checks", () => 
     assert.ok(sdk.includes(task("frontend:test")));
     assert.ok(sdk.includes("go test ./services/plugins"));
     assert.ok(sdk.includes(task("--dir examples/hello-world check")));
-    const theme = plan(["pkgs/theme/src/styles/extension.css"]);
+    const theme = plan(["pkgs/theme/src/styles/plugin.css"]);
     assert.ok(theme.includes(task("mail:verify")));
     assert.ok(theme.includes(task("--dir examples/hello-world check")));
     assert.ok(plan(["sdk/go/local/sqlite.go"]).includes(task("drive:android-check")));

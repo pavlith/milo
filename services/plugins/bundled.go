@@ -16,7 +16,7 @@ import (
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
-// BundleInfo describes a trusted extension shipped with the application.
+// BundleInfo describes a trusted plugin shipped with the application.
 type BundleInfo struct {
 	Description string   `json:"description"`
 	Platforms   []string `json:"platforms"`
@@ -31,7 +31,7 @@ type Bundle struct {
 	Backend func() milo.Handler
 }
 
-var errBundledOnly = errors.New("this host uses bundled extensions; packages are managed with the APK")
+var errBundledOnly = errors.New("this host uses bundled plugins; packages are managed with the APK")
 
 func NewBundled(data string, services Services, changed func(), bundles ...Bundle) (*Host, error) {
 	return newBundled(data, services, changed, currentPlatform(), bundles)
@@ -48,24 +48,24 @@ func newBundled(data string, services Services, changed func(), platform string,
 			(strings.TrimSpace(bundle.Description) == "" && strings.TrimSpace(m.Description) == "") ||
 			len(m.Entrypoints.Backend) != 0 || m.Entrypoints.Frontend != "" ||
 			len(c.Activities)+len(c.Views)+len(c.Menus)+len(c.Panels)+len(c.StatusItems) != 0 {
-			return nil, fmt.Errorf("invalid bundled extension or unsupported contribution: %s", m.ID)
+			return nil, fmt.Errorf("invalid bundled plugin or unsupported contribution: %s", m.ID)
 		}
 		seen := make(map[string]bool)
 		for _, target := range bundle.Platforms {
 			if !slices.Contains([]string{"android-arm64", "android-arm", "android-amd64", "android-386"}, target) || seen[target] {
-				return nil, fmt.Errorf("invalid bundled extension platform: %s", target)
+				return nil, fmt.Errorf("invalid bundled plugin platform: %s", target)
 			}
 			seen[target] = true
 		}
 		if err := readBundledDictionaries(&m, bundle.Locales); err != nil {
-			return nil, fmt.Errorf("bundled extension %s: %w", m.ID, err)
+			return nil, fmt.Errorf("bundled plugin %s: %w", m.ID, err)
 		}
 		bundle.Manifest = m
 		if err := validateContributions(m, true, true); err != nil {
-			return nil, fmt.Errorf("bundled extension %s: %w", m.ID, err)
+			return nil, fmt.Errorf("bundled plugin %s: %w", m.ID, err)
 		}
 		if _, exists := h.bundles[m.ID]; exists {
-			return nil, fmt.Errorf("duplicate bundled extension: %s", m.ID)
+			return nil, fmt.Errorf("duplicate bundled plugin: %s", m.ID)
 		}
 		h.bundles[m.ID] = bundle
 	}
@@ -74,6 +74,15 @@ func newBundled(data string, services Services, changed func(), platform string,
 
 func (h *Host) newBundledBackend(a *session, init protocol.Init, bundle Bundle) (*bundledBackend, error) {
 	handler := bundle.Backend()
+	if caps := a.Manifest.Capabilities; caps != nil {
+		for _, provider := range caps.Provides {
+			for _, operation := range provider.Operations {
+				if handler.Integrations[operation.Handler] == nil {
+					return nil, fmt.Errorf("missing bundled integration handler: %s", operation.Handler)
+				}
+			}
+		}
+	}
 	for _, item := range a.Manifest.Contributes.Actions {
 		if item.Editor == "" && handler.Actions[item.ID] == nil {
 			return nil, fmt.Errorf("missing bundled action handler: %s", item.ID)
@@ -108,11 +117,11 @@ func (h *Host) newBundledBackend(a *session, init protocol.Init, bundle Bundle) 
 }
 
 // Open each directory beneath the previous root, rejecting symlinked owner
-// directories before handing a private path to trusted extension code.
+// directories before handing a private path to trusted plugin code.
 func (h *Host) bundledDataDir(id string) (string, error) {
 	base := filepath.Dir(filepath.Dir(h.data))
 	if !filepath.IsAbs(base) || base == string(filepath.Separator) {
-		return "", errors.New("extension-private storage is unavailable")
+		return "", errors.New("plugin-private storage is unavailable")
 	}
 	if err := os.MkdirAll(base, 0700); err != nil {
 		return "", err
@@ -122,14 +131,14 @@ func (h *Host) bundledDataDir(id string) (string, error) {
 		return "", err
 	}
 	defer root.Close()
-	dir := filepath.Join("extensions", "data", id)
-	for _, name := range []string{"extensions", filepath.Dir(dir), dir} {
+	dir := filepath.Join("plugins", "data", id)
+	for _, name := range []string{"plugins", filepath.Dir(dir), dir} {
 		if err := root.Mkdir(name, 0700); err != nil && !errors.Is(err, os.ErrExist) {
 			return "", err
 		}
 		info, err := root.Lstat(name)
 		if err != nil || !info.IsDir() {
-			return "", errors.New("invalid extension-private directory")
+			return "", errors.New("invalid plugin-private directory")
 		}
 	}
 	return filepath.Join(base, dir), nil
@@ -178,4 +187,8 @@ func (b *bundledBackend) runTask(ctx context.Context, task protocol.Task) error 
 
 func (b *bundledBackend) queryData(ctx context.Context, req protocol.DataRequest) (json.RawMessage, error) {
 	return b.handler.QueryData(ctx, b.init.ID, req)
+}
+
+func (b *bundledBackend) integration(ctx context.Context, req protocol.DataRequest) (protocol.IntegrationResult, error) {
+	return b.handler.InvokeIntegration(ctx, b.init.ID, req)
 }

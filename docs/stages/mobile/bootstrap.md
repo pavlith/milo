@@ -21,7 +21,7 @@ Linux build. See [MOBILE.md](../../MOBILE.md) for commands and remaining checks.
 - Switch between light and dark themes. Check portrait/landscape, insets,
   scrolling, and absence of fatal startup errors.
 - Run the existing Linux build and frontend checks; ensure the desktop shell,
-  system modules and extensions are unaffected.
+  system modules and plugins are unaffected.
 
 ## Verification
 

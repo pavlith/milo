@@ -3,12 +3,17 @@
 
 export type {
     Action,
+    Capabilities,
+    CapabilityOperation,
+    CapabilityProvider,
+    CapabilityUse,
     Contributions,
     Dictionaries,
     Editor,
     Entry,
     EntryPoints,
     Error,
+    FileSource,
     HeaderAction,
     Manifest,
     Menu,

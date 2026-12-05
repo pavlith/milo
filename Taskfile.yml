@@ -233,7 +233,7 @@ tasks:
       - go -C sdk/go test -race ./...
 
   mail:package:
-    desc: Build the standalone Linux Mail extension package
+    desc: Build the standalone Linux Mail plugin package
     cmds:
       - task --dir plugins/mail package
 
@@ -249,12 +249,12 @@ tasks:
       - task --dir plugins/mail android-check
 
   contact:package:
-    desc: Build the standalone Linux Contacts extension package
+    desc: Build the standalone Linux Contacts plugin package
     cmds:
       - task --dir plugins/contact package
 
   contact:verify:
-    desc: Check and test the independent Contacts extension
+    desc: Check and test the independent Contacts plugin
     cmds:
       - task --dir plugins/contact check
       - task --dir plugins/contact test
@@ -267,12 +267,12 @@ tasks:
       - task --dir plugins/contact android-check ARCH={{.ARCH}}
 
   drive:package:
-    desc: Build the standalone Linux Drive extension package
+    desc: Build the standalone Linux Drive plugin package
     cmds:
       - task --dir plugins/drive package
 
   drive:verify:
-    desc: Check and test the independent Drive extension
+    desc: Check and test the independent Drive plugin
     cmds:
       - task --dir plugins/drive check
       - task --dir plugins/drive test
@@ -285,12 +285,12 @@ tasks:
       - task --dir plugins/drive android-check ARCH={{.ARCH}}
 
   task:package:
-    desc: Build the standalone Linux My Tasks extension package
+    desc: Build the standalone Linux My Tasks plugin package
     cmds:
       - task --dir plugins/task package
 
   task:verify:
-    desc: Check and test the independent My Tasks extension
+    desc: Check and test the independent My Tasks plugin
     cmds:
       - task --dir plugins/task check
       - task --dir plugins/task test
@@ -357,7 +357,7 @@ tasks:
       - task: sdk:test:race
 
   ci:hello-world:
-    desc: Build and archive the independent Hello World extension
+    desc: Build and archive the independent Hello World plugin
     cmds:
       - task --dir examples/hello-world package
       - bash build/ci/archive-example.sh

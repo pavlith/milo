@@ -12,11 +12,11 @@
 | 02 | Seven-region Workbench and unified Header | Seven regions, native Linux window controls with system fallback, independent persisted panes, owner-scoped menu contributions and neutral shadcn theme |
 | 03 | Tabs/editor groups | Preview, pin, close, reopen, reorder, dirty protection, bounded split, restore and lazy registry resolution |
 | 04 | Module lifecycle and registry | Explicit dependencies/start/stop/cleanup, duplicate/cycle handling, no domain coupling |
-| 05 | Settings, Notify, Logger & Task | Settings persistence, notifications, Output, cancellable Go tasks, bounded history and Task UI with zero extensions required |
+| 05 | Settings, Notify, Logger & Task | Settings persistence, notifications, Output, cancellable Go tasks, bounded history and Task UI with zero plugins required |
 | 06 | Action, Search and Command Palette | Unified dispatch, contextual shortcuts, cancellable provider search, notification actions and native Linux smoke |
 | 07 | Contribution registry | Live owner-scoped catalogs for all nine contribution kinds; protected editor cleanup and activation rollback; test module registers through the shared contract |
-| 08 | SDK and extension host | Versioned Go and TypeScript SDKs, explicit local package lifecycle, supervised JSON-RPC, owner-scoped permissions and native UI isolation |
-| 09 | Independent Hello World extension | Separate frontend and backend artifacts, local install and reactivation, sidebar/editor/footer, actions and search, logging and notifications, failure isolation |
+| 08 | SDK and plugin host | Versioned Go and TypeScript SDKs, explicit local package lifecycle, supervised JSON-RPC, owner-scoped permissions and native UI isolation |
+| 09 | Independent Hello World plugin | Separate frontend and backend artifacts, local install and reactivation, sidebar/editor/footer, actions and search, logging and notifications, failure isolation |
 | 10 | Core 0.0.1 | Linux amd64 archive and SHA-256; native X11 and Wayland smoke; empty and installed profiles; release docs, attribution and known limitations |
 | 10.1 | Legacy cleanup and optimization | One current workspace format, canonical Go module and bindings, smaller Core and native Hello World regression smoke |
 
@@ -126,7 +126,7 @@ Shutdown is cooperative. Module callbacks must observe the shared deadline. Life
 
 ## Stage 05 verification
 
-Stage 05 ships Settings, Logger, Notify and Task through the existing module lifecycle. Settings writes versioned XDG preferences. The Workbench adds its singleton editor, Output and Tasks tabs, the Notification Center and footer indicators. All four work with an empty extension profile. [Module APIs and limits](../../MODULES.md#implemented-services) · [Workbench integration](../../WORKBENCH.md#system-modules)
+Stage 05 ships Settings, Logger, Notify and Task through the existing module lifecycle. Settings writes versioned XDG preferences. The Workbench adds its singleton editor, Output and Tasks tabs, the Notification Center and footer indicators. All four work with an empty plugin profile. [Module APIs and limits](../../MODULES.md#implemented-services) · [Workbench integration](../../WORKBENCH.md#system-modules)
 
 Verified on Ubuntu 26.10 linux/amd64 with Go 1.27.3, Wails 3.1.0, GTK 4.24.1, WebKitGTK 2.52.6, Node.js 26.13.0 and pnpm 10.19.0.
 
@@ -176,12 +176,12 @@ Full native and cross-platform release verification belongs to Stage 10.
 
 ## Stage 08 verification
 
-The Extensions module installs local directories and supervises optional Go backends over JSON-RPC 2.0. The Workbench projects validated metadata into its Contribution Registry, authorizes API calls against the activation, and renders isolated extension UI. API v1 targets trusted developer packages. [SDK and host contract](../../EXTENSIONS.md)
+The Plugins module installs local directories and supervises optional Go backends over JSON-RPC 2.0. The Workbench projects validated metadata into its Contribution Registry, authorizes API calls against the activation, and renders isolated plugin UI. API v1 targets trusted developer packages. [SDK and host contract](../../PLUGINS.md)
 
 | Check | Result |
 | --- | --- |
-| `task bindings`, `task check` | Generated the Extensions Workbench bindings. Svelte reported zero errors and warnings, and Go vet passed. |
-| `task test` | All 40 frontend tests and all Go packages passed. The Extensions tests cover manifest and path validation, permission and owner checks, malformed RPC and cancellation, activation rollback, process failure and retained data. |
+| `task bindings`, `task check` | Generated the Plugins Workbench bindings. Svelte reported zero errors and warnings, and Go vet passed. |
+| `task test` | All 40 frontend tests and all Go packages passed. The Plugins tests cover manifest and path validation, permission and owner checks, malformed RPC and cancellation, activation rollback, process failure and retained data. |
 | `task build` | Wails built `bin/milo` for Linux amd64. |
 | Focused native X11 spike | On Ubuntu 26.10 with GTK 4.24.1 and WebKitGTK 2.52.6, a temporary local package rendered isolated Sidebar and Editor frames. Both connected over the TypeScript SDK. Reading the parent DOM and fetching the Wails runtime endpoint failed. The privileged Wails globals were unavailable, the pinned native child-frame guard was present, and the bridge rejected an ungranted notification and a foreign action reference. Both frames and the Activity Bar contribution disappeared on deactivation. |
 
@@ -196,7 +196,7 @@ Hello World builds from `examples/hello-world` with its own Go module and fronte
 | --- | --- |
 | `task build` in Milo and `task package` in Hello World | Built the Linux amd64 host, standalone Go backend and bundled Svelte 5 frontend. The example's Svelte check reported zero errors and warnings. |
 | Focused native X11 smoke | Installed and activated the local package. Rendered its activity, sidebar, editor and footer. Opened the editor through Help, the command palette and a Go-backed Search result. Sent a greeting from the editor, confirmed the owner-labelled Go log and received the notification. |
-| Lifecycle and failure in the same X11 session | Rebuilt and reinstalled the example while Milo stayed open. Deactivated and reactivated it and reopened its editor. Killed only the extension subprocess and verified that Milo stayed available, removed the extension surfaces and reported failure. Uninstall removed package files and preserved its data directory. |
+| Lifecycle and failure in the same X11 session | Rebuilt and reinstalled the example while Milo stayed open. Deactivated and reactivated it and reopened its editor. Killed only the plugin subprocess and verified that Milo stayed available, removed the plugin surfaces and reported failure. Uninstall removed package files and preserved its data directory. |
 
 The example package targets Linux amd64. Editor input is transient. Full release verification belongs to Stage 10.
 
@@ -211,9 +211,9 @@ The Core 0.0.1 Linux amd64 archive contains the production binary, desktop launc
 | `task test:race`, `task sdk:check`, `task sdk:test`, `task sdk:test:race` | Host and module race checks passed. Independent Go SDK tests passed with and without race detection, and the TypeScript SDK passed strict checking. |
 | Hello World `task package` | Built the separate Linux amd64 Go backend and Svelte frontend and assembled the local package. |
 | `task release` | Verified the archive SHA-256, desktop entry and executable metadata. The extracted binary reported `Milo 0.0.1` and launched from a separate directory. |
-| Native X11, empty profile | On Ubuntu 26.10, GTK 4.24.1 and WebKitGTK 2.52.6 under Xvfb, verified the seven Workbench regions, Action dispatch, Go Search, editor split, Settings theme, Output and Notification Center, task cancellation, Hello World installation and UI-to-Go messaging. Cancel preserved a dirty editor when closing the window. Discard allowed a clean shutdown of the active extension and host. |
-| Native X11, extension permissions and UI | The disposable probe loaded Sidebar and Editor frames with opaque origins. DOM access and a Wails runtime request were blocked. The pinned child-frame guard was present, and the SDK bridge denied an ungranted notification and a foreign action reference. Removing the probe released its UI. |
-| Native Wayland, installed profile | Weston 16 headless restored Settings dark mode, the editor split and tabs, and the visible panel. Hello World was installed and disabled at startup. Activation, deactivation and reactivation rendered and cleared its UI. After forced backend exit, Milo removed the contributions, exposed a diagnostic and supported reactivation. Uninstall preserved the extension data directory. The host shut down cleanly. |
+| Native X11, empty profile | On Ubuntu 26.10, GTK 4.24.1 and WebKitGTK 2.52.6 under Xvfb, verified the seven Workbench regions, Action dispatch, Go Search, editor split, Settings theme, Output and Notification Center, task cancellation, Hello World installation and UI-to-Go messaging. Cancel preserved a dirty editor when closing the window. Discard allowed a clean shutdown of the active plugin and host. |
+| Native X11, plugin permissions and UI | The disposable probe loaded Sidebar and Editor frames with opaque origins. DOM access and a Wails runtime request were blocked. The pinned child-frame guard was present, and the SDK bridge denied an ungranted notification and a foreign action reference. Removing the probe released its UI. |
+| Native Wayland, installed profile | Weston 16 headless restored Settings dark mode, the editor split and tabs, and the visible panel. Hello World was installed and disabled at startup. Activation, deactivation and reactivation rendered and cleared its UI. After forced backend exit, Milo removed the contributions, exposed a diagnostic and supported reactivation. Uninstall preserved the plugin data directory. The host shut down cleanly. |
 
 The X11 smoke exposed a delayed terminal task update. Tasks now reconcile the Go snapshot while subscribed, and the cancellation smoke passed with the corrected build. Linux process-group cleanup signals the group before reaping the leader, and status frames use a compact footer width.
 
@@ -240,7 +240,7 @@ Source metrics count tracked Go, TypeScript, JavaScript, Svelte and CSS files in
 | --- | --- |
 | `task verify` | Locked dependencies, bindings, Go vet, all Go packages, SDK checks and Linux build passed. Svelte reported zero errors and warnings. All 39 frontend tests passed. The final Workbench changes also passed focused frontend checks and a production rebuild. |
 | `task test:race` | Passed for Core lifecycle, application and host modules under the canonical Go module path. |
-| Focused native X11 smoke | On the production build, opened Welcome, checked default panes and the initial 50/50 split, opened Output and loaded Settings. Installed Hello World, opened its isolated editor via Go Search, sent a greeting through the SDK, received the notification and removed the extension. Uninstall preserved its data directory, and the window closed cleanly. |
+| Focused native X11 smoke | On the production build, opened Welcome, checked default panes and the initial 50/50 split, opened Output and loaded Settings. Installed Hello World, opened its isolated editor via Go Search, sent a greeting through the SDK, received the notification and removed the plugin. Uninstall preserved its data directory, and the window closed cleanly. |
 | `task dev:x11` | Started through Wails on loopback. Reloaded successfully, and a live Svelte edit updated the title while keeping native window controls available after fixing Header listener cleanup. |
 
-Activity entries reuse the ordered contribution store. The Workbench imports native runtime helpers directly and lazily loads the service bindings and editor and panel components. Extension discovery reads frontend entrypoint metadata and loads HTML when an active surface requests it. Tasks and the extension catalog retain snapshot reconciliation. Future optimization candidates include measuring terminal event delivery before tuning polling and profiling whether the main Workbench chunk benefits from further splitting.
+Activity entries reuse the ordered contribution store. The Workbench imports native runtime helpers directly and lazily loads the service bindings and editor and panel components. Plugin discovery reads frontend entrypoint metadata and loads HTML when an active surface requests it. Tasks and the plugin catalog retain snapshot reconciliation. Future optimization candidates include measuring terminal event delivery before tuning polling and profiling whether the main Workbench chunk benefits from further splitting.

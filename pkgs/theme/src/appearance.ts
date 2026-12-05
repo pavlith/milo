@@ -1,4 +1,4 @@
-// The original API v1 tuple remains available through the extension SDK.
+// The original API v1 tuple remains available through the plugin SDK.
 export const colorTokens = [
     "background", "foreground", "sidebar", "sidebar-foreground", "muted", "muted-foreground",
     "border", "input", "selection", "selection-foreground", "accent", "accent-foreground",

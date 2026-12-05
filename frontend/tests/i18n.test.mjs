@@ -5,7 +5,7 @@ import { connect, createTranslator, normalizeLocale } from "../../sdk/typescript
 import { EditorManager } from "@milo-platform/workbench/editors/manager";
 import { EditorRegistry } from "@milo-platform/workbench/editors/registry";
 import { createLocaleState, dateTime, language, numberFormat, setLanguagePreference, t } from "../src/lib/i18n.ts";
-import { extensionText } from "../src/lib/modules/extensions/localization.ts";
+import { pluginText } from "../src/lib/modules/plugins/localization.ts";
 
 test("locale normalization and dictionary fallback preserve placeholders and literal keys", () => {
     for (const locale of ["ru", "ru-RU", "ru_RU", "RU"]) assert.equal(normalizeLocale(locale), "ru");
@@ -40,9 +40,9 @@ test("system preference updates reactively and invalid values restore the device
 });
 
 test("localized contribution labels do not change active editor or resource identity", () => {
-    const first = extensionText({ en: { title: "Inbox" }, ru: { title: "Входящие" } }, "title");
-    const second = extensionText({ en: { title: "Other inbox" } }, "title");
-    const legacy = extensionText(undefined, undefined, "tab.welcome");
+    const first = pluginText({ en: { title: "Inbox" }, ru: { title: "Входящие" } }, "title");
+    const second = pluginText({ en: { title: "Other inbox" } }, "title");
+    const legacy = pluginText(undefined, undefined, "tab.welcome");
     const registry = new EditorRegistry();
     const manager = new EditorManager(registry);
     const id = "test.mail.editor";
@@ -77,7 +77,7 @@ test("localized contribution labels do not change active editor or resource iden
     }
 });
 
-test("extension handshake exposes locale and delivers live locale changes over the appearance port", async () => {
+test("plugin handshake exposes locale and delivers live locale changes over the appearance port", async () => {
     let host;
     let connections = 0;
     const surface = { kind: "editor", id: "test.mail.editor", resource: "opaque.123", theme: "dark", locale: "ru" };

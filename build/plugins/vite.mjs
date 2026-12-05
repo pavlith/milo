@@ -1,4 +1,4 @@
-export function extensionBuild(plugins, name) {
+export function pluginBuild(plugins, name) {
     return {
         plugins,
         resolve: { dedupe: ["svelte"] },
@@ -8,7 +8,7 @@ export function extensionBuild(plugins, name) {
             license: true,
             lib: {
                 entry: "src/main.ts",
-                name: "MiloExtension",
+                name: "MiloPlugin",
                 formats: ["iife"],
                 fileName: () => name + ".js",
                 cssFileName: name,

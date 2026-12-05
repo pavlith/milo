@@ -12,7 +12,7 @@ export interface Activation {
 }
 
 /**
- * BundleInfo describes a trusted extension shipped with the application.
+ * BundleInfo describes a trusted plugin shipped with the application.
  */
 export interface BundleInfo {
     "description": string;

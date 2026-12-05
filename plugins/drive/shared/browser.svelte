@@ -2,7 +2,7 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { Button } from "@milo-platform/ui/button";
-    import { validResourceID } from "@milo-platform/extension-ui/workspace";
+    import { validResourceID } from "@milo-platform/plugin-ui/workspace";
     import Directory from "./directory.svelte";
     import FileView from "./file-view.svelte";
     import type { DriveClient, Entry } from "./client";

@@ -25,7 +25,7 @@ function createRegistry() {
 
 function activateFixture(registry, run = () => {}) {
     return registry.activate(owner, (add) => {
-        add("settingsPage", { id: id("settings"), title, extensionName: title }, { load });
+        add("settingsPage", { id: id("settings"), title, pluginName: title }, { load });
         add("activity", { id: id("activity"), title }, {});
         add("view", { id: id("view"), title, activity: id("activity"), action }, {});
         add("editor", { id: id("editor"), title, kind: "singleton" }, { load });
@@ -155,7 +155,7 @@ test("dirty editor cancellation keeps the owner active and individual disposal c
 
 test("settings pages sort by order and ID and roll back atomically", async () => {
     const registry = createRegistry();
-    const meta = { title, extensionName: title };
+    const meta = { title, pluginName: title };
     registry.register(owner, "settingsPage", { ...meta, id: id("z") }, { load });
     registry.register(owner, "settingsPage", { ...meta, id: id("a") }, { load });
     assert.throws(() => registry.activate(owner, (add) => {

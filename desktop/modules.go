@@ -17,13 +17,13 @@ func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]appli
 	}
 	h.modules = builtin.Manager
 	h.logger = builtin.Logger.For("app")
-	extensionHost := plugins.New(paths.Data, builtin.ExtensionServices(),
+	pluginHost := plugins.New(paths.Data, builtin.PluginServices(),
 		func() { h.dispatchModuleEvent(plugins.ChangedEvent, true) })
-	if err := h.modules.Register(extensionHost.Definition()); err != nil {
+	if err := h.modules.Register(pluginHost.Definition()); err != nil {
 		return nil, err
 	}
 	services := append([]application.Service{application.NewService(h)}, systemnative.Services(builtin)...)
-	return append(services, application.NewService(plugins.NewWorkbenchWithDriveExport(extensionHost, h.saveDriveFile))), nil
+	return append(services, application.NewService(plugins.NewWorkbenchWithFileSave(pluginHost, h.savePluginFile))), nil
 }
 
 func (h *Host) dispatchModuleEvent(name string, data any) {

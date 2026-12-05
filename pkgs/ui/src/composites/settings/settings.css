@@ -1,4 +1,4 @@
-/* Shared settings layout for Workbench and independently bundled extension UI.
+/* Shared settings layout for Workbench and independently bundled plugin UI.
  * Only semantic host colors are used; no host DOM or runtime imports required. */
 .milo-settings-content {
     box-sizing: border-box;

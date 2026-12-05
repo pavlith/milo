@@ -20,10 +20,6 @@ type avatarRequest struct {
 	EntryRef
 	Image string `json:"image"`
 }
-type recipientsRequest struct {
-	Search string `json:"search"`
-	Exact  bool   `json:"exact,omitempty"`
-}
 
 // Handler creates one lifecycle-scoped store for either transport.
 func Handler() milo.Handler {
@@ -41,14 +37,8 @@ func Handler() milo.Handler {
 			"avatar": local.ActionJSON(func(s *Store, ctx context.Context, req avatarRequest) error {
 				return s.SaveAvatar(ctx, req.EntryRef, req.Image)
 			}),
-			"add-sender": func(s *Store, ctx context.Context, args map[string]string) error {
-				if len(args) != 2 {
-					return invalid()
-				}
-				_, err := s.AddSender(ctx, args["name"], args["email"])
-				return err
-			},
 		},
+		Integrations: recipientIntegrations(),
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
 			"list": local.DataJSON((*Store).List),
 			"get": local.DataJSON(func(s *Store, ctx context.Context, input reference) (*Contact, error) {
@@ -59,9 +49,6 @@ func Handler() milo.Handler {
 			}),
 			"duplicates": local.DataJSON(func(s *Store, ctx context.Context, input reference) ([]Summary, error) {
 				return s.Duplicates(ctx, input.ID)
-			}),
-			"mail-recipients": local.DataJSON(func(s *Store, ctx context.Context, input recipientsRequest) ([]Recipient, error) {
-				return s.Recipients(ctx, input.Search, input.Exact)
 			}),
 		},
 		Search: map[string]func(*Store, context.Context, protocol.Query) ([]protocol.Result, error){

@@ -42,8 +42,8 @@ export function registerBuiltinSearch(
                 const pages = get(registry.settingsPages).map((page) => ({
                     id: page.id,
                     title: t(page.title),
-                    description: t("settings.extensionPages"),
-                    details: [page.owner, t(page.extensionName), page.description && t(page.description)].join(" "),
+                    description: t("settings.pluginPages"),
+                    details: [page.owner, t(page.pluginName), page.description && t(page.description)].join(" "),
                     resource: page.id,
                     action: { id: actionIDs.settings, args: { page: page.id } },
                 }));

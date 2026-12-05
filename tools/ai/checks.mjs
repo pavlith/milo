@@ -47,9 +47,9 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
     } else {
         if (includes("frontend") || includes("sdk") || paths.includes("tools/ai/i18n.mjs")) plan.push(task("i18n:check"));
         if (includes("frontend") || includes("sdk")) plan.push(task("frontend:check"), task("frontend:test"));
-        for (const extension of portablePlugins) {
-            if (sharedPluginUI || localSDK || paths.some(path => path.startsWith("plugins/" + extension + "/"))) {
-                plan.push(task(extension + ":verify"));
+        for (const plugin of portablePlugins) {
+            if (sharedPluginUI || localSDK || paths.some(path => path.startsWith("plugins/" + plugin + "/"))) {
+                plan.push(task(plugin + ":verify"));
             }
         }
         if (includes("go") || nativeAndroid || includes("sdk")) {
@@ -69,9 +69,9 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
     if (includes("sdk") || sharedPluginUI || fallback) {
         plan.push(task("--dir", example, "test"), task("--dir", example, "check"));
     }
-    for (const extension of portablePlugins) {
-        if (localSDK || paths.some(path => path.startsWith("plugins/" + extension + "/backend/") ||
-            path.startsWith("mobile/bundled/"))) plan.push(task(extension + ":android-check"));
+    for (const plugin of portablePlugins) {
+        if (localSDK || paths.some(path => path.startsWith("plugins/" + plugin + "/backend/") ||
+            path.startsWith("mobile/bundled/"))) plan.push(task(plugin + ":android-check"));
     }
     if (nativeAndroid) plan.push(task("android:plan", "ARCH=arm64"));
     return plan;

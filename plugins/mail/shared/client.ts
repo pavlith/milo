@@ -1,5 +1,5 @@
-import { actionJSON, ownedClient, resourceID, type OwnedTransport } from "@milo-platform/extension-ui/workspace";
-import type { ContactMail } from "@milo-platform/extension-ui/contact-mail";
+import { actionJSON, ownedClient, resourceID, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
+import { contactRecipients } from "./contact-recipients.ts";
 
 export const owner = "pavlith.mail";
 export const settingsId = owner + ".settings";
@@ -8,7 +8,7 @@ export const messageId = owner + ".message-editor";
 export const composerId = owner + ".composer";
 export const unifiedInboxId = "milo-unified-inbox";
 
-export type { Locale } from "@milo-platform/extension-ui/i18n";
+export type { Locale } from "@milo-platform/plugin-ui/i18n";
 export type Density = "compact" | "comfortable";
 
 export interface Account {
@@ -75,7 +75,6 @@ export interface Status {
 export type Operation = NonNullable<Status["kind"]>;
 
 interface Transport extends OwnedTransport {
-    contactMail?: ContactMail;
     subscribeVisible?: (listener: (visible: boolean) => void) => () => void;
     openSettings: (id: string, section?: string) => Promise<boolean>;
 }
@@ -86,7 +85,7 @@ export function mailClient(transport: Transport) {
     const { query, invoke, open } = ownedClient(owner, transport);
     return {
         subscribeVisible: transport.subscribeVisible,
-        contactMail: transport.contactMail,
+        contactMail: transport.integrations && contactRecipients(transport.integrations),
         draft: (id: string) => query<Draft | null>("draft", {id}),
         drafts: (after = "", signal?: AbortSignal) => query<Draft[]>("drafts", { after }, signal),
         saveDraft: (draft: Draft) => invoke("draft-save", draftArgs(draft)),

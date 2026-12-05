@@ -18,6 +18,7 @@ type backend interface {
 	query(context.Context, protocol.Query) ([]protocol.Result, error)
 	runTask(context.Context, protocol.Task) error
 	queryData(context.Context, protocol.DataRequest) (json.RawMessage, error)
+	integration(context.Context, protocol.DataRequest) (protocol.IntegrationResult, error)
 }
 
 type subprocessBackend struct{ *process }
@@ -56,7 +57,7 @@ func (h *Host) initializeSubprocess(parent context.Context, a *session, init pro
 	a.backend = subprocessBackend{p}
 	go func() {
 		<-p.done
-		h.finish(a, "Extension subprocess exited")
+		h.finish(a, "Plugin subprocess exited")
 	}()
 	ctx, cancel := context.WithTimeout(parent, 3*time.Second)
 	defer cancel()
@@ -65,7 +66,13 @@ func (h *Host) initializeSubprocess(parent context.Context, a *session, init pro
 		return err
 	}
 	if ready.APIVersion != protocol.Version || ready.Session != a.Session {
-		return &protocol.Error{Code: protocol.Incompatible, Message: "incompatible extension handshake"}
+		return &protocol.Error{Code: protocol.Incompatible, Message: "incompatible plugin handshake"}
 	}
 	return nil
+}
+
+func (p subprocessBackend) integration(ctx context.Context, req protocol.DataRequest) (protocol.IntegrationResult, error) {
+	var value protocol.IntegrationResult
+	err := p.peer.Call(ctx, "integration/invoke", req, &value)
+	return value, err
 }

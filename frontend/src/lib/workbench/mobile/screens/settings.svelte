@@ -20,7 +20,7 @@
     import State from "@milo-platform/workbench/mobile/components/state.svelte";
     import { aboutAction, getMobileContext } from "../context";
     import { diagnosticsId } from "../diagnostics";
-    import { extensionsAction } from "../extensions";
+    import { pluginsAction } from "../plugins";
     import { isThemeMode, themeModes } from "../preferences";
     import { mobileSetting } from "../system";
 
@@ -207,7 +207,7 @@
 {/if}
 
 {#if pages.length}
-    <Section title={$t("settings.extensionPages")}>
+    <Section title={$t("settings.pluginPages")}>
         {#each pages as page (page.id)}
             <ListItem title={$t(page.title)} description={page.description && $t(page.description)} icon={page.icon ?? Puzzle} navigates onclick={() => openSettingsPage(page.id)} />
         {/each}
@@ -216,10 +216,10 @@
 
 <Section title={$t("mobile.system.title")}>
     <ListItem
-        title={$t("extensions.title")}
+        title={$t("plugins.title")}
         icon={Puzzle}
         navigates
-        onclick={() => void actions.invoke({ id: extensionsAction }, workbenchOwner, { signal: lifetime.signal })}
+        onclick={() => void actions.invoke({ id: pluginsAction }, workbenchOwner, { signal: lifetime.signal })}
     />
     <ListItem
         title={$t("output.title")}

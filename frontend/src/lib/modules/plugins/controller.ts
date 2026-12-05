@@ -1,0 +1,301 @@
+import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
+import type { ContributionRegistry, PanelProps, RegisterContribution, SettingsPageProps } from "@milo-platform/workbench/contributions";
+import type { EditorManager } from "@milo-platform/workbench/editors/manager";
+import { openObjectEditor } from "@milo-platform/workbench/editors/object-editor";
+import { activeTab, type EditorTab } from "@milo-platform/workbench/editors/model";
+import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
+import { nativePlugins } from "$lib/platform/desktop/services";
+import { Puzzle } from "@lucide/svelte";
+import type { Component } from "svelte";
+import { derived, get } from "svelte/store";
+import type { LocalizedText } from "$lib/i18n";
+import type { ActiveResource, Surface } from "@milo-platform/plugin-ui";
+import type { Activation } from "../../../../bindings/github.com/pavlith/milo/services/plugins/models";
+import type { Entry, Menu } from "../../../../bindings/github.com/pavlith/milo/sdk/go/protocol/models";
+import { workbenchOwner } from "@milo-platform/workbench/actions/ids";
+import { validArguments, type Reference } from "@milo-platform/workbench/actions/registry";
+import { withSignal } from "../backend-catalog";
+import { nativeCommandIcon } from "../command-icons";
+import { settingsOpen, type SettingsNavigation } from "../settings/dialog";
+import { registerPluginEditorActions, validEditorResource } from "./editor-actions";
+import { pluginName, pluginText } from "./localization";
+import PluginFrame from "./frame.svelte";
+import { createViewRefresh } from "@milo-platform/workbench/shared/view-refresh";
+import { resolveIntegration } from "./integrations";
+import { createDocumentLoader } from "./document-loader";
+import Management from "./management.svelte";
+import { connectPluginSessions, type Installed } from "./sessions";
+
+const actionID = "milo.plugins.manage";
+const pluginOwner = "milo.plugins";
+const api = nativePlugins.connect;
+
+function addMenu(
+    add: RegisterContribution,
+    { kind, id, order, action, parent }: Menu,
+    title: LocalizedText,
+    hasLabel: boolean
+) {
+    const base = { id, order, label: hasLabel ? title : undefined };
+    if (kind === "section") add("menu", { ...base, kind, label: title }, {});
+    else if (parent) {
+        switch (kind) {
+            case "item":
+                if (action) add("menu", { ...base, kind, parent, action }, {});
+                break;
+            case "group":
+                add("menu", { ...base, kind, parent }, {});
+                break;
+            case "submenu":
+                add("menu", { ...base, kind, parent, label: title }, {});
+                break;
+            case "separator":
+                add("menu", { id, order, kind, parent }, {});
+                break;
+        }
+    }
+}
+
+export function connectPlugins(
+    registry: ContributionRegistry,
+    manager: EditorManager,
+    navigation: SettingsNavigation,
+    onUninstall: (owner: string) => void
+) {
+    const open = derived(
+        [settingsOpen, navigation.selectedCategory],
+        ([open, category]) => open && category === "plugins"
+    );
+    const installKey = "";
+    const { entries, listError, busy, activate, deactivate, operate, release, currentState, refresh, signal, dispose } =
+        connectPluginSessions(apply, open, { mountAfterCommit: true });
+
+    function apply({ manifest, session, dictionaries }: Activation): Installed {
+        const owner = manifest.id;
+        const c = manifest.contributes;
+        const titleOf = ({ title, titleKey }: Entry) => pluginText(dictionaries, titleKey, title);
+        const metadata = (entry: Entry) => ({ id: entry.id, title: titleOf(entry), order: entry.order });
+        const documentSource = createDocumentLoader(() => api().then((server) => server.Document(owner, session)));
+        function component<Props extends Record<string, unknown> = Record<string, never>>(
+            kind: Surface["kind"],
+            entry: Entry,
+            details?: (props: Props) => Pick<Surface, "resource" | "section">,
+            attachRefresh?: (handler: () => void) => () => void,
+            resourceTab?: (props: Props) => EditorTab
+        ): Component<Props> {
+            return (anchor, props) => {
+                const tab = resourceTab?.(props);
+                return PluginFrame(anchor, {
+                    title: titleOf(entry),
+                    owner,
+                    surface: { kind, id: entry.id, ...details?.(props) },
+                    subscribeResources:
+                        kind === "view" || kind === "editor"
+                            ? (publish) =>
+                                  manager.subscribe((workspace) => {
+                                      const groups = [
+                                          workspace.groups.find(({ id }) => id === workspace.focusedGroupId),
+                                          ...workspace.groups.filter(({ id }) => id !== workspace.focusedGroupId),
+                                      ];
+                                      const resources: ActiveResource[] = [];
+                                      for (const group of groups) {
+                                          const tab = activeTab(group);
+                                          if (tab?.ownerId === owner && tab.resource)
+                                              resources.push({ id: tab.editorTypeId, resource: tab.resource });
+                                      }
+                                      publish(resources);
+                                  })
+                            : undefined,
+                    documentSource,
+                    attachRefresh,
+                    setResourceDirty: kind === "editor" && tab?.resource && tab.ownerId === owner && tab.editorTypeId === entry.id
+                        ? (value) => manager.setResourceDirty(tab, value) : undefined,
+                    setResourceTitle: kind === "editor" && tab?.resource && tab.ownerId === owner && tab.editorTypeId === entry.id
+                        ? (value, iconName) => {
+                            // Accept only host-owned icon identifiers, not markup or URLs.
+                            const icon = typeof iconName === "string" ? nativeCommandIcon(iconName) : undefined;
+                            if (iconName !== undefined && !icon) return false;
+                            return manager.setResourceTitle(tab, value, icon);
+                        }
+                        : undefined,
+                    call: async (method, params, signal) => {
+                        const server = await api();
+                        // Params are JSON data only. Go decodes the method-specific
+                        // shape again and authorizes against this activation.
+                        const payload = JSON.stringify(params ?? null);
+                        if (payload.length > 16_384) throw new Error("Plugin request too large");
+                        if (method === "file.save") {
+                            if (kind !== "editor" || !tab?.resource || tab.ownerId !== owner || tab.editorTypeId !== entry.id) return false;
+                            const { source, resource, options } = JSON.parse(payload) ?? {};
+                            if (resource !== tab.resource || typeof source !== "string" ||
+                                !options || typeof options !== "object" || Array.isArray(options)) return false;
+                            return withSignal(signal, () => server.SaveFile(owner, session, resource, source, JSON.stringify(options)));
+                        }
+                        const reply = await withSignal(signal, () => server.Call(owner, session, method, payload));
+                        if (reply.error)
+                            throw Object.assign(new Error(reply.error.message), { code: reply.error.code });
+                        if (method === "settings.open") {
+                            const { id, args } = JSON.parse(payload) as Reference;
+                            if (
+                                signal.aborted ||
+                                !get(registry.settingsPages).some((page) => page.id === id && page.owner === owner)
+                            )
+                                return false;
+                            navigation.openCategory(id, args?.section);
+                            return true;
+                        }
+                        if (method === "action.invoke") {
+                            const ref = JSON.parse(payload) as Reference;
+                            if (!ref.args || validArguments(ref.args))
+                                return registry.actions.invoke(ref, owner, { signal });
+                            return false;
+                        }
+                        const result: unknown = JSON.parse(reply.json);
+                        if (method === "integration.call") {
+                            return resolveIntegration(server, result, signal,
+                                (ref, target) => registry.actions.invoke(ref, target, { signal }));
+                        }
+                        return result;
+                    },
+                });
+            };
+        }
+        const dispose = registry.activate(owner, (add) => {
+            for (const entry of c.activities ?? []) {
+                add("activity", metadata(entry), { icon: nativeCommandIcon(entry.icon ?? "") });
+            }
+            for (const entry of c.views ?? []) {
+                const icon = nativeCommandIcon(entry.icon ?? "");
+                if (entry.region === "primary" && entry.activity) {
+                    const { refresh, attach } = createViewRefresh();
+                    add("view", { ...metadata(entry), region: "primary", activity: entry.activity }, {
+                        component: component<Record<string, never>>("view", entry, undefined, attach), icon, refresh,
+                    });
+                } else {
+                    add("view", { ...metadata(entry), region: "secondary" }, { component: component<Record<string, never>>("view", entry), icon });
+                }
+            }
+            for (const entry of c.editors ?? []) {
+                const definition = { ...metadata(entry), preview: false };
+                const runtime = {
+                    icon: nativeCommandIcon(entry.icon ?? ""),
+                    load: async () => ({
+                        default: component<Pick<EditorRendererProps, keyof EditorRendererProps>>(
+                            "editor",
+                            entry,
+                            (props) => ({ resource: props.tab.resource }),
+                            undefined,
+                            (props) => props.tab
+                        ),
+                    }),
+                };
+                if (entry.resource) {
+                    add(
+                        "editor",
+                        { ...definition, kind: "resource" },
+                        {
+                            ...runtime,
+                            describe: (resource) =>
+                                validEditorResource(resource) ? { title: titleOf(entry) } : undefined,
+                        }
+                    );
+                } else {
+                    add("editor", { ...definition, kind: "singleton" }, runtime);
+                }
+            }
+            registerPluginEditorActions(add, { manifest, session, dictionaries }, async (input, beside) => {
+                const opened = openObjectEditor(manager, owner, input, beside ? "beside" : "reuse-resource");
+                if (!opened) throw new Error("Plugin editor unavailable");
+                await focusActiveEditor(manager);
+            });
+            for (const entry of c.menus ?? []) addMenu(add, entry, titleOf(entry), !!(entry.title || entry.titleKey));
+            for (const entry of c.headerActions ?? []) {
+                add(
+                    "headerAction",
+                    { ...metadata(entry), action: { id: entry.action } },
+                    { icon: nativeCommandIcon(entry.icon ?? "") }
+                );
+            }
+            for (const entry of c.settingsPages ?? []) {
+                add(
+                    "settingsPage",
+                    {
+                        ...metadata(entry),
+                        pluginName: pluginName({ manifest, dictionaries }),
+                        description: pluginText(dictionaries, entry.descriptionKey, entry.description),
+                    },
+                    {
+                        icon: nativeCommandIcon(entry.icon ?? ""),
+                        component: component<SettingsPageProps>("settings", entry, ({ section }) => ({ section })),
+                    }
+                );
+            }
+            for (const entry of c.panels ?? []) {
+                add("panel", metadata(entry), {
+                    icon: nativeCommandIcon(entry.icon ?? ""),
+                    component: component<PanelProps>("panel", entry),
+                });
+            }
+            for (const entry of c.statusItems ?? []) {
+                add("statusItem", metadata(entry), {
+                    component: component<Record<string, never>>("statusItem", entry),
+                });
+            }
+        });
+        return { token: session, dispose };
+    }
+
+    const controls: Component = (anchor) =>
+        Management(anchor, {
+            entries,
+            listError,
+            busy,
+            installKey,
+            activate,
+            deactivate,
+            pages: registry.settingsPages,
+            openSettings: (id) => navigation.openCategory(id),
+            install: (directory) => operate(installKey, async () => (await api()).Install(directory)),
+            uninstall: (id) =>
+                operate(id, async () => {
+                    const state = currentState(id);
+                    if (!state || state === "active" || state === "activating") return;
+                    if (!(await release(id))) return;
+                    await (await api()).Uninstall(id);
+                    if (!signal.aborted) onUninstall(id);
+                }),
+        });
+    const disposeControls = registry.activate(pluginOwner, (add) => {
+        add(
+            "action",
+            { id: actionID, title: "plugins.title", delegates: [workbenchOwner] },
+            {
+                icon: Puzzle,
+                available: ({ layer }) => layer !== "modal",
+                run: () => navigation.openCategory("plugins"),
+            }
+        );
+        add(
+            "menu",
+            {
+                id: "milo.plugins.menu",
+                kind: "item",
+                parent: "milo.workbench.edit",
+                action: actionID,
+                order: 20,
+            },
+            {}
+        );
+    });
+    navigation.management.set(controls);
+    const stop = open.subscribe((visible) => {
+        if (visible) void refresh();
+    });
+
+    return () => {
+        stop();
+        dispose();
+        navigation.management.set(undefined);
+        void disposeControls();
+    };
+}

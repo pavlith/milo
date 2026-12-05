@@ -1,0 +1,261 @@
+<script lang="ts">
+    import { onMount } from "svelte";
+    import { Button } from "@milo-platform/ui/button";
+    import { collectAppearanceColors, normalizeDensity } from "@milo-platform/theme/appearance";
+    import { get } from "svelte/store";
+    import { language, t, type DisplayText } from "$lib/i18n";
+    import {
+        type ActiveResource,
+        type Appearance,
+        type Surface,
+    } from "@milo-platform/plugin-ui";
+
+    let {
+        title,
+        owner,
+        surface,
+        documentSource,
+        subscribeResources,
+        attachRefresh,
+        setResourceTitle,
+        setResourceDirty,
+        call,
+    }: {
+        title: DisplayText;
+        owner: string;
+        surface: Omit<Surface, "theme" | "locale">;
+        documentSource: () => Promise<string>;
+        subscribeResources?: (publish: (resources: readonly ActiveResource[]) => void) => () => void;
+        attachRefresh?: (handler: () => void) => () => void;
+        setResourceDirty?: (value: unknown) => boolean;
+        setResourceTitle?: (value: unknown, icon?: unknown) => boolean;
+        call: (method: string, params: unknown, signal: AbortSignal) => Promise<unknown>;
+    } = $props();
+
+    let frame = $state<HTMLIFrameElement>();
+    let srcdoc = $state<string>();
+    type Failure = "document" | "navigation";
+    let failed = $state<Failure>();
+    let cleanup: (() => void) | undefined;
+    // Allow local submit handlers in the sandbox. CSP blocks form navigation.
+    const policy = [
+        "default-src 'none'",
+        "script-src 'unsafe-inline'",
+        "style-src 'unsafe-inline'",
+        "img-src data:",
+        "font-src data:",
+        "base-uri 'none'",
+        "form-action 'none'",
+    ].join("; ");
+
+    function start() {
+        cleanup?.();
+        failed = undefined;
+        srcdoc = undefined;
+        const lifetime = new AbortController();
+        const nonce = Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) =>
+            byte.toString(16).padStart(2, "0")
+        ).join("");
+        const inflight = new Map<number, AbortController>();
+        let port: MessagePort | undefined;
+        let detachRefresh: (() => void) | undefined;
+        let loads = 0;
+        let handshakeTimer: ReturnType<typeof setTimeout> | undefined;
+        const diagnostic = (reason: Failure | "handshake") => {
+            // Do not log raw bridge errors, session tokens or plugin payloads.
+            console.warn("Milo plugin surface unavailable", { owner, id: surface.id, kind: surface.kind, reason });
+        };
+        const fail = (reason: Failure) => {
+            if (lifetime.signal.aborted) return;
+            diagnostic(reason);
+            failed = reason;
+            cleanup?.();
+        };
+        let resources: readonly ActiveResource[] = [];
+        let resourcesKey = "[]";
+        const stopResources = subscribeResources?.((next) => {
+            const key = JSON.stringify(next);
+            if (key === resourcesKey || lifetime.signal.aborted) return;
+            resourcesKey = key;
+            resources = next;
+            port?.postMessage({ type: "milo.resources", resources });
+        });
+        const root = document.documentElement;
+        function appearance(): Appearance {
+            const style = getComputedStyle(root);
+            return {
+                theme: root.classList.contains("dark") ? "dark" : "light",
+                locale: get(language),
+                density: normalizeDensity(root.dataset.density) ?? "compact",
+                colors: collectAppearanceColors((token) => style.getPropertyValue("--" + token).trim()),
+            };
+        }
+        let last: Appearance | undefined;
+        const publishAppearance = (value: Appearance) => {
+            if (!port || lifetime.signal.aborted) return;
+            if (JSON.stringify(last) === JSON.stringify(value)) return;
+            last = value;
+            port.postMessage({ type: "milo.appearance", appearance: value });
+        };
+        const observer = new MutationObserver(() => {
+            if (port) publishAppearance(appearance());
+        });
+        observer.observe(root, { attributes: true, attributeFilter: ["class", "style", "data-density"] });
+        const unsubscribe = language.subscribe((locale) => {
+            if (last && last.locale !== locale) publishAppearance({ ...last, locale });
+        });
+
+        const connect = (event: MessageEvent) => {
+            if (
+                lifetime.signal.aborted ||
+                !frame ||
+                event.source !== frame.contentWindow ||
+                event.origin !== "null" ||
+                event.data?.type !== "milo.connect" ||
+                event.data.version !== "1" ||
+                event.data.nonce !== nonce ||
+                event.ports.length !== 1 ||
+                loads > 1 ||
+                port
+            )
+                return;
+            port = event.ports[0];
+            clearTimeout(handshakeTimer);
+            port.onmessage = ({ data }) => {
+                if (lifetime.signal.aborted) return;
+                if (data?.type === "milo.request.cancel") {
+                    if (Number.isSafeInteger(data.id)) inflight.get(data.id)?.abort();
+                    return;
+                }
+                // UI-only metadata: identity is captured by the host, never sent by the frame.
+                if (data?.type === "milo.editor.dirty") {
+                    if (surface.kind === "editor") setResourceDirty?.(data.dirty);
+                    return;
+                }
+                if (data?.type === "milo.editor.title") {
+                    if (surface.kind === "editor") setResourceTitle?.(data.title, data.icon);
+                    return;
+                }
+                // Optional UI-only capability on this already authenticated port.
+                if (data?.type === "milo.refresh.ready") {
+                    if (data.ready === true && !detachRefresh && attachRefresh) {
+                        detachRefresh = attachRefresh(() => {
+                            if (!lifetime.signal.aborted) port?.postMessage({ type: "milo.refresh" });
+                        });
+                    } else if (data.ready === false) {
+                        detachRefresh?.();
+                        detachRefresh = undefined;
+                    }
+                    return;
+                }
+                if (
+                    lifetime.signal.aborted ||
+                    !data ||
+                    typeof data !== "object" ||
+                    !Number.isSafeInteger(data.id) ||
+                    data.id <= 0 ||
+                    typeof data.method !== "string" ||
+                    ![
+                        "logger.write",
+                        "notify.publish",
+                        "settings.theme",
+                        "action.invoke",
+                        "data.query",
+                        "integration.available",
+                        "integration.call",
+                        "file.save",
+                        "settings.open",
+                    ].includes(data.method) ||
+                    inflight.size >= 8 ||
+                    inflight.has(data.id)
+                )
+                    return;
+                const { id, method, params } = data;
+                const request = new AbortController();
+                inflight.set(id, request);
+                const signal = AbortSignal.any([lifetime.signal, request.signal]);
+                const reply = (data: object) => {
+                    if (!signal.aborted) port?.postMessage({ id, ...data });
+                };
+                void call(method, params, signal)
+                    .then((result) => reply({ result }))
+                    .catch((cause) =>
+                        reply({
+                            error: {
+                                code: typeof cause?.code === "number" ? cause.code : -32003,
+                                message: cause instanceof Error ? cause.message : "Plugin request failed",
+                            },
+                        })
+                    )
+                    .finally(() => inflight.delete(id));
+            };
+            const value = appearance();
+            last = value;
+            port.postMessage({
+                type: "milo.connected",
+                version: "1",
+                surface: { ...surface, theme: value.theme, locale: value.locale },
+                appearance: value,
+                resources,
+            });
+        };
+        const loaded = () => {
+            if (lifetime.signal.aborted) return;
+            loads++;
+            if (loads > 1) fail("navigation");
+        };
+        window.addEventListener("message", connect);
+        onFrameLoad = loaded;
+        cleanup = () => {
+            if (lifetime.signal.aborted) return;
+            lifetime.abort();
+            clearTimeout(handshakeTimer);
+            stopResources?.();
+            detachRefresh?.();
+            detachRefresh = undefined;
+            observer.disconnect();
+            unsubscribe();
+            window.removeEventListener("message", connect);
+            port?.close();
+        };
+        void documentSource()
+            .then((html) => {
+                if (lifetime.signal.aborted) return;
+                srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="milo-bridge" content="${nonce}">${html}`;
+                // Static legacy frontends may never connect. Diagnose a missing
+                // handshake without imposing a new mandatory SDK requirement.
+                handshakeTimer = setTimeout(() => {
+                    if (!port && !lifetime.signal.aborted) diagnostic("handshake");
+                }, 5_000);
+            })
+            .catch(() => fail("document"));
+    }
+
+    onMount(() => {
+        start();
+        return () => cleanup?.();
+    });
+    let onFrameLoad: () => void;
+</script>
+
+{#if failed}
+    <div class="grid justify-items-start gap-2 px-3 py-2 text-xs">
+        <p class="text-destructive" role="alert">{$t("plugins.surface." + failed)}</p>
+        <Button size="xs" variant="outline" onclick={start}>{$t("workbench.view.retry")}</Button>
+    </div>
+{:else if srcdoc}
+    <iframe
+        bind:this={frame}
+        onload={() => onFrameLoad()}
+        title={$t(title)}
+        {srcdoc}
+        sandbox="allow-scripts allow-forms"
+        referrerpolicy="no-referrer"
+        class={[
+            "border-0",
+            surface.kind === "view" && "min-h-40 flex-1",
+            surface.kind === "statusItem" ? "h-5 w-28" : "w-full",
+            (surface.kind === "editor" || surface.kind === "panel" || surface.kind === "settings") && "h-full min-h-0",
+        ]}
+    ></iframe>
+{/if}

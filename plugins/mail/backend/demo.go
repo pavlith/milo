@@ -42,7 +42,7 @@ func (s *Store) SeedDemo(ctx context.Context) error {
 		received                      int64
 	}{
 		{"milo-demo-inbox", "Welcome to Milo", "team@example.invalid", "This is a synthetic demonstration message. No network connection or mail account is configured.", 1, 1, 1796299200},
-		{"milo-demo-inbox", "Your first inbox", "demo@example.invalid", "Open messages and browse folders to try the local Mail extension.", 2, 0, 1796302800},
+		{"milo-demo-inbox", "Your first inbox", "demo@example.invalid", "Open messages and browse folders to try the local Mail plugin.", 2, 0, 1796302800},
 		{"milo-demo-sent", "Example sent message", "demo@example.invalid", "A sample sent message. Nothing was transmitted.", 1, 0, 1796306400},
 	} {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO messages(folder_id,uid,subject,sender,received_at,unread,text_body)

@@ -2,9 +2,9 @@
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
-    import ExtensionSurface from "$lib/workbench/mobile/extension-surface.svelte";
+    import Pluginsurface from "$lib/workbench/mobile/plugin-surface.svelte";
     import { getMobileContext } from "$lib/workbench/mobile/context";
-    import { documentExporter, documentShare } from "$lib/platform/mobile/documents";
+    import { usePlatform } from "$lib/platform/context";
     import { Button } from "@milo-platform/ui/button";
     import Browser from "../shared/browser.svelte";
     import { driveClient, owner } from "../shared/client";
@@ -13,11 +13,13 @@
 
     let { tab }: { tab?: EditorRendererProps["tab"] } = $props();
     const { runtime } = getMobileContext();
-    const save = documentExporter(window as Parameters<typeof documentExporter>[0], runtime.lifetime.signal);
-    const share = documentShare(navigator, runtime.lifetime.signal);
+    const platform = usePlatform();
+    const native = platform.kind === "android" ? platform.native : null;
+    const save = native?.exportDocument;
+    const share = native?.share;
 </script>
 
-<ExtensionSurface {owner}>
+<Pluginsurface {owner}>
     {#snippet children(transport, locale)}
         {@const client = driveClient(transport)}
         <Browser {client} {locale} resource={tab?.resource ?? "root"} mobile
@@ -30,4 +32,4 @@
             {#snippet action()}<Button variant="outline" onclick={retry}>{translator(locale)("retry")}</Button>{/snippet}
         </ErrorState>
     {/snippet}
-</ExtensionSurface>
+</Pluginsurface>

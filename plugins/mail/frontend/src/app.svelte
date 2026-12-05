@@ -1,6 +1,6 @@
 <script lang="ts">
-    import type { connect, ActiveResource, ResourceIcon, Surface as ExtensionSurface } from "@milo-platform/extension-ui";
-    import Surface from "@milo-platform/extension-ui/ui/surface.svelte";
+    import type { connect, ActiveResource, ResourceIcon, Surface as Pluginsurface } from "@milo-platform/plugin-ui";
+    import Surface from "@milo-platform/plugin-ui/ui/surface.svelte";
     import Composer from "../../shared/composer.svelte";
     import Accounts from "../../accounts.svelte";
     import { composerId, inboxId, mailClient, messageId, type Folder, type Locale, type MailClient, type Message as MailMessage } from "../../shared/client";
@@ -16,7 +16,7 @@
     import Message from "../../shared/message.svelte";
 
     let client = $state.raw<MailClient>();
-    let surface = $state.raw<ExtensionSurface>();
+    let surface = $state.raw<Pluginsurface>();
     let resources = $state.raw<readonly ActiveResource[]>([]);
     let subscribeRefresh = $state.raw<(listener: () => void) => () => void>();
     let setResourceDirty = $state.raw<((value: boolean) => void) | undefined>();

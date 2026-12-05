@@ -1,14 +1,14 @@
 import { normalizeLocale, type Locale } from "#i18n";
 import { collectAppearanceColors, normalizeDensity, type AppearanceColors, type Density } from "@milo-platform/theme/appearance";
 
-import { contactMail, type ContactMail } from "#contact-mail";
+import { pluginIntegrations, type PluginIntegrations } from "#integrations";
 import type { OwnedTransport } from "./workspace";
 
 export * from "#i18n";
 export { colorTokens } from "@milo-platform/theme/appearance";
 export type { Density } from "@milo-platform/theme/appearance";
 
-/** Milo extension UI bridge, API version 1. Bundle this module into your HTML entrypoint. */
+/** Milo plugin UI bridge, API version 1. Bundle this module into your HTML entrypoint. */
 export const apiVersion = "1";
 
 export interface ActionReference {
@@ -68,13 +68,13 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     openSettings: (id: string, section?: string) => Promise<boolean>;
     log: (message: string, level?: "debug" | "info" | "warn" | "error") => Promise<void>;
     notify: (message: Notification) => Promise<string>;
-    contactMail: ContactMail;
-    exportDrive: (id: string, version: number) => Promise<boolean>;
+    integrations: PluginIntegrations;
+    saveFile: (source: string, resource: string, options: Record<string, unknown>, signal?: AbortSignal) => Promise<boolean>;
     themePreference: () => Promise<"light" | "dark" | "system">;
     close: () => void;
 }> {
     const nonce = document.querySelector<HTMLMetaElement>('meta[name="milo-bridge"]')?.content;
-    if (!nonce || window.parent === window) return Promise.reject(new Error("Milo extension frame required"));
+    if (!nonce || window.parent === window) return Promise.reject(new Error("Milo plugin frame required"));
     const { port1: port, port2: remote } = new MessageChannel();
     const pending = new Map<number, (event?: MessageEvent) => void>();
     const listeners = new Set<(appearance: Appearance) => void>();
@@ -196,8 +196,8 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                         call("settings.open", { id, args: section ? { section } : undefined }),
                     log: (message, level) => call("logger.write", { message, level }),
                     notify: (message) => call("notify.publish", message),
-                    contactMail: contactMail((request) => call("contact-mail", request)),
-                    exportDrive: (id, version) => call("drive.export", { id, version }, 120_000),
+                    integrations: pluginIntegrations((method, params, signal) => call(method, params, timeoutMS, signal)),
+                    saveFile: (source, resource, options, signal) => call("file.save", { source, resource, options }, 120_000, signal),
                     invoke: (reference) => call("action.invoke", reference),
                     query: (id, input, signal) => call("data.query", { id, input }, timeoutMS, signal),
                     themePreference: () => call("settings.theme", null),

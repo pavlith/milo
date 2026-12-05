@@ -7,19 +7,19 @@
 | Stage | Scope | Required acceptance |
 | --- | --- | --- |
 | 10.3.6 | Performance, final cleanup and verification | Comparable measurements, comprehensive checks, native X11/Wayland regression and release readiness |
-| 10.3.6.1 | Baseline and background performance | Adaptive task and extension reconciliation, bounded retry, reproducible measurements |
+| 10.3.6.1 | Baseline and background performance | Adaptive task and plugin reconciliation, bounded retry, reproducible measurements |
 | 10.3.6.2 | Frontend and rendering optimization | Coalesced workspace persistence, visibility-scoped Output subscription and batched search publications |
 | 10.3.6.3 | Legacy and dependency cleanup | Removed obsolete drag-and-drop dependency, unused sidebar component and superseded search helper |
 | 10.3.6.4 | Linux desktop integration | Embedded icon, XDG user-local registration, development and release launchers |
 | 10.3.6.5 | GitHub Actions & CI/CD | Linux verification, SDK and example checks, downloadable release artifacts, guarded tag publication |
 | 10.3.6.5.1 | CI/CD consolidation and artifact standardization | Shared toolchain, consistent platform naming, quick/full policy and versioned artifacts |
 | 10.3.6.6 | Final verification and Mail readiness | Full regression checks, native icon and X11/Wayland verification, actual before/after metrics and SDK limitations |
-| 11 | Mail extension migration | Separate extension using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
+| 11 | Mail plugin migration | Separate plugin using the Milo mail-client donor; no mail imports in Core; mail data/security migration plan |
 | 12 | Marketplace and public distribution | Actual isolation/trust policy, package integrity, publisher validation, update rollback and registry UI |
 
 ## Stage 10.3.6.1 implementation — native verification pending
 
-[Performance measurement and background policy](../../PERFORMANCE.md). Baseline instrumentation commit: `87c94b1` (before the polling changes). Tasks reconcile every 1 second while active and 15 seconds while idle. Revision gaps trigger immediate reconciliation, with bounded exponential retry on stalled or failed reads. Unchanged revisions are not published. Extension catalog polling stops when inactive and healthy, uses 5 seconds with the manager open and 10 seconds when closed with live sessions, and suppresses identical catalog publications while preserving lifecycle reconciliation.
+[Performance measurement and background policy](../../PERFORMANCE.md). Baseline instrumentation commit: `87c94b1` (before the polling changes). Tasks reconcile every 1 second while active and 15 seconds while idle. Revision gaps trigger immediate reconciliation, with bounded exponential retry on stalled or failed reads. Unchanged revisions are not published. Plugin catalog polling stops when inactive and healthy, uses 5 seconds with the manager open and 10 seconds when closed with live sessions, and suppresses identical catalog publications while preserving lifecycle reconciliation.
 
 | Check | Result |
 | --- | --- |
@@ -28,14 +28,14 @@
 | Measurement script smoke | Passed under Node 22.16.0 against a temporary Git repository and a Linux sleep process; missing build artifacts were null and CPU/RSS/PSS sampling produced a report. This is not a Milo performance measurement. |
 | Full frontend/Go checks and native smoke | Pending. Repository Go 1.26, pnpm, Task and Wails toolchain are unavailable in the connector environment. |
 
-Expected steady-state Task snapshot frequency falls from 60 to 4 requests/minute while idle; active fallback stays at one request/second. Active extension catalog fallback with a closed manager falls from 12 to 6 requests/minute. These are nominal timer rates, not measured RPC throughput. Lost task-start events may take up to 15 seconds plus RPC time to discover; missed extension lifecycle events while the manager is closed may take up to 10 seconds plus RPC time. Native event delivery, startup, CPU, memory, full builds and final comparable measurements must be verified on the target Linux host.
+Expected steady-state Task snapshot frequency falls from 60 to 4 requests/minute while idle; active fallback stays at one request/second. Active plugin catalog fallback with a closed manager falls from 12 to 6 requests/minute. These are nominal timer rates, not measured RPC throughput. Lost task-start events may take up to 15 seconds plus RPC time to discover; missed plugin lifecycle events while the manager is closed may take up to 10 seconds plus RPC time. Native event delivery, startup, CPU, memory, full builds and final comparable measurements must be verified on the target Linux host.
 
 
 ## Stage 10.3.6.2 implementation — native verification pending
 
 Workspace persistence now uses a 250 ms debounce and compares serialized version-3 snapshots with the last successful write. The approved native shutdown path flushes the current manager state before resolving the close request; pagehide and root cleanup flush pending state. No storage format change.
 
-Output subscribes to the Go-backed projection only while visible, requesting a fresh bounded snapshot on reopen. Its cached lowercase search text is keyed by immutable record identity, and normal oldest-record eviction uses a slice. Search indexes open resource choices per request, caches deduplication keys within each request and coalesces provider completions in a microtask. Cancellation and owner validation remain unchanged. Output and Tasks already use lazy contribution loading; Settings, Extensions, Command Center and notification UI remain unchanged pending native startup and first-open profiling. No iframe cache, new dependencies or speculative virtualization.
+Output subscribes to the Go-backed projection only while visible, requesting a fresh bounded snapshot on reopen. Its cached lowercase search text is keyed by immutable record identity, and normal oldest-record eviction uses a slice. Search indexes open resource choices per request, caches deduplication keys within each request and coalesces provider completions in a microtask. Cancellation and owner validation remain unchanged. Output and Tasks already use lazy contribution loading; Settings, Plugins, Command Center and notification UI remain unchanged pending native startup and first-open profiling. No iframe cache, new dependencies or speculative virtualization.
 
 | Check | Result |
 | --- | --- |
@@ -73,7 +73,7 @@ The development launcher refers to the current checkout; moving or removing that
 
 [Linux CI workflow](../../../.github/workflows/ci-linux.yml) verifies pushes and pull requests targeting dev/main on a GitHub-hosted Ubuntu 24.04 amd64 runner. The toolchain uses Go 1.27.3, the repository Node version and pnpm package-manager pin, Task v3.54.0 and the Wails CLI version from go.mod. Go modules and both pnpm lockfiles are cached. Linux development packages include GTK4, WebKitGTK 6.0 and desktop-file-utils.
 
-The workflow runs the existing Taskfile verification, checks generated bindings for drift, runs host and SDK race tests, packages the independent Hello World extension and packages the verified production binary without a second production build. It checks archive checksums, the executable version and user-local installation in a temporary profile. Successful runs upload the Core archive, SHA-256, build-size metrics and a separate Hello World archive (retaining executable permissions).
+The workflow runs the existing Taskfile verification, checks generated bindings for drift, runs host and SDK race tests, packages the independent Hello World plugin and packages the verified production binary without a second production build. It checks archive checksums, the executable version and user-local installation in a temporary profile. Successful runs upload the Core archive, SHA-256, build-size metrics and a separate Hello World archive (retaining executable permissions).
 
 [Release workflow](../../../.github/workflows/release-linux.yml) reuses the same verification on manual dispatch or version-tag push. Manual dispatch only creates artifacts. Publication requires a matching vMAJOR.MINOR.PATCH tag on a commit reachable from main and a successful build. Only the publish job receives contents-write permission. No tag, release, branch merge, required status check or repository setting was created or changed by this stage.
 

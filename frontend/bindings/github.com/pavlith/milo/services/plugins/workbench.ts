@@ -35,13 +35,6 @@ export function Document(id: string, token: string): $CancellablePromise<string>
     return $Call.ByID(2777905172, id, token);
 }
 
-/**
- * ExportDrive is called by the trusted Workbench for the requesting Drive tab.
- */
-export function ExportDrive(id: string, token: string, resource: string, version: number): $CancellablePromise<boolean> {
-    return $Call.ByID(489606025, id, token, resource, version);
-}
-
 export function Install(directory: string): $CancellablePromise<void> {
     return $Call.ByID(2975113184, directory);
 }
@@ -59,6 +52,13 @@ export function Prepare(id: string): $CancellablePromise<$models.Activation> {
  */
 export function Reject(id: string, token: string, reason: string): $CancellablePromise<void> {
     return $Call.ByID(1169239046, id, token, reason);
+}
+
+/**
+ * SaveFile is called by the trusted Workbench for the requesting editor resource.
+ */
+export function SaveFile(id: string, token: string, resource: string, sourceID: string, options: string): $CancellablePromise<boolean> {
+    return $Call.ByID(3516449406, id, token, resource, sourceID, options);
 }
 
 export function Uninstall(id: string): $CancellablePromise<void> {

@@ -6,7 +6,7 @@
     "greetAction": "Send a Hello World Greeting",
     "taskAction": "Start Hello World Demo Task",
     "status": "Hello World Status",
-    "intro": "Send a greeting from the Hello World extension.",
+    "intro": "Send a greeting from the Hello World plugin.",
     "recipient": "Name",
     "placeholder": "World",
     "send": "Send greeting",
@@ -19,6 +19,6 @@
     "notification.defaultGreeting": "Hello, World!",
     "notification.description": "Sent by the Hello World backend",
     "task.title": "Hello World demo task",
-    "search.title": "Hello World Extension",
+    "search.title": "Hello World Plugin",
     "search.description": "Open the greeting resource"
 }

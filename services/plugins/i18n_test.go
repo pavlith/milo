@@ -17,7 +17,7 @@ func TestLocalizedPackage(t *testing.T) {
 		t.Fatalf("legacy manifest: %v", err)
 	}
 
-	manifest.NameKey = "extension.name"
+	manifest.NameKey = "plugin.name"
 	manifest.Localization = map[string]string{"en": "locale/en.json"}
 	makePackage := func(t *testing.T, m protocol.Manifest, dictionary string) string {
 		t.Helper()
@@ -30,7 +30,7 @@ func TestLocalizedPackage(t *testing.T) {
 		}
 		return dir
 	}
-	valid := `{"extension.name":"Localized fixture"}`
+	valid := `{"plugin.name":"Localized fixture"}`
 	dir := makePackage(t, manifest, valid)
 	loaded, err := readPackage(dir, "linux-amd64")
 	if err != nil {
@@ -43,9 +43,9 @@ func TestLocalizedPackage(t *testing.T) {
 	for _, test := range []struct {
 		name, dictionary, locale, path string
 	}{
-		{"duplicate", `{"extension.name":"First","extension.name":"Second"}`, "en", "locale/en.json"},
+		{"duplicate", `{"plugin.name":"First","plugin.name":"Second"}`, "en", "locale/en.json"},
 		{"missing key", `{}`, "en", "locale/en.json"},
-		{"non-string", `{"extension.name":null}`, "en", "locale/en.json"},
+		{"non-string", `{"plugin.name":null}`, "en", "locale/en.json"},
 		{"unsupported locale", valid, "fr", "locale/en.json"},
 		{"traversal", valid, "en", "../en.json"},
 		{"oversized", strings.Repeat(" ", maxManifest+1), "en", "locale/en.json"},
@@ -99,6 +99,6 @@ func TestFirstPartyBundledDictionaries(t *testing.T) {
 		t.Fatal("missing message argument accepted")
 	}
 	if _, _, ok := messageText(host.bundles["pavlith.mail"].Manifest, ref, "", 200); ok {
-		t.Fatal("another extension's translation was accessible")
+		t.Fatal("another plugin's translation was accessible")
 	}
 }

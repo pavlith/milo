@@ -68,8 +68,8 @@ export function availableSettingsCategory(categories: readonly string[], selecte
 
 export function filterSettingsPages(pages: readonly SettingsPage[], query: string, translate: Translate) {
     const terms = settingsSearchTerms(query);
-    return filterByText(pages, terms, ({ id, title, owner, extensionName, description }) =>
-        [translate(title), id, owner, translate(extensionName), description && translate(description)].join(" ")
+    return filterByText(pages, terms, ({ id, title, owner, pluginName, description }) =>
+        [translate(title), id, owner, translate(pluginName), description && translate(description)].join(" ")
     );
 }
 
@@ -77,7 +77,7 @@ export function groupSettings(entries: readonly Setting[]) {
     return groupBy(entries, entry => entry.schema.category);
 }
 
-/** Unknown extension-defined option values remain readable without a Core translation. */
+/** Unknown plugin-defined option values remain readable without a Core translation. */
 export function settingOptionLabel(value: string, translate: (key: string) => string) {
     const key = "settings.option." + value;
     const label = translate(key);

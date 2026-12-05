@@ -612,7 +612,7 @@ test("resource title updates preserve tab identity and remain owner and resource
     assert.deepEqual(tab(inbox.id).title, { en: "Inbox", ru: "Входящие" });
     assert.deepEqual(tab(sent.id).title, { en: "Sent", ru: "Отправленные" });
     assert.equal(editor.open(resource("beta")).id, sent.id);
-    assert.equal(editor.setResourceTitle({ ...sent, ownerId: "other.extension" }, { en: "Wrong" }), false);
+    assert.equal(editor.setResourceTitle({ ...sent, ownerId: "other.plugin" }, { en: "Wrong" }), false);
     assert.equal(editor.setResourceTitle({ ...sent, resource: "alpha" }, { en: "Wrong" }), false);
     assert.equal(editor.setResourceTitle(sent, { en: "x".repeat(161) }), false);
     assert.equal(editor.setResourceTitle(sent, { en: "Bad\nlabel" }), false);
@@ -637,7 +637,7 @@ test("resource icons update independently and survive title-only changes", () =>
     assert.equal(tab(sent.id).icon, sentIcon);
     assert.equal(editor.setResourceTitle(sent, { en: "Sent", ru: "Отправленные" }, inboxIcon), true);
     assert.equal(tab(sent.id).icon, inboxIcon);
-    assert.equal(editor.setResourceTitle({ ...sent, ownerId: "other.extension" }, { en: "Wrong" }, sentIcon), false);
+    assert.equal(editor.setResourceTitle({ ...sent, ownerId: "other.plugin" }, { en: "Wrong" }, sentIcon), false);
     assert.equal(tab(sent.id).icon, inboxIcon);
 });
 

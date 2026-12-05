@@ -15,12 +15,15 @@ import (
 
 func TestContactMailCapabilities(t *testing.T) {
 	platform := BundleInfo{Platforms: []string{"android-arm64"}}
-	var draftEmail, draftID string
 	mailBundle := Bundle{BundleInfo: platform, Manifest: mail.BundledManifest(), Locales: mail.Locales, Backend: func() milo.Handler {
 		handler := mailBackend.Handler()
-		handler.Actions[mailOwner+".compose-contact"] = func(_ context.Context, args map[string]string) error {
-			draftEmail, draftID = args["email"], args["id"]
-			return nil
+		handler.Integrations["pavlith.mail.compose-recipient"] = func(_ context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
+			if string(input) != `{"email":"eva@example.test"}` {
+				return protocol.IntegrationResult{}, invalid()
+			}
+			return protocol.IntegrationResult{
+				Action: &protocol.Reference{ID: "pavlith.mail.open-draft", Args: map[string]string{"resource": "test-draft"}},
+			}, nil
 		}
 		return handler
 	}}
@@ -54,52 +57,59 @@ func TestContactMailCapabilities(t *testing.T) {
 			t.Fatalf("want %d: %+v", code, reply)
 		}
 	}
+	const mailOwner, contactOwner = "pavlith.mail", "pavlith.contact"
 	mailSession := start(mailOwner)
-	callMail := func(input string) Reply {
-		return w.Call(t.Context(), mailOwner, mailSession, contactMailCall, input)
+	callMail := func(op, input string) Reply {
+		return w.Call(t.Context(), mailOwner, mailSession, integrationCall,
+			`{"id":"contacts.recipients","version":1,"operation":"`+op+`","input":`+input+`}`)
 	}
-	if reply := callMail(`{"operation":"available"}`); reply.JSON != "false" || reply.Error != nil {
+	available := `{"id":"contacts.recipients","version":1,"operation":"search"}`
+	if reply := w.Call(t.Context(), mailOwner, mailSession, integrationAvailable, available); reply.JSON != "false" || reply.Error != nil {
 		t.Fatalf("inactive peer: %+v", reply)
 	}
 	contactsSession := start(contactOwner)
 	otherSession := start(fixture)
-	check(w.Call(t.Context(), fixture, otherSession, contactMailCall, `{"operation":"search","search":"Eva"}`), protocol.PermissionDenied)
-	check(callMail(`{"operation":"compose","email":"eva@example.test"}`), protocol.PermissionDenied)
-	check(callMail(`{"operation":"add","email":"Eva <eva@example.test>"}`), protocol.InvalidArguments)
+	check(w.Call(t.Context(), fixture, otherSession, integrationCall,
+		`{"id":"contacts.recipients","version":1,"operation":"search","input":{"search":"Eva"}}`), protocol.PermissionDenied)
+	check(callMail("compose", `{"email":"eva@example.test"}`), protocol.PermissionDenied)
+	check(callMail("add", `{"email":"Eva <eva@example.test>"}`), protocol.InvalidArguments)
 	check(w.Call(t.Context(), mailOwner, mailSession, "data.query", `{"id":"pavlith.contact.list","input":{}}`), protocol.PermissionDenied)
 	check(w.Call(t.Context(), mailOwner, mailSession, "action.invoke", `{"id":"pavlith.contact.open","args":{"resource":"example"}}`), protocol.PermissionDenied)
-	if _, denied := host.call(t.Context(), host.find(mailOwner, mailSession), false, contactMailCall, json.RawMessage(`{"operation":"available"}`)); denied == nil {
-		t.Fatal("backend could use the UI integration")
-	}
-	reply := callMail(`{"operation":"add","name":"Ева","email":"eva@example.test"}`)
+	check(w.Call(t.Context(), contactOwner, contactsSession, "data.query", `{"id":"pavlith.contact.recipient-add","input":{"email":"eva@example.test"}}`), protocol.Unavailable)
+	check(w.Call(t.Context(), contactOwner, contactsSession, "action.invoke", `{"id":"pavlith.contact.recipient-add","args":{}}`), protocol.PermissionDenied)
+	reply := callMail("add", `{"name":"Ева","email":"eva@example.test"}`)
 	check(reply, 0)
-	var contactRoute contactMailRoute
-	if err := json.Unmarshal([]byte(reply.JSON), &contactRoute); err != nil ||
-		contactRoute.Target != contactOwner || contactRoute.Session != contactsSession ||
-		contactRoute.Action.ID != contactOwner+".open" || !contactResource.MatchString(contactRoute.Action.Args["resource"]) {
-		t.Fatalf("contact route: %+v %v", contactRoute, err)
+	var contactReply integrationReply
+	if err := json.Unmarshal([]byte(reply.JSON), &contactReply); err != nil || contactReply.Route == nil ||
+		contactReply.Route.Target != contactOwner || contactReply.Route.Session != contactsSession ||
+		contactReply.Route.Action.ID != contactOwner+".open" || contactReply.Route.Action.Args["resource"] == "" {
+		t.Fatalf("contact route: %+v %v", contactReply.Route, err)
 	}
-	if reply := callMail(`{"operation":"open","email":"eva@example.test"}`); reply.Error != nil {
+	if reply := callMail("open", `{"email":"eva@example.test"}`); reply.Error != nil {
 		t.Fatalf("open sender: %+v", reply)
 	}
-	for _, req := range []string{`{"operation":"search","search":"ЕВА"}`, `{"operation":"find","email":"eva@example.test"}`} {
-		reply = callMail(req)
+	for op, input := range map[string]string{"search": `{"search":"ЕВА"}`, "find": `{"email":"eva@example.test"}`} {
+		reply = callMail(op, input)
 		check(reply, 0)
-		var matches []recipient
-		if err := protocol.Decode([]byte(reply.JSON), &matches); err != nil || len(matches) != 1 ||
-			matches[0].ID != contactRoute.Action.Args["resource"] || matches[0].Name != "Ева" {
+		var matches []contactBackend.Recipient
+		var resolved integrationReply
+		if err := protocol.Decode([]byte(reply.JSON), &resolved); err != nil {
+			t.Fatal(err)
+		}
+		if err := protocol.Decode(resolved.Value, &matches); err != nil || len(matches) != 1 ||
+			matches[0].ID != contactReply.Route.Action.Args["resource"] || matches[0].Name != "Ева" {
 			t.Fatalf("recipient projection: %s %v", reply.JSON, err)
 		}
 	}
-	reply = w.Call(t.Context(), contactOwner, contactsSession, contactMailCall, `{"operation":"compose","email":"eva@example.test"}`)
+	reply = w.Call(t.Context(), contactOwner, contactsSession, integrationCall,
+		`{"id":"mail.compose","version":1,"operation":"draft","input":{"email":"eva@example.test"}}`)
 	check(reply, 0)
-	var mailRoute contactMailRoute
-	if err := json.Unmarshal([]byte(reply.JSON), &mailRoute); err != nil ||
-		mailRoute.Target != mailOwner || mailRoute.Session != mailSession || mailRoute.Action.ID != mailOwner+".open-draft" ||
-		draftID == "" || mailRoute.Action.Args["resource"] != draftID || draftEmail != "eva@example.test" {
-		t.Fatalf("compose route: %+v %v", mailRoute, err)
+	var mailReply integrationReply
+	if err := json.Unmarshal([]byte(reply.JSON), &mailReply); err != nil || mailReply.Route == nil ||
+		mailReply.Route.Target != mailOwner || mailReply.Route.Session != mailSession ||
+		mailReply.Route.Action.ID != mailOwner+".open-draft" || mailReply.Route.Action.Args["resource"] != "test-draft" {
+		t.Fatalf("compose route: %+v %v", mailReply.Route, err)
 	}
 	w.Deactivate(contactOwner, contactsSession)
-	check(callMail(`{"operation":"search","search":"Eva"}`), protocol.Unavailable)
-	check(w.Call(t.Context(), contactOwner, contactsSession, contactMailCall, `{"operation":"available"}`), protocol.Unavailable)
+	check(callMail("search", `{"search":"Eva"}`), protocol.Unavailable)
 }

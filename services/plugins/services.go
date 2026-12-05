@@ -120,7 +120,7 @@ func invalid() *protocol.Error {
 	return &protocol.Error{Code: protocol.InvalidArguments, Message: "invalid arguments"}
 }
 func unavailable() *protocol.Error {
-	return &protocol.Error{Code: protocol.Unavailable, Message: "extension service unavailable"}
+	return &protocol.Error{Code: protocol.Unavailable, Message: "plugin service unavailable"}
 }
 
 func (h *Host) handler(a *session) protocol.Handler {
@@ -138,8 +138,8 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 	}
 	owner := a.Manifest.ID
 	switch method {
-	case contactMailCall:
-		return h.contactMail(ctx, a, ui, params)
+	case integrationCall, integrationAvailable:
+		return h.integrate(ctx, a, ui, method == integrationAvailable, params)
 	case "logger.write":
 		if !a.grant(method) {
 			return nil, denied()
@@ -287,7 +287,7 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 					return nil, &protocol.Error{Code: protocol.Cancelled, Message: "request cancelled"}
 				}
 			}
-			return nil, &protocol.Error{Code: protocol.Internal, Message: "extension data query failed"}
+			return nil, &protocol.Error{Code: protocol.Internal, Message: "plugin data query failed"}
 		}
 		if len(value) > protocol.MaxDataReply || !json.Valid(value) {
 			return nil, &protocol.Error{Code: protocol.Internal, Message: "invalid or oversized data result"}

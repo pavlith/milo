@@ -26,7 +26,7 @@ const (
 var (
 	identifier  = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$`)
 	version     = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*)?$`)
-	permissions = []string{"action.register", "action.invoke", "search.register", "logger.write", "notify.publish", "settings.theme", "task.run", "data.query", contactsGrant, mailGrant, driveExportGrant}
+	permissions = []string{"action.register", "action.invoke", "search.register", "logger.write", "notify.publish", "settings.theme", "task.run", "data.query", fileSaveGrant, integrationCall, integrationProvide}
 )
 
 func owns(owner, id string) bool {
@@ -108,7 +108,7 @@ func readPackage(dir, platform string) (protocol.Manifest, error) {
 
 func validateManifest(m protocol.Manifest, platform string) error {
 	if platform != "linux-amd64" && platform != "linux-arm64" {
-		return &protocol.Error{Code: protocol.Incompatible, Message: "extensions require Linux amd64 or arm64"}
+		return &protocol.Error{Code: protocol.Incompatible, Message: "plugins require Linux amd64 or arm64"}
 	}
 
 	backend := m.Entrypoints.Backend[platform]
@@ -125,7 +125,7 @@ func validateManifest(m protocol.Manifest, platform string) error {
 		return errors.New("frontend entrypoint must be a relative HTML file")
 	}
 	if frontend == "" && backend == "" {
-		return errors.New("extension needs an entrypoint")
+		return errors.New("plugin needs an entrypoint")
 	}
 
 	return validateContributions(m, backend != "", frontend != "")
@@ -134,10 +134,10 @@ func validateManifest(m protocol.Manifest, platform string) error {
 func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 	if len(m.ID) > 90 || !identifier.MatchString(m.ID) || strings.HasPrefix(m.ID, "milo.") ||
 		len(m.Version) > 64 || !version.MatchString(m.Version) || strings.TrimSpace(m.Name) == "" || len(m.Name) > 100 || len(m.Description) > 500 {
-		return errors.New("invalid extension identity, version or name")
+		return errors.New("invalid plugin identity, version or name")
 	}
 	if m.APIVersion != protocol.Version {
-		return &protocol.Error{Code: protocol.Incompatible, Message: "incompatible extension API version"}
+		return &protocol.Error{Code: protocol.Incompatible, Message: "incompatible plugin API version"}
 	}
 	if err := validateTranslation(m, m.NameKey, 100); err != nil {
 		return err
@@ -153,15 +153,16 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 		grants[grant] = true
 	}
 
-	if (grants[contactsGrant] && m.ID != mailOwner) || (grants[mailGrant] && m.ID != contactOwner) ||
-		((grants[contactsGrant] || grants[mailGrant]) && !backend) {
-		return errors.New("invalid Mail and Contacts integration grant")
-	}
-	if grants[driveExportGrant] && (m.ID != driveOwner || !backend) {
-		return errors.New("invalid Drive export grant")
-	}
 	if grants["data.query"] && !backend {
 		return errors.New("data.query requires a backend")
+	}
+
+	if err := validateCapabilities(m, grants, backend); err != nil {
+		return err
+	}
+
+	if err := validateFileSources(m, grants, backend, frontend); err != nil {
+		return err
 	}
 
 	c := m.Contributes

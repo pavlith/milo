@@ -6,13 +6,13 @@ import {
     normalizeLocale,
     type Locale,
     type LocalePreference,
-} from "@milo-platform/extension-ui/i18n";
+} from "@milo-platform/plugin-ui/i18n";
 import english from "../locale/en.json" with { type: "json" };
 import russian from "../locale/ru.json" with { type: "json" };
 
 export type { Locale, LocalePreference };
 
-// Extension strings carry their own fallback and bypass the Core dictionary.
+// Plugin strings carry their own fallback and bypass the Core dictionary.
 import type { Translate } from "@milo-platform/workbench/model/text";
 export type { LocalizedText, DisplayText, Translate } from "@milo-platform/workbench/model/text";
 

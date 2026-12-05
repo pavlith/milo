@@ -13,7 +13,7 @@ importers:
 
   .:
     devDependencies:
-      '@milo-platform/extension-ui':
+      '@milo-platform/plugin-ui':
         specifier: workspace:*
         version: link:sdk/typescript
       '@milo-platform/ui':
@@ -31,7 +31,7 @@ importers:
 
   examples/hello-world/frontend:
     dependencies:
-      '@milo-platform/extension-ui':
+      '@milo-platform/plugin-ui':
         specifier: workspace:*
         version: link:../../../sdk/typescript
       '@milo-platform/theme':
@@ -68,7 +68,7 @@ importers:
 
   frontend:
     dependencies:
-      '@milo-platform/extension-ui':
+      '@milo-platform/plugin-ui':
         specifier: workspace:*
         version: link:../sdk/typescript
       '@milo-platform/theme':
@@ -203,7 +203,7 @@ importers:
 
   plugins/contact/frontend:
     dependencies:
-      '@milo-platform/extension-ui':
+      '@milo-platform/plugin-ui':
         specifier: workspace:*
         version: link:../../../sdk/typescript
       '@milo-platform/theme':
@@ -243,7 +243,7 @@ importers:
 
   plugins/drive/frontend:
     dependencies:
-      '@milo-platform/extension-ui':
+      '@milo-platform/plugin-ui':
         specifier: workspace:*
         version: link:../../../sdk/typescript
       '@milo-platform/theme':
@@ -283,7 +283,7 @@ importers:
 
   plugins/mail/frontend:
     dependencies:
-      '@milo-platform/extension-ui':
+      '@milo-platform/plugin-ui':
         specifier: workspace:*
         version: link:../../../sdk/typescript
       '@milo-platform/theme':
@@ -323,7 +323,7 @@ importers:
 
   plugins/task/frontend:
     dependencies:
-      '@milo-platform/extension-ui':
+      '@milo-platform/plugin-ui':
         specifier: workspace:*
         version: link:../../../sdk/typescript
       '@milo-platform/theme':

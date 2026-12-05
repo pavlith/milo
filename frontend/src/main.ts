@@ -10,13 +10,14 @@ async function start() {
     const android = detectPlatform(System.IsAndroid(), androidBridge?.invoke) === "android";
     document.documentElement.dataset.density = android ? "touch" : "compact";
     if (android) {
-        const [{ default: Mobile }, { createAndroidPlatform }] = await Promise.all([
+        const [{ default: Mobile }, { createAndroidPlatform }, { androidPlugins }] = await Promise.all([
             import("./lib/workbench/mobile/shell.svelte"),
             import("./lib/platform/mobile/native"),
+            import("./composition/android-plugins"),
         ]);
         const platform = createAndroidPlatform(window);
         try {
-            return mount(Mobile, { target, props: { platform } });
+            return mount(Mobile, { target, props: { platform, bundledUI: androidPlugins } });
         } catch (error) {
             platform.dispose();
             throw error;

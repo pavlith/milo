@@ -56,19 +56,19 @@ func runAndroid(assets fs.FS) error {
 		return err
 	}
 	host.manager = modules.Manager
-	extensionHost, err := plugins.NewBundled(paths.Data, modules.ExtensionServices(),
-		func() { publish(plugins.ChangedEvent, true) }, bundled.Extensions()...)
+	pluginHost, err := plugins.NewBundled(paths.Data, modules.PluginServices(),
+		func() { publish(plugins.ChangedEvent, true) }, bundled.Plugins()...)
 	if err != nil {
 		return err
 	}
-	if err := host.manager.Register(extensionHost.Definition()); err != nil {
+	if err := host.manager.Register(pluginHost.Definition()); err != nil {
 		return err
 	}
 	diagnostics := mobile.NewService(product.Version, application.Mobile.StoragePath, func(nonce string) {
 		publish("milo:mobile-probe", nonce)
 	})
 	services := append([]application.Service{application.NewService(host)}, systemnative.Services(modules)...)
-	services = append(services, application.NewService(diagnostics), application.NewService(plugins.NewWorkbench(extensionHost)), application.NewService(&mobile.Native{}))
+	services = append(services, application.NewService(diagnostics), application.NewService(plugins.NewWorkbench(pluginHost)), application.NewService(&mobile.Native{}))
 	native := application.New(application.Options{
 		Name:        "Milo",
 		Description: "Milo Mobile Workbench",

@@ -1,6 +1,8 @@
-import { BridgeError, type ActionReference } from "@milo-platform/extension-ui";
+import type { PluginIntegrations } from "#integrations";
+import { BridgeError, type ActionReference } from "@milo-platform/plugin-ui";
 
 export type OwnedTransport = {
+    integrations?: PluginIntegrations;
     query: <T>(id: string, input: Record<string, unknown>, signal?: AbortSignal) => Promise<T>;
     invoke: (reference: ActionReference) => Promise<boolean>;
 };
@@ -29,7 +31,7 @@ export function actionJSON(payload: object, prefix: "p" | "part" = "p"): Record<
         block += point;
         size += bytes;
     }
-    if (index >= 16) throw new RangeError("Extension action payload exceeds 8 KiB");
+    if (index >= 16) throw new RangeError("Plugin action payload exceeds 8 KiB");
     parts[prefix + index] = block;
     return parts;
 }
@@ -37,7 +39,7 @@ export function actionJSON(payload: object, prefix: "p" | "part" = "p"): Record<
 export function ownedClient(owner: string, transport: OwnedTransport) {
     async function invoke(operation: string, args?: Record<string, string>) {
         if (!await transport.invoke({ id: owner + "." + operation, args }))
-            throw new BridgeError(-32003, "Extension action unavailable");
+            throw new BridgeError(-32003, "Plugin action unavailable");
     }
     return {
         invoke,
