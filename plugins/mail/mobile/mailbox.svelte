@@ -1,4 +1,9 @@
 <script lang="ts">
+    import { FormField } from "@milo-platform/ui/form-field";
+    import { Toolbar } from "@milo-platform/ui/toolbar";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { EmptyState } from "@milo-platform/ui/empty-state";
     import { Select } from "@milo-platform/ui/select";
     import { onMount, untrack } from "svelte";
     import { unifiedInboxId, type Account, type Folder, type Locale, type MailClient } from "../shared/client";
@@ -110,28 +115,28 @@
 </script>
 
 <div class="mail-ui milo-form mail-touch mail-stack">
-    <div class="mail-flex">
+    <Toolbar aria-label={t("settings")}>
         <Button variant="ghost" onclick={() => settings()}>{t("settings")}</Button>
         {#if !list.items.length}<Button variant="ghost" onclick={() => settings(true)}>+ {t("add")}</Button>{/if}
-    </div>
+    </Toolbar>
     <DraftNavigation {client} {locale} mobile />
-    {#if settingsFailed}<p class="mail-error" role="alert">{t("openFailed")}</p>{/if}
+    {#if settingsFailed}<ErrorState class="mail-error" message={t("openFailed")} />{/if}
     {#if list.failed}
-        <p class="mail-error" role="alert">{t("accountsFailed")}</p>
-        <div><Button variant="outline" onclick={() => list.refresh()}>{t("retry")}</Button></div>
+        <ErrorState class="mail-error" message={t("accountsFailed")}>
+            {#snippet retry()}<Button variant="outline" onclick={() => list.refresh()}>{t("retry")}</Button>{/snippet}
+        </ErrorState>
     {:else if !list.loaded || restoring}
-        <p class="mail-muted" role="status">{t("loading")}</p>
+        <LoadingState class="mail-muted" message={t("loading")} />
     {:else if !options.length}
-        <p class="mail-muted">{t("noAccounts")}</p>
+        <EmptyState class="mail-muted" message={t("noAccounts")} />
     {/if}
     {#if options.length}
-        <label class="mail-select-label">
-            {t("account")}
-            <Select value={account} onchange={(event) => selectAccount(event.currentTarget.value)}>
+        <FormField label={t("account")}>
+            {#snippet children(control)}<Select {...control} value={account} onchange={(event) => selectAccount(event.currentTarget.value)}>
                 <option value={unifiedInboxId}>{t("unified")}</option>
                 {#each options as item (item.id)}<option value={item.id}>{item.address}</option>{/each}
-            </Select>
-        </label>
+            </Select>{/snippet}
+        </FormField>
     {/if}
     {#if list.next}
         <div><Button variant="outline" disabled={list.loading} onclick={list.more}>{t("moreAccounts")}</Button></div>
