@@ -81,6 +81,14 @@ test("cancelling an isolated query releases its pending request and notifies the
     const [replacement] = await next;
     remote.postMessage({ id: replacement.id, result: ["ready"] });
     assert.deepEqual(await nextResult, ["ready"]);
+
+    const integration = once(remote, "message");
+    const opened = bridge.integrations.open({ id: "example.lookup", version: 1 }, "open", { resource: "one" });
+    const [requestToHost] = await integration;
+    assert.equal(requestToHost.method, "integration.call");
+    assert.deepEqual(requestToHost.params, { id: "example.lookup", version: 1, operation: "open", input: { resource: "one" } });
+    remote.postMessage({ id: requestToHost.id, result: { value: null, opened: true } });
+    assert.equal(await opened, true);
 });
 
 test("isolated surfaces receive supported density and allowlisted colors only", async (t) => {
@@ -126,4 +134,46 @@ test("isolated surfaces receive supported density and allowlisted colors only", 
         { theme: "dark", locale: "ru", density: "touch", colors: { background: "#161616", "popover-foreground": "#f4f4f4" } },
         { theme: "light", locale: "en", colors: {} },
     ]);
+});
+
+test("the integration client sends the same versioned contract and returns only projected results", async () => {
+    const { pluginIntegrations } = await import("@milo-platform/plugin-ui/integrations");
+    const abort = new AbortController();
+    const capability = { id: "example.lookup", version: 1 };
+    const calls = [];
+    const integrations = pluginIntegrations(async (method, params, signal) => {
+        calls.push([method, params, signal]);
+        if (method === "integration.available") return true;
+        return params.operation === "open" ? { value: null, opened: true } : { value: ["found"] };
+    });
+    assert.equal(await integrations.available(capability, "find", abort.signal), true);
+    assert.deepEqual(await integrations.call(capability, "find", { text: "name" }, abort.signal), ["found"]);
+    assert.equal(await integrations.open(capability, "open", { resource: "one" }, abort.signal), true);
+    assert.deepEqual(calls, [
+        ["integration.available", { ...capability, operation: "find" }, abort.signal],
+        ["integration.call", { ...capability, operation: "find", input: { text: "name" } }, abort.signal],
+        ["integration.call", { ...capability, operation: "open", input: { resource: "one" } }, abort.signal],
+    ]);
+});
+
+test("trusted integration routing rejects stale sessions and passes only dispatch status to the plugin", async () => {
+    const { resolveIntegration } = await import("../src/lib/modules/plugins/integrations.ts");
+    const signal = new AbortController().signal;
+    const target = "example.owner";
+    const action = { id: target + ".open", args: { resource: "one" } };
+    const reply = { value: null, route: { target, session: "lease-1", action } };
+    let session = "lease-2";
+    const server = {
+        Active(owner) {
+            assert.equal(owner, target);
+            return { cancelOn: async () => ({ session, manifest: { id: owner } }) };
+        },
+    };
+    const calls = [];
+    const invoke = async (...args) => { calls.push(args); return true; };
+    assert.deepEqual(await resolveIntegration(server, reply, signal, invoke), { value: null, opened: false });
+    session = "lease-1";
+    assert.deepEqual(await resolveIntegration(server, reply, signal, invoke), { value: null, opened: true });
+    assert.deepEqual(await resolveIntegration(server, { value: { route: reply.route } }, signal, invoke), { value: { route: reply.route } });
+    assert.deepEqual(calls, [[action, target]]);
 });

@@ -106,8 +106,8 @@ func (s *Store) listFolders(ctx context.Context, account, after string, limit in
 func (s *Store) readFolder(ctx context.Context, id string) (FolderEntry, error) {
 	if id == unifiedInboxID {
 		item := FolderEntry{ID: id, Name: "Unified Inbox", Role: "unified"}
-		err := s.db.QueryRowContext(ctx,`SELECT COUNT(*) FROM messages m JOIN folders f ON f.id=m.folder_id WHERE f.name='INBOX' AND m.unread=1`).Scan(&item.Unread)
-		return item,err
+		err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM messages m JOIN folders f ON f.id=m.folder_id WHERE f.name='INBOX' AND m.unread=1`).Scan(&item.Unread)
+		return item, err
 	}
 	var item FolderEntry
 	err := s.db.QueryRowContext(ctx, folderSelect+" WHERE f.id = ?", id).
@@ -117,7 +117,9 @@ func (s *Store) readFolder(ctx context.Context, id string) (FolderEntry, error) 
 }
 
 func folderRole(item FolderEntry) string {
-	if item.Role != "" { return item.Role }
+	if item.Role != "" {
+		return item.Role
+	}
 	switch {
 	case strings.EqualFold(item.Name, "INBOX"):
 		return "inbox"

@@ -186,3 +186,46 @@ func TestStandaloneCapabilityTransport(t *testing.T) {
 		t.Fatalf("Go client result: %q, %v", value, err)
 	}
 }
+
+func TestIntegrationCannotDispatchAnUndeclaredRoute(t *testing.T) {
+	source := testBundle()
+	source.Manifest.Permissions = []string{integrationCall}
+	source.Manifest.Capabilities = capabilityUse()
+	provider := testBundle()
+	provider.Manifest.ID = "example.routes"
+	owner := provider.Manifest.ID
+	editor := owner + ".editor"
+	provider.Manifest.Permissions = []string{integrationProvide, "action.register"}
+	provider.Manifest.Capabilities = capabilityProvide(owner)
+	provider.Manifest.Capabilities.Provides[0].Operations[0].Action = owner + ".open"
+	provider.Manifest.Contributes.Editors = []protocol.Editor{{Entry: protocol.Entry{ID: editor, Title: "Example"}}}
+	provider.Manifest.Contributes.Actions = []protocol.Action{
+		{Entry: protocol.Entry{ID: owner + ".open", Title: "Open"}, Editor: editor},
+		{Entry: protocol.Entry{ID: owner + ".other", Title: "Another action"}, Editor: editor},
+	}
+	calls := 0
+	provider.Backend = func() milo.Handler {
+		return milo.Handler{Integrations: map[string]func(context.Context, json.RawMessage) (protocol.IntegrationResult, error){
+			owner + ".lookup": func(context.Context, json.RawMessage) (protocol.IntegrationResult, error) {
+				calls++
+				return protocol.IntegrationResult{Action: &protocol.Reference{ID: owner + ".other"}}, nil
+			},
+		}}
+	}
+	host, _ := testHost(t, func(dir string, services Services) *Host {
+		host, err := newBundled(dir, services, nil, "android-arm64", []Bundle{source, provider})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return host
+	})
+	w := NewWorkbench(host)
+	token := startPlugin(t, w, fixture)
+	startPlugin(t, w, owner)
+	if _, err := host.handler(host.find(fixture, token))(t.Context(), integrationCall, json.RawMessage(lookupCall)); err == nil || err.Code != protocol.Unavailable || calls != 0 {
+		t.Fatalf("backend invoked UI-only operation: %v, %d calls", err, calls)
+	}
+	if reply := w.Call(t.Context(), fixture, token, integrationCall, lookupCall); reply.Error == nil || reply.Error.Code != protocol.PermissionDenied || calls != 1 {
+		t.Fatalf("accepted undeclared action: %+v, %d calls", reply, calls)
+	}
+}

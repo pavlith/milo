@@ -106,7 +106,9 @@ func (j *accountJobs) action(current func() (*Store, error), kind string) func(c
 					return invalidInput()
 				}
 			}
-			if kind == "sync" && args["folder"] != "" && len(args["folder"]) <= 128 { expected++ }
+			if kind == "sync" && args["folder"] != "" && len(args["folder"]) <= 128 {
+				expected++
+			}
 			if account == "" || len(account) > 128 || len(args) != expected {
 				return invalidInput()
 			}
@@ -132,7 +134,9 @@ func (j *accountJobs) action(current func() (*Store, error), kind string) func(c
 				if err := store.syncMailbox(ctx, account, args["folder"], j.credentials, nil); err != nil {
 					return "", err
 				}
-				if args["folder"] != "" { return args["folder"], nil }
+				if args["folder"] != "" {
+					return args["folder"], nil
+				}
 				return "imap-inbox-" + account, nil
 			}
 		})
@@ -179,18 +183,22 @@ func (j *accountJobs) flagAction(current func() (*Store, error), kind string) fu
 	}
 }
 
-func (j *accountJobs) moveAction(current func() (*Store,error)) func(context.Context,map[string]string) error {
-	return func(ctx context.Context,args map[string]string) error {
-		source,target,job := args["folderId"],args["destination"],args["job"]
-		id,err := strconv.ParseInt(args["id"],10,64)
-		if len(args)!=4 || err!=nil || id<=0 || source=="" || len(source)>128 || target=="" || len(target)>128 || source==target || job=="" || len(job)>64 {
+func (j *accountJobs) moveAction(current func() (*Store, error)) func(context.Context, map[string]string) error {
+	return func(ctx context.Context, args map[string]string) error {
+		source, target, job := args["folderId"], args["destination"], args["job"]
+		id, err := strconv.ParseInt(args["id"], 10, 64)
+		if len(args) != 4 || err != nil || id <= 0 || source == "" || len(source) > 128 || target == "" || len(target) > 128 || source == target || job == "" || len(job) > 64 {
 			return invalidInput()
 		}
-		store,err := current()
-		if err!=nil { return err }
-		if err:=ctx.Err(); err!=nil { return err }
-		return j.start(job,"move","",func(ctx context.Context)(string,error){
-			return source,store.moveMessage(ctx,source,target,id,j.credentials,nil)
+		store, err := current()
+		if err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return j.start(job, "move", "", func(ctx context.Context) (string, error) {
+			return source, store.moveMessage(ctx, source, target, id, j.credentials, nil)
 		})
 	}
 }
@@ -279,9 +287,9 @@ func accountJobError(err error) (string, string) {
 		{ErrFolderCatalog, "folderCatalogFailed"},
 		{ErrMoveUnavailable, "moveUnsupported"},
 		{ErrMoveFailed, "moveFailed"},
-		{ErrSMTPConfig,"smtpInvalid"},
-		{ErrSMTPFailed,"sendFailed"},
-		{ErrSMTPUncertain,"sendUncertain"},
+		{ErrSMTPConfig, "smtpInvalid"},
+		{ErrSMTPFailed, "sendFailed"},
+		{ErrSMTPUncertain, "sendUncertain"},
 	} {
 		if errors.Is(err, known.err) {
 			return known.err.Error(), known.key

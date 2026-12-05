@@ -49,7 +49,8 @@ function forbidden(file, specifier) {
     }
     if (source[0] === "plugins" || source[0] === "examples") {
         const own = source.slice(0, 2).join("/");
-        return target === "sdk/typescript" || (domain && target !== own) || (host && source[2] !== "mobile");
+        const bindings = target === "native" || /(?:^|\/)bindings(?:\/|$)/.test(specifier);
+        return target === "sdk/typescript" || bindings || (domain && target !== own) || (host && source[2] !== "mobile");
     }
     return false;
 }

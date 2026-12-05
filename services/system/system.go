@@ -10,12 +10,12 @@ import (
 	"github.com/pavlith/milo/core"
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/services/action"
-	"github.com/pavlith/milo/services/plugins"
 	"github.com/pavlith/milo/services/logger"
+	"github.com/pavlith/milo/services/notification"
+	"github.com/pavlith/milo/services/plugins"
 	"github.com/pavlith/milo/services/search"
 	"github.com/pavlith/milo/services/settings"
 	"github.com/pavlith/milo/services/task"
-	"github.com/pavlith/milo/services/notification"
 )
 
 const (
