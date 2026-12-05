@@ -12,7 +12,7 @@
     }
 </script>
 
-<ObjectSearchBox label={t(kind === "organization" ? "searchOrg" : "search")} {load} {select}
+<ObjectSearchBox label={t(kind === "organization" ? "searchOrg" : "search")} clearLabel={t("clearSearch")} {load} {select}
     keyOf={(item) => item.id} loading={t("loading")} retry={t("retry")} failed={t("failed")} empty={t("noResults")}>
     {#snippet result(item)}<ContactPresenter value={item} />{/snippet}
 </ObjectSearchBox>

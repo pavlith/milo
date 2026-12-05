@@ -14,7 +14,7 @@
     let selected = $state<ContactRecipient[]>([]);
     let failed = $state(false);
     let term = $derived(value.split(",").at(-1)?.trim() ?? "");
-    const load = (search: string) => api.search(search);
+    const load = (search: string, signal: AbortSignal) => api.search(search, signal);
     const keyOf = (item: ContactRecipient) => item.id + ":" + item.email;
     function apply(next: string) {
         if (new TextEncoder().encode(next).length > 512) { failed = true; return; }
@@ -35,7 +35,7 @@
 <Button variant="ghost" aria-expanded={picker} onclick={() => { picker = !picker; }} >{t("contactRecipients")}</Button>
 {#if picker}
     <div class="mail-stack">
-        <ObjectSearchBox label={t("searchContacts")} minimum={2} {load} {keyOf}
+        <ObjectSearchBox label={t("searchContacts")} clearLabel={t("clearSearch")} minimum={2} {load} {keyOf}
             empty={t("noContactsFound")} failed={t("contactsUnavailable")} select={(item) => {
                 if (!selected.some((current) => current.email.toLowerCase() === item.email.toLowerCase()))
                     selected = [...selected, item];

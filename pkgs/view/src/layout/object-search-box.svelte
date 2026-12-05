@@ -4,11 +4,13 @@
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { EmptyState } from "@milo-platform/ui/empty-state";
     import { Input } from "@milo-platform/ui/input";
+    import { SearchInput } from "@milo-platform/ui/search-input";
     import type { Snippet } from "svelte";
     import ListView from "../collections/list/list-view.svelte";
     import ListItem from "../collections/list/list-item.svelte";
-    let { label, load, keyOf, select, result, failed, empty, loading, retry, minimum = 1, query = $bindable(""), showInput = true }: {
+    let { label, clearLabel, load, keyOf, select, result, failed, empty, loading, retry, minimum = 1, query = $bindable(""), showInput = true }: {
         label: string;
+        clearLabel?: string;
         load: (search: string, signal: AbortSignal) => Promise<readonly T[]>;
         keyOf: (item: T) => string | number;
         select: (item: T) => void;
@@ -49,12 +51,18 @@
     });
 </script>
 
-{#if showInput}<Input type="search" aria-label={label} placeholder={label} bind:value={query} aria-busy={status === "loading"} />{/if}
+{#if showInput}
+    {#if clearLabel}
+        <SearchInput {label} {clearLabel} value={query} change={(value) => { query = value; }} aria-busy={status === "loading"} />
+    {:else}
+        <Input type="search" aria-label={label} placeholder={label} bind:value={query} aria-busy={status === "loading"} />
+    {/if}
+{/if}
 {#if status === "failed"}
     <ErrorState message={failed} retry={retry ? retrySearch : undefined} />
 {:else if status === "loading" && loading}
     <LoadingState message={loading} />
-{:else if status === "ready" && !items.length}
+{:else if status === "ready" && !items.length && empty}
     <EmptyState role="status" message={empty} />
 {:else if items.length}
     <ListView {items} {keyOf} aria-label={label}>

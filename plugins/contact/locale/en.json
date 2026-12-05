@@ -13,6 +13,7 @@
     "create": "New contact",
     "createOrg": "New organization",
     "search": "Search contacts",
+    "clearSearch": "Clear search",
     "searchOrg": "Find an organization",
     "noResults": "No matching contacts.",
     "empty": "No contacts here.",
