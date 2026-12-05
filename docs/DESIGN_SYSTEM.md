@@ -8,9 +8,11 @@
 | Actions | `ui/button` provides Button for native buttons and links. Icon-only actions use the same Button with an icon size and a localized accessible name. |
 | Forms | `ui/input`, `ui/search-input`, `ui/textarea`, `ui/checkbox`, `ui/select` and `ui/input-group`. SearchInput reuses Input and restores focus after clearing. |
 | Composable widgets | Dialog, AlertDialog, Menubar, DropdownMenu, ContextMenu, Tooltip, Popover, Command, Switch, Tabs and Progress keep their existing APIs. Avatar and Segmented are shared natively. |
-| Feedback and collections | `ui/empty-state` provides reusable empty feedback. The view package owns PageStatus, collections, filters, presenters and reactive pagination. |
+| Composition | `ui/toolbar`, `ui/section`, `ui/sidebar/navigation`, `ui/breadcrumbs`, `ui/form-field` and `ui/settings` provide shared layout and controls. |
+| Local actions | `ui/action-menu` exports ActionMenu, ActionSheet and typed action groups; `ui/confirm-dialog` owns async confirmation. |
+| Feedback and collections | `ui/empty-state`, `ui/error-state`, `ui/loading-state` and `ui/inline-status` share feedback. View owns PageStatus, collection layout, selection, filters, presenters and reactive pagination. |
 
-Add a component under `pkgs/ui/src/components/<name>/` and expose its reusable API through an explicit package subpath. Use native controls for platform keyboard, form and picker behavior. Use Bits UI where interaction needs managed focus, overlays, roving tab stops or widget state. Isolated extensions can use the native controls without loading Bits UI. Keep composed widget parts together and reuse existing parts before adding a new component.
+Keep primitives in `pkgs/ui/src/components/<name>/`, compositions in `src/composites/` and feedback in `src/feedback/`. Expose reusable APIs through explicit package subpaths. Use native controls for platform keyboard, form and picker behavior. Use Bits UI where interaction needs managed focus, overlays, roving tab stops or widget state. Isolated extensions can use the native controls without loading Bits UI. Keep composed widget parts together and reuse existing parts before adding a new component.
 
 ### Control states
 
@@ -22,6 +24,17 @@ Add a component under `pkgs/ui/src/components/<name>/` and expose its reusable A
 | SearchInput | Supply the localized field and clear labels. The field accepts native search attributes and handlers. The caller owns query scheduling. |
 
 The SDK Button adapter retains the outline default and its v1 props. The UI Button defaults to primary. See the [package entrypoints](PACKAGES.md).
+
+## Shared compositions and views
+
+- Toolbar provides wrapping groups, spacing, search and caller-provided overflow. Use localized names for groups and icon actions. SelectionToolbar in `view/selection-toolbar` composes it for bounded page selection and bulk actions; consumers own limits and selected keys.
+- Use NavigationItem with native disclosure controls, SectionHeader for optional actions and counters, and Breadcrumbs for caller-owned navigation. Keep Workbench editor headers and plugin-specific actions distinct.
+- FormField provides a generated control ID and label, description/error associations and required/disabled props. Spread the snippet's control attributes onto the actual native control. SettingsGroup and SettingsRow compose settings without owning persistence.
+- ActionMenu and ActionSheet share local action descriptors, not a second registry. The native overlay dismisses before invoking an action and passes the original trigger to the callback. Use localized operation feedback via `onError`; ConfirmDialog keeps failed confirmations open, blocks repeated submissions and supports focus fallback when a trigger disappears. Preserve native modal semantics; do not claim a native overlay is an ARIA menu.
+- Use LoadingState, ErrorState, EmptyState and InlineStatus with a single live message and caller-supplied retry/action snippets. PageStatus distinguishes initial loading, refresh, more, failure and empty/no-results. Keep loaded rows visible during refresh and pagination; use `paged.retry()` for the failed operation rather than resetting the collection. Callers with special scroll restoration can retain their refresh callback.
+- DataTable uses native table semantics, caller-owned sorting and optional selection/actions, sticky headers and scroll ownership. TreeView remains a lazy disclosure forest. Board uses grouped cards and horizontal overflow, not drag-and-drop. MasterDetail responds to its own container, not the viewport. Keep selection stable by key and reconcile only against authoritative key sets.
+
+Current consumers include the four first-party plugin lists, Mail and Contacts bulk actions, Drive breadcrumbs, Mail connection and settings forms, Contacts/My Tasks editors, and Logger feedback. Complete Workbench adoption in UI05 and remaining domain composition in UI06.
 
 ## Using the tokens
 

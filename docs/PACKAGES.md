@@ -5,8 +5,8 @@ Milo uses a single pnpm workspace. The four shared frontend packages are private
 | Package | Source structure | Public entrypoints |
 | --- | --- | --- |
 | `@milo-platform/theme` | `src/tokens/` for colors, foundations and density, `src/styles/` for Tailwind mappings and the extension document, `src/appearance.ts` for the appearance contract | `styles.css`, `tokens.css`, `extension.css`, `appearance` |
-| `@milo-platform/ui` | `src/components/<name>/`, `src/composites/settings/`, `src/feedback/empty-state/`, `src/styles/` and `src/internal/` | Functional component subpaths such as `button`, `search-input`, `dialog` and `empty-state`. Styles use `controls.css`, `workspace.css`, `settings.css` and `tailwind.css`. |
-| `@milo-platform/view` | `src/collections/` for list, table, tree and board, plus `filters/`, `presentation/`, `layout/`, `state/`, `feedback/` and `utils/` | `list`, `table`, `tree`, `board`, `filters`, `presentation`, `layout`, `page-status`, `pagination` and focused helpers for filtering, grouping, sorting, selection, presenters and dates |
+| `@milo-platform/ui` | `src/components/<name>/`, `src/composites/` for actions, breadcrumbs, forms, section, settings and toolbar, `src/feedback/`, `src/styles/` and `src/internal/` | Functional component subpaths such as `button`, `search-input`, `dialog`, `toolbar`, `action-menu`, `confirm-dialog`, `form-field`, `settings`, `section`, `breadcrumbs`, `sidebar/navigation` and feedback entrypoints. Styles use `controls.css`, `workspace.css`, `settings.css` and `tailwind.css`. |
+| `@milo-platform/view` | `src/collections/` for list, table, tree and board, plus `filters/`, `presentation/`, `layout/`, `state/`, `feedback/` and `utils/` | `list`, `table`, `tree`, `board`, `selection-toolbar`, `filters`, `presentation`, `layout`, `page-status`, `pagination` and focused helpers for filtering, grouping, sorting, selection, presenters and dates |
 | `@milo-platform/workbench` | Host-independent registries, editor models and lifecycle, actions, search, shared runtime, navigation and shell components | Runtime and shell entrypoints documented in [Workbench](WORKBENCH.md) |
 
 Put new package sources under `src/` in kebab-case files and directories. Use PascalCase for component exports and `.svelte.ts` for modules with runes. Place types and styles with the implementation when they serve one component. Add a functional subpath to `package.json` when a caller needs one. Compose related parts via named exports or a namespace import, for example `Dialog.Root` and `Dialog.Content`. The package manifests define the public surface. Use relative imports within a package and declared `workspace:*` dependencies across packages.
@@ -15,6 +15,9 @@ Put new package sources under `src/` in kebab-case files and directories. Use Pa
 import { Button } from "@milo-platform/ui/button";
 import { Input } from "@milo-platform/ui/input";
 import { SearchInput } from "@milo-platform/ui/search-input";
+import { Toolbar } from "@milo-platform/ui/toolbar";
+import { FormField } from "@milo-platform/ui/form-field";
+import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
 import { ListView, ListItem } from "@milo-platform/view/list";
 import { DataTable } from "@milo-platform/view/table";
 import { TreeView } from "@milo-platform/view/tree";
@@ -22,7 +25,7 @@ import { FilterBar } from "@milo-platform/view/filters";
 import { paged } from "@milo-platform/view/pagination";
 ```
 
-View owns collection structure and generic state. Loaders own their queries and receive an abort signal from `paged`, which ignores replaced requests. Lists, tables and disclosure branches preserve keyed identity and native HTML semantics. Callers provide row actions, cards and columns. ObjectPresenter uses a caller-owned typed catalog. Object editing delegates to the existing owner-scoped Workbench EditorRegistry and EditorManager after host authorization. PageStatus uses the UI package's EmptyState for the empty branch.
+View owns collection structure and generic state. Loaders own their queries and receive an abort signal from `paged`, which ignores replaced requests. Lists, tables and disclosure branches preserve keyed identity and native HTML semantics. Callers provide row actions, cards and columns. ObjectPresenter uses a caller-owned typed catalog. Object editing delegates to the existing owner-scoped Workbench EditorRegistry and EditorManager after host authorization. PageStatus uses UI feedback components and distinguishes refresh and append failures. The selection toolbar and state helpers share stable keys and caller-defined bounds. See [Design system](DESIGN_SYSTEM.md#shared-compositions-and-views) for the UI04 interaction contracts.
 
 Shared packages and the SDK receive host capabilities through explicit contracts. Host composition roots own native bindings, translations, platform selection and registration. Tests check declared imports, dependency cycles, literal lazy imports and the boundary between the Workbench, packages, SDK and extensions.
 

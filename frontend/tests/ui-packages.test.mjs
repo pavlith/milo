@@ -89,3 +89,40 @@ test("localized UI depends on shared labels rather than host translation imports
         assert.match(read(shell), /provideWorkbenchUILabels\(\)/);
     }
 });
+
+
+test("UI04 composite entrypoints expose the shared contracts", () => {
+    for (const [entry, symbols] of [
+        ["toolbar", ["Toolbar", "ToolbarGroup", "ToolbarDivider", "ToolbarSpacer"]],
+        ["action-menu", ["ActionMenu", "ActionSheet", "LocalAction", "ActionGroup"]],
+        ["confirm-dialog", ["ConfirmDialog"]], ["breadcrumbs", ["Breadcrumbs"]],
+        ["section", ["SectionHeader"]], ["form-field", ["FormField"]],
+        ["settings", ["SettingsGroup", "SettingsRow"]], ["sidebar/navigation", ["NavigationItem"]],
+        ["empty-state", ["EmptyState"]], ["error-state", ["ErrorState"]],
+        ["loading-state", ["LoadingState"]], ["inline-status", ["InlineStatus"]],
+    ]) {
+        const source = exportedSource("@milo-platform/ui/" + entry);
+        for (const symbol of symbols) assert.match(source, new RegExp("\\b" + symbol + "\\b"), entry);
+    }
+    assert.match(exportedSource("@milo-platform/view/selection-toolbar"), /SelectionToolbar/);
+});
+
+test("shared forms preserve native label and validation associations", () => {
+    const field = read("pkgs/ui/src/composites/form-field/form-field.svelte");
+    assert.match(field, /<label for=\{id\}/);
+    assert.match(field, /"aria-describedby": describedBy/);
+    assert.match(field, /"aria-invalid": error \? true : undefined/);
+    for (const path of [
+        "plugins/mail/shared/account-form.svelte", "plugins/mail/shared/smtp-form.svelte",
+        "plugins/contact/shared/contact-editor.svelte", "plugins/task/shared/task-editor.svelte",
+        "plugins/drive/shared/directory.svelte",
+    ]) {
+        const source = read(path);
+        assert.match(source, /@milo-platform\/ui\/form-field/);
+        assert.match(source, /<FormField\b/);
+        assert.match(source, /\{#snippet children\((field|control)\)\}/);
+    }
+    const settings = read("plugins/mail/accounts.svelte");
+    assert.match(settings, /<SettingsGroup\b/);
+    assert.match(settings, /<SettingsRow>/);
+});

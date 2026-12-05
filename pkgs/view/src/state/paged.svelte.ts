@@ -8,6 +8,7 @@ export function paged<T, C>(load: (cursor: C, signal: AbortSignal) => Promise<Pa
     let loaded = $state(false);
     let failed = $state(false);
     let count = 1;
+    let requestedPages = 1;
     let operation = $state<"refresh" | "more">();
 
     async function read(append: boolean, requested = count) {
@@ -17,6 +18,7 @@ export function paged<T, C>(load: (cursor: C, signal: AbortSignal) => Promise<Pa
         active = request;
         loading = true;
         operation = append ? "more" : "refresh";
+        if (!append) requestedPages = requested;
         failed = false;
         try {
             const result = await readPages(
@@ -62,7 +64,7 @@ export function paged<T, C>(load: (cursor: C, signal: AbortSignal) => Promise<Pa
         },
         more: () => read(true),
         refresh: (pages?: number) => read(false, pages),
-        retry: () => read(operation === "more"),
+        retry: () => read(operation === "more", requestedPages),
         invalidate(reset = false) {
             active?.abort();
             active = undefined;
@@ -73,6 +75,7 @@ export function paged<T, C>(load: (cursor: C, signal: AbortSignal) => Promise<Pa
                 loaded = false;
                 failed = false;
                 count = 1;
+                requestedPages = 1;
                 operation = undefined;
             }
         },

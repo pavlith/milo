@@ -133,3 +133,23 @@ test("page selection respects unique keys, bounds and authoritative reconciliati
     assert.deepEqual(reconcileSelection(["a", "c"], new Set(["c"])), ["c"]);
     assert.deepEqual(resolveSelection(items.slice(2), ["c", "missing"], item => item.id), [{ id: "c" }]);
 });
+
+
+test("collection layouts preserve scroll ownership and caller-owned sorting", () => {
+    const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
+    const table = read("pkgs/view/src/collections/table/data-table.svelte");
+    assert.match(table, /aria-sort=\{direction\}/);
+    assert.match(table, /sortBy\?\.\(/);
+    assert.match(table, /\{#if scroll\}/);
+    assert.doesNotMatch(table, /role="grid"/);
+    const masterDetail = read("pkgs/view/src/layout/master-detail.svelte");
+    assert.match(masterDetail, /container-type:\s*inline-size/);
+    assert.match(masterDetail, /@container\s*\(/);
+    assert.doesNotMatch(masterDetail, /@media\s*\(/);
+    const board = read("pkgs/view/src/collections/board/board.svelte");
+    assert.match(board, /grid-auto-flow:\s*column/);
+    assert.match(board, /overflow:\s*auto/);
+    const toolbar = read("pkgs/ui/src/composites/toolbar/toolbar.svelte");
+    assert.match(toolbar, /flex-wrap:\s*wrap/);
+    assert.match(toolbar, /aria-busy=\{busy \|\| undefined\}/);
+});

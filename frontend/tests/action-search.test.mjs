@@ -422,9 +422,11 @@ test("dialog focus returns to the menu trigger after its portaled item is remove
         disabled = false;
         menu;
         modal = false;
+        inert = false;
         closest(selector) {
             if (selector === '[data-slot="menubar-content"]') return this.menu;
             if (selector.includes('dialog:modal')) return this.modal ? this : null;
+            if (selector === '[inert]') return this.inert ? this : null;
             return null;
         }
         matches() {
@@ -473,6 +475,36 @@ test("dialog focus returns to the menu trigger after its portaled item is remove
     focus.restore(new Event("close"));
     await pause();
     assert.equal(document.activeElement, nextDialog);
+
+    // A disconnected or inert origin must not receive focus.
+    trigger.disabled = false;
+    trigger.inert = true;
+    focus.capture(trigger);
+    document.activeElement = body;
+    focus.restore();
+    await pause();
+    assert.equal(document.activeElement, fallback);
+
+    // A stale close must not override a newly captured origin.
+    trigger.inert = false;
+    focus.capture(trigger);
+    document.activeElement = body;
+    focus.restore();
+    focus.capture(fallback);
+    await pause();
+    assert.equal(document.activeElement, body);
+    focus.restore();
+    await pause();
+    assert.equal(document.activeElement, fallback);
+
+    // A detached fallback must not receive focus either.
+    trigger.isConnected = false;
+    fallback.isConnected = false;
+    focus.capture(trigger);
+    document.activeElement = body;
+    focus.restore();
+    await pause();
+    assert.equal(document.activeElement, body);
 });
 
 
