@@ -11,6 +11,8 @@
     import EditorRenderer from "./editor-renderer.svelte";
     import EditorTab from "./editor-tab.svelte";
     import { focusActiveEditor } from "./focus";
+    import { tabNavigationTarget } from "./tab-navigation.ts";
+    import { EmptyState } from "@milo-platform/ui/empty-state";
     import OpenEditorMenu from "./open-editor-menu.svelte";
 
     interface Props {
@@ -47,6 +49,16 @@
             }
         }
     };
+
+    function navigateTab(event: KeyboardEvent, id: string) {
+        const rtl = event.currentTarget instanceof HTMLElement && getComputedStyle(event.currentTarget).direction === "rtl";
+        const target = tabNavigationTarget(group.tabs.map((tab) => tab.id), id, event, rtl);
+        if (!target) return;
+        event.preventDefault();
+        event.stopPropagation();
+        manager.focusTab(target);
+        void focusActiveEditor(manager);
+    }
 
     const startDrag = (event: DragEvent, id: string) => {
         if (!event.dataTransfer) return;
@@ -162,6 +174,7 @@
                         canMoveLeft={manager.canStepTab(group, tab.id, -1)}
                         canMoveRight={manager.canStepTab(group, tab.id, 1)}
                         onclick={() => manager.focusTab(tab.id)}
+                        onkeydown={(event) => navigateTab(event, tab.id)}
                         onclose={(mode) => close(mode, tab.id)}
                         onpin={(pinned) => manager.pin(tab.id, pinned)}
                         onmove={(direction) => manager.stepTab(tab.id, direction)}
@@ -223,7 +236,7 @@
             {/each}
         {:else}
             <div class="flex h-full flex-col items-center justify-center gap-3 p-3 text-center">
-                <p class="text-muted-foreground text-sm">{$t("pane.empty.title")}</p>
+                <EmptyState class="text-muted-foreground text-sm" message={$t("pane.empty.title")} />
                 {#if welcome}
                     <Button
                         size="sm"
