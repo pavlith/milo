@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { Toolbar } from "@milo-platform/ui/toolbar";
+    import { ErrorState } from "@milo-platform/ui/error-state";
     import { untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { SearchInput } from "@milo-platform/ui/search-input";
@@ -51,11 +53,11 @@
 </script>
 
 <section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("title")}>
-    <div class="plugin-row">
+    <Toolbar aria-label={t("title")}>
         <Button variant="primary" onclick={() => run(() => client.create())}>{t("new")}</Button>
-        <SearchInput value={query.search} label={t("search")} clearLabel={t("clear")} maxlength={192} change={(value) => { query.search = value; }} />
+        {#snippet search()}<SearchInput value={query.search} label={t("search")} clearLabel={t("clear")} maxlength={192} change={(value) => { query.search = value; }} />{/snippet}
         <Button variant="ghost" disabled={tasks.loading} onclick={() => tasks.refresh()}>{t("refresh")}</Button>
-    </div>
+    </Toolbar>
     <FilterBar label={t("search")}>
         <ValueSelector label={t("status")} value={query.status} change={(value) => { query.status = value; }}
             options={[{ value: "", label: t("all") }, ...statusOptions]} />
@@ -72,13 +74,13 @@
         <ValueSelector label={t("sort")} value={query.sort} change={(value) => { query.sort = value; }}
             options={[{ value: "title", label: t("name") }, { value: "due", label: t("due") }, { value: "priority", label: t("priority") }]} />
     </ViewOptions>
-    {#if warning}<p role="alert">{t("actionFailed")}</p>{/if}
-    <PageStatus page={tasks} loading={t("loading")} failed={t("failed")} empty={t("empty")}>
-        {#snippet retry()}<Button variant="outline" onclick={() => tasks.refresh()}>{t("retry")}</Button>{/snippet}
+    {#if warning}<ErrorState message={t("actionFailed")} />{/if}
+    <PageStatus page={tasks} loading={t("loading")} failed={t("failed")} empty={t("empty")} searching={!!query.search.trim()} noResults={t("noResults")}>
+        {#snippet retry()}<Button variant="outline" onclick={tasks.retry}>{t("retry")}</Button>{/snippet}
     </PageStatus>
     {#if layout === "board" && tasks.items.length}
         <Board columns={statusOptions.filter(({ value }) => !query.status || query.status === value)}
-            items={tasks.items} columnOf={(task) => task.status} keyOf={(task) => task.id} card={item} />
+            items={tasks.items} columnOf={(task) => task.status} keyOf={(task) => task.id} card={item} label={t("board")} showCounts empty={t("empty")} />
     {:else if tasks.items.length}
         <ListView items={tasks.items} keyOf={(task) => task.id} aria-label={t("title")}>
             {#snippet row(task)}

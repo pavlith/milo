@@ -122,8 +122,10 @@
                 <DataTable
                     items={matching}
                     {columns}
+                    scroll={false}
                     keyOf={(record) => record.id}
-                    rowClass={(record) => selected.has(record.id) ? "border-b border-border/50 bg-selection text-selection-foreground align-baseline" : "border-b border-border/50 align-baseline"}
+                    selected={(record) => selected.has(record.id)}
+                    rowClass={() => "align-baseline"}
                     class="w-full table-fixed border-collapse font-mono text-xs"
                     aria-label={$t("output.title")}
                 >

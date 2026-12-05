@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { NavigationItem } from "@milo-platform/ui/sidebar/navigation";
     import { onMount, untrack } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
     import { unifiedInboxId, type Account, type Folder, type Locale, type MailClient } from "../../shared/client";
@@ -126,22 +127,21 @@
 
         <DraftNavigation {client} {locale} />
         {#if unified && list.items.length}
-            <button type="button" class="mail-folder mail-unified-folder" data-selected={activeFolder === unifiedInboxId || undefined} aria-current={activeFolder === unifiedInboxId ? "page" : undefined} onclick={() => open(unified!)} title={t("unified")}>
-                <Icon name="inbox" />
-                <span class="mail-clip mail-folder-label">{t("unified")}</span>
-                {#if unified.unread}<span class="mail-unread-count" aria-label={t("cachedUnread") + ": " + unified.unread}>{unified.unread}</span>{/if}
-            </button>
+            <NavigationItem class="mail-unified-folder" selected={activeFolder === unifiedInboxId} label={t("unified")}
+                count={unified.unread || undefined} countLabel={t("cachedUnread") + ": " + unified.unread} onclick={() => open(unified!)}>
+                {#snippet icon()}<Icon name="inbox" />{/snippet}
+            </NavigationItem>
         {/if}
 
         <TreeView items={list.items} keyOf={(account) => account.id} isExpanded={(account) => expanded.has(account.id)} branchClass="mail-sidebar-account">
-            {#snippet header(account, isOpen)}
+            {#snippet header(account, isOpen, controls)}
                 {@const syncing = job.current?.kind === "sync" && job.current.accountId === account.id && job.current.state === "running"}
-                <div class="mail-sidebar-account-header">
-                    <button class="mail-sidebar-account-toggle" type="button" aria-expanded={isOpen} title={account.address} onclick={() => toggle(account.id)}>
+                <NavigationItem label={account.address} expanded={isOpen} {controls} onclick={() => toggle(account.id)}>
+                    {#snippet icon()}
                         <span class="mail-sidebar-chevron" class:expanded={isOpen}><Icon name="chevron" /></span>
                         <span class="mail-sidebar-account-icon"><Icon name="mail" /></span>
-                        <span class="mail-clip">{account.address}</span>
-                    </button>
+                    {/snippet}
+                    {#snippet actions()}
                     {#if account.host}
                         {#if syncing}
                             <button class="mail-sidebar-icon" type="button" title={t("cancelSync")} aria-label={t("cancelSync") + ": " + account.address} disabled={!!job.pending} onclick={job.cancel}>
@@ -153,7 +153,8 @@
                             </button>
                         {/if}
                     {/if}
-                </div>
+                    {/snippet}
+                </NavigationItem>
             {/snippet}
             {#snippet branchChildren(account)}
                 <FolderPicker {client} account={account.id} revision={job.current?.revision} {refreshVersion} {selected} {t} choose={(folder) => void open(folder)} />

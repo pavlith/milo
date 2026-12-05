@@ -6,13 +6,13 @@
     let { client, t, kind, select, exclude = [] }: {
         client: ContactClient; t: Translate; kind?: Kind; select: (contact: Summary) => void; exclude?: string[];
     } = $props();
-    function load(search: string) {
-        return client.list({ ...viewFor("all"), search, kind: kind ?? "" })
+    function load(search: string, signal: AbortSignal) {
+        return client.list({ ...viewFor("all"), search, kind: kind ?? "" }, "", signal)
             .then(({ items }) => items.filter((item) => !exclude.includes(item.id)));
     }
 </script>
 
 <ObjectSearchBox label={t(kind === "organization" ? "searchOrg" : "search")} {load} {select}
-    keyOf={(item) => item.id} failed={t("failed")} empty={t("noResults")}>
+    keyOf={(item) => item.id} loading={t("loading")} retry={t("retry")} failed={t("failed")} empty={t("noResults")}>
     {#snippet result(item)}<ContactPresenter value={item} />{/snippet}
 </ObjectSearchBox>

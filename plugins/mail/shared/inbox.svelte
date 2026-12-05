@@ -10,6 +10,11 @@
 </script>
 
 <script lang="ts">
+    import { Toolbar, ToolbarGroup } from "@milo-platform/ui/toolbar";
+    import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
+    import { ActionMenu, type ActionGroup } from "@milo-platform/ui/action-menu";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { Checkbox } from "@milo-platform/ui/checkbox";
     import { onMount, tick, untrack } from "svelte";
     import { unifiedInboxId, type Density, type Folder, type Locale, type MailClient, type Summary } from "./client";
@@ -22,7 +27,7 @@
     import MessageRow from "./mail-list-item.svelte";
     import Star from "./star-icon.svelte";
     import { listDateFormatter } from "@milo-platform/view/dates";
-    import { toggleSelection } from "@milo-platform/view/selection";
+    import { clearSelection as clearChecked, selectedCount, selectPage, toggleSelection } from "@milo-platform/view/selection";
     import { ListView, ListItem } from "@milo-platform/view/list";
     import { PageStatus } from "@milo-platform/view/page-status";
 
@@ -55,7 +60,23 @@
     let actionFailed = $state<"seenFailed" | "favoriteFailed">();
     let selectionMode = $state(false);
     let checked = $state<number[]>([]);
-    let contextId = $state<number>();
+    let menuItem = $state.raw<Summary>();
+    let menu: ActionMenu;
+    let surface: HTMLElement;
+    let menuGroups = $derived.by((): ActionGroup[] => {
+        const message = menuItem;
+        if (!message) return [];
+        return [{ id: "message", actions: [
+            { id: "read", label: t(message.Unread ? "markRead" : "markUnread"), disabled: job.busy,
+                run: () => mark([message.ID], !message.Unread, message.FolderID) },
+            { id: "open", label: t("openMessage"), run: () => open(message) },
+        ] }];
+    });
+
+    function showMenu(message: Summary, origin: HTMLElement) {
+        menuItem = message;
+        menu.show(origin);
+    }
     const maxSelection = 20;
     let selected = $state<number | undefined>(untrack(() => memory?.selectedId));
     let scroll = $state<HTMLDivElement>();
@@ -84,9 +105,8 @@
     let ownJob = $derived(job.lastStarted && job.current?.id === job.lastStarted && (job.current.kind === "seen" || job.current.kind === "favorite") ? job.current : undefined);
 
     function clearSelection() {
-        checked = [];
+        checked = clearChecked();
         selectionMode = false;
-        contextId = undefined;
     }
 
     function toggleChecked(id: number) {
@@ -100,7 +120,6 @@
         const ok = await job.start("seen", { folderId: source, ids: JSON.stringify(ids), unread: String(unread) });
         if (disposed) return;
         if (!ok) actionFailed = "seenFailed";
-        else contextId = undefined;
     }
 
     async function favorite(message: Summary) {
@@ -111,7 +130,7 @@
 
     $effect(() => {
         if (ownJob?.state === "done" && ownJob.kind === "seen") {
-            checked = [];
+            checked = clearChecked();
             selectionMode = false;
         }
     });
@@ -176,7 +195,6 @@
     }
 
     async function open(message: Summary) {
-        contextId = undefined;
         openingFailed = false;
         if (memory) {
             memory.search = search;
@@ -213,12 +231,12 @@
 <section
     data-density={mobile ? "touch" : density === "comfortable" ? "comfortable" : undefined}
     class={["mail-ui milo-form mail-workspace", mobile && "mail-touch", density === "comfortable" && "mail-comfortable"]}
-    aria-label={folderLabel(t, folder)}
+    aria-label={folderLabel(t, folder)} tabindex="-1" bind:this={surface}
 >
     <header class="mail-toolbar">
-        <div class="mail-flex">
+        <Toolbar aria-label={t("messageActions")}>
             <Segmented options={filters} value={filter} label={t("messageFilter")} change={changeFilter} />
-            <div class="mail-flex">
+            <ToolbarGroup label={t("messageActions")}>
                 {#if !unified}<Button variant="ghost" aria-pressed={selectionMode} disabled={job.busy} onclick={() => selectionMode ? clearSelection() : selectionMode = true}>{t(selectionMode ? "clearSelection" : "selectMessages")}</Button>{/if}
                 <Button variant="ghost" size="icon" title={t("refresh")} aria-label={t("refresh")} disabled={messages.loading} onclick={refresh}>
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 7A5.5 5.5 0 0 0 4 3.8L2 6m0 0V2m0 4h4m-3.5 3A5.5 5.5 0 0 0 12 12.2l2-2.2m0 0v4m0-4h-4"/></svg>
@@ -232,21 +250,25 @@
                         </Button>
                     {/if}
                 {/if}
-            </div>
-        </div>
+            </ToolbarGroup>
+        </Toolbar>
         <SearchInput value={search} label={t("search")} clearLabel={t("clearSearch")} change={searchFor} />
         {#if selectionMode}
-            <div class="mail-bulk-toolbar">
-                <span class="mail-muted" role="status">{t("selectedMessages", checked.length)} / {maxSelection}</span>
-                <Button variant="ghost" disabled={job.busy || !checked.length} onclick={() => mark([...checked], false)}>{t("markRead")}</Button>
-                <Button variant="ghost" disabled={job.busy || !checked.length} onclick={() => mark([...checked], true)}>{t("markUnread")}</Button>
-                <Button variant="ghost" disabled={job.busy} onclick={() => { checked = messages.items.slice(0, maxSelection).map((item) => item.ID); }}>{t("selectPage")}</Button>
-            </div>
+            <SelectionToolbar label={t("selectMessages")} count={selectedCount(checked)} limit={maxSelection}
+                selectedLabel={(count) => t("selectedMessages", count)} selectLabel={t("selectPage")} clearLabel={t("clearSelection")}
+                variant="ghost" busy={job.busy} pageAvailable={!!messages.items.length}
+                selectPage={() => { checked = selectPage(messages.items, (item) => item.ID, maxSelection); }}
+                clear={() => { checked = clearChecked(); }}>
+                {#snippet actions(disabled)}
+                    <Button variant="ghost" {disabled} onclick={() => mark([...checked], false)}>{t("markRead")}</Button>
+                    <Button variant="ghost" {disabled} onclick={() => mark([...checked], true)}>{t("markUnread")}</Button>
+                {/snippet}
+            </SelectionToolbar>
         {/if}
         {#if actionFailed || ownJob?.state === "failed"}
-            <p class="mail-error" role="alert">{t(actionFailed ?? jobLabel(ownJob))}</p>
+            <ErrorState message={t(actionFailed ?? jobLabel(ownJob))} />
         {:else if job.pending === "seen" || job.pending === "favorite" || ownJob?.state === "running"}
-            <p class="mail-muted" role="status">{t((job.pending ?? ownJob?.kind) === "favorite" ? "favoriteRunning" : "seenRunning")}</p>
+            <InlineStatus message={t((job.pending ?? ownJob?.kind) === "favorite" ? "favoriteRunning" : "seenRunning")} />
         {/if}
         {#if job.rejected === "sync" || job.rejected === "cancel"}
             <p class="mail-error" role="alert">{t(job.rejected === "cancel" ? "cancelFailed" : "syncStartFailed")}</p>
@@ -258,10 +280,12 @@
     </header>
 
     <div class={mobile ? "" : "mail-scroll"} bind:this={scroll}>
-        {#if openingFailed}<p class="mail-chrome mail-error" role="alert">{t("openFailed")}</p>{/if}
+        {#if openingFailed}<ErrorState class="mail-chrome" message={t("openFailed")} />{/if}
         <PageStatus page={messages} class={messages.failed ? "mail-chrome mail-error" : "mail-chrome mail-muted"}
             loading={t("loading")} failed={t("messagesFailed")}
-            empty={t(query.trim() ? "noMatches" : filter === "unread" ? "noUnread" : filter === "favorite" ? "noFavorites" : "noMessages")}>
+            empty={t(filter === "unread" ? "noUnread" : filter === "favorite" ? "noFavorites" : "noMessages")}
+            searching={!!search.trim()} noResults={t("noMatches")}>
+            {#snippet retryMore()}<Button variant="outline" onclick={messages.more}>{t("retry")}</Button>{/snippet}
             {#snippet retry()}<div class="mail-chrome"><Button variant="outline" onclick={refresh}>{t("retry")}</Button></div>{/snippet}
         </PageStatus>
         <ListView items={messages.items} keyOf={(message) => message.ID}>
@@ -277,28 +301,18 @@
                             </label>
                         {/if}
                         <MessageRow {message} {locale} {active} comfortable={density === "comfortable"} time={listDate(message.ReceivedAt)} {t} onclick={() => selectionMode ? toggleChecked(message.ID) : open(message)} onkeydown={(event) => {
-                            if (event.key === "Escape" && contextId !== undefined) {
+                            if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
                                 event.preventDefault();
-                                contextId = undefined;
-                            } else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
-                                event.preventDefault();
-                                contextId = message.ID;
+                                showMenu(message, event.currentTarget);
                             } else navigate(event);
-                        }} oncontextmenu={(event) => { event.preventDefault(); contextId = message.ID; }} />
+                        }} oncontextmenu={(event) => { event.preventDefault(); showMenu(message, event.currentTarget); }} />
                         <Button variant="ghost" size="icon" class={["mail-message-menu", message.Flagged && "mail-starred"].filter(Boolean).join(" ")} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd") + ": " + (message.Subject || t("noSubject"))} aria-pressed={!!message.Flagged} disabled={job.busy} onclick={() => favorite(message)}>
                             <Star filled={!!message.Flagged} />
                         </Button>
-                        <Button variant="ghost" size="icon" class="mail-message-menu" title={t("messageActions")} aria-label={t("messageActions") + ": " + (message.Subject || t("noSubject"))} aria-expanded={contextId === message.ID} onclick={() => contextId = contextId === message.ID ? undefined : message.ID}>
+                        <Button variant="ghost" size="icon" class="mail-message-menu" title={t("messageActions")} aria-label={t("messageActions") + ": " + (message.Subject || t("noSubject"))} aria-haspopup="dialog" onclick={(event) => showMenu(message, event.currentTarget)}>
                             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/></svg>
                         </Button>
                     </div>
-                    {#if contextId === message.ID}
-                        <div class="mail-message-actions" role="group" aria-label={t("messageActions")}>
-                            <Button variant="ghost" disabled={job.busy} onclick={() => mark([message.ID], !message.Unread, message.FolderID)}>{t(message.Unread ? "markRead" : "markUnread")}</Button>
-                            <Button variant="ghost" onclick={() => open(message)}>{t("openMessage")}</Button>
-                            <Button variant="ghost" onclick={() => contextId = undefined}>{t("closeActions")}</Button>
-                        </div>
-                    {/if}
                 </ListItem>
             {/snippet}
         </ListView>
@@ -308,4 +322,6 @@
             </div>
         {/if}
     </div>
+    <ActionMenu bind:this={menu} label={t("messageActions")} context={menuItem?.Subject || t("noSubject")}
+        closeLabel={t("closeActions")} groups={menuGroups} sheet={mobile} fallback={() => surface} />
 </section>

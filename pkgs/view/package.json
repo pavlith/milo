@@ -17,6 +17,7 @@
         "./presentation": "./src/presentation/index.ts",
         "./presenters": "./src/presentation/presenters.ts",
         "./selection": "./src/state/selection.ts",
+        "./selection-toolbar": "./src/collections/selection-toolbar/index.ts",
         "./sorting": "./src/state/sorting.ts",
         "./table": "./src/collections/table/index.ts",
         "./tree": "./src/collections/tree/index.ts"

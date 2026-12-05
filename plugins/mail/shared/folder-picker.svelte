@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { NavigationItem } from "@milo-platform/ui/sidebar/navigation";
+    import { PageStatus } from "@milo-platform/view/page-status";
     import { Select } from "@milo-platform/ui/select";
     import type { Folder, MailClient } from "./client";
     import { folderLabel, type Translate } from "./i18n";
@@ -55,16 +57,10 @@
     });
 </script>
 
-{#if list.loading && !list.loaded}
-    <p class="mail-muted mail-chrome" role="status">{t("loading")}</p>
-{:else if list.failed}
-    <div class="mail-chrome mail-stack">
-        <p class="mail-error" role="alert">{t("foldersFailed")}</p>
-        <div><Button variant="outline" onclick={() => list.refresh()}>{t("retry")}</Button></div>
-    </div>
-{:else if list.loaded && !options.length}
-    <p class="mail-muted mail-chrome">{t("noFolders")}</p>
-{/if}
+<PageStatus page={{ loaded: list.loaded, failed: list.failed, loading: list.loading, operation: list.operation, items: options }}
+    loading={t("loading")} failed={t("foldersFailed")} empty={t("noFolders")} class="mail-chrome">
+    {#snippet retry()}<Button variant="outline" onclick={list.retry}>{t("retry")}</Button>{/snippet}
+</PageStatus>
 
 {#if mobile && options.length}
     <label class="mail-select-label">
@@ -85,17 +81,10 @@
     <ListView items={options} keyOf={(folder) => folder.id}>
         {#snippet row(folder)}
             <ListItem>
-                <button
-                    class="mail-folder"
-                    data-selected={accountFolder?.id === folder.id || undefined}
-                    aria-current={accountFolder?.id === folder.id ? "page" : undefined}
-                    title={folder.unread ? `${folderLabel(t, folder)} · ${t("cachedUnread")}: ${folder.unread}` : folderLabel(t, folder)}
-                    onclick={() => choose(folder)}
-                >
-                    <Icon name={folderIcon(folder)} />
-                    <span class="mail-clip mail-folder-label">{folderLabel(t, folder)}</span>
-                    {#if folder.unread}<span class="mail-unread-count" aria-label={`${t("cachedUnread")}: ${folder.unread}`}>{folder.unread}</span>{/if}
-                </button>
+                <NavigationItem label={folderLabel(t, folder)} selected={accountFolder?.id === folder.id}
+                    count={folder.unread || undefined} countLabel={t("cachedUnread") + ": " + folder.unread} onclick={() => choose(folder)}>
+                    {#snippet icon()}<Icon name={folderIcon(folder)} />{/snippet}
+                </NavigationItem>
             </ListItem>
         {/snippet}
     </ListView>

@@ -3,7 +3,7 @@
     import type { Snippet } from "svelte";
     import ListView from "../collections/list/list-view.svelte";
     import ListItem from "../collections/list/list-item.svelte";
-    let { label, load, keyOf, select, result, failed, empty, minimum = 1, query = $bindable(""), showInput = true }: {
+    let { label, load, keyOf, select, result, failed, empty, loading, retry, minimum = 1, query = $bindable(""), showInput = true }: {
         label: string;
         load: (search: string, signal: AbortSignal) => Promise<readonly T[]>;
         keyOf: (item: T) => string | number;
@@ -11,6 +11,8 @@
         result: Snippet<[T]>;
         failed: string;
         empty: string;
+        loading?: string;
+        retry?: string;
         minimum?: number;
         query?: string;
         showInput?: boolean;
@@ -18,7 +20,9 @@
     let items = $state.raw<readonly T[]>([]);
     let status = $state<"idle" | "loading" | "ready" | "failed">("idle");
 
+    let revision = $state(0);
     $effect(() => {
+        revision;
         const input = query.trim();
         const search = load;
         items = [];
@@ -43,9 +47,11 @@
 
 {#if showInput}<Input type="search" aria-label={label} placeholder={label} bind:value={query} aria-busy={status === "loading"} />{/if}
 {#if status === "failed"}
-    <p role="status">{failed}</p>
+    <ErrorState message={failed} retry={retry ? retrySearch : undefined} />
+{:else if status === "loading" && loading}
+    <LoadingState message={loading} />
 {:else if status === "ready" && !items.length}
-    <p role="status">{empty}</p>
+    <EmptyState role="status" message={empty} />
 {:else if items.length}
     <ListView {items} {keyOf} aria-label={label}>
         {#snippet row(item)}
@@ -53,3 +59,5 @@
         {/snippet}
     </ListView>
 {/if}
+
+{#snippet retrySearch()}<Button variant="outline" onclick={() => revision++}>{retry}</Button>{/snippet}

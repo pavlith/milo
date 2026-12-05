@@ -1,9 +1,7 @@
 <script lang="ts">
-    import type { HTMLAttributes } from "svelte/elements";
+    import Feedback, { type FeedbackProps } from "../feedback.svelte";
 
-    let { message, ...attributes }: Omit<HTMLAttributes<HTMLParagraphElement>, "children"> & {
-        message: string;
-    } = $props();
+    let props: FeedbackProps = $props();
 </script>
 
-<p {...attributes}>{message}</p>
+<Feedback {...props} />

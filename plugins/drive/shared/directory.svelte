@@ -1,4 +1,10 @@
 <script lang="ts">
+    import { Toolbar } from "@milo-platform/ui/toolbar";
+    import { Breadcrumbs } from "@milo-platform/ui/breadcrumbs";
+    import { ActionMenu, type ActionGroup } from "@milo-platform/ui/action-menu";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { FormField } from "@milo-platform/ui/form-field";
+    import { Input } from "@milo-platform/ui/input";
     import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { SearchInput } from "@milo-platform/ui/search-input";
@@ -28,13 +34,26 @@
     let busy = $state(false);
     let progress = $state<number>();
     let currentTransfer: AbortController | undefined;
-    let dialog: HTMLDialogElement;
+    let menu: ActionMenu;
+    let menuTarget = $state.raw<Entry>();
+    let surface: HTMLElement;
+    let menuGroups = $derived.by((): ActionGroup[] => {
+        const entry = menuTarget;
+        if (!entry) return [];
+        return [{ id: "file", actions: trash ? [
+            { id: "restore", label: t("restoreTrash"), disabled: busy, run: () => run(() => client.trash(entry, true)) },
+        ] : [
+            { id: "rename", label: t("rename"), disabled: busy, run: () => edit(entry, "rename") },
+            { id: "move", label: t("move"), disabled: busy, run: () => edit(entry, "move") },
+            { id: "trash", label: t("moveToTrash"), disabled: busy, destructive: true, run: () => run(() => client.trash(entry)) },
+        ] }];
+    });
     const entries = paged(async (after, signal) => {
         const result = await client.list({ parent, search, trash, global }, after, signal);
         if (!after && !signal.aborted) path = result.path;
         return result;
     }, "", (entry: Entry) => entry.id);
-    let columns = $derived([{ id: "name", title: t("name") }, { id: "size", title: t("size") }, { id: "updated", title: t("updated") }, { id: "actions", title: t("actions") }]);
+    let columns = $derived([{ id: "name", title: t("name") }, { id: "size", title: t("size"), align: "end" as const }, { id: "updated", title: t("updated") }]);
 
     const open = (id: string) => void run(() => client.open(id), false);
     $effect(() => {
@@ -81,31 +100,29 @@
         progress = undefined;
     }
     function edit(entry: Entry, mode: "rename" | "move") {
-        target = entry; name = entry.name; form = mode; dialog.close();
+        target = entry; name = entry.name; form = mode;
     }
     const findFolder = async (value: string, signal: AbortSignal) =>
         (await client.list({ parent: "", search: value, trash: false, global: true }, "", signal)).items.filter((entry) => entry.kind === "folder");
 </script>
 
-<section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("title")}>
-    <nav class="plugin-row" aria-label={t("title")}>
-        <Button variant="ghost" onclick={() => open("root")}>{t("home")}</Button>
-        {#if trash}<strong>{t("trash")}</strong>
-        {:else}
-            {#each path as item (item.id)}
-                <Button variant="ghost" aria-current={item.id === parent ? "page" : undefined} onclick={() => open(item.id)}>{item.name}</Button>
-            {/each}
-            <Button variant="ghost" onclick={() => open("trash")}>{t("trash")}</Button>
-        {/if}
-    </nav>
-    <div class="plugin-row">
-        <SearchInput value={search} label={t("search")} clearLabel={t("clear")} maxlength={192} change={(value) => { search = value; }} />
+<section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("title")} tabindex="-1" bind:this={surface}>
+    <Toolbar aria-label={t("title")}>
+        <Breadcrumbs label={t("title")} collapseAfter={4} collapsedLabel={t("showPath")} items={[
+            { id: "root", label: t("home"), current: !trash && !parent, navigate: () => open("root") },
+            ...(!trash ? path.map((item) => ({ id: item.id, label: item.name, current: item.id === parent, navigate: () => open(item.id) })) : []),
+            ...(trash ? [{ id: "trash", label: t("trash"), current: true }] : []),
+        ]} />
+        {#if !trash}<Button variant="ghost" onclick={() => open("trash")}>{t("trash")}</Button>{/if}
+    </Toolbar>
+    <Toolbar aria-label={t("view")}>
+        {#snippet search()}<SearchInput value={search} label={t("search")} clearLabel={t("clear")} maxlength={192} change={(value) => { search = value; }} />{/snippet}
         {#if !trash}<FilterButton label={t("searchAll")} active={global} onclick={() => { global = !global; }} />{/if}
         {#if !mobile}<ViewSelector label={t("view")} value={layout} list={t("list")} table={t("table")} change={(value) => { layout = value; }} />{/if}
         <Button variant="ghost" disabled={entries.loading} onclick={() => entries.refresh()}>{t("refresh")}</Button>
-    </div>
+    </Toolbar>
     {#if !trash}
-        <div class="plugin-row">
+        <Toolbar aria-label={t("actions")} {busy}>
             <Button variant="outline" disabled={busy} onclick={() => { name = ""; form = "folder"; }}>{t("newFolder")}</Button>
             <label class="plugin-inline">{t("upload")}
                 <input type="file" multiple disabled={busy} onchange={(event) => {
@@ -113,7 +130,7 @@
                     event.currentTarget.value = "";
                 }} />
             </label>
-        </div>
+        </Toolbar>
     {/if}
     {#if progress !== undefined}
         <div class="plugin-row">
@@ -127,7 +144,9 @@
             if (form === "folder") void run(() => client.folder(parent, name));
             else if (target) { const entry = target; void run(() => client.move(entry, entry.parent, name)); }
         }}>
-            <label>{t("name")} <input required maxlength={240} bind:value={name} disabled={busy} /></label>
+            <FormField label={t("name")} required disabled={busy} horizontal>
+                {#snippet children(control)}<Input {...control} maxlength={240} bind:value={name} />{/snippet}
+            </FormField>
             <Button type="submit" variant="primary" disabled={busy}>{t("save")}</Button>
             <Button variant="outline" disabled={busy} onclick={() => { form = undefined; }}>{t("cancel")}</Button>
         </form>
@@ -145,22 +164,20 @@
             </div>
         </div>
     {/if}
-    {#if failed}<p role="alert">{t(failed)}</p>{/if}
-    <PageStatus page={entries} loading={t("loading")} failed={t("failed")} empty={t("empty")}>
-        {#snippet retry()}<Button variant="outline" onclick={() => entries.refresh()}>{t("retry")}</Button>{/snippet}
+    {#if failed}<ErrorState message={t(failed)} />{/if}
+    <PageStatus page={entries} loading={t("loading")} failed={t("failed")} empty={t("empty")} searching={!!search.trim()} noResults={t("noResults")}>
+        {#snippet retry()}<Button variant="outline" onclick={entries.retry}>{t("retry")}</Button>{/snippet}
     </PageStatus>
     {#if entries.items.length}
         {#if layout === "table" && !mobile}
-            <div class="plugin-table">
-                <DataTable items={entries.items} {columns} keyOf={(entry) => entry.id} aria-label={t("title")}>
-                    {#snippet cell(entry, column)}
-                        {#if column.id === "name"}{@render entryName(entry)}
-                        {:else if column.id === "size"}{entry.kind === "file" ? sizeLabel(entry.size, locale) : ""}
-                        {:else if column.id === "updated"}{new Intl.DateTimeFormat(locale).format(entry.updated)}
-                        {:else}{@render entryActions(entry)}{/if}
-                    {/snippet}
-                </DataTable>
-            </div>
+            <DataTable items={entries.items} {columns} keyOf={(entry) => entry.id} minWidth="28rem" aria-label={t("title")}
+                actions={{ label: t("actions"), render: entryActions }}>
+                {#snippet cell(entry, column)}
+                    {#if column.id === "name"}{@render entryName(entry)}
+                    {:else if column.id === "size"}{entry.kind === "file" ? sizeLabel(entry.size, locale) : ""}
+                    {:else if column.id === "updated"}{new Intl.DateTimeFormat(locale).format(entry.updated)}{/if}
+                {/snippet}
+            </DataTable>
         {:else}
             <ListView items={entries.items} keyOf={(entry) => entry.id}>
                 {#snippet row(entry)}
@@ -174,22 +191,8 @@
         {/if}
     {/if}
     {#if entries.next}<Button variant="outline" disabled={entries.loading} onclick={entries.more}>{t("more")}</Button>{/if}
-    <dialog bind:this={dialog} class="plugin-dialog" aria-label={t("actions")}>
-        {#if target}
-            {@const entry = target}
-            <div class="plugin-stack">
-                <strong>{entry.name}</strong>
-                {#if trash}
-                    <Button variant="outline" onclick={() => { dialog.close(); void run(() => client.trash(entry, true)); }}>{t("restoreTrash")}</Button>
-                {:else}
-                    <Button variant="outline" onclick={() => edit(entry, "rename")}>{t("rename")}</Button>
-                    <Button variant="outline" onclick={() => edit(entry, "move")}>{t("move")}</Button>
-                    <Button variant="outline" onclick={() => { dialog.close(); void run(() => client.trash(entry)); }}>{t("moveToTrash")}</Button>
-                {/if}
-                <Button variant="ghost" onclick={() => dialog.close()}>{t("cancel")}</Button>
-            </div>
-        {/if}
-    </dialog>
+    <ActionMenu bind:this={menu} label={t("actions")} context={menuTarget?.name} closeLabel={t("cancel")}
+        groups={menuGroups} sheet={mobile} fallback={() => surface} />
 </section>
 {#snippet entryName(entry: Entry)}
     {#if trash}<span class="plugin-grow">{entry.name} <small>{t(entry.kind)}</small></span>
@@ -199,5 +202,5 @@
 {/snippet}
 {#snippet entryActions(entry: Entry)}
     <Button variant="ghost" disabled={busy} aria-label={t("actions") + " " + entry.name}
-        onclick={() => { target = entry; dialog.showModal(); }}>{t("actions")}</Button>
+        aria-haspopup="dialog" onclick={(event) => { menuTarget = entry; menu.show(event.currentTarget); }}>{t("actions")}</Button>
 {/snippet}

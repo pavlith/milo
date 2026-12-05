@@ -4,42 +4,100 @@
         title: string;
         width?: string;
         cellClass?: string;
+        align?: "start" | "center" | "end";
+        sortable?: boolean;
+    }
+
+    export interface TableSort {
+        column: string;
+        direction: "ascending" | "descending";
     }
 </script>
 
 <script lang="ts" generics="T">
     import type { Snippet } from "svelte";
     import type { HTMLTableAttributes } from "svelte/elements";
+    import { Button } from "@milo-platform/ui/button";
 
-    let { items, columns, keyOf, cell, rowClass, ...attributes }: Omit<HTMLTableAttributes, "children"> & {
+    let { items, columns, keyOf, cell, rowClass, selected, selection, actions, sort, sortBy,
+        scroll = true, sticky, minWidth, ...attributes }: Omit<HTMLTableAttributes, "children"> & {
         items: readonly T[];
         columns: readonly TableColumn[];
         keyOf: (item: T) => string | number;
         cell: Snippet<[T, TableColumn]>;
         rowClass?: (item: T) => string | undefined;
+        selected?: (item: T) => boolean;
+        selection?: { label: string; render: Snippet<[T]> };
+        actions?: { label: string; render: Snippet<[T]> };
+        sort?: TableSort;
+        sortBy?: (sort: TableSort) => void;
+        scroll?: boolean;
+        sticky?: boolean;
+        minWidth?: string;
     } = $props();
+
+    function sortColumn(column: string) {
+        sortBy?.({ column, direction: sort?.column === column && sort.direction === "ascending" ? "descending" : "ascending" });
+    }
 </script>
 
-<table {...attributes}>
-    <colgroup>
-        {#each columns as column (column.id)}
-            <col style:width={column.width} />
-        {/each}
-    </colgroup>
-    <thead>
-        <tr>
+{#snippet table()}
+    <table {...attributes} class={["data-table", attributes.class]} class:sticky style:min-inline-size={minWidth}>
+        <colgroup>
+            {#if selection}<col />{/if}
             {#each columns as column (column.id)}
-                <th scope="col" class={column.cellClass}>{column.title}</th>
+                <col style:width={column.width} />
             {/each}
-        </tr>
-    </thead>
-    <tbody>
-        {#each items as item (keyOf(item))}
-            <tr class={rowClass?.(item)}>
+            {#if actions}<col />{/if}
+        </colgroup>
+        <thead>
+            <tr>
+                {#if selection}<th scope="col" class="control">{selection.label}</th>{/if}
                 {#each columns as column (column.id)}
-                    <td class={column.cellClass}>{@render cell(item, column)}</td>
+                    {@const direction = sort?.column === column.id ? sort.direction : undefined}
+                    <th scope="col" class={column.cellClass} style:text-align={column.align} aria-sort={direction}>
+                        {#if column.sortable && sortBy}
+                            <Button variant="ghost" onclick={() => sortColumn(column.id)}>
+                                {column.title}
+                                {#if direction}<span aria-hidden="true">{direction === "ascending" ? "↑" : "↓"}</span>{/if}
+                            </Button>
+                        {:else}{column.title}{/if}
+                    </th>
                 {/each}
+                {#if actions}<th scope="col" class="control">{actions.label}</th>{/if}
             </tr>
-        {/each}
-    </tbody>
-</table>
+        </thead>
+        <tbody>
+            {#each items as item (keyOf(item))}
+                <tr class={rowClass?.(item)} data-selected={selected?.(item) || undefined}>
+                    {#if selection}<td class="control">{@render selection.render(item)}</td>{/if}
+                    {#each columns as column (column.id)}
+                        <td class={column.cellClass} style:text-align={column.align}>{@render cell(item, column)}</td>
+                    {/each}
+                    {#if actions}<td class="control">{@render actions.render(item)}</td>{/if}
+                </tr>
+            {/each}
+        </tbody>
+    </table>
+{/snippet}
+
+{#if scroll}
+    <div class="scroll" role={attributes["aria-label"] ? "region" : undefined} aria-label={attributes["aria-label"]}
+        tabindex={attributes["aria-label"] ? 0 : undefined}>
+        {@render table()}
+    </div>
+{:else}
+    {@render table()}
+{/if}
+
+<style>
+    .scroll { min-inline-size: 0; max-inline-size: 100%; max-block-size: 100%; overflow: auto; }
+    .scroll:focus-visible { outline: var(--milo-focus-width) solid var(--ring); outline-offset: -2px; }
+    .data-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    th, td { padding: var(--milo-space-2) var(--milo-space-3); border-block-end: var(--milo-border-width) solid var(--border); text-align: start; overflow-wrap: anywhere; }
+    td { block-size: var(--milo-row); box-sizing: border-box; }
+    th :global(button), td :global(button) { max-inline-size: 100%; white-space: normal; text-align: start; }
+    .control { width: 1%; }
+    .sticky th { position: sticky; inset-block-start: 0; background: var(--background); }
+    tr[data-selected] td { background: var(--selection); color: var(--selection-foreground); }
+</style>

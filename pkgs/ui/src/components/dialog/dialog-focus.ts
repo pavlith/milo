@@ -5,32 +5,33 @@ export function dialogOrigin(focused: HTMLElement, byID: (id: string) => HTMLEle
     return trigger ? byID(trigger) : focused;
 }
 
-export function dialogFocus(fallback: string) {
+export function dialogFocus(fallback?: string | (() => HTMLElement | null | undefined)) {
     let origin: HTMLElement | null = null;
 
     return {
-        capture() {
-            const focused = document.activeElement;
+        capture(from?: HTMLElement) {
+            const focused = from ?? document.activeElement;
             origin =
                 focused instanceof HTMLElement && focused !== document.body
                     ? dialogOrigin(focused, (id) => document.getElementById(id))
                     : null;
         },
-        restore(event: Event) {
-            event.preventDefault();
+        restore(event?: Event) {
+            event?.preventDefault();
             const target = origin;
             origin = null;
             void tick().then(() => {
-                if (document.activeElement?.closest('[aria-modal="true"][data-state="open"]')) return;
-                if (
-                    target?.isConnected &&
-                    !target.matches(':disabled, [aria-disabled="true"]') &&
-                    !target.closest("[inert]")
-                ) {
-                    target.focus({ preventScroll: true });
-                    if (document.activeElement === target) return;
-                }
-                document.querySelector<HTMLElement>(fallback)?.focus({ preventScroll: true });
+                const modalSelector = 'dialog:modal, [aria-modal="true"][data-state="open"]';
+                const activeModal = document.activeElement?.closest(modalSelector);
+                const next = target?.isConnected && !target.matches(':disabled, [aria-disabled="true"]') &&
+                    !target.closest("[inert]") ? target : null;
+                if (activeModal && !activeModal.contains(next)) return;
+                if (!activeModal && document.querySelector(modalSelector)) return;
+                next?.focus({ preventScroll: true });
+                if (next && document.activeElement === next) return;
+                const alternate = typeof fallback === "function" ? fallback()
+                    : fallback ? document.querySelector<HTMLElement>(fallback) : null;
+                if (!activeModal || activeModal.contains(alternate ?? null)) alternate?.focus({ preventScroll: true });
             });
         },
     };

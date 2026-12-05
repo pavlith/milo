@@ -5,7 +5,7 @@
 
     let { message, locale, active, comfortable, time, t, onclick, onkeydown, oncontextmenu }: {
         message: Summary; locale: Locale; active: boolean; comfortable: boolean; time: string; t: Translate;
-        onclick: () => void; onkeydown: (event: KeyboardEvent) => void; oncontextmenu?: (event: MouseEvent) => void;
+        onclick: () => void; onkeydown: (event: KeyboardEvent & { currentTarget: HTMLButtonElement }) => void; oncontextmenu?: (event: MouseEvent & { currentTarget: HTMLButtonElement }) => void;
     } = $props();
     let sender = $derived(senderParts(message.From));
 </script>

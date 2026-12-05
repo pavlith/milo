@@ -1,4 +1,6 @@
 {
+    "showPath": "Show parent folders",
+    "noResults": "No matching files or folders.",
     "open": "Open",
     "back": "Back",
     "loading": "Loading…",

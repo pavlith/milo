@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { NavigationItem } from "@milo-platform/ui/sidebar/navigation";
     import { Button } from "@milo-platform/ui/button";
     import { newID, type ContactClient, type Group } from "./client";
     import type { Translate } from "./i18n";
@@ -47,7 +48,7 @@
     <ul class="plugin-stack">
         {#each groups as group (group.id)}
             <li class="plugin-row">
-                <Button variant="ghost" onclick={() => open(group.id)}>{group.name}</Button>
+                <NavigationItem class="plugin-grow" label={group.name} onclick={() => open(group.id)} />
                 <Button variant="ghost" disabled={busy} onclick={() => { editing = { ...group }; }}>{t("edit")}</Button>
                 <Button variant="ghost" disabled={busy} onclick={() => {
                     deletion = group;
