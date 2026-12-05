@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { ErrorState } from "@milo-platform/ui/error-state";
     import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
     import ExtensionSurface from "$lib/workbench/mobile/extension-surface.svelte";
     import { getMobileContext } from "$lib/workbench/mobile/context";
@@ -22,8 +24,10 @@
             saveCopy={save ?? undefined} shareCopy={share ? (copy, signal) => share({ file: copy }, signal) : undefined}
             onTitle={(value) => { if (tab) runtime.manager.setResourceTitle(tab, value); }} />
     {/snippet}
-    {#snippet loading(locale)}<p class="plugin-page" role="status">{translator(locale)("loading")}</p>{/snippet}
+    {#snippet loading(locale)}<LoadingState class="plugin-page" message={translator(locale)("loading")} />{/snippet}
     {#snippet failed(locale, retry)}
-        <p class="plugin-page" role="alert">{translator(locale)("failed")} <Button variant="outline" onclick={retry}>{translator(locale)("retry")}</Button></p>
+        <ErrorState class="plugin-page" message={translator(locale)("failed")}>
+            {#snippet action()}<Button variant="outline" onclick={retry}>{translator(locale)("retry")}</Button>{/snippet}
+        </ErrorState>
     {/snippet}
 </ExtensionSurface>
