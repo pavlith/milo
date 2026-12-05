@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { FormField } from "@milo-platform/ui/form-field";
     import { NavigationItem } from "@milo-platform/ui/sidebar/navigation";
     import { PageStatus } from "@milo-platform/view/page-status";
     import { Select } from "@milo-platform/ui/select";
@@ -63,9 +64,8 @@
 </PageStatus>
 
 {#if mobile && options.length}
-    <label class="mail-select-label">
-        {t("folder")}
-        <Select
+    <FormField label={t("folder")}>
+        {#snippet children(control)}<Select {...control}
             value={accountFolder?.id ?? ""}
             onchange={(event) => {
                 const folder = options.find(({ id }) => id === event.currentTarget.value);
@@ -75,8 +75,8 @@
             {#each options as folder (folder.id)}
                 <option value={folder.id}>{folderLabel(t, folder)}{folder.unread ? ` (${folder.unread})` : ""}</option>
             {/each}
-        </Select>
-    </label>
+        </Select>{/snippet}
+    </FormField>
 {:else if options.length}
     <ListView items={options} keyOf={(folder) => folder.id}>
         {#snippet row(folder)}
