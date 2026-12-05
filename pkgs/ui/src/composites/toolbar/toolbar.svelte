@@ -24,5 +24,5 @@
     /* Fixed Workbench rails keep their native geometry and own their overflow. */
     .chrome { flex-wrap: nowrap; gap: var(--milo-toolbar-gap, var(--milo-space-2)); }
     .search { flex: 1 1 12rem; min-inline-size: 0; }
-    .milo-toolbar:not(.chrome) > :global([data-slot="button"]) { min-block-size: var(--milo-toolbar-control); }
+    .milo-toolbar:not(.chrome) > :global([data-slot="button"]) { min-block-size: var(--milo-toolbar-control); white-space: normal; overflow-wrap: anywhere; }
 </style>
