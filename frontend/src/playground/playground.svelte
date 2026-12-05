@@ -60,13 +60,13 @@
         <h1>Milo UI Playground</h1>
         <p>Development-only fixture. All data and actions are local.</p>
         <Toolbar aria-label="Preview controls">
-            <label>Theme <Select value={dark ? "dark" : "light"} onchange={(event) => dark = event.currentTarget.value === "dark"}>
+            <label for="playground-theme">Theme <Select id="playground-theme" value={dark ? "dark" : "light"} onchange={(event) => dark = event.currentTarget.value === "dark"}>
                 <option value="light">Light</option><option value="dark">Dark</option>
             </Select></label>
-            <label>Density <Select value={density} onchange={(event) => density = event.currentTarget.value as Density}>
+            <label for="playground-density">Density <Select id="playground-density" value={density} onchange={(event) => density = event.currentTarget.value as Density}>
                 <option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="touch">Touch</option>
             </Select></label>
-            <label>Width <Select bind:value={width}>
+            <label for="playground-width">Width <Select id="playground-width" bind:value={width}>
                 <option value="auto">Available</option><option value="320px">320 px</option><option value="360px">360 px</option><option value="412px">412 px</option><option value="768px">768 px</option>
             </Select></label>
         </Toolbar>
@@ -87,8 +87,8 @@
                 {#snippet children(control)}<Textarea {...control} bind:value={notes} rows={3} />{/snippet}
             </FormField>
             <Toolbar aria-label="Form states">
-                <label><Checkbox bind:checked={invalid} /> Invalid field</label>
-                <label><Checkbox bind:checked /> Selected</label>
+                <label for="playground-invalid"><Checkbox id="playground-invalid" bind:checked={invalid} /> Invalid field</label>
+                <label for="playground-checked"><Checkbox id="playground-checked" bind:checked /> Selected</label>
             </Toolbar>
             <Progress value={65} aria-label="Example progress" />
         </section>
@@ -103,8 +103,8 @@
             <Toolbar aria-label="Overlay examples">
                 <Button onclick={(event) => confirm.show(event.currentTarget)}>Confirm</Button>
                 <Button onclick={(event) => menu.show(event.currentTarget)}>Actions</Button>
-                <label><Checkbox bind:checked={fail} /> Fail confirmation</label>
-                <label><Checkbox bind:checked={loading} /> Show loading</label>
+                <label for="playground-fail"><Checkbox id="playground-fail" bind:checked={fail} /> Fail confirmation</label>
+                <label for="playground-loading"><Checkbox id="playground-loading" bind:checked={loading} /> Show loading</label>
             </Toolbar>
             <InlineStatus message={status} />
             {#if loading}<LoadingState message="Loading example" />{/if}
