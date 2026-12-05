@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { Account } from "./client";
     import type { Translate } from "./i18n";
+    import { FormField } from "@milo-platform/ui/form-field";
     import { Button } from "@milo-platform/ui/button";
 
     let {
@@ -45,39 +46,28 @@
 </script>
 
 <form novalidate autocomplete="off" onsubmit={submit}>
-    <label>
-        {t("address")}
-        <input name="address" type="email" required maxlength="254" value={account?.address ?? ""} />
-    </label>
+    <FormField label={t("address")} required>
+        {#snippet children(control)}<input {...control} name="address" type="email" maxlength="254" value={account?.address ?? ""} />{/snippet}
+    </FormField>
     {#if !account}
-        <label>
-            {t("password")}
-            <input name="password" type="password" autocomplete="new-password" required maxlength="512" />
-        </label>
+        <FormField label={t("password")} required>
+            {#snippet children(control)}<input {...control} name="password" type="password" autocomplete="new-password" maxlength="512" />{/snippet}
+        </FormField>
     {/if}
-    <label>
-        {t("server")}
-        <input
-            name="host"
-            autocapitalize="off"
-            spellcheck="false"
-            required
-            maxlength="253"
-            value={account?.host ?? ""}
-        />
-    </label>
+    <FormField label={t("server")} required>
+        {#snippet children(control)}
+            <input {...control} name="host" autocapitalize="off" spellcheck="false" maxlength="253" value={account?.host ?? ""} />
+        {/snippet}
+    </FormField>
     <details>
         <summary>{t("advanced")}</summary>
         <div class="mail-stack">
-            <label>
-                {t("tlsPort")}
-                <input name="port" type="number" min="1" max="65535" value={account?.port ?? 993} />
-            </label>
-            <label>
-                {t("username")}
-                <input name="username" maxlength="254" value={account?.username ?? ""} />
-                <span class="mail-muted">{t("usernameDefault")}</span>
-            </label>
+            <FormField label={t("tlsPort")}>
+                {#snippet children(control)}<input {...control} name="port" type="number" min="1" max="65535" value={account?.port ?? 993} />{/snippet}
+            </FormField>
+            <FormField label={t("username")} description={t("usernameDefault")}>
+                {#snippet children(control)}<input {...control} name="username" maxlength="254" value={account?.username ?? ""} />{/snippet}
+            </FormField>
         </div>
     </details>
     {#if invalid}<p class="mail-error" role="alert">{t(invalid)}</p>{/if}

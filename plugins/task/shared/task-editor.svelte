@@ -6,7 +6,7 @@
     import { PageStatus } from "@milo-platform/view/page-status";
     import { Textarea } from "@milo-platform/ui/textarea";
     import { Button } from "@milo-platform/ui/button";
-    import { AttributeEditor } from "@milo-platform/view/presentation";
+    import { FormField } from "@milo-platform/ui/form-field";
     import { ValueSelector } from "@milo-platform/view/filters";
     import { ListView, ListItem } from "@milo-platform/view/list";
     import { paged } from "@milo-platform/view/pagination";
@@ -120,22 +120,22 @@
         {#if warning}<ErrorState message={t("actionFailed")} />{/if}
         <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); void save(); }}>
             <fieldset class="plugin-stack" disabled={busy}>
-                <AttributeEditor label={t("name")}>
-                    {#snippet control()}<input type="text" required maxlength={220} bind:value={current.title} />{/snippet}
-                </AttributeEditor>
+                <FormField label={t("name")} required>
+                    {#snippet children(field)}<input {...field} type="text" maxlength={220} bind:value={current.title} />{/snippet}
+                </FormField>
                 <div class="plugin-row">
                     <ValueSelector label={t("status")} value={current.status} options={statusOptions} change={(value) => { current.status = value; }} />
                     <ValueSelector label={t("priority")} value={current.priority} options={priorityOptions} change={(value) => { current.priority = value; }} />
-                    <AttributeEditor label={t("due")}>
-                        {#snippet control()}<input type="date" bind:value={current.due} />{/snippet}
-                    </AttributeEditor>
+                    <FormField label={t("due")}>
+                    {#snippet children(field)}<input {...field} type="date" bind:value={current.due} />{/snippet}
+                </FormField>
                 </div>
-                <AttributeEditor label={t("project")}>
-                    {#snippet control()}<input type="text" maxlength={120} bind:value={current.project} />{/snippet}
-                </AttributeEditor>
-                <AttributeEditor label={t("notes")}>
-                    {#snippet control()}<Textarea maxlength={3800} rows={6} bind:value={current.notes}></Textarea>{/snippet}
-                </AttributeEditor>
+                <FormField label={t("project")}>
+                    {#snippet children(field)}<input {...field} type="text" maxlength={120} bind:value={current.project} />{/snippet}
+                </FormField>
+                <FormField label={t("notes")}>
+                    {#snippet children(field)}<Textarea {...field} maxlength={3800} rows={6} bind:value={current.notes}></Textarea>{/snippet}
+                </FormField>
             </fieldset>
             <div class="plugin-row">
                 <Button type="submit" variant="primary" disabled={busy || (!dirty && !!current.revision)}>{t("save")}</Button>

@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { SettingsGroup, SettingsRow } from "@milo-platform/ui/settings";
+    import { FormField } from "@milo-platform/ui/form-field";
     import { Select } from "@milo-platform/ui/select";
     import { onMount, untrack } from "svelte";
     import type { Account, Density, Locale, MailClient } from "./shared/client";
@@ -106,15 +108,14 @@
 </script>
 
 <div class={["mail-ui milo-form mail-settings milo-settings-content", mobile && "mail-touch"]}>
-    <section class="milo-settings-group">
-        <div class="milo-settings-heading">
-            <h2>{t("accounts")}</h2>
+    <SettingsGroup title={t("accounts")}>
+        {#snippet actions()}
             {#if available}
                 <Button variant="primary" aria-expanded={addForm} aria-controls="mail-add-account" onclick={() => (addForm = !addForm)}>
                     <span aria-hidden="true">{addForm ? "−" : "+"}</span>{t("add")}
                 </Button>
             {/if}
-        </div>
+        {/snippet}
         {#if list.loading && !list.loaded}<p role="status">{t("loading")}</p>{/if}
         {#if list.failed}
             <p class="mail-error" role="alert">{t("accountsFailed")}</p>
@@ -173,16 +174,11 @@
                             <details>
                                 <summary>{t("changePassword")}</summary>
                                 <form novalidate autocomplete="off" onsubmit={(event) => replacePassword(event, account.id)}>
-                                    <label>
-                                        {t("newPassword")}
-                                        <input
-                                            name="password"
-                                            type="password"
-                                            autocomplete="new-password"
-                                            required
-                                            maxlength="512"
-                                        />
-                                    </label>
+                                    <FormField label={t("newPassword")} required>
+                                        {#snippet children(control)}
+                                            <input {...control} name="password" type="password" autocomplete="new-password" maxlength="512" />
+                                        {/snippet}
+                                    </FormField>
                                     {#if invalidPassword === account.id}<p class="mail-error" role="alert">
                                             {t("invalidPassword")}
                                         </p>{/if}
@@ -196,9 +192,8 @@
         {#if list.next}
             <div><Button variant="outline" disabled={list.loading} onclick={list.more}>{t("moreAccounts")}</Button></div>
         {/if}
-    </section>
-    <section class="milo-settings-group">
-        <div class="milo-settings-heading"><h2>{t("synchronization")}</h2></div>
+    </SettingsGroup>
+    <SettingsGroup title={t("synchronization")}>
         <p class="mail-muted">{t("syncHelp")}</p>
         {#if job.unavailable || job.rejected === "sync" || job.rejected === "cancel"}
             <p class="mail-error" role="alert">{t(job.unavailable ? "statusFailed" : rejected[job.rejected!])}</p>
@@ -214,21 +209,18 @@
             </div>
         {/if}
         {#each list.items as account (account.id)}
-            <div class="milo-settings-row">
-                <div class="milo-settings-copy">
+            <SettingsRow>
                     <strong>{account.address}</strong>
                     <p class="mail-muted">{account.lastSync ? t("lastSync") + " · " + date(account.lastSync) : t("noLastSync")}</p>
-                </div>
-                <div class="milo-settings-actions"><Button variant="outline" disabled={!available || job.busy} onclick={() => job.start("sync", { account: account.id })}>{t("sync")}</Button></div>
-            </div>
+                {#snippet actions()}<Button variant="outline" disabled={!available || job.busy} onclick={() => job.start("sync", { account: account.id })}>{t("sync")}</Button>{/snippet}
+            </SettingsRow>
         {/each}
-    </section>
-    <section class="milo-settings-group">
-        <div class="milo-settings-heading"><h2>{t("appearance")}</h2></div>
+    </SettingsGroup>
+    <SettingsGroup title={t("appearance")}>
         {#if densityFailed}<p class="mail-error" role="alert">{t("densityFailed")}</p>{/if}
-        <div class="milo-settings-row">
-            <label class="milo-settings-copy" for="mail-density">{t("density")}</label>
-            <div class="milo-settings-actions"><Select id="mail-density" class="milo-settings-select"
+        <SettingsRow>
+            <label for="mail-density">{t("density")}</label>
+            {#snippet actions()}<Select id="mail-density" class="milo-settings-select"
                 value={density}
                 disabled={!density || densityPending}
                 onchange={(event) => {
@@ -239,16 +231,15 @@
             >
                 <option value="compact">{t("compact")}</option>
                 <option value="comfortable">{t("comfortable")}</option>
-            </Select></div>
-        </div>
-    </section>
-    <section class="milo-settings-group">
-        <div class="milo-settings-heading"><h2>{t("developers")}</h2></div>
-        <div class="milo-settings-row">
-            <p class="mail-muted milo-settings-copy">{t("demoHelp")}</p>
-            <div class="milo-settings-actions"><Button variant="outline" disabled={demo === "running"} onclick={createDemo}>{t("demo")}</Button></div>
-        </div>
+            </Select>{/snippet}
+        </SettingsRow>
+    </SettingsGroup>
+    <SettingsGroup title={t("developers")}>
+        <SettingsRow>
+            <p class="mail-muted">{t("demoHelp")}</p>
+            {#snippet actions()}<Button variant="outline" disabled={demo === "running"} onclick={createDemo}>{t("demo")}</Button>{/snippet}
+        </SettingsRow>
         {#if demo === "done"}<p role="status">{t("demoDone")}</p>{/if}
         {#if demo === "failed"}<p class="mail-error" role="alert">{t("demoFailed")}</p>{/if}
-    </section>
+    </SettingsGroup>
 </div>

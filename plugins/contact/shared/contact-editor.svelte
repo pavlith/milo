@@ -1,7 +1,8 @@
 <script lang="ts">
     import { Textarea } from "@milo-platform/ui/textarea";
     import { onMount } from "svelte";
-    import { AttributeEditor, ObjectPresenter } from "@milo-platform/view/presentation";
+    import { FormField } from "@milo-platform/ui/form-field";
+    import { ObjectPresenter } from "@milo-platform/view/presentation";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { EmptyState } from "@milo-platform/ui/empty-state";
@@ -153,9 +154,9 @@
             <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); void save(); }}>
                 <fieldset class="plugin-stack" disabled={busy}>
                     <EditableAvatar name={current.name} image={contact.avatar} {t} change={(image) => { if (contact) contact.avatar = image; }} />
-                    <AttributeEditor label={t(contact.kind === "person" ? "name" : "orgName")}>
-                        {#snippet control()}<input bind:value={current.name} required maxlength="192" />{/snippet}
-                    </AttributeEditor>
+                    <FormField label={t(contact.kind === "person" ? "name" : "orgName")} required>
+                        {#snippet children(field)}<input {...field} bind:value={current.name} maxlength="192" />{/snippet}
+                    </FormField>
                     {#if contact.kind === "person"}
                         <div class="plugin-stack">
                             <span>{t("organization")}</span>
@@ -174,22 +175,22 @@
                                 }} />
                             {/if}
                         </div>
-                        <AttributeEditor label={t("jobTitle")}>
-                            {#snippet control()}<input bind:value={current.jobTitle} maxlength="192" />{/snippet}
-                        </AttributeEditor>
+                        <FormField label={t("jobTitle")}>
+                        {#snippet children(field)}<input {...field} bind:value={current.jobTitle} maxlength="192" />{/snippet}
+                    </FormField>
                     {/if}
                     <ChannelsEditor bind:channels={contact.channels} {t} />
-                    <AttributeEditor label={t("address")}>
-                        {#snippet control()}<Textarea bind:value={current.address} maxlength={480} rows={2}></Textarea>{/snippet}
-                    </AttributeEditor>
+                    <FormField label={t("address")}>
+                        {#snippet children(field)}<Textarea {...field} bind:value={current.address} maxlength={480} rows={2}></Textarea>{/snippet}
+                    </FormField>
                     {#if contact.kind === "person"}
-                        <AttributeEditor label={t("birthday")}>
-                            {#snippet control()}<input type="date" bind:value={current.birthday}/>{/snippet}
-                        </AttributeEditor>
+                        <FormField label={t("birthday")}>
+                        {#snippet children(field)}<input {...field} type="date" bind:value={current.birthday}/>{/snippet}
+                    </FormField>
                     {/if}
-                    <AttributeEditor label={t("notes")}>
-                        {#snippet control()}<Textarea bind:value={current.notes} maxlength={1200} rows={4}></Textarea>{/snippet}
-                    </AttributeEditor>
+                    <FormField label={t("notes")}>
+                        {#snippet children(field)}<Textarea {...field} bind:value={current.notes} maxlength={1200} rows={4}></Textarea>{/snippet}
+                    </FormField>
                     {#if groups.length}
                         <fieldset class="plugin-stack">
                             <legend>{t("groups")}</legend>

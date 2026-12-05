@@ -1,6 +1,6 @@
-.plugin-page label:has(> textarea) > textarea { display: block; width: min(100%, 38rem); }
-.plugin-page fieldset { padding: .5rem; border: 1px solid var(--border); border-radius: .35rem; }
-.plugin-page legend { padding-inline: .3rem; }
+.plugin-page textarea { display: block; width: min(100%, 38rem); }
+.plugin-page fieldset { padding: var(--milo-space-4); border: var(--milo-border-width) solid var(--border); border-radius: var(--milo-radius-surface); }
+.plugin-page legend { padding-inline: var(--milo-space-3); }
 .contact-inline, .contact-presenter { display: inline-flex; align-items: center; gap: .45rem; text-align: start; min-width: 0; }
 .contact-open {
     flex: 1;

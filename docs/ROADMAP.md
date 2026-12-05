@@ -11,7 +11,7 @@
 
 ## Shared UI
 
-UI04 composites and collection improvements are implemented. UI04.1 consolidates editor and picker feedback, pagination retry, native confirmation and addresses frontend diagnostics from `1192b62`. CI and native interaction acceptance are not yet confirmed. UI04.2–UI04.3 retain form adoption, CSS cleanup, regression coverage and final verification.
+UI04 composites and collection improvements are implemented. UI04.1 consolidates editor and picker feedback, pagination retry, native confirmation and addresses frontend diagnostics from `1192b62`. Linux amd64 and Android arm64 CI passed on `4d8cdc5`; native interaction acceptance remains pending. UI04.2 adopts FormField in Mail connection forms, Contacts and My Tasks editors, SettingsGroup/SettingsRow in Mail settings, and removes duplicated form styling. UI04.3 retains regression coverage, documentation consolidation and final verification.
 
 | Stage | Scope | Status |
 | --- | --- | --- |
