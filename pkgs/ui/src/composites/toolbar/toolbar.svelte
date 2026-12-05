@@ -18,7 +18,8 @@
 </div>
 
 <style>
-    .milo-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--milo-space-3); min-inline-size: 0; }
+    .milo-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--milo-space-3); }
+    .milo-toolbar:not(.chrome) { min-inline-size: 0; }
     .milo-toolbar:not(.chrome) > :global(*) { max-inline-size: 100%; }
     /* Fixed Workbench rails keep their native geometry and own their overflow. */
     .chrome { flex-wrap: nowrap; gap: var(--milo-toolbar-gap, var(--milo-space-2)); }
