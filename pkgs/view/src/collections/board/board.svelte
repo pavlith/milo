@@ -51,6 +51,7 @@
         max-block-size: 100%;
         align-items: stretch;
     }
+    .board:focus-visible { outline: var(--milo-focus-width) solid var(--ring); outline-offset: -2px; }
     .board > section {
         display: grid;
         align-content: start;
