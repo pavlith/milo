@@ -1,4 +1,9 @@
 <script lang="ts">
+    import { FormField } from "@milo-platform/ui/form-field";
+    import { Toolbar } from "@milo-platform/ui/toolbar";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { Input } from "@milo-platform/ui/input";
     import { Textarea } from "@milo-platform/ui/textarea";
     import { Select } from "@milo-platform/ui/select";
@@ -89,37 +94,54 @@
     });
 </script>
 <div class={["mail-ui milo-form mail-chrome mail-stack mail-composer",mobile&&"mail-touch"]}>
-    {#if loadFailed}<p class="mail-error" role="alert">{t("draftOpenFailed")}</p><Button variant="outline" onclick={load}>{t("retry")}</Button>
-    {:else if !loaded||!draft}<p role="status">{t("draftLoading")}</p>
+    {#if loadFailed}<ErrorState class="mail-error" message={t("draftOpenFailed")}>
+        {#snippet retry()}<Button variant="outline" onclick={load}>{t("retry")}</Button>{/snippet}
+    </ErrorState>
+    {:else if !loaded||!draft}<LoadingState message={t("draftLoading")} />
     {:else}
-        <div class="mail-flex">
+        <Toolbar aria-label={t("draft")}>
             <Button variant="primary" loading={job.busy} disabled={locked||saving||!draft.account||!(draft.to||draft.cc||draft.bcc)} onclick={send}>{t("sendMail")}</Button>
             <Button variant="outline" disabled={locked||saving||!draft.account||(!dirty&&draft.version>0)} onclick={()=>save()}>{t("saveDraft")}</Button>
-            <span class="mail-muted" role="status">{t(draft.state==="sent"?"sentLocal":draft.state==="uncertain"?"uncertain":draft.state==="sending"||sending?"sending":dirty?"draftUnsaved":draft.version?"draftSaved":"draft")}</span>
-        </div>
-        {#if own&&own.state!=="running"}<p class:mail-error={own.state==="failed"} role="status">{t(jobLabel(own))}</p>{/if}
-        {#if failed}<p class="mail-error" role="alert">{t("draftFailed")}</p>{/if}
-        {#if limit}<p class="mail-error" role="alert">{t("draftLimit")}</p>{/if}
-        {#if sendRejected}<p class="mail-error" role="alert">{t("draftSendRejected")}</p><Button variant="outline" disabled={job.busy} onclick={load}>{t("retry")}</Button>{/if}
-        {#if draft.state==="uncertain"}<p role="alert">{t("sendUncertain")}</p>{/if}
+            <InlineStatus class="mail-muted" message={t(draft.state==="sent"?"sentLocal":draft.state==="uncertain"?"uncertain":draft.state==="sending"||sending?"sending":dirty?"draftUnsaved":draft.version?"draftSaved":"draft")} />
+        </Toolbar>
+        {#if own&&own.state!=="running"}
+            {#if own.state==="failed"}<ErrorState class="mail-error" message={t(jobLabel(own))} />
+            {:else}<InlineStatus message={t(jobLabel(own))} />{/if}
+        {/if}
+        {#if failed}<ErrorState class="mail-error" message={t("draftFailed")} />{/if}
+        {#if limit}<ErrorState class="mail-error" message={t("draftLimit")} />{/if}
+        {#if sendRejected}<ErrorState class="mail-error" message={t("draftSendRejected")} /><Button variant="outline" disabled={job.busy} onclick={load}>{t("retry")}</Button>{/if}
+        {#if draft.state==="uncertain"}<ErrorState message={t("sendUncertain")} />{/if}
         {#if !accounts.length}<p class="mail-muted">{t("noAccounts")} <Button variant="ghost" onclick={()=>client.settings("add").catch(()=>{loadFailed=true;})}>{t("settings")}</Button></p>{/if}
-        <label>{t("account")}
-            <Select bind:value={draft.account} disabled={locked} onchange={edited}>
+        <FormField label={t("account")} disabled={locked}>
+            {#snippet children(control)}<Select {...control} bind:value={draft.account} onchange={edited}>
                 <option value="">{t("account")}</option>
                 {#if draft.account&&!accounts.some(a=>a.id===draft?.account)}<option value={draft.account}>{draft.account}</option>{/if}
                 {#each accounts as item (item.id)}<option value={item.id}>{item.address}</option>{/each}
-            </Select>
-        </label>
+            </Select>{/snippet}
+        </FormField>
         {#if next}<Button variant="outline" onclick={()=>more()}>{t("moreAccounts")}</Button>{/if}
-        <label>{t("to")}<Input bind:value={draft.to} oninput={() => { edited(); recipientEdited = true; }} disabled={locked} maxlength={512} /></label>
+        <FormField label={t("to")} disabled={locked}>
+            {#snippet children(control)}<Input {...control} bind:value={draft.to} oninput={() => { edited(); recipientEdited = true; }} maxlength={512} />{/snippet}
+        </FormField>
         {#if contactPickerAvailable && client.contactMail && !locked}
             <ContactRecipients api={client.contactMail} {t} value={draft.to} active={recipientEdited}
                 change={(value) => { if (draft) draft.to = value; recipientEdited = false; edited(); }} />
         {/if}
-        <label>{t("cc")}<Input bind:value={draft.cc} oninput={edited} disabled={locked} maxlength={512}/></label>
-        <label>{t("bcc")}<Input bind:value={draft.bcc} oninput={edited} disabled={locked} maxlength={512}/></label>
-        <label>{t("subject")}<Input bind:value={draft.subject} oninput={edited} disabled={locked} maxlength={512}/></label>
-        <label class="mail-compose-body">{t("body")}<Textarea bind:value={draft.body} oninput={edited} disabled={locked} maxlength={5000} rows={12}></Textarea></label>
+        <FormField label={t("cc")} disabled={locked}>
+            {#snippet children(control)}<Input {...control} bind:value={draft.cc} oninput={edited} maxlength={512}/>{/snippet}
+        </FormField>
+        <FormField label={t("bcc")} disabled={locked}>
+            {#snippet children(control)}<Input {...control} bind:value={draft.bcc} oninput={edited} maxlength={512}/>{/snippet}
+        </FormField>
+        <FormField label={t("subject")} disabled={locked}>
+            {#snippet children(control)}<Input {...control} bind:value={draft.subject} oninput={edited} maxlength={512}/>{/snippet}
+        </FormField>
+        <div class="mail-compose-body">
+            <FormField label={t("body")} disabled={locked}>
+                {#snippet children(control)}<Textarea {...control} bind:value={draft.body} oninput={edited} maxlength={5000} rows={12} />{/snippet}
+            </FormField>
+        </div>
         <p class="mail-muted">{t("draftCloseHint")}</p>
     {/if}
 </div>
