@@ -18,7 +18,7 @@ UI04 composites and collection improvements are implemented. UI04.1 consolidates
 | UI03 | Package Restructuring & UI Primitives Consolidation | Completed. Workbench and five standalone packages built, SDK and frontend checks passed |
 | UI04 | Composite Components & View System | Implementation and Linux/Android CI complete; browser and native interaction acceptance pending. See [Design system](DESIGN_SYSTEM.md#shared-compositions-and-views). |
 | UI05 | Workbench Architecture & UX | In progress: UI05.1 source layers and UI05.2–UI05.3 shared chrome actions, non-wrapping toolbars, navigation and responsive Header overflow, and UI05.4 editor toolbar, visual-order keyboard navigation, focus recovery and Command Center feedback, and UI05.5 shared Desktop/Android settings schema controls and search implemented. Native theme migration, extension contributions and persistence remain platform-owned. Final CI and interaction verification pending; proceed to UI06 after CI is green. |
-| UI06 | Plugins Architecture & UI Unification | Organize plugin internals and adopt shared composites in Mail, Contacts, Drive and My Tasks. |
+| UI06 | Plugins Architecture & UI Unification | In progress: UI06.1 documents and tests the common first-party plugin layout; UI06.2 adopts shared forms, toolbar and feedback in Mail composer, reader and connection adapters. Final Mail review and CI pending; next Contacts, Drive and My Tasks. |
 | UI07 | Mobile & Responsive Consolidation | Review narrow layouts, touch targets, safe areas and overlays across trusted surfaces. |
 | UI08 | Performance, Playground & Verification | Add the component playground, compare equivalent builds and profile runtime. Run native Linux and Android regression and accessibility checks. |
 
