@@ -3,7 +3,7 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { EmptyState } from "@milo-platform/ui/empty-state";
-    import { Select } from "@milo-platform/ui/select";
+    import SettingControl from "./setting-control.svelte";
     import ContributionContent from "@milo-platform/workbench/components/contribution-content.svelte";
     import type { SettingsPage } from "@milo-platform/workbench/contributions";
     import type { Readable } from "svelte/store";
@@ -12,7 +12,6 @@
     import { Button } from "@milo-platform/ui/button";
     import * as Dialog from "@milo-platform/ui/dialog";
     import { Input } from "@milo-platform/ui/input";
-    import { Switch } from "@milo-platform/ui/switch";
     import { t } from "$lib/i18n";
     import { PanelsTopLeft, Puzzle, RotateCcw, Search, Settings, SunMoon } from "@lucide/svelte";
     import { onDestroy } from "svelte";
@@ -23,6 +22,7 @@
         groupSettings,
         highlightSettingMatch,
         settingsSearchTerms,
+        settingOptionLabel,
     } from "./entries";
     import { useSystemState } from "../system-state";
     import { type SettingsNavigation, settingsFocus, settingsOpen } from "./dialog";
@@ -80,11 +80,7 @@
         const label = $t(key);
         return label === key ? category : label;
     };
-    const choiceLabel = (value: string) => {
-        const key = "settings.option." + value;
-        const label = $t(key);
-        return label === key ? value : label;
-    };
+    const choiceLabel = (value: string) => settingOptionLabel(value, $t);
 
     async function change(run: () => PromiseLike<unknown> | undefined) {
         error = "";
@@ -278,45 +274,19 @@
                                         </div>
                                     </div>
                                     {#snippet actions()}
-                                        {#if schema.kind === "choice"}
-                                            <Select
-                                                id={schema.id}
-                                                aria-describedby={descriptionID}
-                                                disabled={busy}
-                                                class="milo-settings-select"
-                                                value={value.text}
-                                                onchange={(event) => {
-                                                    const select = event.currentTarget;
-                                                    const text = select.value;
-                                                    select.value = value.text ?? "";
-                                                    if (text !== value.text)
-                                                        void change(() =>
-                                                            updateSetting(schema, (api) => api.Set(schema.id, { text }))
-                                                        );
-                                                }}
-                                            >
-                                                {#each schema.options ?? [] as option (option)}
-                                                    <option value={option}>{choiceLabel(option)}</option>
-                                                {/each}
-                                            </Select>
-                                        {:else}
-                                            <Switch
-                                                id={schema.id}
-                                                aria-describedby={descriptionID}
-                                                disabled={busy}
-                                                bind:checked={
-                                                    () => value.enabled ?? false,
-                                                    (enabled) => {
-                                                        if (enabled !== value.enabled)
-                                                            void change(() =>
-                                                                updateSetting(schema, (api) =>
-                                                                    api.Set(schema.id, { enabled })
-                                                                )
-                                                            );
-                                                    }
-                                                }
-                                            />
-                                        {/if}
+                                        <SettingControl
+                                            id={schema.id}
+                                            kind={schema.kind}
+                                            text={value.text}
+                                            enabled={value.enabled}
+                                            options={schema.options}
+                                            describedBy={descriptionID}
+                                            disabled={busy}
+                                            class="milo-settings-select"
+                                            change={(next) => void change(() =>
+                                                updateSetting(schema, (api) => api.Set(schema.id, next))
+                                            )}
+                                        />
                                         <Button
                                             size="icon-xs"
                                             variant="ghost"
