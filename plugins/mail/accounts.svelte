@@ -1,4 +1,8 @@
 <script lang="ts">
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { EmptyState } from "@milo-platform/ui/empty-state";
+    import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { SettingsGroup, SettingsRow } from "@milo-platform/ui/settings";
     import { FormField } from "@milo-platform/ui/form-field";
     import { Select } from "@milo-platform/ui/select";
@@ -116,18 +120,21 @@
                 </Button>
             {/if}
         {/snippet}
-        {#if list.loading && !list.loaded}<p role="status">{t("loading")}</p>{/if}
+        {#if list.loading && !list.loaded}<LoadingState message={t("loading")} />{/if}
         {#if list.failed}
-            <p class="mail-error" role="alert">{t("accountsFailed")}</p>
-            <div><Button variant="outline" onclick={reload}>{t("retry")}</Button></div>
+            <ErrorState class="mail-error" message={t("accountsFailed")}>
+                {#snippet retry()}<Button variant="outline" onclick={reload}>{t("retry")}</Button>{/snippet}
+            </ErrorState>
         {:else if list.loaded}
-            <p class={available ? "mail-muted" : "mail-error"} role={available ? "status" : "alert"}>{t(available ? "storageReady" : "storageUnavailable")}</p>
-            {#if !available}<div><Button variant="outline" onclick={reload}>{t("retry")}</Button></div>{/if}
-            {#if !list.items.length && !addForm}<p class="mail-settings-empty">{t("noAccounts")}</p>{/if}
+            {#if available}<InlineStatus message={t("storageReady")} />
+            {:else}<ErrorState class="mail-error" message={t("storageUnavailable")}>
+                {#snippet retry()}<Button variant="outline" onclick={reload}>{t("retry")}</Button>{/snippet}
+            </ErrorState>{/if}
+            {#if !list.items.length && !addForm}<EmptyState class="mail-settings-empty" message={t("noAccounts")} />{/if}
         {/if}
 
         {#if job.rejected && job.rejected !== "sync" && job.rejected !== "cancel"}
-            <p class="mail-error" role="alert">{t(rejected[job.rejected])}</p>
+            <ErrorState class="mail-error" message={t(rejected[job.rejected])} />
         {:else if job.current?.kind && job.current.kind !== "sync" && job.current.kind !== "seen" && job.current.kind !== "favorite" && job.current.kind !== "move" && job.current.kind !== "send"}
             <p
                 class:mail-error={job.current.state === "failed"}
@@ -217,7 +224,7 @@
         {/each}
     </SettingsGroup>
     <SettingsGroup title={t("appearance")}>
-        {#if densityFailed}<p class="mail-error" role="alert">{t("densityFailed")}</p>{/if}
+        {#if densityFailed}<ErrorState class="mail-error" message={t("densityFailed")} />{/if}
         <SettingsRow>
             <label for="mail-density">{t("density")}</label>
             {#snippet actions()}<Select id="mail-density" class="milo-settings-select"
@@ -239,7 +246,7 @@
             <p class="mail-muted">{t("demoHelp")}</p>
             {#snippet actions()}<Button variant="outline" disabled={demo === "running"} onclick={createDemo}>{t("demo")}</Button>{/snippet}
         </SettingsRow>
-        {#if demo === "done"}<p role="status">{t("demoDone")}</p>{/if}
-        {#if demo === "failed"}<p class="mail-error" role="alert">{t("demoFailed")}</p>{/if}
+        {#if demo === "done"}<InlineStatus message={t("demoDone")} />{/if}
+        {#if demo === "failed"}<ErrorState class="mail-error" message={t("demoFailed")} />{/if}
     </SettingsGroup>
 </div>
