@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Toolbar } from "@milo-platform/ui/toolbar";
     import { Button } from "@milo-platform/ui/button";
     import { AttributePresenter } from "@milo-platform/view/presentation";
     import ContactAvatar from "./contact-avatar.svelte";
@@ -12,11 +13,11 @@
 </script>
 
 <section class="plugin-stack" aria-label={contact.name}>
-    <div class="plugin-row">
+    <Toolbar aria-label={contact.name}>
         <ContactAvatar name={contact.name} image={contact.avatar} />
         <strong>{contact.name}</strong>
         {#if edit}<Button variant="ghost" onclick={edit}>{t("edit")}</Button>{/if}
-    </div>
+    </Toolbar>
     <dl class="contact-attributes">
         {#if organization}
             <AttributePresenter label={t("organization")}>
