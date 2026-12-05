@@ -30,6 +30,7 @@
         canMoveLeft: boolean;
         canMoveRight: boolean;
         onclick: () => void;
+        onkeydown?: (event: KeyboardEvent) => void;
         onclose: (type: CloseMode) => void;
         onpin: (pinned: boolean) => void;
         onmove: (direction: Direction) => void;
@@ -50,6 +51,7 @@
         canMoveLeft,
         canMoveRight,
         onclick,
+        onkeydown,
         onclose,
         onpin,
         onmove,
@@ -94,9 +96,7 @@
                     type="button"
                     class="ui-focus flex h-full min-w-0 items-center gap-1.5 px-2 text-sm"
                     aria-pressed={active}
-                    aria-label={preview || dirty
-                        ? `${name} · ${$t(dirty ? "workbench.editor.dirty" : "workbench.editor.preview")}`
-                        : undefined}
+                    aria-label={[name, pinned && $t("workbench.tab.pinned"), dirty && $t("workbench.editor.dirty"), preview && $t("workbench.editor.preview")].filter(Boolean).join(" · ")}
                     data-editor-tab-button={tabId}
                     title={name}
                     ondblclick={onpromote}
@@ -106,11 +106,12 @@
                         onclose("self");
                     }}
                     {onclick}
+                    {onkeydown}
                 >
-                    {#if Icon}<Icon class="text-muted-foreground size-toolbar-icon shrink-0" />{/if}
+                    {#if Icon}<Icon class="text-muted-foreground size-toolbar-icon shrink-0" aria-hidden="true" />{/if}
                     <span class="truncate" class:italic={preview}>{name}</span>
                     {#if pinned}
-                        <Pin size={12} class="text-muted-foreground shrink-0" aria-label={$t("workbench.tab.pinned")} />
+                        <Pin size={12} class="text-muted-foreground shrink-0" aria-hidden="true" />
                     {/if}
                 </button>
                 <Button
@@ -126,10 +127,12 @@
                     {#if dirty}
                         <Circle
                             size={8}
+                            aria-hidden="true"
                             class="size-2 fill-current group-hover/close:hidden group-focus-visible/close:hidden"
                         />
                     {/if}
                     <X
+                        aria-hidden="true"
                         class={cn(
                             "size-toolbar-icon",
                             dirty && "hidden group-hover/close:block group-focus-visible/close:block"
