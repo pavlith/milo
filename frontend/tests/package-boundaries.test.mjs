@@ -232,3 +232,28 @@ test("contacts, drive and tasks share editor and collection compositions", () =>
         for (const component of components) assert.ok(source.includes("<" + component), path + ": " + component);
     }
 });
+
+test("first-party extension entrypoints use shared connection feedback", () => {
+    const paths = [
+        "mail/frontend/src/app.svelte", "mail/mobile/connection.svelte",
+        "contact/frontend/src/app.svelte", "contact/mobile/connection.svelte",
+        "drive/frontend/src/app.svelte", "drive/mobile/surface.svelte",
+        "task/frontend/src/app.svelte", "task/mobile/surface.svelte",
+    ];
+    for (const path of paths) {
+        const source = readFileSync(resolve(root, "plugins", path), "utf8");
+        assert.match(source, /<LoadingState\b/, path);
+        assert.match(source, /<ErrorState\b/, path);
+        if (path.includes("/mobile/")) assert.match(source, /onclick=\{retry\}/, path);
+    }
+    const picker = readFileSync(resolve(root, "plugins/mail/shared/folder-picker.svelte"), "utf8");
+    assert.match(picker, /<FormField\b/);
+    const accounts = readFileSync(resolve(root, "plugins/mail/accounts.svelte"), "utf8");
+    for (const component of ["LoadingState", "ErrorState", "EmptyState", "InlineStatus"]) {
+        assert.ok(accounts.includes("<" + component));
+    }
+    const avatar = readFileSync(resolve(root, "plugins/contact/shared/editable-avatar.svelte"), "utf8");
+    assert.match(avatar, /<FormField\b/);
+    assert.match(avatar, /<ErrorState\b/);
+    assert.doesNotMatch(avatar, /<AttributeEditor\b/);
+});
