@@ -6,7 +6,7 @@
     import Terminal from "@lucide/svelte/icons/terminal";
     import { ToggleGroup } from "bits-ui";
     import { Button } from "@milo-platform/ui/button";
-    import { Switch } from "@milo-platform/ui/switch";
+    import SettingControl from "$lib/modules/settings/setting-control.svelte";
     import { t } from "$lib/i18n";
     import { actionIDs, workbenchOwner } from "@milo-platform/workbench/actions/ids";
     import { availableSettingsCategory, filterSettings, filterSettingsPages, groupSettings } from "$lib/modules/settings/entries";
@@ -140,16 +140,14 @@
                 {#if schema.kind === "boolean"}
                     <label class="flex min-h-(--mobile-touch) items-center justify-between gap-3" for={id}>
                         <span class="font-semibold" id={id + "-label"}>{$t(schema.label)}</span>
-                        <Switch
+                        <SettingControl
                             {id}
-                            aria-labelledby={id + "-label"}
-                            aria-describedby={id + "-description"}
-                            bind:checked={
-                                () => value.enabled ?? false,
-                                (enabled) =>
-                                    void change(() => updateSetting(schema, (api) => api.Set(schema.id, { enabled })))
-                            }
+                            kind={schema.kind}
+                            enabled={value.enabled}
+                            labelledBy={id + "-label"}
+                            describedBy={id + "-description"}
                             disabled={busy}
+                            change={(next) => void change(() => updateSetting(schema, (api) => api.Set(schema.id, next)))}
                         />
                     </label>
                 {:else}
@@ -161,22 +159,17 @@
                 {#if schema.id === themeID}
                     {@render themeOptions(id + "-label", schema.options ?? themeModes, busy)}
                 {:else if schema.kind === "choice"}
-                    <Select
+                    <SettingControl
+                        {id}
+                        kind={schema.kind}
+                        text={value.text}
+                        options={schema.options}
                         class="mobile-select"
-                        aria-labelledby={id + "-label"}
-                        aria-describedby={id + "-description"}
-                        value={value.text}
+                        labelledBy={id + "-label"}
+                        describedBy={id + "-description"}
                         disabled={busy}
-                        onchange={(event) => {
-                            const text = event.currentTarget.value;
-                            event.currentTarget.value = value.text ?? "";
-                            void change(() => updateSetting(schema, (api) => api.Set(schema.id, { text })));
-                        }}
-                    >
-                        {#each schema.options ?? [] as option (option)}
-                            <option value={option}>{$t("settings.option." + option)}</option>
-                        {/each}
-                    </Select>
+                        change={(next) => void change(() => updateSetting(schema, (api) => api.Set(schema.id, next)))}
+                    />
                 {/if}
                 {#if overridden || (schema.id === themeID && $preferences.temporary)}
                     <Button
