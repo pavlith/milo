@@ -11,13 +11,13 @@
 
 ## Shared UI
 
-UI04 composites and collection improvements are implemented. UI04.1 consolidates editor and picker feedback, pagination retry, native confirmation and addresses frontend diagnostics from `1192b62`. Linux amd64 and Android arm64 CI passed on `4d8cdc5`; native interaction acceptance remains pending. UI04.2 adopts FormField in Mail connection forms, Contacts and My Tasks editors, SettingsGroup/SettingsRow in Mail settings, and removes duplicated form styling. Linux amd64 and Android arm64 CI passed on `7c7987b`. UI04.3 adds pagination and focus regressions, composite export/consumer checks and design-system documentation. Final CI for this revision and native/browser interaction checks are pending.
+UI04 composites and collection improvements are implemented. UI04.1 consolidates editor and picker feedback, pagination retry, native confirmation and addresses frontend diagnostics from `1192b62`. Linux amd64 and Android arm64 CI passed on `4d8cdc5`; native interaction acceptance remains pending. UI04.2 adopts FormField in Mail connection forms, Contacts and My Tasks editors, SettingsGroup/SettingsRow in Mail settings, and removes duplicated form styling. Linux amd64 and Android arm64 CI passed on `7c7987b`. UI04.3 adds pagination and focus regressions, composite export/consumer checks and design-system documentation. Linux and Android CI passed on the later `7b57936` revision; native/browser interaction checks remain pending.
 
 | Stage | Scope | Status |
 | --- | --- | --- |
 | UI03 | Package Restructuring & UI Primitives Consolidation | Completed. Workbench and five standalone packages built, SDK and frontend checks passed |
-| UI04 | Composite Components & View System | Implementation complete; final CI and browser interaction acceptance pending. See [Design system](DESIGN_SYSTEM.md#shared-compositions-and-views). |
-| UI05 | Workbench Architecture & UX | In progress: source layer migration to `src/runtime`, `src/shared`, `src/desktop` and `src/mobile`, preserving existing package imports. Shared SettingsRow and feedback now serve system settings, contribution rendering, desktop editors and mobile states. Next: shell action composition, navigation and editor UX; CI pending. |
+| UI04 | Composite Components & View System | Implementation and Linux/Android CI complete; browser and native interaction acceptance pending. See [Design system](DESIGN_SYSTEM.md#shared-compositions-and-views). |
+| UI05 | Workbench Architecture & UX | In progress: UI05.1 source layers and UI05.2–UI05.3 shared chrome actions, non-wrapping toolbars, navigation and responsive Header overflow implemented; final CI and interaction verification pending. Next: editor navigation, Settings and cleanup. |
 | UI06 | Plugins Architecture & UI Unification | Organize plugin internals and adopt shared composites in Mail, Contacts, Drive and My Tasks. |
 | UI07 | Mobile & Responsive Consolidation | Review narrow layouts, touch targets, safe areas and overlays across trusted surfaces. |
 | UI08 | Performance, Playground & Verification | Add the component playground, compare equivalent builds and profile runtime. Run native Linux and Android regression and accessibility checks. |
