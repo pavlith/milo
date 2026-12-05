@@ -68,7 +68,7 @@
         inset: 0;
         margin: auto;
         inline-size: min(calc(100% - var(--milo-space-8) * 2), 24rem);
-        max-block-size: calc(100dvh - var(--milo-space-8) * 2);
+        max-block-size: calc(var(--mobile-visible-height, 100dvh) - var(--milo-space-8) * 2);
         padding: var(--milo-space-8);
         overflow: auto;
         overscroll-behavior: contain;
@@ -79,11 +79,11 @@
     }
     .milo-native-overlay::backdrop { background: var(--milo-native-scrim); }
     .sheet {
-        inset: auto 0 0;
+        inset: auto var(--mobile-right, env(safe-area-inset-right, 0px)) var(--mobile-obscured-bottom, 0px) var(--mobile-left, env(safe-area-inset-left, 0px));
         margin: 0 auto;
-        inline-size: min(100%, 32rem);
-        padding-inline: max(var(--milo-space-8), env(safe-area-inset-left), env(safe-area-inset-right));
-        padding-block-end: max(var(--milo-space-8), env(safe-area-inset-bottom));
+        inline-size: min(calc(100% - var(--mobile-left, env(safe-area-inset-left, 0px)) - var(--mobile-right, env(safe-area-inset-right, 0px))), 32rem);
+        padding-inline: var(--milo-space-8);
+        padding-block-end: max(var(--milo-space-8), var(--mobile-bottom, env(safe-area-inset-bottom, 0px)));
     }
     .content { display: grid; gap: var(--milo-space-4); min-inline-size: 0; overflow-wrap: anywhere; }
     :global(html:has(dialog.milo-native-overlay[open])) { overflow: hidden; }
