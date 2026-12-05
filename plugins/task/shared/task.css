@@ -1,3 +1,1 @@
-@import "@milo-platform/extension-ui/ui/workspace.css";
-
 .task-editor :is(input[type="text"], textarea) { width: min(100%, 42rem); }

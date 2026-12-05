@@ -1,3 +1,5 @@
 @import "tailwindcss";
 @import "@milo-platform/theme/extension.css";
+@import "@milo-platform/ui/controls.css";
+@import "@milo-platform/ui/workspace.css";
 @import "../../shared/drive.css";

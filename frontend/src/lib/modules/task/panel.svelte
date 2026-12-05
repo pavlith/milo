@@ -1,7 +1,8 @@
 <script lang="ts">
+    import { Select } from "@milo-platform/ui/select";
     import { Button } from "@milo-platform/ui/button";
     import { Progress } from "@milo-platform/ui/progress";
-    import ObjectPresenter from "@milo-platform/view/object-presenter.svelte";
+    import { ObjectPresenter } from "@milo-platform/view/presentation";
     import { taskPresentation, taskPresenters } from "./presenter";
     import type { PanelProps } from "@milo-platform/workbench/contributions";
     import { dateTime, numberFormat, t } from "$lib/i18n";
@@ -65,15 +66,15 @@
         <Portal to={toolbar}>
             <label class="flex items-center gap-2 text-xs">
                 {$t("task.filterStatus")}
-                <select
+                <Select
                     bind:value={filter}
-                    class="ui-focus border-input bg-background h-7 max-w-full min-w-0 rounded border px-1 text-xs"
+                    class="px-1 text-xs"
                 >
                     <option value="">{$t("task.allStatuses")}</option>
                     {#each statuses as status (status)}
                         <option value={status}>{$t("task.status." + status)}</option>
                     {/each}
-                </select>
+                </Select>
             </label>
         </Portal>
     {/if}

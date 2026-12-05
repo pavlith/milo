@@ -2,32 +2,49 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { appearanceColorTokens, colorTokens, normalizeDensity, tooltipDelay } from "@milo-platform/theme/appearance";
-import { colorTokens as sdkColorTokens } from "@milo-platform/extension-ui";
+import { apiVersion, colorTokens as sdkColorTokens } from "@milo-platform/extension-ui";
 
-const read = (path) => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
+const root = new URL("../../", import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), "utf8");
+const exportedSource = (specifier) => readFileSync(new URL(import.meta.resolve(specifier)), "utf8");
 
-test("portable SDK entrypoints delegate to shared components", () => {
+test("SDK v1 entrypoints delegate to shared controls and keep low-priority defaults", () => {
+    assert.equal(apiVersion, "1");
     for (const component of ["button", "avatar", "search-input", "segmented"]) {
-        assert.ok(read("sdk/typescript/ui/" + component + ".svelte").includes("@milo-platform/ui/portable/" + component + ".svelte"));
-        assert.ok(read("pkgs/ui/portable/" + component + ".svelte").includes("$props()"));
+        const adapter = exportedSource("@milo-platform/extension-ui/ui/" + component + ".svelte");
+        assert.ok(adapter.includes('from "@milo-platform/ui/' + component + '"'));
     }
-    assert.match(read("sdk/typescript/ui/styles.css"), /@milo-platform\/ui\/portable\/styles\.css/);
-    assert.match(read("sdk/typescript/ui/workspace.css"), /@milo-platform\/ui\/portable\/workspace\.css/);
-    assert.match(read("sdk/typescript/settings.css"), /@milo-platform\/ui\/settings\.css/);
+    assert.match(exportedSource("@milo-platform/extension-ui/ui/button.svelte"), /variant = "outline"/);
+    assert.match(exportedSource("@milo-platform/extension-ui/ui/surface.svelte"), /onAppearance/);
+    const styles = exportedSource("@milo-platform/extension-ui/ui/styles.css");
+    assert.match(styles, /@milo-platform\/theme\/tokens\.css" layer\(milo-ui-defaults\)/);
+    assert.match(styles, /@milo-platform\/ui\/controls\.css/);
+    const workspace = exportedSource("@milo-platform/extension-ui/ui/workspace.css");
+    assert.match(workspace, /@import "\.\/styles\.css";/);
+    assert.match(workspace, /@milo-platform\/ui\/workspace\.css/);
+    assert.match(exportedSource("@milo-platform/extension-ui/settings.css"), /@milo-platform\/ui\/settings\.css/);
 });
 
-test("host theme is sourced from the shared package", () => {
+function cssWithRelativeImports(url) {
+    return readFileSync(url, "utf8").replace(/@import "(\.\.?\/[^"]+)";/g, (_, relativePath) =>
+        cssWithRelativeImports(new URL(relativePath, url)));
+}
+const themeTokens = () => cssWithRelativeImports(new URL(import.meta.resolve("@milo-platform/theme/tokens.css")));
+
+test("host and isolated documents load the shared theme", () => {
     assert.match(read("frontend/src/main.css"), /@milo-platform\/theme\/styles\.css/);
     assert.doesNotMatch(read("frontend/src/main.css"), /--background\s*:/);
-    assert.match(read("pkgs/theme/tokens.css"), /--background:\s*#ffffff/);
-    assert.match(read("pkgs/theme/tokens.css"), /\.dark\s*\{/);
-    assert.match(read("pkgs/theme/styles.css"), /@theme inline/);
+    assert.match(themeTokens(), /--background:\s*#ffffff/);
+    assert.match(themeTokens(), /\.dark\s*\{/);
+    assert.match(themeTokens(), /prefers-reduced-motion: reduce/);
+    assert.match(exportedSource("@milo-platform/theme/styles.css"), /@theme inline/);
+    assert.match(exportedSource("@milo-platform/theme/extension.css"), /background: transparent/);
 });
 
 test("the public SDK keeps its color tuple and the bridge allowlist references defined tokens", () => {
     assert.equal(sdkColorTokens, colorTokens);
     assert.equal(colorTokens.length, 16);
-    const palette = read("pkgs/theme/tokens.css");
+    const palette = themeTokens();
     for (const token of appearanceColorTokens) assert.match(palette, new RegExp("--" + token + ":"));
     assert.equal(new Set(appearanceColorTokens).size, appearanceColorTokens.length);
     assert.equal(tooltipDelay, 450);
@@ -37,18 +54,34 @@ test("the public SDK keeps its color tuple and the bridge allowlist references d
     assert.equal(normalizeDensity("48px"), undefined);
 });
 
-test("shared shadcn groups expose package entrypoints", () => {
-    const manifest = JSON.parse(read("pkgs/ui/package.json"));
-    for (const group of ["alert-dialog","button","command","context-menu","dialog","dropdown-menu","input","input-group","menubar","popover","progress","resizable","sidebar","sonner","switch","tabs","tooltip"]) {
-        assert.equal(manifest.exports["./" + group], "./shadcn/" + group + "/index.ts");
-        assert.ok(read("pkgs/ui/shadcn/" + group + "/index.ts").length > 0);
+test("theme, UI and view expose explicit source entrypoints", () => {
+    for (const pkg of ["theme", "ui", "view"]) {
+        const manifest = JSON.parse(read("pkgs/" + pkg + "/package.json"));
+        for (const [entry, target] of Object.entries(manifest.exports)) {
+            assert.doesNotMatch(entry, /\*/);
+            assert.match(target, /^\.\/src\//);
+            assert.ok(exportedSource(manifest.name + entry.slice(1)).trim());
+        }
     }
-    assert.match(read("frontend/src/main.css"), /@source "\.\.\/\.\.\/pkgs\/ui\/shadcn"/);
+    for (const [entry, symbol] of [
+        ["alert-dialog", "Root"], ["avatar", "Avatar"], ["button", "Button"], ["checkbox", "Checkbox"],
+        ["command", "CommandDialog"], ["context-menu", "ContextMenuTrigger"], ["dialog", "Content"], ["dropdown-menu", "DropdownMenuTrigger"],
+        ["empty-state", "EmptyState"], ["input", "Input"], ["input-group", "Input"], ["menubar", "Root"],
+        ["popover", "Trigger"], ["progress", "Progress"], ["resizable", "ResizablePaneGroup"], ["search-input", "SearchInput"],
+        ["segmented", "Segmented"], ["select", "Select"], ["sidebar", "Provider"], ["sonner", "Toaster"],
+        ["switch", "Switch"], ["tabs", "Trigger"], ["textarea", "Textarea"], ["tooltip", "Provider"],
+    ]) {
+        assert.match(exportedSource("@milo-platform/ui/" + entry), new RegExp("\\b" + symbol + "\\b"), entry);
+    }
+    assert.throws(() => import.meta.resolve("@milo-platform/ui/src/components/button/button.svelte"), {
+        code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
+    });
+    assert.match(read("frontend/src/main.css"), /@source "\.\.\/\.\.\/pkgs\/ui\/src\/components"/);
 });
 
 test("localized UI depends on shared labels rather than host translation imports", () => {
     for (const component of ["dialog/dialog-content.svelte", "command/command-dialog.svelte", "sonner/sonner.svelte"]) {
-        const source = read("pkgs/ui/shadcn/" + component);
+        const source = read("pkgs/ui/src/components/" + component);
         assert.match(source, /useUILabels/);
         assert.doesNotMatch(source, /\$lib\//);
     }

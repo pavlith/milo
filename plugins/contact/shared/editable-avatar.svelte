@@ -1,6 +1,6 @@
 <script lang="ts">
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
-    import AttributeEditor from "@milo-platform/view/attribute-editor.svelte";
+    import { Button } from "@milo-platform/ui/button";
+    import { AttributeEditor } from "@milo-platform/view/presentation";
     import ContactAvatar from "./contact-avatar.svelte";
     import type { Translate } from "./i18n";
     let { name, image, change, t }: { name: string; image?: string; change: (image: string) => void; t: Translate } = $props();

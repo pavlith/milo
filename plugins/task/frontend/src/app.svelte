@@ -1,6 +1,6 @@
 <script lang="ts">
     import Surface from "@milo-platform/extension-ui/ui/surface.svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { Button } from "@milo-platform/ui/button";
     import TaskList from "../../shared/task-list.svelte";
     import TaskEditor from "../../shared/task-editor.svelte";
     import { statuses, taskClient } from "../../shared/client";

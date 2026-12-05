@@ -325,13 +325,8 @@
 }
 
 .mobile-select {
-    min-block-size: var(--mobile-touch);
     inline-size: 100%;
-    border: var(--mobile-border);
-    border-radius: var(--mobile-radius);
-    background: var(--background);
     padding-inline: var(--mobile-gap);
-    font-size: var(--mobile-input);
 }
 
 .mobile-shell [data-sonner-toast] :is(button, [role="button"]) {

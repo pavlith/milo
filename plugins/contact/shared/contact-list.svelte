@@ -1,18 +1,12 @@
 <script lang="ts">
     import { untrack } from "svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
-    import DataTable from "@milo-platform/view/data-table.svelte";
-    import PageStatus from "@milo-platform/view/page-status.svelte";
-    import FilterBar from "@milo-platform/view/filter-bar.svelte";
-    import FilterButton from "@milo-platform/view/filter-button.svelte";
-    import GroupedList from "@milo-platform/view/grouped-list.svelte";
-    import ListView from "@milo-platform/view/list-view.svelte";
-    import ListItem from "@milo-platform/view/list-item.svelte";
-    import ValueSelector from "@milo-platform/view/value-selector.svelte";
-    import ViewOptions from "@milo-platform/view/view-options.svelte";
-    import ViewSelector from "@milo-platform/view/view-selector.svelte";
-    import { latestRequest } from "@milo-platform/view/pagination";
-    import { paged } from "@milo-platform/view/paged.svelte";
+    import { Button } from "@milo-platform/ui/button";
+    import { DataTable } from "@milo-platform/view/table";
+    import { PageStatus } from "@milo-platform/view/page-status";
+    import { FilterBar, FilterButton, ValueSelector } from "@milo-platform/view/filters";
+    import { GroupedList, ListView, ListItem } from "@milo-platform/view/list";
+    import { ViewOptions, ViewSelector } from "@milo-platform/view/layout";
+    import { latestRequest, paged } from "@milo-platform/view/pagination";
     import ContactPresenter from "./contact-presenter.svelte";
     import ContactMultiSelect from "./contact-multi-select.svelte";
     import ContactSearch from "./contact-search.svelte";
@@ -107,12 +101,12 @@
     {#if mobile}<ContactsTabs {t} active={section} change={switchSection} />{/if}
     <div class="plugin-row">
         <Button variant="primary" onclick={() => launch(() => client.create("person"))}>{t("create")}</Button>
-        <Button onclick={() => launch(() => client.create("organization"))}>{t("createOrg")}</Button>
+        <Button variant="outline" onclick={() => launch(() => client.create("organization"))}>{t("createOrg")}</Button>
     </div>
     {#if failed}<p role="alert">{t("actionFailed")}</p>{/if}
     {#if groupError}
         <p role="alert">{t("failed")}</p>
-        <Button onclick={loadGroups}>{t("retry")}</Button>
+        <Button variant="outline" onclick={loadGroups}>{t("retry")}</Button>
     {/if}
     {#if section === "groups"}
         <Groups {client} {groups} {t} refresh={loadGroups} open={(id) => switchSection("group:" + id)} />
@@ -142,21 +136,21 @@
         {#if selectMode}
             <div class="plugin-row" role="group" aria-label={t("bulk")}>
                 <span role="status">{t("selected")} {selection.length}</span>
-                <Button onclick={() => { selection = list.items.slice(0, 24).map((item) => item.id); }}>{t("selectPage")}</Button>
-                <Button onclick={() => { selection = []; }}>{t("clear")}</Button>
-                <Button disabled={busy || !selection.length} onclick={() => batch("favorite", selected())}>{t("favorite")}</Button>
-                <Button disabled={busy || !selection.length} onclick={() => batch("unfavorite", selected())}>{t("unfavorite")}</Button>
+                <Button variant="outline" onclick={() => { selection = list.items.slice(0, 24).map((item) => item.id); }}>{t("selectPage")}</Button>
+                <Button variant="outline" onclick={() => { selection = []; }}>{t("clear")}</Button>
+                <Button variant="outline" disabled={busy || !selection.length} onclick={() => batch("favorite", selected())}>{t("favorite")}</Button>
+                <Button variant="outline" disabled={busy || !selection.length} onclick={() => batch("unfavorite", selected())}>{t("unfavorite")}</Button>
                 {#if groups.length}
                     <ValueSelector label={t("groups")} value={batchGroup} change={(group) => { batchGroup = group; }}
                         options={[{ value: "", label: t("none") }, ...groups.map((group) => ({ value: group.id, label: group.name }))]} />
-                    <Button disabled={busy || !selection.length || !batchGroup} onclick={() => batch("group", selected(), batchGroup)}>{t("assignGroup")}</Button>
-                    <Button disabled={busy || !selection.length || !batchGroup} onclick={() => batch("ungroup", selected(), batchGroup)}>{t("removeGroup")}</Button>
+                    <Button variant="outline" disabled={busy || !selection.length || !batchGroup} onclick={() => batch("group", selected(), batchGroup)}>{t("assignGroup")}</Button>
+                    <Button variant="outline" disabled={busy || !selection.length || !batchGroup} onclick={() => batch("ungroup", selected(), batchGroup)}>{t("removeGroup")}</Button>
                 {/if}
-                <Button disabled={busy || !selection.length} onclick={() => askDelete(selected())}>{t("delete")}</Button>
+                <Button variant="outline" disabled={busy || !selection.length} onclick={() => askDelete(selected())}>{t("delete")}</Button>
             </div>
         {/if}
         <PageStatus page={list} loading={t("loading")} failed={t("failed")} empty={t(view.search.trim() ? "noResults" : "empty")}>
-            {#snippet retry()}<Button onclick={() => list.refresh()}>{t("retry")}</Button>{/snippet}
+            {#snippet retry()}<Button variant="outline" onclick={() => list.refresh()}>{t("retry")}</Button>{/snippet}
         </PageStatus>
         {#if list.items.length}
             {#if layout === "table" && !mobile}
@@ -180,13 +174,13 @@
                 <ListView items={list.items} keyOf={(item) => item.id} row={listRow} aria-label={t("contacts")} />
             {/if}
         {/if}
-        {#if list.next}<Button disabled={list.loading} onclick={list.more}>{t("more")}</Button>{/if}
+        {#if list.next}<Button variant="outline" disabled={list.loading} onclick={list.more}>{t("more")}</Button>{/if}
     {/if}
     <dialog bind:this={deleteDialog} class="plugin-dialog" aria-label={t("delete")}>
         <p>{t("confirmDelete")}</p>
         <div class="plugin-row">
-            <Button onclick={() => { deleteDialog.close(); if (deletion) void batch("delete", deletion); }}>{t("delete")}</Button>
-            <Button onclick={() => deleteDialog.close()}>{t("cancel")}</Button>
+            <Button variant="outline" onclick={() => { deleteDialog.close(); if (deletion) void batch("delete", deletion); }}>{t("delete")}</Button>
+            <Button variant="outline" onclick={() => deleteDialog.close()}>{t("cancel")}</Button>
         </div>
     </dialog>
     <dialog bind:this={menu} class="plugin-dialog" aria-label={t("actions")}>
@@ -194,9 +188,9 @@
             {@const item = menuItem}
             <div class="plugin-stack">
                 <ContactPresenter value={item} />
-                <Button onclick={() => { menu.close(); void launch(() => client.open(item.id)); }}>{t("open")}</Button>
-                <Button onclick={() => { menu.close(); void batch(item.favorite ? "unfavorite" : "favorite", [item]); }}>{t(item.favorite ? "unfavorite" : "favorite")}</Button>
-                <Button onclick={() => { menu.close(); askDelete([item]); }}>{t("delete")}</Button>
+                <Button variant="outline" onclick={() => { menu.close(); void launch(() => client.open(item.id)); }}>{t("open")}</Button>
+                <Button variant="outline" onclick={() => { menu.close(); void batch(item.favorite ? "unfavorite" : "favorite", [item]); }}>{t(item.favorite ? "unfavorite" : "favorite")}</Button>
+                <Button variant="outline" onclick={() => { menu.close(); askDelete([item]); }}>{t("delete")}</Button>
                 <Button variant="ghost" onclick={() => menu.close()}>{t("cancel")}</Button>
             </div>
         {/if}

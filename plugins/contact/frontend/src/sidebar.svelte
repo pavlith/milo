@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { Button } from "@milo-platform/ui/button";
     import ContactsTabs from "../../shared/contacts-tabs.svelte";
     import { type ContactClient, type Group } from "../../shared/client";
     import { translator, type Locale } from "../../shared/i18n";
@@ -38,5 +38,5 @@
             {/each}
         </ul>
     {/if}
-    {#if failed}<p role="alert">{t("failed")}</p><Button onclick={refresh}>{t("retry")}</Button>{/if}
+    {#if failed}<p role="alert">{t("failed")}</p><Button variant="outline" onclick={refresh}>{t("retry")}</Button>{/if}
 </div>

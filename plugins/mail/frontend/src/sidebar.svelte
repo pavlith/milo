@@ -3,12 +3,12 @@
     import { SvelteSet } from "svelte/reactivity";
     import { unifiedInboxId, type Account, type Folder, type Locale, type MailClient } from "../../shared/client";
     import { jobLabel, translator } from "../../shared/i18n";
-    import { paged } from "@milo-platform/view/paged.svelte";
+    import { paged } from "@milo-platform/view/pagination";
     import { observeStatus } from "../../shared/status.svelte";
     import DraftNavigation from "../../shared/draft-navigation.svelte";
     import FolderPicker from "../../shared/folder-picker.svelte";
     import Icon from "../../shared/sidebar-icon.svelte";
-    import TreeView from "@milo-platform/view/tree-view.svelte";
+    import { TreeView } from "@milo-platform/view/tree";
 
     let { client, locale, activeFolder, subscribeRefresh }: {
         client: MailClient;

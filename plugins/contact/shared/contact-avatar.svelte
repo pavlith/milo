@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Avatar from "@milo-platform/extension-ui/ui/avatar.svelte";
+    import { Avatar } from "@milo-platform/ui/avatar";
     let { name, image }: { name: string; image?: string } = $props();
     let initials = $derived(name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0] ?? "").join("").toUpperCase());
 </script>

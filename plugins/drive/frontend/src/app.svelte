@@ -1,6 +1,6 @@
 <script lang="ts">
     import Surface from "@milo-platform/extension-ui/ui/surface.svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { Button } from "@milo-platform/ui/button";
     import Browser from "../../shared/browser.svelte";
     import { driveClient } from "../../shared/client";
     import { translator } from "../../shared/i18n";

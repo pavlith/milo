@@ -49,18 +49,17 @@ test("list dates preserve locale and reject invalid timestamps", () => {
 
 test("Mail and mobile Notifications consume keyed native lists from the view package", () => {
     const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
-    const manifest = JSON.parse(read("pkgs/view/package.json"));
-    for (const component of ["list-view", "list-item", "empty-state"]) {
-        assert.equal(manifest.exports["./" + component + ".svelte"], "./" + component + ".svelte");
-    }
-    const list = read("pkgs/view/list-view.svelte");
+    const listAPI = readFileSync(new URL(import.meta.resolve("@milo-platform/view/list")), "utf8");
+    assert.match(listAPI, /as ListView/);
+    assert.match(listAPI, /as ListItem/);
+    const list = read("pkgs/view/src/collections/list/list-view.svelte");
     assert.ok(list.includes("{#each items as item (keyOf(item))}"));
     assert.ok(list.includes("<ul {...attributes}>"));
-    assert.ok(read("pkgs/view/list-item.svelte").includes("<li {...attributes}>"));
+    assert.ok(read("pkgs/view/src/collections/list/list-item.svelte").includes("<li {...attributes}>"));
     for (const path of ["plugins/mail/shared/inbox.svelte", "frontend/src/lib/workbench/mobile/screens/notifications.svelte"]) {
         const source = read(path);
-        assert.ok(source.includes("@milo-platform/view/list-view.svelte"));
-        assert.ok(source.includes("@milo-platform/view/list-item.svelte"));
+        assert.match(source, /import \{[^}]*ListView[^}]*\} from "@milo-platform\/view\/list"/);
+        assert.match(source, /import \{[^}]*ListItem[^}]*\} from "@milo-platform\/view\/list"/);
         assert.ok(source.includes("<ListView"));
         assert.ok(source.includes("<ListItem"));
     }
@@ -83,11 +82,11 @@ test("view collection helpers preserve stable order, source arrays and multi-wor
 
 test("Mail sidebar shares disclosure branches while mounting folder queries only when expanded", () => {
     const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
-    const tree = read("pkgs/view/tree-view.svelte");
+    const tree = read("pkgs/view/src/collections/tree/tree-view.svelte");
     assert.ok(tree.includes("{#each items as item (keyOf(item))}"));
     assert.match(tree, /\{#if open\}\s*\{@render branchChildren\(item\)\}/);
     const sidebar = read("plugins/mail/frontend/src/sidebar.svelte");
-    assert.ok(sidebar.includes("@milo-platform/view/tree-view.svelte"));
+    assert.ok(sidebar.includes("@milo-platform/view/tree"));
     assert.ok(sidebar.includes("aria-expanded={isOpen}"));
     assert.match(sidebar, /\{#snippet branchChildren\(account\)\}\s*<FolderPicker/);
 });
@@ -102,7 +101,7 @@ test("presenter lookup is caller-owned and rejects inherited properties", () => 
 
 test("Logger uses native table semantics and both task views use a registered presenter", () => {
     const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
-    const table = read("pkgs/view/data-table.svelte");
+    const table = read("pkgs/view/src/collections/table/data-table.svelte");
     assert.match(table, /<th scope="col"/);
     assert.match(table, /\{#each items as item \(keyOf\(item\)\)\}/);
     assert.ok(table.includes("{@render cell(item, column)}"));

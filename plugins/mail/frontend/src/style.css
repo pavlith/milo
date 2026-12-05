@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "@milo-platform/theme/extension.css";
+@import "@milo-platform/ui/controls.css";
+@import "@milo-platform/ui/settings.css";
 @import "../../shared/mail.css";
 
 html,

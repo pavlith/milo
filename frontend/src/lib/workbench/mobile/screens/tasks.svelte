@@ -1,7 +1,7 @@
 <script lang="ts">
     import { Button } from "@milo-platform/ui/button";
     import { Progress } from "@milo-platform/ui/progress";
-    import ObjectPresenter from "@milo-platform/view/object-presenter.svelte";
+    import { ObjectPresenter } from "@milo-platform/view/presentation";
     import { taskPresentation, taskPresenters } from "$lib/modules/task/presenter";
     import { dateTime, numberFormat, t } from "$lib/i18n";
     import { useSystemState } from "$lib/modules/system-state";

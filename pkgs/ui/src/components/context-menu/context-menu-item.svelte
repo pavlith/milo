@@ -1,0 +1,24 @@
+<script lang="ts">
+    import { ContextMenu as ContextMenuPrimitive } from "bits-ui";
+    import { cn } from "../../internal/utils.js";
+
+    let {
+        ref = $bindable(null),
+        class: className,
+        inset,
+        variant = "default",
+        ...restProps
+    }: ContextMenuPrimitive.ItemProps & {
+        inset?: boolean;
+        variant?: "default" | "destructive";
+    } = $props();
+</script>
+
+<ContextMenuPrimitive.Item
+    bind:ref
+    data-slot="context-menu-item"
+    data-inset={inset}
+    data-variant={variant}
+    class={cn("menu-row group/context-menu-item data-[variant=destructive]:text-destructive", className)}
+    {...restProps}
+/>

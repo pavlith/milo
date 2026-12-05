@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Select } from "@milo-platform/ui/select";
     import { Switch } from "@milo-platform/ui/switch";
     import { Button } from "@milo-platform/ui/button";
     import * as Popover from "@milo-platform/ui/popover";
@@ -150,8 +151,8 @@
                 >
                     {$t("notify.new")}
                 </Button>
-                <select
-                    class="ui-focus border-input bg-background h-6 rounded border px-1 text-xs"
+                <Select
+                    class="px-1 text-xs"
                     aria-label={$t("notify.severityFilter")}
                     bind:value={severity}
                 >
@@ -159,7 +160,7 @@
                     {#each notificationSeverities as option (option)}
                         <option value={option}>{$t("notify.severity." + option)}</option>
                     {/each}
-                </select>
+                </Select>
             </div>
         </div>
         {#if error}<p role="alert" class="text-destructive px-3 py-2 text-xs">{error}</p>{/if}

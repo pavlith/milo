@@ -8,7 +8,13 @@
         "./contact-mail": "./contact-mail.ts",
         "./workspace": "./workspace.ts",
         "./settings.css": "./settings.css",
-        "./ui/*": "./ui/*"
+        "./ui/avatar.svelte": "./ui/avatar.svelte",
+        "./ui/button.svelte": "./ui/button.svelte",
+        "./ui/search-input.svelte": "./ui/search-input.svelte",
+        "./ui/segmented.svelte": "./ui/segmented.svelte",
+        "./ui/styles.css": "./ui/styles.css",
+        "./ui/surface.svelte": "./ui/surface.svelte",
+        "./ui/workspace.css": "./ui/workspace.css"
     },
     "imports": {
         "#i18n": "./i18n.ts",

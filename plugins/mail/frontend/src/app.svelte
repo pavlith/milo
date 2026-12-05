@@ -9,7 +9,7 @@
     import Sidebar from "./sidebar.svelte";
     import { activeMailboxFolder } from "../../shared/sidebar-selection";
     import StatusBar from "./status-bar.svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { Button } from "@milo-platform/ui/button";
     import Inbox from "../../shared/inbox.svelte";
     import Message from "../../shared/message.svelte";
 
@@ -74,7 +74,7 @@
             {:else if folderFailed || folder === null}
                 <div class="mail-ui milo-form mail-chrome mail-stack">
                     <p class="mail-error" role="alert">{t(folderFailed ? "foldersFailed" : "folderMissing")}</p>
-                    <div><Button onclick={readFolder}>{t("retry")}</Button></div>
+                    <div><Button variant="outline" onclick={readFolder}>{t("retry")}</Button></div>
                 </div>
             {:else}
                 <p class="mail-ui milo-form mail-chrome mail-muted" role="status">{t("loading")}</p>

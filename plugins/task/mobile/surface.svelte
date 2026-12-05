@@ -2,7 +2,7 @@
     import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
     import { getMobileContext } from "$lib/workbench/mobile/context";
     import ExtensionSurface from "$lib/workbench/mobile/extension-surface.svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { Button } from "@milo-platform/ui/button";
     import TaskList from "../shared/task-list.svelte";
     import TaskEditor from "../shared/task-editor.svelte";
     import { taskClient, owner } from "../shared/client";
@@ -26,6 +26,6 @@
     {/snippet}
     {#snippet loading(locale)}<p class="plugin-page" role="status">{translator(locale)("loading")}</p>{/snippet}
     {#snippet failed(locale, retry)}
-        <p class="plugin-page" role="alert">{translator(locale)("failed")} <Button onclick={retry}>{translator(locale)("retry")}</Button></p>
+        <p class="plugin-page" role="alert">{translator(locale)("failed")} <Button variant="outline" onclick={retry}>{translator(locale)("retry")}</Button></p>
     {/snippet}
 </ExtensionSurface>

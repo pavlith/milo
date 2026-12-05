@@ -1,13 +1,12 @@
 <script lang="ts">
     import { onMount, untrack } from "svelte";
-    import EmptyState from "@milo-platform/view/empty-state.svelte";
-    import ListItem from "@milo-platform/view/list-item.svelte";
-    import ListView from "@milo-platform/view/list-view.svelte";
-    import { paged } from "@milo-platform/view/paged.svelte";
+    import { EmptyState } from "@milo-platform/ui/empty-state";
+    import { ListItem, ListView } from "@milo-platform/view/list";
+    import { paged } from "@milo-platform/view/pagination";
     import type { Locale, MailClient } from "./client";
     import { translator } from "./i18n";
     import { observeStatus } from "./status.svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { Button } from "@milo-platform/ui/button";
 
     let { client, locale, mobile = false }: { client: MailClient; locale: Locale; mobile?: boolean } = $props();
     let t = $derived(translator(locale));
@@ -70,7 +69,7 @@
                 {/snippet}
             </ListView>
         {/if}
-        {#if drafts.next}<Button disabled={drafts.loading} onclick={drafts.more}>{t("draftMore")}</Button>{/if}
-        {#if drafts.failed}<Button onclick={() => drafts.refresh()}>{t("retry")}</Button>{/if}
+        {#if drafts.next}<Button variant="outline" disabled={drafts.loading} onclick={drafts.more}>{t("draftMore")}</Button>{/if}
+        {#if drafts.failed}<Button variant="outline" onclick={() => drafts.refresh()}>{t("retry")}</Button>{/if}
     {/if}
 </div>

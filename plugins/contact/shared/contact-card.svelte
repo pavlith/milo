@@ -1,6 +1,6 @@
 <script lang="ts">
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
-    import AttributePresenter from "@milo-platform/view/attribute-presenter.svelte";
+    import { Button } from "@milo-platform/ui/button";
+    import { AttributePresenter } from "@milo-platform/view/presentation";
     import ContactAvatar from "./contact-avatar.svelte";
     import ContactChannelPresenter from "./contact-channel-presenter.svelte";
     import OrganizationPresenter from "./organization-presenter.svelte";
@@ -49,7 +49,7 @@
     </dl>
     {#if write}
         {#each contact.channels.filter((channel) => channel.kind === "email") as channel (channel.value)}
-            <Button onclick={() => write?.(channel.value)}>{t("sendMail")} · {channel.value}</Button>
+            <Button variant="outline" onclick={() => write?.(channel.value)}>{t("sendMail")} · {channel.value}</Button>
         {/each}
     {/if}
 </section>

@@ -2,27 +2,13 @@
 @import "tw-animate-css";
 @import "@milo-platform/theme/styles.css";
 @import "@milo-platform/ui/tailwind.css";
-@source "../../pkgs/ui/shadcn";
+@import "@milo-platform/ui/controls.css";
+@import "@milo-platform/ui/workspace.css";
+@import "@milo-platform/ui/settings.css";
+@source "../../pkgs/ui/src/components";
 @source "../../pkgs/workbench/components";
 @source "../../pkgs/workbench/mobile";
 @source "../../plugins/mail/accounts.svelte";
-
-/* indeterminate progress bar */
-@theme {
-    --animate-progress: progress var(--milo-motion-progress) infinite linear;
-
-    @keyframes progress {
-        0% {
-            transform: translateX(0) scaleX(0);
-        }
-        40% {
-            transform: translateX(0) scaleX(0.4);
-        }
-        100% {
-            transform: translateX(100%) scaleX(0.5);
-        }
-    }
-}
 
 @layer base {
     * {

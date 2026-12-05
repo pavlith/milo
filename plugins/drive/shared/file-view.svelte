@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
-    import { paged } from "@milo-platform/view/paged.svelte";
+    import { Button } from "@milo-platform/ui/button";
+    import { paged } from "@milo-platform/view/pagination";
     import { sizeLabel, maxBytes, type DriveClient, type Entry, type Version } from "./client";
     import { translator, type Locale } from "./i18n";
 
@@ -101,20 +101,20 @@
                 if (file) void replace(file);
             }} />
         </label>
-        {#if canPreview}<Button disabled={loading || replacing} onclick={showPreview}>{t("preview")}</Button>{/if}
+        {#if canPreview}<Button variant="outline" disabled={loading || replacing} onclick={showPreview}>{t("preview")}</Button>{/if}
         {#if client.exportDrive}
-            <Button disabled={loading || replacing} onclick={() => run(async () => { await client.exportDrive?.(entry.id, version.version); })}>{t("export")}</Button>
+            <Button variant="outline" disabled={loading || replacing} onclick={() => run(async () => { await client.exportDrive?.(entry.id, version.version); })}>{t("export")}</Button>
         {:else if saveCopy || shareCopy}
             {#if response}
                 {@const copy = response}
-                {#if saveCopy}<Button onclick={() => run(() => saveCopy(copy, lifetime.signal))}>{t("export")}</Button>{/if}
-                {#if shareCopy}<Button onclick={() => run(() => shareCopy(copy, lifetime.signal))}>{t("share")}</Button>{/if}
+                {#if saveCopy}<Button variant="outline" onclick={() => run(() => saveCopy(copy, lifetime.signal))}>{t("export")}</Button>{/if}
+                {#if shareCopy}<Button variant="outline" onclick={() => run(() => shareCopy(copy, lifetime.signal))}>{t("share")}</Button>{/if}
             {:else}
-                <Button disabled={loading || replacing} onclick={() => run(async () => { response = await bytes(); })}>{t("prepareExport")}</Button>
+                <Button variant="outline" disabled={loading || replacing} onclick={() => run(async () => { response = await bytes(); })}>{t("prepareExport")}</Button>
             {/if}
         {:else}<small>{t("exportUnavailable")}</small>{/if}
         {#if selected}
-            <Button disabled={loading || replacing} onclick={() => run(async () => {
+            <Button variant="outline" disabled={loading || replacing} onclick={() => run(async () => {
                 if (!selected) return;
                 await client.restore(entry, selected.version);
                 selected = undefined;
@@ -132,7 +132,7 @@
     {:else if !canPreview}<small>{t("previewUnavailable")}</small>{/if}
     <section class="plugin-stack" aria-label={t("versions")}>
         <h3>{t("versions")}</h3>
-        {#if changes.failed}<p role="alert">{t("failed")}</p><Button onclick={() => changes.refresh()}>{t("retry")}</Button>{/if}
+        {#if changes.failed}<p role="alert">{t("failed")}</p><Button variant="outline" onclick={() => changes.refresh()}>{t("retry")}</Button>{/if}
         <ul>
             {#each changes.items as item (item.version)}
                 <li class="plugin-list-row">
@@ -144,6 +144,6 @@
                 </li>
             {/each}
         </ul>
-        {#if changes.next}<Button disabled={changes.loading} onclick={changes.more}>{t("more")}</Button>{/if}
+        {#if changes.next}<Button variant="outline" disabled={changes.loading} onclick={changes.more}>{t("more")}</Button>{/if}
     </section>
 </section>

@@ -1,7 +1,7 @@
 <script lang="ts">
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
-    import AttributeEditor from "@milo-platform/view/attribute-editor.svelte";
-    import ValueSelector from "@milo-platform/view/value-selector.svelte";
+    import { Button } from "@milo-platform/ui/button";
+    import { AttributeEditor } from "@milo-platform/view/presentation";
+    import { ValueSelector } from "@milo-platform/view/filters";
     import { channelKinds, type Channel } from "./client";
     import type { Translate } from "./i18n";
     let { channels = $bindable([]), t }: { channels?: Channel[]; t: Translate } = $props();
@@ -22,5 +22,5 @@
             <Button variant="ghost" onclick={() => { channels = channels.filter((_, i) => i !== index); }}>{t("remove")}</Button>
         </div>
     {/each}
-    <Button disabled={channels.length >= 16} onclick={() => { channels = [...channels, { kind: "email", value: "" }]; }}>{t("addChannel")}</Button>
+    <Button variant="outline" disabled={channels.length >= 16} onclick={() => { channels = [...channels, { kind: "email", value: "" }]; }}>{t("addChannel")}</Button>
 </fieldset>

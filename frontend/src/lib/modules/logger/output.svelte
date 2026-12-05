@@ -1,7 +1,9 @@
 <script lang="ts">
+    import { Checkbox } from "@milo-platform/ui/checkbox";
+    import { Select } from "@milo-platform/ui/select";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
-    import DataTable from "@milo-platform/view/data-table.svelte";
+    import { DataTable } from "@milo-platform/view/table";
     import type { TableColumn } from "@milo-platform/view/table";
     import type { PanelProps } from "@milo-platform/workbench/contributions";
     import { language, t } from "$lib/i18n";
@@ -29,7 +31,7 @@
 
     let { toolbar, visible }: PanelProps = $props();
     const actions = useActions();
-    const selectClass = "ui-focus border-input bg-background h-7 min-w-0 max-w-24 rounded border px-1 text-xs";
+    const selectClass = "max-w-24 px-1 text-xs";
     let level = $state<LogLevel>("");
     let owner = $state("");
     let query = $state("");
@@ -127,8 +129,7 @@
                 >
                     {#snippet cell(record, column)}
                         {#if column.id === "select"}
-                            <input
-                                type="checkbox"
+                            <Checkbox
                                 checked={selected.has(record.id)}
                                 aria-label={$t("output.select", record.id)}
                                 onchange={(event) =>
@@ -159,17 +160,17 @@
     {#if toolbar}
         <Portal to={toolbar}>
             <div class="flex min-w-0 flex-wrap items-center gap-1">
-                <select aria-label={$t("output.level")} bind:value={level} class={selectClass}>
+                <Select aria-label={$t("output.level")} bind:value={level} class={selectClass}>
                     <option value="">{$t("output.allLevels")}</option>
                     {#each levels as item (item)}
                         <option value={item}>{$t("settings.option." + item)}</option>
                     {/each}
-                </select>
-                <select aria-label={$t("output.owner")} bind:value={owner} class={selectClass}>
+                </Select>
+                <Select aria-label={$t("output.owner")} bind:value={owner} class={selectClass}>
                     <option value="">{$t("output.allOwners")}</option>
                     {#if owner && !owners.includes(owner)}<option value={owner}>{owner}</option>{/if}
                     {#each owners as item (item)}<option value={item}>{item}</option>{/each}
-                </select>
+                </Select>
                 <Input
                     bind:value={query}
                     type="search"

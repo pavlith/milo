@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Button } from "@milo-platform/ui/button";
     import { cn } from "@milo-platform/ui/utils";
     import {
         ContextMenu,
@@ -112,10 +113,11 @@
                         <Pin size={12} class="text-muted-foreground shrink-0" aria-label={$t("workbench.tab.pinned")} />
                     {/if}
                 </button>
-                <button
-                    type="button"
+                <Button
+                    variant="ghost"
+                    size="icon-xs"
                     class={cn(
-                        "group/close text-muted-foreground hover:bg-accent hover:text-foreground ui-focus mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm",
+                        "group/close text-muted-foreground mr-1 size-5 min-h-0",
                         !active && !dirty && "opacity-0 group-focus-within/tab:opacity-100 group-hover/tab:opacity-100"
                     )}
                     aria-label={$t("workbench.tab.close", name)}
@@ -124,7 +126,7 @@
                     {#if dirty}
                         <Circle
                             size={8}
-                            class="fill-current group-hover/close:hidden group-focus-visible/close:hidden"
+                            class="size-2 fill-current group-hover/close:hidden group-focus-visible/close:hidden"
                         />
                     {/if}
                     <X
@@ -133,7 +135,7 @@
                             dirty && "hidden group-hover/close:block group-focus-visible/close:block"
                         )}
                     />
-                </button>
+                </Button>
             </div>
         {/snippet}
     </ContextMenuTrigger>

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import "@milo-platform/extension-ui/settings.css";
+    import { Select } from "@milo-platform/ui/select";
     import ContributionContent from "@milo-platform/workbench/components/contribution-content.svelte";
     import type { SettingsPage } from "@milo-platform/workbench/contributions";
     import type { Readable } from "svelte/store";
@@ -275,11 +275,11 @@
                                     </div>
                                     <div class="milo-settings-actions">
                                         {#if schema.kind === "choice"}
-                                            <select
+                                            <Select
                                                 id={schema.id}
                                                 aria-describedby={descriptionID}
                                                 disabled={busy}
-                                                class="milo-settings-select ui-focus"
+                                                class="milo-settings-select"
                                                 value={value.text}
                                                 onchange={(event) => {
                                                     const select = event.currentTarget;
@@ -294,7 +294,7 @@
                                                 {#each schema.options ?? [] as option (option)}
                                                     <option value={option}>{choiceLabel(option)}</option>
                                                 {/each}
-                                            </select>
+                                            </Select>
                                         {:else}
                                             <Switch
                                                 id={schema.id}

@@ -1,0 +1,26 @@
+:root, [data-density="compact"] {
+    --milo-control: 28px;
+    --milo-row: 32px;
+    --milo-toolbar-control: var(--milo-control);
+    --milo-font-size: var(--milo-text-compact);
+    --milo-icon-size: var(--milo-icon-compact);
+    --milo-search-clear: 26px;
+}
+
+[data-density="comfortable"] {
+    --milo-control: 36px;
+    --milo-row: 40px;
+    --milo-toolbar-control: var(--milo-control);
+    --milo-font-size: var(--milo-text-comfortable);
+    --milo-icon-size: var(--milo-icon-compact);
+    --milo-search-clear: 32px;
+}
+
+[data-density="touch"] {
+    --milo-control: 48px;
+    --milo-row: 56px;
+    --milo-toolbar-control: var(--milo-control);
+    --milo-font-size: var(--milo-text-touch);
+    --milo-icon-size: var(--milo-icon-touch);
+    --milo-search-clear: 44px;
+}

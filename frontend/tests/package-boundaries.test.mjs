@@ -121,6 +121,10 @@ test("package boundary detection covers host aliases, package names, SDK paths a
 
 test("shared packages, plugins and host composition preserve source boundaries and declare imports", () => {
     const violations = [];
+    const explicitExports = new Map(["theme", "ui", "view"].map(area => {
+        const { name, exports } = manifests.get("pkgs/" + area);
+        return [name, exports];
+    }));
     function walk(dir) {
         for (const entry of readdirSync(dir, { withFileTypes: true })) {
             if (["node_modules", "dist", "build", ".git"].includes(entry.name)) continue;
@@ -136,6 +140,10 @@ test("shared packages, plugins and host composition preserve source boundaries a
                     const name = packageName(specifier);
                     if (pkg && name && name !== pkg.name && !Object.hasOwn(declarations(pkg), name)) {
                         violations.push(path + " uses undeclared dependency " + name);
+                    }
+                    const exports = explicitExports.get(name);
+                    if (exports && !Object.hasOwn(exports, "." + specifier.slice(name.length))) {
+                        violations.push(path + " uses a private entrypoint " + specifier);
                     }
                 }
             } else if (entry.isFile() && entry.name === "package.json") {

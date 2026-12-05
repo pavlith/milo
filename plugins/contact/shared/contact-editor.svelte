@@ -1,9 +1,9 @@
 <script lang="ts">
+    import { Textarea } from "@milo-platform/ui/textarea";
     import { onMount } from "svelte";
-    import AttributeEditor from "@milo-platform/view/attribute-editor.svelte";
-    import EmptyState from "@milo-platform/view/empty-state.svelte";
-    import ObjectPresenter from "@milo-platform/view/object-presenter.svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { AttributeEditor, ObjectPresenter } from "@milo-platform/view/presentation";
+    import { EmptyState } from "@milo-platform/ui/empty-state";
+    import { Button } from "@milo-platform/ui/button";
     import { blank, resourceContact, type Contact, type ContactClient, type Group, type Summary } from "./client";
     import { translator, type Locale } from "./i18n";
     import ChannelsEditor from "./channels-editor.svelte";
@@ -140,7 +140,7 @@
 <section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("details")}>
     {#if loading}<EmptyState role="status" message={t("loading")} />
     {:else if failed}
-        <EmptyState role="alert" message={t("failed")} /><Button onclick={load}>{t("retry")}</Button>
+        <EmptyState role="alert" message={t("failed")} /><Button variant="outline" onclick={load}>{t("retry")}</Button>
     {:else if !contact}<EmptyState message={t("missing")} />
     {:else}
         {@const current = contact}
@@ -176,7 +176,7 @@
                     {/if}
                     <ChannelsEditor bind:channels={contact.channels} {t} />
                     <AttributeEditor label={t("address")}>
-                        {#snippet control()}<textarea bind:value={current.address} maxlength="480" rows="2"></textarea>{/snippet}
+                        {#snippet control()}<Textarea bind:value={current.address} maxlength={480} rows={2}></Textarea>{/snippet}
                     </AttributeEditor>
                     {#if contact.kind === "person"}
                         <AttributeEditor label={t("birthday")}>
@@ -184,7 +184,7 @@
                         </AttributeEditor>
                     {/if}
                     <AttributeEditor label={t("notes")}>
-                        {#snippet control()}<textarea bind:value={current.notes} maxlength="1200" rows="4"></textarea>{/snippet}
+                        {#snippet control()}<Textarea bind:value={current.notes} maxlength={1200} rows={4}></Textarea>{/snippet}
                     </AttributeEditor>
                     {#if groups.length}
                         <fieldset class="plugin-stack">
@@ -198,7 +198,7 @@
                 <div class="plugin-row">
                     <Button type="submit" variant="primary" disabled={busy || (!dirty && !!contact.revision)}>{t("save")}</Button>
                     {#if contact.revision}
-                        <Button disabled={busy} onclick={() => {
+                        <Button variant="outline" disabled={busy} onclick={() => {
                             if (!dirty) editing = false;
                             else void load();
                         }}>{t(dirty ? "discard" : "cancel")}</Button>
@@ -216,7 +216,7 @@
                 <section class="plugin-stack" aria-label={t("duplicates")}>
                     <h3>{t("duplicates")}</h3>
                     {#each duplicates as duplicate (duplicate.id)}
-                        <Button onclick={() => compare(duplicate)}>
+                        <Button variant="outline" onclick={() => compare(duplicate)}>
                             <ObjectPresenter value={duplicate} kind={duplicate.kind} {presenters} />
                         </Button>
                     {/each}

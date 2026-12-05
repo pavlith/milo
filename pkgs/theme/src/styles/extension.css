@@ -1,0 +1,14 @@
+@import "./tailwind.css";
+
+html,
+body {
+    min-height: 100%;
+    margin: 0;
+}
+
+body {
+    background: transparent;
+    color: var(--foreground);
+    font-family: var(--milo-font-sans);
+    font-size: var(--milo-font-size);
+}

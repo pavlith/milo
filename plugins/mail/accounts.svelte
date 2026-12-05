@@ -1,12 +1,13 @@
 <script lang="ts">
+    import { Select } from "@milo-platform/ui/select";
     import { onMount, untrack } from "svelte";
     import type { Account, Density, Locale, MailClient } from "./shared/client";
     import { dateFormatter, jobLabel, translator, type Label } from "./shared/i18n";
-    import { paged } from "@milo-platform/view/paged.svelte";
+    import { paged } from "@milo-platform/view/pagination";
     import { observeStatus } from "./shared/status.svelte";
     import SMTPForm from "./shared/smtp-form.svelte";
     import AccountForm from "./shared/account-form.svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { Button, buttonVariants } from "@milo-platform/ui/button";
 
     let {
         client,
@@ -117,10 +118,10 @@
         {#if list.loading && !list.loaded}<p role="status">{t("loading")}</p>{/if}
         {#if list.failed}
             <p class="mail-error" role="alert">{t("accountsFailed")}</p>
-            <div><Button onclick={reload}>{t("retry")}</Button></div>
+            <div><Button variant="outline" onclick={reload}>{t("retry")}</Button></div>
         {:else if list.loaded}
             <p class={available ? "mail-muted" : "mail-error"} role={available ? "status" : "alert"}>{t(available ? "storageReady" : "storageUnavailable")}</p>
-            {#if !available}<div><Button onclick={reload}>{t("retry")}</Button></div>{/if}
+            {#if !available}<div><Button variant="outline" onclick={reload}>{t("retry")}</Button></div>{/if}
             {#if !list.items.length && !addForm}<p class="mail-settings-empty">{t("noAccounts")}</p>{/if}
         {/if}
 
@@ -150,7 +151,7 @@
                         <strong>{account.address}</strong>
                         <span class="mail-muted">{account.host} · TLS {account.port} · {account.username}</span>
                     </span>
-                    <span class="milo-ui-button mail-manage-label">{t("manage")} <span aria-hidden="true" class="mail-disclosure">⌄</span></span>
+                    <span class={buttonVariants({ variant: "outline", class: "mail-manage-label" })}>{t("manage")} <span aria-hidden="true" class="mail-disclosure">⌄</span></span>
                 </summary>
                 <div class="mail-stack mail-settings-form">
                         <details>
@@ -185,7 +186,7 @@
                                     {#if invalidPassword === account.id}<p class="mail-error" role="alert">
                                             {t("invalidPassword")}
                                         </p>{/if}
-                                    <div><Button type="submit" disabled={job.busy}>{t("savePassword")}</Button></div>
+                                    <div><Button variant="outline" type="submit" disabled={job.busy}>{t("savePassword")}</Button></div>
                                 </form>
                             </details>
                         {/if}
@@ -193,7 +194,7 @@
             </details>
         {/each}
         {#if list.next}
-            <div><Button disabled={list.loading} onclick={list.more}>{t("moreAccounts")}</Button></div>
+            <div><Button variant="outline" disabled={list.loading} onclick={list.more}>{t("moreAccounts")}</Button></div>
         {/if}
     </section>
     <section class="milo-settings-group">
@@ -208,7 +209,7 @@
                     {t(jobLabel(job.current))}
                 </p>
                 {#if job.current.state === "running"}
-                    <Button disabled={!!job.pending} onclick={job.cancel}>{t("cancelSync")}</Button>
+                    <Button variant="outline" disabled={!!job.pending} onclick={job.cancel}>{t("cancelSync")}</Button>
                 {/if}
             </div>
         {/if}
@@ -218,7 +219,7 @@
                     <strong>{account.address}</strong>
                     <p class="mail-muted">{account.lastSync ? t("lastSync") + " · " + date(account.lastSync) : t("noLastSync")}</p>
                 </div>
-                <div class="milo-settings-actions"><Button disabled={!available || job.busy} onclick={() => job.start("sync", { account: account.id })}>{t("sync")}</Button></div>
+                <div class="milo-settings-actions"><Button variant="outline" disabled={!available || job.busy} onclick={() => job.start("sync", { account: account.id })}>{t("sync")}</Button></div>
             </div>
         {/each}
     </section>
@@ -227,7 +228,7 @@
         {#if densityFailed}<p class="mail-error" role="alert">{t("densityFailed")}</p>{/if}
         <div class="milo-settings-row">
             <label class="milo-settings-copy" for="mail-density">{t("density")}</label>
-            <div class="milo-settings-actions"><select id="mail-density" class="milo-settings-select"
+            <div class="milo-settings-actions"><Select id="mail-density" class="milo-settings-select"
                 value={density}
                 disabled={!density || densityPending}
                 onchange={(event) => {
@@ -238,14 +239,14 @@
             >
                 <option value="compact">{t("compact")}</option>
                 <option value="comfortable">{t("comfortable")}</option>
-            </select></div>
+            </Select></div>
         </div>
     </section>
     <section class="milo-settings-group">
         <div class="milo-settings-heading"><h2>{t("developers")}</h2></div>
         <div class="milo-settings-row">
             <p class="mail-muted milo-settings-copy">{t("demoHelp")}</p>
-            <div class="milo-settings-actions"><Button disabled={demo === "running"} onclick={createDemo}>{t("demo")}</Button></div>
+            <div class="milo-settings-actions"><Button variant="outline" disabled={demo === "running"} onclick={createDemo}>{t("demo")}</Button></div>
         </div>
         {#if demo === "done"}<p role="status">{t("demoDone")}</p>{/if}
         {#if demo === "failed"}<p class="mail-error" role="alert">{t("demoFailed")}</p>{/if}

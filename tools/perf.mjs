@@ -7,12 +7,13 @@ import { gzipSync } from "node:zlib";
 const root = resolve(import.meta.dirname, "..");
 const git = (...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 const read = (file) => readFileSync(resolve(root, file));
-const files = git("ls-files", "-z").split("\0").filter(Boolean);
-const sources = files.filter((file) =>
+const files = new Set(git("ls-files", "--cached", "--others", "--exclude-standard", "-z").split("\0").filter(Boolean));
+const present = (file) => statSync(resolve(root, file), { throwIfNoEntry: false })?.isFile();
+const sources = [...files].filter((file) =>
     /\.(go|ts|svelte|css|mjs)$/.test(file) &&
     (/^(desktop|core|services|mobile|frontend\/src|pkgs|sdk|plugins|examples)\//.test(file) || /^host_(android|desktop)\.go$/.test(file)) &&
     !/(?:^|\/)(?:bindings|dist|node_modules|tests)\//.test(file) &&
-    !/(?:_test\.go|\.test\.[^/]+|\.d\.ts)$/.test(file)
+    !/(?:_test\.go|\.test\.[^/]+|\.d\.ts)$/.test(file) && present(file)
 );
 const source = { files: sources.length, lines: 0 };
 for (const file of sources) {

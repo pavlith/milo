@@ -10,21 +10,21 @@
 </script>
 
 <script lang="ts">
+    import { Checkbox } from "@milo-platform/ui/checkbox";
     import { onMount, tick, untrack } from "svelte";
     import { unifiedInboxId, type Density, type Folder, type Locale, type MailClient, type Summary } from "./client";
     import { folderLabel, jobLabel, translator } from "./i18n";
-    import { paged } from "@milo-platform/view/paged.svelte";
+    import { paged } from "@milo-platform/view/pagination";
     import { observeStatus } from "./status.svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
-    import SearchInput from "@milo-platform/extension-ui/ui/search-input.svelte";
-    import Segmented from "@milo-platform/extension-ui/ui/segmented.svelte";
+    import { Button } from "@milo-platform/ui/button";
+    import { SearchInput } from "@milo-platform/ui/search-input";
+    import { Segmented } from "@milo-platform/ui/segmented";
     import MessageRow from "./mail-list-item.svelte";
     import Star from "./star-icon.svelte";
     import { listDateFormatter } from "@milo-platform/view/dates";
     import { toggleSelection } from "@milo-platform/view/selection";
-    import ListView from "@milo-platform/view/list-view.svelte";
-    import ListItem from "@milo-platform/view/list-item.svelte";
-    import PageStatus from "@milo-platform/view/page-status.svelte";
+    import { ListView, ListItem } from "@milo-platform/view/list";
+    import { PageStatus } from "@milo-platform/view/page-status";
 
     let {
         client,
@@ -225,9 +225,9 @@
                 </Button>
                 {#if folder.remote}
                     {#if job.current?.kind === "sync" && job.current.accountId === folder.accountId && job.current.state === "running"}
-                        <Button disabled={!!job.pending} onclick={job.cancel}>{t("cancelSync")}</Button>
+                        <Button variant="outline" disabled={!!job.pending} onclick={job.cancel}>{t("cancelSync")}</Button>
                     {:else}
-                        <Button disabled={job.busy} onclick={() => job.start("sync", { account: folder.accountId, folder: folder.id })}>
+                        <Button variant="outline" disabled={job.busy} onclick={() => job.start("sync", { account: folder.accountId, folder: folder.id })}>
                             {t("syncFolder")}
                         </Button>
                     {/if}
@@ -262,7 +262,7 @@
         <PageStatus page={messages} class={messages.failed ? "mail-chrome mail-error" : "mail-chrome mail-muted"}
             loading={t("loading")} failed={t("messagesFailed")}
             empty={t(query.trim() ? "noMatches" : filter === "unread" ? "noUnread" : filter === "favorite" ? "noFavorites" : "noMessages")}>
-            {#snippet retry()}<div class="mail-chrome"><Button onclick={refresh}>{t("retry")}</Button></div>{/snippet}
+            {#snippet retry()}<div class="mail-chrome"><Button variant="outline" onclick={refresh}>{t("retry")}</Button></div>{/snippet}
         </PageStatus>
         <ListView items={messages.items} keyOf={(message) => message.ID}>
             {#snippet row(message)}
@@ -273,7 +273,7 @@
                     <div class="mail-message-line">
                         {#if selectionMode}
                             <label class="mail-message-check">
-                                <input type="checkbox" checked={checked.includes(message.ID)} disabled={job.busy || (!checked.includes(message.ID) && checked.length >= maxSelection)} aria-label={t("selectMessage") + ": " + (message.Subject || t("noSubject"))} onchange={() => toggleChecked(message.ID)} />
+                                <Checkbox checked={checked.includes(message.ID)} disabled={job.busy || (!checked.includes(message.ID) && checked.length >= maxSelection)} aria-label={t("selectMessage") + ": " + (message.Subject || t("noSubject"))} onchange={() => toggleChecked(message.ID)} />
                             </label>
                         {/if}
                         <MessageRow {message} {locale} {active} comfortable={density === "comfortable"} time={listDate(message.ReceivedAt)} {t} onclick={() => selectionMode ? toggleChecked(message.ID) : open(message)} onkeydown={(event) => {
@@ -304,7 +304,7 @@
         </ListView>
         {#if messages.next}
             <div class="mail-chrome">
-                <Button disabled={messages.loading} onclick={messages.more}>{t("older")}</Button>
+                <Button variant="outline" disabled={messages.loading} onclick={messages.more}>{t("older")}</Button>
             </div>
         {/if}
     </div>

@@ -1,10 +1,10 @@
 <script lang="ts">
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
-    import AttributeEditor from "@milo-platform/view/attribute-editor.svelte";
-    import ValueSelector from "@milo-platform/view/value-selector.svelte";
-    import ListView from "@milo-platform/view/list-view.svelte";
-    import ListItem from "@milo-platform/view/list-item.svelte";
-    import { paged } from "@milo-platform/view/paged.svelte";
+    import { Textarea } from "@milo-platform/ui/textarea";
+    import { Button } from "@milo-platform/ui/button";
+    import { AttributeEditor } from "@milo-platform/view/presentation";
+    import { ValueSelector } from "@milo-platform/view/filters";
+    import { ListView, ListItem } from "@milo-platform/view/list";
+    import { paged } from "@milo-platform/view/pagination";
     import { filters, newTask, priorities, statuses, taskResource, type Task, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
@@ -106,7 +106,7 @@
 <section class={["plugin-page plugin-stack task-editor", mobile && "plugin-mobile"]} aria-label={t("task")}>
     {#if loading}<p role="status">{t("loading")}</p>
     {:else if failed}
-        <p role="alert">{t("failed")}</p><Button onclick={load}>{t("retry")}</Button>
+        <p role="alert">{t("failed")}</p><Button variant="outline" onclick={load}>{t("retry")}</Button>
     {:else if !task}<p>{t("missing")}</p>
     {:else}
         {@const current = task}
@@ -127,22 +127,22 @@
                     {#snippet control()}<input type="text" maxlength={120} bind:value={current.project} />{/snippet}
                 </AttributeEditor>
                 <AttributeEditor label={t("notes")}>
-                    {#snippet control()}<textarea maxlength={3800} rows="6" bind:value={current.notes}></textarea>{/snippet}
+                    {#snippet control()}<Textarea maxlength={3800} rows={6} bind:value={current.notes}></Textarea>{/snippet}
                 </AttributeEditor>
             </fieldset>
             <div class="plugin-row">
                 <Button type="submit" variant="primary" disabled={busy || (!dirty && !!current.revision)}>{t("save")}</Button>
-                {#if dirty && current.revision}<Button disabled={busy} onclick={load}>{t("discard")}</Button>{/if}
-                {#if current.revision}<Button disabled={busy} onclick={() => confirm.showModal()}>{t("remove")}</Button>{/if}
+                {#if dirty && current.revision}<Button variant="outline" disabled={busy} onclick={load}>{t("discard")}</Button>{/if}
+                {#if current.revision}<Button variant="outline" disabled={busy} onclick={() => confirm.showModal()}>{t("remove")}</Button>{/if}
             </div>
         </form>
         {#if current.parent}<Button variant="ghost" onclick={() => open(current.parent)}>{t("parent")}</Button>{/if}
         {#if current.revision}
             <section class="plugin-stack" aria-label={t("subtasks")}>
                 <div class="plugin-row">
-                    <strong>{t("subtasks")}</strong><Button onclick={() => open(current.id, true)}>{t("newChild")}</Button>
+                    <strong>{t("subtasks")}</strong><Button variant="outline" onclick={() => open(current.id, true)}>{t("newChild")}</Button>
                 </div>
-                {#if children.failed}<p role="alert">{t("failed")}</p><Button onclick={() => children.refresh()}>{t("retry")}</Button>{/if}
+                {#if children.failed}<p role="alert">{t("failed")}</p><Button variant="outline" onclick={() => children.refresh()}>{t("retry")}</Button>{/if}
                 <ListView items={children.items} keyOf={(item) => item.id}>
                     {#snippet row(child)}
                         <ListItem class="plugin-list-row">
@@ -150,15 +150,15 @@
                         </ListItem>
                     {/snippet}
                 </ListView>
-                {#if children.next}<Button disabled={children.loading} onclick={children.more}>{t("more")}</Button>{/if}
+                {#if children.next}<Button variant="outline" disabled={children.loading} onclick={children.more}>{t("more")}</Button>{/if}
             </section>
         {/if}
     {/if}
     <dialog bind:this={confirm} class="plugin-dialog" aria-label={t("remove")}>
         <p>{t("confirmRemove")}</p>
         <div class="plugin-row">
-            <Button onclick={() => { confirm.close(); void remove(); }}>{t("remove")}</Button>
-            <Button onclick={() => confirm.close()}>{t("cancel")}</Button>
+            <Button variant="outline" onclick={() => { confirm.close(); void remove(); }}>{t("remove")}</Button>
+            <Button variant="outline" onclick={() => confirm.close()}>{t("cancel")}</Button>
         </div>
     </dialog>
 </section>

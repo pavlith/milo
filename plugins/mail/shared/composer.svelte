@@ -1,10 +1,13 @@
 <script lang="ts">
+    import { Input } from "@milo-platform/ui/input";
+    import { Textarea } from "@milo-platform/ui/textarea";
+    import { Select } from "@milo-platform/ui/select";
     import { onMount, untrack } from "svelte";
     import { blankDraft, draftArgs, type Draft, type Account, type Locale, type MailClient } from "./client";
     import { translator, jobLabel } from "./i18n";
     import { observeStatus } from "./status.svelte";
     import ContactRecipients from "./contact-recipients.svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { Button } from "@milo-platform/ui/button";
     let { client, locale, id, mobile=false, onTitle, onDirty }: {client:MailClient;locale:Locale;id:string;mobile?:boolean;onTitle?:(subject:string)=>void;onDirty?:(value:boolean)=>void}=$props();
     let t=$derived(translator(locale));
     let draft=$state<Draft>();
@@ -86,37 +89,37 @@
     });
 </script>
 <div class={["mail-ui milo-form mail-chrome mail-stack mail-composer",mobile&&"mail-touch"]}>
-    {#if loadFailed}<p class="mail-error" role="alert">{t("draftOpenFailed")}</p><Button onclick={load}>{t("retry")}</Button>
+    {#if loadFailed}<p class="mail-error" role="alert">{t("draftOpenFailed")}</p><Button variant="outline" onclick={load}>{t("retry")}</Button>
     {:else if !loaded||!draft}<p role="status">{t("draftLoading")}</p>
     {:else}
         <div class="mail-flex">
-            <Button variant="primary" disabled={locked||saving||job.busy||!draft.account||!(draft.to||draft.cc||draft.bcc)} onclick={send}>{t("sendMail")}</Button>
-            <Button disabled={locked||saving||!draft.account||(!dirty&&draft.version>0)} onclick={()=>save()}>{t("saveDraft")}</Button>
+            <Button variant="primary" loading={job.busy} disabled={locked||saving||!draft.account||!(draft.to||draft.cc||draft.bcc)} onclick={send}>{t("sendMail")}</Button>
+            <Button variant="outline" disabled={locked||saving||!draft.account||(!dirty&&draft.version>0)} onclick={()=>save()}>{t("saveDraft")}</Button>
             <span class="mail-muted" role="status">{t(draft.state==="sent"?"sentLocal":draft.state==="uncertain"?"uncertain":draft.state==="sending"||sending?"sending":dirty?"draftUnsaved":draft.version?"draftSaved":"draft")}</span>
         </div>
         {#if own&&own.state!=="running"}<p class:mail-error={own.state==="failed"} role="status">{t(jobLabel(own))}</p>{/if}
         {#if failed}<p class="mail-error" role="alert">{t("draftFailed")}</p>{/if}
         {#if limit}<p class="mail-error" role="alert">{t("draftLimit")}</p>{/if}
-        {#if sendRejected}<p class="mail-error" role="alert">{t("draftSendRejected")}</p><Button disabled={job.busy} onclick={load}>{t("retry")}</Button>{/if}
+        {#if sendRejected}<p class="mail-error" role="alert">{t("draftSendRejected")}</p><Button variant="outline" disabled={job.busy} onclick={load}>{t("retry")}</Button>{/if}
         {#if draft.state==="uncertain"}<p role="alert">{t("sendUncertain")}</p>{/if}
         {#if !accounts.length}<p class="mail-muted">{t("noAccounts")} <Button variant="ghost" onclick={()=>client.settings("add").catch(()=>{loadFailed=true;})}>{t("settings")}</Button></p>{/if}
         <label>{t("account")}
-            <select bind:value={draft.account} disabled={locked} onchange={edited}>
+            <Select bind:value={draft.account} disabled={locked} onchange={edited}>
                 <option value="">{t("account")}</option>
                 {#if draft.account&&!accounts.some(a=>a.id===draft?.account)}<option value={draft.account}>{draft.account}</option>{/if}
                 {#each accounts as item (item.id)}<option value={item.id}>{item.address}</option>{/each}
-            </select>
+            </Select>
         </label>
-        {#if next}<Button onclick={()=>more()}>{t("moreAccounts")}</Button>{/if}
-        <label>{t("to")}<input bind:value={draft.to} oninput={() => { edited(); recipientEdited = true; }} disabled={locked} maxlength="512"/></label>
+        {#if next}<Button variant="outline" onclick={()=>more()}>{t("moreAccounts")}</Button>{/if}
+        <label>{t("to")}<Input bind:value={draft.to} oninput={() => { edited(); recipientEdited = true; }} disabled={locked} maxlength={512} /></label>
         {#if contactPickerAvailable && client.contactMail && !locked}
             <ContactRecipients api={client.contactMail} {t} value={draft.to} active={recipientEdited}
                 change={(value) => { if (draft) draft.to = value; recipientEdited = false; edited(); }} />
         {/if}
-        <label>{t("cc")}<input bind:value={draft.cc} oninput={edited} disabled={locked} maxlength="512"/></label>
-        <label>{t("bcc")}<input bind:value={draft.bcc} oninput={edited} disabled={locked} maxlength="512"/></label>
-        <label>{t("subject")}<input bind:value={draft.subject} oninput={edited} disabled={locked} maxlength="512"/></label>
-        <label class="mail-compose-body">{t("body")}<textarea bind:value={draft.body} oninput={edited} disabled={locked} maxlength="5000" rows="12"></textarea></label>
+        <label>{t("cc")}<Input bind:value={draft.cc} oninput={edited} disabled={locked} maxlength={512}/></label>
+        <label>{t("bcc")}<Input bind:value={draft.bcc} oninput={edited} disabled={locked} maxlength={512}/></label>
+        <label>{t("subject")}<Input bind:value={draft.subject} oninput={edited} disabled={locked} maxlength={512}/></label>
+        <label class="mail-compose-body">{t("body")}<Textarea bind:value={draft.body} oninput={edited} disabled={locked} maxlength={5000} rows={12}></Textarea></label>
         <p class="mail-muted">{t("draftCloseHint")}</p>
     {/if}
 </div>

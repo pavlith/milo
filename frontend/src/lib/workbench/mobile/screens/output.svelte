@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Select } from "@milo-platform/ui/select";
     import { onDestroy } from "svelte";
     import { usePlatform } from "$lib/platform/context";
     import { Button } from "@milo-platform/ui/button";
@@ -72,17 +73,17 @@
     <div class="grid gap-2 @min-[26rem]:grid-cols-2">
         <label class="grid min-w-0 gap-1">
             <span>{$t("output.level")}</span>
-            <select class="mobile-select ui-focus" bind:value={level}>
+            <Select class="mobile-select" bind:value={level}>
                 <option value="">{$t("output.allLevels")}</option>
                 {#each levels as item (item)}
                     <option value={item}>{$t("settings.option." + item)}</option>
                 {/each}
-            </select>
+            </Select>
         </label>
         <label class="grid min-w-0 gap-1">
             <span>{$t("output.owner")}</span>
-            <select
-                class="mobile-select ui-focus"
+            <Select
+                class="mobile-select"
                 value={owners.includes(owner) ? owner : ""}
                 onchange={(event) => (owner = event.currentTarget.value)}
             >
@@ -90,7 +91,7 @@
                 {#each owners as item (item)}
                     <option value={item}>{item}</option>
                 {/each}
-            </select>
+            </Select>
         </label>
     </div>
     <div class="flex flex-wrap gap-2">

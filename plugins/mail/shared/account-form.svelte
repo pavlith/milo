@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Account } from "./client";
     import type { Translate } from "./i18n";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { Button } from "@milo-platform/ui/button";
 
     let {
         account,

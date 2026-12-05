@@ -9,6 +9,7 @@
     "dependencies": {
         "@milo-platform/extension-ui": "workspace:*",
         "@milo-platform/theme": "workspace:*",
+        "@milo-platform/ui": "workspace:*",
         "@milo-platform/view": "workspace:*",
         "svelte": "5.59.1"
     },

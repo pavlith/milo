@@ -3,7 +3,7 @@
     import ExtensionSurface from "$lib/workbench/mobile/extension-surface.svelte";
     import { getMobileContext } from "$lib/workbench/mobile/context";
     import { documentExporter, documentShare } from "$lib/platform/mobile/documents";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { Button } from "@milo-platform/ui/button";
     import Browser from "../shared/browser.svelte";
     import { driveClient, owner } from "../shared/client";
     import { translator } from "../shared/i18n";
@@ -24,6 +24,6 @@
     {/snippet}
     {#snippet loading(locale)}<p class="plugin-page" role="status">{translator(locale)("loading")}</p>{/snippet}
     {#snippet failed(locale, retry)}
-        <p class="plugin-page" role="alert">{translator(locale)("failed")} <Button onclick={retry}>{translator(locale)("retry")}</Button></p>
+        <p class="plugin-page" role="alert">{translator(locale)("failed")} <Button variant="outline" onclick={retry}>{translator(locale)("retry")}</Button></p>
     {/snippet}
 </ExtensionSurface>

@@ -1,6 +1,3 @@
-@import "@milo-platform/extension-ui/settings.css";
-@import "@milo-platform/extension-ui/ui/styles.css";
-
 .mail-ui {
     min-width: 0;
     color: var(--foreground);
@@ -277,10 +274,6 @@
 .mail-settings .milo-settings-heading h2 { font-size: 14px; }
 .mail-settings .milo-settings-row { align-items: center; }
 .mail-settings .milo-settings-row:last-child { padding-bottom: 0; }
-.mail-settings .milo-settings-select {
-    width: 10rem;
-    min-height: var(--milo-control);
-}
 .mail-settings form {
     display: grid;
     gap: 10px;
@@ -319,7 +312,6 @@
 .mail-account > .mail-settings-form { margin-bottom: 10px; }
 .mail-touch .milo-settings-row .milo-settings-copy { flex-basis: 100%; }
 .mail-touch .milo-settings-actions { margin-inline-start: 0; justify-content: flex-start; }
-.mail-touch .milo-settings-select { font-size: 16px; }
 
 /* Shared mobile folder/account selector layout. */
 .mail-select-label { display: grid; gap: 4px; min-width: 0; }
@@ -359,7 +351,7 @@
 .mail-message-line { display: flex; align-items: stretch; min-width: 0; }
 .mail-message-line .mail-row { flex: 1; min-width: 0; border-bottom: 0; }
 .mail-message-check { display: grid; place-items: center; flex: none; width: 30px; }
-.mail-message-check input { width: 15px; height: 15px; min-height: 0; padding: 0; accent-color: var(--primary); }
+.mail-message-check input { width: 15px; height: 15px; min-height: 0; padding: 0; }
 .mail-message-menu { align-self: center; flex: none; margin-inline-end: 4px; color: var(--muted-foreground); }
 .mail-message-actions, .mail-bulk-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 8px; background: var(--muted); }
 .mail-message-actions { border-top: var(--milo-border-width) solid var(--border); }
@@ -389,7 +381,6 @@
 .mail-compose-body textarea:focus-visible { outline:var(--milo-focus-width) solid var(--ring); outline-offset:var(--milo-focus-offset); }
 
 .mail-draft-navigation { display:grid; gap:4px; padding:4px 2px 6px; }
-.mail-draft-navigation > .milo-ui-button { justify-content:center; }
 .mail-draft-list { display:grid; gap:4px; min-width:0; }
 .mail-draft-list > li { min-width:0; }
 .mail-draft-item { display:grid; text-align:start; padding-inline-start:5px; }

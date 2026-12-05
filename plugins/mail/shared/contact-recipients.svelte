@@ -1,6 +1,6 @@
 <script lang="ts">
-    import ObjectSearchBox from "@milo-platform/view/object-search-box.svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { ObjectSearchBox } from "@milo-platform/view/layout";
+    import { Button } from "@milo-platform/ui/button";
     import type { ContactMail, ContactRecipient } from "@milo-platform/extension-ui/contact-mail";
     import type { Translate } from "./i18n";
     import { recipientText, replaceRecipient } from "./recipients";
@@ -43,11 +43,11 @@
         </ObjectSearchBox>
         <div class="mail-flex">
             {#each selected as item (keyOf(item))}
-                <Button aria-label={t("removeRecipient") + " " + item.name}
+                <Button variant="outline" aria-label={t("removeRecipient") + " " + item.name}
                     onclick={() => { selected = selected.filter((current) => current !== item); }}>{item.name} ×</Button>
             {/each}
         </div>
-        <Button disabled={!selected.length} onclick={() => apply(recipientText(value, selected.map((item) => item.email)))}>
+        <Button variant="outline" disabled={!selected.length} onclick={() => apply(recipientText(value, selected.map((item) => item.email)))}>
             {t("addRecipients")}
         </Button>
     </div>

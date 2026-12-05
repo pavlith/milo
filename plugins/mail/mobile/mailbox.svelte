@@ -1,11 +1,12 @@
 <script lang="ts">
+    import { Select } from "@milo-platform/ui/select";
     import { onMount, untrack } from "svelte";
     import { unifiedInboxId, type Account, type Folder, type Locale, type MailClient } from "../shared/client";
     import { jobLabel, translator } from "../shared/i18n";
-    import { paged } from "@milo-platform/view/paged.svelte";
+    import { paged } from "@milo-platform/view/pagination";
     import { latestRequest } from "../shared/pagination";
     import { observeStatus } from "../shared/status.svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { Button } from "@milo-platform/ui/button";
     import DraftNavigation from "../shared/draft-navigation.svelte";
     import FolderPicker from "../shared/folder-picker.svelte";
     import Inbox from "../shared/inbox.svelte";
@@ -117,7 +118,7 @@
     {#if settingsFailed}<p class="mail-error" role="alert">{t("openFailed")}</p>{/if}
     {#if list.failed}
         <p class="mail-error" role="alert">{t("accountsFailed")}</p>
-        <div><Button onclick={() => list.refresh()}>{t("retry")}</Button></div>
+        <div><Button variant="outline" onclick={() => list.refresh()}>{t("retry")}</Button></div>
     {:else if !list.loaded || restoring}
         <p class="mail-muted" role="status">{t("loading")}</p>
     {:else if !options.length}
@@ -126,14 +127,14 @@
     {#if options.length}
         <label class="mail-select-label">
             {t("account")}
-            <select value={account} onchange={(event) => selectAccount(event.currentTarget.value)}>
+            <Select value={account} onchange={(event) => selectAccount(event.currentTarget.value)}>
                 <option value={unifiedInboxId}>{t("unified")}</option>
                 {#each options as item (item.id)}<option value={item.id}>{item.address}</option>{/each}
-            </select>
+            </Select>
         </label>
     {/if}
     {#if list.next}
-        <div><Button disabled={list.loading} onclick={list.more}>{t("moreAccounts")}</Button></div>
+        <div><Button variant="outline" disabled={list.loading} onclick={list.more}>{t("moreAccounts")}</Button></div>
     {/if}
     {#if active && !restoring && account !== unifiedInboxId}
         {#key account}
@@ -150,9 +151,9 @@
         {#if !folder && active.host}
             <div class="mail-flex">
                 {#if job.current?.kind === "sync" && job.current.accountId === account && job.current.state === "running"}
-                    <Button disabled={!!job.pending} onclick={job.cancel}>{t("cancelSync")}</Button>
+                    <Button variant="outline" disabled={!!job.pending} onclick={job.cancel}>{t("cancelSync")}</Button>
                 {:else}
-                    <Button disabled={job.busy} onclick={() => job.start("sync", { account })}>{t("sync")}</Button>
+                    <Button variant="outline" disabled={job.busy} onclick={() => job.start("sync", { account })}>{t("sync")}</Button>
                 {/if}
                 {#if job.current?.kind === "sync" && job.current.accountId === account}
                     <p class="mail-muted" role="status">{t(jobLabel(job.current))}</p>

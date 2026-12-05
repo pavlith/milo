@@ -4,10 +4,25 @@
 
 ## Active work
 
-- UI01–UI02 implemented the shared UI inventory, tokens, density and extension appearance contract. `task ai:check`, the Workbench and Mail frontend builds, and a Chromium smoke for density, focus, appearance and reduced motion passed. Native platform acceptance belongs to UI08. [Design system and UI03–UI08 backlog](DESIGN_SYSTEM.md)
+- UI01–UI02 implemented the shared UI inventory, tokens, density and extension appearance contract. `task ai:check`, the Workbench and Mail frontend builds, and a Chromium smoke for density, focus, appearance and reduced motion passed. Native platform acceptance belongs to UI08. [Design system](DESIGN_SYSTEM.md)
 - Desktop 10.3.6 covers final cleanup, measurements and native X11/Wayland regression. Implemented increments with pending checks are listed below.
 - Mobile M09–M10 stabilize Android Core 0.0.1. See the [performance record](stages/mobile/performance-verification.md) and [package/device acceptance](stages/mobile/android-core.md).
 - Mail 11.2 verifies IMAP account setup and manual Inbox sync on Linux and Android. Stage 11.3 extends folder browsing and adds local search. [Mail stages](stages/extensions/mail.md)
+
+## Shared UI
+
+| Stage | Scope | Status |
+| --- | --- | --- |
+| UI03 | Package Restructuring & UI Primitives Consolidation | Completed. Workbench and five standalone packages built, SDK and frontend checks passed |
+| UI04 | Composite Components & View System | Align toolbar and action-row composition. Define menu and dialog composition and test focus return. Unify loading, empty and error slots for lists, pickers and editors. Exercise keyboard interaction, selection and nested scrolling in table, tree, board and master-detail. |
+| UI05 | Workbench Architecture & UX | Organize the Workbench runtime and shell structure. Refine editor, navigation and contribution UX. |
+| UI06 | Plugins Architecture & UI Unification | Organize plugin internals and adopt shared composites in Mail, Contacts, Drive and My Tasks. |
+| UI07 | Mobile & Responsive Consolidation | Review narrow layouts, touch targets, safe areas and overlays across trusted surfaces. |
+| UI08 | Performance, Playground & Verification | Add the component playground, compare equivalent builds and profile runtime. Run native Linux and Android regression and accessibility checks. |
+
+UI03 passed `task ai:check`, including 170 frontend tests, localization, SDK checks and independent extension checks. The Workbench build covered the trusted Android frontend imports. Mail, Contacts, Drive, My Tasks and Hello World built and passed package validation. Chromium covered keyboard search clearing and focus return, native form bindings, disabled and loading states, touch sizes, dark appearance and reduced motion.
+
+On equivalent local Workbench builds, `task perf` measured 87 assets in both revisions. Raw size went from 1,175,449 to 1,140,021 bytes, and gzip size went from 365,459 to 357,089 bytes. Native acceptance and runtime profiling are tracked in UI08.
 
 ## Architecture alignment (A01–A08)
 
@@ -17,7 +32,7 @@ Huly Platform is an architectural reference, not a runtime dependency. Preserve 
 | --- | --- | --- | --- |
 | A01 | Repository and internal naming alignment | Completed; public protocol names retained intentionally | — |
 | A02 | Root pnpm workspace and dependency resolution | Completed; Linux and Android CI passed on 7e000e7 | A01 |
-| A03 | Shared shadcn-svelte UI library | Completed; theme, portable UI and all 17 shadcn groups extracted | A02 |
+| A03 | Shared shadcn-svelte UI library | Completed; shared theme and UI groups extracted | A02 |
 | A04 | Platform and plugin runtime consolidation | Shared registries, owned clients and bundled host adapters implemented | A02 |
 | A05 | Shared Workbench extraction | Implemented and verified on Linux and Android through 5d0aba2 | A03, A04 |
 | A06 | Model and presentation primitives | Shared collection views, cancellable pagination and typed board implemented | A04, A05 |

@@ -1,11 +1,12 @@
 <script lang="ts">
+    import { Select } from "@milo-platform/ui/select";
     import { onMount, untrack } from "svelte";
     import { observeStatus } from "./status.svelte";
     import { blankDraft, draftArgs, newDraftId, type Folder, type Locale, type MailClient, type Message } from "./client";
     import { dateFormatter, folderLabel, jobLabel, translator } from "./i18n";
     import { latestRequest } from "@milo-platform/view/pagination";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
-    import Avatar from "@milo-platform/extension-ui/ui/avatar.svelte";
+    import { Button } from "@milo-platform/ui/button";
+    import { Avatar } from "@milo-platform/ui/avatar";
     import Star from "./star-icon.svelte";
     import { senderParts, senderInitials } from "./presentation";
 
@@ -238,17 +239,17 @@
             <div class="mail-chrome mail-stack mail-move-picker">
                 <label class="mail-select-label">
                     {t("moveChoose")}
-                    <select bind:value={destination} disabled={loadingDestinations || job.busy}>
+                    <Select bind:value={destination} disabled={loadingDestinations || job.busy}>
                         <option value="">{t("moveChoose")}</option>
                         {#each destinations as item (item.id)}
                             <option value={item.id}>{item.role === "trash" ? t("moveToTrash") : item.role === "archive" ? t("moveToArchive") : folderLabel(t,item)}</option>
                         {/each}
-                    </select>
+                    </Select>
                 </label>
                 {#if !loadingDestinations && !destinations.length && !nextDestination}<p class="mail-muted">{t("moveNoFolders")}</p>{/if}
                 <div class="mail-flex">
-                    {#if nextDestination}<Button disabled={loadingDestinations || job.busy} onclick={() => chooseDestination(true)}>{t("moreFolders")}</Button>{/if}
-                    <Button disabled={!destination || job.busy || loadingDestinations} onclick={move}>{t("moveConfirm")}</Button>
+                    {#if nextDestination}<Button variant="outline" disabled={loadingDestinations || job.busy} onclick={() => chooseDestination(true)}>{t("moreFolders")}</Button>{/if}
+                    <Button variant="outline" disabled={!destination || job.busy || loadingDestinations} onclick={move}>{t("moveConfirm")}</Button>
                     <Button variant="ghost" disabled={job.busy} onclick={cancelMove}>{t("moveCancel")}</Button>
                 </div>
             </div>
@@ -265,7 +266,7 @@
         {#if failed}
             <div class="mail-chrome mail-flex">
                 <p class="mail-error" role="alert">{t("messageFailed")}</p>
-                <Button onclick={() => load(false)}>{t("retry")}</Button>
+                <Button variant="outline" onclick={() => load(false)}>{t("retry")}</Button>
             </div>
         {/if}
         <article>
@@ -293,7 +294,7 @@
     {:else if failed}
         <div class="mail-chrome mail-stack">
             <p class="mail-error" role="alert">{t("messageFailed")}</p>
-            <div><Button onclick={() => load()}>{t("retry")}</Button></div>
+            <div><Button variant="outline" onclick={() => load()}>{t("retry")}</Button></div>
         </div>
     {:else}
         <p class="mail-chrome mail-muted" role="status">{t("loading")}</p>

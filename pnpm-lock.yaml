@@ -37,6 +37,9 @@ importers:
       '@milo-platform/theme':
         specifier: workspace:*
         version: link:../../../pkgs/theme
+      '@milo-platform/ui':
+        specifier: workspace:*
+        version: link:../../../pkgs/ui
       svelte:
         specifier: 5.59.1
         version: 5.59.1(@typescript-eslint/types@8.58.1)
@@ -206,6 +209,9 @@ importers:
       '@milo-platform/theme':
         specifier: workspace:*
         version: link:../../../pkgs/theme
+      '@milo-platform/ui':
+        specifier: workspace:*
+        version: link:../../../pkgs/ui
       '@milo-platform/view':
         specifier: workspace:*
         version: link:../../../pkgs/view
@@ -243,6 +249,9 @@ importers:
       '@milo-platform/theme':
         specifier: workspace:*
         version: link:../../../pkgs/theme
+      '@milo-platform/ui':
+        specifier: workspace:*
+        version: link:../../../pkgs/ui
       '@milo-platform/view':
         specifier: workspace:*
         version: link:../../../pkgs/view
@@ -280,6 +289,9 @@ importers:
       '@milo-platform/theme':
         specifier: workspace:*
         version: link:../../../pkgs/theme
+      '@milo-platform/ui':
+        specifier: workspace:*
+        version: link:../../../pkgs/ui
       '@milo-platform/view':
         specifier: workspace:*
         version: link:../../../pkgs/view
@@ -317,6 +329,9 @@ importers:
       '@milo-platform/theme':
         specifier: workspace:*
         version: link:../../../pkgs/theme
+      '@milo-platform/ui':
+        specifier: workspace:*
+        version: link:../../../pkgs/ui
       '@milo-platform/view':
         specifier: workspace:*
         version: link:../../../pkgs/view

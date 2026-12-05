@@ -1,0 +1,58 @@
+@utility ui-focus {
+    &:focus-visible {
+        outline: var(--milo-focus-width) solid var(--ring);
+        outline-offset: var(--milo-focus-offset);
+    }
+}
+
+@utility menu-surface {
+    @apply bg-popover text-popover-foreground border-border rounded-md border p-1 shadow-md;
+    z-index: var(--milo-layer-menu);
+    animation: milo-reveal var(--milo-motion-normal) ease-out;
+}
+
+@utility menu-row {
+    @apply ui-focus relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1 text-sm select-none;
+    min-height: var(--milo-toolbar-control);
+    @apply data-disabled:pointer-events-none data-disabled:opacity-50 data-inset:pl-8;
+    @apply focus:bg-selection focus:text-selection-foreground data-highlighted:bg-selection data-highlighted:text-selection-foreground;
+    @apply [&_svg:not([class*='size-'])]:size-toolbar-icon [&_svg]:pointer-events-none [&_svg]:shrink-0;
+}
+
+@utility ui-overlay-reveal {
+    animation: milo-reveal var(--milo-motion-slow) ease-out;
+}
+
+@utility scrollbar-thin {
+    scrollbar-width: var(--milo-scrollbar-width);
+}
+
+@utility scrollbar-none {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+@keyframes milo-reveal {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/* indeterminate progress bar */
+@theme {
+    --animate-progress: progress var(--milo-motion-progress) infinite linear;
+
+    @keyframes progress {
+        0% {
+            transform: translateX(0) scaleX(0);
+        }
+        40% {
+            transform: translateX(0) scaleX(0.4);
+        }
+        100% {
+            transform: translateX(100%) scaleX(0.5);
+        }
+    }
+}

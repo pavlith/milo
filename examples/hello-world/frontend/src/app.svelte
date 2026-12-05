@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Input } from "@milo-platform/ui/input";
     import { connect, type Locale } from "@milo-platform/extension-ui";
     import { onMount } from "svelte";
     import Button from "@milo-platform/extension-ui/ui/button.svelte";
@@ -80,7 +81,7 @@
         <h1 class="text-xl font-semibold">{t("name")}</h1>
         <label class="grid w-full gap-1 text-sm">
             {t("recipient")}
-            <input class="rounded-md border border-current p-2" bind:value={name} maxlength="40" placeholder={t("placeholder")} />
+            <Input bind:value={name} maxlength={40} placeholder={t("placeholder")} />
         </label>
         <Button variant="primary" type="submit" disabled={sending}>{t("send")}</Button>
         <p class="text-sm" role="status">{message && t(message, recipient || t("placeholder"))}</p>

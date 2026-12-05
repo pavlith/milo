@@ -1,0 +1,164 @@
+/* Shared by Tailwind and native surfaces. Utility classes can override these defaults. */
+@layer components {
+    .milo-ui-button {
+        box-sizing: border-box;
+        display: inline-flex;
+        min-block-size: var(--milo-button-min, var(--milo-control));
+        block-size: var(--milo-button-size, auto);
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        gap: var(--milo-space-3);
+        padding: var(--milo-space-2) var(--milo-space-4);
+        border: var(--milo-border-width) solid var(--milo-button-border, transparent);
+        border-radius: var(--milo-radius-control);
+        color: var(--milo-button-color, inherit);
+        background: var(--milo-button-background, transparent);
+        font: inherit;
+        font-size: var(--milo-font-size);
+        font-weight: 500;
+        text-align: center;
+        white-space: nowrap;
+        user-select: none;
+        cursor: pointer;
+        transition: background-color var(--milo-motion-fast), color var(--milo-motion-fast);
+    }
+    .milo-ui-button:where(:hover:not(:disabled, [aria-disabled="true"])) {
+        background: var(--milo-button-hover, var(--accent));
+        color: var(--milo-button-hover-color, var(--accent-foreground));
+    }
+    .milo-ui-button:where([aria-pressed="true"], [aria-expanded="true"], [aria-selected="true"], [data-state="on"]) {
+        background: var(--selection);
+        color: var(--selection-foreground);
+    }
+    .milo-ui-button:where(:active:not(:disabled, [aria-disabled="true"])) {
+        background: var(--milo-button-active, var(--pressed));
+    }
+    .milo-ui-button-primary {
+        --milo-button-background: var(--primary);
+        --milo-button-color: var(--primary-foreground);
+        --milo-button-hover: var(--primary-hover);
+        --milo-button-hover-color: var(--primary-foreground);
+        --milo-button-active: var(--primary-active);
+    }
+    .milo-ui-button-secondary {
+        --milo-button-background: var(--secondary);
+        --milo-button-color: var(--secondary-foreground);
+    }
+    .milo-ui-button-outline { --milo-button-border: var(--input); --milo-button-background: var(--background); }
+    .milo-ui-button-destructive {
+        --milo-button-color: var(--destructive);
+        --milo-button-hover-color: var(--destructive);
+        --milo-button-hover: color-mix(in srgb, var(--destructive) 10%, transparent);
+        --milo-button-active: color-mix(in srgb, var(--destructive) 20%, transparent);
+    }
+    .milo-ui-button-link {
+        --milo-button-color: var(--primary);
+        --milo-button-hover-color: var(--primary);
+        --milo-button-hover: transparent;
+        --milo-button-active: transparent;
+        text-underline-offset: var(--milo-space-2);
+    }
+    .milo-ui-button-link:where(:hover:not(:disabled, [aria-disabled="true"])) { text-decoration: underline; }
+    .milo-ui-button-size-xs, .milo-ui-button-size-icon-xs {
+        --milo-button-min: calc(var(--milo-control) - var(--milo-space-2));
+    }
+    .milo-ui-button-size-xs { gap: var(--milo-space-2); font-size: var(--milo-text-caption); }
+    .milo-ui-button-size-sm { gap: var(--milo-space-2); }
+    .milo-ui-button-size-lg, .milo-ui-button-size-icon-lg { --milo-button-size: 40px; }
+    .milo-ui-button-size-icon-sm { --milo-button-size: 32px; }
+    .milo-ui-button:where(:has(> [data-icon="inline-start"])) { padding-inline-start: var(--milo-space-3); }
+    .milo-ui-button:where(:has(> [data-icon="inline-end"])) { padding-inline-end: var(--milo-space-3); }
+    .milo-ui-icon-button {
+        inline-size: max(var(--milo-button-min, var(--milo-control)), var(--milo-button-size, 0px));
+        padding: 0;
+    }
+    .milo-ui-button :where(svg:not([class*="size-"])), .milo-ui-search > :where(svg) {
+        inline-size: var(--milo-icon-size);
+        block-size: var(--milo-icon-size);
+    }
+    .milo-ui-button :where(svg), .milo-ui-search > :where(svg) { flex-shrink: 0; pointer-events: none; }
+
+    .milo-ui-field,
+    :where(.milo-settings-select, :is(.plugin-page, .milo-form) :is(input:not([type="checkbox"], [type="radio"]), select, textarea)) {
+        box-sizing: border-box;
+        min-width: 0;
+        max-width: 100%;
+        min-block-size: var(--milo-control);
+        padding: var(--milo-space-2) var(--milo-space-4);
+        border: var(--milo-border-width) solid var(--input);
+        border-radius: var(--milo-radius-control);
+        background: var(--background);
+        color: var(--foreground);
+        font: inherit;
+        font-size: var(--milo-font-size);
+    }
+    .milo-ui-field:where(input, textarea) { width: 100%; }
+    .milo-ui-field:where(:focus-visible:not([aria-invalid="true"])) { border-color: var(--ring); }
+    .milo-ui-field::placeholder { color: var(--muted-foreground); }
+    .milo-ui-field::file-selector-button {
+        margin-inline-end: var(--milo-space-2);
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-weight: 500;
+    }
+    :is(.milo-ui-field, .milo-ui-button):where([aria-invalid="true"]) { border-color: var(--destructive); }
+    :where(.milo-ui-field, .milo-ui-checkbox, .milo-ui-button, .milo-settings-select):is(:disabled, [aria-disabled="true"]) {
+        opacity: var(--milo-disabled-opacity);
+        cursor: default;
+    }
+    :where(.milo-ui-checkbox, .plugin-page input[type="checkbox"], .milo-form input[type="checkbox"]) { accent-color: var(--primary); }
+    :is(.milo-ui-button, .milo-ui-field, .milo-ui-checkbox, .milo-settings-select, .milo-ui-segmented > button):focus-visible,
+    :where(.plugin-page, .milo-form) :where(button, input, select, textarea, summary):focus-visible {
+        outline: var(--milo-focus-width) solid var(--ring);
+        outline-offset: var(--milo-focus-offset);
+    }
+
+    .milo-ui-search { position: relative; display: flex; align-items: center; min-width: 0; }
+    .milo-ui-search > svg {
+        position: absolute;
+        inset-inline-start: var(--milo-space-4);
+        color: var(--muted-foreground);
+        stroke-width: var(--milo-icon-stroke);
+    }
+    .milo-ui-search > .milo-ui-field { padding-inline-start: calc(var(--milo-icon-size) + var(--milo-space-8)); }
+    .milo-ui-search:has(> button) > .milo-ui-field { padding-inline-end: calc(var(--milo-search-clear) + var(--milo-space-3)); }
+    .milo-ui-search > input::-webkit-search-cancel-button { display: none; }
+    .milo-ui-search > .milo-ui-button {
+        position: absolute;
+        inset-inline-end: var(--milo-space-1);
+        min-block-size: var(--milo-search-clear);
+        inline-size: var(--milo-search-clear);
+        block-size: var(--milo-search-clear);
+        color: var(--muted-foreground);
+    }
+    .milo-ui-search > .milo-ui-button:hover { color: var(--foreground); }
+
+    .milo-ui-segmented {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: var(--milo-space-1);
+        padding: var(--milo-space-1);
+        border-radius: var(--milo-radius-medium);
+        background: var(--muted);
+    }
+    .milo-ui-segmented > button {
+        border: 0;
+        border-radius: var(--milo-radius-control);
+        background: transparent;
+        color: var(--muted-foreground);
+        font: inherit;
+        padding: var(--milo-space-2) var(--milo-space-4);
+        min-height: calc(var(--milo-control) - 2 * var(--milo-space-1));
+        cursor: pointer;
+    }
+    .milo-ui-segmented > button:hover { color: var(--foreground); }
+    .milo-ui-segmented > button[aria-pressed="true"] {
+        background: var(--background);
+        color: var(--foreground);
+        box-shadow: 0 0 0 var(--milo-border-width) var(--border);
+    }
+    .milo-ui-avatar { display: inline-flex; width: 36px; height: 36px; flex: none; align-items: center; justify-content: center; border-radius: var(--milo-radius-pill); background: var(--muted); color: var(--foreground); font-weight: 600; }
+}

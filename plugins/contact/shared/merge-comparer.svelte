@@ -1,6 +1,6 @@
 <script lang="ts">
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
-    import MasterDetail from "@milo-platform/view/master-detail.svelte";
+    import { Button } from "@milo-platform/ui/button";
+    import { MasterDetail } from "@milo-platform/view/layout";
     import ContactCard from "./contact-card.svelte";
     import type { Contact } from "./client";
     import type { Translate } from "./i18n";
@@ -17,6 +17,6 @@
     </MasterDetail>
     <div class="plugin-row">
         <Button variant="primary" onclick={confirm}>{t("merge")}</Button>
-        <Button onclick={cancel}>{t("cancel")}</Button>
+        <Button variant="outline" onclick={cancel}>{t("cancel")}</Button>
     </div>
 </section>

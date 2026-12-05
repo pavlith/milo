@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Select } from "@milo-platform/ui/select";
     import Activity from "@lucide/svelte/icons/activity";
     import Info from "@lucide/svelte/icons/info";
     import Puzzle from "@lucide/svelte/icons/puzzle";
@@ -118,15 +119,15 @@
     {#if !searching}
         <label class="grid gap-1">
             <span class="font-medium">{$t("settings.categories")}</span>
-            <select
-                class="mobile-select ui-focus"
+            <Select
+                class="mobile-select"
                 value={category}
                 onchange={(event) => settingsCategory.set(event.currentTarget.value)}
             >
                 {#each categories as item (item)}
                     <option value={item}>{$t("settings.category." + item)}</option>
                 {/each}
-            </select>
+            </Select>
         </label>
     {/if}
 
@@ -160,8 +161,8 @@
                 {#if schema.id === themeID}
                     {@render themeOptions(id + "-label", schema.options ?? themeModes, busy)}
                 {:else if schema.kind === "choice"}
-                    <select
-                        class="mobile-select ui-focus"
+                    <Select
+                        class="mobile-select"
                         aria-labelledby={id + "-label"}
                         aria-describedby={id + "-description"}
                         value={value.text}
@@ -175,7 +176,7 @@
                         {#each schema.options ?? [] as option (option)}
                             <option value={option}>{$t("settings.option." + option)}</option>
                         {/each}
-                    </select>
+                    </Select>
                 {/if}
                 {#if overridden || (schema.id === themeID && $preferences.temporary)}
                     <Button

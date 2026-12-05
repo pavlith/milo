@@ -5,9 +5,9 @@
     "type": "module",
     "license": "MIT",
     "exports": {
-        "./styles.css": "./styles.css",
-        "./tokens.css": "./tokens.css",
-        "./extension.css": "./extension.css",
-        "./appearance": "./appearance.ts"
+        "./appearance": "./src/appearance.ts",
+        "./extension.css": "./src/styles/extension.css",
+        "./styles.css": "./src/styles/tailwind.css",
+        "./tokens.css": "./src/tokens.css"
     }
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dialogFocus } from "@milo-platform/ui/shadcn/dialog/dialog-focus.ts";
+import { dialogFocus } from "@milo-platform/ui/dialog-focus";
 import { ContributionRegistry } from "@milo-platform/workbench/contributions";
 import { EditorManager } from "@milo-platform/workbench/editors/manager";
 import { actionLayer } from "@milo-platform/workbench/actions/context";

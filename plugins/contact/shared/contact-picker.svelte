@@ -1,5 +1,5 @@
 <script lang="ts">
-    import ObjectSearchBox from "@milo-platform/view/object-search-box.svelte";
+    import { ObjectSearchBox } from "@milo-platform/view/layout";
     import ContactPresenter from "./contact-presenter.svelte";
     import { viewFor, type ContactClient, type Kind, type Summary } from "./client";
     import type { Translate } from "./i18n";

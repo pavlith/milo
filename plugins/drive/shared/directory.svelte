@@ -1,15 +1,13 @@
 <script lang="ts">
     import { onMount, untrack } from "svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
-    import SearchInput from "@milo-platform/extension-ui/ui/search-input.svelte";
-    import DataTable from "@milo-platform/view/data-table.svelte";
-    import ListView from "@milo-platform/view/list-view.svelte";
-    import ListItem from "@milo-platform/view/list-item.svelte";
-    import FilterButton from "@milo-platform/view/filter-button.svelte";
-    import ObjectSearchBox from "@milo-platform/view/object-search-box.svelte";
-    import PageStatus from "@milo-platform/view/page-status.svelte";
-    import ViewSelector from "@milo-platform/view/view-selector.svelte";
-    import { paged } from "@milo-platform/view/paged.svelte";
+    import { Button } from "@milo-platform/ui/button";
+    import { SearchInput } from "@milo-platform/ui/search-input";
+    import { DataTable } from "@milo-platform/view/table";
+    import { ListView, ListItem } from "@milo-platform/view/list";
+    import { FilterButton } from "@milo-platform/view/filters";
+    import { ObjectSearchBox, ViewSelector } from "@milo-platform/view/layout";
+    import { PageStatus } from "@milo-platform/view/page-status";
+    import { paged } from "@milo-platform/view/pagination";
     import { sizeLabel, maxBytes, type DriveClient, type Entry, type PathItem } from "./client";
     import { translator, type Locale } from "./i18n";
 
@@ -108,7 +106,7 @@
     </div>
     {#if !trash}
         <div class="plugin-row">
-            <Button disabled={busy} onclick={() => { name = ""; form = "folder"; }}>{t("newFolder")}</Button>
+            <Button variant="outline" disabled={busy} onclick={() => { name = ""; form = "folder"; }}>{t("newFolder")}</Button>
             <label class="plugin-inline">{t("upload")}
                 <input type="file" multiple disabled={busy} onchange={(event) => {
                     void importFiles(event.currentTarget.files);
@@ -120,7 +118,7 @@
     {#if progress !== undefined}
         <div class="plugin-row">
             <progress max={1} value={progress} aria-label={t("transfer")}></progress>
-            <Button onclick={() => currentTransfer?.abort()}>{t("cancel")}</Button>
+            <Button variant="outline" onclick={() => currentTransfer?.abort()}>{t("cancel")}</Button>
         </div>
     {/if}
     {#if form === "folder" || form === "rename"}
@@ -131,7 +129,7 @@
         }}>
             <label>{t("name")} <input required maxlength={240} bind:value={name} disabled={busy} /></label>
             <Button type="submit" variant="primary" disabled={busy}>{t("save")}</Button>
-            <Button disabled={busy} onclick={() => { form = undefined; }}>{t("cancel")}</Button>
+            <Button variant="outline" disabled={busy} onclick={() => { form = undefined; }}>{t("cancel")}</Button>
         </form>
     {:else if form === "move" && target}
         {@const entry = target}
@@ -142,14 +140,14 @@
                 {#snippet result(item)}{item.name}{/snippet}
             </ObjectSearchBox>
             <div class="plugin-row">
-                <Button disabled={busy} onclick={() => run(() => client.move(entry, "", entry.name))}>{t("useRoot")}</Button>
-                <Button disabled={busy} onclick={() => { form = undefined; }}>{t("cancel")}</Button>
+                <Button variant="outline" disabled={busy} onclick={() => run(() => client.move(entry, "", entry.name))}>{t("useRoot")}</Button>
+                <Button variant="outline" disabled={busy} onclick={() => { form = undefined; }}>{t("cancel")}</Button>
             </div>
         </div>
     {/if}
     {#if failed}<p role="alert">{t(failed)}</p>{/if}
     <PageStatus page={entries} loading={t("loading")} failed={t("failed")} empty={t("empty")}>
-        {#snippet retry()}<Button onclick={() => entries.refresh()}>{t("retry")}</Button>{/snippet}
+        {#snippet retry()}<Button variant="outline" onclick={() => entries.refresh()}>{t("retry")}</Button>{/snippet}
     </PageStatus>
     {#if entries.items.length}
         {#if layout === "table" && !mobile}
@@ -175,18 +173,18 @@
             </ListView>
         {/if}
     {/if}
-    {#if entries.next}<Button disabled={entries.loading} onclick={entries.more}>{t("more")}</Button>{/if}
+    {#if entries.next}<Button variant="outline" disabled={entries.loading} onclick={entries.more}>{t("more")}</Button>{/if}
     <dialog bind:this={dialog} class="plugin-dialog" aria-label={t("actions")}>
         {#if target}
             {@const entry = target}
             <div class="plugin-stack">
                 <strong>{entry.name}</strong>
                 {#if trash}
-                    <Button onclick={() => { dialog.close(); void run(() => client.trash(entry, true)); }}>{t("restoreTrash")}</Button>
+                    <Button variant="outline" onclick={() => { dialog.close(); void run(() => client.trash(entry, true)); }}>{t("restoreTrash")}</Button>
                 {:else}
-                    <Button onclick={() => edit(entry, "rename")}>{t("rename")}</Button>
-                    <Button onclick={() => edit(entry, "move")}>{t("move")}</Button>
-                    <Button onclick={() => { dialog.close(); void run(() => client.trash(entry)); }}>{t("moveToTrash")}</Button>
+                    <Button variant="outline" onclick={() => edit(entry, "rename")}>{t("rename")}</Button>
+                    <Button variant="outline" onclick={() => edit(entry, "move")}>{t("move")}</Button>
+                    <Button variant="outline" onclick={() => { dialog.close(); void run(() => client.trash(entry)); }}>{t("moveToTrash")}</Button>
                 {/if}
                 <Button variant="ghost" onclick={() => dialog.close()}>{t("cancel")}</Button>
             </div>

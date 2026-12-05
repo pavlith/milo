@@ -1,6 +1,7 @@
 <script lang="ts">
-    import SearchInput from "@milo-platform/ui/portable/search-input.svelte";
-    let props: { value: string; label: string; clearLabel: string; maxlength?: number; change: (value: string) => void } = $props();
+    import { SearchInput } from "@milo-platform/ui/search-input";
+    import type { ComponentProps } from "svelte";
+    let props: ComponentProps<typeof SearchInput> = $props();
 </script>
 
 <SearchInput {...props} />

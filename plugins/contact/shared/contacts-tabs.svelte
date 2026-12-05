@@ -1,5 +1,5 @@
 <script lang="ts">
-    import FilterButton from "@milo-platform/view/filter-button.svelte";
+    import { FilterButton } from "@milo-platform/view/filters";
     import { sections } from "./client";
     import type { Translate } from "./i18n";
     let { active, change, t }: { active?: string; change: (section: string) => void; t: Translate } = $props();

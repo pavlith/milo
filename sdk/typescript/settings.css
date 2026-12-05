@@ -1,2 +1,2 @@
-@import "@milo-platform/theme/tokens.css" layer(milo-ui-defaults);
+@import "./ui/styles.css";
 @import "@milo-platform/ui/settings.css";

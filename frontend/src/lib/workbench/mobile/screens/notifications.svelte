@@ -1,7 +1,6 @@
 <script lang="ts">
     import { Button } from "@milo-platform/ui/button";
-    import ListView from "@milo-platform/view/list-view.svelte";
-    import ListItem from "@milo-platform/view/list-item.svelte";
+    import { ListView, ListItem } from "@milo-platform/view/list";
     import { dateTime, t } from "$lib/i18n";
     import { titleOf } from "@milo-platform/workbench/actions/registry";
     import { actionReference } from "$lib/modules/command-backend";

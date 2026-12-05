@@ -1,5 +1,5 @@
 <script lang="ts">
-    import SearchInput from "@milo-platform/extension-ui/ui/search-input.svelte";
+    import { SearchInput } from "@milo-platform/ui/search-input";
     let { value = $bindable(""), label, clearLabel }: { value?: string; label: string; clearLabel: string } = $props();
 </script>
 

@@ -1,12 +1,12 @@
 <script lang="ts">
+    import { Select } from "@milo-platform/ui/select";
     import type { Folder, MailClient } from "./client";
     import { folderLabel, type Translate } from "./i18n";
-    import { paged } from "@milo-platform/view/paged.svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { paged } from "@milo-platform/view/pagination";
+    import { Button } from "@milo-platform/ui/button";
     import Icon from "./sidebar-icon.svelte";
     import { folderIcon } from "./folder-icon";
-    import ListView from "@milo-platform/view/list-view.svelte";
-    import ListItem from "@milo-platform/view/list-item.svelte";
+    import { ListView, ListItem } from "@milo-platform/view/list";
 
     let {
         client,
@@ -60,7 +60,7 @@
 {:else if list.failed}
     <div class="mail-chrome mail-stack">
         <p class="mail-error" role="alert">{t("foldersFailed")}</p>
-        <div><Button onclick={() => list.refresh()}>{t("retry")}</Button></div>
+        <div><Button variant="outline" onclick={() => list.refresh()}>{t("retry")}</Button></div>
     </div>
 {:else if list.loaded && !options.length}
     <p class="mail-muted mail-chrome">{t("noFolders")}</p>
@@ -69,7 +69,7 @@
 {#if mobile && options.length}
     <label class="mail-select-label">
         {t("folder")}
-        <select
+        <Select
             value={accountFolder?.id ?? ""}
             onchange={(event) => {
                 const folder = options.find(({ id }) => id === event.currentTarget.value);
@@ -79,7 +79,7 @@
             {#each options as folder (folder.id)}
                 <option value={folder.id}>{folderLabel(t, folder)}{folder.unread ? ` (${folder.unread})` : ""}</option>
             {/each}
-        </select>
+        </Select>
     </label>
 {:else if options.length}
     <ListView items={options} keyOf={(folder) => folder.id}>

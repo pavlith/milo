@@ -1,15 +1,13 @@
 <script lang="ts">
     import { untrack } from "svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
-    import SearchInput from "@milo-platform/extension-ui/ui/search-input.svelte";
-    import ListView from "@milo-platform/view/list-view.svelte";
-    import ListItem from "@milo-platform/view/list-item.svelte";
-    import Board from "@milo-platform/view/board.svelte";
-    import PageStatus from "@milo-platform/view/page-status.svelte";
-    import FilterBar from "@milo-platform/view/filter-bar.svelte";
-    import ViewOptions from "@milo-platform/view/view-options.svelte";
-    import ValueSelector from "@milo-platform/view/value-selector.svelte";
-    import { paged } from "@milo-platform/view/paged.svelte";
+    import { Button } from "@milo-platform/ui/button";
+    import { SearchInput } from "@milo-platform/ui/search-input";
+    import { ListView, ListItem } from "@milo-platform/view/list";
+    import { Board } from "@milo-platform/view/board";
+    import { PageStatus } from "@milo-platform/view/page-status";
+    import { FilterBar, ValueSelector } from "@milo-platform/view/filters";
+    import { ViewOptions } from "@milo-platform/view/layout";
+    import { paged } from "@milo-platform/view/pagination";
     import { filters, statuses, priorities, type Filters, type Status, type Task, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
@@ -76,7 +74,7 @@
     </ViewOptions>
     {#if warning}<p role="alert">{t("actionFailed")}</p>{/if}
     <PageStatus page={tasks} loading={t("loading")} failed={t("failed")} empty={t("empty")}>
-        {#snippet retry()}<Button onclick={() => tasks.refresh()}>{t("retry")}</Button>{/snippet}
+        {#snippet retry()}<Button variant="outline" onclick={() => tasks.refresh()}>{t("retry")}</Button>{/snippet}
     </PageStatus>
     {#if layout === "board" && tasks.items.length}
         <Board columns={statusOptions.filter(({ value }) => !query.status || query.status === value)}
@@ -88,7 +86,7 @@
             {/snippet}
         </ListView>
     {/if}
-    {#if tasks.next}<Button disabled={tasks.loading} onclick={tasks.more}>{t("more")}</Button>{/if}
+    {#if tasks.next}<Button variant="outline" disabled={tasks.loading} onclick={tasks.more}>{t("more")}</Button>{/if}
 </section>
 {#snippet item(task: Task)}
     <Button class="plugin-grow" variant="ghost" onclick={() => run(() => client.open(task.id))}>{task.title}</Button>

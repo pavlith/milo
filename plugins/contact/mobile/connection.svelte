@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
     import ExtensionSurface from "$lib/workbench/mobile/extension-surface.svelte";
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { Button } from "@milo-platform/ui/button";
     import { contactClient, owner, type ContactClient } from "../shared/client";
     import { translator, type Locale } from "../shared/i18n";
     import "../shared/contact.css";
@@ -16,6 +16,6 @@
     {/snippet}
     {#snippet loading(locale)}<p class="plugin-page" role="status">{translator(locale)("loading")}</p>{/snippet}
     {#snippet failed(locale, retry)}
-        <div class="plugin-page" role="alert">{translator(locale)("failed")} <Button onclick={retry}>{translator(locale)("retry")}</Button></div>
+        <div class="plugin-page" role="alert">{translator(locale)("failed")} <Button variant="outline" onclick={retry}>{translator(locale)("retry")}</Button></div>
     {/snippet}
 </ExtensionSurface>

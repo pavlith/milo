@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Select } from "@milo-platform/ui/select";
     import * as AlertDialog from "@milo-platform/ui/alert-dialog";
     import { Button } from "@milo-platform/ui/button";
     import {
@@ -124,16 +125,16 @@
             aria-label={$t("extensions.search")}
             placeholder={$t("extensions.search")}
         />
-        <select
+        <Select
             bind:value={stateFilter}
             aria-label={$t("extensions.filterState")}
-            class="milo-settings-select ui-focus"
+            class="milo-settings-select"
         >
             <option value="">{$t("extensions.allStates")}</option>
             {#each extensionStates as option (option)}
                 <option value={option}>{$t("extensions.state." + option)}</option>
             {/each}
-        </select>
+        </Select>
     </div>
     {#if $listError}<p class="text-destructive px-3 py-2 text-xs wrap-anywhere" role="alert">{$t("extensions.listFailed")}</p>{/if}
     <ul class="min-w-0 divide-y">

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Button from "@milo-platform/extension-ui/ui/button.svelte";
+    import { Button } from "@milo-platform/ui/button";
     import { newID, type ContactClient, type Group } from "./client";
     import type { Translate } from "./i18n";
     let { client, groups, t, refresh, open }: {
@@ -22,25 +22,25 @@
 </script>
 
 <div class="plugin-stack">
-    <Button onclick={() => { editing = { id: newID(), revision: 0, name: "" }; }}>{t("newGroup")}</Button>
+    <Button variant="outline" onclick={() => { editing = { id: newID(), revision: 0, name: "" }; }}>{t("newGroup")}</Button>
     {#if editing}
         <form class="plugin-row" onsubmit={(event) => {
             event.preventDefault();
             if (editing) void update(() => client.saveGroup($state.snapshot(editing!)));
         }}>
             <label>{t("groupName")}<input required maxlength="120" bind:value={editing.name} /></label>
-            <Button type="submit" disabled={busy}>{t("saveGroup")}</Button>
-            <Button disabled={busy} onclick={() => { editing = undefined; }}>{t("cancel")}</Button>
+            <Button variant="outline" type="submit" disabled={busy}>{t("saveGroup")}</Button>
+            <Button variant="outline" disabled={busy} onclick={() => { editing = undefined; }}>{t("cancel")}</Button>
         </form>
     {/if}
     {#if deletion}
         <p>{t("confirmGroup")} · {deletion.name}</p>
         <div class="plugin-row">
-            <Button disabled={busy} onclick={() => {
+            <Button variant="outline" disabled={busy} onclick={() => {
                 const group = deletion;
                 if (group) void update(async () => { await client.deleteGroup(group); deletion = undefined; });
             }}>{t("deleteGroup")}</Button>
-            <Button onclick={() => { deletion = undefined; }}>{t("cancel")}</Button>
+            <Button variant="outline" onclick={() => { deletion = undefined; }}>{t("cancel")}</Button>
         </div>
     {/if}
     {#if error}<p role="alert">{t("actionFailed")}</p>{/if}
