@@ -1,5 +1,7 @@
 .mobile-shell {
     --mobile-touch: var(--milo-control);
+    --milo-search-clear: var(--mobile-touch);
+    --milo-toolbar-control: var(--mobile-touch);
     --mobile-app-bar: var(--milo-workbench-mobile-app-bar);
     --mobile-bottom-nav: var(--milo-workbench-mobile-nav);
     --mobile-icon: var(--milo-icon-navigation);
@@ -26,6 +28,7 @@
     display: flex;
     flex-direction: column;
     inline-size: 100%;
+    min-inline-size: 0;
     block-size: min(100%, var(--mobile-visible-height, 100dvh));
     overflow: hidden;
     background: var(--muted);
@@ -144,6 +147,7 @@
     overflow: auto;
     overscroll-behavior: contain;
     scroll-padding-block: var(--mobile-padding);
+    min-inline-size: 0;
     padding: var(--mobile-padding) calc(var(--mobile-padding) + var(--mobile-right)) var(--mobile-padding)
         calc(var(--mobile-padding) + var(--mobile-left));
 }
@@ -156,6 +160,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--mobile-section-gap);
+    min-inline-size: 0;
     max-inline-size: var(--mobile-content-width);
     margin-inline: auto;
 }
@@ -186,8 +191,8 @@
     block-size: auto;
     inline-size: 100%;
     justify-content: flex-start;
-    gap: 12px;
-    padding: var(--mobile-gap) 12px;
+    gap: var(--milo-space-6);
+    padding: var(--mobile-gap) var(--milo-space-6);
     text-align: start;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -234,8 +239,45 @@
     }
 }
 
-.mobile-shell[data-compact-viewport]:has(.mobile-search-input:focus) .mobile-navigation {
+/* Preserve space for the keyboard and avoid compressing touch targets. */
+.mobile-shell:is([data-compact-viewport], [data-obscured-viewport]):has(:is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="button"], [type="submit"]), textarea, [contenteditable="true"]):focus) .mobile-navigation {
     display: none;
+}
+
+.mobile-shell :is(.milo-ui-field, .mobile-search-input, .mobile-select) {
+    font-size: var(--mobile-input);
+    max-inline-size: 100%;
+    min-inline-size: 0;
+}
+
+.mobile-shell .milo-ui-search > .milo-ui-field {
+    min-block-size: var(--mobile-touch);
+    padding-inline-end: var(--mobile-gap);
+}
+
+.mobile-shell .milo-ui-search:has(> button) > .milo-ui-field {
+    padding-inline-end: calc(var(--mobile-touch) + var(--mobile-gap));
+}
+
+.mobile-shell .milo-ui-search > button {
+    min-inline-size: var(--mobile-touch);
+    min-block-size: var(--mobile-touch);
+}
+
+.mobile-content > *, .mobile-section, .mobile-panel { min-inline-size: 0; }
+.mobile-content :is(.plugin-row, .plugin-list-row, .mail-flex, .milo-toolbar) > * { max-inline-size: 100%; }
+.mobile-content :is(.plugin-page, .mail-ui) { overflow-wrap: anywhere; }
+.mobile-content :is(.plugin-page, .mail-ui) :is(input, select, textarea) { max-inline-size: 100%; min-inline-size: 0; }
+
+@media (max-width: 360px) {
+    .mobile-shell { --mobile-padding: var(--milo-space-6); --mobile-section-gap: var(--milo-space-8); }
+    .mobile-app-bar { gap: var(--milo-space-2); }
+    .mobile-title { margin-inline-start: var(--milo-space-2); }
+}
+
+@media (min-width: 768px) {
+    .mobile-content { inline-size: 100%; }
+    .mobile-app-bar { padding-inline: calc(var(--mobile-padding) + var(--mobile-left)) calc(var(--mobile-padding) + var(--mobile-right)); }
 }
 
 .mobile-theme-options {
