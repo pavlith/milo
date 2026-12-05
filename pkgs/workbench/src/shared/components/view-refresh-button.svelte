@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Button } from "@milo-platform/ui/button";
+    import ShellAction from "./shell-action.svelte";
     import type { DisplayText } from "@milo-platform/workbench/model/text";
     import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
     const { translate: t } = useWorkbenchPresentation();
@@ -12,7 +12,7 @@
 </script>
 
 {#if $enabled}
-    <Button variant="ghost" size="icon-xs" aria-label={label} title={label} onclick={refresh.run}>
+    <ShellAction {label} onclick={refresh.run}>
         <RefreshCw />
-    </Button>
+    </ShellAction>
 {/if}
