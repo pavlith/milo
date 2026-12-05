@@ -1,5 +1,6 @@
 <script lang="ts">
     import { ObjectSearchBox } from "@milo-platform/view/layout";
+    import { ErrorState } from "@milo-platform/ui/error-state";
     import { Button } from "@milo-platform/ui/button";
     import type { ContactMail, ContactRecipient } from "@milo-platform/extension-ui/contact-mail";
     import type { Translate } from "./i18n";
@@ -52,4 +53,4 @@
         </Button>
     </div>
 {/if}
-{#if failed}<p class="mail-error" role="alert">{t("draftLimit")}</p>{/if}
+{#if failed}<ErrorState class="mail-error" message={t("draftLimit")} />{/if}
