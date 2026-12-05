@@ -1,6 +1,7 @@
 <script lang="ts">
     import { Button } from "@milo-platform/ui/button";
-    import { AttributeEditor } from "@milo-platform/view/presentation";
+    import { FormField } from "@milo-platform/ui/form-field";
+    import { ErrorState } from "@milo-platform/ui/error-state";
     import ContactAvatar from "./contact-avatar.svelte";
     import type { Translate } from "./i18n";
     let { name, image, change, t }: { name: string; image?: string; change: (image: string) => void; t: Translate } = $props();
@@ -39,15 +40,15 @@
 
 <div class="plugin-row">
     <ContactAvatar {name} {image} />
-    <AttributeEditor label={t("avatar")}>
-        {#snippet control()}
-            <input type="file" accept="image/png,image/jpeg,image/webp" onchange={(event) => {
+    <FormField label={t("avatar")}>
+        {#snippet children(control)}
+            <input {...control} type="file" accept="image/png,image/jpeg,image/webp" onchange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = "";
                 if (file) void read(file);
             }} />
         {/snippet}
-    </AttributeEditor>
+    </FormField>
     {#if image}<Button variant="ghost" onclick={() => { request++; change(""); }}>{t("removeAvatar")}</Button>{/if}
-    {#if failed}<span role="alert">{t("imageFailed")}</span>{/if}
+    {#if failed}<ErrorState message={t("imageFailed")} />{/if}
 </div>
