@@ -6,6 +6,7 @@
 
 <script lang="ts">
     import { Button } from "@milo-platform/ui/button";
+    import { Toolbar } from "@milo-platform/ui/toolbar";
     import {
         DropdownMenu,
         DropdownMenuContent,
@@ -165,7 +166,7 @@
                 </Button>
             {/snippet}
         </Tooltip.Trigger>
-        <div class="flex items-center gap-0.5 justify-self-end" data-header-control>
+        <Toolbar variant="chrome" class="justify-self-end" style="--milo-toolbar-gap: 2px" data-header-control>
             {#each inlineActions as item (item.id)}
                 {@render control(
                     $t(item.title),
@@ -254,7 +255,7 @@
             </DropdownMenu>
             {#if customTitlebar}
                 {@const maximizeLabel = $t(maximized ? "workbench.window.restore" : "workbench.window.maximize")}
-                <div class="ms-1 flex items-center gap-0.5 border-s ps-1">
+                <Toolbar variant="chrome" class="ms-1 border-s ps-1" style="--milo-toolbar-gap: 2px">
                     {@render control(
                         $t("workbench.window.minimize"),
                         Minus,
@@ -274,9 +275,9 @@
                         false,
                         true
                     )}
-                </div>
+                </Toolbar>
             {/if}
-        </div>
+        </Toolbar>
     </header>
     <Tooltip.Root tether={tooltip}>
         {#snippet children({ payload })}
