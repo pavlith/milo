@@ -176,3 +176,43 @@ test("workspace package dependencies are declared with workspace versions and fo
     }
     for (const name of packages.keys()) visit(name);
 });
+
+test("first-party plugins share the isolated frontend package and SDK contract", () => {
+    const names = ["mail", "contact", "drive", "task"];
+    const reference = manifests.get("plugins/mail");
+    for (const name of names) {
+        const path = "plugins/" + name;
+        const pkg = manifests.get(path);
+        assert.equal(pkg.name, "@milo-platform/" + name + "-ui");
+        assert.equal(pkg.private, true);
+        assert.deepEqual(pkg.dependencies, reference.dependencies, path);
+        assert.deepEqual(pkg.devDependencies, reference.devDependencies, path);
+        assert.equal(pkg.scripts.build, reference.scripts.build, path);
+        for (const directory of ["frontend", "shared", "mobile", "locale"]) {
+            assert.ok(existsSync(resolve(root, path, directory)), path + "/" + directory);
+        }
+        const manifest = JSON.parse(readFileSync(resolve(root, path, "manifest.json"), "utf8"));
+        assert.equal(manifest.id, "pavlith." + name);
+        assert.ok(manifest.entrypoints, path);
+        for (const locale of ["en", "ru"]) {
+            assert.ok(existsSync(resolve(root, path, "locale", locale + ".json")), path + "/" + locale);
+        }
+    }
+});
+
+test("mail compose and read surfaces reuse canonical UI on both platform entrypoints", () => {
+    const read = path => readFileSync(resolve(root, "plugins/mail", path), "utf8");
+    const composer = read("shared/composer.svelte");
+    assert.equal((composer.match(/<FormField\b/g) ?? []).length, 6);
+    for (const component of ["Toolbar", "LoadingState", "ErrorState", "InlineStatus"]) {
+        assert.ok(composer.includes("<" + component));
+    }
+    assert.match(composer, /client\.saveDraft\(/);
+    assert.match(composer, /job\.start\("send"/);
+    const message = read("shared/message.svelte");
+    assert.match(message, /<Toolbar\b/);
+    assert.match(message, /<FormField\b/);
+    assert.match(read("frontend/src/app.svelte"), /\.\.\/\.\.\/shared\/composer\.svelte/);
+    assert.match(read("mobile/mailbox.svelte"), /<FormField\b/);
+    assert.match(read("mobile/connection.svelte"), /<ErrorState\b/);
+});
