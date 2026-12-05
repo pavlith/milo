@@ -15,15 +15,22 @@
         current: string;
         onselect: (id: string) => void;
     } = $props();
+    let rail = $state<HTMLDivElement>();
+    $effect(() => {
+        current;
+        destinations;
+        rail?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    });
 </script>
 
 <nav class="mobile-navigation" aria-label={$t("mobile.navigation")}>
-    <div class="mobile-destinations">
+    <div class="mobile-destinations" bind:this={rail}>
         {#each destinations as destination (destination.id)}
             {@const Icon = destination.icon ?? LayoutGrid}
             <Button
                 class="mobile-destination"
                 variant="ghost"
+                title={$t(destination.title)}
                 aria-current={current === destination.id ? "page" : undefined}
                 onclick={() => onselect(destination.id)}
             >
