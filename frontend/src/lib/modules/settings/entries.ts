@@ -76,3 +76,10 @@ export function filterSettingsPages(pages: readonly SettingsPage[], query: strin
 export function groupSettings(entries: readonly Setting[]) {
     return groupBy(entries, entry => entry.schema.category);
 }
+
+/** Unknown extension-defined option values remain readable without a Core translation. */
+export function settingOptionLabel(value: string, translate: (key: string) => string) {
+    const key = "settings.option." + value;
+    const label = translate(key);
+    return label === key ? value : label;
+}
