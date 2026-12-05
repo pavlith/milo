@@ -101,8 +101,8 @@
                 </SettingsRow>
             </SettingsGroup>
             <Toolbar aria-label="Overlay examples">
-                <Button onclick={(event) => confirm.show(event.currentTarget)}>Confirm</Button>
-                <Button onclick={(event) => menu.show(event.currentTarget)}>Actions</Button>
+                <Button onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirm.show(event.currentTarget)}>Confirm</Button>
+                <Button onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => menu.show(event.currentTarget)}>Actions</Button>
                 <label for="playground-fail"><Checkbox id="playground-fail" bind:checked={fail} /> Fail confirmation</label>
                 <label for="playground-loading"><Checkbox id="playground-loading" bind:checked={loading} /> Show loading</label>
             </Toolbar>
