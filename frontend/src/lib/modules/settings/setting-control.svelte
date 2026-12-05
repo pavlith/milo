@@ -8,8 +8,8 @@
         id: string;
         kind: string;
         text?: string;
-        enabled?: boolean;
-        options?: readonly string[];
+        enabled?: boolean | null;
+        options?: readonly string[] | null;
         disabled?: boolean;
         describedBy?: string;
         labelledBy?: string;
@@ -26,7 +26,7 @@
             event.currentTarget.value = text ?? "";
             if (!disabled && next !== text) change({ text: next });
         }}>
-        {#each options as option (option)}
+        {#each options ?? [] as option (option)}
             <option value={option}>{settingOptionLabel(option, $t)}</option>
         {/each}
     </Select>
