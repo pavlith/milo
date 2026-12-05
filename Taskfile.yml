@@ -437,6 +437,18 @@ tasks:
     cmds:
       - go version -m '{{.BIN}}'
 
+  ui:playground:
+    desc: Serve the development-only UI playground at http://127.0.0.1:9245/playground.html
+    cmds:
+      - pnpm -C frontend dev
+
+  perf:compare:
+    desc: Compare existing JSON reports (BASELINE=path CURRENT=path)
+    requires:
+      vars: [BASELINE, CURRENT]
+    cmds:
+      - node tools/perf-compare.mjs '{{.BASELINE}}' '{{.CURRENT}}'
+
   perf:
     desc: Report source/build sizes and optionally sample a running Linux Milo process tree
     cmds:
