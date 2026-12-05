@@ -27,7 +27,7 @@ The SDK Button adapter retains the outline default and its v1 props. The UI Butt
 
 ## Shared compositions and views
 
-- Toolbar provides wrapping groups, spacing, search and caller-provided overflow. Use localized names for groups and icon actions. SelectionToolbar in `view/selection-toolbar` composes it for bounded page selection and bulk actions; consumers own limits and selected keys.
+- Toolbar provides wrapping groups, spacing, search and caller-provided overflow. Use `variant="chrome"` for fixed Workbench rails: it does not wrap or override explicit control sizes, and the caller owns horizontal overflow. Use localized names for groups and icon actions. SelectionToolbar in `view/selection-toolbar` composes it for bounded page selection and bulk actions; consumers own limits and selected keys.
 - Use NavigationItem with native disclosure controls, SectionHeader for optional actions and counters, and Breadcrumbs for caller-owned navigation. Keep Workbench editor headers and plugin-specific actions distinct.
 - FormField provides a generated control ID and label, description/error associations and required/disabled props. Spread the snippet's control attributes onto the actual native control. SettingsGroup and SettingsRow compose settings without owning persistence.
 - ActionMenu and ActionSheet share local action descriptors, not a second registry. The native overlay dismisses before invoking an action and passes the original trigger to the callback. Use localized operation feedback via `onError`; ConfirmDialog keeps failed confirmations open, blocks repeated submissions and supports focus fallback when a trigger disappears. Preserve native modal semantics; do not claim a native overlay is an ARIA menu.
