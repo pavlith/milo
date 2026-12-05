@@ -7,6 +7,7 @@
     import EditorArea from "@milo-platform/workbench/components/editor-area/editor-area.svelte";
     import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
     import { Toolbar } from "@milo-platform/ui/toolbar";
+    import { NavigationItem } from "@milo-platform/ui/sidebar/navigation";
     import ShellAction from "../../shared/components/shell-action.svelte";
     import * as Sidebar from "@milo-platform/ui/sidebar";
     import { ResizableHandle, ResizablePane, ResizablePaneGroup } from "@milo-platform/ui/resizable";
@@ -275,15 +276,14 @@
                                     {#each navigation as item (item.id)}
                                         {@const isActive = item.isActive?.() ?? false}
                                         <Sidebar.MenuItem>
-                                            <Sidebar.MenuButton
-                                                {isActive}
-                                                aria-current={isActive ? "page" : undefined}
+                                            <NavigationItem
+                                                label={$t(item.title)}
+                                                selected={isActive}
                                                 disabled={actionDisabled(item.action, item.owner)}
                                                 onclick={() => void actions.invoke(item.action, item.owner)}
                                             >
-                                                {#if item.icon}<item.icon />{/if}
-                                                <span>{$t(item.title)}</span>
-                                            </Sidebar.MenuButton>
+                                                {#snippet icon()}{#if item.icon}<item.icon class="size-toolbar-icon" aria-hidden="true" />{/if}{/snippet}
+                                            </NavigationItem>
                                         </Sidebar.MenuItem>
                                     {/each}
                                 </Sidebar.Menu>
