@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { mobileViewportMetrics, dismissNativeOverlay } from "@milo-platform/workbench/mobile/viewport";
 import { splitHeaderActions } from "@milo-platform/workbench/components/header-actions";
 import { tabNavigationTarget } from "@milo-platform/workbench/components/editor-area/tab-navigation";
 import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
@@ -195,4 +196,51 @@ test("settings share schema controls and search without changing platform prefer
     assert.match(left, /\{#snippet activityList\(/);
     assert.match(left, /\{@render activityList\(false\)\}/);
     assert.match(left, /\{@render activityList\(true\)\}/);
+});
+
+test("mobile viewport respects visual resizing, fallback layout height and pinch zoom", () => {
+    assert.deepEqual(mobileViewportMetrics(800, { height: 800, offsetTop: 0, scale: 1 }),
+        { height: 800, top: 0, obscuredBottom: 0, compact: false });
+    assert.deepEqual(mobileViewportMetrics(800, { height: 320, offsetTop: 20, scale: 1 }),
+        { height: 320, top: 20, obscuredBottom: 460, compact: true });
+    assert.deepEqual(mobileViewportMetrics(320), { height: undefined, top: 0, obscuredBottom: 0, compact: true });
+    assert.deepEqual(mobileViewportMetrics(800, { height: 300, offsetTop: 40, scale: 2 }),
+        { height: undefined, top: 0, obscuredBottom: 0, compact: false });
+    assert.equal(mobileViewportMetrics(800, { height: 801, offsetTop: 0, scale: 1 }).obscuredBottom, 0);
+});
+
+test("mobile native back consumes plugin dialog cancellation without bypassing a busy overlay", () => {
+    let closed = 0;
+    const dialog = new EventTarget();
+    dialog.close = () => { closed++; };
+    const root = { querySelectorAll: () => [dialog] };
+    const cancel = event => event.preventDefault();
+    dialog.addEventListener("cancel", cancel);
+    assert.equal(dismissNativeOverlay(root), true);
+    assert.equal(closed, 0);
+    dialog.removeEventListener("cancel", cancel);
+    assert.equal(dismissNativeOverlay(root), true);
+    assert.equal(closed, 1);
+    assert.equal(dismissNativeOverlay({ querySelectorAll: () => [] }), false);
+});
+
+test("mobile shell and shared overlays preserve keyboard, touch and safe-area contracts", () => {
+    const css = read("pkgs/workbench/src/mobile/mobile.css");
+    const shell = read("frontend/src/lib/workbench/mobile/shell.svelte");
+    const search = read("pkgs/workbench/src/mobile/components/search-field.svelte");
+    const nav = read("pkgs/workbench/src/mobile/components/bottom-navigation.svelte");
+    const overlay = read("pkgs/ui/src/composites/actions/native-overlay.svelte");
+    assert.match(search, /<SearchInput\b/);
+    assert.match(search, /maxlength=\{256\}/);
+    assert.match(shell, /mobileViewportMetrics\(window\.innerHeight, viewport\)/);
+    assert.match(shell, /dismissNativeOverlay\(document\)/);
+    assert.match(shell, /window\.removeEventListener\("resize", resize\)/);
+    assert.match(nav, /scrollIntoView/);
+    assert.match(css, /--milo-search-clear: var\(--mobile-touch\)/);
+    assert.match(css, /\[data-obscured-viewport\]/);
+    assert.match(css, /@media \(max-width: 360px\)/);
+    assert.match(css, /@media \(min-width: 768px\)/);
+    assert.match(overlay, /--mobile-obscured-bottom/);
+    assert.match(overlay, /--mobile-visible-height/);
+    assert.match(overlay, /--mobile-bottom/);
 });
