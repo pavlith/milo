@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { ErrorState } from "@milo-platform/ui/error-state";
     import type { ActiveResource, connect } from "@milo-platform/extension-ui";
     import Surface from "@milo-platform/extension-ui/ui/surface.svelte";
     import ContactList from "../../shared/contact-list.svelte";
@@ -31,6 +33,6 @@
             <ContactEditor {client} {locale} resource={bridge.surface.resource} onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle} />
         {/if}
     {/snippet}
-    {#snippet failed()}<p role="alert">{translator("en")("failed")}</p>{/snippet}
-    {#snippet loading()}<p role="status">{translator("en")("loading")}</p>{/snippet}
+    {#snippet failed()}<ErrorState class="plugin-page" message={translator("en")("failed")} />{/snippet}
+    {#snippet loading()}<LoadingState class="plugin-page" message={translator("en")("loading")} />{/snippet}
 </Surface>
