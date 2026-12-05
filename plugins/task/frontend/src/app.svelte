@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { ErrorState } from "@milo-platform/ui/error-state";
     import Surface from "@milo-platform/extension-ui/ui/surface.svelte";
     import { Button } from "@milo-platform/ui/button";
     import TaskList from "../../shared/task-list.svelte";
@@ -24,6 +26,6 @@
                 onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle} />
         {/if}
     {/snippet}
-    {#snippet loading()}<p class="plugin-page" role="status">{translator("en")("loading")}</p>{/snippet}
-    {#snippet failed()}<p class="plugin-page" role="alert">{translator("en")("failed")}</p>{/snippet}
+    {#snippet loading()}<LoadingState class="plugin-page" message={translator("en")("loading")} />{/snippet}
+    {#snippet failed()}<ErrorState class="plugin-page" message={translator("en")("failed")} />{/snippet}
 </Surface>
