@@ -1,8 +1,8 @@
 import { writable, type Readable } from "svelte/store";
-import type { MobileDestination } from "../contributions.ts";
-import type { EditorManager } from "../editors/manager.ts";
-import type { NativeBack } from "../model/platform.ts";
-import type { WorkbenchRuntime } from "../shared/runtime.ts";
+import type { MobileDestination } from "../runtime/contributions.ts";
+import type { EditorManager } from "../runtime/editors/manager.ts";
+import type { NativeBack } from "../runtime/model/platform.ts";
+import type { WorkbenchRuntime } from "../runtime/shared/runtime.ts";
 
 type Destination = Pick<MobileDestination, "id" | "placement">;
 

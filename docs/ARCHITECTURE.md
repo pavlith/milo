@@ -103,7 +103,7 @@ window protocol and Linux subprocess execution. [Android lifecycle](stages/mobil
 
 ## Shared Workbench Runtime
 
-`workbench/shared/runtime.ts` creates an independent registry graph and editor
+`pkgs/workbench/src/runtime/shared/runtime.ts` creates an independent registry graph and editor
 manager for each shell. Search sessions and contribution registrations follow
 the runtime lifetime. Shared search and navigation resolve resources through
 the Editor Registry and dispatch owner-validated actions. The shells supply

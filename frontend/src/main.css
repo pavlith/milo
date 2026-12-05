@@ -6,8 +6,9 @@
 @import "@milo-platform/ui/workspace.css";
 @import "@milo-platform/ui/settings.css";
 @source "../../pkgs/ui/src/components";
-@source "../../pkgs/workbench/components";
-@source "../../pkgs/workbench/mobile";
+@source "../../pkgs/workbench/src/desktop";
+@source "../../pkgs/workbench/src/mobile";
+@source "../../pkgs/workbench/src/shared";
 @source "../../plugins/mail/accounts.svelte";
 
 @layer base {

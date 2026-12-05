@@ -1,5 +1,16 @@
 # Workbench UI contract
 
+## Source layers
+
+The Workbench package uses four source layers under `pkgs/workbench/src/`:
+
+- `runtime/`: host-independent contribution and menu registries, actions, editors, search, persistence, platform contracts and shared lifetime/navigation helpers. No desktop or mobile component imports.
+- `shared/components/`: presentation context, contribution rendering, view refresh and horizontal scrolling.
+- `desktop/components/`: desktop header, activity sidebar, panes, editor area, command center, menu and status bar. PaneForge remains responsible for pane geometry.
+- `mobile/`: mobile navigation/search and presentation components, with native host composition in `frontend/src/lib/workbench/mobile/`.
+
+The existing package export names remain compatible; consumers must import through the manifest rather than use physical source paths. Platform services, translations, native bindings and registration remain in the host composition root. UI05 moves sources first, then consolidates UX using the UI04 shared components.
+
 ## App Shell
 
 Desktop renders seven regions with one or two side-by-side editor groups. The Primary Sidebar, Open Tab menu and Command Center open trusted editors. Each editor group owns its tab bar, active renderer and preview. The Status Bar shows the focused editor and its dirty state.

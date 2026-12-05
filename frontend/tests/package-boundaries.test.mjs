@@ -96,13 +96,13 @@ function dependencyManifest(file) {
 }
 
 test("package boundary detection covers host aliases, package names, SDK paths and trusted Android composition", () => {
-    const generic = resolve(root, "pkgs/workbench/model/test.ts");
+    const generic = resolve(root, "pkgs/workbench/src/runtime/model/test.ts");
     for (const specifier of ["$lib/platform/types", "@wailsio/runtime", "@milo-platform/frontend",
-        "../../../frontend/bindings/events/index", "../../../plugins/mail/shared/client", "@milo-platform/task-ui",
-        "../../../examples/hello-world/i18n", "@hcengineering/core"]) {
+        "../../../../../frontend/bindings/events/index", "../../../../../plugins/mail/shared/client", "@milo-platform/task-ui",
+        "../../../../../examples/hello-world/i18n", "@hcengineering/core"]) {
         assert.equal(forbidden(generic, specifier), true, specifier);
     }
-    for (const specifier of ["./text.ts", "../../ui/labels.ts", "@milo-platform/ui/button", "svelte/store"]) {
+    for (const specifier of ["./text.ts", "../../../../ui/src/internal/labels.ts", "@milo-platform/ui/button", "svelte/store"]) {
         assert.equal(forbidden(generic, specifier), false, specifier);
     }
     const source = 'import type { Foo } from "$lib/foo"; export { Bar } from "./bar"; const x = import("@wailsio/runtime");';

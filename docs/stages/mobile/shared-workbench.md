@@ -3,7 +3,7 @@
 [Roadmap](../../ROADMAP.md) · [Mobile development](../../MOBILE.md)
 
 
-M02.1 extracts the registry graph into `workbench/shared/runtime.ts` and
+M02.1 extracts the registry graph into `pkgs/workbench/src/runtime/shared/runtime.ts` and
 uses it from both the desktop shell and Android diagnostics. Android's
 three controls now dispatch through owner-scoped actions with their original
 native probe/event and theme implementations. The desktop workspace storage,

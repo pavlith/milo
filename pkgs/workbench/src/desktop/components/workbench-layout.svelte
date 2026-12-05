@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { ComponentView, NavigationView, View } from "@milo-platform/workbench/contributions";
-    import ContributionContent from "./contribution-content.svelte";
-    import ViewRefreshButton from "./view-refresh-button.svelte";
+    import ContributionContent from "../../shared/components/contribution-content.svelte";
+    import ViewRefreshButton from "../../shared/components/view-refresh-button.svelte";
     import type { Activity } from "@milo-platform/workbench/contributions";
     import LeftSidebar from "@milo-platform/workbench/components/left-sidebar.svelte";
     import EditorArea from "@milo-platform/workbench/components/editor-area/editor-area.svelte";

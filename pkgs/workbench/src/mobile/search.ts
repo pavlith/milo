@@ -1,7 +1,7 @@
 import { writable } from "svelte/store";
-import type { Translate } from "../actions/registry.ts";
-import type { Provider, Result, SearchGroup } from "../search/registry.ts";
-import type { WorkbenchRuntime } from "../shared/runtime.ts";
+import type { Translate } from "../runtime/actions/registry.ts";
+import type { Provider, Result, SearchGroup } from "../runtime/search/registry.ts";
+import type { WorkbenchRuntime } from "../runtime/shared/runtime.ts";
 
 const mobileLabels: Record<string, string> = {
     "workbench.search.editors": "mobile.resources",
