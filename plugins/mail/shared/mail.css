@@ -297,7 +297,7 @@
 
 /* Reader shares Workbench tabs; only the content scrolls. */
 .mail-reading { display: flex; flex-direction: column; overflow: hidden; }
-.mail-reader-toolbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 10px; border-bottom: var(--milo-border-width) solid var(--border); }
+.mail-reader-toolbar { flex: none; padding: var(--milo-space-2) var(--milo-space-5); border-bottom: var(--milo-border-width) solid var(--border); }
 .mail-reading article { min-height: 0; flex: 1; overflow: auto; }
 .mail-reading header { gap: 14px; padding: 16px; }
 .mail-reading header h1 { font-size: 1.2rem; }
@@ -337,7 +337,6 @@
 .mail-move-picker { border-bottom: var(--milo-border-width) solid var(--border); background: var(--muted); }
 
 .mail-composer { overflow:auto; min-height:0; }
-.mail-composer label { display:grid; gap:4px; }
 .mail-compose-body textarea { min-height: 180px; resize: vertical; }
 
 .mail-draft-navigation { display:grid; gap:4px; padding:4px 2px 6px; }
