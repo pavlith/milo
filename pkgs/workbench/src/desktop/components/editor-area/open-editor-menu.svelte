@@ -1,5 +1,7 @@
 <script lang="ts">
-    import { Button, buttonVariants } from "@milo-platform/ui/button";
+    import { buttonVariants } from "@milo-platform/ui/button";
+    import { Toolbar } from "@milo-platform/ui/toolbar";
+    import ShellAction from "../../../shared/components/shell-action.svelte";
     import {
         DropdownMenu,
         DropdownMenuContent,
@@ -47,7 +49,7 @@
     const triggerClass = buttonVariants({ variant: "ghost", size: "icon-xs", class: "mx-0.5" });
 </script>
 
-<div class="flex shrink-0 items-center" role="group" aria-label={$t("workbench.editor.groupActions")}>
+<Toolbar variant="chrome" class="shrink-0" style="--milo-toolbar-gap: 0px" aria-label={$t("workbench.editor.groupActions")}>
     <DropdownMenu bind:open={openTabMenu}>
         <Tooltip.Trigger tether={tooltip} payload={$t("workbench.tab.open")}>
             {#snippet child({ props: tooltipProps })}
@@ -80,16 +82,14 @@
     {#if onsplit}
         <Tooltip.Trigger tether={tooltip} payload={$t("workbench.editor.split")}>
             {#snippet child({ props })}
-                <Button
+                <ShellAction
                     {...props}
-                    variant="ghost"
-                    size="icon-xs"
                     class="mx-0.5"
-                    aria-label={$t("workbench.editor.split")}
+                    label={$t("workbench.editor.split")}
                     onclick={onsplit}
                 >
                     <Columns2 />
-                </Button>
+                </ShellAction>
             {/snippet}
         </Tooltip.Trigger>
     {/if}
@@ -143,16 +143,14 @@
     {#if onclosegroup}
         <Tooltip.Trigger tether={tooltip} payload={$t("workbench.editor.closeGroup")}>
             {#snippet child({ props })}
-                <Button
+                <ShellAction
                     {...props}
-                    variant="ghost"
-                    size="icon-xs"
                     class="mx-0.5"
-                    aria-label={$t("workbench.editor.closeGroup")}
+                    label={$t("workbench.editor.closeGroup")}
                     onclick={onclosegroup}
                 >
                     <X />
-                </Button>
+                </ShellAction>
             {/snippet}
         </Tooltip.Trigger>
     {/if}
@@ -163,4 +161,4 @@
             {/if}
         {/snippet}
     </Tooltip.Root>
-</div>
+</Toolbar>
