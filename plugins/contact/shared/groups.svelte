@@ -46,12 +46,13 @@
 <div class="plugin-stack" bind:this={surface} tabindex="-1">
     <Toolbar aria-label={t("groups")}><Button variant="outline" disabled={busy} onclick={() => { editing = { id: newID(), revision: 0, name: "" }; }}>{t("newGroup")}</Button></Toolbar>
     {#if editing}
+        {@const current = editing}
         <form class="plugin-row" onsubmit={(event) => {
             event.preventDefault();
             if (editing) void update(() => client.saveGroup($state.snapshot(editing!)));
         }}>
             <FormField label={t("groupName")} required disabled={busy} horizontal>
-                {#snippet children(control)}<Input {...control} maxlength={120} bind:value={editing.name} />{/snippet}
+                {#snippet children(control)}<Input {...control} maxlength={120} bind:value={current.name} />{/snippet}
             </FormField>
             <Button variant="outline" type="submit" disabled={busy}>{t("saveGroup")}</Button>
             <Button variant="outline" disabled={busy} onclick={() => { editing = undefined; }}>{t("cancel")}</Button>
