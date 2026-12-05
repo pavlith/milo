@@ -34,3 +34,18 @@ Shared packages and the SDK receive host capabilities through explicit contracts
 Desktop extension iframes bundle their theme and canonical control styles independently. Android trusted bundles inherit the host document and load domain styles with their adapters. The TypeScript SDK keeps API v1, its surface and bridge, and the published component and CSS paths. The UI adapters delegate to the shared controls. See the [design system](DESIGN_SYSTEM.md) and [extension contract](EXTENSIONS.md).
 
 Mail, Contacts, Drive and My Tasks keep their backend, manifests, dictionaries, domain UI, isolated entrypoints and trusted adapters in their own plugin directories. The four plugins and Hello World share the build and packaging scripts under `build/plugins/`. Each package carries the Milo license and applicable notices. The Core retains Slicer attribution and the shared shadcn components retain their MIT notice. [Third-party notices](../build/linux/NOTICES.md)
+
+### First-party plugin layout
+
+UI06 uses the existing common layout for Mail, Contacts, Drive and My Tasks:
+
+- `manifest.json`: extension identity, entrypoints, capabilities and contributions.
+- `locale/`: English and Russian dictionaries.
+- `shared/`: domain contracts, client, state, presenters, reusable Svelte surfaces and domain CSS, independent of the host and platform.
+- `frontend/`: isolated extension entrypoint, bridge composition and independent build.
+- `mobile/`: trusted Android adapters and navigation/connection composition. Reuse shared domain surfaces rather than duplicating editors.
+- Backend and packaging retain their existing service and build contracts.
+
+The package boundary tests enforce the common frontend build, SDK dependencies, manifests and locale layout. Avoid moving working sources solely to introduce another directory hierarchy. Extract additional domain subdirectories when their responsibility and import boundaries justify it.
+
+Mail's shared composer uses FormField, Toolbar and feedback; the shared message reader uses Toolbar and FormField. Desktop and Android retain their own connection and navigation adapters, using the canonical feedback components.
