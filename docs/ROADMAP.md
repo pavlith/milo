@@ -17,7 +17,7 @@ UI04 composites and collection improvements are implemented. UI04.1 consolidates
 | --- | --- | --- |
 | UI03 | Package Restructuring & UI Primitives Consolidation | Completed. Workbench and five standalone packages built, SDK and frontend checks passed |
 | UI04 | Composite Components & View System | Implementation complete; final CI and browser interaction acceptance pending. See [Design system](DESIGN_SYSTEM.md#shared-compositions-and-views). |
-| UI05 | Workbench Architecture & UX | In progress: source layer migration to `src/runtime`, `src/shared`, `src/desktop` and `src/mobile`, preserving existing package imports. Next: shell and settings composition, navigation and editor UX. |
+| UI05 | Workbench Architecture & UX | In progress: source layer migration to `src/runtime`, `src/shared`, `src/desktop` and `src/mobile`, preserving existing package imports. Shared SettingsRow and feedback now serve system settings, contribution rendering, desktop editors and mobile states. Next: shell action composition, navigation and editor UX; CI pending. |
 | UI06 | Plugins Architecture & UI Unification | Organize plugin internals and adopt shared composites in Mail, Contacts, Drive and My Tasks. |
 | UI07 | Mobile & Responsive Consolidation | Review narrow layouts, touch targets, safe areas and overlays across trusted surfaces. |
 | UI08 | Performance, Playground & Verification | Add the component playground, compare equivalent builds and profile runtime. Run native Linux and Android regression and accessibility checks. |

@@ -1,4 +1,8 @@
 <script lang="ts">
+    import { SettingsRow } from "@milo-platform/ui/settings";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { EmptyState } from "@milo-platform/ui/empty-state";
     import { Select } from "@milo-platform/ui/select";
     import ContributionContent from "@milo-platform/workbench/components/contribution-content.svelte";
     import type { SettingsPage } from "@milo-platform/workbench/contributions";
@@ -227,16 +231,16 @@
                             </Button>
                         {/each}
                         {#if $settings.status === "loading"}
-                            <p class="py-2" role="status">{$t("system.loading")}</p>
+                            <LoadingState class="py-2" message={$t("system.loading")} />
                         {:else if $settings.status === "error"}
-                            <p role="alert" class="text-destructive py-2">{$t($settings.error)}</p>
+                            <ErrorState class="py-2" message={$t($settings.error)} />
                         {:else}
-                            {#if error}<p role="alert" class="text-destructive py-2 wrap-anywhere" title={error}>{$t("settings.saveError")}</p>{/if}
+                            {#if error}<ErrorState class="py-2 wrap-anywhere" message={$t("settings.saveError")} />{/if}
                             {#each results as { schema, value, overridden } (schema.id)}
                                 {@const busy = settingPending(schema)}
                                 {@const descriptionID = schema.id + "-description"}
-                                <div class="milo-settings-row">
-                                    <div class="milo-settings-copy space-y-1">
+                                <SettingsRow>
+                                    <div class="space-y-1">
                                         {#if terms.length}
                                             <p class="text-muted-foreground">
                                                 {@render highlight(categoryLabel(schema.category))}
@@ -273,7 +277,7 @@
                                             {/if}
                                         </div>
                                     </div>
-                                    <div class="milo-settings-actions">
+                                    {#snippet actions()}
                                         {#if schema.kind === "choice"}
                                             <Select
                                                 id={schema.id}
@@ -324,12 +328,10 @@
                                         >
                                             <RotateCcw />
                                         </Button>
-                                    </div>
-                                </div>
+                                    {/snippet}
+                                </SettingsRow>
                             {:else}
-                                {#if !pageResults.length}<p class="text-muted-foreground py-3">
-                                        {$t("settings.empty")}
-                                    </p>{/if}
+                                {#if !pageResults.length}<EmptyState class="text-muted-foreground py-3" message={$t("settings.empty")} />{/if}
                             {/each}
                         {/if}
                     </div>

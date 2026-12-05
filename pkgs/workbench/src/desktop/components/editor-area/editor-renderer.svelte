@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { EmptyState } from "@milo-platform/ui/empty-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
     import { Button } from "@milo-platform/ui/button";
     import type { EditorManager } from "@milo-platform/workbench/editors/manager";
     import type { EditorTab } from "@milo-platform/workbench/editors/model";
@@ -28,19 +31,20 @@
 </script>
 
 {#snippet unavailable(retry: boolean)}
-    <div class="space-y-3 p-4">
-        <p class="text-muted-foreground text-sm" role="status">{$t("workbench.view.unavailable")}</p>
-        {#if retry}
-            <Button variant="outline" size="sm" onclick={() => attempt++}>{$t("workbench.view.retry")}</Button>
-        {/if}
-        <Button variant="ghost" size="sm" onclick={onclose}>{$t("pane.header.menu.close.self")}</Button>
-    </div>
+    {#snippet closeAction()}<Button variant="ghost" size="sm" onclick={onclose}>{$t("pane.header.menu.close.self")}</Button>{/snippet}
+    {#if retry}
+        <ErrorState class="p-4 text-sm" message={$t("workbench.view.unavailable")} secondary={closeAction}>
+            {#snippet retry()}<Button variant="outline" size="sm" onclick={() => attempt++}>{$t("workbench.view.retry")}</Button>{/snippet}
+        </ErrorState>
+    {:else}
+        <EmptyState class="text-muted-foreground p-4 text-sm" role="status" message={$t("workbench.view.unavailable")} action={closeAction} />
+    {/if}
 {/snippet}
 
 {#if renderer}
     {#key attempt}
         {#await renderer}
-            <p class="text-muted-foreground p-4 text-sm" role="status">{$t("pane.loading")}</p>
+            <LoadingState class="p-4 text-sm" message={$t("pane.loading")} />
         {:then Renderer}
             <svelte:boundary>
                 <Renderer {tab} context={manager.context(tabId)} />

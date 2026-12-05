@@ -2,6 +2,8 @@
     import type { ContributionComponent } from "@milo-platform/workbench/contributions";
     import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
     const { translate: t } = useWorkbenchPresentation();
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
     import { Button } from "@milo-platform/ui/button";
 
     let { entry, props }: { entry: ContributionComponent<Props>; props: Props } = $props();
@@ -17,13 +19,12 @@
     <entry.component {...props} />
 {:else if pending}
     {#await pending}
-        <p class="text-muted-foreground px-3 py-2 text-xs" role="status">{$t("system.loading")}</p>
+        <LoadingState class="px-3 py-2 text-xs" message={$t("system.loading")} />
     {:then { default: Content }}
         <Content {...props} />
     {:catch}
-        <div class="grid justify-items-start gap-2 px-3 py-2 text-xs">
-            <p class="text-destructive" role="alert">{$t("workbench.contribution.unavailable")}</p>
-            <Button size="xs" variant="outline" onclick={() => attempt++}>{$t("workbench.view.retry")}</Button>
-        </div>
+        <ErrorState class="px-3 py-2 text-xs" message={$t("workbench.contribution.unavailable")}>
+            {#snippet retry()}<Button size="xs" variant="outline" onclick={() => attempt++}>{$t("workbench.view.retry")}</Button>{/snippet}
+        </ErrorState>
     {/await}
 {/if}

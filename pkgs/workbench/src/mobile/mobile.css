@@ -200,14 +200,7 @@
 }
 
 .mobile-state {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
     padding: var(--mobile-padding);
-}
-
-.mobile-state[data-state="error"] {
-    color: var(--destructive);
 }
 
 .mobile-shell .mobile-action-sheet {
