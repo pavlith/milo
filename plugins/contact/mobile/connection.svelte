@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { ErrorState } from "@milo-platform/ui/error-state";
     import type { Snippet } from "svelte";
     import ExtensionSurface from "$lib/workbench/mobile/extension-surface.svelte";
     import { Button } from "@milo-platform/ui/button";
@@ -14,8 +16,10 @@
         {@const client = contactClient(connection)}
         {@render content(client, locale)}
     {/snippet}
-    {#snippet loading(locale)}<p class="plugin-page" role="status">{translator(locale)("loading")}</p>{/snippet}
+    {#snippet loading(locale)}<LoadingState class="plugin-page" message={translator(locale)("loading")} />{/snippet}
     {#snippet failed(locale, retry)}
-        <div class="plugin-page" role="alert">{translator(locale)("failed")} <Button variant="outline" onclick={retry}>{translator(locale)("retry")}</Button></div>
+        <ErrorState class="plugin-page" message={translator(locale)("failed")}>
+            {#snippet action()}<Button variant="outline" onclick={retry}>{translator(locale)("retry")}</Button>{/snippet}
+        </ErrorState>
     {/snippet}
 </ExtensionSurface>
