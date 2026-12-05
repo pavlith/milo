@@ -164,12 +164,41 @@ Cancellation stops the stream and discards the temporary copy. Android
 trusted bundles use the platform's bounded document save and share adapters
 when supported by the WebView, with the plugin supplying the content. [Drive behavior](stages/plugins/drive-tasks.md#drive)
 
-## Mail and Contacts
+## Contacts capabilities
 
-Contacts provides `contacts.recipients` v1 for search, find, open and add.
-Mail provides `mail.compose` v1 to create and open a draft. Each plugin owns its
-payloads, validation, storage and editor actions. The recipient projection is
-bounded to sixteen entries. Neither plugin imports the other implementation.
+Declare `integration.call` in the consumer manifest and list each operation
+under `capabilities.requires` with its exact capability ID and version. Check
+availability before offering an action. Search returns an empty array when
+there are no matches. A provider may deactivate after the availability check,
+so handle unavailable calls.
+
+| Capability (v1) | Operation | Input | Result |
+| --- | --- | --- | --- |
+| `contacts.directory` | `search` | `{search, kind?}` with nonempty name text. Kind is `person` or `organization` | Up to 24 `{id, name, kind}` entries ordered by name. Includes contacts without email. |
+| `contacts.directory` | `open` | `{id}` | Opens the Contacts resource in the Workbench. IDs follow merges to the surviving contact. |
+| `contacts.recipients` | `search` | `{search}` with name or email terms | Up to 16 `{id, name, email}` entries with distinct addresses. |
+| `contacts.recipients` | `find` | `{email}` | Up to 16 matching contacts for an exact address. |
+| `contacts.recipients` | `open` | `{email}` | Opens an existing match. |
+| `contacts.recipients` | `add` | `{email, name?}` | Finds or creates the sender and opens the resource. |
+| `mail.compose` | `draft` | `{email}` | Creates and opens an unsent draft when Mail has a configured account. |
+
+Use the directory from a Workbench plugin with the generic TypeScript bridge.
+
+```ts
+const directory = { id: "contacts.directory", version: 1 };
+type Entry = { id: string; name: string; kind: "person" | "organization" };
+
+if (await bridge.integrations.available(directory, "search")) {
+    const matches = await bridge.integrations.call<Entry[]>(directory, "search", { search }, signal);
+    // Present matches in the caller's picker and pass the selected ID to "open" if declared.
+}
+```
+
+### Mail and Contacts
+
+Mail declares the recipient operations and Contacts declares the Mail draft
+operation. Each activation can operate independently and each provider owns
+its input validation, storage and editor actions.
 [Contacts usage](stages/plugins/contact.md)
 
 ## Upgrading from Extensions

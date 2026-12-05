@@ -49,3 +49,7 @@ UI06 uses the existing common layout for Mail, Contacts, Drive and My Tasks:
 The package boundary tests enforce the common frontend build, SDK dependencies, manifests and locale layout. Avoid moving working sources solely to introduce another directory hierarchy. Extract additional domain subdirectories when their responsibility and import boundaries justify it.
 
 Mail's shared composer uses FormField, Toolbar and feedback; the shared message reader uses Toolbar and FormField. Desktop and Android retain their own connection and navigation adapters, using the canonical feedback components.
+
+Contacts and Mail use `ObjectSearchBox` for asynchronous pickers. It composes the canonical `SearchInput` when given a localized `clearLabel` and passes an abort signal to caller-owned queries. Contacts shares its editing, comparison and directory views across platforms. Desktop navigation uses `NavigationItem` and Workbench resource tabs, while the Android destination uses touch filters and action sheets.
+
+Stage A covers the shared theme, collections, selection, filtering, view options, navigation and typed presentation. Rich editing, media, calendar, kanban and gantt can become separate packages when their consumers need them. The current task board lives in `@milo-platform/view/board`. [Stage A audit](stages/plugins/contact.md)

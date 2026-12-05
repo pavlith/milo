@@ -151,6 +151,31 @@ func TestCursorAndSender(t *testing.T) {
 	}
 }
 
+func TestRecipientSearchLimitsValidUniqueAddresses(t *testing.T) {
+	ctx := t.Context()
+	store, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer store.Close()
+	for i := range recipientLimit + 1 {
+		must(t, store.Save(ctx, Contact{ID: newID(), Kind: Person, Name: fmt.Sprintf("Аня %02d", i),
+			Channels: []ContactChannel{{Kind: "email", Value: "invalid"}, {Kind: "email", Value: "same@example.test"}}}))
+	}
+	last := Contact{ID: newID(), Kind: Person, Name: "Аня Я",
+		Channels: []ContactChannel{{Kind: "email", Value: "last@example.test"}}}
+	must(t, store.Save(ctx, last))
+
+	items, err := store.Recipients(ctx, "АНЯ example.test", false)
+	must(t, err)
+	if len(items) != 2 || items[0].Email != "same@example.test" || items[1].ID != last.ID {
+		t.Fatalf("recipient suggestions: %+v", items)
+	}
+	matches, err := store.Recipients(ctx, "same@example.test", true)
+	must(t, err)
+	if len(matches) != recipientLimit {
+		t.Fatalf("exact lookup should retain distinct contacts: %+v", matches)
+	}
+}
+
 func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {

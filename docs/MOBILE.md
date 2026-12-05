@@ -106,7 +106,7 @@ can copy visible records to the clipboard. The trusted Workbench exposes
 bounded document selection and reports native capabilities according to
 the host and WebView. [Capabilities and device verification](stages/mobile/native-integration.md)
 
-The APK includes Hello World, Mail, Contacts, Drive and My Tasks. Open **Settings → Plugins** to activate each bundle. Contacts has a mobile directory with filters and groups, full-screen details and editing, and a touch action sheet. Mail and Contacts can exchange recipient data when both are active. [Contacts](stages/plugins/contact.md) · [Drive and My Tasks](stages/plugins/drive-tasks.md) · [Plugin runtime](stages/mobile/plugin-runtime.md)
+The APK includes Hello World, Mail, Contacts, Drive and My Tasks. Open **Settings → Plugins** to activate each bundle. Contacts has a mobile directory with filters and groups, full-screen details and editing, and touch action sheets. The bundle shares the Contacts data client, editor and translations with Linux. Mail and Contacts can exchange recipient data when both are active through the same capabilities used on Linux. [Contacts](stages/plugins/contact.md) · [Drive and My Tasks](stages/plugins/drive-tasks.md) · [Plugin runtime](stages/mobile/plugin-runtime.md)
 
 Notifications use the in-app inbox and toasts. Push, background sync, iOS
 and store publishing are outside the current Android build.

@@ -2,7 +2,7 @@
     "id": "pavlith.contact",
     "name": "Contacts",
     "nameKey": "contacts",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "apiVersion": "1",
     "description": "Manage people, organizations and contact groups.",
     "descriptionKey": "description",
@@ -121,6 +121,21 @@
     },
     "capabilities": {
         "provides": [
+            {
+                "id": "contacts.directory",
+                "version": 1,
+                "operations": [
+                    {
+                        "name": "search",
+                        "handler": "pavlith.contact.directory-search"
+                    },
+                    {
+                        "name": "open",
+                        "handler": "pavlith.contact.directory-open",
+                        "action": "pavlith.contact.open"
+                    }
+                ]
+            },
             {
                 "id": "contacts.recipients",
                 "version": 1,

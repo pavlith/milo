@@ -38,7 +38,7 @@ func Handler() milo.Handler {
 				return s.SaveAvatar(ctx, req.EntryRef, req.Image)
 			}),
 		},
-		Integrations: recipientIntegrations(),
+		Integrations: contactIntegrations(),
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
 			"list": local.DataJSON((*Store).List),
 			"get": local.DataJSON(func(s *Store, ctx context.Context, input reference) (*Contact, error) {

@@ -251,6 +251,8 @@ type Recipient struct {
 	Email string `json:"email"`
 }
 
+const recipientLimit = 16
+
 func validEmail(email string) bool {
 	address, err := mail.ParseAddress(email)
 	return textOK(email, 160) && err == nil && address.Address == email && address.Name == ""
@@ -265,26 +267,35 @@ func (s *Store) Recipients(ctx context.Context, search string, exact bool) ([]Re
 	if search == "" {
 		return items, nil
 	}
-	condition := "(instr(c.name_key,?)>0 OR instr(e.normalized,?)>0)"
-	args := []any{search, search}
+	var conditions []string
+	var args []any
 	if exact {
-		condition = "e.normalized=?"
+		conditions = []string{"e.normalized=?"}
 		args = []any{search}
+	} else {
+		for _, term := range strings.Fields(search) {
+			conditions = append(conditions, "(instr(c.name_key,?)>0 OR instr(e.normalized,?)>0)")
+			args = append(args, term, term)
+		}
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT c.id,c.name,e.value FROM contacts c JOIN contact_channels e ON e.contact=c.id
- WHERE e.kind='email' AND `+condition+" ORDER BY c.name_key,c.id,e.position LIMIT 16", args...)
+ WHERE e.kind='email' AND `+strings.Join(conditions, " AND ")+" ORDER BY c.name_key,c.id,e.position", args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	for rows.Next() {
+	seen := make(map[string]bool)
+	for len(items) < recipientLimit && rows.Next() {
 		var item Recipient
 		if err := rows.Scan(&item.ID, &item.Name, &item.Email); err != nil {
 			return nil, err
 		}
-		if validEmail(item.Email) {
-			items = append(items, item)
+		email := strings.ToLower(item.Email)
+		if !validEmail(item.Email) || (!exact && seen[email]) {
+			continue
 		}
+		seen[email] = true
+		items = append(items, item)
 	}
 	return items, rows.Err()
 }

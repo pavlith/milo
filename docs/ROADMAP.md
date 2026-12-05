@@ -54,8 +54,8 @@ The consolidation passed `task linux:verify`, including 168 frontend tests, loca
 | --- | --- | --- |
 | A | [Huly adaptation and Contacts](stages/plugins/contact.md) | Implemented. Native device acceptance pending |
 | B | Calendar | Planned |
-| C | [My Tasks and status board](stages/plugins/drive-tasks.md#my-tasks) | Local tasks implemented. Native acceptance pending |
-| D | Editor and Media | [Drive available](stages/plugins/drive-tasks.md#drive). Shared editor and media work remains planned |
+| C | [Tasks & Kanban](stages/plugins/drive-tasks.md#my-tasks) | Local tasks and status board implemented. Native acceptance pending |
+| D | Editor & Media | [Drive available](stages/plugins/drive-tasks.md#drive). Shared editor and media work remains planned |
 | E | Mail consolidation | Planned |
 | F | Unified Inbox | Planned |
 | G | Final platform consolidation | Planned |

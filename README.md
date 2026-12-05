@@ -57,7 +57,7 @@ Open **Edit → Plugins** to choose a trusted local package folder, review its p
 
 ## Contacts companion plugin
 
-Run `task contact:package` to build the standalone Linux plugin. Install the printed directory from **Edit → Plugins** and activate **Contacts**. The Android test APK includes the same plugin as a trusted bundle. Contacts manages people, organizations, groups, avatars and duplicate merges. Activating Mail 0.1.2 alongside Contacts 0.1.1 adds sender actions and recipient suggestions. [Stage A and installation](docs/stages/plugins/contact.md)
+Run `task contact:package` to build the standalone Linux plugin. Install the printed directory from **Edit → Plugins** and activate **Contacts**. The Android test APK includes Contacts as a trusted bundle. Contacts manages people, organizations, groups, avatars and duplicate merges. Activate Mail alongside Contacts for sender actions, recipient autocomplete and multiple recipient selection. Contacts 0.1.2 also provides an opt-in directory for other plugins. [Stage A and installation](docs/stages/plugins/contact.md)
 
 ## Drive and My Tasks
 

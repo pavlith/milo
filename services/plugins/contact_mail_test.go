@@ -29,6 +29,11 @@ func TestContactMailCapabilities(t *testing.T) {
 	}}
 	contacts := Bundle{BundleInfo: platform, Manifest: contact.BundledManifest(), Locales: contact.Locales, Backend: contactBackend.Handler}
 	other := testBundle()
+	other.Manifest.Permissions = append(other.Manifest.Permissions, integrationCall)
+	other.Manifest.Capabilities = &protocol.Capabilities{Requires: []protocol.CapabilityUse{{
+		Capability: protocol.Capability{ID: "contacts.directory", Version: 1},
+		Operations: []string{"search", "open"},
+	}}}
 	host, _ := testHost(t, func(dir string, services Services) *Host {
 		host, err := newBundled(dir, services, nil, "android-arm64", []Bundle{mailBundle, contacts, other})
 		if err != nil {
@@ -84,6 +89,23 @@ func TestContactMailCapabilities(t *testing.T) {
 		contactReply.Route.Target != contactOwner || contactReply.Route.Session != contactsSession ||
 		contactReply.Route.Action.ID != contactOwner+".open" || contactReply.Route.Action.Args["resource"] == "" {
 		t.Fatalf("contact route: %+v %v", contactReply.Route, err)
+	}
+	const searchDirectory = `{"id":"contacts.directory","version":1,"operation":"search","input":{"search":"Ева","kind":"person"}}`
+	check(w.Call(t.Context(), mailOwner, mailSession, integrationCall, searchDirectory), protocol.PermissionDenied)
+	directory := w.Call(t.Context(), fixture, otherSession, integrationCall, searchDirectory)
+	check(directory, 0)
+	id := contactReply.Route.Action.Args["resource"]
+	if directory.JSON != `{"value":[{"id":"`+id+`","name":"Ева","kind":"person"}]}` {
+		t.Fatalf("directory projection: %s", directory.JSON)
+	}
+	openDirectory := w.Call(t.Context(), fixture, otherSession, integrationCall,
+		`{"id":"contacts.directory","version":1,"operation":"open","input":{"id":"`+id+`"}}`)
+	check(openDirectory, 0)
+	var opened integrationReply
+	if err := protocol.Decode([]byte(openDirectory.JSON), &opened); err != nil || opened.Route == nil ||
+		opened.Route.Target != contactOwner || opened.Route.Action.ID != contactOwner+".open" ||
+		opened.Route.Action.Args["resource"] != id {
+		t.Fatalf("directory route: %+v %v", opened.Route, err)
 	}
 	if reply := callMail("open", `{"email":"eva@example.test"}`); reply.Error != nil {
 		t.Fatalf("open sender: %+v", reply)
