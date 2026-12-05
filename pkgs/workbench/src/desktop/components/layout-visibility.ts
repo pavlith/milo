@@ -1,7 +1,7 @@
-import type { PreferenceStorage } from "../model/platform.ts";
-import type { Activity, View } from "../contributions.ts";
-import { validID } from "../actions/registry.ts";
-import { paneDefaults, type ResizableRegion } from "../state.ts";
+import type { PreferenceStorage } from "../../runtime/model/platform.ts";
+import type { Activity, View } from "../../runtime/contributions.ts";
+import { validID } from "../../runtime/actions/registry.ts";
+import { paneDefaults, type ResizableRegion } from "../../runtime/state.ts";
 
 export const activityStorageKey = "milo.workbench.activity";
 export const panelStorageKey = "milo.workbench.panel";
@@ -41,14 +41,16 @@ export function saveContributionSelection(
 }
 
 export function selectedActivity(activities: readonly Activity[], selection: ContributionSelection | undefined) {
-    return activities.find(({ id, owner, action }) => !action && id === selection?.id && owner === selection.owner);
+    if (!selection) return undefined;
+    return activities.find(({ id, owner, action }) => !action && id === selection.id && owner === selection.owner);
 }
 
 export function selectedPanel<T extends ContributionSelection>(
     panels: readonly T[],
     selection: ContributionSelection | undefined
 ) {
-    return panels.find(({ id, owner }) => id === selection?.id && owner === selection.owner) ?? panels[0];
+    if (!selection) return panels[0];
+    return panels.find(({ id, owner }) => id === selection.id && owner === selection.owner) ?? panels[0];
 }
 
 export function hasActivityViews(views: readonly View[], activity: string) {
