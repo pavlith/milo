@@ -28,6 +28,7 @@
     import type { WindowControls } from "@milo-platform/workbench/model/platform";
     import type { Snippet } from "svelte";
     import mark from "./milo-mark.svg";
+    import { splitHeaderActions } from "./header-actions.ts";
 
     interface Props {
         appName: string;
@@ -46,8 +47,7 @@
     let header = $state<HTMLElement>();
     let maximized = $state(false);
     let headerWidth = $state(0);
-    let inlineActions = $derived(headerWidth >= 960 ? items.filter((item) => item.icon).slice(0, 2) : []);
-    let overflowActions = $derived(items.filter((item) => !inlineActions.includes(item)));
+    let { inline: inlineActions, overflow: overflowActions } = $derived(splitHeaderActions(items, headerWidth));
     const actionDisabled = (id: HeaderAction["action"], owner?: string) => {
         $actions;
         return actions.status(id, owner) !== "enabled";
