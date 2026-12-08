@@ -136,6 +136,39 @@ test("isolated surfaces receive supported density and allowlisted colors only", 
     ]);
 });
 
+test("isolated surface state is restored on connect and writes stay bounded", async (t) => {
+    let remote;
+    globalThis.document = { querySelector: () => ({ content: "nonce" }) };
+    globalThis.window = {
+        parent: {
+            postMessage(_request, _origin, [port]) {
+                remote = port;
+                port.postMessage({
+                    type: "milo.connected", version: "1",
+                    surface: { kind: "editor", id: "example.owner.editor", theme: "light", locale: "en" },
+                    surfaceState: '{"scroll":240}',
+                });
+            },
+        },
+    };
+    t.after(() => {
+        remote?.close();
+        delete globalThis.window;
+        delete globalThis.document;
+    });
+    const bridge = await connect();
+    t.after(bridge.close);
+    assert.equal(bridge.surfaceState, '{"scroll":240}');
+    const state = once(remote, "message");
+    bridge.setSurfaceState("x".repeat(2049));
+    bridge.setSurfaceState('{"scroll":360}');
+    assert.deepEqual(await state, [{ type: "milo.surface.state", value: '{"scroll":360}' }]);
+
+    const refresh = once(remote, "message");
+    bridge.refreshView("example.owner.sidebar");
+    assert.deepEqual(await refresh, [{ type: "milo.view.refresh", id: "example.owner.sidebar" }]);
+});
+
 test("the integration client sends the same versioned contract and returns only projected results", async () => {
     const { pluginIntegrations } = await import("@milo-platform/plugin-ui/integrations");
     const abort = new AbortController();

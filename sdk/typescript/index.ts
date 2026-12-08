@@ -62,6 +62,11 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     onResources: (listener: (resources: readonly ActiveResource[]) => void) => () => void;
     /** Opt in to the host primary-view refresh action for this surface. */
     onRefresh: (listener: () => void) => () => void;
+    /** Ask a primary view in the same activation to reload its data. */
+    refreshView: (id: string) => void;
+    /** In-memory presentation state for this view or tab, up to 2,048 characters. */
+    surfaceState: string | undefined;
+    setSurfaceState: (value: string) => void;
     /** Update the current resource tab title and optional icon; no other tab can be addressed. */
     setResourceDirty: (dirty: boolean) => void;
     setResourceTitle: (title: { en: string; ru?: string }, icon?: ResourceIcon) => void;
@@ -183,6 +188,14 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                             if (!refreshListeners.delete(listener) || closed) return;
                             if (!refreshListeners.size) port.postMessage({ type: "milo.refresh.ready", ready: false });
                         };
+                    },
+                    surfaceState: typeof event.data.surfaceState === "string" ? event.data.surfaceState : undefined,
+                    refreshView(id) {
+                        if (!closed) port.postMessage({ type: "milo.view.refresh", id });
+                    },
+                    setSurfaceState(value) {
+                        if (!closed && value.length <= 2048)
+                            port.postMessage({ type: "milo.surface.state", value });
                     },
                     setResourceDirty(dirty) {
                         if (!closed && event.data.surface.kind === "editor" && event.data.surface.resource)

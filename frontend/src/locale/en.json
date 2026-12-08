@@ -119,6 +119,7 @@
     "mobile.action.arguments": "{0} received invalid arguments.",
     "mobile.action.failed": "Could not run {0}.",
     "workbench.search": "Search",
+    "workbench.search.global": "Search Milo",
     "workbench.search.description": "Find editors, preferences and commands. Type > for commands or ? for keyboard shortcuts.",
     "workbench.search.placeholder": "Search Milo…",
     "workbench.search.empty": "No matching results.",

@@ -1,10 +1,13 @@
 <script lang="ts">
     import { Button } from "@milo-platform/ui/button";
-    import { FormField } from "@milo-platform/ui/form-field";
     import { ErrorState } from "@milo-platform/ui/error-state";
+    import { FormField } from "@milo-platform/ui/form-field";
+    import CameraIcon from "@lucide/svelte/icons/camera";
+    import type { Kind } from "./client";
     import ContactAvatar from "./contact-avatar.svelte";
     import type { Translate } from "./i18n";
-    let { name, image, change, t }: { name: string; image?: string; change: (image: string) => void; t: Translate } = $props();
+    let { name, image, kind, change, t }: { name: string; image?: string; kind: Kind; change: (image: string) => void; t: Translate } = $props();
+    let input: HTMLInputElement;
     let failed = $state(false);
     let request = 0;
 
@@ -38,15 +41,18 @@
     }
 </script>
 
-<div class="plugin-row">
-    <ContactAvatar {name} {image} />
+<div class="contact-avatar-editor">
+    <ContactAvatar {name} {image} {kind} />
     <FormField label={t("avatar")}>
         {#snippet children(control)}
-            <input {...control} type="file" accept="image/png,image/jpeg,image/webp" onchange={(event) => {
+            <input {...control} bind:this={input} hidden type="file" accept="image/png,image/jpeg,image/webp" onchange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = "";
                 if (file) void read(file);
             }} />
+            <Button variant="outline" onclick={() => input.click()}>
+                <CameraIcon aria-hidden="true" />{t("changeAvatar")}
+            </Button>
         {/snippet}
     </FormField>
     {#if image}<Button variant="ghost" onclick={() => { request++; change(""); }}>{t("removeAvatar")}</Button>{/if}

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	hello "github.com/pavlith/milo/examples/hello-world"
+	"github.com/pavlith/milo/plugins/contact"
 	"github.com/pavlith/milo/plugins/mail"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
@@ -73,7 +73,7 @@ func TestLocalizedPackage(t *testing.T) {
 
 func TestFirstPartyBundledDictionaries(t *testing.T) {
 	bundles := []Bundle{testBundle(), testBundle()}
-	bundles[0].Manifest, bundles[0].Locales = hello.BundledManifest(), hello.Locales
+	bundles[0].Manifest, bundles[0].Locales = contact.BundledManifest(), contact.Locales
 	bundles[1].Manifest, bundles[1].Locales = mail.BundledManifest(), mail.Locales
 	host, err := newBundled(t.TempDir(), Services{}, nil, "android-arm64", bundles)
 	if err != nil {
@@ -88,17 +88,18 @@ func TestFirstPartyBundledDictionaries(t *testing.T) {
 			t.Fatalf("missing Android metadata locale for %s", item.ID)
 		}
 	}
-	m := host.bundles["example.hello"].Manifest
-	ref := &protocol.MessageRef{Key: "notification.greeting", Args: []string{"{0}"}}
+	m := host.bundles["pavlith.mail"].Manifest
+	ref := &protocol.MessageRef{Key: "selectedMessages", Args: []string{"{0}"}}
 	en, ru, ok := messageText(m, ref, "", 200)
-	if !ok || en != "Hello, {0}!" || ru != "Привет, {0}!" {
+	if !ok || en != "Selected messages: {0}" || ru != "Выбрано писем: {0}" {
 		t.Fatalf("unexpected interpolation: %q, %q", en, ru)
 	}
 	ref.Args = nil
 	if _, _, ok := messageText(m, ref, "", 200); ok {
 		t.Fatal("missing message argument accepted")
 	}
-	if _, _, ok := messageText(host.bundles["pavlith.mail"].Manifest, ref, "", 200); ok {
+	ref.Args = []string{"{0}"}
+	if _, _, ok := messageText(host.bundles["pavlith.contact"].Manifest, ref, "", 200); ok {
 		t.Fatal("another plugin's translation was accessible")
 	}
 }

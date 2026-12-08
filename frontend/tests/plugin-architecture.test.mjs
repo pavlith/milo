@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const manifests = new Map(["plugins", "examples"].flatMap(area =>
+const manifests = new Map(["plugins", "examples"].filter(area => existsSync(resolve(root, area))).flatMap(area =>
     readdirSync(resolve(root, area), { withFileTypes: true })
         .filter(entry => entry.isDirectory() && existsSync(resolve(root, area, entry.name, "manifest.json")))
         .map(entry => {

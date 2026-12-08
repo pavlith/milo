@@ -17,6 +17,8 @@
         documentSource,
         subscribeResources,
         attachRefresh,
+        refreshView,
+        surfaceState,
         setResourceTitle,
         setResourceDirty,
         call,
@@ -27,6 +29,8 @@
         documentSource: () => Promise<string>;
         subscribeResources?: (publish: (resources: readonly ActiveResource[]) => void) => () => void;
         attachRefresh?: (handler: () => void) => () => void;
+        refreshView?: (id: string) => void;
+        surfaceState?: { read: () => string | undefined; write: (value: string) => void };
         setResourceDirty?: (value: unknown) => boolean;
         setResourceTitle?: (value: unknown, icon?: unknown) => boolean;
         call: (method: string, params: unknown, signal: AbortSignal) => Promise<unknown>;
@@ -136,6 +140,15 @@
                     if (surface.kind === "editor") setResourceTitle?.(data.title, data.icon);
                     return;
                 }
+                if (data?.type === "milo.surface.state") {
+                    if (typeof data.value === "string" && data.value.length <= 2048)
+                        surfaceState?.write(data.value);
+                    return;
+                }
+                if (data?.type === "milo.view.refresh") {
+                    if (typeof data.id === "string") refreshView?.(data.id);
+                    return;
+                }
                 // Optional UI-only capability on this already authenticated port.
                 if (data?.type === "milo.refresh.ready") {
                     if (data.ready === true && !detachRefresh && attachRefresh) {
@@ -197,6 +210,7 @@
                 surface: { ...surface, theme: value.theme, locale: value.locale },
                 appearance: value,
                 resources,
+                surfaceState: surfaceState?.read(),
             });
         };
         const loaded = () => {

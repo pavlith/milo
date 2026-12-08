@@ -48,7 +48,7 @@ export function contactClient(bridge: OwnedTransport) {
         list: (view: View, after = "", signal?: AbortSignal) =>
             query<{ items: Summary[]; next: string }>("list", { ...view, after }, signal),
         get: (id: string) => query<Contact | null>("get", { id }),
-        groups: () => query<Group[]>("groups"),
+        groups: (signal?: AbortSignal) => query<Group[]>("groups", {}, signal),
         duplicates: (id: string) => query<Summary[]>("duplicates", { id }),
         save: ({ avatar: _avatar, ...contact }: Contact) => mutate("save", contact),
         avatar: (contact: Ref, image: string) => mutate("avatar", { ...ref(contact), image }),
@@ -69,6 +69,11 @@ export function contactClient(bridge: OwnedTransport) {
 
 export type ContactClient = ReturnType<typeof contactClient>;
 export const sections = ["all", "favorites", "persons", "organizations", "groups"] as const;
+
+export function sectionResource(value: unknown): value is string {
+    return typeof value === "string" && (sections.some((section) => section === value) ||
+        (value.startsWith("group:") && uuid.test(value.slice(6))));
+}
 
 export function contactTitle(name: string) {
     const text = name.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 160).replace(/[\uD800-\uDBFF]$/u, "").trim();

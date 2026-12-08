@@ -14,6 +14,7 @@ for (const area of ["frontend", "sdk/typescript", ...readdirSync(resolve(root, "
     if (existsSync(resolve(root, area, "package.json"))) manifests.set(area, readManifest(area));
 }
 for (const area of ["plugins", "examples"]) {
+    if (!existsSync(resolve(root, area))) continue;
     for (const dir of readdirSync(resolve(root, area), { withFileTypes: true }).filter(entry => entry.isDirectory())) {
         const path = area + "/" + dir.name;
         if (!existsSync(resolve(root, path, "frontend/package.json"))) continue;
@@ -128,6 +129,7 @@ test("shared packages, plugins and host composition preserve source boundaries a
         return [name, exports];
     }));
     function walk(dir) {
+        if (!existsSync(dir)) return;
         for (const entry of readdirSync(dir, { withFileTypes: true })) {
             if (["node_modules", "dist", "build", ".git"].includes(entry.name)) continue;
             const file = resolve(dir, entry.name);
@@ -182,12 +184,14 @@ test("workspace package dependencies are declared with workspace versions and fo
 test("first-party plugins share the isolated frontend package and SDK contract", () => {
     const names = ["mail", "contact", "drive", "task"];
     const reference = manifests.get("plugins/mail");
+    const icons = readManifest(".").devDependencies["@lucide/svelte"];
     for (const name of names) {
         const path = "plugins/" + name;
         const pkg = manifests.get(path);
         assert.equal(pkg.name, "@milo-platform/" + name + "-ui");
         assert.equal(pkg.private, true);
-        assert.deepEqual(pkg.dependencies, reference.dependencies, path);
+        const dependencies = name === "contact" ? { ...reference.dependencies, "@lucide/svelte": icons } : reference.dependencies;
+        assert.deepEqual(pkg.dependencies, dependencies, path);
         assert.deepEqual(pkg.devDependencies, reference.devDependencies, path);
         assert.equal(pkg.scripts.build, reference.scripts.build, path);
         for (const directory of ["frontend", "shared", "mobile", "locale"]) {
@@ -222,7 +226,8 @@ test("mail compose and read surfaces reuse canonical UI on both platform entrypo
 test("contacts, drive and tasks share editor and collection compositions", () => {
     const surfaces = {
         "contact/shared/channels-editor.svelte": ["FormField", "Input", "Toolbar"],
-        "contact/shared/groups.svelte": ["FormField", "ConfirmDialog", "ListView", "ListItem", "EmptyState", "ErrorState"],
+        "contact/shared/groups.svelte": ["GroupForm", "ConfirmDialog", "ListView", "ListItem", "EmptyState"],
+        "contact/shared/group-form.svelte": ["FormField", "Input", "ErrorState"],
         "contact/shared/contact-editor.svelte": ["FormField", "Toolbar", "SectionHeader"],
         "drive/shared/directory.svelte": ["FormField", "Progress", "Toolbar"],
         "drive/shared/file-view.svelte": ["FormField", "Progress", "SectionHeader", "ListView", "PageStatus"],

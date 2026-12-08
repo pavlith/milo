@@ -212,12 +212,11 @@ try {
         const pluginDirectories = readdirSync(join(root, "plugins"), { withFileTypes: true })
             .filter(entry => entry.isDirectory() && existsSync(join(root, "plugins", entry.name, "manifest.json")))
             .map(entry => "plugins/" + entry.name);
-        for (const plugin of [...pluginDirectories, "examples/hello-world"]) {
+        for (const plugin of pluginDirectories) {
             const dir = join(root, plugin);
             const translations = checkManifest(dir, true);
-            for (const folder of ["frontend/src", "mobile"])
+            for (const folder of ["frontend/src", "mobile", "shared"])
                 references(join(dir, folder), translations, new Set(["t"]));
-            if (plugin.startsWith("plugins/")) references(join(dir, "shared"), translations, new Set(["t"]));
         }
     } else {
         throw new Error("Usage: node tools/ai/i18n.mjs [--package DIRECTORY]");

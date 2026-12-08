@@ -4,7 +4,6 @@ import { areas, git, goPackages, isBinding } from "./changes.mjs";
 
 const validate = (kind, ...files) => ["node", "tools/ai/validate.mjs", kind, ...files];
 const task = (...args) => ["task", "--exit-code", ...args];
-const example = "examples/hello-world";
 const portablePlugins = ["contact", "drive", "mail", "task"];
 
 export function checks(files, mode, { exists, hasGo, tracked }) {
@@ -65,9 +64,6 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
         }
         if (desktopResources) plan.push(task("test:desktop"));
         if (includes("sdk")) plan.push(task("sdk:check"), task("sdk:test"));
-    }
-    if (includes("sdk") || sharedPluginUI || fallback) {
-        plan.push(task("--dir", example, "test"), task("--dir", example, "check"));
     }
     for (const plugin of portablePlugins) {
         if (localSDK || paths.some(path => path.startsWith("plugins/" + plugin + "/backend/") ||

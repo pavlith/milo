@@ -13,12 +13,16 @@
 
     function title(resource?: string) {
         const section = resource === "favorites" || resource === "persons" || resource === "organizations" ||
-            resource === "groups" || resource === "all" ? resource : "contacts";
+            resource === "groups" || resource === "all" ? resource : resource?.startsWith("group:") ? "groups" : "contacts";
         return { en: translator("en")(section), ru: translator("ru")(section) };
     }
     function initialize(bridge: Awaited<ReturnType<typeof connect>>) {
         bridge.onResources((value) => { resources = value; });
-        if (bridge.surface.id === "pavlith.contact.browser") bridge.setResourceTitle(title(bridge.surface.resource));
+        if (bridge.surface.id === "pavlith.contact.browser") {
+            const resource = bridge.surface.resource;
+            const group = resource === "groups" || resource?.startsWith("group:");
+            bridge.setResourceTitle(title(resource), group ? "folder" : undefined);
+        }
     }
     function onReturn(bridge: Awaited<ReturnType<typeof connect>>, refresh: () => void) {
         let visible: boolean | undefined;
@@ -35,10 +39,14 @@
     {#snippet children(bridge, locale)}
         {@const client = contactClient(bridge)}
         {#if bridge.surface.kind === "view"}
-            <Sidebar {client} {locale} onRefresh={bridge.onRefresh} active={resources.find((item) => item.id === "pavlith.contact.browser")?.resource} />
+            <Sidebar {client} {locale} onRefresh={bridge.onRefresh}
+                presentation={{ initial: bridge.surfaceState, save: bridge.setSurfaceState }}
+                active={resources.find((item) => item.id === "pavlith.contact.browser")?.resource} />
         {:else if bridge.surface.id === "pavlith.contact.browser"}
             <ContactList {client} {locale} resource={bridge.surface.resource}
-                onGroupTitle={(name) => bridge.setResourceTitle(contactTitle(name))}
+                presentation={{ initial: bridge.surfaceState, save: bridge.setSurfaceState }}
+                onGroupsChanged={() => bridge.refreshView("pavlith.contact.sidebar")}
+                onGroupTitle={(name) => bridge.setResourceTitle(contactTitle(name), "folder")}
                 onReturn={(refresh) => onReturn(bridge, refresh)} />
         {:else if bridge.surface.resource}
             <ContactEditor {client} {locale} resource={bridge.surface.resource} onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle} />

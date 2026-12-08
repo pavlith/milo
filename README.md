@@ -19,7 +19,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261123
 
 ## Develop and build
 
-Run from the repository root. `task deps` installs the Workbench, shared packages, TypeScript SDK, four first-party plugins and Hello World using the root `pnpm-lock.yaml`. `Taskfile.yml` is the development entry point. Wails uses Wake and the declarative build in `wails.yaml`. The Taskfile sets `WAILS_EXP_USE_WAKE=1` for build and development tasks.
+Run from the repository root. `task deps` installs the Workbench, shared packages, TypeScript SDK, four first-party plugins using the root `pnpm-lock.yaml`. `Taskfile.yml` is the development entry point. Wails uses Wake and the declarative build in `wails.yaml`. The Taskfile sets `WAILS_EXP_USE_WAKE=1` for build and development tasks.
 
 Use `task ai:context` for a compact repository map and `task ai:check` to verify the affected subsystems. [Codex workflow](docs/DEVELOPMENT.md)
 
@@ -53,7 +53,7 @@ Use **Customize Layout** or **View** to toggle panes, enter Focus Mode or reset 
 
 Open **Settings** from the Activity Bar, **Edit → Settings** or the command palette to search preferences, reset a category, choose a color theme or select English, Russian or System under General → Language. **View → Output** opens the Bottom Panel. Select **Tasks** in its tab strip or use the Command Palette. The panel header can maximize, restore or close the panel. Double-click its divider to reset the height. The Status Bar opens the Notification Center. Click the active task progress indicator to open the Tasks tab directly. Task notifications include a **Tasks** action in the center and on live toasts. Launch with `task run:native` to use Linux system window decorations. [Workbench behavior](./docs/WORKBENCH.md)
 
-Open **Edit → Plugins** to choose a trusted local package folder, review its permissions and activate it explicitly. The Notification Center supports unread and severity filters and a Do Not Disturb toggle. The [Hello World example](examples/hello-world/README.md) builds separately and exercises the Go and TypeScript SDKs.
+Open **Edit → Plugins** to choose a trusted local package folder, review its permissions and activate it explicitly. The Notification Center supports unread and severity filters and a Do Not Disturb toggle.
 
 ## Contacts companion plugin
 
@@ -84,7 +84,7 @@ Run `task test:desktop` for isolated Linux launcher and icon registration tests,
 
 Use `task fmt` to format sources, `task version` to inspect the toolchain and `task version:binary` to inspect the built binary. `task clean` removes generated build outputs only. `task verify` installs locked dependencies, regenerates bindings, checks the independent SDKs and Workbench, runs the Go and frontend tests, and builds the production binary.
 
-`task release` packages the Linux amd64 production build as both `.deb` and `.tar.gz` (requires `dpkg-dev` on Debian/Ubuntu) in `dist/release/` with a user-local installer, SVG/PNG icon assets, installation instructions, license notices and a separate SHA-256 file. It checks that `milo --version` agrees with the frontend and Wails product version. API v1 and the Hello World package have their own version metadata. [Changelog](CHANGELOG.md) · [License notices](build/linux/NOTICES.md)
+`task release` packages the Linux amd64 production build as both `.deb` and `.tar.gz` (requires `dpkg-dev` on Debian/Ubuntu) in `dist/release/` with a user-local installer, SVG/PNG icon assets, installation instructions, license notices and a separate SHA-256 file. It checks that `milo --version` agrees with the frontend and Wails product version. [Changelog](CHANGELOG.md) · [License notices](build/linux/NOTICES.md)
 
 ## Continuous integration
 

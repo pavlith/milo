@@ -33,7 +33,7 @@ Shared packages and the SDK receive host capabilities through explicit contracts
 
 Desktop plugin iframes bundle their theme and canonical control styles independently. Android trusted bundles inherit the host document and load domain styles with their adapters. The TypeScript SDK keeps API v1, its surface and bridge under the package name `@milo-platform/plugin-ui`. The UI adapters delegate to the shared controls. See the [design system](DESIGN_SYSTEM.md) and [plugin contract](PLUGINS.md).
 
-Mail, Contacts, Drive and My Tasks keep their backend, manifests, dictionaries, domain UI, isolated entrypoints and trusted adapters in their own plugin directories. The four plugins and Hello World share the build and packaging scripts under `build/plugins/`. Each package carries the Milo license and applicable notices. The Core retains Slicer attribution and the shared shadcn components retain their MIT notice. [Third-party notices](../build/linux/NOTICES.md)
+Mail, Contacts, Drive and My Tasks keep their backend, manifests, dictionaries, domain UI, isolated entrypoints and trusted adapters in their own plugin directories. The four plugins share the build and packaging scripts under `build/plugins/`. Each package carries the Milo license and applicable notices. The Core retains Slicer attribution and the shared shadcn components retain their MIT notice. [Third-party notices](../build/linux/NOTICES.md)
 
 ### First-party plugin layout
 

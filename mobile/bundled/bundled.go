@@ -4,8 +4,6 @@ package bundled
 import (
 	"io/fs"
 
-	hello "github.com/pavlith/milo/examples/hello-world"
-	helloBackend "github.com/pavlith/milo/examples/hello-world/backend"
 	"github.com/pavlith/milo/plugins/contact"
 	contactBackend "github.com/pavlith/milo/plugins/contact/backend"
 	"github.com/pavlith/milo/plugins/drive"
@@ -19,7 +17,6 @@ import (
 
 func Plugins() []plugins.Bundle {
 	return []plugins.Bundle{
-		standardBundle(hello.BundledManifest(), hello.Locales, helloBackend.Handler),
 		mailBundle(),
 		standardBundle(contact.BundledManifest(), contact.Locales, contactBackend.Handler),
 		standardBundle(drive.BundledManifest(), drive.Locales, driveBackend.Handler),

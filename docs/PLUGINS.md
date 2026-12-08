@@ -51,7 +51,7 @@ Menus can contribute sections, groups, submenus, items and separators. A child c
 
 ## Go SDK and subprocess protocol
 
-Build the backend as a separate executable using [the Go SDK](../sdk/go/). When building against this checkout, use `github.com/pavlith/milo/sdk/go` with a local Go module replacement pointing to `sdk/go`. The Go SDK uses the standard library. In this repository the root pnpm workspace supplies the TypeScript SDK via `workspace:*`; use the single root lockfile and `task deps` for pinned dependencies. See the [independent Hello World example](../examples/hello-world/README.md) for a buildable consumer.
+Build the backend as a separate executable using [the Go SDK](../sdk/go/). When building against this checkout, use `github.com/pavlith/milo/sdk/go` with a local Go module replacement pointing to `sdk/go`. The Go SDK uses the standard library. In this repository the root pnpm workspace supplies the TypeScript SDK via `workspace:*`; use the single root lockfile and `task deps` for pinned dependencies. See the [standalone Contacts package](stages/plugins/contact.md) for a buildable consumer.
 
 The optional Go SDK package `local` binds a private store to owned action, query and search handlers on both transports. Plugins supply their SQLite driver. `OpenSQLite` enables WAL and runs versioned migrations. `OpenSQLiteDatabase` preserves the database's journal mode and lets the plugin run `MigrateSQLite` or its own upgrade path. Both open a private database in the assigned data directory with foreign keys enabled. Contacts, Drive and My Tasks use the shared handler; Mail keeps its credential and sync lifecycle and shares the database initialization and action payload decoder.
 
@@ -73,7 +73,7 @@ The process communicates via UTF-8 JSON-RPC 2.0 over stdin and stdout, with one 
 
 The host derives ownership from the connection or the Workbench activation and verifies grants and arguments per call. Stable errors include incompatible (`-32001`), permission denied (`-32002`), unavailable (`-32003`), invalid arguments (`-32602`), cancelled (`-32800`) and internal (`-32603`). The Go Action and Search registries remain authoritative for native registrations. The Workbench consumes their existing catalogs and uses the Contribution Registry for UI registrations.
 
-A trusted bundled backend uses the same Go SDK handler and client. The host calls its handlers in-process and applies the same grants, scope and owner validation. The plugin's transport-independent Go package can serve both builds. Each bundled plugin owns its mobile UI declarations and lazy renderer loaders in `mobile/contribution.ts`. Wire it into `mobile/bundled/` and `frontend/src/composition/android-plugins.ts` when shipping it in the APK. [Hello World](../examples/hello-world/README.md)
+A trusted bundled backend uses the same Go SDK handler and client. The host calls its handlers in-process and applies the same grants, scope and owner validation. The plugin's transport-independent Go package can serve both builds. Each bundled plugin owns its mobile UI declarations and lazy renderer loaders in `mobile/contribution.ts`. Wire it into `mobile/bundled/` and `frontend/src/composition/android-plugins.ts` when shipping it in the APK. [Contacts on Android](stages/plugins/contact.md)
 
 ## Isolated TypeScript UI on Linux
 
@@ -283,7 +283,7 @@ Milo supplies the active locale, `en` or `ru`. Each plugin owns its dictionaries
 
 4. Include the manifest, dictionaries and isolated HTML in the Linux package. The frontend imports its translations at build time. The host reads dictionary files only for package metadata and backend message references. Each declared dictionary is a UTF-8 JSON object with unique string keys and nonempty string values, up to 64 KiB, under a relative package path. The usual package containment and size limits apply. Validate first-party sources with `task i18n:check` or run `node tools/ai/i18n.mjs --package DIRECTORY` against a developer package.
 
-5. For a trusted APK bundle, embed the same manifest and dictionaries in the Go plugin package and pass them through `plugins.Bundle`. Register the trusted renderer as usual and read the shared `locale` store from its mobile Workbench context. The first-party bottom-navigation destinations use the localized plugin name. See the [Hello World example](../examples/hello-world/README.md).
+5. For a trusted APK bundle, embed the same manifest and dictionaries in the Go plugin package and pass them through `plugins.Bundle`. Register the trusted renderer as usual and read the shared `locale` store from its mobile Workbench context. The first-party bottom-navigation destinations use the localized plugin name. See the [Contacts plugin](stages/plugins/contact.md).
 
 The Go SDK also accepts `protocol.MessageRef{Key: "greeting", Args: []string{"Milo"}}` in the optional `TitleMessage` and `DescriptionMessage` fields of notifications and search results. Tasks support `TitleMessage`. Keep the literal fields for consumers that use them. Third-party packages using legacy fields alone continue to work. Milo resolves references within the calling package and preserves the parameter values, including user-entered names. Technical errors and log messages retain their existing contract.
 
@@ -294,6 +294,8 @@ The optional shared stylesheet `sdk/typescript/settings.css` provides semantic, 
 ### Primary Sidebar refresh
 
 A desktop primary view can opt into the host header refresh button with `bridge.onRefresh(listener)`. Register the listener when the view mounts and call the returned unsubscribe during teardown. The Workbench shows the button only while a listener is registered on the authenticated view port. Refresh should reload local view data without resetting navigation or recreating the frame. It is not a request to synchronize remote data. Other surfaces and older packages remain compatible; they do not gain a refresh button automatically. Primary Sidebar visibility remains controlled by the activity bar and Workbench layout actions.
+
+An isolated view or editor can restore its presentation from `bridge.surfaceState` and update it with `bridge.setSurfaceState(value)`. The Workbench keeps one string of at most 2,048 characters in memory per view in the current activation or per open editor tab. Use it for filters, layout and scroll position across renderer remounts. The same activation can request a primary view to reload its data with `bridge.refreshView(id)`. The view's existing refresh listener handles both requests.
 
 ### Resource editor titles
 

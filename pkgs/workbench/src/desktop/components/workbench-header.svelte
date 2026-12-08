@@ -147,22 +147,20 @@
                 {@render applicationMenu()}
             </div>
         </div>
-        <Tooltip.Trigger tether={tooltip} payload={`${$t("workbench.search")} (${searchShortcut})`}>
+        <Tooltip.Trigger tether={tooltip} payload={`${$t("workbench.search.global")} (${searchShortcut})`}>
             {#snippet child({ props })}
                 <Button
                     {...props}
                     data-header-control
-                    variant="outline"
-                    size="xs"
-                    class="min-w-0 justify-center gap-2"
-                    aria-label={$t("workbench.search")}
+                    variant="ghost"
+                    size="icon-xs"
+                    class="size-7 justify-self-center"
+                    aria-label={$t("workbench.search.global")}
                     aria-haspopup="dialog"
                     data-command-center
                     onclick={() => void actions.invoke({ id: actionIDs.search })}
                 >
-                    <Search />
-                    <span class="truncate">{$t("workbench.search")}</span>
-                    <kbd class="text-muted-foreground hidden text-xs lg:inline">{searchShortcut}</kbd>
+                    <Search aria-hidden="true" />
                 </Button>
             {/snippet}
         </Tooltip.Trigger>

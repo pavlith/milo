@@ -8,13 +8,13 @@
     import { translator, type Locale } from "../shared/i18n";
     import "../shared/contact.css";
 
-    let { children: content }: { children: Snippet<[ContactClient, Locale]> } = $props();
+    let { children: content }: { children: Snippet<[ContactClient, Locale, string]> } = $props();
 </script>
 
 <Pluginsurface {owner}>
     {#snippet children(connection, locale)}
         {@const client = contactClient(connection)}
-        {@render content(client, locale)}
+        {@render content(client, locale, connection.session)}
     {/snippet}
     {#snippet loading(locale)}<LoadingState class="plugin-page" message={translator(locale)("loading")} />{/snippet}
     {#snippet failed(locale, retry)}

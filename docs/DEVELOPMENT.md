@@ -10,7 +10,7 @@ Start a fresh session for independent tasks. Select the skills for the areas bei
 
 Run `task i18n:check` after changing Core or first-party plugin translations. It checks dictionary keys, placeholders and references. The task is included in `task check` and localization-related `task ai:check` runs. [Plugin localization](PLUGINS.md#localizing-a-plugin)
 
-Changes to shared plugin UI or build tooling select checks for all first-party plugins and Hello World. Shared Go SDK changes also select the Android backend builds. Use `task linux:verify` to build the host and four plugins and check binding drift, and `task ci:hello-world` to build and archive the independent SDK example.
+Changes to shared plugin UI or build tooling select checks for all first-party plugins. Shared Go SDK changes also select the Android backend builds. Use `task linux:verify` to build the host and four plugins and check binding drift.
 
 ## Token baseline
 

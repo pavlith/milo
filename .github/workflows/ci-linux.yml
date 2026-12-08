@@ -48,9 +48,6 @@ jobs:
         if: env.FULL == 'true'
         run: task ci:race
 
-      - name: Build Hello World
-        run: task ci:hello-world
-
       - name: Package Linux
         run: task linux:package
 
@@ -72,14 +69,6 @@ jobs:
             dist/release/*.deb.sha256
             dist/release/milo-*-linux-amd64.tar.gz
             dist/release/milo-*-linux-amd64.tar.gz.sha256
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload Hello World
-        uses: actions/upload-artifact@v4
-        with:
-          name: milo-hello-world-linux-amd64
-          path: dist/hello-world/*.tar.gz
           if-no-files-found: error
           retention-days: 14
 

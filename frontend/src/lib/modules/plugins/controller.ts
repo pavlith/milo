@@ -76,6 +76,9 @@ export function connectPlugins(
         const titleOf = ({ title, titleKey }: Entry) => pluginText(dictionaries, titleKey, title);
         const metadata = (entry: Entry) => ({ id: entry.id, title: titleOf(entry), order: entry.order });
         const documentSource = createDocumentLoader(() => api().then((server) => server.Document(owner, session)));
+        const viewStates = new Map<string, string>();
+        const viewRefreshers = new Map<string, () => void>();
+        const tabStates = new WeakMap<object, string>();
         function component<Props extends Record<string, unknown> = Record<string, never>>(
             kind: Surface["kind"],
             entry: Entry,
@@ -85,6 +88,14 @@ export function connectPlugins(
         ): Component<Props> {
             return (anchor, props) => {
                 const tab = resourceTab?.(props);
+                const editorState = tab && manager.context(tab.id);
+                const surfaceState = kind === "view" || editorState ? {
+                    read: () => editorState ? tabStates.get(editorState) : viewStates.get(entry.id),
+                    write: (value: string) => {
+                        if (editorState) tabStates.set(editorState, value);
+                        else viewStates.set(entry.id, value);
+                    },
+                } : undefined;
                 return PluginFrame(anchor, {
                     title: titleOf(entry),
                     owner,
@@ -108,6 +119,8 @@ export function connectPlugins(
                             : undefined,
                     documentSource,
                     attachRefresh,
+                    refreshView: (id) => viewRefreshers.get(id)?.(),
+                    surfaceState,
                     setResourceDirty: kind === "editor" && tab?.resource && tab.ownerId === owner && tab.editorTypeId === entry.id
                         ? (value) => manager.setResourceDirty(tab, value) : undefined,
                     setResourceTitle: kind === "editor" && tab?.resource && tab.ownerId === owner && tab.editorTypeId === entry.id
@@ -168,6 +181,7 @@ export function connectPlugins(
                 const icon = nativeCommandIcon(entry.icon ?? "");
                 if (entry.region === "primary" && entry.activity) {
                     const { refresh, attach } = createViewRefresh();
+                    viewRefreshers.set(entry.id, refresh.run);
                     add("view", { ...metadata(entry), region: "primary", activity: entry.activity }, {
                         component: component<Record<string, never>>("view", entry, undefined, attach), icon, refresh,
                     });

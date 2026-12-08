@@ -9,7 +9,9 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { EmptyState } from "@milo-platform/ui/empty-state";
-    import { Button } from "@milo-platform/ui/button";
+    import { Button, buttonVariants } from "@milo-platform/ui/button";
+    import * as Popover from "@milo-platform/ui/popover";
+    import XIcon from "@lucide/svelte/icons/x";
     import { blank, contactTitle, resourceContact, type Contact, type ContactClient, type Group, type Summary } from "./client";
     import { latestRequest } from "@milo-platform/view/pagination";
     import { translator, type Locale } from "./i18n";
@@ -30,6 +32,7 @@
     let groups = $state.raw<Group[]>([]);
     let duplicates = $state.raw<Summary[]>([]);
     let mergeWith = $state.raw<Contact>();
+    let duplicateOrganization = $state("");
     let baseline = $state("");
     let baselineAvatar = $state("");
     let editing = $state(false);
@@ -37,8 +40,8 @@
     let loading = $state(true);
     let busy = $state(false);
     let failed = $state(false);
-    let message = $state<"saveFailed" | "actionFailed" | "mailUnavailable">();
-    let mailReady = $state(false);
+    let message = $state<"saveFailed" | "actionFailed" | "mailUnavailable" | "mailDraftFailed">();
+    let mailPending = $state(false);
     let alive = true;
     const comparison = latestRequest();
     const presenters = { person: ContactPresenter, organization: ContactPresenter };
@@ -127,23 +130,37 @@
         try {
             const result = await client.get(item.id);
             if (!result) throw new Error("Contact unavailable");
-            if (current()) mergeWith = result;
+            const parent = result.organization ? await client.get(result.organization) : undefined;
+            if (current()) {
+                duplicateOrganization = parent?.name ?? "";
+                mergeWith = result;
+            }
         } catch { if (current()) message = "actionFailed"; }
     }
     async function write(email: string) {
+        const mail = client.contactMail;
+        if (!mail || mailPending) return;
+        mailPending = true;
         message = undefined;
         try {
-            if (!await client.contactMail?.compose(email)) message = "mailUnavailable";
-        } catch { if (alive) message = "mailUnavailable"; }
+            const ready = await mail.available();
+            if (!alive) return;
+            if (!ready) {
+                message = "mailUnavailable";
+                return;
+            }
+            const opened = await mail.compose(email);
+            if (alive && !opened) message = "mailDraftFailed";
+        } catch { if (alive) message = "mailDraftFailed"; }
+        finally { if (alive) mailPending = false; }
     }
     onMount(() => {
         void load();
-        void client.contactMail?.available().then((ready) => { if (alive) mailReady = ready; }).catch(() => {});
         return () => { alive = false; comparison.invalidate(); };
     });
 </script>
 
-<section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("details")}>
+<section class={["plugin-page contact-editor", mobile && "plugin-mobile"]} aria-label={t("details")}>
     {#if loading}<LoadingState message={t("loading")} />
     {:else if failed}
         <ErrorState message={t("failed")}>
@@ -154,33 +171,44 @@
         {@const current = contact}
         {#if message}<ErrorState message={t(message)} />{/if}
         {#if editing}
-            <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); void save(); }}>
-                <fieldset class="plugin-stack" disabled={busy}>
-                    <EditableAvatar name={current.name} image={contact.avatar} {t} change={(image) => { if (contact) contact.avatar = image; }} />
-                    <FormField label={t(contact.kind === "person" ? "name" : "orgName")} required>
-                        {#snippet children(field)}<Input {...field} bind:value={current.name} maxlength={192} />{/snippet}
-                    </FormField>
+            <form class="contact-form" onsubmit={(event) => { event.preventDefault(); void save(); }}>
+                <fieldset class="contact-form-fields" disabled={busy}>
+                    <div class="contact-form-wide">
+                        <EditableAvatar name={current.name} image={contact.avatar} kind={contact.kind} {t}
+                            change={(image) => { if (contact) contact.avatar = image; }} />
+                    </div>
+                    <div class="contact-form-wide">
+                        <FormField label={t(contact.kind === "person" ? "name" : "orgName")} required>
+                            {#snippet children(field)}<Input {...field} bind:value={current.name} maxlength={192} />{/snippet}
+                        </FormField>
+                    </div>
                     {#if contact.kind === "person"}
-                        <div class="plugin-stack">
-                            <span>{t("organization")}</span>
-                            <div class="plugin-row">
-                                <Button variant="ghost" aria-expanded={pickerOpen} onclick={() => { pickerOpen = !pickerOpen; }}>{organization || t("searchOrg")}</Button>
-                                {#if contact.organization}<Button variant="ghost" onclick={() => {
-                                    if (contact) contact.organization = "";
-                                    organization = "";
-                                }}>{t("remove")}</Button>{/if}
+                        <div class="contact-organizer">
+                            <span class="contact-field-label">{t("organization")}</span>
+                            <div class="contact-organization-control">
+                                <Popover.Root bind:open={pickerOpen}>
+                                    <Popover.Trigger class={buttonVariants({ variant: "outline", class: "contact-org-trigger" })}>
+                                        <span>{organization || t("searchOrg")}</span>
+                                    </Popover.Trigger>
+                                    <Popover.Content align="start" class="contact-popover" aria-label={t("organization")}>
+                                        <ContactPicker {client} {t} kind="organization" select={(item) => {
+                                            current.organization = item.id;
+                                            organization = item.name;
+                                            pickerOpen = false;
+                                        }} />
+                                    </Popover.Content>
+                                </Popover.Root>
+                                {#if contact.organization}
+                                    <Button variant="ghost" size="icon" aria-label={t("remove") + " · " + t("organization")}
+                                        title={t("remove")} onclick={() => { current.organization = ""; organization = ""; }}>
+                                        <XIcon aria-hidden="true" />
+                                    </Button>
+                                {/if}
                             </div>
-                            {#if pickerOpen}
-                                <ContactPicker {client} {t} kind="organization" select={(item) => {
-                                    if (contact) contact.organization = item.id;
-                                    organization = item.name;
-                                    pickerOpen = false;
-                                }} />
-                            {/if}
                         </div>
                         <FormField label={t("jobTitle")}>
-                        {#snippet children(field)}<Input {...field} bind:value={current.jobTitle} maxlength={192} />{/snippet}
-                    </FormField>
+                            {#snippet children(field)}<Input {...field} bind:value={current.jobTitle} maxlength={192} />{/snippet}
+                        </FormField>
                     {/if}
                     <ChannelsEditor bind:channels={contact.channels} {t} />
                     <FormField label={t("address")}>
@@ -191,11 +219,13 @@
                         {#snippet children(field)}<Input {...field} type="date" bind:value={current.birthday}/>{/snippet}
                     </FormField>
                     {/if}
-                    <FormField label={t("notes")}>
-                        {#snippet children(field)}<Textarea {...field} bind:value={current.notes} maxlength={1200} rows={4}></Textarea>{/snippet}
-                    </FormField>
+                    <div class="contact-form-wide">
+                        <FormField label={t("notes")}>
+                            {#snippet children(field)}<Textarea {...field} bind:value={current.notes} maxlength={1200} rows={3}></Textarea>{/snippet}
+                        </FormField>
+                    </div>
                     {#if groups.length}
-                        <fieldset class="plugin-stack">
+                        <fieldset class="contact-form-wide contact-group-fields">
                             <legend>{t("groups")}</legend>
                             {#each groups as group (group.id)}
                                 <label class="contact-inline"><input type="checkbox" value={group.id} bind:group={contact.groups} /> {group.name}</label>
@@ -203,7 +233,7 @@
                         </fieldset>
                     {/if}
                 </fieldset>
-                <Toolbar aria-label={t("actions")}>
+                <Toolbar class="contact-editor-actions" aria-label={t("actions")}>
                     <Button type="submit" variant="primary" disabled={busy || (!dirty && !!contact.revision)}>{t("save")}</Button>
                     {#if contact.revision}
                         <Button variant="outline" disabled={busy} onclick={() => {
@@ -214,13 +244,11 @@
                 </Toolbar>
             </form>
         {:else if mergeWith}
-            <MergeComparer keep={contact} remove={mergeWith} {t} {busy}
+            <MergeComparer keep={contact} remove={mergeWith} {organization} {duplicateOrganization} {t} {busy}
                 confirm={() => void merge()} cancel={() => { comparison.invalidate(); mergeWith = undefined; }} />
         {:else}
-            <ContactCard {contact} {t} {organization} write={mailReady ? write : undefined} edit={() => { editing = true; }} />
-            {#if contact.groups.length}
-                <p>{t("groups")} · {groups.filter((group) => contact?.groups.includes(group.id)).map((group) => group.name).join(", ")}</p>
-            {/if}
+            <ContactCard {contact} {t} {organization} groupNames={groups.filter((group) => current.groups.includes(group.id)).map((group) => group.name)}
+                write={client.contactMail ? write : undefined} writing={mailPending} edit={() => { editing = true; }} />
             {#if duplicates.length}
                 <section class="plugin-stack" aria-label={t("duplicates")}>
                     <SectionHeader title={t("duplicates")} />

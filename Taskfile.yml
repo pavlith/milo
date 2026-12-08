@@ -356,12 +356,6 @@ tasks:
       - task: test:race
       - task: sdk:test:race
 
-  ci:hello-world:
-    desc: Build and archive the independent Hello World plugin
-    cmds:
-      - task --dir examples/hello-world package
-      - bash build/ci/archive-example.sh
-
   ci:linux:
     desc: Reproduce Linux CI locally (MODE=quick; full APT smoke is hosted-only)
     vars:
@@ -369,7 +363,6 @@ tasks:
     cmds:
       - task: linux:verify
       - 'if [ "{{.MODE}}" = full ]; then task ci:race; fi'
-      - task: ci:hello-world
       - task: linux:package
       - task: linux:verify-package
         vars:

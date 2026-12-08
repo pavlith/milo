@@ -3,35 +3,67 @@
     import { ActionMenu, type ActionGroup } from "@milo-platform/ui/action-menu";
     import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
     import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
     import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
     import { clearSelection, resolveSelection, selectedCount, selectPage } from "@milo-platform/view/selection";
-    import { onMount, untrack } from "svelte";
-    import { Button } from "@milo-platform/ui/button";
+    import { onMount, tick, untrack } from "svelte";
+    import { Button, buttonVariants } from "@milo-platform/ui/button";
+    import { Checkbox } from "@milo-platform/ui/checkbox";
+    import { SearchInput } from "@milo-platform/ui/search-input";
+    import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@milo-platform/ui/dropdown-menu";
+    import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@milo-platform/ui/context-menu";
+    import * as Popover from "@milo-platform/ui/popover";
+    import { Segmented } from "@milo-platform/ui/segmented";
     import { DataTable } from "@milo-platform/view/table";
     import { PageStatus } from "@milo-platform/view/page-status";
-    import { FilterBar, FilterButton, ValueSelector } from "@milo-platform/view/filters";
+    import { FilterButton, ValueSelector } from "@milo-platform/view/filters";
     import { GroupedList, ListView, ListItem } from "@milo-platform/view/list";
-    import { ViewOptions, ViewSelector } from "@milo-platform/view/layout";
+    import { EmptyState } from "@milo-platform/ui/empty-state";
     import { latestRequest, paged } from "@milo-platform/view/pagination";
+    import ContactRoundIcon from "@lucide/svelte/icons/contact-round";
+    import BuildingIcon from "@lucide/svelte/icons/building-2";
+    import CheckSquareIcon from "@lucide/svelte/icons/square-check";
+    import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
+    import FilterIcon from "@lucide/svelte/icons/list-filter";
+    import PlusIcon from "@lucide/svelte/icons/plus";
+    import SettingsIcon from "@lucide/svelte/icons/sliders-horizontal";
+    import StarIcon from "@lucide/svelte/icons/star";
+    import TrashIcon from "@lucide/svelte/icons/trash-2";
     import ContactPresenter from "./contact-presenter.svelte";
     import ContactMultiSelect from "./contact-multi-select.svelte";
-    import ContactSearch from "./contact-search.svelte";
     import ContactsTabs from "./contacts-tabs.svelte";
     import Groups from "./groups.svelte";
+    import { directoryState, type PresentationState } from "./navigation-state";
     import { viewFor, type BatchOperation, type ContactClient, type Group, type Summary, type View } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource = "all", mobile = false, onGroupTitle, onReturn }: {
+    let { client, locale, resource = "all", mobile = false, onGroupTitle, onReturn, onGroupsChanged, presentation }: {
         client: ContactClient; locale: Locale; resource?: string; mobile?: boolean; onGroupTitle?: (name: string) => void;
         onReturn?: (refresh: () => void) => () => void;
+        onGroupsChanged?: () => void; presentation?: PresentationState;
     } = $props();
+    const restored = untrack(() => directoryState(resource, mobile, presentation?.initial));
     let t = $derived(translator(locale));
-    let section = $state(untrack(() => resource));
-    let view = $state<View>(untrack(() => viewFor(resource)));
-    let layout = $state<"list" | "table">("list");
-    let grouped = $state(false);
+    let section = $state(restored.section);
+    let view = $state<View>(restored.view);
+    let layout = $state<"list" | "table">(restored.layout);
+    let grouped = $state(restored.grouped);
+    let position = $state(restored.scroll);
+    let restoring = $state(restored.scroll > 0 || restored.pages > 1);
+    let scroller: Element | null;
+    let firstQuery = true;
+    let groupsLoaded = $state(false);
     let groups = $state.raw<Group[]>([]);
     let sectionGroup = $derived(groups.find((group) => "group:" + group.id === section));
+    let scope = $derived(viewFor(section));
+    let missingGroup = $derived(groupsLoaded && !!scope.group && !sectionGroup);
+    let canGroup = $derived(groups.length > 0 && !scope.group);
+    let filters = $derived([
+        ...(!scope.kind && view.kind ? [{ id: "kind", label: t(view.kind), clear: () => { view.kind = ""; } }] : []),
+        ...(!scope.favorite && view.favorite ? [{ id: "favorite", label: t("favorites"), clear: () => { view.favorite = false; } }] : []),
+        ...(!scope.group && view.group ? [{ id: "group", label: groups.find(({ id }) => id === view.group)?.name ?? t("groups"),
+            clear: () => { view.group = ""; } }] : []),
+    ]);
     let groupError = $state(false);
     let batchGroup = $state("");
     let selectMode = $state(false);
@@ -56,8 +88,14 @@
     });
     const groupsRequest = latestRequest();
     const list = paged((after, signal) => client.list($state.snapshot(view), after, signal), "", (item: Summary) => item.id);
+    let searching = $derived(!!view.search.trim() || filters.length > 0);
+    let empty = $derived(list.loaded && !list.loading && !list.failed && !list.items.length);
+    let searchInput = $state<HTMLInputElement | null>(null);
+    let optionsOpen = $state(false);
     let columns = $derived([
-        { id: "name", title: t("name") }, { id: "email", title: t("email") }, { id: "phone", title: t("phone") },
+        { id: "name", title: t("name"), cellClass: "contact-table-name" },
+        { id: "email", title: t("email"), cellClass: "contact-email" },
+        { id: "phone", title: t("phone"), cellClass: "contact-phone" },
     ]);
 
     $effect(() => {
@@ -69,21 +107,64 @@
         if (sectionGroup) onGroupTitle?.(sectionGroup.name);
     });
 
-    onMount(() => onReturn?.(refresh));
+    onMount(() => {
+        scroller = mobile ? surface.closest(".mobile-screen") : document.scrollingElement;
+        const scrollTarget = mobile ? scroller : document;
+        function scroll() {
+            if (!restoring) position = scroller?.scrollTop ?? 0;
+        }
+        scrollTarget?.addEventListener("scroll", scroll, { passive: true });
+        const release = onReturn?.(refresh);
+        return () => { scrollTarget?.removeEventListener("scroll", scroll); release?.(); };
+    });
+
+    $effect(() => {
+        if (!restoring || !(section === "groups" ? groupsLoaded : list.loaded)) return;
+        void tick().then(() => {
+            if (!restoring) return;
+            if (scroller) {
+                scroller.scrollTop = position;
+                position = scroller.scrollTop;
+            }
+            restoring = false;
+        });
+    });
+
+    $effect(() => {
+        if (restoring) return;
+        // The current page count is updated together with the loaded rows.
+        list.items;
+        presentation?.save(JSON.stringify({
+            section, ...$state.snapshot(view), layout, grouped, scroll: position, pages: list.count,
+        }));
+    });
 
     $effect(() => {
         section;
         view.search; view.kind; view.favorite; view.group; view.sort;
         untrack(() => {
             selection = clearSelection();
+            const pages = firstQuery ? restored.pages : 1;
+            if (!firstQuery) {
+                restoring = false;
+                position = 0;
+                if (scroller) scroller.scrollTop = 0;
+            }
+            firstQuery = false;
             list.invalidate(true);
-            if (section !== "groups") void list.refresh();
+            if (section !== "groups") void list.refresh(pages);
         });
         return () => list.invalidate();
     });
     function switchSection(next: string) {
+        if (section === next) return;
         section = next;
         view = viewFor(next);
+        selectMode = false;
+    }
+    function resetFilters() {
+        view = { ...viewFor(section), sort: view.sort };
+        searchInput?.focus();
     }
     function openGroup(id: string) {
         const next = "group:" + id;
@@ -95,13 +176,20 @@
         groupError = false;
         try {
             const loaded = await client.groups();
-            if (current()) groups = loaded;
+            if (current()) {
+                groups = loaded;
+                groupsLoaded = true;
+            }
         } catch { if (current()) groupError = true; }
     }
     function refresh() {
         selection = clearSelection();
         void loadGroups();
         if (section !== "groups") void list.refresh();
+    }
+    function toggleSelection() {
+        selectMode = !selectMode;
+        selection = clearSelection();
     }
     async function launch(operation: () => Promise<void>) {
         failed = false;
@@ -141,91 +229,106 @@
         menuItem = item;
         menu.show(origin);
     }
+    function toggleFavorite(item: Summary) {
+        return batch(item.favorite ? "unfavorite" : "favorite", [item]);
+    }
 </script>
 
-<section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("contacts")} tabindex="-1" bind:this={surface}>
-    {#if mobile}
-        <ContactsTabs {t} active={section} change={switchSection} mobile />
-        {#if sectionGroup}<h2>{sectionGroup.name}</h2>{/if}
+<section class={["plugin-page contact-directory", mobile && "plugin-mobile"]} aria-label={t("contacts")} tabindex="-1" bind:this={surface}>
+    {#if mobile || (section !== "groups" && !missingGroup)}
+        <Toolbar aria-label={t("contacts")} class={["contact-toolbar", mobile && "contact-toolbar-mobile"]}>
+            {#if mobile}
+                <ContactsTabs {t} active={section} change={switchSection} groupName={sectionGroup?.name} mobile />
+                {#if section !== "groups" && !missingGroup}{@render directoryActions()}{@render searchControl()}{/if}
+            {:else}
+                {@render searchControl()}
+                {@render directoryActions()}
+            {/if}
+        </Toolbar>
     {/if}
-    <Toolbar aria-label={t("actions")}>
-        <Button variant="primary" onclick={() => launch(() => client.create("person"))}>{t("create")}</Button>
-        <Button variant="outline" onclick={() => launch(() => client.create("organization"))}>{t("createOrg")}</Button>
-    </Toolbar>
     {#if failed}<ErrorState message={t("actionFailed")} />{/if}
     {#if groupError}
-        <ErrorState message={t("failed")}>
+        <ErrorState message={t("groupsFailed")}>
             {#snippet retry()}<Button variant="outline" onclick={loadGroups}>{t("retry")}</Button>{/snippet}
         </ErrorState>
     {/if}
     {#if section === "groups"}
-        <Groups {client} {groups} {t} {mobile} refresh={loadGroups} open={openGroup} />
-    {:else}
-        <FilterBar label={t("filters")}>
-            {#snippet search()}<ContactSearch bind:value={view.search} label={t("search")} clearLabel={t("clearSearch")} />{/snippet}
-            <FilterButton label={t("favorites")} active={view.favorite} onclick={() => { view.favorite = !view.favorite; }} />
-            <ValueSelector label={t("kind")} value={view.kind} change={(kind) => { view.kind = kind; }}
-                options={[{ value: "", label: t("everyone") }, { value: "person", label: t("person") }, { value: "organization", label: t("organization") }]} />
-            {#if groups.length}
-                <ValueSelector label={t("groups")} value={view.group} change={(group) => { view.group = group; }}
-                    options={[{ value: "", label: t("anyGroup") }, ...groups.map((group) => ({ value: group.id, label: group.name }))]} />
-            {/if}
-        </FilterBar>
-        <ViewOptions label={t("options")}>
-            {#if !mobile}
-                <ViewSelector label={t("view")} value={layout} list={t("list")} table={t("table")} change={(next) => { layout = next; }} />
-            {/if}
-            <ValueSelector label={t("sort")} value={view.sort} change={(sort) => { view.sort = sort; }}
-                options={[{ value: "name", label: t("byName") }, { value: "reverse", label: t("reverse") }, { value: "updated", label: t("updated") }]} />
-            {#if layout === "list"}
-                <FilterButton label={t("grouped")} active={grouped} onclick={() => { grouped = !grouped; }} />
-            {/if}
-            <FilterButton label={t("select")} active={selectMode} onclick={() => { selectMode = !selectMode; selection = clearSelection(); }} />
-            <Button variant="ghost" disabled={list.loading} onclick={refresh}>{t("reload")}</Button>
-        </ViewOptions>
-        {#if selectMode}
-            <SelectionToolbar label={t("bulk")} count={selectedCount(selection)} limit={selectionLimit}
-                selectedLabel={(count) => t("selected") + " " + count} selectLabel={t("selectPage")} clearLabel={t("clear")}
-                pageAvailable={!!list.items.length} {busy}
-                selectPage={() => { selection = selectPage(list.items, (item) => item.id, selectionLimit); }}
-                clear={() => { selection = clearSelection(); }}>
-                {#snippet actions(disabled)}
-                    <Button variant="outline" {disabled} onclick={() => batch("favorite", selected())}>{t("favorite")}</Button>
-                    <Button variant="outline" {disabled} onclick={() => batch("unfavorite", selected())}>{t("unfavorite")}</Button>
-                    {#if groups.length}
-                        <ValueSelector label={t("groups")} value={batchGroup} {disabled} change={(group) => { batchGroup = group; }}
-                            options={[{ value: "", label: t("none") }, ...groups.map((group) => ({ value: group.id, label: group.name }))]} />
-                        <Button variant="outline" disabled={disabled || !batchGroup} onclick={() => batch("group", selected(), batchGroup)}>{t("assignGroup")}</Button>
-                        <Button variant="outline" disabled={disabled || !batchGroup} onclick={() => batch("ungroup", selected(), batchGroup)}>{t("removeGroup")}</Button>
-                    {/if}
-                    <Button variant="outline" {disabled} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => askDelete(selected(), event.currentTarget)}>{t("delete")}</Button>
-                {/snippet}
-            </SelectionToolbar>
+        {#if groupsLoaded}
+            <Groups {client} {groups} {t} {mobile} refresh={() => { void loadGroups(); onGroupsChanged?.(); }} open={openGroup} />
+        {:else if !groupError}
+            <LoadingState message={t("loading")} />
         {/if}
-        <PageStatus page={list} loading={t("loading")} failed={t("failed")} empty={t("empty")}
-            searching={!!view.search.trim()} noResults={t("noResults")}>
-            {#snippet retry()}<Button variant="outline" onclick={list.retry}>{t("retry")}</Button>{/snippet}
-        </PageStatus>
+    {:else if missingGroup}
+        <EmptyState class="contact-empty" message={t("groupMissing")}>
+            {#snippet action()}
+                <Button variant="outline" onclick={() => mobile ? switchSection("groups") : launch(() => client.browse("groups"))}>
+                    {t("manageGroups")}
+                </Button>
+            {/snippet}
+        </EmptyState>
+    {:else}
+        {#if filters.length}
+            <div class="contact-filter-chips" aria-label={t("filters")}>
+                {#each filters as filter (filter.id)}
+                    <FilterButton label={filter.label + " ×"} active onclick={filter.clear} />
+                {/each}
+            </div>
+        {/if}
+        {#if selectMode}
+            <div class="contact-selection">
+                <SelectionToolbar label={t("bulk")} count={selectedCount(selection)} limit={selectionLimit}
+                    selectedLabel={(count) => t("selected") + " " + count} selectLabel={t("selectPage")} clearLabel={t("clear")}
+                    pageAvailable={!!list.items.length} {busy}
+                    selectPage={() => { selection = selectPage(list.items, (item) => item.id, selectionLimit); }}
+                    clear={() => { selection = clearSelection(); }}>
+                    {#snippet actions(disabled)}
+                        <Button variant="ghost" onclick={toggleSelection}>{t("done")}</Button>
+                        <Button variant="outline" {disabled} onclick={() => batch("favorite", selected())}>{t("favorite")}</Button>
+                        <Button variant="outline" {disabled} onclick={() => batch("unfavorite", selected())}>{t("unfavorite")}</Button>
+                        {#if groups.length}
+                            <ValueSelector label={t("groups")} value={batchGroup} {disabled} change={(group) => { batchGroup = group; }}
+                                options={[{ value: "", label: t("none") }, ...groups.map((group) => ({ value: group.id, label: group.name }))]} />
+                            <Button variant="outline" disabled={disabled || !batchGroup} onclick={() => batch("group", selected(), batchGroup)}>{t("assignGroup")}</Button>
+                            <Button variant="outline" disabled={disabled || !batchGroup} onclick={() => batch("ungroup", selected(), batchGroup)}>{t("removeGroup")}</Button>
+                        {/if}
+                        <Button variant="outline" {disabled} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => askDelete(selected(), event.currentTarget)}>{t("delete")}</Button>
+                    {/snippet}
+                </SelectionToolbar>
+            </div>
+        {/if}
+        {#if empty}
+            <EmptyState class="contact-empty" role="status" message={t(searching ? "noResults" : scope.favorite ? "emptyFavorites" : "empty")}
+                action={searching ? resetFilterAction : undefined}>
+                {#snippet icon()}<ContactRoundIcon aria-hidden="true" />{/snippet}
+            </EmptyState>
+        {:else}
+            <PageStatus class="contact-status" page={list} loading={t("loading")} failed={t("failed")} empty={t("empty")}
+                {searching} noResults={t("noResults")}>
+                {#snippet retry()}<Button variant="outline" onclick={list.retry}>{t("retry")}</Button>{/snippet}
+            </PageStatus>
+        {/if}
         {#if list.items.length}
             {#if layout === "table" && !mobile}
-                <DataTable items={list.items} {columns} keyOf={(item) => item.id} minWidth="30rem" aria-label={t("contacts")}
+                <DataTable items={list.items} {columns} keyOf={(item) => item.id} minWidth="0" class="contact-table" aria-label={t("contacts")}
                     selected={(item) => selection.includes(item.id)}
                     selection={selectMode ? { label: t("select"), render: selectItem } : undefined}
                     actions={{ label: t("actions"), render: itemActions }}>
                     {#snippet cell(item, column)}
                         {#if column.id === "name"}{@render openItem(item)}
-                        {:else if column.id === "email"}{item.email}
-                        {:else if column.id === "phone"}{item.phone}{/if}
+                        {:else}
+                            {@const value = column.id === "email" ? item.email : item.phone}
+                            <span class="contact-cell-text" title={value || undefined}>{value}</span>
+                        {/if}
                     {/snippet}
                 </DataTable>
-            {:else if grouped}
+            {:else if grouped && !view.kind}
                 <GroupedList items={list.items} group={(item) => item.kind} title={(key) => t(key === "person" ? "persons" : "organizations")}
                     keyOf={(item) => item.id} row={listRow} />
             {:else}
                 <ListView items={list.items} keyOf={(item) => item.id} row={listRow} aria-label={t("contacts")} />
             {/if}
         {/if}
-        {#if list.next}<Button variant="outline" disabled={list.loading} onclick={list.more}>{t("more")}</Button>{/if}
+        {#if list.next}<Button class="contact-load-more" variant="outline" disabled={list.loading} onclick={list.more}>{t("more")}</Button>{/if}
     {/if}
     <ConfirmDialog bind:this={deleteDialog} title={t("delete")} description={t("confirmDelete")}
         confirmLabel={t("delete")} cancelLabel={t("cancel")} errorMessage={t("actionFailed")}
@@ -234,24 +337,152 @@
         groups={menuGroups} sheet={mobile} fallback={() => surface} onError={() => { failed = true; }} />
 </section>
 
+{#snippet searchControl()}
+    <div class="contact-search">
+        <SearchInput bind:ref={searchInput} value={view.search} label={t("filterContacts")} clearLabel={t("clearSearch")} maxlength={192}
+            change={(value) => { view.search = value; }} />
+    </div>
+{/snippet}
+
+{#snippet resetFilterAction()}
+    <Button variant="outline" onclick={resetFilters}>{t("resetFilters")}</Button>
+{/snippet}
+
+{#snippet directoryActions()}
+    <div class="contact-directory-actions">
+        {#if !scope.kind || !scope.favorite || canGroup}
+            <Popover.Root>
+                <Popover.Trigger class={buttonVariants({ variant: "ghost", size: "icon", class: "contact-filter-trigger" })}
+                    data-active={filters.length > 0 || undefined} aria-label={t("filters")} title={t("filters")}>
+                    <FilterIcon aria-hidden="true" />
+                    {#if filters.length}<span class="contact-filter-dot" aria-hidden="true"></span>{/if}
+                </Popover.Trigger>
+                <Popover.Content align="end" class="contact-popover" aria-label={t("filters")}>
+                    {#if !scope.kind}
+                        <ValueSelector label={t("kind")} value={view.kind} change={(kind) => { view.kind = kind; }}
+                            options={[{ value: "", label: t("everyone") }, { value: "person", label: t("person") }, { value: "organization", label: t("organization") }]} />
+                    {/if}
+                    {#if canGroup}
+                        <ValueSelector label={t("groups")} value={view.group} change={(group) => { view.group = group; }}
+                            options={[{ value: "", label: t("anyGroup") }, ...groups.map((group) => ({ value: group.id, label: group.name }))]} />
+                    {/if}
+                    {#if !scope.favorite}
+                        <label class="contact-toggle"><Checkbox bind:checked={view.favorite} /> {t("favorites")}</label>
+                    {/if}
+                </Popover.Content>
+            </Popover.Root>
+        {/if}
+        <Popover.Root bind:open={optionsOpen}>
+            <Popover.Trigger class={buttonVariants({ variant: "ghost", size: "icon" })} aria-label={t("options")} title={t("options")}>
+                <SettingsIcon aria-hidden="true" />
+            </Popover.Trigger>
+            <Popover.Content align="end" class="contact-popover" aria-label={t("options")}>
+                {#if !mobile}
+                    <Segmented label={t("view")} value={layout}
+                        options={[{ value: "list", label: t("list") }, { value: "table", label: t("table") }]}
+                        change={(next) => { layout = next; }} />
+                {/if}
+                <ValueSelector label={t("sort")} value={view.sort} change={(sort) => { view.sort = sort; }}
+                    options={[{ value: "name", label: t("byName") }, { value: "reverse", label: t("reverse") }, { value: "updated", label: t("updated") }]} />
+                {#if (mobile || layout === "list") && !view.kind}
+                    <label class="contact-toggle"><Checkbox bind:checked={grouped} /> {t("grouped")}</label>
+                {/if}
+                <Button variant="ghost" disabled={!list.items.length && !selectMode} aria-pressed={selectMode}
+                    onclick={() => { toggleSelection(); optionsOpen = false; }}>
+                    <CheckSquareIcon aria-hidden="true" />{t(selectMode ? "done" : "select")}
+                </Button>
+                <Button variant="ghost" disabled={list.loading} onclick={() => { refresh(); optionsOpen = false; }}>{t("reload")}</Button>
+            </Popover.Content>
+        </Popover.Root>
+        {@render newContact()}
+    </div>
+{/snippet}
+
+{#snippet newContact()}
+    {#if scope.kind}
+        {@const kind = scope.kind}
+        {@const label = t(kind === "organization" ? "createOrg" : "create")}
+        <Button variant="primary" size={mobile ? "icon" : "default"} class="contact-create" aria-label={label} title={label}
+            onclick={() => launch(() => client.create(kind))}>
+            <PlusIcon aria-hidden="true" />{#if !mobile}<span class="contact-create-label">{label}</span>{/if}
+        </Button>
+    {:else}
+        <DropdownMenu>
+            <DropdownMenuTrigger class={buttonVariants({ variant: "primary", size: mobile ? "icon" : "default", class: "contact-create" })}
+                aria-label={t("newEntry")} title={t("newEntry")}>
+                <PlusIcon aria-hidden="true" />{#if !mobile}<span class="contact-create-label">{t("newEntry")}</span>{/if}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" class="contact-menu">
+                <DropdownMenuItem onSelect={() => launch(() => client.create("person"))}>
+                    <ContactRoundIcon aria-hidden="true" />{t("create")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => launch(() => client.create("organization"))}>
+                    <BuildingIcon aria-hidden="true" />{t("createOrg")}
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    {/if}
+{/snippet}
+
 {#snippet openItem(item: Summary)}
-    <button class="contact-open" type="button" onclick={() => launch(() => client.open(item.id))}
-        oncontextmenu={mobile ? undefined : (event) => { event.preventDefault(); showMenu(item, event.currentTarget); }}>
-        <ContactPresenter value={item} />
-    </button>
+    {#snippet rowButton()}
+        <button class="ui-focus contact-open" type="button" onclick={() => launch(() => client.open(item.id))}>
+            <ContactPresenter value={item} secondary={mobile ? item.email || item.phone : undefined} />
+        </button>
+    {/snippet}
+    {#if mobile}
+        {@render rowButton()}
+    {:else}
+        <ContextMenu>
+            <ContextMenuTrigger>{@render rowButton()}</ContextMenuTrigger>
+            <ContextMenuContent class="contact-menu">
+                <ContextMenuItem onSelect={() => launch(() => client.open(item.id))}>{t("open")}</ContextMenuItem>
+                <ContextMenuItem disabled={busy} onSelect={() => toggleFavorite(item)}>
+                    <StarIcon aria-hidden="true" />{t(item.favorite ? "unfavorite" : "favorite")}
+                </ContextMenuItem>
+                <ContextMenuItem variant="destructive" disabled={busy} onSelect={() => askDelete([item])}>
+                    <TrashIcon aria-hidden="true" />{t("delete")}
+                </ContextMenuItem>
+            </ContextMenuContent>
+        </ContextMenu>
+    {/if}
 {/snippet}
 {#snippet selectItem(item: Summary)}
     <ContactMultiSelect {item} {t} limit={selectionLimit} disabled={busy} bind:value={selection} />
 {/snippet}
 {#snippet itemActions(item: Summary)}
-    <Button variant="ghost" aria-label={t("actions") + " " + item.name} aria-haspopup="dialog"
-        onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => showMenu(item, event.currentTarget)}>{t("actions")}</Button>
+    {@const label = t("actions") + " · " + item.name}
+    <div class="contact-row-actions">
+        {#if item.favorite}
+            <StarIcon class="contact-star" aria-label={t("favorites")} role="img" />
+        {/if}
+        {#if mobile}
+            <Button variant="ghost" size="icon" aria-label={label} aria-haspopup="dialog"
+                onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => showMenu(item, event.currentTarget)}>
+                <EllipsisIcon aria-hidden="true" />
+            </Button>
+        {:else}
+            <DropdownMenu>
+                <DropdownMenuTrigger class={buttonVariants({ variant: "ghost", size: "icon" })} aria-label={label} title={label}>
+                    <EllipsisIcon aria-hidden="true" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" class="contact-menu">
+                    <DropdownMenuItem disabled={busy} onSelect={() => toggleFavorite(item)}>
+                        <StarIcon aria-hidden="true" />{t(item.favorite ? "unfavorite" : "favorite")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem variant="destructive" disabled={busy} onSelect={() => askDelete([item])}>
+                        <TrashIcon aria-hidden="true" />{t("delete")}
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        {/if}
+    </div>
 {/snippet}
 {#snippet listRow(item: Summary)}
-    <ListItem selected={selection.includes(item.id)} separator>
+    <ListItem class="contact-directory-row" selected={selection.includes(item.id)}>
         {#snippet leading()}{#if selectMode}{@render selectItem(item)}{/if}{/snippet}
         {@render openItem(item)}
-        {#snippet secondary()}{#if item.email}<span class="contact-secondary">{item.email}</span>{/if}{/snippet}
+        {#snippet secondary()}{#if !mobile && item.email}<span class="contact-secondary">{item.email}</span>{/if}{/snippet}
         {#snippet trailing()}{@render itemActions(item)}{/snippet}
     </ListItem>
 {/snippet}

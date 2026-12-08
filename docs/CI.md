@@ -4,7 +4,7 @@
 
 | Workflow | File | Purpose |
 | --- | --- | --- |
-| CI / Linux | [ci-linux.yml](../.github/workflows/ci-linux.yml) | Core, Workbench, SDK, Hello World and Linux packages |
+| CI / Linux | [ci-linux.yml](../.github/workflows/ci-linux.yml) | Core, Workbench, SDK and Linux packages |
 | CI / Android | [ci-android.yml](../.github/workflows/ci-android.yml) | Experimental test-signed arm64 APK |
 | Release / Linux | [release-linux.yml](../.github/workflows/release-linux.yml) | Full Linux CI reused for manual builds or tagged publication |
 
@@ -15,7 +15,7 @@ Ubuntu 24.04 amd64 is the build runner. [Setup toolchain](../.github/actions/set
 | Check | Quick | Full |
 | --- | --- | --- |
 | Linux host, frontend, SDK tests/checks and binding drift | Yes | Yes |
-| Linux production build, Hello World, DEB and tar.gz | Yes | Yes |
+| Linux production build, DEB and tar.gz | Yes | Yes |
 | Package extraction, checksum, metadata, icon/desktop checks and isolated portable install | Yes | Yes |
 | Host and SDK race tests | No | Yes |
 | APT installation/removal of system package on disposable hosted CI | No | Yes |
@@ -32,7 +32,6 @@ Local reproduction uses `task ci:linux`, `task ci:android ARCH=arm64`, `task and
 | --- | --- |
 | milo-linux-amd64 | milo_VERSION_amd64.deb, milo-VERSION-linux-amd64.tar.gz and checksums |
 | milo-android-arm64-debug | milo-VERSION-android-arm64-debug.apk and checksum |
-| milo-hello-world-linux-amd64 | milo-hello-world-Plugin_VERSION-linux-amd64.tar.gz |
 | milo-build-report-linux-amd64 | build-summary.md and performance.json |
 | milo-build-report-android-arm64 | toolchain summary, performance.json, APK contents, badging, signature and byte-size reports |
 
