@@ -5,6 +5,8 @@ description: Use for the native Android host, capabilities, mobile Workbench nav
 
 # Milo Android
 
+Android development is frozen until the owner resumes it. This skill documents the preserved implementation and manual delivery path.
+
 Use [the Android host](../../../host_android.go), [diagnostic service](../../../mobile/), and [mobile Workbench](../../../frontend/src/lib/workbench/mobile/) as the entry points. [Mobile development](../../../docs/MOBILE.md) · [Platform boundaries](../../../docs/ARCHITECTURE.md#platform-boundaries)
 
 - Reuse the [shared Workbench runtime](../../../pkgs/workbench/src/runtime/shared/) for registration, navigation, search and lifetime. Register compiled backends in [the Android bundle catalog](../../../mobile/bundled/) and bundled UI in [the Android UI composition root](../../../frontend/src/composition/android-plugins.ts). Keep platform adapters close to the host and preserve one shared frontend and shared business logic. Follow the current capability checks and private storage and correlated event patterns when adapting native behavior.

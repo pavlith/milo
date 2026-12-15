@@ -12,8 +12,6 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
     const full = mode === "full" || fallback;
     const binding = files.some(file => isBinding(file.path)) || fallback;
     const includes = area => selected.has(area);
-    const nativeAndroid = binding || files.some(({ path, areas }) => areas.includes("android") &&
-        /^(mobile\/|build\/android\/|host_android\.go$|wails\.yaml$|main\.go$|assets_[^/]+\.go$|go\.(mod|sum)$)/.test(path));
     const desktopResources = files.some(({ path, areas }) => areas.includes("linux") &&
         /^(build\/linux\/|host_desktop\.go$|desktop\/icon\.|wails\.yaml$)/.test(path));
     const plan = [];
@@ -51,10 +49,10 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
                 plan.push(task(plugin + ":verify"));
             }
         }
-        if (includes("go") || nativeAndroid || includes("sdk")) {
-            const packages = new Set(goPackages(files, hasGo));
+        const desktopGo = files.filter(({ path }) => !/^(mobile\/|host_android\.go$)/.test(path));
+        if (desktopGo.some(({ areas }) => areas.includes("go")) || includes("sdk") || binding) {
+            const packages = new Set(goPackages(desktopGo, hasGo));
             if (includes("sdk")) packages.add("./services/plugins");
-            if (nativeAndroid) packages.add("./mobile");
             if (files.some(file => file.path.startsWith("core/lifecycle/"))) packages.add("./desktop");
             if (binding || files.some(file => /^go\.(mod|sum)$/.test(file.path)) || !packages.size) {
                 plan.push(task("go:test"), task("go:vet"));
@@ -65,11 +63,6 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
         if (desktopResources) plan.push(task("test:desktop"));
         if (includes("sdk")) plan.push(task("sdk:check"), task("sdk:test"));
     }
-    for (const plugin of portablePlugins) {
-        if (localSDK || paths.some(path => path.startsWith("plugins/" + plugin + "/backend/") ||
-            path.startsWith("mobile/bundled/"))) plan.push(task(plugin + ":android-check"));
-    }
-    if (nativeAndroid) plan.push(task("android:plan", "ARCH=arm64"));
     return plan;
 }
 

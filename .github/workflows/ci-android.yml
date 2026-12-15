@@ -2,13 +2,6 @@ name: CI / Android
 run-name: Android arm64 · ${{ github.ref_name }} · ${{ github.event_name }}
 
 on:
-  push:
-    branches: [dev, main]
-    paths-ignore:
-      - 'docs/**'
-      - 'README.md'
-  pull_request:
-    branches: [dev, main]
   workflow_dispatch:
 
 permissions:
@@ -28,7 +21,7 @@ jobs:
       WAILS_EXP_USE_WAKE: '1'
       ANDROID_NDK_VERSION: '29.0.14206865'
       ANDROID_BUILD_TOOLS: '36.0.0'
-      FULL: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.base_ref == 'main' }}
+      FULL: 'true'
     steps:
       - uses: actions/checkout@v6
         with:

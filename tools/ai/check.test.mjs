@@ -94,29 +94,27 @@ test("quick, full and fallback plans select applicable read-only checks", () => 
     assert.ok(sdk.includes("go test ./services/plugins"));
     const theme = plan(["pkgs/theme/src/styles/plugin.css"]);
     assert.ok(theme.includes(task("mail:verify")));
-    assert.ok(plan(["sdk/go/local/sqlite.go"]).includes(task("drive:android-check")));
-    assert.ok(plan(["mobile/diagnostics.go"]).includes("go test ./mobile"));
+    assert.ok(plan(["sdk/go/local/sqlite.go"]).includes(task("drive:verify")));
+    assert.ok(!plan(["mobile/diagnostics.go"]).some(command => command.startsWith("go ")));
     assert.ok(plan(["build/android/apk.sh"]).includes("bash -n -- build/android/apk.sh"));
     assert.ok(plan([".github/workflows/ci-android.yml"]).includes("node tools/ai/validate.mjs yaml .github/workflows/ci-android.yml"));
     assert.ok(!plan([".github/workflows/ci-android.yml"]).includes(task("android:plan ARCH=arm64")));
     assert.ok(plan(["build/linux/install.sh"]).includes(task("test:desktop")));
 
     const binding = plan(["frontend/bindings/events/index.ts"]);
-    for (const command of [task("frontend:check"), task("go:test"), task("android:plan ARCH=arm64"),
+    for (const command of [task("frontend:check"), task("go:test"),
         "wails3 generate bindings -ts -i -dry -clean=false"]) {
         assert.ok(binding.includes(command), command);
     }
     const full = plan(["mobile/diagnostics.go"], "full");
     assert.ok(full.includes(task("verify:checks")));
-    assert.ok(full.includes(task("android:plan ARCH=arm64")));
     assert.ok(!full.includes("go test ./mobile"));
     const fallback = plan(["mystery.config"]);
     assert.ok(fallback.includes(task("verify:checks")));
-    assert.ok(fallback.includes(task("android:plan ARCH=arm64")));
     assert.ok(fallback.includes("node tools/ai/validate.mjs yaml .github/workflows/ci-linux.yml"));
     assert.ok(fallback.includes("bash -n -- build/linux/install.sh"));
-    for (const command of [...sdk, ...binding, ...full, ...fallback]) {
-        assert.doesNotMatch(command, /\b(task (bindings|deps|build)|pnpm install|android:build|ci:race)\b/);
+    for (const command of [...sdk, ...binding, ...full, ...fallback, ...plan(["sdk/go/local/sqlite.go"])]) {
+        assert.doesNotMatch(command, /\b(task (bindings|deps|build)|pnpm install|android:(?:build|plan)|android-check|go test \.\/mobile|ci:race)\b/);
     }
 });
 

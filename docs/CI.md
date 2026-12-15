@@ -5,7 +5,7 @@
 | Workflow | File | Purpose |
 | --- | --- | --- |
 | CI / Linux | [ci-linux.yml](../.github/workflows/ci-linux.yml) | Core, Workbench, SDK and Linux packages |
-| CI / Android | [ci-android.yml](../.github/workflows/ci-android.yml) | Experimental test-signed arm64 APK |
+| CI / Android | [ci-android.yml](../.github/workflows/ci-android.yml) | Manual-only experimental test-signed arm64 APK |
 | Release / Linux | [release-linux.yml](../.github/workflows/release-linux.yml) | Full Linux CI reused for manual builds or tagged publication |
 
 Ubuntu 24.04 amd64 is the build runner. [Setup toolchain](../.github/actions/setup-toolchain/action.yml) centralizes the Go/Node/pnpm caches, native host libraries, Task and Wails. Version sources are .go-version, .node-version, package.json, go.mod and the shared action. The Android workflow keeps Java and SDK/NDK installation platform-specific. The pnpm cache uses the root workspace lockfile. Separate runners still install their own toolchains; centralizing setup removes configuration duplication, not runner startup time.
@@ -19,12 +19,12 @@ Ubuntu 24.04 amd64 is the build runner. [Setup toolchain](../.github/actions/set
 | Package extraction, checksum, metadata, icon/desktop checks and isolated portable install | Yes | Yes |
 | Host and SDK race tests | No | Yes |
 | APT installation/removal of system package on disposable hosted CI | No | Yes |
-| Android frontend check and tests, mobile/plugin/system Go tests, AAB/APK, signature and metadata verification | Yes | Yes |
-| Android doctor and build plan | No | Yes |
+
+Android development is frozen. The Android workflow runs its full suite on manual dispatch.
 
 Quick: dev pushes and PRs targeting dev. Full: main pushes, PRs targeting main, manual CI dispatch and Linux release calls. Pushes limited to docs/ or root README are ignored; PR workflows always run, including documentation-only PRs, so future required PR checks can receive a result. Branch protection is not configured by these files. New runs cancel older runs of the same CI/ref group.
 
-Local reproduction uses `task ci:linux`, `task ci:android ARCH=arm64`, `task android:verify ARCH=arm64`, and `task linux:verify-package`. Full system package installation is deliberately restricted to disposable GitHub-hosted runners to avoid modifying a developer installation; local race checks use `task ci:race`. The old development commands remain available.
+Local desktop reproduction uses `task ci:linux` and `task linux:verify-package`. Full system package installation is deliberately restricted to disposable GitHub-hosted runners to avoid modifying a developer installation; local race checks use `task ci:race`. The old development commands remain available.
 
 ## Artifact convention
 

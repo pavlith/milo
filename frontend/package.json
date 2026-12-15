@@ -10,7 +10,8 @@
         "build": "vite build",
         "check": "svelte-check --tsconfig ./tsconfig.json",
         "format": "prettier . --write",
-        "test": "node --test"
+        "test": "bash -O extglob -c 'node --test --test-skip-pattern=\"^(Android |bootstrap detects Android|mobile )\" tests/!(mobile-*).test.mjs'",
+        "test:all": "node --test"
     },
     "dependencies": {
         "@milo-platform/plugin-ui": "workspace:*",

@@ -177,14 +177,14 @@ tasks:
       - pnpm -C frontend test
 
   go:test:
-    desc: Run all Go tests
+    desc: Run desktop and shared Go tests
     cmds:
-      - go test ./...
+      - go test . ./core/... ./desktop/... ./services/...
 
   go:vet:
     desc: Run Go static analysis
     cmds:
-      - go vet ./...
+      - go vet . ./core/... ./desktop/... ./services/...
 
   i18n:check:
     desc: Validate the English and Russian dictionaries and localization references
@@ -398,7 +398,7 @@ tasks:
       - task: task:android-check
         vars:
           ARCH: '{{.ARCH}}'
-      - task: frontend:test
+      - pnpm -C frontend test:all
       - task: android:build
         vars:
           ARCH: '{{.ARCH}}'

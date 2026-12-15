@@ -90,11 +90,10 @@ Use `task fmt` to format sources, `task version` to inspect the toolchain and `t
 
 [GitHub Actions](https://github.com/pavlith/milo/actions) uses independent [CI / Linux](.github/workflows/ci-linux.yml) and [CI / Android](.github/workflows/ci-android.yml) workflows with one shared toolchain action. Go is pinned in `.go-version`, Node in `.node-version`, pnpm in the root package manifest, Wails in go.mod and Task in the shared action.
 
-Pushes to dev and PRs targeting dev run quick checks and generate installable Linux and Android test packages. Pushes to main, PRs targeting main, and manual dispatch run full checks. Documentation-only pushes (docs/ and root README) are ignored; PR checks are not path-filtered. Linux full mode adds race tests and APT installation/removal on a disposable GitHub-hosted runner. Android full mode adds doctor and build-plan diagnostics. Use the root Taskfile to reproduce quick CI locally:
+Linux Desktop is the active target. Android development is frozen and Android CI runs through manual dispatch. Pushes to dev and PRs targeting dev run quick checks and generate Linux packages. Pushes to main, PRs targeting main, and manual dispatch run full checks. Documentation-only pushes (docs/ and root README) are ignored; PR checks are not path-filtered. Linux full mode adds race tests and APT installation/removal on a disposable GitHub-hosted runner. Use the root Taskfile to reproduce quick CI locally:
 
 ```sh
 task ci:linux
-task ci:android ARCH=arm64
 ```
 
 Successful builds retain versioned packages, checksums and separate per-platform build reports for 14 days. `task release:package` packages an existing Linux production build without rebuilding; `task release` still builds first. [Release / Linux](.github/workflows/release-linux.yml) reuses full Linux verification. Manual dispatch (once the workflow is on the default branch) builds without publishing; a pushed matching version tag on a commit reachable from main publishes DEB and tar.gz assets. Native UI checks remain separate. [CI documentation](docs/CI.md)
