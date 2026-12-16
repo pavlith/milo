@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -314,7 +315,7 @@ func (d *desktopDrive) dispatch(ctx context.Context, name string, raw json.RawMe
 		if name == "entry" || err != nil {
 			return entry, err
 		}
-		if !(strings.HasPrefix(entry.PublicURL, "https://disk.yandex.") || strings.HasPrefix(entry.PublicURL, "https://yadi.sk/")) {
+		if !allowedPublicURL(entry.PublicURL) {
 			return nil, errAccess
 		}
 		return nil, d.open(entry.PublicURL)
@@ -344,5 +345,19 @@ func (d *desktopDrive) dispatch(ctx context.Context, name string, raw json.RawMe
 		return nil, d.openPDF(ctx, req.Resource)
 	default:
 		return nil, local.Invalid()
+	}
+}
+
+// allowedPublicURL validates the parsed host rather than a URL prefix.
+func allowedPublicURL(value string) bool {
+	u, err := url.Parse(value)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" {
+		return false
+	}
+	switch strings.ToLower(u.Hostname()) {
+	case "disk.yandex.ru", "disk.yandex.com", "yadi.sk":
+		return true
+	default:
+		return false
 	}
 }
