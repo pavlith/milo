@@ -104,3 +104,21 @@ test("collection view does not publish an aborted read", async () => {
     controller.abort();
     await assert.rejects(readCollectionPage(pageClient(), collection, "", controller.signal), { name: "AbortError" });
 });
+
+
+import { boardGroups, boardKey } from "../src/collection-layout.ts";
+test("collection board preserves distinct typed group keys and stable checkbox columns", () => {
+    const field = "a".repeat(32);
+    const rows = [false, 0, "", null, "0"].map((value, i) => ({
+        id: String(i), title: "Row " + i, values: value === null ? {} : { [field]: value },
+    }));
+    const keys = rows.map(row => boardKey(row, field));
+    assert.equal(new Set(keys).size, rows.length);
+    assert.deepEqual(boardGroups(rows, field, []).map(group => group.key), keys);
+    assert.deepEqual(boardGroups(rows, "", []).map(group => group.key), ["null"]);
+    assert.equal(boardKey(rows[0], ""), "null");
+    assert.equal(boardKey(rows[0], "title"), JSON.stringify(rows[0].title));
+    const checkbox = [{id: field, kind: "checkbox"}];
+    assert.deepEqual(boardGroups([rows[0]], field, checkbox).map(group => group.value), [false, true, null]);
+    assert.deepEqual(boardGroups([], field, checkbox).map(group => group.value), [false, true, null]);
+});

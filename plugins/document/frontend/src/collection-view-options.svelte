@@ -1,7 +1,7 @@
 <script lang="ts">
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
-    import { validCellValue, type Collection, type CollectionViewConfig, type ViewOperator, type ViewSort, type CellValue, type PropertyKind } from "./collections";
+    import { collectionLayouts, validCellValue, type CollectionLayout, type Collection, type CollectionViewConfig, type ViewOperator, type ViewSort, type CellValue, type PropertyKind } from "./collections";
     import { translator, type Locale } from "./i18n";
     import { untrack } from "svelte";
     let { collection, locale, disabled, config, onApply }: {
@@ -10,6 +10,8 @@
     } = $props();
     let t = $derived(translator(locale));
     const initial = untrack(() => config.query);
+    let layout = $state<CollectionLayout>(untrack(() => config.layout ?? "table"));
+    let layoutLabels = $derived({table:t("viewTable"),board:t("viewBoard"),list:t("viewList"),grid:t("viewGrid")});
     let ordered = $state(untrack(() => [...config.columns, ...collection.properties.map(p => p.id).filter(id => !config.columns.includes(id))]));
     let hidden = $state(untrack(() => [...config.hidden]));
     let columnIds = $derived([...ordered.filter(id => collection.properties.some(p => p.id === id)), ...collection.properties.map(p => p.id).filter(id => !ordered.includes(id))]);
@@ -51,10 +53,10 @@
         if (first) sort.push({field:first,direction:firstDirection});
         if (second) sort.push({field:second,direction:secondDirection});
         if (third) sort.push({field:third,direction:thirdDirection});
-        onApply({version:1,query:{filter:filter ? {field:filter,operator,value:typed} : undefined,sort,group},columns:[...columnIds],hidden:hidden.filter(id => columnIds.includes(id))});
+        onApply({version:1,layout,query:{filter:filter ? {field:filter,operator,value:typed} : undefined,sort,group},columns:[...columnIds],hidden:hidden.filter(id => columnIds.includes(id))});
     }
     function reset() {
-        filter = ""; operator = "eq"; value = ""; first = ""; second = ""; third = ""; group = "";
+        layout = "table"; filter = ""; operator = "eq"; value = ""; first = ""; second = ""; third = ""; group = "";
         firstDirection = "ascending"; secondDirection = "ascending"; thirdDirection = "ascending"; invalid = false;
         ordered = collection.properties.map(p => p.id); hidden = [];
         onApply({version:1,query:{sort:[],group:""},columns:[],hidden:[]});
@@ -63,6 +65,11 @@
 <details>
     <summary>{t("viewOptions")}</summary>
     <div class="options">
+        <label>{t("viewLayout")}
+            <select bind:value={layout} {disabled}>
+                {#each collectionLayouts as item (item)}<option value={item}>{layoutLabels[item]}</option>{/each}
+            </select>
+        </label>
         <label>{t("viewFilter")}
             <select bind:value={filter} {disabled} onchange={() => { operator = "eq"; value = ""; }}>
                 <option value="">{t("viewNone")}</option>

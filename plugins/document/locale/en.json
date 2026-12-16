@@ -145,5 +145,11 @@
     "viewDown": "Move down",
     "viewVisible": "Visible",
     "viewSort3": "Then by (3)",
-    "viewTemporary": "Changes to view settings are not saved until you save the view."
+    "viewTemporary": "Changes to view settings are not saved until you save the view.",
+    "viewLayout": "Layout",
+    "viewTable": "Table",
+    "viewBoard": "Board",
+    "viewList": "List",
+    "viewGrid": "Grid",
+    "viewBoardPage": "Columns and counts reflect this page. Edit a card's grouping property to move it."
 }

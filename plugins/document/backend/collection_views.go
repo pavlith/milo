@@ -34,6 +34,7 @@ const maxViewConfigBytes = 6144
 // A view contains presentation metadata only, never copies of records.
 type CollectionViewConfig struct {
     Version int `json:"version"`
+    Layout string `json:"layout,omitempty"`
     Query RecordViewSpec `json:"query"`
     Columns []string `json:"columns"`
     Hidden []string `json:"hidden"`
@@ -63,6 +64,10 @@ type ViewDeleteRequest struct {
 func validateViewConfig(props []CollectionProperty, config CollectionViewConfig) error {
     if config.Version != 1 || len(config.Query.Sort)>3 || len(config.Columns)>maxCollectionProperties || len(config.Hidden)>maxCollectionProperties {
         return local.Invalid()
+    }
+    switch config.Layout {
+    case "", "table", "board", "list", "grid":
+    default: return local.Invalid()
     }
     kinds:=map[string]string{"title":"text"}
     for _,p:=range props { kinds[p.ID]=p.Kind }
@@ -99,6 +104,8 @@ func validateViewConfig(props []CollectionProperty, config CollectionViewConfig)
 func (s *Store) SaveView(ctx context.Context, req ViewSaveRequest) error {
     title:=strings.TrimSpace(req.Title)
     if !validCollectionRevision(req.Ref) || !validSaveHeader(Ref{ID:req.ViewID,Revision:req.ViewRevision},title) { return local.Invalid() }
+    // Old version-1 configurations without a layout are tables.
+    if req.Config.Layout=="" { req.Config.Layout="table" }
     // Normalize optional slices to arrays for a stable frontend contract.
     if req.Config.Columns==nil { req.Config.Columns=[]string{} }
     if req.Config.Hidden==nil { req.Config.Hidden=[]string{} }
@@ -165,6 +172,7 @@ func (s *Store) GetView(ctx context.Context, req ViewReadRequest) (*CollectionVi
     props,err:=readProperties(ctx,tx,req.ID)
     if err!=nil { return nil,err }
     item.Valid=validateViewConfig(props,item.Config)==nil
+    if item.Config.Layout=="" { item.Config.Layout="table" }
     return &item,nil
 }
 

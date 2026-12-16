@@ -5,6 +5,10 @@
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { groupBy } from "@milo-platform/view/grouping";
     import ViewOptions from "./collection-view-options.svelte";
+    import { Board } from "@milo-platform/view/board";
+    import { ListView, ListItem } from "@milo-platform/view/list";
+    import { GridView, GridTile } from "@milo-platform/view/grid";
+    import { boardKey, boardGroups } from "./collection-layout";
     import { DataTable, type TableColumn } from "@milo-platform/view/table";
     import { resourceID, validResourceID } from "@milo-platform/plugin-ui/workspace";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
@@ -25,7 +29,7 @@
     let currentResource = initial;
     let collection = $state.raw<Collection>();
     let rows = $state.raw<CollectionRow[]>([]);
-    const defaultConfig = (): CollectionViewConfig => ({version:1,query:{sort:[],group:""},columns:[],hidden:[]});
+    const defaultConfig = (): CollectionViewConfig => ({version:1,layout:"table",query:{sort:[],group:""},columns:[],hidden:[]});
     let config = $state.raw<CollectionViewConfig>(defaultConfig());
     let view = $derived(config.query.filter || config.query.sort.length || config.query.group ? config.query : undefined);
     let savedViews = $state.raw<Summary[]>([]);
@@ -37,6 +41,8 @@
     let viewReset = $state(false);
     let viewVersion = $state(0);
     let groups = $derived(view?.group ? [...groupBy(rows, row => view!.group === "title" ? row.title : row.values[view!.group] ?? null)] : []);
+    let layout = $derived(config.layout ?? "table");
+    let boardColumns = $derived(boardGroups(rows, config.query.group, collection?.properties ?? []).map(group => ({value:group.key,label:config.query.group ? label(group.value) : t("viewDefault")})));
     let cursor = $state("");
     let next = $state("");
     let busy = $state(true);
@@ -310,14 +316,20 @@
         </section>
     {/if}
     {#if collection && !failed && !missing && !viewBroken}
-        {#if view?.group}
+        {#if layout === "board"}
+            <p role="status">{t("viewBoardPage")}</p>
+            <Board columns={boardColumns} items={rows} columnOf={(row) => boardKey(row,config.query.group)} keyOf={(row) => row.id}
+                label={collection.title} showCounts empty={t("viewNoResults")}>
+                {#snippet card(row)}{@render cardContent(row)}{/snippet}
+            </Board>
+        {:else if view?.group}
             <p role="status">{t("viewPageGroup")}</p>
             {#each groups as [key, items] (key)}
                 <h3>{label(key)}</h3>
-                {@render table(items)}
+                {@render renderRows(items)}
             {/each}
         {:else}
-            {@render table(rows)}
+            {@render renderRows(rows)}
         {/if}
         {#if !rows.length && !busy}<p role="status">{t(view ? "viewNoResults" : "recordEmpty")}</p>{/if}
         <div class="controls">
@@ -326,16 +338,50 @@
         </div>
     {/if}
 </div>
+{#snippet renderRows(items: CollectionRow[])}
+    {#if layout === "list"}
+        <ListView {items} keyOf={(row) => row.id} aria-label={collection?.title ?? t("collections")}>
+            {#snippet row(item)}
+                <ListItem separator>
+                    {@render cardContent(item)}
+                </ListItem>
+            {/snippet}
+        </ListView>
+    {:else if layout === "grid"}
+        <GridView {items} keyOf={(row) => row.id} minTileWidth="15rem" aria-label={collection?.title ?? t("collections")}>
+            {#snippet tile(item)}
+                <GridTile>{@render cardContent(item)}</GridTile>
+            {/snippet}
+        </GridView>
+    {:else}
+        {@render table(items)}
+    {/if}
+{/snippet}
+{#snippet editTitle(row: CollectionRow)}
+    <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"record",record:{id:row.id,revision:row.revision,title:row.title,blockId:row.blockId}})}>{row.title}</Button>
+{/snippet}
+{#snippet propertyValue(row: CollectionRow, property: CollectionProperty)}
+    <Button size="sm" variant="ghost" disabled={locked} aria-label={row.title + " · " + property.name + ": " + label(row.values[property.id])} onclick={() => editCell(row,property)}>{label(row.values[property.id])}</Button>
+{/snippet}
+{#snippet cardContent(row: CollectionRow)}
+    <div class="record-card">
+        <div class="record-title">{@render editTitle(row)}</div>
+        {#each orderedProperties as property (property.id)}
+            <div class="record-property"><span>{property.name}</span>{@render propertyValue(row,property)}</div>
+        {/each}
+        <div class="controls">{@render rowActions(row)}</div>
+    </div>
+{/snippet}
 {#snippet table(items: CollectionRow[])}
         <DataTable items={items} {columns} keyOf={(row) => row.id} aria-label={collection?.title ?? t("collections")} minWidth="32rem" sticky
             actions={{label:t("actions"),render:rowActions}}>
             {#snippet cell(row, column)}
                 {#if column.id === "title"}
-                    <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"record",record:{id:row.id,revision:row.revision,title:row.title,blockId:row.blockId}})}>{row.title}</Button>
+                    {@render editTitle(row)}
                 {:else}
                     {@const property = collection?.properties.find(item => item.id === column.id)}
                     {#if property}
-                        <Button size="sm" variant="ghost" disabled={locked} aria-label={row.title + " · " + property.name + ": " + label(row.values[property.id])} onclick={() => editCell(row,property)}>{label(row.values[property.id])}</Button>
+                        {@render propertyValue(row,property)}
                     {/if}
                 {/if}
             {/snippet}
@@ -351,5 +397,9 @@
     .draft { display: grid; gap: var(--milo-space-2); border: var(--milo-border-width) solid var(--border); padding: var(--milo-space-3); }
     label { display: grid; gap: var(--milo-space-1); }
     select, textarea, input { border: var(--milo-border-width) solid var(--border); background: var(--background); color: var(--foreground); padding: var(--milo-space-2); min-width: 0; }
+    .record-card { display: grid; gap: var(--milo-space-1); min-width: 0; padding: var(--milo-space-2); overflow-wrap: anywhere; }
+    .record-title { font-weight: 600; }
+    .record-property { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--milo-space-1); }
+    .record-property > span { color: var(--muted-foreground); }
     .property, .controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--milo-space-2); }
 </style>

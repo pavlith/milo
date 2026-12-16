@@ -418,3 +418,23 @@ three sort keys, grouping and column visibility/order. The default all-records
 view is implicit, not a stored row. The selected view is not persisted as
 a startup preference. Board/List/Grid and compound filters remain follow-up.
 CI, isolated-frame build and restart acceptance must still be confirmed.
+
+## D03e.3 — universal collection layouts
+
+Version-1 view configuration accepts an optional layout (table, board, list,
+grid). Existing configurations without the field read as table; saves
+normalize the default, with no additional SQLite migration. Invalid layout
+names are rejected by the backend.
+
+The editor reuses the shared DataTable, Board, ListView/ListItem and
+GridView/GridTile. All render the same revision-bound query page and the
+same visible, ordered properties. Title, cell edits, deletion and bound
+block navigation use the same draft workflow across layouts. Board buckets
+use typed values, preserving false, zero, empty text and missing as distinct
+keys. Without grouping, a board has one column; checkbox grouping always
+shows false, true and missing columns. Other columns are discovered from the
+current page. Counts are page-local, not global. Grouped list/grid/table
+retain page boundaries. Drag/drop and manual card ordering are deliberately
+not enabled; moving a card requires an explicit edit of the grouped property.
+No record, cell or graph relation is duplicated. CI/browser acceptance
+remains required.
