@@ -19,7 +19,7 @@
     <ModalBody>
         {@render children()}
     </ModalBody>
-    <DialogFooter class="min-h-14 shrink-0 items-center border-t border-border/60 px-4 py-2.5">
+    <DialogFooter class="min-h-14 shrink-0 items-center bg-muted/30 px-4 py-2.5">
         <Button type="button" variant="outline" disabled={busy} onclick={cancel}>{cancelLabel}</Button>
         <Button type="submit" variant="primary" loading={busy} {disabled}>{saveLabel}</Button>
     </DialogFooter>
