@@ -341,8 +341,8 @@
             {#if layout === "grid"}
                 <GridView items={rows} keyOf={entry => entry.id} aria-label={t("title")}>
                     {#snippet tile(entry)}
+                        {#snippet tileSelection()}{@render selectionCell(entry)}{/snippet}
                         <GridTile selected={selected.includes(entry.id)} leading={selectMode ? tileSelection : undefined}>
-                            {#snippet tileSelection()}{@render selectionCell(entry)}{/snippet}
                             {#snippet media()}
                                 {#if entry.trashed}
                                     <Thumbnail {client} {entry} enabled={false} />
