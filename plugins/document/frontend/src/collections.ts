@@ -19,6 +19,8 @@ export type CollectionRelation = Ref & { name: string; targetCollectionId: strin
 export type RelationCount = { recordId: string; relationId: string; count: number };
 export type RecordBacklink = { relationId: string; relationName: string; recordId: string; recordTitle: string; collectionId: string; collectionTitle: string };
 export type BacklinkPage = { items: RecordBacklink[]; next: string };
+export type EmbedLocation = { blockId: string; documentId: string; documentTitle: string; documentRevision: number; position: number; viewId: string; viewTitle: string };
+export type EmbedLocationPage = { items: EmbedLocation[]; next: string };
 export const rollupOperations = ["count","sum","avg","min","max","count_true","percent_true","count_unique"] as const;
 export type RollupOperation = typeof rollupOperations[number];
 export type Rollup = Ref & { name: string; relationId: string; propertyId: string; operation: RollupOperation };
@@ -62,6 +64,8 @@ export function collectionClient(transport: OwnedTransport) {
             mutate("relation-links-save", { id, revision, recordId: record.id, recordRevision: record.revision, relationId, targetIds }),
         relationCounts: ({ id, revision }: Ref, recordIds: string[], signal?: AbortSignal) => query<RelationCount[]>("relation-counts", { id, revision, recordIds }, signal),
         backlinks: (recordId: string, after = "", signal?: AbortSignal) => query<BacklinkPage>("record-backlinks", { recordId, after }, signal),
+        embeds: (collectionId: string, after = "", signal?: AbortSignal) => query<EmbedLocationPage>("collection-embeds", { collectionId, after }, signal),
+        embedLocation: (collectionId: string, blockId: string, signal?: AbortSignal) => query<EmbedLocation | null>("collection-embed-location", { collectionId, blockId }, signal),
         rollups: ({ id, revision }: Ref, recordIds: string[], signal?: AbortSignal) => query<RollupPage>("rollup-read", { id, revision, recordIds }, signal),
         saveRollup: ({ id, revision }: Ref, rollup: Rollup) => mutate("rollup-save", { id, revision, rollup }),
         removeRollup: ({ id, revision }: Ref, rollup: Ref) => mutate("rollup-delete", { id, revision, rollupId: rollup.id, rollupRevision: rollup.revision }),

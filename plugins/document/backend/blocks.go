@@ -50,9 +50,20 @@ UPDATE collection_records SET block_id=(SELECT block_id FROM block_bindings_back
 DROP TABLE block_bindings_backup;
 `
 
+// Migration 9 adds a lookup projection, not another editable source.
+// References deliberately allow missing/deleted targets.
+const embedLocationSchema = `
+ALTER TABLE document_blocks ADD COLUMN collection_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE document_blocks ADD COLUMN view_id TEXT NOT NULL DEFAULT '';
+CREATE INDEX document_blocks_collection ON document_blocks(collection_id,id)
+ WHERE active=1 AND kind='collectionEmbed';
+UPDATE documents SET blocks_indexed=0 WHERE deleted=0;
+`
+
 type blockEntry struct {
 	id, kind string
 	position int
+	collectionID, viewID string
 }
 
 func addressableBlock(kind string) bool {
@@ -114,7 +125,12 @@ func collectBlocks(envelope map[string]any, allocate bool) ([]blockEntry, bool, 
 			changed = true
 		}
 		if id != "" {
-			entries = append(entries, blockEntry{id: id, kind: kind, position: position})
+			entry := blockEntry{id: id, kind: kind, position: position}
+			if kind == "collectionEmbed" {
+				entry.collectionID, _ = attrs["collectionId"].(string)
+				entry.viewID, _ = attrs["viewId"].(string)
+			}
+			entries = append(entries, entry)
 		}
 		return nil
 	})
@@ -147,13 +163,13 @@ func prepareBlocks(raw json.RawMessage, allocate bool) (json.RawMessage, []block
 // original document; an explicit undo restoring the same ID there can
 // reactivate it. This is not a cross-document move/alias protocol.
 func replaceBlocks(ctx context.Context, tx *sql.Tx, document string, entries []blockEntry) error {
-	if _, err := tx.ExecContext(ctx, "UPDATE document_blocks SET active=0 WHERE document_id=? AND active=1", document); err != nil {
+	if _, err := tx.ExecContext(ctx, "UPDATE document_blocks SET active=0,collection_id='',view_id='' WHERE document_id=? AND active=1", document); err != nil {
 		return err
 	}
 	for _, entry := range entries {
-		if err := local.Changed(tx.ExecContext(ctx, `INSERT INTO document_blocks(id,document_id,kind,position,active)
- VALUES(?,?,?,?,1) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind,position=excluded.position,active=1
- WHERE document_blocks.document_id=excluded.document_id`, entry.id, document, entry.kind, entry.position)); err != nil {
+		if err := local.Changed(tx.ExecContext(ctx, `INSERT INTO document_blocks(id,document_id,kind,position,active,collection_id,view_id)
+ VALUES(?,?,?,?,1,?,?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind,position=excluded.position,active=1,collection_id=excluded.collection_id,view_id=excluded.view_id
+ WHERE document_blocks.document_id=excluded.document_id`, entry.id, document, entry.kind, entry.position, entry.collectionID, entry.viewID)); err != nil {
 			return err
 		}
 	}

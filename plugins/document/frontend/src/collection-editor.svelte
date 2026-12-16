@@ -6,6 +6,7 @@
     import RollupOptions from "./rollup-options.svelte";
     import RelationPicker from "./relation-picker.svelte";
     import Backlinks from "./record-backlinks.svelte";
+    import EmbedLocations from "./collection-embed-locations.svelte";
     import ViewOptions from "./collection-view-options.svelte";
     import CollectionRenderer from "./collection-renderer.svelte";
     import { resourceID, validResourceID } from "@milo-platform/plugin-ui/workspace";
@@ -318,6 +319,10 @@
     {#if collection}
         <h2>{collection.title}</h2>
         <p class="address">milo://{owner}/collection/{collection.id}</p>
+        <details>
+            <summary>{t("embedLocations")}</summary>
+            {#key collection.id}<EmbedLocations {client} {documents} {locale} collectionId={collection.id} disabled={locked} {onDataChanged} />{/key}
+        </details>
         {#if linkedRecordID}
             <section class="draft" aria-label={t("linkedRecord")}>
                 <div class="controls">

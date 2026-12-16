@@ -204,5 +204,9 @@
     "embedInsert": "Embed collection",
     "embedChoose": "Choose collection",
     "embedChooseView": "Choose view",
-    "embedInsertFailed": "Could not insert. Cancel and select the insertion point again."
+    "embedInsertFailed": "Could not insert. Cancel and select the insertion point again.",
+    "embedLocations": "Embedded in documents",
+    "embedLocationsHint": "Saved, addressable collection blocks. Select a document to jump to the block.",
+    "embedLocationsEmpty": "No saved embedded blocks.",
+    "embedLocationBlock": "Block"
 }
