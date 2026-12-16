@@ -8,8 +8,8 @@
     import CardDAVSettings from "./carddav-settings.svelte";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, mobile = false, onChanged, saveVCard }: {
-        client: ContactClient; locale: Locale; mobile?: boolean; onChanged?: () => void;
+    let { client, locale, mobile = false, section, onChanged, saveVCard }: {
+        client: ContactClient; locale: Locale; mobile?: boolean; section?: string; onChanged?: () => void;
         saveVCard?: (token: string, signal: AbortSignal) => Promise<boolean>;
     } = $props();
     const t = $derived(translator(locale));
@@ -74,8 +74,8 @@
 </script>
 
 <SettingsContent {mobile}>
-    {#if !mobile}<CardDAVSettings {client} {locale} {onChanged} />{/if}
-    <SettingsGroup title={t("vcardTitle")} description={t("vcardHelp")}>
+    {#if !mobile}<CardDAVSettings {client} {locale} {onChanged} focusOnMount={section === "carddav"} />{/if}
+    <SettingsGroup title={t("vcardTitle")} description={t("vcardHelp")} focusOnMount={section === "vcard"}>
         <SettingsRow>
             <strong>{t("vcardImport")}</strong>
             <p class="milo-settings-description">{t("vcardImportHelp")}</p>

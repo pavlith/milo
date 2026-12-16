@@ -10,8 +10,8 @@
     import type { TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, mobile = false, onChanged }: {
-        client: TaskClient; locale: Locale; mobile?: boolean; onChanged?: () => void;
+    let { client, locale, mobile = false, section, onChanged }: {
+        client: TaskClient; locale: Locale; mobile?: boolean; section?: string; onChanged?: () => void;
     } = $props();
     const t = $derived(translator(locale));
     const layouts = ["list", "board"] as const;
@@ -44,7 +44,7 @@
 </script>
 
 <SettingsContent {mobile}>
-    <SettingsGroup title={t("displaySettings")}>
+    <SettingsGroup title={t("displaySettings")} focusOnMount={section === "display"}>
         {#if loadFailed}
             <ErrorState message={t("settingsFailed")}>
                 {#snippet retry()}<Button variant="outline" disabled={busy} onclick={load}>{t("retry")}</Button>{/snippet}
@@ -68,5 +68,8 @@
             <LoadingState message={t("loading")} />
         {/if}
     </SettingsGroup>
-    {#if !mobile}<CatalogSettings {client} {locale} {onChanged} /><LabelSettings {client} {locale} {onChanged} />{/if}
+    {#if !mobile}
+        <CatalogSettings {client} {locale} {section} {onChanged} />
+        <LabelSettings {client} {locale} {onChanged} focusOnMount={section === "labels"} />
+    {/if}
 </SettingsContent>

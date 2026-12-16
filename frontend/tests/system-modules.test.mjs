@@ -14,11 +14,21 @@ import {
     desktopSettingsCategories,
     desktopGeneralGroups,
     filterSettings,
+    filterSettingsSections,
     highlightSettingMatch,
     loadSettingsCategory,
     saveSettingsCategory,
     settingsSearchTerms,
 } from "../src/lib/modules/settings/entries.ts";
+
+test("settings search returns a matching plugin section with its destination", () => {
+    const page = { id: "fixture.settings", title: "Mail", pluginName: "Mail",
+        sections: [{ id: "smtp", title: { en: "Outgoing mail", ru: "Исходящая почта" } }, { id: "sync", title: "Synchronization" }] };
+    const translate = text => typeof text === "string" ? text : text.ru;
+    assert.deepEqual(filterSettingsSections([page], "smtp", translate), [{ page, section: page.sections[0] }]);
+    assert.deepEqual(filterSettingsSections([page], "исходящая", translate), [{ page, section: page.sections[0] }]);
+    assert.deepEqual(filterSettingsSections([page], "unrelated", translate), []);
+});
 import {
     acknowledgeTaskCancellations,
     aggregateProgress,

@@ -359,6 +359,9 @@ export function connectPlugins(
                         ...metadata(entry),
                         pluginName: pluginName({ manifest, dictionaries }),
                         description: pluginText(dictionaries, entry.descriptionKey, entry.description),
+                        sections: entry.settingsSections?.map(({ id, title, titleKey }) => ({
+                            id, title: pluginText(dictionaries, titleKey, title) ?? title,
+                        })),
                     },
                     {
                         icon: nativeCommandIcon(entry.icon ?? ""),

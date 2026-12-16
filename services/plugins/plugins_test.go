@@ -177,7 +177,8 @@ func TestNavigationViewValidatesOwnedEditorActions(t *testing.T) {
 
 func TestSettingsPageValidation(t *testing.T) {
 	m := basicManifest()
-	page := protocol.Entry{ID: fixture + ".settings", Title: "Settings", Icon: "mail"}
+	sections := []protocol.SettingsSection{{ID: "account", Title: "Account"}}
+	page := protocol.Entry{ID: fixture + ".settings", Title: "Settings", Icon: "mail", SettingsSections: &sections}
 	m.Contributes.SettingsPages = []protocol.Entry{page}
 	if err := validateManifest(m, "linux-amd64"); err != nil {
 		t.Fatal(err)
@@ -189,6 +190,16 @@ func TestSettingsPageValidation(t *testing.T) {
 		},
 		"missing frontend": func(m *protocol.Manifest) {
 			m.Entrypoints = protocol.EntryPoints{Backend: map[string]string{"linux-amd64": "backend"}}
+		},
+		"duplicate section": func(m *protocol.Manifest) {
+			duplicate := page
+			duplicate.SettingsSections = &[]protocol.SettingsSection{sections[0], sections[0]}
+			m.Contributes.SettingsPages = []protocol.Entry{duplicate}
+		},
+		"missing section translation": func(m *protocol.Manifest) {
+			missing := page
+			missing.SettingsSections = &[]protocol.SettingsSection{{ID: "account", Title: "Account", TitleKey: "unknown.key"}}
+			m.Contributes.SettingsPages = []protocol.Entry{missing}
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

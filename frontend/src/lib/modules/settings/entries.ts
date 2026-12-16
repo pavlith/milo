@@ -73,6 +73,13 @@ export function filterSettingsPages(pages: readonly SettingsPage[], query: strin
     );
 }
 
+export function filterSettingsSections(pages: readonly SettingsPage[], query: string, translate: Translate) {
+    const terms = settingsSearchTerms(query);
+    return pages.flatMap(page => filterByText(page.sections ?? [], terms, section =>
+        [translate(page.title), translate(page.pluginName), translate(section.title), section.id].join(" ")
+    ).map(section => ({ page, section })));
+}
+
 export function groupSettings(entries: readonly Setting[]) {
     return groupBy(entries, entry => entry.schema.category);
 }

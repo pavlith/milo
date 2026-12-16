@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import { SettingsGroup, SettingsRow } from "@milo-platform/ui/settings";
+    import { SettingsAccount, SettingsGroup } from "@milo-platform/ui/settings";
     import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
     import { FormField } from "@milo-platform/ui/form-field";
     import { Button } from "@milo-platform/ui/button";
@@ -10,7 +10,9 @@
     import type { CardDAVStatus, ContactClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, onChanged }: { client: ContactClient; locale: Locale; onChanged?: () => void } = $props();
+    let { client, locale, onChanged, focusOnMount }: {
+        client: ContactClient; locale: Locale; onChanged?: () => void; focusOnMount?: boolean;
+    } = $props();
     const t = $derived(translator(locale));
     const scope = new AbortController();
     let status = $state.raw<CardDAVStatus>();
@@ -54,8 +56,12 @@
         failed = false;
         request++;
         try {
-            let result = await client.cardDAV({ command: disconnectJob ? "status" : "disconnect" }, scope.signal);
-            disconnectJob ??= result.job;
+            let result = await client.cardDAV({ command: "status" }, scope.signal);
+            if (!disconnectJob && result.account) {
+                if (result.operation !== "disconnect" || result.state !== "running")
+                    result = await client.cardDAV({ command: "disconnect" }, scope.signal);
+                disconnectJob = result.job;
+            }
             while (result.job === disconnectJob && result.state === "running") {
                 accept(result);
                 await new Promise(resolve => setTimeout(resolve, 500));
@@ -86,22 +92,33 @@
     });
 </script>
 
-<SettingsGroup title={t("carddavTitle")} description={t("carddavHelp")}>
+<SettingsGroup title={t("carddavTitle")} description={t("carddavHelp")} {focusOnMount}>
     {#if failed}
         <ErrorState message={t("carddavFailed")}>
             {#snippet retry()}<Button variant="outline" disabled={busy} onclick={refresh}>{t("retry")}</Button>{/snippet}
         </ErrorState>
     {/if}
     {#if status?.account}
-        <SettingsRow>
-            <strong>{status.account.username}</strong>
-            <p class="carddav-address">{status.account.endpoint}</p>
-            <InlineStatus message={t("carddavConnected")} />
+        <SettingsAccount name={status.account.username} identity={status.account.endpoint} status={t("carddavConnected")}>
+            {#snippet summary()}
+                {#if busy}<InlineStatus message={t("carddavWorking")} />{/if}
+                {#if status?.state === "failed"}
+                    <ErrorState message={t(status.error === "keyring" ? "carddavKeyring" : "carddavFailed")}
+                        retry={status.operation === "sync" ? retrySync : undefined} />
+                {:else if status?.state === "done" && status.operation === "sync"}
+                    <InlineStatus message={t("carddavSynced")} />
+                    <p>{t("carddavTotal")}: {status.total} · {t("carddavAdded")}: {status.added} · {t("carddavUpdated")}: {status.updated}</p>
+                    {#if status.conflicts || status.missing}
+                        <p>{t("carddavConflicts")}: {status.conflicts} · {t("carddavMissing")}: {status.missing}</p>
+                        <p class="milo-settings-description">{t("carddavConflictHelp")}</p>
+                    {/if}
+                {/if}
+            {/snippet}
             {#snippet actions()}
                 <Button variant="outline" disabled={busy} onclick={() => run({ command: "sync" })}>{t("carddavSync")}</Button>
-                <Button variant="ghost" disabled={busy} onclick={(event) => confirmation.show(event.currentTarget)}>{t("carddavDisconnect")}</Button>
+                <Button variant="ghost" disabled={busy} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmation.show(event.currentTarget)}>{t("carddavDisconnect")}</Button>
             {/snippet}
-        </SettingsRow>
+        </SettingsAccount>
     {:else if status}
         <form class="milo-form carddav-form" onsubmit={connect}>
             <FormField label={t("carddavEndpoint")} required>
@@ -124,24 +141,19 @@
     {:else if !failed}
         <LoadingState message={t("loading")} />
     {/if}
-    {#if busy}<InlineStatus message={t("carddavWorking")} />{/if}
-    {#if status?.state === "failed"}
+    {#if !status?.account && busy}<InlineStatus message={t("carddavWorking")} />{/if}
+    {#if !status?.account && status?.state === "failed"}
         <ErrorState message={t(status.error === "keyring" ? "carddavKeyring" : "carddavFailed")} />
-    {:else if status?.state === "done" && status.operation === "sync"}
-        <SettingsRow>
-            <strong>{t("carddavSynced")}</strong>
-            <p>{t("carddavTotal")}: {status.total} · {t("carddavAdded")}: {status.added} · {t("carddavUpdated")}: {status.updated}</p>
-            {#if status.conflicts || status.missing}
-                <p>{t("carddavConflicts")}: {status.conflicts} · {t("carddavMissing")}: {status.missing}</p>
-                <p class="milo-settings-description">{t("carddavConflictHelp")}</p>
-            {/if}
-        </SettingsRow>
     {/if}
 </SettingsGroup>
 <ConfirmDialog bind:this={confirmation} title={t("carddavDisconnect")} description={status?.account &&
     status.account.username + " · " + t("carddavDisconnectHelp")} confirmLabel={t("carddavDisconnect")}
     cancelLabel={t("cancel")} errorMessage={t("carddavFailed")} confirm={disconnect} destructive
     fallback={() => endpointInput ?? undefined} />
+
+{#snippet retrySync()}
+    <Button size="sm" variant="outline" disabled={busy} onclick={() => run({ command: "sync" })}>{t("retry")}</Button>
+{/snippet}
 
 <style>
     .carddav-form { display: grid; gap: var(--milo-space-3); min-inline-size: 0; }

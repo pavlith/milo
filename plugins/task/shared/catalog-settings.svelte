@@ -10,7 +10,7 @@
     import { builtinStatus, statusCategories, statusLabel, type Project, type StatusCategory, type StatusDefinition, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, onChanged }: { client: TaskClient; locale: Locale; onChanged?: () => void } = $props();
+    let { client, locale, section, onChanged }: { client: TaskClient; locale: Locale; section?: string; onChanged?: () => void } = $props();
     const t = $derived(translator(locale));
     let projects = $state.raw<Project[]>([]);
     let definitions = $state.raw<StatusDefinition[]>([]);
@@ -19,8 +19,10 @@
     let failed = $state(false);
     let projectEdit = $state<Project>();
     let projectName = $state("");
+    let projectRetry = $state<() => void>();
     let statusEdit = $state<StatusDefinition>();
     let statusName = $state("");
+    let statusRetry = $state<() => void>();
     let category = $state<StatusCategory>("unstarted");
     let pending = $state<{ kind: "project"; value: Project } | { kind: "status"; value: StatusDefinition }>();
     let confirmation: ConfirmDialog;
@@ -33,7 +35,7 @@
         const [p, s] = await Promise.all([client.projectCatalog(), client.statusCatalog()]);
         if (alive) { projects = p; definitions = s; ready = true; }
     }
-    async function run(operation?: () => Promise<void>, changed?: () => void, confirm = false) {
+    async function run(operation?: () => Promise<void>, changed?: () => void, propagateWriteFailure = false) {
         if (busy) return;
         busy = true;
         failed = false;
@@ -46,25 +48,36 @@
             }
             await refresh();
         } catch (error) {
-            if (confirm && !committed) throw error;
+            if (propagateWriteFailure && !committed) throw error;
             if (alive) failed = true;
         }
         finally { if (alive) busy = false; }
     }
     onMount(() => { void run(); return () => { alive = false; }; });
-    function clearProject() { projectEdit = undefined; projectName = ""; }
-    function clearStatus() { statusEdit = undefined; statusName = ""; category = "unstarted"; }
+    function clearProject() { projectEdit = undefined; projectName = ""; projectRetry = undefined; }
+    function clearStatus() { statusEdit = undefined; statusName = ""; category = "unstarted"; statusRetry = undefined; }
     function saveProject() {
         const name = projectName.trim();
         if (!name) return;
         const current = projectEdit;
-        void run(() => current ? client.renameProject(current, name) : client.createProject(name), clearProject);
+        const submit = () => {
+            projectRetry = undefined;
+            void run(() => current ? client.renameProject(current, name) : client.createProject(name), clearProject, true)
+                .catch(() => { if (alive) projectRetry = submit; });
+        };
+        submit();
     }
     function saveStatus() {
         const name = statusName.trim();
         if (!name) return;
         const current = statusEdit;
-        void run(() => current ? client.editStatus(current, name, category) : client.createStatus(name, category), clearStatus);
+        const nextCategory = category;
+        const submit = () => {
+            statusRetry = undefined;
+            void run(() => current ? client.editStatus(current, name, nextCategory) : client.createStatus(name, nextCategory), clearStatus, true)
+                .catch(() => { if (alive) statusRetry = submit; });
+        };
+        submit();
     }
     async function remove() {
         const current = pending;
@@ -78,7 +91,7 @@
     }
 </script>
 
-<SettingsGroup title={t("projects")} description={t("catalogHelp")}>
+<SettingsGroup title={t("projects")} description={t("catalogHelp")} focusOnMount={section === "projects"}>
     {#if failed}
         <ErrorState message={t("catalogFailed")}>
             {#snippet retry()}<Button variant="outline" disabled={busy} onclick={() => run()}>{t("refresh")}</Button>{/snippet}
@@ -90,8 +103,8 @@
             <SettingsRow>
                 {project.name}
                 {#snippet actions()}
-                    <Button variant="ghost" disabled={busy} onclick={() => { projectEdit = project; projectName = project.name; }}>{t("rename")}</Button>
-                    <Button variant="ghost" disabled={busy} onclick={(event) => {
+                    <Button variant="ghost" disabled={busy} onclick={() => { clearProject(); projectEdit = project; projectName = project.name; }}>{t("rename")}</Button>
+                    <Button variant="ghost" disabled={busy} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => {
                         pending = { kind: "project", value: project }; confirmation.show(event.currentTarget);
                     }}>{t("deleteProject")}</Button>
                 {/snippet}
@@ -100,8 +113,10 @@
         <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); saveProject(); }}>
             <label>
                 {t(projectEdit ? "renameProject" : "newProject")}
-                <Input type="text" bind:ref={projectInput} bind:value={projectName} maxlength={120} required disabled={busy} />
+                <Input type="text" bind:ref={projectInput} bind:value={projectName} maxlength={120} required disabled={busy}
+                    oninput={() => { projectRetry = undefined; }} />
             </label>
+            {#if projectRetry}{@render writeFeedback(projectRetry)}{/if}
             <div class="plugin-stack">
                 <Button type="submit" variant="primary" disabled={busy || !projectName.trim()}>{t("save")}</Button>
                 {#if projectEdit}<Button variant="outline" disabled={busy} onclick={clearProject}>{t("cancel")}</Button>{/if}
@@ -110,7 +125,7 @@
     {/if}
 </SettingsGroup>
 {#if ready}
-    <SettingsGroup title={t("workflow")}>
+    <SettingsGroup title={t("workflow")} focusOnMount={section === "workflow"}>
         {#each definitions as status (status.id)}
             <SettingsRow>
                 <span>{statusLabel(status.id, definitions, t)}</span>
@@ -119,8 +134,8 @@
                     {#if builtinStatus(status.id)}
                         <small>{t("systemStatus")}</small>
                     {:else}
-                        <Button variant="ghost" disabled={busy} onclick={() => { statusEdit = status; statusName = status.name; category = status.category; }}>{t("editStatus")}</Button>
-                        <Button variant="ghost" disabled={busy} onclick={(event) => {
+                        <Button variant="ghost" disabled={busy} onclick={() => { clearStatus(); statusEdit = status; statusName = status.name; category = status.category; }}>{t("editStatus")}</Button>
+                        <Button variant="ghost" disabled={busy} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => {
                             pending = { kind: "status", value: status }; confirmation.show(event.currentTarget);
                         }}>{t("deleteStatus")}</Button>
                     {/if}
@@ -130,9 +145,12 @@
         <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); saveStatus(); }}>
             <label>
                 {t(statusEdit ? "editStatus" : "newStatus")}
-                <Input type="text" bind:ref={statusInput} bind:value={statusName} maxlength={120} required disabled={busy} />
+                <Input type="text" bind:ref={statusInput} bind:value={statusName} maxlength={120} required disabled={busy}
+                    oninput={() => { statusRetry = undefined; }} />
             </label>
-            <ValueSelector label={t("category")} value={category} options={categories} change={(value) => { category = value; }} disabled={busy} />
+            <ValueSelector label={t("category")} value={category} options={categories}
+                change={(value) => { category = value; statusRetry = undefined; }} disabled={busy} />
+            {#if statusRetry}{@render writeFeedback(statusRetry)}{/if}
             <Button type="submit" variant="primary" disabled={busy || !statusName.trim()}>{t("save")}</Button>
             {#if statusEdit}<Button variant="outline" disabled={busy} onclick={clearStatus}>{t("cancel")}</Button>{/if}
         </form>
@@ -142,3 +160,9 @@
     description={pending && t(pending.kind === "project" ? "deleteProjectConfirm" : "deleteStatusConfirm", pending.value.name)}
     confirmLabel={t(pending?.kind === "status" ? "deleteStatus" : "deleteProject")} cancelLabel={t("cancel")} errorMessage={t("catalogDeleteFailed")}
     confirm={remove} destructive fallback={() => (pending?.kind === "status" ? statusInput : projectInput) ?? undefined} />
+
+{#snippet writeFeedback(retryWrite: () => void)}
+    <ErrorState message={t("catalogSaveFailed")}>
+        {#snippet retry()}<Button size="sm" variant="outline" disabled={busy} onclick={retryWrite}>{t("retry")}</Button>{/snippet}
+    </ErrorState>
+{/snippet}

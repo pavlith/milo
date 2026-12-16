@@ -26,6 +26,7 @@
         groupSettings,
         filterSettings,
         filterSettingsPages,
+        filterSettingsSections,
         settingOptionLabel,
     } from "./entries";
     import { useSystemState } from "../system-state";
@@ -53,7 +54,7 @@
     let search = $state<HTMLInputElement | null>(null);
     let query = $state("");
     const searching = $derived(!!query.trim());
-    function navigate(id: string) { query = ""; selectCategory(id); }
+    function navigate(id: string, section?: string) { query = ""; selectCategory(id, section); }
     $effect(() => {
         if (!$settingsOpen) {
             confirmation = undefined;
@@ -65,6 +66,7 @@
     const all = $derived($settings.status === "ready" ? ($settings.value.entries ?? []) : []);
     const matchedSettings = $derived(filterSettings(all, query, $t));
     const matchedPages = $derived(filterSettingsPages($pages, query, $t));
+    const matchedSections = $derived(filterSettingsSections($pages, query, $t));
     let grouped = $derived(groupSettings(all));
     let categories = $derived(desktopSettingsCategories([...grouped.keys()]));
     let managing = $derived($selectedCategory === "plugins");
@@ -241,7 +243,7 @@
                 </header>
                 {#if searching}
                     <SettingsContent bind:ref={body}>
-                        {#if matchedPages.length}
+                        {#if matchedPages.length || matchedSections.length}
                             <SettingsGroup title={$t("settings.pluginPages")}>
                                 {#each matchedPages as item (item.id)}
                                     <SettingsRow>
@@ -249,6 +251,15 @@
                                         {#if item.description}<p class="milo-settings-description">{$t(item.description)}</p>{/if}
                                         {#snippet actions()}
                                             <Button variant="outline" onclick={() => navigate(item.id)}>{$t("tab.settings")}</Button>
+                                        {/snippet}
+                                    </SettingsRow>
+                                {/each}
+                                {#each matchedSections as { page: item, section } (item.id + ":" + section.id)}
+                                    <SettingsRow>
+                                        <strong>{$t(section.title)}</strong>
+                                        <p class="milo-settings-description">{$t(item.title)}</p>
+                                        {#snippet actions()}
+                                            <Button variant="outline" onclick={() => navigate(item.id, section.id)}>{$t("tab.settings")}</Button>
                                         {/snippet}
                                     </SettingsRow>
                                 {/each}
@@ -262,7 +273,7 @@
                             {#each matchedSettings as entry (entry.schema.id)}
                                 {@render settingRow(entry)}
                             {:else}
-                                {#if !matchedPages.length}<EmptyState message={$t("settings.empty")} />{/if}
+                                {#if !matchedPages.length && !matchedSections.length}<EmptyState message={$t("settings.empty")} />{/if}
                             {/each}
                         {/if}
                     </SettingsContent>

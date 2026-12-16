@@ -52,13 +52,21 @@ type Ready struct {
 }
 
 type Entry struct {
-	ID             string `json:"id"`
-	Title          string `json:"title"`
-	TitleKey       string `json:"titleKey,omitempty"`
-	Description    string `json:"description,omitempty"`
-	DescriptionKey string `json:"descriptionKey,omitempty"`
-	Icon           string `json:"icon,omitempty"`
-	Order          int    `json:"order,omitempty"`
+	ID               string             `json:"id"`
+	Title            string             `json:"title"`
+	TitleKey         string             `json:"titleKey,omitempty"`
+	Description      string             `json:"description,omitempty"`
+	DescriptionKey   string             `json:"descriptionKey,omitempty"`
+	Icon             string             `json:"icon,omitempty"`
+	Order            int                `json:"order,omitempty"`
+	SettingsSections *[]SettingsSection `json:"settingsSections,omitempty"`
+}
+
+// SettingsSection names a destination within a plugin settings page.
+type SettingsSection struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	TitleKey string `json:"titleKey,omitempty"`
 }
 
 type Action struct {

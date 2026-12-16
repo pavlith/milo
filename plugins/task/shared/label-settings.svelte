@@ -11,7 +11,7 @@
     import { translator, type Locale } from "./i18n";
     import LabelChips from "./label-chips.svelte";
 
-    let { client, locale, onChanged }: { client: TaskClient; locale: Locale; onChanged?: () => void } = $props();
+    let { client, locale, focusOnMount, onChanged }: { client: TaskClient; locale: Locale; focusOnMount?: boolean; onChanged?: () => void } = $props();
     const t = $derived(translator(locale));
     let labels = $state.raw<Label[]>([]);
     let ready = $state(false);
@@ -23,10 +23,11 @@
     let nameInput = $state<HTMLInputElement | null>(null);
     let name = $state("");
     let color = $state<LabelColor>("gray");
+    let saveRetry = $state<() => void>();
     let alive = true;
     const options = $derived(labelColors.map(value => ({ value, label: t(value) })));
-    function clear() { editing = undefined; name = ""; color = "gray"; }
-    async function run(operation?: () => Promise<void>, changed?: () => void, confirm = false) {
+    function clear() { editing = undefined; name = ""; color = "gray"; saveRetry = undefined; }
+    async function run(operation?: () => Promise<void>, changed?: () => void, propagateWriteFailure = false) {
         if (busy) return;
         busy = true;
         failed = false;
@@ -40,7 +41,7 @@
             const result = await client.labelCatalog();
             if (alive) { labels = result; ready = true; }
         } catch (error) {
-            if (confirm && !committed) throw error;
+            if (propagateWriteFailure && !committed) throw error;
             if (alive) failed = true;
         }
         finally { if (alive) busy = false; }
@@ -49,7 +50,14 @@
     function save() {
         const value = name.trim();
         const current = editing;
-        if (value) void run(() => current ? client.editLabel(current, value, color) : client.createLabel(value, color), clear);
+        if (!value) return;
+        const nextColor = color;
+        const submit = () => {
+            saveRetry = undefined;
+            void run(() => current ? client.editLabel(current, value, nextColor) : client.createLabel(value, nextColor), clear, true)
+                .catch(() => { if (alive) saveRetry = submit; });
+        };
+        submit();
     }
     async function remove() {
         const current = pending;
@@ -60,7 +68,7 @@
     }
 </script>
 
-<SettingsGroup title={t("labels")} description={t("labelHelp")}>
+<SettingsGroup title={t("labels")} description={t("labelHelp")} {focusOnMount}>
     {#if failed}
         <ErrorState message={t("catalogFailed")}>
             {#snippet retry()}<Button variant="outline" disabled={busy} onclick={() => run()}>{t("refresh")}</Button>{/snippet}
@@ -72,14 +80,23 @@
             <SettingsRow>
                 <LabelChips labels={[label]} />
                 {#snippet actions()}
-                    <Button variant="ghost" disabled={busy} onclick={() => { editing = label; name = label.name; color = label.color; }}>{t("editLabel")}</Button>
-                    <Button variant="ghost" disabled={busy} onclick={(event) => { pending = label; confirmation.show(event.currentTarget); }}>{t("deleteLabel")}</Button>
+                    <Button variant="ghost" disabled={busy} onclick={() => { clear(); editing = label; name = label.name; color = label.color; }}>{t("editLabel")}</Button>
+                    <Button variant="ghost" disabled={busy} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => { pending = label; confirmation.show(event.currentTarget); }}>{t("deleteLabel")}</Button>
                 {/snippet}
             </SettingsRow>
         {/each}
         <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); save(); }}>
-            <label>{t(editing ? "editLabel" : "newLabel")}<Input type="text" bind:ref={nameInput} bind:value={name} maxlength={120} required disabled={busy} /></label>
-            <ValueSelector label={t("labelColor")} value={color} {options} change={(value) => { color = value; }} disabled={busy} />
+            <label>
+                {t(editing ? "editLabel" : "newLabel")}
+                <Input type="text" bind:ref={nameInput} bind:value={name} maxlength={120} required disabled={busy}
+                    oninput={() => { saveRetry = undefined; }} />
+            </label>
+            <ValueSelector label={t("labelColor")} value={color} {options} change={(value) => { color = value; saveRetry = undefined; }} disabled={busy} />
+            {#if saveRetry}
+                <ErrorState message={t("catalogSaveFailed")}>
+                    {#snippet retry()}<Button size="sm" variant="outline" disabled={busy} onclick={saveRetry}>{t("retry")}</Button>{/snippet}
+                </ErrorState>
+            {/if}
             <Button type="submit" variant="primary" disabled={busy || !name.trim()}>{t("save")}</Button>
             {#if editing}<Button variant="outline" disabled={busy} onclick={clear}>{t("cancel")}</Button>{/if}
         </form>

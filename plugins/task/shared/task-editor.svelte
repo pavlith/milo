@@ -35,6 +35,7 @@
     let failed = $state(false);
     let busy = $state(false);
     let warning = $state(false);
+    let saveFailed = $state(false);
     let revision = 0;
     let persistedID = "";
     let pendingExternal = false;
@@ -85,6 +86,7 @@
         loading = true;
         failed = false;
         warning = false;
+        saveFailed = false;
         conflict = false;
         externalFailed = false;
         parent = undefined;
@@ -179,7 +181,7 @@
         const current = revision;
         externalGeneration++;
         busy = true;
-        warning = false;
+        saveFailed = false;
         try {
             await client.save(value, mobile ? undefined : value.projectId ?? "");
             const saved = await client.get(value.id);
@@ -192,14 +194,13 @@
             void children.refresh();
         } catch {
             if (current === revision) {
-                warning = true;
-                notify?.(false);
+                saveFailed = true;
             }
         }
         finally {
             if (current === revision) {
                 busy = false;
-                if ((warning || pendingExternal) && !mobile) void refreshExternal();
+                if ((saveFailed || pendingExternal) && !mobile) void refreshExternal();
             }
         }
     }
@@ -243,7 +244,7 @@
         {#if !mobile && externalFailed}<ErrorState message={t("taskRefreshFailed")}>
             {#snippet retry()}<Button variant="outline" onclick={refreshExternal}>{t("retry")}</Button>{/snippet}
         </ErrorState>{/if}
-        {#if warning}<ErrorState message={t("actionFailed")} />{/if}
+        {#if warning || (mobile && saveFailed)}<ErrorState message={t("actionFailed")} />{/if}
         {#if mobile}
             <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); void save(); }}>
                 <fieldset class="plugin-stack" disabled={busy}>
@@ -259,7 +260,7 @@
             <ModalForm variant="editor" submit={(event) => { event.preventDefault(); void save(); }}
                 saveLabel={t("save")} cancelLabel={t("discard")}
                 cancel={(dirty || conflict) && (current.revision || conflict) ? (event) => discard?.show(event.currentTarget) : undefined}
-                disabled={conflict || !valid || (!dirty && !!current.revision)} {busy}>
+                feedback={saveFailed ? saveFeedback : undefined} disabled={conflict || !valid || (!dirty && !!current.revision)} {busy}>
                 <ContentHeader label={t("task")} title={current.revision ? t("task") : t("new")}>
                     {#snippet summary()}
                         <div class="task-document-summary">
@@ -355,6 +356,9 @@
             confirm={load} destructive fallback={() => surface} />
     {/if}
 </section>
+{#snippet saveFeedback()}
+    <ErrorState message={t("taskSaveFailed")} />
+{/snippet}
 
 {#snippet fields(current: Task)}
     <FormField label={t("name")} required>

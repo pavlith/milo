@@ -33,9 +33,11 @@
             {@render controls()}
         </ModalFooter>
     {:else}
-        {@render feedback?.()}
         {@render children()}
-        <Toolbar>{@render controls()}</Toolbar>
+        <Toolbar>
+            {#if feedback}<div class="feedback">{@render feedback()}</div>{/if}
+            {@render controls()}
+        </Toolbar>
     {/if}
 </form>
 

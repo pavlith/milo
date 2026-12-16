@@ -111,6 +111,8 @@ test("desktop settings search excludes the separate plugin management surface", 
     assert.match(settings, /\{#if managing\}[\s\S]*?<Management \/>[\s\S]*?\{:else\}[\s\S]*?<SearchInput\b/);
     assert.match(settings, /filterSettings\(all, query, \$t\)/);
     assert.match(settings, /filterSettingsPages\(\$pages, query, \$t\)/);
+    assert.match(settings, /filterSettingsSections\(\$pages, query, \$t\)/);
+    assert.match(settings, /inert=\{searching\}[\s\S]*?<ContributionContent/);
     assert.match(settings, /categories = \$derived\(desktopSettingsCategories\(\[\.\.\.grouped\.keys\(\)\]\)\)/);
     assert.match(settings, /\{#if managing\}[\s\S]*?<Management \/>[\s\S]*?\{:else\}[\s\S]*?<nav/);
     assert.match(read("frontend/src/lib/modules/plugins/controller.ts"), /run: \(\) => navigation\.openCategory\("plugins"\)/);
@@ -122,8 +124,9 @@ test("Drive uses shared settings controls and modal shell", () => {
     const choice = read("pkgs/ui/src/composites/settings/settings-choice.svelte");
     assert.match(choice, /<SettingsRow>[\s\S]*?<Select\b/);
     assert.doesNotMatch(settings, /<select\b/);
-    assert.match(settings, /<ArrowUp\b/);
-    assert.match(settings, /<ArrowDown\b/);
+    assert.match(settings, /<ColumnControls\b/);
+    assert.match(read("pkgs/view/src/collections/table/column-manager.svelte"), /<ColumnControls\b/);
+    assert.match(read("pkgs/view/src/collections/table/column-controls.svelte"), /aria-keyshortcuts="ArrowUp ArrowDown"/);
     const operation = read("plugins/drive/shared/file-operation.svelte");
     assert.match(operation, /<ModalDialog\b/);
     assert.doesNotMatch(operation, /<Dialog\.Content\b/);

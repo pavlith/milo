@@ -218,7 +218,13 @@
                 "icon": "tasks",
                 "order": 40,
                 "description": "Configure the default task view.",
-                "descriptionKey": "settingsDescription"
+        "descriptionKey": "settingsDescription",
+        "settingsSections": [
+          { "id": "display", "title": "Display", "titleKey": "displaySettings" },
+          { "id": "projects", "title": "Projects", "titleKey": "projects" },
+          { "id": "workflow", "title": "Workflow", "titleKey": "workflow" },
+          { "id": "labels", "title": "Labels", "titleKey": "labels" }
+        ]
             }
         ]
     },

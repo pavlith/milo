@@ -136,7 +136,11 @@ export type StatusItem = Labeled & {
 type Editor = EditorRegistration & Entry;
 type ActionDefinition = Omit<Action, "title"> & { title: DisplayText; formatTitle?: Exclude<Action["title"], string> };
 export type SettingsPageProps = { section?: string };
-export type SettingsPage = Labeled & { pluginName: DisplayText; description?: DisplayText } & ContributionComponent<SettingsPageProps>;
+export type SettingsPage = Labeled & {
+    pluginName: DisplayText;
+    description?: DisplayText;
+    sections?: readonly { id: string; title: DisplayText }[];
+} & ContributionComponent<SettingsPageProps>;
 
 type Definitions = {
     settingsPage: SettingsPage;

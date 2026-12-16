@@ -293,6 +293,13 @@ test("each bundled desktop plugin contributes its own settings page", () => {
         assert.equal(pages[0].id, manifest.id + ".settings");
         assert.ok(pages[0].titleKey);
         assert.ok(pages[0].descriptionKey);
+        assert.ok(pages[0].settingsSections?.length);
+        for (const section of pages[0].settingsSections) {
+            for (const language of ["en", "ru"]) {
+                const dictionary = JSON.parse(read("plugins/" + name + "/locale/" + language + ".json"));
+                assert.ok(dictionary[section.titleKey], section.id + " in " + language);
+            }
+        }
         const app = read("plugins/" + name + "/frontend/src/app.svelte");
         if (name === "drive") assert.match(app, /bridge\.surface\.id === owner \+ "\.settings"/);
         else assert.match(app, /\.kind === "settings"/);
@@ -323,5 +330,6 @@ test("CardDAV account operations belong to Contacts settings, not navigation", (
     assert.match(carddav, /input.value = ""/);
     assert.match(carddav, /command: "sync"/);
     assert.match(carddav, /command: "disconnect"/);
+    assert.match(carddav, /confirm=\{disconnect\}/);
     assert.doesNotMatch(read("plugins/contact/frontend/src/sidebar.svelte"), /cardDAV\(|carddavConnect/);
 });

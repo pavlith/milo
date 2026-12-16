@@ -3,7 +3,7 @@
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { EmptyState } from "@milo-platform/ui/empty-state";
     import { InlineStatus } from "@milo-platform/ui/inline-status";
-    import { SettingsContent, SettingsGroup, SettingsRow, SettingsChoice } from "@milo-platform/ui/settings";
+    import { SettingsAccount, SettingsContent, SettingsGroup, SettingsRow, SettingsChoice } from "@milo-platform/ui/settings";
     import { FormField } from "@milo-platform/ui/form-field";
     import { onMount, untrack } from "svelte";
     import type { Account, Density, Locale, MailClient } from "./shared/client";
@@ -30,6 +30,7 @@
     let densityRevision = 0;
     let demo = $state<"" | "running" | "done" | "failed">("");
     let invalidPassword = $state("");
+    let syncAccount = $state("");
     let addForm = $state(untrack(() => section === "add"));
 
     const list = paged(
@@ -118,7 +119,7 @@
 </script>
 
 <SettingsContent {mobile} class={["mail-ui milo-form mail-settings", mobile && "mail-touch"].filter(Boolean).join(" ")}>
-    <SettingsGroup title={t("accounts")}>
+    <SettingsGroup title={t("accounts")} focusOnMount={section === "add" || section === "smtp" || (!mobile && section === "synchronization")}>
         {#snippet actions()}
             {#if available}
                 <Button variant="primary" aria-expanded={addForm} aria-controls="mail-add-account" onclick={() => (addForm = !addForm)}>
@@ -158,8 +159,10 @@
             </div>
         {/if}
 
-        {#each list.items as account (account.id)}
-            <details class="mail-account">
+        {#if !mobile && job.unavailable}<ErrorState message={t("statusFailed")} />{/if}
+        {#each list.items as account, index (account.id)}
+            {#if mobile}
+                <details class="mail-account">
                 <summary class="milo-settings-row mail-account-summary">
                     <span class="milo-settings-copy mail-stack">
                         <strong>{account.address}</strong>
@@ -167,46 +170,44 @@
                     </span>
                     <span class={buttonVariants({ variant: "outline", class: "mail-manage-label" })}>{t("manage")} <span aria-hidden="true" class="mail-disclosure">⌄</span></span>
                 </summary>
-                <div class="mail-stack mail-settings-form">
-                        <details>
-                            <summary>{t("edit")}</summary>
-                            {#key account.address + "|" + account.host + "|" + account.port + "|" + account.username}
-                                <AccountForm
-                                    {account}
-                                    {t}
-                                    disabled={job.busy}
-                                    save={(args) => void job.start("update", args)}
-                                />
-                            {/key}
-                        </details>
-                        {#if available}
-                            <details>
-                                <summary>{t("smtp")}</summary>
-                                <SMTPForm {client} {account} {t} disabled={job.busy} save={(args) => void job.start("smtp",args)} />
-                            </details>
-                            <details>
-                                <summary>{t("changePassword")}</summary>
-                                <form novalidate autocomplete="off" onsubmit={(event) => replacePassword(event, account.id)}>
-                                    <FormField label={t("newPassword")} required>
-                                        {#snippet children(control)}
-                                            <input {...control} name="password" type="password" autocomplete="new-password" maxlength="512" />
-                                        {/snippet}
-                                    </FormField>
-                                    {#if invalidPassword === account.id}<p class="mail-error" role="alert">
-                                            {t("invalidPassword")}
-                                        </p>{/if}
-                                    <div><Button variant="outline" type="submit" disabled={job.busy}>{t("savePassword")}</Button></div>
-                                </form>
-                            </details>
+                    {@render accountForms(account)}
+                </details>
+            {:else}
+                {@const smtpOpen = section === "smtp" && index === 0}
+                {@const sync = job.current?.kind === "sync" && job.current.accountId === account.id ? job.current : undefined}
+                <SettingsAccount name={account.address} status={account.lastSync ? t("lastSync") + " · " + date(account.lastSync) : t("noLastSync")}
+                    manageLabel={t("manage")} initiallyOpen={smtpOpen}>
+                    {#snippet summary()}
+                        {#if syncAccount === account.id && (job.rejected === "sync" || job.rejected === "cancel")}
+                            <ErrorState message={t(rejected[job.rejected])} />
+                        {:else if sync?.state === "failed"}
+                            <ErrorState message={t(jobLabel(sync))} />
+                        {:else if sync}
+                            <InlineStatus message={t(jobLabel(sync))} />
                         {/if}
-                </div>
-            </details>
+                    {/snippet}
+                    {#snippet actions()}
+                        {#if sync?.state === "running"}
+                            <Button variant="outline" disabled={!!job.pending} onclick={() => { syncAccount = account.id; void job.cancel(); }}>{t("cancelSync")}</Button>
+                        {:else}
+                            <Button variant="outline" disabled={!available || job.busy} onclick={() => {
+                                syncAccount = account.id;
+                                void job.start("sync", { account: account.id });
+                            }}>{t("sync")}</Button>
+                        {/if}
+                    {/snippet}
+                    {#snippet details()}
+                        <p class="milo-settings-description">{account.host} · TLS {account.port} · {account.username}</p>
+                        {@render accountForms(account, smtpOpen)}
+                    {/snippet}
+                </SettingsAccount>
+            {/if}
         {/each}
         {#if list.next}
             <div><Button variant="outline" disabled={list.loading} onclick={list.more}>{t("moreAccounts")}</Button></div>
         {/if}
     </SettingsGroup>
-    <SettingsGroup title={t("synchronization")}>
+    {#if mobile}<SettingsGroup title={t("synchronization")} focusOnMount={section === "synchronization"}>
         <p class="mail-muted">{t("syncHelp")}</p>
         {#if job.unavailable || job.rejected === "sync" || job.rejected === "cancel"}
             <p class="mail-error" role="alert">{t(job.unavailable ? "statusFailed" : rejected[job.rejected!])}</p>
@@ -228,8 +229,8 @@
                 {#snippet actions()}<Button variant="outline" disabled={!available || job.busy} onclick={() => job.start("sync", { account: account.id })}>{t("sync")}</Button>{/snippet}
             </SettingsRow>
         {/each}
-    </SettingsGroup>
-    <SettingsGroup title={t("appearance")}>
+    </SettingsGroup>{/if}
+    <SettingsGroup title={t("appearance")} focusOnMount={section === "appearance"}>
         <SettingsChoice label={t("density")} value={density ?? "compact"} disabled={!density || densityPending}
             options={[{ value: "compact", label: t("compact") }, { value: "comfortable", label: t("comfortable") }]}
             change={saveDensity}>
@@ -254,3 +255,39 @@
         {#if demo === "failed"}<ErrorState class="mail-error" message={t("demoFailed")} />{/if}
     </SettingsGroup>
 </SettingsContent>
+
+{#snippet accountForms(account: Account, smtpOpen = false)}
+    <div class="mail-stack mail-settings-form">
+        <details>
+            <summary>{t("edit")}</summary>
+            {#key account.address + "|" + account.host + "|" + account.port + "|" + account.username}
+                <AccountForm
+                    {account}
+                    {t}
+                    disabled={job.busy}
+                    save={(args) => void job.start("update", args)}
+                />
+            {/key}
+        </details>
+        {#if available}
+            <details open={smtpOpen}>
+                <summary>{t("smtp")}</summary>
+                <SMTPForm {client} {account} {t} disabled={job.busy} save={(args) => void job.start("smtp",args)} />
+            </details>
+            <details>
+                <summary>{t("changePassword")}</summary>
+                <form novalidate autocomplete="off" onsubmit={(event) => replacePassword(event, account.id)}>
+                    <FormField label={t("newPassword")} required>
+                        {#snippet children(control)}
+                            <input {...control} name="password" type="password" autocomplete="new-password" maxlength="512" />
+                        {/snippet}
+                    </FormField>
+                    {#if invalidPassword === account.id}<p class="mail-error" role="alert">
+                            {t("invalidPassword")}
+                        </p>{/if}
+                    <div><Button variant="outline" type="submit" disabled={job.busy}>{t("savePassword")}</Button></div>
+                </form>
+            </details>
+        {/if}
+    </div>
+{/snippet}

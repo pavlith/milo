@@ -256,6 +256,25 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 			}
 		}
 	}
+	for _, page := range c.SettingsPages {
+		if page.SettingsSections == nil {
+			continue
+		}
+		if len(*page.SettingsSections) > 32 {
+			return fmt.Errorf("too many settings sections: %s", page.ID)
+		}
+		seen := map[string]bool{}
+		for _, section := range *page.SettingsSections {
+			if seen[section.ID] || len(section.ID) > 64 || !identifier.MatchString("settings."+section.ID) ||
+				strings.TrimSpace(section.Title) == "" || len(section.Title) > 160 {
+				return fmt.Errorf("invalid settings section: %s", page.ID)
+			}
+			seen[section.ID] = true
+			if err := validateTranslation(m, section.TitleKey, 160); err != nil {
+				return err
+			}
+		}
+	}
 	for _, item := range c.HeaderActions {
 		if err := check(item.Entry, true); err != nil {
 			return err

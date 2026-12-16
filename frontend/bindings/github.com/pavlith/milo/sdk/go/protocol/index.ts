@@ -19,6 +19,7 @@ export type {
     Manifest,
     Menu,
     SearchProvider,
+    SettingsSection,
     SidebarAction,
     View,
     ViewNavigation

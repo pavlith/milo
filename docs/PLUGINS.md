@@ -342,6 +342,8 @@ The Go SDK also accepts `protocol.MessageRef{Key: "greeting", Args: []string{"Mi
 
 The optional shared stylesheet `sdk/typescript/settings.css` provides semantic, responsive settings content, group, heading, row, copy, action and select classes. Bundle it into the plugin frontend; do not rely on host DOM or stylesheet inheritance. Use the existing color tokens, plugin-owned translations and platform-appropriate controls. Keep the page title in the host, organize plugin content into groups, and retain touch-sized controls in bundled Android settings. The Mail plugin demonstrates the shared layout. Active desktop plugins with registered settings pages expose shortcuts in Settings → Plugins.
 
+An entry in `contributes.settingsPages` can declare `settingsSections` with a stable section `id`, fallback `title` and optional localized `titleKey`. The desktop host indexes these labels for Settings search and passes the selected ID as `bridge.surface.section`, like `bridge.openSettings(pageID, sectionID)`. The plugin owns the destination and focuses its matching group. Pages without section metadata still appear as whole pages in search.
+
 ### Primary Sidebar refresh
 
 Return the refresh Promise from `bridge.onRefresh` so Workbench keeps the control busy until it settles. Old API v1 surfaces can continue to use synchronous callbacks.

@@ -252,7 +252,11 @@
                 "icon": "users",
                 "order": 30,
                 "description": "Import and export contacts.",
-                "descriptionKey": "settingsDescription"
+        "descriptionKey": "settingsDescription",
+        "settingsSections": [
+          { "id": "carddav", "title": "CardDAV", "titleKey": "carddavTitle" },
+          { "id": "vcard", "title": "vCard", "titleKey": "vcardTitle" }
+        ]
             }
         ]
     },

@@ -187,7 +187,13 @@
                 "order": 10,
                 "titleKey": "metadata.title",
                 "description": "Manage accounts, synchronization and the message list.",
-                "descriptionKey": "metadata.settingsDescription"
+        "descriptionKey": "metadata.settingsDescription",
+        "settingsSections": [
+          { "id": "add", "title": "Add account", "titleKey": "add" },
+          { "id": "smtp", "title": "SMTP", "titleKey": "smtp" },
+          { "id": "synchronization", "title": "Synchronization", "titleKey": "synchronization" },
+          { "id": "appearance", "title": "Appearance", "titleKey": "appearance" }
+        ]
             }
         ],
         "statusItems": [

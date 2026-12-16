@@ -9,6 +9,7 @@ export interface Action {
     "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
+    "settingsSections"?: SettingsSection[] | null;
     "editorPlacement"?: string;
     "editor"?: string;
     "activity"?: string;
@@ -62,6 +63,7 @@ export interface Dialog {
     "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
+    "settingsSections"?: SettingsSection[] | null;
     "resource"?: boolean;
     "compact"?: boolean;
 }
@@ -76,6 +78,7 @@ export interface Editor {
     "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
+    "settingsSections"?: SettingsSection[] | null;
     "resource"?: boolean;
 }
 
@@ -87,6 +90,7 @@ export interface Entry {
     "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
+    "settingsSections"?: SettingsSection[] | null;
 }
 
 export interface EntryPoints {
@@ -117,6 +121,7 @@ export interface HeaderAction {
     "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
+    "settingsSections"?: SettingsSection[] | null;
     "action": string;
 }
 
@@ -144,6 +149,7 @@ export interface Menu {
     "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
+    "settingsSections"?: SettingsSection[] | null;
     "kind": string;
     "parent"?: string;
     "action"?: string;
@@ -157,7 +163,17 @@ export interface SearchProvider {
     "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
+    "settingsSections"?: SettingsSection[] | null;
     "scope"?: string;
+}
+
+/**
+ * SettingsSection names a destination within a plugin settings page.
+ */
+export interface SettingsSection {
+    "id": string;
+    "title": string;
+    "titleKey"?: string;
 }
 
 export interface SidebarAction {
@@ -168,6 +184,7 @@ export interface SidebarAction {
     "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
+    "settingsSections"?: SettingsSection[] | null;
     "target": string;
     "action": string;
     "args"?: { [_ in string]?: string } | null;
@@ -184,6 +201,7 @@ export interface View {
     "descriptionKey"?: string;
     "icon"?: string;
     "order"?: number;
+    "settingsSections"?: SettingsSection[] | null;
     "region": string;
     "activity"?: string;
     "movable"?: boolean;

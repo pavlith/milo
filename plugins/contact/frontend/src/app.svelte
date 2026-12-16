@@ -39,7 +39,7 @@
     {#snippet children(bridge, locale)}
         {@const client = contactClient(bridge, bridge.dataChanged)}
         {#if bridge.surface.kind === "settings"}
-            <ContactSettings {client} {locale} onChanged={bridge.dataChanged}
+            <ContactSettings {client} {locale} section={bridge.surface.section} onChanged={bridge.dataChanged}
                 saveVCard={(token, signal) => bridge.saveFile("pavlith.contact.vcard", bridge.surface.id, { token }, signal)} />
         {:else if bridge.surface.kind === "dialog"}
             <ModalLayout embedded class="contact-dialog milo-form">

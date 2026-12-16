@@ -61,6 +61,8 @@ Inside isolated plugin documents, use embedded ModalLayout without an additional
 
 For desktop system settings and plugin management, compose SettingsContent (a single responsive scroll viewport) with SettingsGroup and SettingsRow. Keep navigation, search and the current section header outside the scroll viewport. Group language and notifications before diagnostics. Show pending and failed edits at their own row; leave failed destructive confirmations open for retry. Keep plugin-specific technical metadata collapsed by default, with primary actions visible. Existing mobile and embedded plugin settings retain their own layout.
 
+Keep the current plugin document mounted while showing desktop settings search results so its in-progress form survives clearing the query. SettingsChoice and SettingsToggle accept row feedback for pending writes and retries. SettingsAccount keeps identity, status and primary actions together and can disclose technical settings. Use ColumnControls for column visibility and ordering when persistence belongs to the provider, as in Drive settings. ColumnManager uses the same controls in table popovers.
+
 For read-only resource dialogs, use the same embedded ModalLayout, ModalBody and ModalFooter as editors. Keep the primary action and Close visible. Contacts uses one resource dialog for details, its edit form and duplicate comparison; a successful edit reloads the card, and cancelling a dirty edit uses ConfirmDialog before returning. Report loading, missing resources and errors with shared feedback. ModalForm accepts optional footer feedback for failed submissions and validation summaries, so it remains visible when a long form is scrolled.
 
 ## Using the tokens
