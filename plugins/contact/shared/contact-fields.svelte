@@ -33,8 +33,8 @@
         </FormField>
     </div>
     {#if contact.kind === "person"}
-        <div class="contact-organizer">
-            <span class="contact-field-label">{t("organization")}</span>
+        <FormField label={t("organization")}>
+            {#snippet children(field)}
             <div class="contact-organization-control">
                 <Popover.Root bind:open={pickerOpen}>
                     <Popover.Trigger id={field.id} aria-haspopup="dialog" class={buttonVariants({ variant: "outline", class: "contact-org-trigger" })}>
@@ -55,7 +55,8 @@
                     </Button>
                 {/if}
             </div>
-        </div>
+            {/snippet}
+        </FormField>
         <FormField label={t("jobTitle")}>
             {#snippet children(field)}<Input {...field} bind:value={contact.jobTitle} maxlength={192} />{/snippet}
         </FormField>
