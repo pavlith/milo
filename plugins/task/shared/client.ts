@@ -6,10 +6,14 @@ export const priorities = ["low", "normal", "high"] as const;
 export type Status = typeof statuses[number];
 export type Priority = typeof priorities[number];
 export type Ref = { id: string; revision: number };
+export type Project = { id: string; name: string };
+export type StatusDefinition = { id: string; name: string; category: "backlog" | "unstarted" | "started" | "completed" | "cancelled"; position: number; color: string; isDefault: boolean };
 export type Task = Ref & {
+    // projectId is returned by the store; the existing editor saves by project name.
+    projectId?: string;
     parent: string; title: string; notes: string; project: string; status: Status; priority: Priority; due: string; updated: number;
 };
-export type Filters = { search: string; project: string; status: "" | Status; priority: "" | Priority; sort: "title" | "due" | "priority"; parent: string };
+export type Filters = { search: string; project: string; projectId?: string; status: "" | Status; priority: "" | Priority; sort: "title" | "due" | "priority"; parent: string };
 export const filters = (): Filters => ({ search: "", project: "", status: "", priority: "", sort: "due", parent: "" });
 
 export function taskResource(resource: string): { id: string; fresh?: boolean; parent?: string } | undefined {
@@ -29,6 +33,8 @@ export function taskClient(transport: OwnedTransport) {
             query<{ items: Task[]; next: string }>("list", { ...input, after }, signal),
         get: (id: string, signal?: AbortSignal) => query<Task | null>("get", { id }, signal),
         projects: () => query<string[]>("projects"),
+        projectCatalog: () => query<Project[]>("projectCatalog"),
+        statusCatalog: () => query<StatusDefinition[]>("statusCatalog"),
         save: (task: Task) => mutate("save", task),
         status: (task: Ref, status: Status) => mutate("status", { ...ref(task), status }),
         remove: (task: Ref) => mutate("delete", ref(task)),

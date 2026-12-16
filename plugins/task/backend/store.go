@@ -16,7 +16,6 @@ import (
 const ID = "pavlith.task"
 const pageSize = 24
 
-var statuses = []string{"todo", "doing", "done"}
 var priorities = []string{"low", "normal", "high"}
 
 const schema = `
@@ -37,7 +36,7 @@ CREATE INDEX tasks_project ON tasks(project_key,status,title_key);
 type Store struct{ *sql.DB }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", []string{schema, `CREATE TABLE directory_preferences (id INTEGER PRIMARY KEY CHECK(id=1), layout TEXT NOT NULL);`})
+	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", []string{schema, preferencesSchema, domainSchema})
 	if err != nil {
 		return nil, err
 	}
@@ -51,24 +50,26 @@ type Ref struct {
 
 type Task struct {
 	Ref
-	Parent   string `json:"parent"`
-	Title    string `json:"title"`
-	Notes    string `json:"notes"`
-	Project  string `json:"project"`
-	Status   string `json:"status"`
-	Priority string `json:"priority"`
-	Due      string `json:"due"`
-	Updated  int64  `json:"updated"`
+	Parent    string `json:"parent"`
+	Title     string `json:"title"`
+	Notes     string `json:"notes"`
+	Project   string `json:"project"`
+	ProjectID string `json:"projectId"`
+	Status    string `json:"status"`
+	Priority  string `json:"priority"`
+	Due       string `json:"due"`
+	Updated   int64  `json:"updated"`
 }
 
-const columns = "id,revision,coalesce(parent,''),title,notes,project,status,priority,due,updated"
-const listColumns = "id,revision,coalesce(parent,''),title,'' AS notes,project,status,priority,due,updated"
+const taskRows = " FROM tasks LEFT JOIN projects p ON p.id=tasks.project_id"
+const columns = "tasks.id,revision,coalesce(parent,''),title,notes,coalesce(p.name,''),coalesce(project_id,''),status,priority,due,updated"
+const listColumns = "tasks.id,revision,coalesce(parent,''),title,'' AS notes,coalesce(p.name,''),coalesce(project_id,''),status,priority,due,updated"
 
 type scanner interface{ Scan(...any) error }
 
 func scanTask(row scanner, task *Task, extra ...any) error {
 	return row.Scan(append([]any{&task.ID, &task.Revision, &task.Parent, &task.Title, &task.Notes, &task.Project,
-		&task.Status, &task.Priority, &task.Due, &task.Updated}, extra...)...)
+		&task.ProjectID, &task.Status, &task.Priority, &task.Due, &task.Updated}, extra...)...)
 }
 
 func (s *Store) Get(ctx context.Context, id string) (*Task, error) {
@@ -76,7 +77,7 @@ func (s *Store) Get(ctx context.Context, id string) (*Task, error) {
 		return nil, local.Invalid()
 	}
 	var task Task
-	err := scanTask(s.QueryRowContext(ctx, "SELECT "+columns+" FROM tasks WHERE id=?", id), &task)
+	err := scanTask(s.QueryRowContext(ctx, "SELECT "+columns+taskRows+" WHERE tasks.id=?", id), &task)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -86,7 +87,7 @@ func (s *Store) Get(ctx context.Context, id string) (*Task, error) {
 func (s *Store) Save(ctx context.Context, task Task) error {
 	task.Title, task.Project = strings.TrimSpace(task.Title), strings.TrimSpace(task.Project)
 	if !local.ValidID(task.ID) || task.Revision < 0 || !local.TextOK(task.Title, 220) || task.Title == "" ||
-		!local.TextOK(task.Project, 120) || !local.TextOK(task.Notes, 3800) || !slices.Contains(statuses, task.Status) ||
+		!local.TextOK(task.Project, 120) || !local.TextOK(task.Notes, 3800) ||
 		!slices.Contains(priorities, task.Priority) || strings.ContainsFunc(task.Title+task.Project, unicode.IsControl) ||
 		(task.Parent != "" && (!local.ValidID(task.Parent) || task.Parent == task.ID)) {
 		return local.Invalid()
@@ -96,17 +97,26 @@ func (s *Store) Save(ctx context.Context, task Task) error {
 			return local.Invalid()
 		}
 	}
-	now := time.Now().UnixMilli()
-	args := []any{task.Title, strings.ToLower(task.Title), task.Notes, task.Project, strings.ToLower(task.Project),
-		task.Status, task.Priority, task.Due, strings.ToLower(strings.Join([]string{task.Title, task.Notes, task.Project}, " ")), now}
-	if task.Revision == 0 {
-		return local.Changed(s.ExecContext(ctx, `INSERT INTO tasks(id,parent,title,title_key,notes,project,project_key,status,priority,due,search,updated,revision)
- SELECT ?,nullif(?,''),?,?,?,?,?,?,?,?,?,?,1 WHERE ?='' OR EXISTS(SELECT 1 FROM tasks WHERE id=?) ON CONFLICT DO NOTHING`,
-			append(append([]any{task.ID, task.Parent}, args...), task.Parent, task.Parent)...))
-	}
-	return local.Changed(s.ExecContext(ctx, `UPDATE tasks SET title=?,title_key=?,notes=?,project=?,project_key=?,status=?,
+	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+		if err := validateStatus(ctx, tx, task.Status); err != nil {
+			return err
+		}
+		projectID, err := resolveProject(ctx, tx, task.Project)
+		if err != nil {
+			return err
+		}
+		now := time.Now().UnixMilli()
+		args := []any{task.Title, strings.ToLower(task.Title), task.Notes, projectID,
+			task.Status, task.Priority, task.Due, strings.ToLower(task.Title + " " + task.Notes), now}
+		if task.Revision == 0 {
+			return local.Changed(tx.ExecContext(ctx, `INSERT INTO tasks(id,parent,title,title_key,notes,project_id,status,priority,due,search,updated,revision)
+ SELECT ?,nullif(?,''),?,?,?,nullif(?,''),?,?,?,?,?,1 WHERE ?='' OR EXISTS(SELECT 1 FROM tasks WHERE id=?) ON CONFLICT DO NOTHING`,
+				append(append([]any{task.ID, task.Parent}, args...), task.Parent, task.Parent)...))
+		}
+		return local.Changed(tx.ExecContext(ctx, `UPDATE tasks SET title=?,title_key=?,notes=?,project_id=nullif(?,''),status=?,
  priority=?,due=?,search=?,updated=?,revision=revision+1 WHERE id=? AND revision=? AND coalesce(parent,'')=?`,
-		append(args, task.ID, task.Revision, task.Parent)...))
+			append(args, task.ID, task.Revision, task.Parent)...))
+	})
 }
 
 type StatusChange struct {
@@ -115,8 +125,11 @@ type StatusChange struct {
 }
 
 func (s *Store) SetStatus(ctx context.Context, change StatusChange) error {
-	if !validRef(change.Ref) || !slices.Contains(statuses, change.Status) {
+	if !validRef(change.Ref) {
 		return local.Invalid()
+	}
+	if err := validateStatus(ctx, s.DB, change.Status); err != nil {
+		return err
 	}
 	return local.Changed(s.ExecContext(ctx, "UPDATE tasks SET status=?,updated=?,revision=revision+1 WHERE id=? AND revision=?",
 		change.Status, time.Now().UnixMilli(), change.ID, change.Revision))
@@ -139,13 +152,14 @@ func (s *Store) Delete(ctx context.Context, ref Ref) error {
 }
 
 type ListRequest struct {
-	Search   string `json:"search"`
-	Project  string `json:"project"`
-	Status   string `json:"status"`
-	Priority string `json:"priority"`
-	Sort     string `json:"sort"`
-	Parent   string `json:"parent"`
-	After    string `json:"after"`
+	Search    string `json:"search"`
+	Project   string `json:"project"`
+	ProjectID string `json:"projectId"`
+	Status    string `json:"status"`
+	Priority  string `json:"priority"`
+	Sort      string `json:"sort"`
+	Parent    string `json:"parent"`
+	After     string `json:"after"`
 }
 
 type Page struct {
@@ -158,9 +172,14 @@ func (s *Store) List(ctx context.Context, input ListRequest) (Page, error) {
 	cursor, err := local.DecodeCursor(input.After)
 	if err != nil || !local.TextOK(input.Search, 192) || !local.TextOK(input.Project, 120) ||
 		(input.Parent != "" && !local.ValidID(input.Parent)) ||
-		(input.Status != "" && !slices.Contains(statuses, input.Status)) ||
+		(input.ProjectID != "" && !local.ValidID(input.ProjectID)) ||
 		(input.Priority != "" && !slices.Contains(priorities, input.Priority)) {
 		return page, local.Invalid()
+	}
+	if input.Status != "" {
+		if err := validateStatus(ctx, s.DB, input.Status); err != nil {
+			return page, err
+		}
 	}
 	conditions := []string{"1=1"}
 	args := []any{}
@@ -171,9 +190,10 @@ func (s *Store) List(ctx context.Context, input ListRequest) (Page, error) {
 		}
 	}
 	for _, term := range strings.Fields(strings.ToLower(input.Search)) {
-		add("instr(search,?)>0", term)
+		add("instr(search || ' ' || coalesce(p.name_key,''),?)>0", term)
 	}
-	add("project_key=?", strings.ToLower(input.Project))
+	add("p.name_key=?", strings.ToLower(input.Project))
+	add("project_id=?", input.ProjectID)
 	add("status=?", input.Status)
 	add("priority=?", input.Priority)
 	add("parent=?", input.Parent)
@@ -188,11 +208,11 @@ func (s *Store) List(ctx context.Context, input ListRequest) (Page, error) {
 		return page, local.Invalid()
 	}
 	if cursor.ID != "" {
-		conditions = append(conditions, "("+key+",id)>(?,?)")
+		conditions = append(conditions, "("+key+",tasks.id)>(?,?)")
 		args = append(args, cursor.Key, cursor.ID)
 	}
-	rows, err := s.QueryContext(ctx, "SELECT "+listColumns+","+key+" FROM tasks WHERE "+
-		strings.Join(conditions, " AND ")+" ORDER BY "+key+",id LIMIT ?", append(args, pageSize+1)...)
+	rows, err := s.QueryContext(ctx, "SELECT "+listColumns+","+key+taskRows+" WHERE "+
+		strings.Join(conditions, " AND ")+" ORDER BY "+key+",tasks.id LIMIT ?", append(args, pageSize+1)...)
 	if err != nil {
 		return page, err
 	}
@@ -212,19 +232,3 @@ func (s *Store) List(ctx context.Context, input ListRequest) (Page, error) {
 	return page, rows.Err()
 }
 
-func (s *Store) Projects(ctx context.Context) ([]string, error) {
-	rows, err := s.QueryContext(ctx, "SELECT min(project) FROM tasks WHERE project_key<>'' GROUP BY project_key ORDER BY project_key LIMIT 200")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	projects := []string{}
-	for rows.Next() {
-		var project string
-		if err := rows.Scan(&project); err != nil {
-			return nil, err
-		}
-		projects = append(projects, project)
-	}
-	return projects, rows.Err()
-}

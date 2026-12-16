@@ -26,6 +26,12 @@ func Handler() milo.Handler {
 			"get": local.DataJSON(func(s *Store, ctx context.Context, request taskID) (*Task, error) {
 				return s.Get(ctx, request.ID)
 			}),
+			"projectCatalog": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]Project, error) {
+				return s.ProjectCatalog(ctx)
+			}),
+			"statusCatalog": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]Status, error) {
+				return s.StatusCatalog(ctx)
+			}),
 			"projects": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]string, error) {
 				return s.Projects(ctx)
 			}),
