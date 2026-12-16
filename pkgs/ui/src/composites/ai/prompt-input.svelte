@@ -5,9 +5,9 @@
     import * as InputGroup from "../../components/input-group/index.js";
     import Button from "../../components/button/button.svelte";
 
-    let { value = $bindable(""), label, sendLabel, stopLabel, disabled = false, active = false, submit, stop, controls }: {
+    let { value = $bindable(""), label, sendLabel, stopLabel, disabled = false, active = false, submit, stop, controls, trailingControls }: {
         value: string; label: string; sendLabel: string; stopLabel: string; disabled?: boolean; active?: boolean;
-        submit: () => void; stop: () => void; controls?: Snippet;
+        submit: () => void; stop: () => void; controls?: Snippet; trailingControls?: Snippet;
     } = $props();
     let form: HTMLFormElement;
 
@@ -29,7 +29,8 @@
             }} />
         <InputGroup.Addon align="block-end" class="flex-wrap gap-1">
             {@render controls?.()}
-            <div class="ml-auto">
+            <div class="ml-auto flex items-center gap-1">
+                {@render trailingControls?.()}
                 {#if active}
                     <Button size="icon-sm" class="rounded-full" variant="outline" aria-label={stopLabel} title={stopLabel} onclick={stop}>
                         <Square aria-hidden="true" />

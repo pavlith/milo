@@ -182,3 +182,8 @@ Configure independently of the text provider:
 - `MILO_AUDIO_SPEECH_MODEL` and `MILO_AUDIO_VOICE`: opt in to a provider-supported /audio/speech model and voice. No deprecated OpenAI TTS model is selected by default.
 
 The service enforces HTTPS except loopback HTTP, no redirects, bounded requests/responses, cancellation and at most two concurrent requests. It does not silently switch providers. Live microphone capture, playback, device settings, native WebView permission handling and realtime voice sessions are separate UI/transport work; the current RPC supports completed recordings only. An API account is separate from ChatGPT subscription usage.
+
+
+### AU02 — microphone dictation
+
+A reusable browser recording adapter uses MediaRecorder with feature-detected audio formats. The microphone is requested only after an explicit click. Finish requests transcription using the configured audio provider; cancel, device loss, a 60-second timeout or an 8 MiB limit discard the local recording instead. Tracks are released on completion, cancellation, failure and late permission grants. The resulting text is appended to the editable draft, preserving existing text and the 4000-character composer limit. Sending the draft remains a separate action. Switching chats or unmounting cancels dictation. Unsupported WebViews and unconfigured transcription disable the microphone control. Native microphone permission behavior must be verified on each desktop target. No realtime voice or automatic playback is included.

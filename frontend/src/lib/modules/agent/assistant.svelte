@@ -2,7 +2,7 @@
     import { onDestroy, onMount, tick } from "svelte";
     import { get } from "svelte/store";
     import { chatHistory, historyVisible, type ChatSnapshot } from "./chat-history";
-    import { Bot, MessageSquare, Settings, SquarePen } from "@lucide/svelte";
+    import { Bot, MessageSquare, Settings, SquarePen, Mic, Square, X, LoaderCircle } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Checkbox } from "@milo-platform/ui/checkbox";
     import { Chat, Message as ChatMessage, MessageContent, Bubble, BubbleContent, PromptInput, AccessSwitcher, Confirmation, ToolTrace, Plan as PlanCard } from "@milo-platform/ui/ai";
@@ -10,6 +10,8 @@
     import { PanelFeedback } from "@milo-platform/ui/panel";
     import { NavigationItem, PrimarySidebar, SidebarMenu, SidebarFeedback } from "@milo-platform/ui/sidebar/navigation";
     import { agentAPI } from "$lib/platform/desktop/agent";
+    import { audioAPI } from "$lib/platform/desktop/audio";
+    import { microphoneAvailable, recordMicrophone, encodeRecording, appendTranscript } from "../audio/recording";
     import ContextInspector from "./context-inspector.svelte";
     import { citationParts, turnSources, type ContextReceipt } from "./context-receipt";
     import { contextBudget } from "./context-budget";
@@ -83,6 +85,63 @@
     const configured = $derived(!$providerBusy && !providerChanged && ($provider.provider === "api" ? $apiConfigured : !!$provider.model && $models.some((m) => m.slug === $provider.model) && $accounts.some((a) => a.clientId === $provider.account && a.connected)));
     let mode = $state<Mode>("ask");
     let prompt = $state("");
+    let microphoneReady = $state(false);
+    let transcriptionReady = $state(false);
+    let dictationPhase = $state<"idle" | "permission" | "recording" | "transcribing">("idle");
+    let dictationError = $state("");
+    let dictation: { cancel: AbortController; finish: AbortController } | undefined;
+
+    function cancelDictation() {
+        const run = dictation;
+        dictation = undefined;
+        run?.cancel.abort();
+        dictationPhase = "idle";
+        dictationError = "";
+    }
+
+    async function startDictation() {
+        if (!configured || active || dictation || !microphoneReady || !transcriptionReady) return;
+        dictationError = "";
+        const run = { cancel: new AbortController(), finish: new AbortController() };
+        dictation = run;
+        const signal = run.cancel.signal;
+        dictationPhase = "permission";
+        try {
+            const blob = await recordMicrophone(signal, run.finish.signal, () => {
+                if (dictation === run) dictationPhase = "recording";
+            });
+            if (dictation !== run || signal.aborted) return;
+            dictationPhase = "transcribing";
+            const encoded = await encodeRecording(blob, signal);
+            const text = await audioAPI.transcribe(encoded, blob.type, signal);
+            if (dictation !== run || signal.aborted) return;
+            // Dictation updates only the draft. Sending always requires a separate action.
+            prompt = appendTranscript(prompt, text);
+            saveCurrent();
+        } catch (error) {
+            if (dictation === run && !signal.aborted) {
+                const code = error instanceof Error ? error.message : "";
+                dictationError = code === "recordingLimit" ? "agent.dictationLimit" :
+                    code === "draftLimit" ? "agent.dictationDraftLimit" :
+                    code === "empty" ? "agent.dictationEmpty" :
+                    dictationPhase === "permission" ? "agent.microphoneFailed" : "agent.dictationFailed";
+            }
+        } finally {
+            if (dictation === run) {
+                dictation = undefined;
+                dictationPhase = "idle";
+            }
+        }
+    }
+
+    function finishDictation() {
+        if (dictationPhase !== "recording") return;
+        dictation?.finish.abort();
+    }
+
+    $effect(() => {
+        if (!configured && dictationPhase !== "idle") cancelDictation();
+    });
     let messages = $state.raw<Message[]>([]);
     let audit = $state.raw<Record<number, { title: string; detail: string }>>({});
     let outcomes = $state.raw<Record<number, ToolResult>>({});
@@ -137,6 +196,7 @@
 
     function switchChat(id: string) {
         if (active || chatId === id) return;
+        cancelDictation();
         saveCurrent();
         chatId = id;
         restore(chatHistory.read(id));
@@ -147,11 +207,15 @@
     restore(chatHistory.read(chatId));
     onMount(() => {
         if (!$providerLoaded) void refreshProviders();
+        microphoneReady = microphoneAvailable();
+        let mounted = true;
+        void audioAPI.canTranscribe().then(ready => { if (mounted) transcriptionReady = ready; }).catch(() => {});
         const timer = setInterval(() => { now = Date.now(); }, 60_000);
-        return () => clearInterval(timer);
+        return () => { mounted = false; clearInterval(timer); };
     });
 
     onDestroy(() => {
+        cancelDictation();
         if (active) stop();
         saveCurrent();
         navigation?.abort();
@@ -280,7 +344,7 @@
 
     function submit() {
         const value = prompt.trim();
-        if (!configured || active || !value) return;
+        if (!configured || active || dictationPhase !== "idle" || !value) return;
         if (messages.length >= maxMessages - 2) { failure = "agent.historyLimit"; return; }
         failure = "";
         feedback = "";
@@ -543,8 +607,13 @@
     </Chat>
     </div>
 
+    {#if dictationPhase !== "idle"}
+        <p class="dictation-status" role="status">{$t("agent.dictation." + dictationPhase)}</p>
+    {:else if dictationError}
+        <p class="dictation-status text-destructive" role="alert">{$t(dictationError)}</p>
+    {/if}
     <PromptInput bind:value={prompt} label={$t("agent.prompt")} sendLabel={$t("agent.send")} stopLabel={$t("agent.stop")}
-        disabled={!configured} {active} {submit} {stop}>
+        disabled={!configured || dictationPhase !== "idle"} {active} {submit} {stop}>
         {#snippet controls()}
             {#if !configured && !providerChanged && !$providerBusy}
                 <Button size="icon-sm" variant="ghost" title={$t("agent.settings")} aria-label={$t("agent.settings")}
@@ -565,6 +634,26 @@
                 </Select>
             {/if}
         {/snippet}
+        {#snippet trailingControls()}
+            {#if dictationPhase === "recording"}
+                <Button size="icon-sm" variant="outline" class="rounded-full" title={$t("agent.dictationFinish")} aria-label={$t("agent.dictationFinish")} onclick={finishDictation}>
+                    <Square aria-hidden="true" />
+                </Button>
+            {:else if dictationPhase !== "idle"}
+                <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+            {:else}
+                <Button size="icon-sm" variant="ghost" title={$t(!microphoneReady ? "agent.microphoneUnsupported" : !transcriptionReady ? "agent.dictationUnconfigured" : "agent.dictationStart")}
+                    aria-label={$t("agent.dictationStart")} disabled={!configured || active || !microphoneReady || !transcriptionReady}
+                    onclick={() => void startDictation()}>
+                    <Mic aria-hidden="true" />
+                </Button>
+            {/if}
+            {#if dictationPhase !== "idle"}
+                <Button size="icon-sm" variant="ghost" title={$t("agent.dictationCancel")} aria-label={$t("agent.dictationCancel")} onclick={cancelDictation}>
+                    <X aria-hidden="true" />
+                </Button>
+            {/if}
+        {/snippet}
     </PromptInput>
 </div>
 
@@ -577,6 +666,7 @@
     .transcript.empty .welcome { flex: 1; align-content: center; justify-items: center; text-align: center; }
     .citation { color: var(--primary); text-decoration: underline; cursor: pointer; }
     .citation:disabled { cursor: default; opacity: .7; }
+    .dictation-status { padding: 0 var(--milo-space-4); font-size: var(--milo-text-caption); overflow-wrap: anywhere; }
     .notice { color: var(--muted-foreground); font-size: var(--milo-text-caption); }
     .welcome :global(svg) { width: 3rem; height: 3rem; opacity: .5; }
     .welcome { display: grid; gap: var(--milo-space-4); justify-items: start; color: var(--muted-foreground); }
