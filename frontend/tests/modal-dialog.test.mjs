@@ -104,3 +104,27 @@ test("Contacts open action uses a resource modal on desktop and preserves the bu
     assert.match(detail, /<MergeComparer\b[^>]*\bmodal\b/);
     assert.match(detail, /<ContactCard modal\b/);
 });
+
+test("desktop settings has no search or plugin management navigation item", () => {
+    const settings = read("frontend/src/lib/modules/settings/settings-dialog.svelte");
+    assert.doesNotMatch(settings, /SearchInput|settingsSearchTerms|pageResults/);
+    assert.match(settings, /categories = \$derived\(desktopSettingsCategories\(\[\.\.\.grouped\.keys\(\)\]\)\)/);
+    assert.match(settings, /\{#if managing\}[\s\S]*?<Management \/>[\s\S]*?\{:else\}[\s\S]*?<nav/);
+    assert.match(read("frontend/src/lib/modules/plugins/controller.ts"), /run: \(\) => navigation\.openCategory\("plugins"\)/);
+});
+
+test("Drive uses shared settings controls and modal shell", () => {
+    const settings = read("plugins/drive/frontend/src/settings.svelte");
+    assert.match(settings, /<SettingsRow>[\s\S]*?<Select\b/);
+    assert.doesNotMatch(settings, /<select\b/);
+    assert.match(settings, /<ArrowUp\b/);
+    assert.match(settings, /<ArrowDown\b/);
+    const operation = read("plugins/drive/shared/file-operation.svelte");
+    assert.match(operation, /<ModalDialog\b/);
+    assert.doesNotMatch(operation, /<Dialog\.Content\b/);
+    for (const path of ["directory.svelte", "file-view.svelte"]) {
+        const source = read("plugins/drive/shared/" + path);
+        assert.match(source, /<Input[^>]*type="file"/);
+        assert.doesNotMatch(source, /<input\b/);
+    }
+});

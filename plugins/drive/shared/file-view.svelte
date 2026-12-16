@@ -2,6 +2,7 @@
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { ContentHeader } from "@milo-platform/ui/section";
     import { FormField } from "@milo-platform/ui/form-field";
+    import { Input } from "@milo-platform/ui/input";
     import { SectionHeader } from "@milo-platform/ui/section";
     import { Progress } from "@milo-platform/ui/progress";
     import { InlineStatus } from "@milo-platform/ui/inline-status";
@@ -109,7 +110,7 @@
     {/if}
     <Toolbar aria-label={t("actions")} busy={loading || replacing}>
         <FormField label={t("replace")} disabled={loading || replacing}>
-            {#snippet children(control)}<input {...control} type="file" onchange={(event) => {
+            {#snippet children(control)}<Input {...control} type="file" onchange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = "";
                 if (file) void replace(file);

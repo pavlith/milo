@@ -6,6 +6,8 @@
     import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { SettingsContent, SettingsGroup, SettingsRow } from "@milo-platform/ui/settings";
     import { Checkbox } from "@milo-platform/ui/checkbox";
+    import { Select } from "@milo-platform/ui/select";
+    import { ArrowUp, ArrowDown } from "@lucide/svelte";
     import { Switch } from "@milo-platform/ui/switch";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { ErrorState } from "@milo-platform/ui/error-state";
@@ -30,6 +32,7 @@
     let auth = $state(false);
     let failure = $state("");
     let notice = $state<Key>();
+    const layoutID = $props.id() + "-layout";
 
     async function refresh() {
         const [status, prefs] = await Promise.all([client.account(), client.preferences()]);
@@ -161,13 +164,21 @@
             {#if !currentAccount.picker}<InlineStatus message={t("pickerUnavailable")} />{/if}
         </SettingsGroup>
         <SettingsGroup title={t("display")}>
-            <FormField label={t("defaultView")} disabled={busy} horizontal>
-                {#snippet children(control)}
-                    <select {...control} value={currentSettings.layout} onchange={(event) => patch({ layout: event.currentTarget.value as Layout })}>
-                        {#each ["table", "list", "grid"] as layout}<option value={layout}>{t(layout as Layout)}</option>{/each}
-                    </select>
+            <SettingsRow>
+                <label for={layoutID}>{t("defaultView")}</label>
+                {#snippet actions()}
+                    <Select id={layoutID} class="milo-settings-select" disabled={busy} value={currentSettings.layout}
+                        onchange={(event) => {
+                            const layout = event.currentTarget.value as Layout;
+                            event.currentTarget.value = currentSettings.layout;
+                            if (!busy && layout !== currentSettings.layout) void patch({ layout });
+                        }}>
+                        {#each ["table", "list", "grid"] as layout (layout)}
+                            <option value={layout}>{t(layout as Layout)}</option>
+                        {/each}
+                    </Select>
                 {/snippet}
-            </FormField>
+            </SettingsRow>
             {@render option("foldersFirst", currentSettings.foldersFirst, (checked) => patch({ foldersFirst: checked }))}
             {@render option("images", currentSettings.images, (checked) => patch({ images: checked }))}
             {@render option("restoreFolder", currentSettings.restoreFolder, (checked) => patch({ restoreFolder: checked }))}
@@ -180,8 +191,8 @@
                         onchange={(event) => toggleColumn(id, event.currentTarget.checked)} />{t(id)}</label>
                     {#snippet actions()}
                         {#if id !== "name" && visible.includes(id)}
-                            <Button size="icon-sm" variant="ghost" disabled={busy || visible.indexOf(id) <= 1} aria-label={t("moveColumn") + " · " + t(id) + " ↑"} onclick={() => moveColumn(id, -1)}>↑</Button>
-                            <Button size="icon-sm" variant="ghost" disabled={busy || visible.indexOf(id) === visible.length - 1} aria-label={t("moveColumn") + " · " + t(id) + " ↓"} onclick={() => moveColumn(id, 1)}>↓</Button>
+                            <Button size="icon-sm" variant="ghost" disabled={busy || visible.indexOf(id) <= 1} aria-label={t("moveColumn") + " · " + t(id) + " ↑"} onclick={() => moveColumn(id, -1)}><ArrowUp /></Button>
+                            <Button size="icon-sm" variant="ghost" disabled={busy || visible.indexOf(id) === visible.length - 1} aria-label={t("moveColumn") + " · " + t(id) + " ↓"} onclick={() => moveColumn(id, 1)}><ArrowDown /></Button>
                         {/if}
                     {/snippet}
                 </SettingsRow>
@@ -208,6 +219,6 @@
 {#snippet option(label: Key, checked: boolean, update: (value: boolean) => void, disabled = false)}
     <SettingsRow>
         {t(label)}
-        {#snippet actions()}<Switch aria-label={t(label)} {checked} disabled={disabled || busy} onCheckedChange={update} />{/snippet}
+        {#snippet actions()}<Switch aria-label={t(label)} {checked} disabled={disabled || busy} bind:checked={() => checked, (next) => { if (!disabled && !busy && next !== checked) update(next); }} />{/snippet}
     </SettingsRow>
 {/snippet}

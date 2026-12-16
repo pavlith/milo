@@ -1,6 +1,9 @@
 <script lang="ts">
     import * as Dialog from "@milo-platform/ui/dialog";
     import { Button } from "@milo-platform/ui/button";
+    import ModalDialog from "@milo-platform/ui/modal-dialog";
+    import ModalBody from "@milo-platform/ui/modal-body";
+    import ModalFooter from "@milo-platform/ui/modal-footer";
     import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
     import { FormField, ModalForm } from "@milo-platform/ui/form-field";
     import { InlineStatus } from "@milo-platform/ui/inline-status";
@@ -99,21 +102,22 @@
     description={t(operation === "unpublish" ? "confirmUnpublish" : "confirmTrashMessage")}
     cancelLabel={t("cancel")} errorMessage={failed || t("actionFailed")} confirm={apply} destructive />
 <Dialog.Root bind:open>
-    <Dialog.Content onEscapeKeydown={(event) => { if (busy) event.preventDefault(); }}
+    <ModalDialog title={t(titles[operation])} closeLabel={t("cancel")}
+        requestClose={() => { if (!busy) open = false; }}
+        onEscapeKeydown={(event) => { if (busy) event.preventDefault(); }}
         onInteractOutside={(event) => { if (busy) event.preventDefault(); }}>
-        <Dialog.Header>
-            <Dialog.Title>{t(titles[operation])}</Dialog.Title>
-            {#if chooseFolder}<Dialog.Description>{t("folderSelection")}</Dialog.Description>{/if}
-        </Dialog.Header>
+        {#if chooseFolder}<Dialog.Description class="sr-only">{t("folderSelection")}</Dialog.Description>{/if}
         {#if link}
+            <ModalBody>
             <FormField label={t("publicLink")}>
                 {#snippet children(control)}<Input {...control} readonly value={link} onclick={(event) => event.currentTarget.select()} />{/snippet}
             </FormField>
             {#if failed}{@render feedback()}{/if}
-            <Dialog.Footer>
+            </ModalBody>
+            <ModalFooter>
                 <Button variant="outline" onclick={() => { open = false; }}>{t("cancel")}</Button>
                 <Button onclick={() => client.openLink(entries[0].id).catch((error) => { failed = errorLabel(error, t); })}>{t("openLink")}</Button>
-            </Dialog.Footer>
+            </ModalFooter>
         {:else}
             <ModalForm feedback={failed ? feedback : undefined} cancel={() => { open = false; }}
                 submit={(event) => { event.preventDefault(); void apply().catch(() => {}); }}
@@ -139,5 +143,5 @@
                 {/if}
             </ModalForm>
         {/if}
-    </Dialog.Content>
+    </ModalDialog>
 </Dialog.Root>
