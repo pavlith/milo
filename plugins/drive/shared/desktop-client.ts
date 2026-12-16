@@ -52,7 +52,7 @@ export function desktopClient(bridge: Bridge) {
         setPreferences: (patch: Partial<Preferences>) => change<Preferences>("preferences", { patch }),
         remember: (lastFolder: string) => request<Preferences>("preferences", { patch: { lastFolder } }),
         beginAuth: (clientID: string) => request<string>("auth-begin", { clientID }),
-        finishAuth: (code: string) => change<void>("auth-finish", { code }),
+        finishAuth: (code: string, clientSecret = "") => change<void>("auth-finish", { code, clientSecret }),
         disconnect: () => change<void>("disconnect"),
         clearCache: () => change<void>("clear-cache"),
         startOperation: (operation: Operation, entries: Entry[], parent?: string, name?: string) =>

@@ -67,6 +67,7 @@ type desktopDrive struct {
 	cancel         context.CancelFunc
 	mu             sync.Mutex
 	cfgMu          sync.Mutex
+	authMu         sync.Mutex
 	live           sync.WaitGroup
 	closed         bool
 	accountContext context.Context
@@ -289,6 +290,7 @@ type desktopRequest struct {
 	Resource  string            `json:"resource"`
 	ID        string            `json:"id"`
 	ClientID  string            `json:"clientID"`
+	ClientSecret string         `json:"clientSecret"`
 	Code      string            `json:"code"`
 	Direction string            `json:"direction"`
 	Command   string            `json:"command"`
@@ -357,7 +359,7 @@ func (d *desktopDrive) dispatch(ctx context.Context, name string, raw json.RawMe
 	case "auth-begin":
 		return d.beginAuth(ctx, req.ClientID)
 	case "auth-finish":
-		return nil, d.finishAuth(ctx, req.Code)
+		return nil, d.finishAuth(ctx, req.Code, req.ClientSecret)
 	case "disconnect":
 		return nil, d.disconnect(ctx)
 	case "clear-cache":

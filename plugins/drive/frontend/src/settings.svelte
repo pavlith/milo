@@ -20,6 +20,7 @@
     let settings = $state.raw<Preferences>();
     let clientID = $state("");
     let code = $state("");
+    let clientSecret = $state("");
     let address = $state("");
     let path = $state("");
     let busy = $state(false);
@@ -46,7 +47,8 @@
         return run(async () => { settings = await client.setPreferences(value); });
     }
     async function finish() {
-        await client.finishAuth(code);
+        await client.finishAuth(code, clientSecret);
+        clientSecret = "";
         code = ""; address = ""; auth = false;
         await refresh();
     }
@@ -73,7 +75,7 @@
                     </Button>
                     {#if account.status !== "disconnected" && account.status !== "keyring"}
                         <Button disabled={busy} variant="outline" onclick={() => run(async () => {
-                            await client.disconnect(); code = ""; address = ""; auth = false; await refresh();
+                            await client.disconnect(); clientSecret = ""; code = ""; address = ""; auth = false; await refresh();
                         })}>{t("disconnect")}</Button>
                     {/if}
                 {/snippet}
@@ -87,6 +89,9 @@
                         {#snippet children(control)}<Input {...control} bind:value={clientID} maxlength={128} autocomplete="off" />{/snippet}
                     </FormField>
                     {#if address}
+                        <FormField label={t("clientSecret")} description={t("clientSecretHelp")} disabled={busy}>
+                            {#snippet children(control)}<Input {...control} type="password" bind:value={clientSecret} maxlength={512} autocomplete="off" />{/snippet}
+                        </FormField>
                         <FormField label={t("authCode")} required disabled={busy}>
                             {#snippet children(control)}<Input {...control} bind:value={code} maxlength={128} autocomplete="off" />{/snippet}
                         </FormField>
@@ -96,7 +101,7 @@
                     {/if}
                     <Toolbar>
                         <Button type="submit" disabled={busy || !(address ? code : clientID).trim()}>{t(address ? "connect" : "authorize")}</Button>
-                        <Button variant="outline" disabled={busy} onclick={() => { address = ""; code = ""; auth = false; }}>{t("cancel")}</Button>
+                        <Button variant="outline" disabled={busy} onclick={() => { address = ""; code = ""; clientSecret = ""; auth = false; }}>{t("cancel")}</Button>
                     </Toolbar>
                 </form>
             {/if}

@@ -25,9 +25,12 @@ type credentialStore interface {
 }
 
 type oauthToken struct {
-	Access  string    `json:"access"`
-	Expires time.Time `json:"expires"`
-	Account string    `json:"account"`
+	Access       string    `json:"access"`
+	Expires      time.Time `json:"expires"`
+	Account      string    `json:"account"`
+	Refresh      string    `json:"refresh,omitempty"`
+	ClientID     string    `json:"clientID,omitempty"`
+	ClientSecret string    `json:"clientSecret,omitempty"`
 }
 
 type oauthAttempt struct {
@@ -72,7 +75,10 @@ func (d *desktopDrive) beginAuth(ctx context.Context, clientID string) (string, 
 	return address, ctx.Err()
 }
 
-func (d *desktopDrive) finishAuth(ctx context.Context, code string) error {
+func (d *desktopDrive) finishAuth(ctx context.Context, code, clientSecret string) error {
+	if len(clientSecret) > 512 || strings.ContainsAny(clientSecret, "\r\n") {
+		return failure("invalidClientSecret")
+	}
 	code = strings.TrimSpace(code)
 	if !oauthCode.MatchString(code) {
 		return failure("invalidCode")
@@ -85,33 +91,14 @@ func (d *desktopDrive) finishAuth(ctx context.Context, code string) error {
 	}
 	form := url.Values{"grant_type": {"authorization_code"}, "client_id": {attempt.clientID},
 		"code": {code}, "code_verifier": {attempt.verifier}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, oauthHost+"/token", strings.NewReader(form.Encode()))
+	if clientSecret != "" {
+		form.Set("client_secret", clientSecret)
+	}
+	token, err := d.exchangeToken(ctx, form, failure("invalidCode"))
 	if err != nil {
-		return errNetwork
+		return err
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := d.http.Do(req)
-	if err != nil {
-		return transportFailure(ctx)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusBadRequest {
-		return failure("invalidCode")
-	}
-	if resp.StatusCode != http.StatusOK {
-		return remoteStatus(resp)
-	}
-	var reply struct {
-		Access  string `json:"access_token"`
-		Expires int64  `json:"expires_in"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&reply); err != nil || reply.Access == "" {
-		return errAuth
-	}
-	token := oauthToken{Access: reply.Access}
-	if reply.Expires > 0 && reply.Expires <= 10*365*24*60*60 {
-		token.Expires = time.Now().Add(time.Duration(reply.Expires) * time.Second)
-	}
+	token.ClientID, token.ClientSecret = attempt.clientID, clientSecret
 	disk, err := (&yandexProvider{store: d.store, http: d.http, token: token}).quota(ctx)
 	if err != nil {
 		return err
@@ -136,11 +123,50 @@ func (d *desktopDrive) finishAuth(ctx context.Context, code string) error {
 	if d.activeTransfersLocked() {
 		return failure("transfersActive")
 	}
+	d.authMu.Lock()
+	defer d.authMu.Unlock()
 	if err := d.credentials.Set(ctx, credentialID, encoded); err != nil {
 		return err
 	}
 	d.resetAccountLocked()
 	return nil
+}
+
+// exchangeToken never returns token values in errors or writes them to logs.
+func (d *desktopDrive) exchangeToken(ctx context.Context, form url.Values, invalid failure) (oauthToken, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, oauthHost+"/token", strings.NewReader(form.Encode()))
+	if err != nil {
+		return oauthToken{}, errNetwork
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	client := *d.http
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := client.Do(req)
+	if err != nil {
+		return oauthToken{}, transportFailure(ctx)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnauthorized {
+		return oauthToken{}, invalid
+	}
+	if resp.StatusCode != http.StatusOK {
+		return oauthToken{}, remoteStatus(resp)
+	}
+	var reply struct {
+		Access  string `json:"access_token"`
+		Refresh string `json:"refresh_token"`
+		Expires int64  `json:"expires_in"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&reply); err != nil || reply.Access == "" {
+		return oauthToken{}, errAuth
+	}
+	token := oauthToken{Access: reply.Access, Refresh: reply.Refresh}
+	if reply.Expires > 0 && reply.Expires <= 10*365*24*60*60 {
+		token.Expires = time.Now().Add(time.Duration(reply.Expires) * time.Second)
+	}
+	return token, nil
 }
 
 func (d *desktopDrive) disconnect(ctx context.Context) error {
@@ -149,6 +175,8 @@ func (d *desktopDrive) disconnect(ctx context.Context) error {
 	if d.activeTransfersLocked() {
 		return failure("transfersActive")
 	}
+	d.authMu.Lock()
+	defer d.authMu.Unlock()
 	if err := d.credentials.Delete(ctx, credentialID); err != nil {
 		return err
 	}
@@ -166,14 +194,46 @@ func (d *desktopDrive) resetAccountLocked() {
 }
 
 func (d *desktopDrive) cloud(ctx context.Context) (*yandexProvider, error) {
+	// Serialize keyring access and refresh-token rotation. Account changes take
+	// d.mu before authMu; this path never acquires d.mu.
+	d.authMu.Lock()
+	defer d.authMu.Unlock()
 	raw, err := d.credentials.Get(ctx, credentialID)
 	if err != nil {
 		return nil, err
 	}
 	var token oauthToken
-	if err := json.Unmarshal(raw, &token); err != nil || token.Access == "" || token.Account == "" ||
-		(!token.Expires.IsZero() && time.Now().After(token.Expires)) {
+	if err := json.Unmarshal(raw, &token); err != nil || token.Access == "" || token.Account == "" {
 		return nil, errAuth
+	}
+	if !token.Expires.IsZero() && time.Until(token.Expires) <= time.Minute {
+		if token.Refresh != "" && token.ClientID != "" {
+			form := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {token.Refresh}, "client_id": {token.ClientID}}
+			if token.ClientSecret != "" {
+				form.Set("client_secret", token.ClientSecret)
+			}
+			next, err := d.exchangeToken(ctx, form, errAuth)
+			if err != nil {
+				if !time.Now().Before(token.Expires) || ctx.Err() != nil {
+					return nil, err
+				}
+			} else {
+				next.Account, next.ClientID, next.ClientSecret = token.Account, token.ClientID, token.ClientSecret
+				if next.Refresh == "" {
+					next.Refresh = token.Refresh
+				}
+				encoded, err := json.Marshal(next)
+				if err != nil {
+					return nil, err
+				}
+				if err := d.credentials.Set(ctx, credentialID, encoded); err != nil {
+					return nil, err
+				}
+				token = next
+			}
+		} else if !time.Now().Before(token.Expires) {
+			return nil, errAuth
+		}
 	}
 	return &yandexProvider{store: d.store, http: d.http, token: token}, nil
 }
