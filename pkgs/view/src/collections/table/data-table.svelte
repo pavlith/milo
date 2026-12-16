@@ -56,7 +56,7 @@
             {#each columns as column (column.id)}
                 <col data-column-id={column.id} style:width={column.width} />
             {/each}
-            {#if actions}<col class="actions-col" style:width={actions.width} />{/if}
+            {#if actions}<col class:actions-col={!actions.header && !actions.width} style:width={actions.width} />{/if}
         </colgroup>
         <thead>
             <tr>

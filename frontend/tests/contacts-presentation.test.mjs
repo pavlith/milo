@@ -48,3 +48,23 @@ test("section disclosure uses a scoped caret animated from native expanded state
     assert.match(item, /transition: transform var\(--milo-motion-normal\)/);
     assert.match(item, /hidden=\{expanded === false\}/);
 });
+
+test("Contacts and Drive share directory tools while keeping provider settings outside the browser", () => {
+    const contacts = read("plugins/contact/shared/contact-list.svelte");
+    const drive = read("plugins/drive/frontend/src/cloud-browser.svelte");
+    for (const source of [contacts, drive]) {
+        assert.match(source, /<DirectoryToolbar\b/);
+        assert.match(source, /<FilterPopover\b/);
+        assert.match(source, /<FilterChips\b/);
+        assert.match(source, /<SelectionToolbar\b/);
+        assert.match(source, /selection=\{selectMode \?/);
+    }
+    assert.match(drive, /header: directoryControls/);
+    assert.doesNotMatch(drive, /<ColumnManager\b|<ViewSelector\b/);
+    assert.match(drive, /page: visiblePage/);
+    assert.match(drive, /<SelectionCheckbox\b/);
+    assert.match(read("plugins/contact/shared/contact-multi-select.svelte"), /<SelectionCheckbox\b/);
+    assert.match(read("pkgs/view/src/collections/selection-toolbar/selection-checkbox.svelte"), /toggleSelection\(value, id, limit\)/);
+    const sidebar = read("plugins/drive/frontend/src/sidebar.svelte");
+    assert.doesNotMatch(sidebar, /openSettings\(|t\("connect"\)/);
+});

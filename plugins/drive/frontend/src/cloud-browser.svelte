@@ -20,7 +20,7 @@
     import { createTableColumns, DataTable, TableText, type ColumnStorage, type TableColumn } from "@milo-platform/view/table";
     import { DateValue, EntityLabel } from "@milo-platform/view/presentation";
     import { paged } from "@milo-platform/view/pagination";
-    import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
+    import { SelectionCheckbox, SelectionToolbar } from "@milo-platform/view/selection-toolbar";
     import { toggleSelection, selectPage, resolveSelection } from "@milo-platform/view/selection";
     import { sizeLabel, type Entry, type PathItem, type Directory } from "../../shared/client";
     import { desktopClient, cloudTrash, cloudShared, cloudRecent, isCloud, rootFor, type Bridge, type Preferences, type Layout, type Operation, type DesktopList, defaultDriveColumns } from "../../shared/desktop-client";
@@ -126,6 +126,8 @@
     }
     const rows = $derived(cloud && !cloudSearch && search.trim() ? entries.items.filter(entry =>
         entry.name.toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale))) : entries.items);
+    const visiblePage = $derived({ items: rows, loaded: entries.loaded, loading: entries.loading,
+        failed: entries.failed, operation: entries.operation });
     const directoryEmpty = $derived(entries.loaded && !entries.loading && !entries.failed && !rows.length && !entries.next);
     const selectedEntries = $derived(resolveSelection(rows, selected, entry => entry.id));
     $effect(() => {
@@ -310,8 +312,8 @@
     {#if layout === "table"}
     <DataTable {tableId} items={rows} columns={schema} keyOf={(entry) => entry.id}
         minWidth="32rem" aria-label={t("title")} sort={cloudSearch ? undefined : selectedSort} sortBy={columns.sortBy}
-        page={{ page: entries, loading: t("loading"), failed: t("failed"), empty: t("empty"),
-            searching: !!search.trim(), noResults: t(cloudSearch && entries.next ? "searchMoreHint" : "noResults"),
+        page={{ page: visiblePage, loading: t("loading"), failed: t("failed"), empty: t("empty"),
+            searching: !!search.trim(), noResults: t(entries.next ? "searchMoreHint" : "noResults"),
             retry: retryEntries, feedbackAfter: true, feedback: directoryEmpty ? emptyDirectory : undefined,
             next: entries.next ? { label: t(cloudSearch ? "continueSearch" : "more"), load: entries.more } : undefined }}
         selected={entry => selected.includes(entry.id)} selection={selectMode ? { label: t("selectAll"), render: selectionCell, header: selectionHeader } : undefined}
@@ -331,8 +333,8 @@
         {/snippet}
     </DataTable>
     {:else}
-        <CollectionView page={entries} loading={t("loading")} failed={t("failed")} empty={t("empty")}
-            searching={!!search.trim()} noResults={t(cloudSearch && entries.next ? "searchMoreHint" : "noResults")} retry={retryEntries}
+        <CollectionView page={visiblePage} loading={t("loading")} failed={t("failed")} empty={t("empty")}
+            searching={!!search.trim()} noResults={t(entries.next ? "searchMoreHint" : "noResults")} retry={retryEntries}
             feedback={directoryEmpty ? emptyDirectory : undefined}
             next={entries.next ? { label: t(cloudSearch ? "continueSearch" : "more"), load: entries.more } : undefined}>
             {#if layout === "grid"}
@@ -376,9 +378,7 @@
 <FileOperation bind:this={operations} {bridge} {client} {t} confirmTrash={prefs?.confirmTrash} />
 {#snippet selectionHeader()}<Checkbox aria-label={t("selectAll")} checked={allSelected} indeterminate={selected.length > 0 && !allSelected} disabled={!rows.length || entries.loading} onchange={togglePage} />{/snippet}
 {#snippet selectionCell(entry: Entry)}
-    <Checkbox aria-label={t("selectItem") + " · " + entry.name}
-        checked={selected.includes(entry.id)} disabled={!selected.includes(entry.id) && selected.length >= batchLimit}
-        onchange={() => { selected = toggleSelection(selected, entry.id, batchLimit); }} />
+    <SelectionCheckbox bind:value={selected} id={entry.id} label={t("selectItem") + " · " + entry.name} limit={batchLimit} />
 {/snippet}
 {#snippet batchActions(disabled: boolean)}
     <Button variant="ghost" onclick={toggleSelectMode}>{t("done")}</Button>
