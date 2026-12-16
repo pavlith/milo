@@ -21,7 +21,9 @@ const domainIDs = new Set([...manifests.values()].flatMap(manifest => [
 ]));
 const bundledUI = "frontend/src/composition/android-plugins.ts";
 const bundledGo = new Set(["mobile/bundled/bundled.go", "mobile/bundled/mail.go"]);
+// These end-to-end Go fixtures instantiate real plugins; production runtime stays provider-neutral.
 const integrationFixtures = new Set([
+    "services/agent/domain_content_integration_test.go",
     "services/plugins/contact_mail_test.go",
     "services/plugins/drive_export_test.go",
     "services/plugins/i18n_test.go",
