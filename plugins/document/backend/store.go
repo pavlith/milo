@@ -48,7 +48,7 @@ func (s *Store) Close() error {
 }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", []string{schema, blockSchema, collectionSchema, recordSchema, collectionViewSchema, collectionLinkSchema})
+	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", []string{schema, blockSchema, collectionSchema, recordSchema, collectionViewSchema, collectionLinkSchema, collectionRollupSchema})
 	if err != nil {
 		return nil, err
 	}

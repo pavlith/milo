@@ -19,6 +19,12 @@ export type CollectionRelation = Ref & { name: string; targetCollectionId: strin
 export type RelationCount = { recordId: string; relationId: string; count: number };
 export type RecordBacklink = { relationId: string; relationName: string; recordId: string; recordTitle: string; collectionId: string; collectionTitle: string };
 export type BacklinkPage = { items: RecordBacklink[]; next: string };
+export const rollupOperations = ["count","sum","avg","min","max","count_true","percent_true","count_unique"] as const;
+export type RollupOperation = typeof rollupOperations[number];
+export type Rollup = Ref & { name: string; relationId: string; propertyId: string; operation: RollupOperation };
+export type RollupDefinition = Rollup & { valid: boolean };
+export type RollupValue = { recordId: string; rollupId: string; value: number | null };
+export type RollupPage = { definitions: RollupDefinition[]; values: RollupValue[] };
 export type RecordPage = { items: CollectionRecord[]; next: string };
 export type CellPage = { items: CellChange[]; next: string };
 export type RecordWrite = { id: string; revision: number; title: string; blockId: string };
@@ -56,6 +62,9 @@ export function collectionClient(transport: OwnedTransport) {
             mutate("relation-links-save", { id, revision, recordId: record.id, recordRevision: record.revision, relationId, targetIds }),
         relationCounts: ({ id, revision }: Ref, recordIds: string[], signal?: AbortSignal) => query<RelationCount[]>("relation-counts", { id, revision, recordIds }, signal),
         backlinks: (recordId: string, after = "", signal?: AbortSignal) => query<BacklinkPage>("record-backlinks", { recordId, after }, signal),
+        rollups: ({ id, revision }: Ref, recordIds: string[], signal?: AbortSignal) => query<RollupPage>("rollup-read", { id, revision, recordIds }, signal),
+        saveRollup: ({ id, revision }: Ref, rollup: Rollup) => mutate("rollup-save", { id, revision, rollup }),
+        removeRollup: ({ id, revision }: Ref, rollup: Ref) => mutate("rollup-delete", { id, revision, rollupId: rollup.id, rollupRevision: rollup.revision }),
         record: (id: string, signal?: AbortSignal) => query<CollectionRecord | null>("record-get", { id }, signal),
         cells: ({ id, revision }: Ref, recordId: string, after = "", signal?: AbortSignal) =>
             query<CellPage>("record-cells", { id, revision, recordId, after }, signal),

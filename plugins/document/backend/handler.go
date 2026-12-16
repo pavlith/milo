@@ -45,6 +45,8 @@ func Handler() milo.Handler {
 			"relation-save": local.ActionJSON((*Store).SaveRelation),
 			"relation-delete": local.ActionJSON((*Store).DeleteRelation),
 			"relation-links-save": local.ActionJSON((*Store).SaveRelationLinks),
+			"rollup-save": local.ActionJSON((*Store).SaveRollup),
+			"rollup-delete": local.ActionJSON((*Store).DeleteRollup),
 		},
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
 			"reference-matches": local.DataJSON((*Store).referenceMatches),
@@ -57,6 +59,7 @@ func Handler() milo.Handler {
 			"relation-list": local.DataJSON((*Store).ListRelations),
 			"relation-links": local.DataJSON((*Store).ReadRelationLinks),
 			"relation-counts": local.DataJSON((*Store).RelationCounts),
+			"rollup-read": local.DataJSON((*Store).ReadRollups),
 			"record-backlinks": local.DataJSON((*Store).RecordBacklinks),
 			"record-cells": local.DataJSON((*Store).ReadCells),
 			"record-get": local.DataJSON(func(s *Store, ctx context.Context, req documentID) (*Record, error) { return s.RecordMetadata(ctx, req.ID) }),

@@ -169,6 +169,18 @@
                 "title": "Save linked records",
                 "titleKey": "relationLinksSave",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.rollup-save",
+                "title": "Save rollup",
+                "titleKey": "rollupSave",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.rollup-delete",
+                "title": "Delete rollup",
+                "titleKey": "rollupDelete",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [

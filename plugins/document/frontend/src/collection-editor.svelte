@@ -4,6 +4,7 @@
     import { Input } from "@milo-platform/ui/input";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { groupBy } from "@milo-platform/view/grouping";
+    import RollupOptions from "./rollup-options.svelte";
     import RelationPicker from "./relation-picker.svelte";
     import Backlinks from "./record-backlinks.svelte";
     import ViewOptions from "./collection-view-options.svelte";
@@ -15,7 +16,7 @@
     import { resourceID, validResourceID } from "@milo-platform/plugin-ui/workspace";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
     import { owner, type DocumentClient, type Summary } from "./client";
-    import { propertyKinds, validCellValue, type Collection, type CollectionClient, type CollectionProperty, type PropertyKind, type CellValue, type RecordWrite, type CollectionViewConfig, type CollectionRelation, type RelationCount } from "./collections";
+    import { propertyKinds, validCellValue, type Collection, type CollectionClient, type CollectionProperty, type PropertyKind, type CellValue, type RecordWrite, type CollectionViewConfig, type CollectionRelation, type RelationCount, type Rollup, type RollupDefinition, type RollupValue } from "./collections";
     import { readCollectionPage, readReferencedRecord, type CollectionRow } from "./collection-page";
     import { translator, type Locale } from "./i18n";
 
@@ -31,6 +32,10 @@
     const id = fresh ? initial.slice(4) : initial;
     let relations = $state.raw<CollectionRelation[]>([]);
     let counts = $state.raw<Record<string,number>>({});
+    let rollups = $state.raw<RollupDefinition[]>([]);
+    let computed = $state.raw<Record<string,number|null>>({});
+    let linkedRollups = $state.raw<RollupDefinition[]>([]);
+    let linkedComputed = $state.raw<Record<string,number|null>>({});
     let linkedRecordID = $state("");
     let linkedRow = $state.raw<CollectionRow>();
     let linkedCounts = $state.raw<Record<string,number>>({});
@@ -68,10 +73,11 @@
         | { mode: "property"; id: string; name: string; kind: PropertyKind; create: boolean }
         | { mode: "record"; record: RecordWrite }
         | { mode: "cell"; row: CollectionRow; property: CollectionProperty; value: string }
+        | { mode: "rollup"; rollup: Rollup }
         | { mode: "relation"; relation: CollectionRelation }
         | { mode: "links"; row: CollectionRow; relation: CollectionRelation; targetIds: string[] }
         | { mode: "view"; item: { id: string; revision: number }; title: string; config: CollectionViewConfig }
-        | { mode: "delete"; target: "collection" | "record" | "property" | "view" | "relation"; relation?: CollectionRelation; row?: CollectionRow; property?: CollectionProperty; saved?: Summary };
+        | { mode: "delete"; target: "collection" | "record" | "property" | "view" | "relation" | "rollup"; rollup?: Rollup; relation?: CollectionRelation; row?: CollectionRow; property?: CollectionProperty; saved?: Summary };
     let draft = $state<Draft>();
     let kindLabels = $derived({text:t("cellText"), number:t("cellNumber"), checkbox:t("cellCheckbox"), date:t("cellDate"), reference:t("cellReference")});
     let orderedProperties = $derived.by(() => {
@@ -81,12 +87,13 @@
     });
     let columns = $derived<TableColumn[]>([{id:"title",title:t("recordTitle"),width:"16rem"},
         ...orderedProperties.map(property => ({id:property.id,title:property.name,width:"12rem"})),
-        ...relations.map(relation => ({id:"relation:"+relation.id,title:relation.name,width:"12rem"}))]);
+        ...relations.map(relation => ({id:"relation:"+relation.id,title:relation.name,width:"12rem"})),
+        ...rollups.map(rollup => ({id:"rollup:"+rollup.id,title:rollup.name,width:"12rem"}))]);
     let locked = $derived(busy || blocked || !!draft || failed || missing || canonicalFailed);
     $effect(() => onDirty(!!draft));
     $effect(() => {
         const target = linkedRecordID, item = collection;
-        linkedRow = undefined; linkedCounts = {}; linkedFailed = false; linkedLoading = false;
+        linkedRow = undefined; linkedCounts = {}; linkedRollups = []; linkedComputed = {}; linkedFailed = false; linkedLoading = false;
         if (!target || !item || busy || failed || missing) return;
         if (!validResourceID(target)) { linkedFailed = true; return; }
         const request = new AbortController();
@@ -95,8 +102,10 @@
             try {
                 const row = await readReferencedRecord(client,item,target,request.signal);
                 const values = await client.relationCounts(item,[row.id],request.signal);
+                const result = await client.rollups(item,[row.id],request.signal);
                 if (alive && !request.signal.aborted && linkedRecordID === target) {
                     linkedCounts = Object.fromEntries(values.map(value => [value.recordId+":"+value.relationId,value.count]));
+                    linkedRollups = result.definitions; linkedComputed = rollupMap(result.values);
                     linkedRow = row;
                 }
             } catch { if (alive && !request.signal.aborted && linkedRecordID === target) linkedFailed = true; }
@@ -170,19 +179,30 @@
                 else viewReset = true;
             }
             if (viewBroken) {
-                collection = item; relations = relationList; counts = {}; rows = []; next = ""; cursor = "";
+                const result = await client.rollups(item,[],request.signal);
+                if (!alive || request.signal.aborted) return;
+                collection = item; relations = relationList; rollups = result.definitions; computed = {}; counts = {}; rows = []; next = ""; cursor = "";
                 onTitle({en:item.title,ru:item.title}); await canonicalize(); return;
             }
             // A page cursor belongs to a particular collection revision and view.
             const effective = collection?.revision === item.revision ? after : "";
             const page = await readCollectionPage(client, item, effective, request.signal, view);
-            const linkCounts = await client.relationCounts(item,page.rows.map(row => row.id),request.signal);
+            const recordIds = page.rows.map(row => row.id);
+            const linkCounts = await client.relationCounts(item,recordIds,request.signal);
+            const result = await client.rollups(item,recordIds,request.signal);
             if (!alive || request.signal.aborted) return;
-            collection = item; relations = relationList; setCounts(linkCounts); rows = page.rows; next = page.next; cursor = effective;
+            collection = item; relations = relationList; rollups = result.definitions; computed = rollupMap(result.values); setCounts(linkCounts); rows = page.rows; next = page.next; cursor = effective;
             onTitle({en:item.title,ru:item.title});
             await canonicalize();
         } catch { if (alive && !request.signal.aborted) failed = true; }
         finally { if (alive && scope === request) busy = false; }
+    }
+    function rollupMap(items: RollupValue[]) { return Object.fromEntries(items.map(item => [item.recordId+":"+item.rollupId,item.value])); }
+    function rollupText(row: CollectionRow, def: RollupDefinition, linked = false) {
+        if (!def.valid) return t("rollupInvalid");
+        const value = (linked ? linkedComputed : computed)[row.id+":"+def.id];
+        if (value == null) return t("unset");
+        return new Intl.NumberFormat(locale === "ru" ? "ru-RU" : "en-US", {maximumFractionDigits: 6}).format(value) + (def.operation === "percent_true" ? "%" : "");
     }
     function setCounts(items: RelationCount[]) {
         counts = Object.fromEntries(items.map(item => [item.recordId+":"+item.relationId,item.count]));
@@ -231,12 +251,14 @@
         }
         if (((change.mode === "collection" || change.mode === "view") && !change.title.trim()) || (change.mode === "property" && !change.name.trim())) { invalid = true; return; }
         if (change.mode === "relation" && (!change.relation.name.trim() || !validResourceID(change.relation.targetCollectionId))) { invalid = true; return; }
+        if (change.mode === "rollup" && (!change.rollup.name.trim() || !relations.some(r => r.id === change.rollup.relationId) || (change.rollup.operation !== "count" && !validResourceID(change.rollup.propertyId)))) { invalid = true; return; }
         if (!item && change.mode !== "collection") return;
         busy = true; invalid = false;
         try {
             if (change.mode === "collection") await client.save({id,revision:item?.revision ?? 0},change.title.trim());
             else if (item) {
-                if (change.mode === "relation") await client.saveRelation(item,{...change.relation,name:change.relation.name.trim()});
+                if (change.mode === "rollup") await client.saveRollup(item,{...change.rollup,name:change.rollup.name.trim()});
+                else if (change.mode === "relation") await client.saveRelation(item,{...change.relation,name:change.relation.name.trim()});
                 else if (change.mode === "links") await client.saveRelationLinks(item,change.row,change.relation.id,[...change.targetIds]);
                 else if (change.mode === "view") {
                     await client.saveView(item,change.item,change.title.trim(),change.config);
@@ -250,6 +272,7 @@
                     if (!alive) return;
                     selectedView = ""; baseView = undefined; viewModified = false; viewBroken = false; config = defaultConfig(); viewVersion++;
                 }
+                else if (change.target === "rollup" && change.rollup) await client.removeRollup(item,change.rollup);
                 else if (change.target === "relation" && change.relation) await client.removeRelation(item,change.relation);
                 else if (change.target === "record" && change.row) {
                     await client.removeRecord(item,change.row);
@@ -327,6 +350,9 @@
                     {#each relations as relation (relation.id)}
                         <div class="record-property"><span>{relation.name}</span>{@render relationValue(row,relation,true)}</div>
                     {/each}
+                    {#each linkedRollups as rollup (rollup.id)}
+                        <div class="record-property"><span>{rollup.name}</span><span>{rollupText(row,rollup,true)}</span></div>
+                    {/each}
                     <div class="controls">{@render rowActions(row)}</div>
                     {#key row.id+":"+collection.revision}<Backlinks {client} {locale} id={row.id} disabled={locked} onOpen={openRecord} />{/key}
                 {/if}
@@ -374,11 +400,25 @@
                 </div>
             {/each}
         </details>
+        <details>
+            <summary>{t("rollups")}</summary>
+            <p>{t("rollupLive")}</p>
+            <Button size="sm" disabled={locked || rollups.length >= 16 || !relations.length} onclick={() => start({mode:"rollup",rollup:{id:resourceID(),revision:0,name:"",relationId:relations[0]?.id ?? "",propertyId:"",operation:"count"}})}>{t("rollupNew")}</Button>
+            {#each rollups as rollup (rollup.id)}
+                <div class="property">
+                    <span>{rollup.name} · {rollup.operation.toUpperCase()}{rollup.valid ? "" : " · "+t("rollupInvalid")}</span>
+                    <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"rollup",rollup:{id:rollup.id,revision:rollup.revision,name:rollup.name,relationId:rollup.relationId,propertyId:rollup.propertyId,operation:rollup.operation}})}>{t("edit")}</Button>
+                    <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",target:"rollup",rollup})}>{t("rollupDelete")}</Button>
+                </div>
+            {/each}
+        </details>
     {/if}
     {#if draft}
         <section class="draft" aria-label={t("edit")}>
             {#if draft.mode === "collection"}
                 <label>{t("collectionTitle")}<Input bind:value={draft.title} disabled={busy || blocked} maxlength={220} /></label>
+            {:else if draft.mode === "rollup"}
+                <RollupOptions {client} {locale} {relations} rollup={draft.rollup} disabled={busy || blocked} onChange={(value) => { if (draft?.mode === "rollup") draft.rollup = value; }} />
             {:else if draft.mode === "relation"}
                 <label>{t("relationName")}<Input bind:value={draft.relation.name} disabled={busy || blocked} maxlength={120} /></label>
                 {#if draft.relation.revision === 0}
@@ -426,11 +466,11 @@
                 </label>
                 <Button size="sm" variant="outline" disabled={busy || blocked} onclick={() => save(true)}>{t("clear")}</Button>
             {:else}
-                <p>{t("confirmRemove")}: {draft.row?.title ?? draft.property?.name ?? draft.saved?.title ?? draft.relation?.name ?? collection?.title}</p>
+                <p>{t("confirmRemove")}: {draft.row?.title ?? draft.property?.name ?? draft.saved?.title ?? draft.relation?.name ?? draft.rollup?.name ?? collection?.title}</p>
             {/if}
             {#if invalid}<p role="alert">{t("collectionInvalid")}</p>{/if}
             <div class="controls">
-                <Button size="sm" disabled={busy || blocked || failed || missing} onclick={() => save()}>{draft.mode === "delete" ? t("confirmRemove") : draft.mode === "collection" ? t("collectionSave") : draft.mode === "property" ? t("propertySave") : draft.mode === "view" ? t("viewSave") : draft.mode === "relation" ? t("relationSave") : draft.mode === "links" ? t("relationLinksSave") : t("recordSave")}</Button>
+                <Button size="sm" disabled={busy || blocked || failed || missing} onclick={() => save()}>{draft.mode === "delete" ? t("confirmRemove") : draft.mode === "collection" ? t("collectionSave") : draft.mode === "property" ? t("propertySave") : draft.mode === "view" ? t("viewSave") : draft.mode === "rollup" ? t("rollupSave") : draft.mode === "relation" ? t("relationSave") : draft.mode === "links" ? t("relationLinksSave") : t("recordSave")}</Button>
                 <Button size="sm" variant="outline" disabled={busy || blocked || !collection} onclick={() => { draft = undefined; invalid = false; }}>{t("cancel")}</Button>
             </div>
         </section>
@@ -495,6 +535,9 @@
         {#each relations as relation (relation.id)}
             <div class="record-property"><span>{relation.name}</span>{@render relationValue(row,relation)}</div>
         {/each}
+        {#each rollups as rollup (rollup.id)}
+            <div class="record-property"><span>{rollup.name}</span><span>{rollupText(row,rollup)}</span></div>
+        {/each}
         <div class="controls">{@render rowActions(row)}</div>
     </div>
 {/snippet}
@@ -504,6 +547,9 @@
             {#snippet cell(row, column)}
                 {#if column.id === "title"}
                     {@render editTitle(row)}
+                {:else if column.id.startsWith("rollup:")}
+                    {@const rollup = rollups.find(item => "rollup:"+item.id === column.id)}
+                    {#if rollup}<span>{rollupText(row,rollup)}</span>{/if}
                 {:else if column.id.startsWith("relation:")}
                     {@const relation = relations.find(item => "relation:"+item.id === column.id)}
                     {#if relation}{@render relationValue(row,relation)}{/if}

@@ -504,3 +504,33 @@ and source collection/title metadata. It is not a revision-pinned multi-page
 snapshot; refresh re-reads current data. No automatic reciprocal relation
 definition is created. Relation sorting/filtering/grouping, per-view
 relation column configuration and rollups remain follow-up.
+
+## D03f.3 — read-time rollups
+
+Migration 7 persists only rollup definitions (stable ID, revision,
+relation, target scalar property, operation), not derived cells.
+Each collection allows up to 16 definitions. COUNT counts linked
+records; SUM/AVG/MIN/MAX accept numeric properties; COUNT_TRUE and
+PERCENT_TRUE accept checkbox properties; COUNT_UNIQUE counts distinct
+non-null typed values of a scalar property. SUM and counts return zero
+for empty sets; AVG/MIN/MAX and PERCENT_TRUE return null when their
+denominator/input set is empty. PERCENT_TRUE uses all linked records,
+including unset checkboxes, as its denominator and returns 0–100.
+Numeric aggregations use SQLite floating-point semantics, not decimal
+financial arithmetic.
+
+Definitions are edited using source collection and definition CAS.
+Deleted relation/target property dependencies are retained as invalid
+definitions; no misleading zero is returned. Explicit edit repairs
+them. Collection deletion tombstones its own definitions. Rollups
+cannot target another rollup, eliminating recursive evaluation.
+
+rollup-read accepts up to one page of record IDs and returns definitions
+and numeric/null values calculated in a single read transaction against
+live target data. The result is a read-time snapshot; target edits do
+not bump source collection revision, and pages are not a globally
+revision-pinned computed snapshot. Reload recalculates; no persistent
+cache or live cross-window invalidation is added. Rollups render as
+read-only columns/cards in all layouts and the linked-record panel.
+Sorting/filtering/grouping and saved visibility/order of derived columns
+are deferred.
