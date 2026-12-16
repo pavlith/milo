@@ -32,7 +32,7 @@
             {#snippet title()}<Dialog.Title tabindex={-1} class="text-sm font-semibold">{$t(dialog.entry.title)}</Dialog.Title>{/snippet}
             {#snippet actions()}<Dialog.Close label={$t("workbench.layout.close", $t(dialog.entry.title))} />{/snippet}
         </ModalHeader>
-        <div class={["flex min-h-0 flex-col", dialog.entry.compact ? "h-[min(10rem,65dvh)]" : "h-[min(37rem,75dvh)]"]}>
+        <div class={["flex min-h-0 flex-col", dialog.entry.compact ? "h-[min(9rem,55dvh)]" : "h-[min(32rem,75dvh)]"]}>
             <ContributionContent entry={dialog.entry} props={dialog.props} />
         </div>
 
