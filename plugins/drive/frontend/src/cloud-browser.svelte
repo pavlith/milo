@@ -37,13 +37,14 @@
     let operations: FileOperation;
     let prefs = $state.raw<Preferences>();
     const writable = $derived(!trash && resource !== cloudShared && resource !== cloudRecent);
+    const cloudSearch = $derived(cloud && writable && global && !!search.trim());
     const tableId = $derived(cloud ? "drive.cloud" : "drive.local");
     const schema = $derived<TableColumn[]>([
-        { id: "name", title: t("name"), sortable: true, hideable: false },
-        { id: "size", title: t("size"), sortable: true, align: "end" },
+        { id: "name", title: t("name"), sortable: !cloudSearch, hideable: false },
+        { id: "size", title: t("size"), sortable: !cloudSearch, align: "end" },
         { id: "type", title: t("type"), sortable: !cloud },
-        { id: "created", title: t("created"), sortable: true },
-        { id: "updated", title: t("updated"), sortable: true },
+        { id: "created", title: t("created"), sortable: !cloudSearch },
+        { id: "updated", title: t("updated"), sortable: !cloudSearch },
     ]);
     const columns = $derived(createTableColumns(tableId, () => schema, columnStorage));
     const selectedSort = $derived(columns.sort);
@@ -51,14 +52,14 @@
     const dateFormat = $derived(new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }));
     const entries = paged(async (after, signal) => {
         const result = await client.list({ resource, after, sort: serverSort, mixed: !foldersFirst,
-            search: cloud ? undefined : search, global: !cloud && global && !trash }, signal);
+            search: cloud && !cloudSearch ? undefined : search, global: cloud ? cloudSearch : global && !trash }, signal);
         if (!after && !signal.aborted) path = result.path;
         return result;
     }, "", (entry: Entry) => entry.id);
-    const rows = $derived(cloud && search.trim() ? entries.items.filter(entry =>
+    const rows = $derived(cloud && !cloudSearch && search.trim() ? entries.items.filter(entry =>
         entry.name.toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale))) : entries.items);
     $effect(() => {
-        resource; serverSort; foldersFirst; if (!cloud) { search; global; }
+        resource; serverSort; foldersFirst; cloudSearch; if (!cloud || cloudSearch) { search; global; }
         untrack(() => { entries.invalidate(true); void entries.refresh(); });
         return () => entries.invalidate();
     });
@@ -133,10 +134,11 @@
     {#if error}<ErrorState message={error} />{/if}
     {#if layout === "table"}
     <DataTable {tableId} items={rows} columns={columns.visible} keyOf={(entry) => entry.id}
-        minWidth="32rem" aria-label={t("title")} sort={selectedSort} sortBy={columns.sortBy}
+        minWidth="32rem" aria-label={t("title")} sort={cloudSearch ? undefined : selectedSort} sortBy={columns.sortBy}
         page={{ page: entries, loading: t("loading"), failed: t("failed"), empty: t("empty"),
+            searching: !!search.trim(), noResults: t(cloudSearch && entries.next ? "searchMoreHint" : "noResults"),
             retry: retryEntries, feedbackAfter: true,
-            next: entries.next ? { label: t("more"), load: entries.more } : undefined }}
+            next: entries.next ? { label: t(cloudSearch ? "continueSearch" : "more"), load: entries.more } : undefined }}
         actions={{ label: t("actions"), render: rowActions }}>
         {#snippet cell(entry, column)}
             {#if column.id === "name"}
@@ -154,8 +156,8 @@
     </DataTable>
     {:else}
         <CollectionView page={entries} loading={t("loading")} failed={t("failed")} empty={t("empty")}
-            searching={!!search.trim()} noResults={t("noResults")} retry={retryEntries}
-            next={entries.next ? { label: t("more"), load: entries.more } : undefined}>
+            searching={!!search.trim()} noResults={t(cloudSearch && entries.next ? "searchMoreHint" : "noResults")} retry={retryEntries}
+            next={entries.next ? { label: t(cloudSearch ? "continueSearch" : "more"), load: entries.more } : undefined}>
             <ListView items={rows} keyOf={entry => entry.id}>
                 {#snippet row(entry)}
                     <ListItem class="plugin-list-row">
@@ -187,7 +189,7 @@
                 </EntityLink>
                 {/if}
 {/snippet}
-{#snippet searchControl()}<SearchInput value={search} label={t(cloud ? "filterLoaded" : "filterInView")} clearLabel={t("clear")} maxlength={192} change={value => { search = value; }} />
-    {#if !cloud && !trash}<FilterButton label={t("searchAll")} active={global} onclick={() => { global = !global; }} />{/if}
+{#snippet searchControl()}<SearchInput value={search} label={t(cloud && global && writable ? "searchAll" : cloud ? "filterLoaded" : "filterInView")} clearLabel={t("clear")} maxlength={192} change={value => { search = value; }} />
+    {#if writable}<FilterButton label={t("searchAll")} active={global} onclick={() => { global = !global; }} />{/if}
 {/snippet}
 {#snippet viewControl()}<ViewSelector label={t("view")} value={layout} list={t("list")} table={t("table")} change={value => { layout = value; }} />{/snippet}

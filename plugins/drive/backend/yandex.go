@@ -269,6 +269,9 @@ func (y *yandexProvider) entry(ctx context.Context, id string) (Entry, error) {
 }
 
 func (y *yandexProvider) list(ctx context.Context, req browseRequest) (Directory, error) {
+	if req.Global {
+		return y.searchFiles(ctx, req)
+	}
 	result := Directory{Items: []Entry{}, Path: []PathItem{}}
 	offset, err := pageOffset(req.After)
 	if err != nil {
@@ -588,8 +591,139 @@ func (y *yandexProvider) upload(ctx context.Context, value string, input io.Read
 	return nil
 }
 
-// Disk REST offers a paginated flat file listing. The Header's bounded result
-// set searches immediate matches and paths already encountered during browsing.
+const cloudSearchPage = 100
+
+func matchesCloudName(value, query string) bool {
+	name := strings.ToLower(path.Base(value))
+	for _, term := range strings.Fields(strings.ToLower(query)) {
+		if !strings.Contains(name, term) {
+			return false
+		}
+	}
+	return true
+}
+
+// searchFiles searches one bounded window of the flat file listing.
+// Its continuation counts remote items examined, not matching items;
+// even an empty result page can have a continuation.
+func (y *yandexProvider) searchFiles(ctx context.Context, req browseRequest) (Directory, error) {
+	result := Directory{Items: []Entry{}, Path: []PathItem{}}
+	if !local.TextOK(req.Search, 192) || strings.TrimSpace(req.Search) == "" || req.Folders {
+		return result, local.Invalid()
+	}
+	offset, err := pageOffset(req.After)
+	if err != nil {
+		return result, err
+	}
+	var page remotePage
+	params := url.Values{"limit": {strconv.Itoa(cloudSearchPage)}, "offset": {strconv.Itoa(offset)}}
+	if _, err := y.api(ctx, http.MethodGet, diskAPI+"/resources/files", params, &page); err != nil {
+		return result, err
+	}
+	var paths []string
+	var matches []remoteResource
+	examined := 0
+	for _, item := range page.Items {
+		examined++
+		if strings.HasPrefix(item.Path, "disk:/") && item.Path != "disk:/" && item.Type == "file" {
+			paths = append(paths, item.Path, parentPath(item.Path))
+			if matchesCloudName(item.Path, req.Search) {
+				matches = append(matches, item)
+			}
+		}
+		if len(matches) == pageSize {
+			break
+		}
+	}
+	ids, err := y.pathIDs(ctx, paths)
+	if err != nil {
+		return result, err
+	}
+	for _, item := range matches {
+		result.Items = append(result.Items, y.model(item, ids))
+	}
+	next := offset + examined
+	if examined > 0 && (examined < len(page.Items) ||
+		(page.Total != nil && next < *page.Total) ||
+		(page.Total == nil && len(page.Items) >= cloudSearchPage)) {
+		result.Next = strconv.Itoa(next)
+	}
+	return result, nil
+}
+
+// Header search is latency bounded. A cached path is only a candidate, not
+// evidence that the remote resource still exists. Do not hold SQL rows open
+// during network requests.
+func (y *yandexProvider) searchHeader(ctx context.Context, text string, limit int) []protocol.Result {
+	if limit < 1 || strings.TrimSpace(text) == "" {
+		return nil
+	}
+	var result []protocol.Result
+	seen := map[string]bool{}
+	appendMatch := func(id, value string) {
+		if len(result) >= limit || id == "" || seen[id] || id == cloudRoot {
+			return
+		}
+		seen[id] = true
+		result = append(result, protocol.Result{ID: id, Title: path.Base(value),
+			Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": id}}})
+	}
+	// Prefer a live page so new remote files can appear even when cached
+	// candidates would otherwise fill the entire result set.
+	page, scanErr := y.searchFiles(ctx, browseRequest{Global: true, Search: text})
+	if scanErr == nil {
+		for _, item := range page.Items {
+			appendMatch(item.ID, item.Path)
+		}
+	}
+	if len(result) >= limit || ctx.Err() != nil {
+		return result
+	}
+	type candidate struct{ id, value string }
+	var candidates []candidate
+	rows, err := y.store.QueryContext(ctx, "SELECT id,path FROM cloud_paths WHERE account=? AND substr(path,1,6)='disk:/' ORDER BY path", y.token.Account)
+	if err == nil {
+		for rows.Next() && len(candidates) < 32 {
+			var item candidate
+			if rows.Scan(&item.id, &item.value) == nil && !seen[item.id] && matchesCloudName(item.value, text) {
+				candidates = append(candidates, item)
+			}
+		}
+		rows.Close()
+	}
+	for _, item := range candidates {
+		if len(result) >= limit || ctx.Err() != nil {
+			break
+		}
+		meta, err := y.metadata(ctx, item.value)
+		if err != nil {
+			if errors.Is(err, errNotFound) {
+				// Compare both ID and path so a concurrent confirmed move
+				// cannot remove its relocated mapping.
+				_, _ = y.store.ExecContext(ctx, "DELETE FROM cloud_paths WHERE account=? AND id=? AND path=?", y.token.Account, item.id, item.value)
+			}
+			continue
+		}
+		if meta.Type != "file" && meta.Type != "dir" {
+			continue
+		}
+		value, err := y.resolve(ctx, item.id)
+		if err == nil && value == item.value {
+			appendMatch(item.id, value)
+		}
+	}
+	for scanErr == nil && page.Next != "" && len(result) < limit && ctx.Err() == nil {
+		page, scanErr = y.searchFiles(ctx, browseRequest{Global: true, Search: text, After: page.Next})
+		if scanErr != nil {
+			break
+		}
+		for _, item := range page.Items {
+			appendMatch(item.ID, item.Path)
+		}
+	}
+	return result
+}
+
 func (d *desktopDrive) searchCloud(ctx context.Context, text string, limit int) []protocol.Result {
 	ctx, cancel := context.WithTimeout(ctx, 1200*time.Millisecond)
 	defer cancel()
@@ -597,53 +731,5 @@ func (d *desktopDrive) searchCloud(ctx context.Context, text string, limit int) 
 	if err != nil {
 		return nil
 	}
-	var result []protocol.Result
-	seen := map[string]bool{}
-	appendMatch := func(id, value string) {
-		if len(result) >= limit || seen[id] || id == cloudRoot {
-			return
-		}
-		seen[id] = true
-		result = append(result, protocol.Result{ID: id, Title: path.Base(value),
-			Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": id}}})
-	}
-	rows, err := d.store.QueryContext(ctx, "SELECT id,path FROM cloud_paths WHERE account=? AND substr(path,1,6)='disk:/'", y.token.Account)
-	if err == nil {
-		for rows.Next() && len(result) < limit {
-			var id, value string
-			if rows.Scan(&id, &value) == nil && strings.Contains(strings.ToLower(path.Base(value)), strings.ToLower(text)) {
-				appendMatch(id, value)
-			}
-		}
-		rows.Close()
-	}
-	if len(result) >= limit {
-		return result
-	}
-	const searchLimit = 100
-	pattern := strings.ToLower(strings.TrimSpace(text))
-	for offset := 0; ctx.Err() == nil && len(result) < limit; offset += searchLimit {
-		var page remotePage
-		params := url.Values{"limit": {strconv.Itoa(searchLimit)}, "offset": {strconv.Itoa(offset)}, "fields": {"items.path"}}
-		if _, err := y.api(ctx, http.MethodGet, diskAPI+"/resources/files", params, &page); err != nil {
-			break
-		}
-		var matches []string
-		for _, item := range page.Items {
-			if strings.HasPrefix(item.Path, "disk:/") && strings.Contains(strings.ToLower(path.Base(item.Path)), pattern) {
-				matches = append(matches, item.Path)
-			}
-		}
-		ids, err := y.pathIDs(ctx, matches)
-		if err != nil {
-			break
-		}
-		for _, match := range matches {
-			appendMatch(ids[match], match)
-		}
-		if len(page.Items) < searchLimit {
-			break
-		}
-	}
-	return result
+	return y.searchHeader(ctx, text, limit)
 }
