@@ -89,9 +89,11 @@ test("Mail sidebar shares disclosure branches while mounting folder queries only
     assert.ok(tree.includes("{#each items as item (keyOf(item))}"));
     assert.match(tree, /\{#if open\}\s*\{@render branchChildren\(item\)\}/);
     const sidebar = read("plugins/mail/frontend/src/sidebar.svelte");
-    assert.ok(sidebar.includes("@milo-platform/view/tree"));
-    assert.match(sidebar, /expanded=\{isOpen\} \{controls\}/);
-    assert.match(sidebar, /\{#snippet branchChildren\(account\)\}\s*<FolderPicker/);
+    assert.match(sidebar, /<NavigationItem[^>]+expanded=\{expanded.has\(account.id\)\}[^>]+controls=\{[^}]+\} lazy/);
+    assert.match(sidebar, /\{#snippet children\(\)\}\s*<FolderPicker/);
+    const navigation = read("pkgs/ui/src/components/sidebar/navigation-item.svelte");
+    assert.match(navigation, /hidden=\{expanded === false\}/);
+    assert.match(navigation, /\{#if !lazy \|\| expanded !== false\}\{@render children\(\)\}/);
 });
 
 test("presenter lookup is caller-owned and rejects inherited properties", () => {

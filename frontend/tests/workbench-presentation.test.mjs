@@ -294,7 +294,8 @@ test("each bundled desktop plugin contributes its own settings page", () => {
         assert.ok(pages[0].titleKey);
         assert.ok(pages[0].descriptionKey);
         const app = read("plugins/" + name + "/frontend/src/app.svelte");
-        assert.match(app, /\.kind === "settings"/);
+        if (name === "drive") assert.match(app, /bridge\.surface\.id === owner \+ "\.settings"/);
+        else assert.match(app, /\.kind === "settings"/);
     }
     const mail = read("plugins/mail/accounts.svelte");
     const drive = read("plugins/drive/frontend/src/settings.svelte");
@@ -311,4 +312,16 @@ test("each bundled desktop plugin contributes its own settings page", () => {
     const bridge = read("frontend/src/lib/modules/plugins/controller.ts");
     assert.match(bridge, /kind === "settings" \? entry.id/);
     assert.match(bridge, /resource !== allowedResource/);
+});
+
+test("CardDAV account operations belong to Contacts settings, not navigation", () => {
+    const page = read("plugins/contact/shared/contact-settings.svelte");
+    const carddav = read("plugins/contact/shared/carddav-settings.svelte");
+    assert.match(page, /\{#if !mobile\}<CardDAVSettings/);
+    assert.match(carddav, /<SettingsGroup title=\{t\("carddavTitle"\)\}/);
+    assert.match(carddav, /type="password"/);
+    assert.match(carddav, /input.value = ""/);
+    assert.match(carddav, /command: "sync"/);
+    assert.match(carddav, /command: "disconnect"/);
+    assert.doesNotMatch(read("plugins/contact/frontend/src/sidebar.svelte"), /cardDAV\(|carddavConnect/);
 });

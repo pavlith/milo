@@ -54,7 +54,8 @@ test("embedded modal forms constrain scrolling to their body and keep the footer
     assert.match(surface, /root\.dataset\.miloSurface = connected\.surface\.kind/);
     assert.match(sizing, /html\[data-milo-surface="dialog"\]:has\(\[data-slot="modal-layout"\]\[data-embedded\], \[data-slot="modal-form"\]\)/);
     assert.match(sizing, /block-size: 100%;[\s\S]*min-block-size: 0;[\s\S]*overflow: hidden/);
-    assert.match(form, /data-slot="modal-form"[^>]+flex-1[^>]+overflow-hidden/);
+    assert.match(form, /data-slot=\{variant === "modal" \? "modal-form" : "entity-form"\}/);
+    assert.match(form, /form\.modal\s*\{[^}]*block-size: 100%;[^}]*min-block-size: 0;[^}]*flex: 1;[^}]*overflow: hidden/);
     assert.match(form, /<ModalBody>[\s\S]*<\/ModalBody>\s*<ModalFooter>/);
     assert.match(body, /min-h-0[^"]+overflow-y-auto[^"]+scrollbar-gutter:stable/);
     assert.match(body, /data-slot="modal-body-content"/);
