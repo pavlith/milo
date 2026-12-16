@@ -19,6 +19,7 @@ export type {
     Manifest,
     Menu,
     SearchProvider,
+    SidebarAction,
     View,
     ViewNavigation
 } from "./models.js";

@@ -61,7 +61,7 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     onAppearance: (listener: (appearance: Appearance) => void) => () => void;
     onResources: (listener: (resources: readonly ActiveResource[]) => void) => () => void;
     /** Opt in to the host primary-view refresh action for this surface. */
-    onRefresh: (listener: () => void) => () => void;
+    onRefresh: (listener: () => void | Promise<void>) => () => void;
     /** Ask a primary view in the same activation to reload its data. */
     refreshView: (id: string) => void;
     /** Refresh this activation's subscribed surfaces after a durable data change. */
@@ -109,7 +109,7 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     }
     let resources: readonly ActiveResource[] = [];
     const resourceListeners = new Set<(resources: readonly ActiveResource[]) => void>();
-    const refreshListeners = new Set<() => void>();
+    const refreshListeners = new Set<() => void | Promise<void>>();
     const dataListeners = new Set<() => void>();
     let connected = false;
     let closed = false;
@@ -205,7 +205,7 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                         if (closed) return () => {};
                         const first = refreshListeners.size === 0;
                         refreshListeners.add(listener);
-                        if (first) port.postMessage({ type: "milo.refresh.ready", ready: true });
+                        if (first) port.postMessage({ type: "milo.refresh.ready", ready: true, completion: true });
                         return () => {
                             if (!refreshListeners.delete(listener) || closed) return;
                             if (!refreshListeners.size) port.postMessage({ type: "milo.refresh.ready", ready: false });
@@ -263,7 +263,10 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                 return;
             }
             if (event.data?.type === "milo.refresh") {
-                for (const listener of refreshListeners) listener();
+                const id = event.data.id;
+                void Promise.allSettled([...refreshListeners].map(async (listener) => listener())).then(() => {
+                    if (!closed && Number.isSafeInteger(id)) port.postMessage({ type: "milo.refresh.done", id });
+                });
                 return;
             }
             if (event.data?.type === "milo.data.changed") {

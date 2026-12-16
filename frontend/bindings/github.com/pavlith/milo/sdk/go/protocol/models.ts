@@ -45,6 +45,7 @@ export interface Contributions {
     "dialogs"?: Dialog[] | null;
     "editors"?: Editor[] | null;
     "menus"?: Menu[] | null;
+    "sidebarActions"?: SidebarAction[] | null;
     "headerActions"?: HeaderAction[] | null;
     "panels"?: Entry[] | null;
     "settingsPages"?: Entry[] | null;
@@ -157,6 +158,22 @@ export interface SearchProvider {
     "icon"?: string;
     "order"?: number;
     "scope"?: string;
+}
+
+export interface SidebarAction {
+    "id": string;
+    "title": string;
+    "titleKey"?: string;
+    "description"?: string;
+    "descriptionKey"?: string;
+    "icon"?: string;
+    "order"?: number;
+    "target": string;
+    "action": string;
+    "args"?: { [_ in string]?: string } | null;
+    "placement": string;
+    "visibility"?: string;
+    "destructive"?: boolean;
 }
 
 export interface View {

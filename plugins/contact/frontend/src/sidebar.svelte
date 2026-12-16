@@ -7,7 +7,6 @@
     import { latestRequest } from "@milo-platform/view/pagination";
     import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
     import FolderIcon from "@lucide/svelte/icons/folder";
-    import PlusIcon from "@lucide/svelte/icons/plus";
     import SettingsIcon from "@lucide/svelte/icons/settings-2";
     import ContactsTabs from "../../shared/contacts-tabs.svelte";
     import { sectionResource, type ContactClient, type Group } from "../../shared/client";
@@ -93,10 +92,6 @@
                 onclick={() => { expanded = !expanded; }}>
                 {#snippet icon()}<ChevronDownIcon class="contact-sidebar-chevron" aria-hidden="true" />{/snippet}
             </NavigationItem>
-            <Button variant="ghost" size="icon-xs" aria-label={t("newGroup")} title={t("newGroup")}
-                onclick={() => void client.createGroup().catch(() => { failedSection = "groups"; })}>
-                <PlusIcon aria-hidden="true" />
-            </Button>
         </div>
         <div id={groupList} class="contact-sidebar-body" hidden={!expanded}>
             <NavigationItem label={t("manageGroups")} selected={lastSection === "groups"} onclick={() => browse("groups")}>

@@ -39,3 +39,27 @@ test("refresh stays isolated to its own view", () => {
     first.refresh.run();
     assert.deepEqual(calls, ["first"]);
 });
+
+test("an asynchronous refresh blocks repeats and a stale completion cannot clear replacement busy state", async () => {
+    const { refresh, attach } = createViewRefresh();
+    const completion = Promise.withResolvers();
+    const replacement = Promise.withResolvers();
+    let calls = 0;
+    attach(() => {
+        calls++;
+        return completion.promise;
+    });
+    refresh.run();
+    refresh.run();
+    assert.equal(calls, 1);
+    assert.equal(get(refresh.busy), true);
+
+    attach(() => replacement.promise);
+    refresh.run();
+    completion.resolve();
+    await completion.promise;
+    assert.equal(get(refresh.busy), true);
+    replacement.resolve();
+    await replacement.promise;
+    assert.equal(get(refresh.busy), false);
+});

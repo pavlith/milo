@@ -31,7 +31,7 @@
         surface: Omit<Surface, "theme" | "locale">;
         documentSource: () => Promise<string>;
         subscribeResources?: (publish: (resources: readonly ActiveResource[]) => void) => () => void;
-        attachRefresh?: (handler: () => void) => () => void;
+        attachRefresh?: (handler: () => void | Promise<void>) => () => void;
         refreshView?: (id: string) => void;
         surfaceState?: { read: () => string | undefined; write: (value: string) => void };
         setResourceDirty?: (value: unknown) => boolean;
@@ -69,6 +69,8 @@
         const inflight = new Map<number, AbortController>();
         let port: MessagePort | undefined;
         let detachRefresh: (() => void) | undefined;
+        let refreshID = 0;
+        let finishRefresh: (() => void) | undefined;
         let loads = 0;
         let handshakeTimer: ReturnType<typeof setTimeout> | undefined;
         const diagnostic = (reason: Failure | "handshake") => {
@@ -175,13 +177,30 @@
                     if (typeof data.id === "string") refreshView?.(data.id);
                     return;
                 }
-                // Optional UI-only capability on this already authenticated port.
+                if (data?.type === "milo.refresh.done") {
+                    if (data.id === refreshID) finishRefresh?.();
+                    return;
+                }
+                // API v1 frames may opt in with or without completion acknowledgements.
                 if (data?.type === "milo.refresh.ready") {
                     if (data.ready === true && !detachRefresh && attachRefresh) {
+                        const acknowledges = data.completion === true;
                         detachRefresh = attachRefresh(() => {
-                            if (!lifetime.signal.aborted) port?.postMessage({ type: "milo.refresh" });
+                            if (lifetime.signal.aborted) return;
+                            const id = ++refreshID;
+                            port?.postMessage({ type: "milo.refresh", id });
+                            if (!acknowledges) return;
+                            return new Promise<void>((resolve) => {
+                                const timeout = setTimeout(() => finishRefresh?.(), 8_000);
+                                finishRefresh = () => {
+                                    finishRefresh = undefined;
+                                    clearTimeout(timeout);
+                                    resolve();
+                                };
+                            });
                         });
                     } else if (data.ready === false) {
+                        finishRefresh?.();
                         detachRefresh?.();
                         detachRefresh = undefined;
                     }
@@ -252,6 +271,7 @@
             clearTimeout(handshakeTimer);
             stopResources?.();
             stopData?.();
+            finishRefresh?.();
             detachRefresh?.();
             detachRefresh = undefined;
             observer.disconnect();

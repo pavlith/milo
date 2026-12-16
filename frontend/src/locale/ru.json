@@ -152,6 +152,8 @@
     "workbench.view.moveDown": "Переместить вниз",
     "workbench.view.moveSecondary": "Переместить в дополнительную боковую панель",
     "workbench.view.movePrimary": "Вернуть в основную боковую панель",
+    "workbench.view.create": "Создать объект в «{0}»",
+    "workbench.view.actions": "Действия для «{0}»",
     "workbench.view.refresh": "Обновить «{0}»",
     "workbench.layout.close": "Закрыть «{0}»",
     "workbench.panel": "Нижняя панель",

@@ -76,3 +76,25 @@ test("view layout migrates existing collapse preferences, validates entries, and
     saveViewState(storage, defaultViewState());
     assert.equal(values.size, 0);
 });
+
+test("sidebar controls inherit action metadata and dispatch only in their contribution scope", async () => {
+    const { ActionRegistry } = await import("@milo-platform/workbench/actions/registry");
+    const { sidebarControls } = await import("@milo-platform/workbench/components/sidebar-actions");
+    const registry = new ActionRegistry(() => context, () => {});
+    const run = [];
+    const ref = { id: owner + ".create" };
+    registry.register({ ...ref, owner, title: "From action", run: () => run.push(ref.id) });
+    const [create, foreign] = sidebarControls([
+        { owner: "fixture.foreign", actions: [{ id: "foreign", action: ref, placement: "header", order: 20 }] },
+        { owner, actions: [
+            { id: "hidden", action: ref, placement: "header", when: () => false },
+            { id: "create", action: ref, placement: "create", order: 10 },
+        ] },
+    ], registry, (value) => value);
+    assert.equal(create.label, "From action");
+    assert.equal(create.disabled, false);
+    assert.equal(foreign.disabled, true);
+    create.run();
+    foreign.run();
+    assert.deepEqual(run, [ref.id]);
+});

@@ -277,7 +277,7 @@
         >
             {#if activity && primaryHasContent}
                 <SidebarPart
-                    container={{ id: activity.id, location: "primary", title: activity.title, views: primaryViews }}
+                    container={{ id: activity.id, location: "primary", title: activity.title, owner: activity.owner, actions: activity.actions, views: primaryViews }}
                     open={primaryOpen}
                     activeTab={selectedTab}
                     state={viewState}

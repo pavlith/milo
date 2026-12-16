@@ -12,6 +12,7 @@
     import ShellAction from "../../shared/components/shell-action.svelte";
     import ViewRefreshButton from "../../shared/components/view-refresh-button.svelte";
     import { reorderSidebarView, toggleViewState, type SidebarLocation, type ViewState } from "./sidebar-views.ts";
+    import SidebarActions from "./sidebar-actions.svelte";
     import ViewPane from "./view-pane.svelte";
 
     let { container, open, state, moves, relocate, updateState, activeTab }: {
@@ -79,10 +80,14 @@
 {/snippet}
 
 <Sidebar.Root class="w-full overflow-hidden" inert={!open} data-view-container={container.id} role="complementary" aria-labelledby={titleId}>
-    <Toolbar variant="chrome" class={["h-editor-tab shrink-0 justify-between ps-3 pe-1", container.location === "secondary" && "border-b"]}>
+    <Toolbar variant="chrome" data-sidebar-action-scope class={["h-editor-tab shrink-0 justify-between ps-3 pe-1", container.location === "secondary" && "border-b"]}>
         <h2 id={titleId} data-workbench-focus tabindex="-1" class="ui-focus min-w-0 truncate text-sm font-medium">{title}</h2>
         <div class="flex shrink-0 items-center">
             {#if single}{@render viewActions(single, false, false)}{/if}
+            <SidebarActions {title} items={[
+                ...(container.owner ? [{ owner: container.owner, actions: container.actions }] : []),
+                ...(single ? [single] : []),
+            ]} />
             {#if container.location === "secondary"}
                 <ShellAction label={$t("workbench.layout.close", title)} onclick={() => void actions.invoke({ id: paneAction(container.location) })}>
                     <X />
@@ -113,6 +118,7 @@
                 {#snippet actions()}
                     <div class="flex shrink-0 items-center">
                         {@render viewActions(view, index > 0, index < panes.length - 1)}
+                        <SidebarActions title={$t(view.title)} items={[view]} />
                     </div>
                 {/snippet}
             </ViewPane>

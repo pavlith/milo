@@ -152,6 +152,8 @@
     "workbench.view.moveDown": "Move Down",
     "workbench.view.moveSecondary": "Move to Secondary Sidebar",
     "workbench.view.movePrimary": "Return to Primary Sidebar",
+    "workbench.view.create": "Create in {0}",
+    "workbench.view.actions": "Actions for {0}",
     "workbench.view.refresh": "Refresh {0}",
     "workbench.layout.close": "Close {0}",
     "workbench.panel": "Bottom panel",

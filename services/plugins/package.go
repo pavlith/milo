@@ -224,6 +224,7 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 		}
 		actions[item.ID] = item
 	}
+	views := make(map[string]protocol.View)
 	for _, item := range c.Views {
 		if err := check(item.Entry, true); err != nil {
 			return err
@@ -232,6 +233,7 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 			(item.Region != "secondary" || item.Activity != "" || item.Movable) {
 			return fmt.Errorf("invalid view placement: %s", item.ID)
 		}
+		views[item.ID] = item
 		if nav := item.Navigation; nav != nil {
 			definition := actions[nav.Action]
 			var args map[string]string
@@ -260,6 +262,23 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 		}
 		if actions[item.Action].ID == "" {
 			return fmt.Errorf("invalid header action reference: %s", item.Action)
+		}
+	}
+	for _, item := range c.SidebarActions {
+		if err := check(item.Entry, false); err != nil {
+			return err
+		}
+		view, hasView := views[item.Target]
+		definition := actions[item.Action]
+		if !(activities[item.Target] || hasView) || definition.ID == "" ||
+			!action.ValidArguments(item.Args) ||
+			((definition.Editor != "" || definition.Dialog != "") && !validEditorArguments(definition.AcceptsArguments, item.Args)) ||
+			(!definition.AcceptsArguments && len(item.Args) != 0) ||
+			!slices.Contains([]string{"header", "create", "overflow", "inline"}, item.Placement) ||
+			(item.Placement == "inline" && view.Navigation == nil) ||
+			!slices.Contains([]string{"", "always", "hover-focus"}, item.Visibility) ||
+			(item.Visibility == "hover-focus" && item.Placement != "header" && item.Placement != "inline") {
+			return fmt.Errorf("invalid sidebar action: %s", item.ID)
 		}
 	}
 	for _, item := range c.SearchProviders {

@@ -30,6 +30,7 @@ interface Labeled extends Entry {
 
 export interface Activity extends Labeled {
     placement?: "footer";
+    actions?: readonly SidebarAction[];
     action?: Reference;
 }
 
@@ -42,7 +43,20 @@ export interface ViewContext {
     actionContext: ActionContext;
 }
 
+export interface SidebarAction {
+    id: string;
+    action: Reference;
+    placement: "header" | "create" | "inline" | "overflow";
+    title?: DisplayText;
+    icon?: ActionIcon;
+    order?: number;
+    visibility?: "always" | "hover-focus";
+    destructive?: boolean;
+    when?: (context: ActionContext) => boolean;
+}
+
 interface ViewEntry extends Labeled {
+    actions?: readonly SidebarAction[];
     when?: (context: ViewContext) => boolean;
 }
 
@@ -72,6 +86,8 @@ export interface ViewContainer {
     location: Exclude<ViewLocation, "overlay">;
     title: DisplayText;
     views: readonly ViewDescriptor[];
+    owner?: string;
+    actions?: readonly SidebarAction[];
 }
 
 export interface HeaderAction extends Labeled {

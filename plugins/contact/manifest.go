@@ -22,6 +22,7 @@ func BundledManifest() protocol.Manifest {
 	manifest.Contributes.Activities = nil
 	manifest.Contributes.Views = nil
 	manifest.Contributes.Dialogs = nil
+	manifest.Contributes.SidebarActions = nil
 	manifest.Contributes.Editors = slices.DeleteFunc(manifest.Contributes.Editors, func(item protocol.Editor) bool {
 		return item.ID == manifest.ID+".browser"
 	})

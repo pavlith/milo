@@ -1,5 +1,5 @@
 import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
-import type { ContributionRegistry, DialogProps, PanelProps, RegisterContribution, SettingsPageProps } from "@milo-platform/workbench/contributions";
+import type { ContributionRegistry, DialogProps, PanelProps, RegisterContribution, SettingsPageProps, SidebarAction } from "@milo-platform/workbench/contributions";
 import type { EditorManager } from "@milo-platform/workbench/editors/manager";
 import { openObjectEditor } from "@milo-platform/workbench/editors/object-editor";
 import { activeTab, type EditorTab } from "@milo-platform/workbench/editors/model";
@@ -11,7 +11,7 @@ import { derived, get } from "svelte/store";
 import type { LocalizedText } from "$lib/i18n";
 import type { ActiveResource, Surface } from "@milo-platform/plugin-ui";
 import type { Activation } from "../../../../bindings/github.com/pavlith/milo/services/plugins/models";
-import type { Entry, Menu } from "../../../../bindings/github.com/pavlith/milo/sdk/go/protocol/models";
+import type { Entry, Menu, SidebarAction as ManifestSidebarAction } from "../../../../bindings/github.com/pavlith/milo/sdk/go/protocol/models";
 import { workbenchOwner } from "@milo-platform/workbench/actions/ids";
 import { validArguments, type Reference } from "@milo-platform/workbench/actions/registry";
 import { withSignal } from "../backend-catalog";
@@ -29,6 +29,22 @@ import { connectPluginSessions, type Installed } from "./sessions";
 const actionID = "milo.plugins.manage";
 const pluginOwner = "milo.plugins";
 const api = nativePlugins.connect;
+
+function sidebarAction(
+    item: ManifestSidebarAction, titleOf: (entry: Entry) => LocalizedText
+): SidebarAction {
+    const { id, action, placement, visibility, icon, order, args, destructive } = item;
+    return {
+        id,
+        action: { id: action, args: args ? { ...args } as Reference["args"] : undefined },
+        title: item.title || item.titleKey ? titleOf(item) : undefined,
+        placement: placement as SidebarAction["placement"],
+        visibility: visibility as SidebarAction["visibility"],
+        icon: icon ? nativeCommandIcon(icon) : undefined,
+        order,
+        destructive,
+    };
+}
 
 function addMenu(
     add: RegisterContribution,
@@ -85,7 +101,7 @@ export function connectPlugins(
             kind: Surface["kind"],
             entry: Entry,
             details?: (props: Props) => Pick<Surface, "resource" | "section">,
-            attachRefresh?: (handler: () => void) => () => void,
+            attachRefresh?: (handler: () => void | Promise<void>) => () => void,
             resourceTab?: (props: Props) => EditorTab,
             dialogProps?: (props: Props) => DialogProps
         ): Component<Props> {
@@ -185,9 +201,11 @@ export function connectPlugins(
                 });
             };
         }
+        const actionsFor = (id: string) => c.sidebarActions?.filter(({ target }) => target === id)
+            .map((item) => sidebarAction(item, titleOf));
         const dispose = registry.activate(owner, (add) => {
             for (const entry of c.activities ?? []) {
-                add("activity", metadata(entry), { icon: nativeCommandIcon(entry.icon ?? "") });
+                add("activity", { ...metadata(entry), actions: actionsFor(entry.id) }, { icon: nativeCommandIcon(entry.icon ?? "") });
             }
             for (const entry of c.views ?? []) {
                 const icon = nativeCommandIcon(entry.icon ?? "");
@@ -198,7 +216,7 @@ export function connectPlugins(
                         const editor = c.actions?.find(({ id }) => id === action)?.editor;
                         if (!editor) throw new Error("Missing navigation editor action");
                         add("view", {
-                            ...metadata(entry), kind: "navigation", activity: entry.activity,
+                            ...metadata(entry), actions: actionsFor(entry.id), kind: "navigation", activity: entry.activity,
                             action: { id: action, args: resource ? { resource } : undefined },
                         }, {
                             icon,
@@ -208,11 +226,11 @@ export function connectPlugins(
                     }
                     const { refresh, attach } = createViewRefresh();
                     viewRefreshers.set(entry.id, refresh.run);
-                    add("view", { ...metadata(entry), kind: "custom", region: "primary", activity: entry.activity, movable: entry.movable }, {
+                    add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "primary", activity: entry.activity, movable: entry.movable }, {
                         component: component<Record<string, never>>("view", entry, undefined, attach), icon, refresh,
                     });
                 } else {
-                    add("view", { ...metadata(entry), kind: "custom", region: "secondary" }, { component: component<Record<string, never>>("view", entry), icon });
+                    add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "secondary" }, { component: component<Record<string, never>>("view", entry), icon });
                 }
             }
             for (const entry of c.editors ?? []) {

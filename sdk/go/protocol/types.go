@@ -111,12 +111,23 @@ type HeaderAction struct {
 	Action string `json:"action"`
 }
 
+type SidebarAction struct {
+	Entry
+	Target      string            `json:"target"`
+	Action      string            `json:"action"`
+	Args        map[string]string `json:"args,omitempty"`
+	Placement   string            `json:"placement"`
+	Visibility  string            `json:"visibility,omitempty"`
+	Destructive bool              `json:"destructive,omitempty"`
+}
+
 type Contributions struct {
 	Activities      []Entry          `json:"activities,omitempty"`
 	Views           []View           `json:"views,omitempty"`
 	Dialogs         []Dialog         `json:"dialogs,omitempty"`
 	Editors         []Editor         `json:"editors,omitempty"`
 	Menus           []Menu           `json:"menus,omitempty"`
+	SidebarActions  []SidebarAction  `json:"sidebarActions,omitempty"`
 	HeaderActions   []HeaderAction   `json:"headerActions,omitempty"`
 	Panels          []Entry          `json:"panels,omitempty"`
 	SettingsPages   []Entry          `json:"settingsPages,omitempty"`
