@@ -30,10 +30,15 @@ func Handler() milo.Handler {
 			"collection-delete": local.ActionJSON((*Store).DeleteCollection),
 			"property-save":     local.ActionJSON((*Store).SaveProperty),
 			"property-delete":   local.ActionJSON((*Store).DeleteProperty),
+			"record-save": local.ActionJSON((*Store).SaveRecord),
+			"record-delete": local.ActionJSON((*Store).DeleteRecord),
 		},
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
 			"list":            local.DataJSON((*Store).List),
 			"collection-list": local.DataJSON((*Store).ListCollections),
+			"record-list": local.DataJSON((*Store).ListRecords),
+			"record-cells": local.DataJSON((*Store).ReadCells),
+			"record-get": local.DataJSON(func(s *Store, ctx context.Context, req documentID) (*Record, error) { return s.RecordMetadata(ctx, req.ID) }),
 			"collection-get": local.DataJSON(func(s *Store, ctx context.Context, req documentID) (*Collection, error) {
 				return s.Collection(ctx, req.ID)
 			}),

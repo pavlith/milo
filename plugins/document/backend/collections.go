@@ -246,13 +246,17 @@ func (s *Store) DeleteProperty(ctx context.Context, req PropertyDeleteRequest) e
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}
-		return local.Changed(tx.ExecContext(ctx, `UPDATE collection_properties SET deleted=1,name='',name_key=''
- WHERE id=? AND collection_id=? AND deleted=0`, req.PropertyID, req.ID))
+		if err := local.Changed(tx.ExecContext(ctx, `UPDATE collection_properties SET deleted=1,name='',name_key=''
+ WHERE id=? AND collection_id=? AND deleted=0`, req.PropertyID, req.ID)); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, "DELETE FROM collection_cells WHERE collection_id=? AND property_id=?", req.ID, req.PropertyID)
+		return err
 	})
 }
 
-// Retain identity tombstones; no records/cells exist in this increment.
-// Future record storage must extend this transaction's deletion contract.
+// Retain collection, property and record identity tombstones. Remove cells
+// and block bindings in the same transaction.
 func (s *Store) DeleteCollection(ctx context.Context, ref Ref) error {
 	if !validCollectionRevision(ref) {
 		return local.Invalid()
@@ -262,8 +266,15 @@ func (s *Store) DeleteCollection(ctx context.Context, ref Ref) error {
  WHERE id=? AND revision=? AND deleted=0`, time.Now().UnixMilli(), ref.ID, ref.Revision)); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE collection_properties SET deleted=1,name='',name_key=''
- WHERE collection_id=? AND deleted=0`, ref.ID)
+		if _, err := tx.ExecContext(ctx, `UPDATE collection_properties SET deleted=1,name='',name_key=''
+ WHERE collection_id=? AND deleted=0`, ref.ID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE collection_records SET deleted=1,title='',title_key='',block_id=NULL,revision=revision+1,updated=?
+ WHERE collection_id=? AND deleted=0`, time.Now().UnixMilli(), ref.ID); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, "DELETE FROM collection_cells WHERE collection_id=?", ref.ID)
 		return err
 	})
 }

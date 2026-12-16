@@ -305,6 +305,35 @@ transport's own payload limits. Bulk record transfer is not added here.
 Shared test fixtures exercise both runtimes. This stage does not persist
 records, cells or graph edges and does not resolve references live.
 
+## D03c — records, sparse cells and block bindings
+
+Migration 4 adds collection_records and collection_cells. Records have
+stable IDs, independent titles and revisions, plus an optional persisted
+local block ID. One block can bind to at most one live row per collection,
+but may belong to multiple collections. A binding is not a copy or a
+live text mirror. New bindings require a live block; deletion of a block
+leaves the record intact and the binding unresolved until restored or
+explicitly changed. Collection/record deletion tombstones IDs, clears
+bindings and deletes cells. Property deletion removes its cells atomically.
+
+Every record write checks the collection and record revision, validates
+against active properties in the same transaction and bumps both revisions.
+Null clears a cell, omitted properties are untouched. Composite foreign
+keys prevent cross-collection cells. Record lists are metadata-only, 24
+per page, and cell reads are separate pages of four values pinned to the
+collection revision. The existing action payload bound remains in force;
+large multi-cell updates need multiple explicitly acknowledged edits.
+Collections allow up to 1,024 live records to fit the complete Knowledge
+snapshot bound.
+
+Collection and record Knowledge relations are derived from committed rows:
+collection contains record, record bound-to block, record references
+canonical cell targets. Record projection revision uses collection revision
+to invalidate schema-dependent edges. Missing targets are resolved by the
+host, not by reading foreign stores. No auto-refresh or global backlinks
+completeness is implied. Collection editor UI and record search/open
+actions are deferred to D03d; the typed client exposes owned operations.
+
 ## Verification
 
 D01a adds store, persistence, stale revision, tombstone, pagination,

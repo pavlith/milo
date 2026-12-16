@@ -71,5 +71,7 @@
     "collectionSave": "Сохранить коллекцию",
     "collectionDelete": "Удалить коллекцию",
     "propertySave": "Сохранить свойство",
-    "propertyDelete": "Удалить свойство"
+    "propertyDelete": "Удалить свойство",
+    "recordSave": "Сохранить запись",
+    "recordDelete": "Удалить запись"
 }

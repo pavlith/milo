@@ -113,6 +113,18 @@
                 "title": "Delete property",
                 "titleKey": "propertyDelete",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.record-save",
+                "title": "Save record",
+                "titleKey": "recordSave",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.record-delete",
+                "title": "Delete record",
+                "titleKey": "recordDelete",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [

@@ -71,5 +71,7 @@
     "collectionSave": "Save collection",
     "collectionDelete": "Delete collection",
     "propertySave": "Save property",
-    "propertyDelete": "Delete property"
+    "propertyDelete": "Delete property",
+    "recordSave": "Save record",
+    "recordDelete": "Delete record"
 }
