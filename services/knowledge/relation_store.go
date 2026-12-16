@@ -8,7 +8,6 @@ import (
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
-// Append-only migration: never change the K02 schema.
 const relationSchema = `
 CREATE TABLE relations (
  seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -19,6 +18,7 @@ CREATE TABLE relations (
  target_type TEXT NOT NULL,
  target_id TEXT NOT NULL,
  kind TEXT NOT NULL,
+ projected INTEGER NOT NULL DEFAULT 0 CHECK(projected IN (0,1)),
  FOREIGN KEY(source_owner,source_type,source_id) REFERENCES resources(owner,type,id) ON DELETE CASCADE,
  FOREIGN KEY(target_owner,target_type,target_id) REFERENCES resources(owner,type,id) ON DELETE CASCADE,
  CHECK(source_owner<>target_owner OR source_type<>target_type OR source_id<>target_id),

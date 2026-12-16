@@ -15,54 +15,23 @@ import (
 // The JSON body remains authoritative. This catalog is a transactional
 // projection of addressable nodes, not a second editable body store.
 const blockSchema = `
-ALTER TABLE documents ADD COLUMN blocks_indexed INTEGER NOT NULL DEFAULT 0 CHECK(blocks_indexed IN (0,1));
 CREATE TABLE document_blocks (
- id TEXT PRIMARY KEY NOT NULL,
- document_id TEXT NOT NULL REFERENCES documents(id),
- kind TEXT NOT NULL CHECK(kind IN ('paragraph','heading','codeBlock')),
- position INTEGER NOT NULL CHECK(position >= 0),
- active INTEGER NOT NULL CHECK(active IN (0,1))
-);
-CREATE INDEX document_blocks_owner ON document_blocks(document_id,active,position);
-`
-
-// Migration 8 widens the original CHECK constraint. Temporarily detach
-// record bindings inside the migration transaction, then restore them
-// against the new table. Foreign keys remain enabled throughout; no
-// document or record revision, title, timestamp or tombstone is rewritten.
-const embeddedBlockSchema = `
-CREATE TABLE document_blocks_next (
  id TEXT PRIMARY KEY NOT NULL,
  document_id TEXT NOT NULL REFERENCES documents(id),
  kind TEXT NOT NULL CHECK(kind IN ('paragraph','heading','codeBlock','collectionEmbed')),
  position INTEGER NOT NULL CHECK(position >= 0),
- active INTEGER NOT NULL CHECK(active IN (0,1))
+ active INTEGER NOT NULL CHECK(active IN (0,1)),
+ collection_id TEXT NOT NULL DEFAULT '',
+ view_id TEXT NOT NULL DEFAULT ''
 );
-INSERT INTO document_blocks_next(id,document_id,kind,position,active)
- SELECT id,document_id,kind,position,active FROM document_blocks;
-CREATE TEMP TABLE block_bindings_backup AS SELECT id,block_id FROM collection_records WHERE block_id IS NOT NULL;
-UPDATE collection_records SET block_id=NULL WHERE block_id IS NOT NULL;
-DROP TABLE document_blocks;
-ALTER TABLE document_blocks_next RENAME TO document_blocks;
 CREATE INDEX document_blocks_owner ON document_blocks(document_id,active,position);
-UPDATE collection_records SET block_id=(SELECT block_id FROM block_bindings_backup WHERE id=collection_records.id)
- WHERE id IN (SELECT id FROM block_bindings_backup);
-DROP TABLE block_bindings_backup;
-`
-
-// Migration 9 adds a lookup projection, not another editable source.
-// References deliberately allow missing/deleted targets.
-const embedLocationSchema = `
-ALTER TABLE document_blocks ADD COLUMN collection_id TEXT NOT NULL DEFAULT '';
-ALTER TABLE document_blocks ADD COLUMN view_id TEXT NOT NULL DEFAULT '';
 CREATE INDEX document_blocks_collection ON document_blocks(collection_id,id)
  WHERE active=1 AND kind='collectionEmbed';
-UPDATE documents SET blocks_indexed=0 WHERE deleted=0;
 `
 
 type blockEntry struct {
-	id, kind string
-	position int
+	id, kind             string
+	position             int
 	collectionID, viewID string
 }
 
@@ -174,36 +143,6 @@ func replaceBlocks(ctx context.Context, tx *sql.Tx, document string, entries []b
 		}
 	}
 	return nil
-}
-
-// Resume-safe backfill indexes only IDs already present in legacy bodies.
-// Do not modify those bodies, revisions or timestamps during activation.
-func (s *Store) backfillBlocks(ctx context.Context) error {
-	for {
-		var done bool
-		err := local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
-			var id, content string
-			err := tx.QueryRowContext(ctx, "SELECT id,content FROM documents WHERE deleted=0 AND blocks_indexed=0 ORDER BY id LIMIT 1").Scan(&id, &content)
-			if errors.Is(err, sql.ErrNoRows) {
-				done = true
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-			_, entries, err := prepareBlocks(json.RawMessage(content), false)
-			if err != nil {
-				return err
-			}
-			if err := replaceBlocks(ctx, tx, id, entries); err != nil {
-				return err
-			}
-			return local.Changed(tx.ExecContext(ctx, "UPDATE documents SET blocks_indexed=1 WHERE id=?", id))
-		})
-		if err != nil || done {
-			return err
-		}
-	}
 }
 
 // Only matching live views can be graph targets for an embed. Keep this join

@@ -26,7 +26,8 @@ const schema = `
 CREATE TABLE entries (
  id TEXT PRIMARY KEY, parent TEXT REFERENCES entries(id), kind TEXT NOT NULL CHECK(kind IN('file','folder')),
  name TEXT NOT NULL, name_key TEXT NOT NULL, revision INTEGER NOT NULL,
- updated INTEGER NOT NULL, trashed INTEGER NOT NULL DEFAULT 0, current_version INTEGER NOT NULL DEFAULT 0
+ updated INTEGER NOT NULL, trashed INTEGER NOT NULL DEFAULT 0, current_version INTEGER NOT NULL DEFAULT 0,
+ created INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX entries_name ON entries(coalesce(parent,''),name_key) WHERE trashed=0;
 CREATE INDEX entries_parent ON entries(parent,name_key,id);
@@ -47,6 +48,12 @@ CREATE TABLE pending_chunks (
  upload TEXT NOT NULL REFERENCES uploads(id) ON DELETE CASCADE,
  offset INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY(upload,offset)
 );
+CREATE TRIGGER entries_created AFTER INSERT ON entries WHEN NEW.created=0
+BEGIN UPDATE entries SET created=NEW.updated WHERE id=NEW.id; END;
+CREATE TABLE desktop_preferences (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
+CREATE TABLE cloud_paths (id TEXT PRIMARY KEY, account TEXT NOT NULL, path TEXT NOT NULL, remote_id TEXT NOT NULL DEFAULT '');
+CREATE UNIQUE INDEX cloud_paths_account_path ON cloud_paths(account,path);
+CREATE UNIQUE INDEX cloud_paths_remote_id ON cloud_paths(account,remote_id) WHERE remote_id<>'';
 `
 
 type Store struct {
@@ -55,19 +62,7 @@ type Store struct {
 }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "drive.sqlite", []string{schema, `
-ALTER TABLE entries ADD COLUMN created INTEGER NOT NULL DEFAULT 0;
-UPDATE entries SET created=coalesce((SELECT min(created) FROM versions WHERE entry=entries.id),updated);
-CREATE TRIGGER entries_created AFTER INSERT ON entries WHEN NEW.created=0
-BEGIN UPDATE entries SET created=NEW.updated WHERE id=NEW.id; END;
-CREATE TABLE desktop_preferences (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
-CREATE TABLE cloud_paths (id TEXT PRIMARY KEY, account TEXT NOT NULL, path TEXT NOT NULL);
-`, `
-CREATE UNIQUE INDEX cloud_paths_account_path ON cloud_paths(account,path);
-`, `
-ALTER TABLE cloud_paths ADD COLUMN remote_id TEXT NOT NULL DEFAULT '';
-CREATE UNIQUE INDEX cloud_paths_remote_id ON cloud_paths(account,remote_id) WHERE remote_id<>'';
-`, indexChangesSchema})
+	db, err := local.OpenSQLite(ctx, dir, "drive.sqlite", 5, schema+indexChangesSchema)
 	if err != nil {
 		return nil, err
 	}

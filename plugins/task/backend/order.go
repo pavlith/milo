@@ -8,16 +8,6 @@ import (
 	"github.com/pavlith/milo/sdk/go/local"
 )
 
-const orderSchema = `
-ALTER TABLE tasks ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;
-WITH ranked AS (
- SELECT id, row_number() OVER (ORDER BY title_key,id) AS position FROM tasks
-)
-UPDATE tasks SET sort_order=(SELECT position FROM ranked WHERE ranked.id=tasks.id);
-CREATE INDEX tasks_order ON tasks(sort_order,id);
-CREATE INDEX tasks_status_order ON tasks(status,sort_order,id);
-`
-
 // Move uses the global manual order shared by List and Board. An explicit
 // status changes the task's column; an omitted status leaves it unchanged.
 // Anchors are revision checked, so a stale drag cannot target a moved card.

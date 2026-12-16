@@ -118,8 +118,8 @@ CREATE TABLE task_links(
  kind TEXT NOT NULL, target TEXT NOT NULL, title TEXT NOT NULL
 );
 `
-	migrations := []string{schema, preferencesSchema, domainSchema, labelSchema, orderSchema, viewsSchema, scopeSchema, relationsSchema + oldLinks}
-	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", migrations)
+	oldSchema := schema + oldLinks + indexChangesSchema
+	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", 8, oldSchema)
 	must(t, err)
 	id := fmt.Sprintf("%032x", 1)
 	s := &Store{db}
@@ -131,7 +131,7 @@ CREATE TABLE task_links(
 		store.Close()
 		t.Fatal("pre-release link schema accepted")
 	}
-	db, err = local.OpenSQLite(ctx, dir, "tasks.sqlite", migrations)
+	db, err = local.OpenSQLite(ctx, dir, "tasks.sqlite", 8, oldSchema)
 	must(t, err)
 	defer db.Close()
 	var version int

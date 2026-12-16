@@ -9,7 +9,6 @@ import (
 )
 
 // K03b projection edges have a separate origin from explicit native Link.
-const projectedRelationSchema = `ALTER TABLE relations ADD COLUMN projected INTEGER NOT NULL DEFAULT 0 CHECK(projected IN (0,1));`
 
 func (s *store) replaceProjected(ctx context.Context, ref protocol.ResourceRef, edges []Relation) error {
 	return local.Transaction(ctx, s.db, func(tx *sql.Tx) error {

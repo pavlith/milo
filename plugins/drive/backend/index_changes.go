@@ -22,7 +22,6 @@ CREATE TRIGGER entries_knowledge_delete AFTER DELETE ON entries BEGIN
  INSERT INTO knowledge_index_changes(resource_id) VALUES(old.id)
  ON CONFLICT(resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
-INSERT INTO knowledge_index_changes(resource_id) SELECT id FROM entries ORDER BY id;
 CREATE TRIGGER entries_knowledge_visibility AFTER UPDATE OF parent,trashed ON entries
  WHEN old.parent IS NOT new.parent OR old.trashed<>new.trashed BEGIN
  INSERT INTO knowledge_index_changes(resource_id)
@@ -36,6 +35,6 @@ CREATE TRIGGER entries_knowledge_visibility AFTER UPDATE OF parent,trashed ON en
 END;
 `
 
-func knowledgeIndexChanges(s *Store,ctx context.Context,input json.RawMessage)(protocol.IntegrationResult,error){
-	return local.ReadIndexChanges(ctx,s.DB,ID,"entry",input)
+func knowledgeIndexChanges(s *Store, ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
+	return local.ReadIndexChanges(ctx, s.DB, ID, "entry", input)
 }

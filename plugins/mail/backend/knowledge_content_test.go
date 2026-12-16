@@ -7,19 +7,19 @@ import (
 	"testing"
 
 	"github.com/emersion/go-imap/v2"
-	"github.com/pavlith/milo/sdk/go/local"
+
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
-func TestMailContentMigrationWithholdsExistingBody(t *testing.T) {
+func TestMailContentWithholdsUnverifiedCachedBody(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	old, err := local.OpenSQLite(ctx, dir, "mail.sqlite", []string{schema, indexChangesSchema, contentRevisionSchema})
+	old, err := Open(ctx, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer old.Close()
-	_, err = old.ExecContext(ctx, `INSERT INTO accounts VALUES ('a','account@example.invalid');
+	_, err = old.db.ExecContext(ctx, `INSERT INTO accounts VALUES ('a','account@example.invalid');
 INSERT INTO folders VALUES ('f','a','INBOX',1);
 INSERT INTO messages(folder_id,uid,subject,sender,received_at,unread,text_body)
  VALUES ('f',1,'Subject','sender@example.invalid',1,1,'Unsafe old preview');`)
@@ -27,7 +27,7 @@ INSERT INTO messages(folder_id,uid,subject,sender,received_at,unread,text_body)
 		t.Fatal(err)
 	}
 	var previousSequence int64
-	if err := old.QueryRowContext(ctx, "SELECT sequence FROM knowledge_index_changes WHERE resource_id='1'").Scan(&previousSequence); err != nil {
+	if err := old.db.QueryRowContext(ctx, "SELECT sequence FROM knowledge_index_changes WHERE resource_id='1'").Scan(&previousSequence); err != nil {
 		t.Fatal(err)
 	}
 	if err := old.Close(); err != nil {
@@ -42,11 +42,11 @@ INSERT INTO messages(folder_id,uid,subject,sender,received_at,unread,text_body)
 	var sequence, revision int64
 	if err := store.db.QueryRowContext(ctx, `SELECT text_body,knowledge_revision,sequence FROM messages
  JOIN knowledge_index_changes ON knowledge_index_changes.resource_id=messages.id WHERE messages.id=1`).
-		Scan(&body, &revision, &sequence); err != nil || body != "Unsafe old preview" || revision != 2 || sequence <= previousSequence {
-		t.Fatalf("old cache was not preserved and reindexed: body %q, revision %d, sequence %d, error %v", body, revision, sequence, err)
+		Scan(&body, &revision, &sequence); err != nil || body != "Unsafe old preview" || revision != 1 || sequence != previousSequence {
+		t.Fatalf("old cache was not preserved on reopen: body %q, revision %d, sequence %d, error %v", body, revision, sequence, err)
 	}
 	q := protocol.ResourceContentRequest{Version: protocol.ResourceContentVersion,
-		Ref: protocol.ResourceRef{Owner: ID, Type: "message", ID: "1"}, Revision: "2", MaxBytes: 1024}
+		Ref: protocol.ResourceRef{Owner: ID, Type: "message", ID: "1"}, Revision: "1", MaxBytes: 1024}
 	raw, err := json.Marshal(q)
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +55,7 @@ INSERT INTO messages(folder_id,uid,subject,sender,received_at,unread,text_body)
 	var content protocol.ResourceContent
 	if err != nil || protocol.Decode(reply.Value, &content) != nil || !content.ValidFor(q) || !content.Fragments[0].Partial ||
 		!strings.Contains(content.Fragments[0].Text, "cached plain-text body: unavailable") || strings.Contains(content.Fragments[0].Text, body) {
-		t.Fatalf("old body remained available after migration: %s %v", reply.Value, err)
+		t.Fatalf("old body remained available after reopen: %s %v", reply.Value, err)
 	}
 }
 

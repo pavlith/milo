@@ -7,16 +7,18 @@ import (
 	"github.com/pavlith/milo/sdk/go/local"
 )
 
-func TestDomainMigrationFromV2(t *testing.T) {
+func TestTaskDomainPersistsProjectAndHierarchy(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", []string{schema, preferencesSchema})
+	db, err := Open(ctx, dir)
 	must(t, err)
 	parent := strings.Repeat("a", 32)
 	child := strings.Repeat("b", 32)
-	_, err = db.ExecContext(ctx, `INSERT INTO tasks(id,parent,title,title_key,notes,project,project_key,status,priority,due,search,revision,updated) VALUES
- (?,NULL,'Проверка','проверка','Тест','Milo','milo','doing','high','2026-12-20','проверка тест milo',5,123),
- (?,?,'Child','child','','MILO','milo','done','normal','','child  milo',2,456)`, parent, child, parent)
+	projectID := strings.Repeat("c", 32)
+	must(t, db.CreateProject(ctx, Project{ID: projectID, Name: "Milo"}))
+	_, err = db.ExecContext(ctx, `INSERT INTO tasks(id,parent,title,title_key,notes,project_id,status,priority,due,search,revision,updated) VALUES
+ (?,NULL,'Проверка','проверка','Тест',?,'doing','high','2026-12-20','проверка тест',5,123),
+ (?,?,'Child','child','',?,'done','normal','','child ',2,456)`, parent, projectID, child, parent, projectID)
 	must(t, err)
 	_, err = db.ExecContext(ctx, "INSERT INTO directory_preferences(id,layout) VALUES(1,'board')")
 	must(t, err)

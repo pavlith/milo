@@ -3,8 +3,6 @@ package backend
 import (
 	"fmt"
 	"testing"
-
-	"github.com/pavlith/milo/sdk/go/local"
 )
 
 func TestNavigationScopes(t *testing.T) {
@@ -58,10 +56,10 @@ func TestNavigationScopes(t *testing.T) {
 	}
 }
 
-func TestScopeMigrationFromV6(t *testing.T) {
+func TestSavedViewDefaultScopePersists(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", []string{schema, preferencesSchema, domainSchema, labelSchema, orderSchema, viewsSchema})
+	db, err := Open(ctx, dir)
 	must(t, err)
 	id := fmt.Sprintf("%032x", 1)
 	_, err = db.ExecContext(ctx, `INSERT INTO saved_views(id,name,name_key,revision,search,priority,sort,layout,group_by)
@@ -75,6 +73,6 @@ func TestScopeMigrationFromV6(t *testing.T) {
 	must(t, err)
 	if view == nil || view.Revision != 5 || view.Config.Scope != "" ||
 		view.Config.Search != "search" || view.Config.Priority != "high" {
-		t.Fatalf("migrated view: %+v", view)
+		t.Fatalf("reopened view: %+v", view)
 	}
 }

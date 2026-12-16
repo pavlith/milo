@@ -2,6 +2,7 @@ package backend
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/base64"
 	"fmt"
 	"image"
@@ -15,43 +16,46 @@ import (
 func TestSQLiteMigrationRollbackAndJournalMode(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	db, err := local.OpenSQLiteDatabase(ctx, dir, "test #.sqlite")
+	const baseline = "CREATE TABLE sample (id INTEGER PRIMARY KEY)"
+	const upgrade = "ALTER TABLE sample ADD COLUMN label TEXT NOT NULL DEFAULT ''"
+	open := func(migrations ...string) (*sql.DB, error) {
+		return local.OpenSQLite(ctx, dir, "test #.sqlite", 3, baseline, migrations...)
+	}
+	if db, err := open(upgrade, "INVALID SQL"); err == nil {
+		db.Close()
+		t.Fatal("broken initial migration succeeded")
+	}
+	db, err := open()
 	must(t, err)
-	defer db.Close()
-	migration := "CREATE TABLE sample (id INTEGER PRIMARY KEY)"
-	if err := local.MigrateSQLite(ctx, db, []string{migration, "INVALID SQL"}); err == nil {
-		t.Fatal("broken migration succeeded")
-	}
-	var version int
-	must(t, db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
-	if version != 0 {
-		t.Fatalf("failed migration advanced schema to %d", version)
-	}
-	must(t, local.MigrateSQLite(ctx, db, []string{migration}))
 	_, err = db.ExecContext(ctx, "INSERT INTO sample (id) VALUES (7)")
 	must(t, err)
-	var mode string
+	must(t, db.Close())
+	if db, err := open(upgrade, "INVALID SQL"); err == nil {
+		db.Close()
+		t.Fatal("broken upgrade succeeded")
+	}
+	db, err = open()
+	must(t, err)
+	var (
+		id, version, foreignKeys int
+		mode                     string
+	)
+	must(t, db.QueryRowContext(ctx, "SELECT id FROM sample").Scan(&id))
+	must(t, db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
 	must(t, db.QueryRowContext(ctx, "PRAGMA journal_mode").Scan(&mode))
-	if mode != "delete" {
-		t.Fatalf("new database journal mode = %s", mode)
+	must(t, db.QueryRowContext(ctx, "PRAGMA foreign_keys").Scan(&foreignKeys))
+	if id != 7 || version != 3 || mode != "wal" || foreignKeys != 1 {
+		t.Fatalf("reopened row %d, schema %d, journal %s, foreign keys %d", id, version, mode, foreignKeys)
 	}
 	must(t, db.Close())
-
-	wal, err := local.OpenSQLite(ctx, dir, "test #.sqlite", []string{migration})
+	db, err = open(upgrade)
 	must(t, err)
-	must(t, wal.QueryRowContext(ctx, "PRAGMA journal_mode").Scan(&mode))
-	if mode != "wal" {
-		t.Fatalf("WAL database journal mode = %s", mode)
-	}
-	must(t, wal.Close())
-	reopened, err := local.OpenSQLiteDatabase(ctx, dir, "test #.sqlite")
-	must(t, err)
-	defer reopened.Close()
-	var id int
-	must(t, reopened.QueryRowContext(ctx, "SELECT id FROM sample").Scan(&id))
-	must(t, reopened.QueryRowContext(ctx, "PRAGMA journal_mode").Scan(&mode))
-	if id != 7 || mode != "wal" {
-		t.Fatalf("reopened database contains id %d in mode %s", id, mode)
+	defer db.Close()
+	var label string
+	must(t, db.QueryRowContext(ctx, "SELECT label FROM sample WHERE id=7").Scan(&label))
+	must(t, db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
+	if version != 4 || label != "" {
+		t.Fatalf("upgraded schema %d with label %q", version, label)
 	}
 }
 
@@ -254,43 +258,57 @@ func TestContactDraftCommitsAvatarWithRevisionCheckedFields(t *testing.T) {
 
 func TestVCardInterchange(t *testing.T) {
 	ctx := t.Context()
-	s, err := Open(ctx,t.TempDir())
-	must(t,err)
+	s, err := Open(ctx, t.TempDir())
+	must(t, err)
 	defer s.Close()
 	raw := "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Иван Иванов\r\nEMAIL:ivan@example.test\r\nTEL:+31 123456\r\nNOTE:Line one\\nLine two\r\nEND:VCARD\r\n"
-	token:=newID()
-	_,err=s.ImportVCard(ctx,vcardRequest{Command:"begin",Token:token})
-	must(t,err)
-	_,err=s.ImportVCard(ctx,vcardRequest{Command:"write",Token:token,Data:base64.StdEncoding.EncodeToString([]byte(raw))})
-	must(t,err)
-	preview,err:=s.ImportVCard(ctx,vcardRequest{Command:"preview",Token:token})
-	must(t,err)
-	if preview.Count!=1 { t.Fatal(preview) }
-	p,err:=s.List(ctx,ListRequest{})
-	must(t,err)
-	if len(p.Items)!=0 { t.Fatal("preview modified address book") }
-	_,err=s.ImportVCard(ctx,vcardRequest{Command:"commit",Token:token})
-	must(t,err)
-	p,err=s.List(ctx,ListRequest{})
-	must(t,err)
-	if len(p.Items)!=1 || p.Items[0].Name!="Иван Иванов" { t.Fatal(p) }
-	c,err:=s.Contact(ctx,p.Items[0].ID)
-	must(t,err)
-	if c.Notes!="Line one\nLine two" || len(c.Channels)!=2 { t.Fatal(c) }
-	prepared,err:=s.PrepareVCard(ctx,struct{}{})
-	must(t,err)
-	req:=protocol.FileRequest{Resource:ID+".settings",Options:[]byte(`{"token":"`+prepared.Token+`"}`)}
-	info,err:=s.VCardInfo(ctx,req)
-	must(t,err)
-	if info.Name!="contacts.vcf" { t.Fatal(info) }
-	block,err:=s.VCardRead(ctx,req)
-	must(t,err)
-	data,err:=base64.StdEncoding.DecodeString(block.Data)
-	must(t,err)
-	cards,err:=parseVCards(string(data))
-	must(t,err)
-	if len(cards)!=1 || cards[0].Name!=c.Name || cards[0].Notes!=c.Notes { t.Fatal(cards) }
-	if _,err:=parseVCards(raw+"BEGIN:VCARD\nVERSION:4.0\n");err==nil { t.Fatal("incomplete card accepted") }
+	token := newID()
+	_, err = s.ImportVCard(ctx, vcardRequest{Command: "begin", Token: token})
+	must(t, err)
+	_, err = s.ImportVCard(ctx, vcardRequest{Command: "write", Token: token, Data: base64.StdEncoding.EncodeToString([]byte(raw))})
+	must(t, err)
+	preview, err := s.ImportVCard(ctx, vcardRequest{Command: "preview", Token: token})
+	must(t, err)
+	if preview.Count != 1 {
+		t.Fatal(preview)
+	}
+	p, err := s.List(ctx, ListRequest{})
+	must(t, err)
+	if len(p.Items) != 0 {
+		t.Fatal("preview modified address book")
+	}
+	_, err = s.ImportVCard(ctx, vcardRequest{Command: "commit", Token: token})
+	must(t, err)
+	p, err = s.List(ctx, ListRequest{})
+	must(t, err)
+	if len(p.Items) != 1 || p.Items[0].Name != "Иван Иванов" {
+		t.Fatal(p)
+	}
+	c, err := s.Contact(ctx, p.Items[0].ID)
+	must(t, err)
+	if c.Notes != "Line one\nLine two" || len(c.Channels) != 2 {
+		t.Fatal(c)
+	}
+	prepared, err := s.PrepareVCard(ctx, struct{}{})
+	must(t, err)
+	req := protocol.FileRequest{Resource: ID + ".settings", Options: []byte(`{"token":"` + prepared.Token + `"}`)}
+	info, err := s.VCardInfo(ctx, req)
+	must(t, err)
+	if info.Name != "contacts.vcf" {
+		t.Fatal(info)
+	}
+	block, err := s.VCardRead(ctx, req)
+	must(t, err)
+	data, err := base64.StdEncoding.DecodeString(block.Data)
+	must(t, err)
+	cards, err := parseVCards(string(data))
+	must(t, err)
+	if len(cards) != 1 || cards[0].Name != c.Name || cards[0].Notes != c.Notes {
+		t.Fatal(cards)
+	}
+	if _, err := parseVCards(raw + "BEGIN:VCARD\nVERSION:4.0\n"); err == nil {
+		t.Fatal("incomplete card accepted")
+	}
 }
 
 func TestVCardImportNeverOverwritesExistingUID(t *testing.T) {

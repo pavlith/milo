@@ -27,7 +27,8 @@ CREATE TABLE documents (
  revision INTEGER NOT NULL CHECK(revision > 0),
  created INTEGER NOT NULL,
  updated INTEGER NOT NULL,
- deleted INTEGER NOT NULL DEFAULT 0 CHECK(deleted IN (0,1))
+ deleted INTEGER NOT NULL DEFAULT 0 CHECK(deleted IN (0,1)),
+ blocks_indexed INTEGER NOT NULL DEFAULT 0 CHECK(blocks_indexed IN (0,1))
 );
 CREATE INDEX documents_title ON documents(deleted,title_key,id);
 `
@@ -48,16 +49,20 @@ func (s *Store) Close() error {
 }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", []string{schema, blockSchema, collectionSchema, recordSchema, collectionViewSchema, collectionLinkSchema, collectionRollupSchema, embeddedBlockSchema, embedLocationSchema, indexChangesSchema, typedIndexChangesSchema, indexTriggerUpsertSchema})
+	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", 12, schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema)
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{DB: db, drafts: make(map[string]*draft)}
-	if err := s.backfillBlocks(ctx); err != nil {
-		_ = s.Close()
+	var missingBlocks bool
+	if err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM documents WHERE deleted=0 AND blocks_indexed=0)").Scan(&missingBlocks); err != nil {
+		_ = db.Close()
 		return nil, err
 	}
-	return s, nil
+	if missingBlocks {
+		_ = db.Close()
+		return nil, errors.New("unsupported document profile with unindexed blocks")
+	}
+	return &Store{DB: db, drafts: make(map[string]*draft)}, nil
 }
 
 type Ref struct {

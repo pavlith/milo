@@ -80,7 +80,7 @@ type Store struct {
 // Open creates or opens a private Mail database within the host-assigned
 // plugin data directory. It does not import donor profiles or seed mail.
 func Open(ctx context.Context, dataDir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dataDir, "mail.sqlite", []string{schema, indexChangesSchema, contentRevisionSchema, contentMetadataSchema})
+	db, err := local.OpenSQLite(ctx, dataDir, "mail.sqlite", 4, schema+indexChangesSchema)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +94,7 @@ func Open(ctx context.Context, dataDir string) (*Store, error) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
-// Schema v1 is the complete initial public-release schema.
+// Initial public-release Mail schema.
 const schema = `CREATE TABLE accounts (
 		id TEXT PRIMARY KEY NOT NULL,
 		address TEXT NOT NULL
@@ -116,6 +116,9 @@ CREATE TABLE messages (
 		unread INTEGER NOT NULL CHECK(unread IN (0,1)),
 		text_body TEXT NOT NULL,
 		flagged INTEGER NOT NULL DEFAULT 0 CHECK(flagged IN (0,1)),
+		knowledge_revision INTEGER NOT NULL DEFAULT 1,
+		knowledge_recipients TEXT NOT NULL DEFAULT '',
+		knowledge_attachments TEXT NOT NULL DEFAULT '',
 		UNIQUE(folder_id, uid)
 	);
 CREATE INDEX messages_folder_page ON messages(folder_id, id DESC);

@@ -17,38 +17,6 @@ import (
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
-// A body change must invalidate old content approvals even if the subject
-// stays identical. Unread/flag changes do not alter the exported content.
-const contentRevisionSchema = `
-ALTER TABLE messages ADD COLUMN knowledge_revision INTEGER NOT NULL DEFAULT 1;
-DROP TRIGGER messages_knowledge_update;
-CREATE TRIGGER messages_knowledge_update AFTER UPDATE OF subject,text_body ON messages
-WHEN old.subject != new.subject OR old.text_body != new.text_body BEGIN
- UPDATE messages SET knowledge_revision=old.knowledge_revision+1 WHERE id=new.id;
- INSERT INTO knowledge_index_changes(resource_id) VALUES(new.id)
- ON CONFLICT(resource_id) DO UPDATE SET sequence=excluded.sequence;
-END;
-INSERT INTO knowledge_index_changes(resource_id) SELECT id FROM messages WHERE true
- ON CONFLICT(resource_id) DO UPDATE SET sequence=excluded.sequence;
-`
-
-const contentMetadataSchema = `
-ALTER TABLE messages ADD COLUMN knowledge_recipients TEXT NOT NULL DEFAULT '';
-ALTER TABLE messages ADD COLUMN knowledge_attachments TEXT NOT NULL DEFAULT '';
-DROP TRIGGER messages_knowledge_update;
-CREATE TRIGGER messages_knowledge_update AFTER UPDATE OF subject,sender,received_at,text_body,knowledge_recipients,knowledge_attachments ON messages
-WHEN old.subject != new.subject OR old.sender != new.sender OR old.received_at != new.received_at
- OR old.text_body != new.text_body OR old.knowledge_recipients != new.knowledge_recipients
- OR old.knowledge_attachments != new.knowledge_attachments BEGIN
- UPDATE messages SET knowledge_revision=old.knowledge_revision+1 WHERE id=new.id;
- INSERT INTO knowledge_index_changes(resource_id) VALUES(new.id)
- ON CONFLICT(resource_id) DO UPDATE SET sequence=excluded.sequence;
-END;
-UPDATE messages SET knowledge_revision=knowledge_revision+1;
-INSERT INTO knowledge_index_changes(resource_id) SELECT id FROM messages WHERE true
- ON CONFLICT(resource_id) DO UPDATE SET sequence=excluded.sequence;
-`
-
 const maxKnowledgeMailItems = 12
 
 func knowledgeRecipients(envelope *imap.Envelope) string {

@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -15,58 +16,72 @@ import (
 	"unicode/utf8"
 )
 
-// OpenSQLite uses a driver supplied by the plugin, enables WAL and applies
-// its migrations in one transaction.
-func OpenSQLite(ctx context.Context, dir, file string, migrations []string) (*sql.DB, error) {
-	db, err := openSQLite(ctx, dir, file, true)
+// OpenSQLite initializes a private WAL database at the release baseline.
+// Existing databases must be at the baseline or a known later version.
+func OpenSQLite(ctx context.Context, dir, file string, baseline int, schema string, migrations ...string) (*sql.DB, error) {
+	if baseline < 1 || schema == "" {
+		return nil, errors.New("invalid database schema baseline")
+	}
+	db, err := openSQLite(ctx, dir, file)
 	if err != nil {
 		return nil, err
 	}
-	if err := MigrateSQLite(ctx, db, migrations); err != nil {
+	if err := migrateSQLite(ctx, db, baseline, schema, migrations); err != nil {
 		_ = db.Close()
 		return nil, err
+	}
+	var journal string
+	if err := db.QueryRowContext(ctx, "PRAGMA journal_mode=WAL").Scan(&journal); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	if journal != "wal" {
+		_ = db.Close()
+		return nil, errors.New("unable to enable SQLite WAL")
 	}
 	return db, nil
 }
 
-// MigrateSQLite applies the remaining migrations and records their version atomically.
-func MigrateSQLite(ctx context.Context, db *sql.DB, migrations []string) error {
+func migrateSQLite(ctx context.Context, db *sql.DB, baseline int, schema string, migrations []string) error {
 	return Transaction(ctx, db, func(tx *sql.Tx) error {
 		var version int
 		if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
 		}
-		if version < 0 || version > len(migrations) {
-			return errors.New("unsupported database schema version")
+		latest := baseline + len(migrations)
+		if version == 0 {
+			var empty bool
+			if err := tx.QueryRowContext(ctx, "SELECT NOT EXISTS(SELECT 1 FROM sqlite_schema)").Scan(&empty); err != nil {
+				return err
+			}
+			if !empty {
+				return errors.New("unsupported unversioned database schema")
+			}
+			if _, err := tx.ExecContext(ctx, schema); err != nil {
+				return err
+			}
+		} else if version < baseline || version > latest {
+			return fmt.Errorf("unsupported database schema version %d (supported %d–%d)", version, baseline, latest)
 		}
-		if version == len(migrations) {
+		if version == latest {
 			return nil
 		}
-		for _, migration := range migrations[version:] {
+		for _, migration := range migrations[max(0, version-baseline):] {
 			if _, err := tx.ExecContext(ctx, migration); err != nil {
 				return err
 			}
 		}
-		_, err := tx.ExecContext(ctx, "PRAGMA user_version="+strconv.Itoa(len(migrations)))
+		_, err := tx.ExecContext(ctx, "PRAGMA user_version="+strconv.Itoa(latest))
 		return err
 	})
 }
 
-// OpenSQLiteDatabase opens a private SQLite database for an plugin with its
-// own migration lifecycle. SQLite's existing journal mode is preserved.
-func OpenSQLiteDatabase(ctx context.Context, dir, file string) (*sql.DB, error) {
-	return openSQLite(ctx, dir, file, false)
-}
-
-func openSQLite(ctx context.Context, dir, file string, wal bool) (*sql.DB, error) {
+func openSQLite(ctx context.Context, dir, file string) (*sql.DB, error) {
 	path, err := prepareDatabase(ctx, dir, file)
 	if err != nil {
 		return nil, err
 	}
 	options := url.Values{"_pragma": {"foreign_keys(1)", "busy_timeout(3000)"}}
-	if wal {
-		options.Add("_pragma", "journal_mode(WAL)")
-	}
 	dsn := (&url.URL{Scheme: "file", Path: path, RawQuery: options.Encode()}).String()
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {

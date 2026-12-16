@@ -31,5 +31,4 @@ CREATE TRIGGER resource_search_update AFTER UPDATE OF title,revision ON resource
  partial=CASE WHEN old.revision=new.revision AND old.revision<>'' THEN partial ELSE 0 END
  WHERE owner=new.owner AND type=new.type AND id=new.id;
 END;
-INSERT INTO search_documents(owner,type,id,title,revision) SELECT owner,type,id,title,revision FROM resources;
 `

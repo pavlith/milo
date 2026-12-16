@@ -18,25 +18,10 @@ const pageSize = 24
 
 var priorities = []string{"low", "normal", "high"}
 
-const schema = `
-CREATE TABLE tasks(
- id TEXT PRIMARY KEY, parent TEXT REFERENCES tasks(id) ON DELETE SET NULL,
- title TEXT NOT NULL, title_key TEXT NOT NULL, notes TEXT NOT NULL,
- project TEXT NOT NULL, project_key TEXT NOT NULL,
- status TEXT NOT NULL CHECK(status IN ('todo','doing','done')),
- priority TEXT NOT NULL CHECK(priority IN ('low','normal','high')),
- due TEXT NOT NULL, search TEXT NOT NULL, revision INTEGER NOT NULL, updated INTEGER NOT NULL
-);
-CREATE INDEX tasks_title ON tasks(title_key,id);
-CREATE INDEX tasks_due ON tasks(due,id);
-CREATE INDEX tasks_parent ON tasks(parent);
-CREATE INDEX tasks_project ON tasks(project_key,status,title_key);
-`
-
 type Store struct{ *sql.DB }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", []string{schema, preferencesSchema, domainSchema, labelSchema, orderSchema, viewsSchema, scopeSchema, relationsSchema, resourceLinksSchema, indexChangesSchema})
+	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", 10, schema+labelSchema+viewsSchema+relationsSchema+resourceLinksSchema+indexChangesSchema)
 	if err != nil {
 		return nil, err
 	}
@@ -50,17 +35,17 @@ type Ref struct {
 
 type Task struct {
 	Ref
-	Parent    string `json:"parent"`
-	Title     string `json:"title"`
-	Notes     string `json:"notes"`
-	Project   string `json:"project"`
-	ProjectID string `json:"projectId"`
-	Status    string `json:"status"`
-	Priority  string `json:"priority"`
-	Due       string `json:"due"`
-	Updated   int64  `json:"updated"`
-	LabelIDs  []string `json:"labelIds"`
-	ChildCount int `json:"childCount"`
+	Parent     string   `json:"parent"`
+	Title      string   `json:"title"`
+	Notes      string   `json:"notes"`
+	Project    string   `json:"project"`
+	ProjectID  string   `json:"projectId"`
+	Status     string   `json:"status"`
+	Priority   string   `json:"priority"`
+	Due        string   `json:"due"`
+	Updated    int64    `json:"updated"`
+	LabelIDs   []string `json:"labelIds"`
+	ChildCount int      `json:"childCount"`
 }
 
 const taskRows = " FROM tasks LEFT JOIN projects p ON p.id=tasks.project_id"

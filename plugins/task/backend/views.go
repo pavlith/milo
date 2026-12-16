@@ -20,7 +20,8 @@ CREATE TABLE saved_views(
  label_id TEXT REFERENCES labels(id) ON DELETE RESTRICT,
  sort TEXT NOT NULL CHECK(sort IN ('title','due','priority','manual')),
  layout TEXT NOT NULL CHECK(layout IN ('list','board')),
- group_by TEXT NOT NULL CHECK(group_by IN ('none','status','project','priority'))
+ group_by TEXT NOT NULL CHECK(group_by IN ('none','status','project','priority')),
+ scope TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX saved_views_project ON saved_views(project_id);
 CREATE INDEX saved_views_status ON saved_views(status);

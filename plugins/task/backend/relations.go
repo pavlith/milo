@@ -21,8 +21,6 @@ CREATE TABLE task_relations(
 CREATE INDEX task_relations_target ON task_relations(target,kind);
 `
 
-// Version 9 creates the canonical table directly on first-release profiles.
-// A pre-release v8 table is deliberately not converted; CREATE fails atomically.
 const resourceLinksSchema = `
 CREATE TABLE task_links(
  id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,

@@ -15,13 +15,13 @@ import (
 )
 
 type Store struct {
-	db       *sql.DB
-	avatarMu sync.Mutex
-	avatars  map[string]stagedAvatar
-	vcardMu sync.Mutex
+	db          *sql.DB
+	avatarMu    sync.Mutex
+	avatars     map[string]stagedAvatar
+	vcardMu     sync.Mutex
 	vcardImport vcardBuffer
 	vcardExport vcardBuffer
-	cardDAV *cardDAVState
+	cardDAV     *cardDAVState
 }
 
 const schema = `
@@ -51,15 +51,9 @@ CREATE INDEX contact_memberships_group ON contact_memberships(group_id,contact);
 CREATE TABLE contact_aliases(old_id TEXT PRIMARY KEY, contact TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE);
 `
 
-var migrations = []string{schema, cardDAVSchema, indexChangesSchema}
-
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLiteDatabase(ctx, dir, "contacts.sqlite")
+	db, err := local.OpenSQLite(ctx, dir, "contacts.sqlite", 3, schema+cardDAVSchema+indexChangesSchema)
 	if err != nil {
-		return nil, err
-	}
-	if err := local.MigrateSQLite(ctx, db, migrations); err != nil {
-		_ = db.Close()
 		return nil, err
 	}
 	return &Store{db: db, avatars: make(map[string]stagedAvatar)}, nil

@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
@@ -130,15 +129,14 @@ func TestCollectionSchemaLifecycle(t *testing.T) {
 	}
 }
 
-func TestCollectionMigrationAndBounds(t *testing.T) {
+func TestCollectionBoundsAndDocumentPersistence(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", []string{schema, blockSchema})
+	db, err := Open(ctx, dir)
 	must(t, err)
 	id := strings.Repeat("e", 32)
 	body := `{"version":1,"content":{"type":"doc","content":[{"type":"paragraph","attrs":{"blockId":"ffffffffffffffffffffffffffffffff"}}]}}`
-	_, err = db.ExecContext(ctx, `INSERT INTO documents(id,title,title_key,content,revision,created,updated) VALUES(?,?,?,?,1,1,1)`, id, "Existing", "existing", body)
-	must(t, err)
+	must(t, db.Save(ctx, SaveRequest{Ref: Ref{ID: id}, Title: "Existing", Content: json.RawMessage(body)}))
 	must(t, db.Close())
 	s, err := Open(ctx, dir)
 	must(t, err)
@@ -146,12 +144,12 @@ func TestCollectionMigrationAndBounds(t *testing.T) {
 	document, err := s.Get(ctx, id)
 	must(t, err)
 	if document == nil || string(document.Content) != body || document.Revision != 1 {
-		t.Fatalf("migration changed existing document: %+v", document)
+		t.Fatalf("reopen changed existing document: %+v", document)
 	}
 	block, err := s.BlockMetadata(ctx, strings.Repeat("f", 32))
 	must(t, err)
 	if block == nil || block.DocumentID != id {
-		t.Fatal("migration lost block identity")
+		t.Fatal("reopen lost block identity")
 	}
 	for i := 1; i <= pageSize+2; i++ {
 		must(t, s.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: fmt.Sprintf("%032x", i)}, Title: "Проект"}))
@@ -167,7 +165,7 @@ func TestCollectionMigrationAndBounds(t *testing.T) {
 	for i := 1; i <= maxCollectionProperties; i++ {
 		must(t, s.SaveProperty(ctx, PropertySaveRequest{Ref: Ref{ID: id, Revision: i}, PropertyID: fmt.Sprintf("%032x", 100+i), Name: fmt.Sprintf("Field %d", i), Kind: "text", Create: true}))
 	}
-	req := PropertySaveRequest{Ref: Ref{ID: id, Revision: maxCollectionProperties+1}, PropertyID: strings.Repeat("b", 32), Name: "Overflow", Kind: "text", Create: true}
+	req := PropertySaveRequest{Ref: Ref{ID: id, Revision: maxCollectionProperties + 1}, PropertyID: strings.Repeat("b", 32), Name: "Overflow", Kind: "text", Create: true}
 	if err := s.SaveProperty(ctx, req); err == nil {
 		t.Fatal("oversized schema accepted")
 	}

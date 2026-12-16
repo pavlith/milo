@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/pavlith/milo/core/lifecycle"
-	"github.com/pavlith/milo/sdk/go/local"
+
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
@@ -93,20 +93,20 @@ func TestRelationsOwnershipAndPagination(t *testing.T) {
 	}
 }
 
-func TestRelationMigrationAndPersistence(t *testing.T) {
+func TestRelationPersistence(t *testing.T) {
 	dir := t.TempDir()
 	ctx := t.Context()
-	legacy, err := local.OpenSQLite(ctx, dir, "knowledge.sqlite", []string{schema})
+	legacy, err := openStore(ctx, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	a := protocol.ResourceRef{Owner: "example.notes", Type: "block", ID: "old"}
 	b := protocol.ResourceRef{Owner: "example.files", Type: "file", ID: "new"}
-	if err := (&store{db: legacy}).put(ctx, Resource{Ref: a, Title: "Existing title", Revision: "1"}); err != nil {
-		legacy.Close()
+	if err := legacy.put(ctx, Resource{Ref: a, Title: "Existing title", Revision: "1"}); err != nil {
+		legacy.db.Close()
 		t.Fatal(err)
 	}
-	if err := legacy.Close(); err != nil {
+	if err := legacy.db.Close(); err != nil {
 		t.Fatal(err)
 	}
 	s, manager := startService(t, dir)
@@ -117,7 +117,7 @@ func TestRelationMigrationAndPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, err := owner.Projection(ctx, a); err != nil || got.Title != "Existing title" {
-		t.Fatalf("migration preserved projection: %+v %v", got, err)
+		t.Fatalf("reopened projection: %+v %v", got, err)
 	}
 	publishResource(t, s, b)
 	r := Relation{Source: a, Target: b, Kind: "references"}

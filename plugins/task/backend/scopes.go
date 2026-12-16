@@ -9,11 +9,6 @@ import (
 
 // Keep saved scopes relative to the local calendar rather than storing a
 // date that would make Today and Overdue stale after reopening a view.
-const scopeSchema = `
-ALTER TABLE saved_views ADD COLUMN scope TEXT NOT NULL DEFAULT ''
- CHECK(scope IN ('','today','upcoming','overdue','completed'));
-`
-
 func validScope(scope string) bool {
 	return slices.Contains([]string{"", "today", "upcoming", "overdue", "completed"}, scope)
 }

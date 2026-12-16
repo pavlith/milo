@@ -22,11 +22,8 @@ CREATE TRIGGER contacts_knowledge_delete AFTER DELETE ON contacts BEGIN
  INSERT INTO knowledge_index_changes(resource_id) VALUES(old.id)
  ON CONFLICT(resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
-INSERT INTO knowledge_index_changes(resource_id) SELECT id FROM contacts ORDER BY id;
-INSERT INTO knowledge_index_changes(resource_id) SELECT old_id FROM contact_aliases WHERE true
- ON CONFLICT(resource_id) DO UPDATE SET sequence=excluded.sequence;
 `
 
-func knowledgeIndexChanges(s *Store,ctx context.Context,input json.RawMessage)(protocol.IntegrationResult,error){
-	return local.ReadIndexChanges(ctx,s.db,ID,"contact",input)
+func knowledgeIndexChanges(s *Store, ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
+	return local.ReadIndexChanges(ctx, s.db, ID, "contact", input)
 }
