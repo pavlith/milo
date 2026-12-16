@@ -15,7 +15,7 @@
     import { referenceProviderKey, parseReferenceProvider, type ReferenceProviderKey } from "@milo-platform/plugin-ui/integrations";
     import { ResourceLink, ResourcePicker, type ResourcePickerSelection } from "@milo-platform/view/resources";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
-    import { assignBlockIDs, blockIDs, hasUnassignedBlocks, validBlockID } from "@milo-platform/editor/blocks";
+    import { blockIDs, hasUnassignedBlocks, validBlockID } from "@milo-platform/editor/blocks";
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import { translator, type Locale } from "./i18n";
 
@@ -166,6 +166,7 @@
     }
     let dirty = $derived(!!ref && (ref.revision === 0 || JSON.stringify([title, content]) !== original));
     let canSave = $derived(dirty || hasUnassignedBlocks(content));
+    const autosaveDelay = 1500;
     let canMoveBlock = $derived(!!ref?.revision && !dirty && !busy && !embedDrafts && !blocked);
 
     function selectMoveTarget(blockId: string) {
@@ -203,6 +204,26 @@
 
     let validTitle = $derived(!!title.trim() && new TextEncoder().encode(title.trim()).length <= 220 && !/\p{Cc}/u.test(title));
     $effect(() => onDirty(dirty || busy || embedDrafts > 0));
+
+    // Do not create an untouched new page just because revision is zero.
+    // Any actual title/body edit restarts this debounce. Use the same save
+    // operation and revision checks as the explicit Save button.
+    $effect(() => {
+        if (!ref || loading || busy || blocked || embedDrafts || !validTitle || !editorReady ||
+            !textEditor || pickerOpen || movePicker || referenceBusy || JSON.stringify([title, content]) === original) return;
+        let timer: ReturnType<typeof setTimeout>;
+        let stopped = false;
+        function attempt() {
+            if (stopped || !alive || loading || busy || blocked || embedDrafts || !validTitle || pickerOpen || movePicker || referenceBusy) return;
+            if (!textEditor?.autosaveReady()) {
+                timer = setTimeout(attempt, autosaveDelay);
+                return;
+            }
+            void save();
+        }
+        timer = setTimeout(attempt, autosaveDelay);
+        return () => { stopped = true; clearTimeout(timer); };
+    });
 
     function assign(next: Ref, name: string, body: RichDocument) {
         ref = next;
@@ -260,16 +281,14 @@
     }
 
     async function save() {
-        if (!ref || busy || embedDrafts || blocked || !canSave || !validTitle) return;
+        if (!ref || busy || embedDrafts || blocked || !canSave || !validTitle || !editorReady || !textEditor) return;
         const expected = ref;
         const name = title.trim();
         let body: RichDocument;
         try {
-            const identified = assignBlockIDs(content, resourceID);
-            body = {version: 1, content: checkedContent(identified) as RichDocument["content"]};
-            serializeDocument(body);
+            body = textEditor.prepareForSave(resourceID);
         }
-        catch { status = "unsupported"; return; }
+        catch { status = "unsupported"; blocked = true; return; }
         busy = true;
         status = undefined;
         const request = new AbortController();
@@ -352,12 +371,13 @@
     {#if loading}<p role="status">{t("loading")}</p>
     {:else if ref}
         <Toolbar aria-label={t("title")}>
-            <Button size="sm" disabled={busy || !!embedDrafts || blocked || !canSave || !validTitle} onclick={save}>{t("save")}</Button>
+            <Button size="sm" disabled={busy || !!embedDrafts || blocked || !canSave || !validTitle || !editorReady} onclick={save}>{t("save")}</Button>
             <Button size="sm" variant="outline" disabled={busy || !!embedDrafts} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmReload.show(event.currentTarget)}>{t("reload")}</Button>
             {#if ref.revision > 0}
                 <Button size="sm" variant="outline" disabled={busy || !!embedDrafts || blocked} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("remove")}</Button>
             {/if}
             <span role="status">{busy ? t("saving") : dirty ? t("unsaved") : t("saved")}</span>
+            <span class="autosave-hint">{t("autosaveHint")}</span>
         </Toolbar>
         <label>{t("documentTitle")}<Input bind:value={title} disabled={busy} maxlength={220} /></label>
         <p class="address">{t("address")}: milo://pavlith.document/document/{ref.id}</p>
@@ -427,6 +447,7 @@
     .document-page { display: grid; align-content: start; gap: var(--milo-space-3); padding: var(--milo-space-4); min-width: 0; height: 100%; overflow: auto; }
     label { display: grid; gap: var(--milo-space-1); }
     .address { overflow-wrap: anywhere; color: var(--muted-foreground); }
+    .autosave-hint { color: var(--muted-foreground); font-size: .75rem; }
     .reference-tools { display: flex; flex-wrap: wrap; gap: var(--milo-space-2); }
     .copy-address { width: 100%; background: var(--background); color: var(--foreground); border: 1px solid var(--border); padding: var(--milo-space-2); border-radius: var(--radius); }
     [role="alert"] { color: var(--destructive); }

@@ -53,6 +53,7 @@
     "saveFailed": "Save failed or the revision changed. Your draft has been kept. Check the stored version before retrying.",
     "saved": "Saved",
     "unsaved": "Unsaved changes",
+    "autosaveHint": "Changes save automatically",
     "saving": "Saving…",
     "missing": "Page not found or unavailable.",
     "unsupported": "This page contains unsupported content. It has not been changed.",

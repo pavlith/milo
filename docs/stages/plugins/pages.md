@@ -178,3 +178,11 @@ Inline and block editor controls, accessibility, test verification and native We
 ### P01c.12b — Editor controls and validation (verification pending)
 
 `/math` and toolbar Block equation open an input and insert a block math node at the current paragraph, preserving the original paragraph's permanent ID. The toolbar's Inline formula action inserts an atomic inline node at the original text selection. Selecting either math node provides an editable LaTeX field; transactional updates support undo and preserve block IDs. Both modes are editable only while the original editor/document/selection snapshot remains current. Rendering uses the shared bounded MathML subset; unsupported syntax is shown as plain LaTeX rather than evaluated. Labels are localized EN/RU. No new package, font or network dependency was added.
+
+### P02a.1 — Revision-aware debounced autosave (verification pending)
+
+Pages schedules its existing staged, revision-checked save after 1.5 seconds of actual title/body changes. An untouched new page is not created by the timer. The manual Save button remains available. Autosave pauses during loading, active mutations, embedded collection drafts, invalid titles, reference selection, active editor forms, slash menus, drag gestures and composition. The timer is cancelled on component disposal or a changed snapshot. Save failures block automatic retries and preserve the draft in the current editor until explicit reload/reconciliation.
+
+Save-time block IDs are assigned in a validated, non-history ProseMirror attribute transaction rather than by replacing editor content. This keeps the editor instance, positions and undo history intact during ordinary saves. The backend remains authoritative for revisions and block reservations. Tests exercise identity allocation, collision rejection, undo and redo.
+
+Scope: this initial implementation uses the existing brief read-only save interval. Persistent crash recovery and conflict-copy UX are the next separate increment; no draft recovery after process termination is claimed.

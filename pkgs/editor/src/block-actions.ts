@@ -1,5 +1,7 @@
 import { backgroundBlockTypes, attachmentLayout, validAttachmentLayout, validBookmark, type BookmarkData, type AttachmentLayout, type EditorColor } from "./extensions.ts";
 import { Fragment, type Node } from "@tiptap/pm/model";
+import { blockIDs, isAddressableBlock, validBlockID } from "./blocks.ts";
+import type { RichDocument } from "./document.ts";
 import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 
@@ -138,4 +140,19 @@ export function updateBookmark(state: EditorState, data: BookmarkData): Transact
     });
     tr.setSelection(NodeSelection.create(tr.doc, selection.from));
     return tr;
+}
+
+// Assign identities at the save boundary without replacing the editor or
+// adding an undo event. Attribute steps preserve positions and selection.
+export function identifyBlocks(state: EditorState, allocate: () => string): Transaction | undefined {
+    const reserved = blockIDs({ version: 1, content: state.doc.toJSON() as RichDocument["content"] });
+    const tr = state.tr.setMeta("addToHistory", false);
+    state.doc.descendants((node, pos) => {
+        if (!isAddressableBlock(node.type.name) || node.attrs.blockId != null) return;
+        const id = allocate();
+        if (!validBlockID(id) || reserved.has(id)) throw Error("Invalid or duplicate allocated block ID");
+        reserved.add(id);
+        tr.setNodeAttribute(pos, "blockId", id);
+    });
+    return tr.docChanged ? tr : undefined;
 }

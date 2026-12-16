@@ -23,7 +23,7 @@
     import { Button } from "@milo-platform/ui/button";
     import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@milo-platform/ui/dropdown-menu";
     import { BlockClipboard } from "./block-clipboard.ts";
-    import { blockAction, blockAt, moveBlocks, selectedBlocks, setBlockBackground, setAttachmentLayout, updateBookmark, turnBlocksInto, type BlockAction, type BlockType } from "./block-actions.ts";
+    import { blockAction, blockAt, moveBlocks, selectedBlocks, identifyBlocks, setBlockBackground, setAttachmentLayout, updateBookmark, turnBlocksInto, type BlockAction, type BlockType } from "./block-actions.ts";
     import { Input } from "@milo-platform/ui/input";
     import { backgroundBlockTypes, editorColors, validReference, validCollectionEmbed, attachmentLayout, validBookmark, type BookmarkData, type AttachmentLayout, type EditorColor } from "./extensions.ts";
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
@@ -483,6 +483,31 @@
             if (isAddressableBlock(node.type.name) && validBlockID(node.attrs.blockId)) return node.attrs.blockId as string;
         }
     }
+    // Do not interrupt a composition, open form, slash menu or block gesture.
+    export function autosaveReady(): boolean {
+        return !!editor?.isEditable && !!handle && !editor.view.composing &&
+            !pendingPicker && !showReference && !bookmarkEdit && !mathEdit &&
+            !blockMenu && !colorMenu && !dragging && !slashOpen;
+    }
+
+    // Validate the detached candidate before dispatching. Only ID attributes
+    // change, so the existing ProseMirror history and selection stay mounted.
+    export function prepareForSave(allocate: () => string): RichDocument {
+        if (!editor || !handle || editor.view.composing) throw Error("Editor not ready");
+        const tr = identifyBlocks(editor.state, allocate);
+        const body: RichDocument = {
+            version: 1,
+            content: (tr?.doc ?? editor.state.doc).toJSON() as RichDocument["content"],
+        };
+        checkedContent(body);
+        serializeDocument(body);
+        if (tr) {
+            editor.view.dispatch(tr);
+            if (!editor.state.doc.eq(tr.doc)) throw Error("Identity assignment rejected");
+        }
+        return body;
+    }
+
     export function setContent(newContent: RichDocument): void { content = newContent; }
     export function clear(): void { content = emptyDocument(); }
 

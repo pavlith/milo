@@ -5,7 +5,7 @@ import { getSchema } from "@tiptap/core";
 import { AllSelection, EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { history, undo, redo } from "@tiptap/pm/history";
 import { editorKit, checkedContent } from "../src/schema.ts";
-import { blockAction, moveBlocks, selectedBlocks, setBlockBackground, setAttachmentLayout, updateBookmark, turnBlocksInto } from "../src/block-actions.ts";
+import { blockAction, moveBlocks, selectedBlocks, identifyBlocks, setBlockBackground, setAttachmentLayout, updateBookmark, turnBlocksInto } from "../src/block-actions.ts";
 import { serializeBlocks, deserializeBlocks, pasteBlocks } from "../src/block-clipboard.ts";
 import { MathInline, MathBlock, changeMath, insertInlineMath } from "../src/math.ts";
 import { documentOutline, navigateToHeading, navigateToOutlineHeading } from "@milo-platform/editor/outline";
@@ -519,4 +519,30 @@ test("inline formula insertion preserves parent block identity", () => {
     assert.equal(state.doc.firstChild.child(1).type.name,"inlineMath");
     assert.equal(state.doc.firstChild.child(1).attrs.latex,"\\alpha");
     assert.equal(insertInlineMath(state,""),undefined);
+});
+
+test("save-time identity allocation preserves selection and undo history", () => {
+    let state = stateFor(paragraph(first,"a"), paragraph(null,"b"));
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc,2)));
+    state = state.apply(state.tr.insertText("x"));
+    const selection = state.selection;
+    const tr = identifyBlocks(state,()=>second);
+    assert.ok(tr);
+    assert.equal(tr.getMeta("addToHistory"),false);
+    state = state.apply(tr);
+    assert.ok(state.selection.eq(selection));
+    assert.deepEqual(ids(state),[first,second]);
+    assert.equal(identifyBlocks(state,()=>third),undefined);
+    assert.equal(undo(state,tr=>{state=state.apply(tr)}),true);
+    assert.equal(state.doc.firstChild.textContent,"a");
+    assert.deepEqual(ids(state),[first,second]);
+    assert.equal(redo(state,tr=>{state=state.apply(tr)}),true);
+    assert.equal(state.doc.firstChild.textContent,"ax");
+    assert.deepEqual(ids(state),[first,second]);
+});
+
+test("save-time allocation rejects collisions before dispatch", () => {
+    const state=stateFor(paragraph(first,"a"),paragraph(null,"b"));
+    assert.throws(()=>identifyBlocks(state,()=>first));
+    assert.equal(state.doc.lastChild.attrs.blockId,null);
 });
