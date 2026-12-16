@@ -28,7 +28,7 @@
     import { nativeCommandIcon } from "$lib/modules/command-icons";
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { registerSystemContributions } from "$lib/modules/contributions";
-    import { agentViewID, provideAgentRegistry, registerAgent } from "$lib/modules/agent/contributions";
+    import { agentActivityID, agentSettingsPageID, agentViewID, provideAgentRegistry, registerAgent } from "$lib/modules/agent/contributions";
     import { knowledgeViewID, registerKnowledge } from "$lib/modules/knowledge/contributions";
     import { graphEditorTarget } from "$lib/modules/knowledge/navigation";
     import { connectPlugins } from "$lib/modules/plugins/controller";
@@ -209,7 +209,10 @@
         if (selectPanel(id)) layout?.setOpen("panel", true);
     }, preferences, settings);
     lifetime.add(systemContributions.dispose);
-    const disposeAgent = registerAgent(contributions, () => layout?.revealSecondaryView(agentViewID));
+    const disposeAgent = registerAgent(contributions, () => {
+        layout?.revealActivity(agentActivityID);
+        layout?.revealSecondaryView(agentViewID);
+    }, () => systemContributions.navigation.openCategory(agentSettingsPageID));
     lifetime.add(() => { void disposeAgent(); });
     const disposeKnowledge = registerKnowledge(contributions, () => layout?.revealSecondaryView(knowledgeViewID), async (resource) => {
         if (!manager.open(graphEditorTarget(resource), { preview: false })) throw Error("Knowledge graph unavailable");
