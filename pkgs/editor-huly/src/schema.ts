@@ -6,13 +6,15 @@ import TableHeader from "@tiptap/extension-table-header";
 import TableCell from "@tiptap/extension-table-cell";
 import { Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
+import { blockIDs } from "@milo-platform/editor/blocks";
+import { BlockIdentity, ResourceReference, validReference } from "./extensions.ts";
 import { parseDocument, serializeDocument, type Node, type RichDocument, type Attributes } from "@milo-platform/editor/document";
 
 export function editorKit() {
     return [
         StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
         Table.configure({ resizable: false }),
-        TableRow, TableHeader, TableCell,
+        TableRow, TableHeader, TableCell, BlockIdentity, ResourceReference,
     ];
 }
 
@@ -29,6 +31,7 @@ function inspect(node: Node, schema: Schema) {
     if (!type) invalid();
     attrsAllowed(node.attrs, type.spec.attrs);
     const attrs = node.attrs ?? {};
+    if (node.type === "resourceReference" && !validReference(attrs.uri, attrs.label)) invalid();
     // Prevent arbitrary CSS/DOM values in table widths and numeric attributes.
     if (node.type === "heading" && attrs.level !== undefined && ![1, 2, 3].includes(attrs.level as number)) invalid();
     if (node.type === "orderedList" && attrs.start !== undefined &&
@@ -54,6 +57,7 @@ function inspect(node: Node, schema: Schema) {
 
 export function checkedContent(document: RichDocument, schema = getSchema(editorKit())) {
     const normalized = parseDocument(serializeDocument(document));
+    blockIDs(normalized);
     inspect(normalized.content, schema);
     const node = PMNode.fromJSON(schema, normalized.content);
     node.check();

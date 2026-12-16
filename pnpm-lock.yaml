@@ -118,6 +118,9 @@ importers:
       '@milo-platform/editor':
         specifier: workspace:*
         version: link:../editor
+      '@milo-platform/plugin-ui':
+        specifier: workspace:*
+        version: link:../../sdk/typescript
       '@milo-platform/ui':
         specifier: workspace:*
         version: link:../ui

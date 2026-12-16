@@ -76,6 +76,31 @@ finish the toolbar and browser acceptance, then E01c can integrate a real
 domain consumer. Before production distribution, include the EPL license
 and modified source with the relevant distribution and verify notices.
 
+## E01b.2a — addressable text blocks and resource references
+
+The MIT editor contract now exports block identity validation and explicit
+allocation. Paragraph, heading and codeBlock nodes may carry a 32-character
+lowercase hex blockId. IDs must be unique inside a document. The document
+owner allocates missing IDs at its own save/import boundary; opening the
+editor does not allocate or silently repair persistent IDs. Drafts may
+contain missing IDs. The editor preserves the attribute in JSON, does not
+export it in HTML, and configures Tiptap not to retain it on split. Full
+split/merge, paste, undo and deletion/alias semantics are still D02 acceptance
+work. Structural table/list and embedded collection identities are deferred.
+
+An inline resourceReference node stores the canonical SDK resource URI and
+a bounded text label. The schema rejects malformed addresses, unsafe labels
+and duplicate block IDs. It renders inert text in a span, not an href or
+a host action. HTML paste does not import identity/reference metadata.
+The editor exposes explicit insertion and a playground input; it never
+resolves a resource, grants access or sends data to Knowledge/AI. A future
+document owner must authorize and publish references separately.
+
+The existing SDK resource parser is exported as a focused subpath; no new
+external dependencies are added. Unit tests cover identity allocation,
+round trips, malformed references and collisions. Browser interaction and
+full CI are still pending. No production document store is added.
+
 ## Verification
 
 E01a contract tests cover transport round trips, malformed data and limits,

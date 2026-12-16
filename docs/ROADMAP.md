@@ -4,6 +4,8 @@
 
 ## Active work
 
+- E01b.2a adds explicit text-block identity allocation, JSON-preserved block IDs and inert canonical resource references in the Huly editor playground. Full editing identity semantics and native acceptance remain pending. [Editor foundation](stages/desktop/editor.md#e01b2a--addressable-text-blocks-and-resource-references)
+
 - E01b.1 adds the isolated EPL-2.0 Huly TextEditor port, local Tiptap 2.26.3 kit and development playground consumer. Frozen-lockfile, browser and full Linux verification pending. [Editor foundation](stages/desktop/editor.md#e01b1--local-huly-port)
 
 - E01a adds the shared editor document and engine lifecycle contracts, with bounded Tiptap JSON transport and a pinned Huly extraction plan. Runtime Huly integration remains E01b. [Editor foundation](stages/desktop/editor.md)

@@ -6,6 +6,7 @@
     "license": "MIT",
     "exports": {
         "./document": "./src/document.ts",
+        "./blocks": "./src/blocks.ts",
         "./adapter": "./src/adapter.ts"
     }
 }

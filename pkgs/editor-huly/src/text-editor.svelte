@@ -18,6 +18,8 @@
     import { Editor } from "@tiptap/core";
     import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
+    import { Input } from "@milo-platform/ui/input";
+    import { validReference } from "./extensions.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { connectEditor, type EditorHandle } from "@milo-platform/editor/adapter";
     import { emptyDocument, parseDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
@@ -26,7 +28,7 @@
     interface Props {
         content?: RichDocument;
         editable?: boolean;
-        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid", string>;
+        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference", string>;
     }
 
     let { content = $bindable(emptyDocument()), editable = true, labels }: Props = $props();
@@ -35,6 +37,9 @@
     let handle = $state.raw<EditorHandle>();
     let transaction = $state(0);
     let failed = $state(false);
+    let showReference = $state(false);
+    let referenceAddress = $state("");
+    let referenceLabel = $state("");
     let applied = "";
 
     // These are the adapted upstream editor methods. The host retains
@@ -44,6 +49,22 @@
     export function focus(): void { handle?.focus(); }
     export function setContent(newContent: RichDocument): void { content = newContent; }
     export function clear(): void { content = emptyDocument(); }
+
+    export function insertResourceReference(uri: string, label: string): boolean {
+        if (!editor?.isEditable || !validReference(uri, label)) return false;
+        return editor.chain().focus().insertContent({
+            type: "resourceReference",
+            attrs: { uri, label },
+        }).run();
+    }
+
+    function insertReference() {
+        if (insertResourceReference(referenceAddress.trim(), referenceLabel.trim())) {
+            referenceAddress = "";
+            referenceLabel = "";
+            showReference = false;
+        }
+    }
 
     onMount(() => {
         const controller = new AbortController();
@@ -127,9 +148,17 @@
                 <Button size="sm" variant="ghost" onclick={() => editor?.chain().focus().addRowAfter().run()}>{labels.addRow}</Button>
                 <Button size="sm" variant="ghost" onclick={() => editor?.chain().focus().deleteTable().run()}>{labels.deleteTable}</Button>
             {/if}
+            <Button size="sm" variant="ghost" disabled={!editor} aria-expanded={showReference} onclick={() => { showReference = !showReference; }}>{labels.reference}</Button>
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().undo().run()}>{labels.undo}</Button>
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().redo().run()}>{labels.redo}</Button>
         </Toolbar>
+        {#if showReference}
+            <div class="reference-fields">
+                <label>{labels.referenceAddress}<Input bind:value={referenceAddress} placeholder="milo://owner/type/id" maxlength={419} /></label>
+                <label>{labels.referenceLabel}<Input bind:value={referenceLabel} maxlength={256} /></label>
+                <Button size="sm" disabled={!editor || !validReference(referenceAddress.trim(), referenceLabel.trim())} onclick={insertReference}>{labels.insertReference}</Button>
+            </div>
+        {/if}
     {/if}
     {#if failed}<p role="alert" class="error">{labels.invalid}</p>{/if}
     <div class="editor-surface" bind:this={element}></div>
@@ -153,5 +182,8 @@
     .editor-surface :global(td), .editor-surface :global(th) { border: 1px solid var(--border); min-width: 4rem; padding: .35rem; position: relative; }
     .editor-surface :global(th) { background: var(--muted); font-weight: 600; }
     .editor-surface :global(.selectedCell::after) { content: ""; position: absolute; inset: 0; background: var(--accent); opacity: .35; pointer-events: none; }
+    .reference-fields { display: grid; gap: var(--milo-space-2); padding: var(--milo-space-2); border-top: 1px solid var(--border); }
+    .reference-fields label { display: grid; gap: var(--milo-space-1); }
+    .editor-surface :global(.milo-resource-reference) { background: var(--muted); color: var(--foreground); border: 1px solid var(--border); border-radius: var(--radius); padding-inline: .25em; }
     .error { color: var(--destructive); padding: .5rem; }
 </style>

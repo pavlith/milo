@@ -10,6 +10,7 @@
     },
     "dependencies": {
         "@milo-platform/editor": "workspace:*",
+        "@milo-platform/plugin-ui": "workspace:*",
         "@milo-platform/ui": "workspace:*",
         "@tiptap/core": "2.26.3",
         "@tiptap/extension-table": "2.26.3",
