@@ -38,12 +38,11 @@
 </script>
 
 {#snippet fields()}
-    <FormField label={t("groupName")} required disabled={busy}>
+    <FormField label={t("groupName")} required disabled={busy} error={!validLength ? t("invalidFields") : undefined}>
         {#snippet children(control)}
             <Input {...control} maxlength={120} bind:ref={input} bind:value={name} />
         {/snippet}
     </FormField>
-    {#if !validLength}<ErrorState message={t("invalidFields")} />{/if}
     {#if failed}<ErrorState message={t("groupSaveFailed")} />{/if}
 {/snippet}
 
