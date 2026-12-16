@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchSlash, filterSlash, moveSlash, slashCommands, executeSlash, executeSlashReference, insertCollectionAtParagraph } from "@milo-platform/editor/slash-commands";
+import { matchSlash, filterSlash, moveSlash, slashCommands, executeSlash, executeSlashReference, insertCollectionAtParagraph, transferredFiles, hasExternalFiles, transferredFileKind } from "@milo-platform/editor/slash-commands";
 
 const state = (text, { empty = true, depth = 1, type = "paragraph", parentType = "listItem", offset = text.length } = {}) => ({
     selection: { empty, $from: {
@@ -47,4 +47,20 @@ test("collection slash discovery and early rejection", () => {
     assert.equal(insertCollectionAtParagraph({isEditable:true,state:state("/other")}, "a".repeat(32), null, match), false);
     assert.equal(insertCollectionAtParagraph({isEditable:false,state:state("/collection")}, "a".repeat(32), null, match), false);
     assert.equal(insertCollectionAtParagraph({isEditable:true,state:state("/collection")}, "bad", null, match), false);
+});
+
+test("external file transfer never intercepts Milo blocks or plain text", () => {
+    const png = new File(["image"], "Image.png", {type:"image/png"});
+    const transfer = {types:["Files"], files:[png], items:[]};
+    assert.equal(hasExternalFiles(transfer), true);
+    assert.deepEqual(transferredFiles(transfer), [png]);
+    for (const type of ["application/x-milo-editor-blocks", "application/x-milo-editor-blocks+json"]) {
+        assert.equal(hasExternalFiles({...transfer, types:["Files",type]}), false);
+        assert.deepEqual(transferredFiles({...transfer, types:["Files",type]}), []);
+    }
+    assert.deepEqual(transferredFiles({types:["text/plain"], files:[],items:[]}), []);
+    assert.deepEqual(transferredFiles({types:["Files"], files:[],items:[{kind:"file",getAsFile:()=>png}]}), [png]);
+    assert.equal(transferredFileKind(png), "image");
+    assert.equal(transferredFileKind({type:"image/svg+xml"}), "file");
+    assert.equal(transferredFileKind({type:"application/pdf"}), "file");
 });

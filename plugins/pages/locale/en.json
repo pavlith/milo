@@ -84,6 +84,8 @@
     "editorImportFailed": "File import failed. Check size, format, name conflict and provider availability.",
     "editorImportDetached": "File imported, but the original insertion point is no longer available. Find the file in the provider and attach it again.",
     "editorImportHint": "Files up to 1 MiB. Imported to the provider’s default location.",
+    "editorTransferSingle": "Import one file at a time.",
+    "editorTransferPosition": "Place the cursor in a paragraph before importing a file.",
     "callout": "Callout",
     "divider": "Divider",
     "quote": "Quote",

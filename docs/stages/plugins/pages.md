@@ -124,3 +124,9 @@ Upload, paste/drop, captions, resizing, cloud media and native acceptance remain
 The UI-only file-import operation uses begin/write/finish/cancel with a host-scoped token. Drive reuses its staged version store, creates new local-root files only, refuses overwrites, checks raster signatures and caps pending uploads and bytes. Pages offers explicit provider and file selection with progress; it inserts the canonical receipt only if the original picker selection is still valid. No file paths or binary content enter page JSON. Initial limit: 1 MiB. A committed file remains in Drive if the page closes or its insertion point changes.
 
 Folder destination choice, larger imports, cloud import, drag/drop, paste, resize, caption and native acceptance remain pending.
+
+### P01c.8–P01c.9d.3 — Native file drop and clipboard (verification pending)
+
+A shared editor capture path recognizes native File objects from clipboard and drag/drop, never URLs, HTML or Milo block clipboard formats. A single file pre-fills the existing attachment import panel; provider selection and Import and attach remain explicit. Drops resolve the target paragraph; readonly, unsupported positions, multiple files and pending pickers cannot start another import. The existing document/selection snapshot prevents stale attachment insertion. No new transport, persistence or permissions.
+
+Initial scope: one file at a time, supported paragraph containers, current 1 MiB import limit. Desktop native clipboard and drag/drop acceptance, multiple-file batching, resize and captions remain pending.

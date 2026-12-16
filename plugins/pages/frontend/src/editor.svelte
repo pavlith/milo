@@ -32,7 +32,7 @@
         addRow: t("addRow"), deleteTable: t("deleteTable"), undo: t("undo"), redo: t("redo"), invalid: t("invalid"),
         reference: t("reference"), referenceAddress: t("referenceAddress"), referenceLabel: t("referenceLabel"),
         insertReference: t("insertReference"), paragraph: t("paragraph"), heading1: t("heading1"), heading2: t("heading2"),
-        heading3: t("heading3"), collection: t("embedInsert"), attachment: t("editorAttachment"), image: t("editorImage"), file: t("editorFile"), slashMenu: t("slashMenu"), slashEmpty: t("slashEmpty"), cancel: t("cancel"),
+        heading3: t("heading3"), collection: t("embedInsert"), attachment: t("editorAttachment"), image: t("editorImage"), file: t("editorFile"), transferSingle: t("editorTransferSingle"), transferPosition: t("editorTransferPosition"), slashMenu: t("slashMenu"), slashEmpty: t("slashEmpty"), cancel: t("cancel"),
     });
     let colorLabels = $derived({
         colors: t("editorColors"), textColor: t("editorTextColor"), highlight: t("editorHighlight"), background: t("editorBackground"),
@@ -392,7 +392,8 @@
             {#snippet collectionPicker(choose, cancel)}
                 <CollectionPicker client={collections} {locale} {choose} {cancel} />
             {/snippet}
-            {#snippet attachmentPicker(choose, cancel, kind)}
+            {#snippet attachmentPicker(choose, cancel, kind, initialFile)}
+                {#if !initialFile}
                 <ResourcePicker discover={kind === "attachment" ? discoverPicker : signal => discoverFiles(kind, signal)}
                     load={kind === "attachment" ? searchPicker : (key, search, cursor, signal) => searchFiles(kind, key, search, cursor, signal)} {locale}
                     labels={{ type: kind === "image" ? t("editorImage") : kind === "file" ? t("editorFile") : t("editorAttachment"), search: t("resourceSearch"), find: t("find"), loading: t("resourceLoading"),
@@ -400,8 +401,11 @@
                         retry: t("retry"), cancel: t("cancel"), more: t("editorMoreFiles") }}
                     disabled={busy || referenceBusy} onPick={({ item }) => { referenceFailed = !choose(item.id, item.label); }}
                     onCancel={cancel} />
+                {:else}
+                    <Button size="sm" variant="outline" onclick={cancel}>{t("cancel")}</Button>
+                {/if}
                 {#if kind !== "attachment"}
-                    <AttachmentImport {client} {locale} {kind} {choose} disabled={busy || referenceBusy} />
+                    <AttachmentImport {client} {locale} {kind} {choose} {initialFile} disabled={busy || referenceBusy} />
                 {/if}
             {/snippet}
         </TextEditor>

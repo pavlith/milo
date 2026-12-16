@@ -15,7 +15,7 @@
 -->
 <!-- Modified for Milo: local kit, JSON ownership, abort-bound lifecycle and toolbar. -->
 <script lang="ts">
-    import { Braces, ChevronRight, Columns2, Database, Paperclip, Image, File, Heading1, Heading2, Heading3, Link, List, ListChecks, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
+    import { Braces, ChevronRight, Columns2, Database, Paperclip, Image, File as FileIcon, Heading1, Heading2, Heading3, Link, List, ListChecks, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
     import { Editor } from "@tiptap/core";
     import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
     import { onMount, untrack, type Snippet } from "svelte";
@@ -29,7 +29,7 @@
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
     import { hostedResourceReference, hostedResourceAttachment, type ResourceReferenceMount } from "./reference-node-view.ts";
     import { isAddressableBlock, validBlockID } from "@milo-platform/editor/blocks";
-    import { matchSlash, filterSlash, moveSlash, allowsSlashParagraph, slashCommands, slashGroups, executeSlash, executeSlashReference, insertCollectionAtParagraph, insertResourceAttachmentAtParagraph, type SlashMatch, type SlashCommandID, type SlashGroup } from "./slash-commands.ts";
+    import { matchSlash, filterSlash, moveSlash, allowsSlashParagraph, slashCommands, slashGroups, executeSlash, executeSlashReference, insertCollectionAtParagraph, insertResourceAttachmentAtParagraph, transferredFiles, hasExternalFiles, transferredFileKind, type SlashMatch, type SlashCommandID, type SlashGroup } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { connectEditor, type EditorHandle } from "./adapter";
     import { emptyDocument, parseDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
@@ -53,8 +53,8 @@
         mountResourceReference?: ResourceReferenceMount;
         mountResourceAttachment?: ResourceReferenceMount;
         collectionPicker?: Snippet<[(collectionId: string, viewId: string | null) => boolean, () => void]>;
-        attachmentPicker?: Snippet<[(uri: string, label: string) => boolean, () => void, "attachment" | "image" | "file"]>;
-        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string; attachment?: string; image?: string; file?: string };
+        attachmentPicker?: Snippet<[(uri: string, label: string) => boolean, () => void, "attachment" | "image" | "file", File | undefined]>;
+        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string; attachment?: string; image?: string; file?: string; transferSingle?: string; transferPosition?: string };
     }
 
     let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, collectionPicker, attachmentPicker }: Props = $props();
@@ -71,7 +71,7 @@
     let dragging: EditorState | undefined;
     const dragType = "application/x-milo-editor-blocks";
     const commandIcons = { paragraph: Pilcrow, heading1: Heading1, heading2: Heading2, heading3: Heading3,
-        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, toggle: ChevronRight, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, attachment: Paperclip, image: Image, file: File, collection: Database };
+        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, toggle: ChevronRight, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, attachment: Paperclip, image: Image, file: FileIcon, collection: Database };
     const menuActions = ["duplicateBlock", "moveBlockUp", "moveBlockDown", "deleteBlock"] as const;
     let blockRange = $derived.by(() => {
         void transaction;
@@ -188,6 +188,12 @@
     }
 
     function overBlocks(event: DragEvent) {
+        if (attachmentPicker && hasExternalFiles(event.dataTransfer)) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.dataTransfer) event.dataTransfer.dropEffect = editable && !pendingPicker ? "copy" : "none";
+            return;
+        }
         if (!event.dataTransfer?.types.includes(dragType)) return;
         event.stopPropagation();
         const target = dropTarget(event);
@@ -197,6 +203,7 @@
     }
 
     function dropBlocks(event: DragEvent) {
+        if (captureFileTransfer(event, event.dataTransfer)) return;
         if (!event.dataTransfer?.types.includes(dragType)) return;
         event.stopPropagation();
         event.preventDefault();
@@ -217,7 +224,8 @@
     let slashIndex = $state(0);
     let pendingReference = $state.raw<SlashMatch>();
     type PickerKind = "collection" | "attachment" | "image" | "file";
-    let pendingPicker = $state.raw<{ kind: PickerKind; instance: Editor; state: EditorState; match?: SlashMatch }>();
+    let pendingPicker = $state.raw<{ kind: PickerKind; instance: Editor; state: EditorState; match?: SlashMatch; file?: File }>();
+    let transferError = $state<"transferSingle" | "transferPosition">();
     let slash = $derived.by(() => {
         void transaction;
         return editable && focused && !showReference && !pendingPicker && editor ? matchSlash(editor.state) : undefined;
@@ -365,12 +373,37 @@
         const selection = editor?.state.selection;
         return !!editor?.isEditable && !!selection && allowsSlashParagraph(selection);
     }
-    function openPicker(kind: PickerKind, match?: SlashMatch) {
+    function openPicker(kind: PickerKind, match?: SlashMatch, file?: File) {
         if (!editor || pendingPicker || !canPickBlock() ||
             (kind === "collection" ? !collectionPicker : !attachmentPicker)) return;
         showReference = false;
         pendingReference = undefined;
-        pendingPicker = { kind, instance: editor, state: editor.state, match };
+        transferError = undefined;
+        pendingPicker = { kind, instance: editor, state: editor.state, match, file };
+    }
+    function captureFileTransfer(event: ClipboardEvent | DragEvent, transfer: DataTransfer | null) {
+        if (!attachmentPicker) return false;
+        const files = transferredFiles(transfer);
+        if (!files.length && !hasExternalFiles(transfer)) return false;
+        // Never allow the WebView's default file navigation, even readonly.
+        event.preventDefault();
+        event.stopPropagation();
+        if (!editor?.isEditable || !editable || pendingPicker || showReference) return true;
+        transferError = undefined;
+        if (files.length !== 1) { transferError = "transferSingle"; return true; }
+        if ("clientX" in event) {
+            const position = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
+            if (!position) { transferError = "transferPosition"; return true; }
+            const selection = Selection.near(editor.state.doc.resolve(position.pos));
+            if (!(selection instanceof TextSelection) || !allowsSlashParagraph(selection)) {
+                transferError = "transferPosition";
+                return true;
+            }
+            editor.view.dispatch(editor.state.tr.setSelection(selection));
+        }
+        if (!canPickBlock()) { transferError = "transferPosition"; return true; }
+        openPicker(transferredFileKind(files[0]), undefined, files[0]);
+        return true;
     }
     function cancelPicker() {
         if (pendingPicker?.match) dismissed = pendingPicker.match.key;
@@ -448,6 +481,7 @@
                 colorMenu = false;
                 endBlockDrag();
                 pendingPicker = undefined;
+                transferError = undefined;
                 pendingReference = undefined;
                 showReference = false;
                 dismissed = "";
@@ -629,8 +663,9 @@
         {#if pendingPicker?.kind === "collection" && collectionPicker}
             {@render collectionPicker(chooseCollection, cancelPicker)}
         {:else if pendingPicker && pendingPicker.kind !== "collection" && attachmentPicker}
-            {@render attachmentPicker(chooseAttachment, cancelPicker, pendingPicker.kind)}
+            {@render attachmentPicker(chooseAttachment, cancelPicker, pendingPicker.kind, pendingPicker.file)}
         {/if}
+        {#if transferError && labels[transferError]}<p role="alert">{labels[transferError]}</p>{/if}
         {#if showReference}
             <div class="reference-fields">
                 <label>{labels.referenceAddress}<Input bind:value={referenceAddress} placeholder="milo://owner/type/id" maxlength={419} /></label>
@@ -684,6 +719,7 @@
         {#if dropTop !== undefined}<div class="block-drop-line" style:top={`${dropTop}px`}></div>{/if}
         <div class="editor-surface" role="group" data-placeholder={showPlaceholder ? blockLabels?.placeholder : undefined} bind:this={element}
             ondragovercapture={overBlocks} ondropcapture={dropBlocks}
+            onpastecapture={(event) => { captureFileTransfer(event, event.clipboardData); }}
             ondragleave={(event) => { if (!(event.relatedTarget instanceof Node) || !element.contains(event.relatedTarget)) dropTop = undefined; }}></div>
         {#if showFormatting && formatPosition}
             <div class="formatting-menu" style:--format-x={`${formatPosition.x}px`} style:top={`${formatPosition.y}px`}>

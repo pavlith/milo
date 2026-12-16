@@ -154,3 +154,21 @@ function insertBlockAtParagraph(editor: Editor, type: "collectionEmbed" | "horiz
     });
     return accepted && !editor.state.doc.eq(before);
 }
+
+// Native File objects only: do not interpret HTML, URLs, paths or Milo's
+// internal block clipboard as file imports.
+export function transferredFiles(transfer: Pick<DataTransfer, "files" | "types" | "items"> | null): File[] {
+    if (!transfer || transfer.types.includes("application/x-milo-editor-blocks") ||
+        transfer.types.includes("application/x-milo-editor-blocks+json")) return [];
+    const files = Array.from(transfer.files);
+    if (files.length) return files;
+    return Array.from(transfer.items).filter(item => item.kind === "file")
+        .map(item => item.getAsFile()).filter((file): file is File => file !== null);
+}
+export function hasExternalFiles(transfer: Pick<DataTransfer, "types"> | null): boolean {
+    return !!transfer && !transfer.types.includes("application/x-milo-editor-blocks") &&
+        !transfer.types.includes("application/x-milo-editor-blocks+json") && transfer.types.includes("Files");
+}
+export function transferredFileKind(file: Pick<File, "type">): "image" | "file" {
+    return ["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"].includes(file.type) ? "image" : "file";
+}
