@@ -1,72 +1,96 @@
 <script lang="ts">
+    import { tick } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { ResourceLink } from "@milo-platform/view/resources";
     import { resourceURI } from "@milo-platform/plugin-ui/resource";
     import { language, t } from "$lib/i18n";
-    import type { ContextReceipt } from "./context-receipt";
+    import { fragmentNavigationAddress, receiptSourceGroups, type ContextReceipt } from "./context-receipt";
+    import { contextBudget } from "./context-budget";
 
-    let { receipt, disabled = false, open, graph }: {
-        receipt: ContextReceipt; disabled?: boolean;
+    let { receipt, disabled = false, selection, open, graph }: {
+        receipt: ContextReceipt; disabled?: boolean; selection?: { key: string };
         open: (address: string) => void; graph: (address: string) => void;
     } = $props();
     let expanded = $state(false);
-    const names = $derived(new Map(receipt.graph.nodes.map(({resource}) => [resourceURI(resource.ref), resource.title])));
+    let section: HTMLElement;
+    const groups = $derived(receiptSourceGroups(receipt));
+    const names = $derived(new Map(groups.map(({resource, address}) => [address, resource.title])));
+    $effect(() => {
+        const selected = selection;
+        if (!selected || !groups.some(group => group.passages.some(p => p.key === selected.key))) return;
+        expanded = true;
+        let cancelled = false;
+        void tick().then(() => {
+            if (cancelled) return;
+            const target = Array.from(section?.querySelectorAll<HTMLElement>("[data-fragment]") ?? [])
+                .find(item => item.dataset.fragment === selected.key);
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView({ block: "nearest" });
+        });
+        return () => { cancelled = true; };
+    });
 </script>
 
-<section class="context" aria-label={$t("agent.contextInspector")}>
+<section bind:this={section} class="context" aria-label={$t("agent.contextInspector")}>
     <Button size="sm" variant="outline" aria-expanded={expanded} onclick={() => expanded = !expanded}>
         {$t("agent.contextInspector")} · {receipt.graph.nodes.length} / {receipt.graph.edges.length}
     </Button>
     {#if expanded}
         <p class="hint">{$t("agent.contextSent")}</p>
+        <p class="hint">{$t("agent.contextHistorical")}</p>
         <dl>
-            <dt>{$t("agent.contextResources")}</dt><dd>{receipt.graph.nodes.length}</dd>
-            <dt>{$t("agent.contextRelations")}</dt><dd>{receipt.graph.edges.length}</dd>
-            <dt>{$t("agent.contextBytes")}</dt><dd>{receipt.bytes}</dd>
-            <dt>{$t("agent.contextTokens")}</dt><dd>≈ {receipt.estimatedTokens}</dd>
+            <dt>{$t("agent.contextResources")}</dt><dd>{receipt.graph.nodes.length} / {contextBudget.resources}</dd>
+            <dt>{$t("agent.contextRelations")}</dt><dd>{receipt.graph.edges.length} / {contextBudget.relations}</dd>
+            <dt>{$t("agent.contextBytes")}</dt><dd>{receipt.bytes} / {contextBudget.bytes}</dd>
+            <dt>{$t("agent.contextTokens")}</dt><dd>≈ {receipt.estimatedTokens} / {contextBudget.estimatedTokens}</dd>
+            <dt>{$t("agent.contentExcerpts")}</dt><dd>{receipt.content?.excerpts.length ?? 0} / {contextBudget.fragments}</dd>
+            <dt>{$t("agent.contextProviderCalls")}</dt><dd>{receipt.budget.providerCalls} / {contextBudget.providerCalls}</dd>
+            <dt>{$t("agent.contextContentReads")}</dt><dd>{receipt.budget.contentReads} / {contextBudget.contentSources}</dd>
+            <dt>{$t("agent.contextElapsed")}</dt><dd>{receipt.budget.elapsedMillis} / {contextBudget.retrievalMillis}</dd>
+            <dt>{$t("agent.contextDistance")}</dt><dd>{Math.max(0, ...groups.map(group => group.depth))} / {contextBudget.depth}</dd>
         </dl>
-        {#if receipt.graph.truncated}<p class="hint" role="status">{$t("knowledge.graphTruncated")}</p>{/if}
-        {#if receipt.graph.incomplete}<p class="hint" role="status">{$t("knowledge.graphIncomplete")}</p>{/if}
+        {#if receipt.graph.truncated || receipt.content?.truncated}<p class="hint" role="status">{$t("knowledge.graphTruncated")}</p>{/if}
+        {#if receipt.graph.incomplete || receipt.content?.incomplete}<p class="hint" role="status">{$t("knowledge.graphIncomplete")}</p>{/if}
         {#if receipt.graph.incomingIndexed}<p class="hint">{$t("agent.contextIndexed")}</p>{/if}
         <h4>{$t("agent.contextSources")}</h4>
         <ul>
-            {#each receipt.graph.nodes as node (resourceURI(node.resource.ref))}
-                {@const address = resourceURI(node.resource.ref)}
-                <li>
-                    <ResourceLink label={node.resource.title} {address} {disabled} locale={$language} open={() => open(address)} />
-                    <small>{address} · {$t("knowledge.revision")}: {node.resource.revision || "—"}</small>
-                    <small>{node.depth === 0 ? $t("agent.contextSeed") : $t("agent.contextDistance") + " " + node.depth}</small>
+            {#each groups as group (group.address)}
+                <li class="source">
+                    <ResourceLink label={group.resource.title} address={group.address} {disabled} locale={$language} open={() => open(group.address)} />
+                    <small>{group.address} · {$t("knowledge.revision")}: {group.resource.revision || "—"}</small>
+                    <small>{group.depth === 0 ? $t("agent.contextSeed") : $t("agent.contextDistance") + " " + group.depth}</small>
+                    {#if group.passages.length}
+                        <h4>{$t("agent.contentExcerpts")} · {group.passages.length}</h4>
+                        <ul>
+                            {#each group.passages as passage (passage.key)}
+                                {@const excerpt = passage.excerpt}
+                                {@const target = fragmentNavigationAddress(receipt, excerpt)}
+                                <li class="passage" class:selected={selection?.key === passage.key} data-fragment={passage.key} tabindex="-1">
+                                    <small>{passage.key} · {$t("knowledge.revision")}: {excerpt.revision}{excerpt.partial ? " · " + $t("agent.contentPartial") : ""}</small>
+                                    <small>{$t("agent.contextDeliveryOrder")}: {passage.order}{excerpt.position !== undefined ? " · " + $t("agent.contextPosition") + ": " + excerpt.position : ""}</small>
+                                    {#if excerpt.heading}<strong>{excerpt.heading}</strong>{/if}
+                                    <p class="whitespace-pre-wrap wrap-anywhere">{excerpt.text}</p>
+                                    <ResourceLink label={$t("agent.contextOpenCurrent")} address={target} {disabled} locale={$language} open={() => open(target)} />
+                                    {#if excerpt.dependencies?.length}
+                                        <small>{$t("agent.contentDependencies")}</small>
+                                        <ul>
+                                            {#each excerpt.dependencies as dependency (resourceURI(dependency.ref))}
+                                                {@const dependencyAddress = resourceURI(dependency.ref)}
+                                                <li>
+                                                    <ResourceLink label={names.get(dependencyAddress) || dependencyAddress} address={dependencyAddress}
+                                                        {disabled} locale={$language} open={() => open(dependencyAddress)} />
+                                                    <small>{dependencyAddress} · {$t("knowledge.revision")}: {dependency.revision}</small>
+                                                </li>
+                                            {/each}
+                                        </ul>
+                                    {/if}
+                                </li>
+                            {/each}
+                        </ul>
+                    {/if}
                 </li>
             {/each}
         </ul>
-        {#if receipt.content}
-            <h4>{$t("agent.contentExcerpts")}</h4>
-            {#if receipt.content.truncated}<p class="hint">{$t("knowledge.graphTruncated")}</p>{/if}
-            {#if receipt.content.incomplete}<p class="hint">{$t("knowledge.graphIncomplete")}</p>{/if}
-            <ul>
-                {#each receipt.content.excerpts as excerpt (resourceURI(excerpt.ref) + "#" + excerpt.fragmentId)}
-                    {@const address = resourceURI(excerpt.ref)}
-                    <li>
-                        <ResourceLink label={names.get(address) || address} {address} {disabled} locale={$language} open={() => open(address)} />
-                        <small>{address}#{excerpt.fragmentId} · {$t("knowledge.revision")}: {excerpt.revision}{excerpt.partial ? " · " + $t("agent.contentPartial") : ""}</small>
-                        <p class="whitespace-pre-wrap wrap-anywhere">{excerpt.text}</p>
-                        {#if excerpt.dependencies?.length}
-                            <small>{$t("agent.contentDependencies")}</small>
-                            <ul>
-                                {#each excerpt.dependencies as dependency (resourceURI(dependency.ref))}
-                                    {@const dependencyAddress = resourceURI(dependency.ref)}
-                                    <li>
-                                        <ResourceLink label={names.get(dependencyAddress) || dependencyAddress} address={dependencyAddress}
-                                            {disabled} locale={$language} open={() => open(dependencyAddress)} />
-                                        <small>{dependencyAddress} · {$t("knowledge.revision")}: {dependency.revision}</small>
-                                    </li>
-                                {/each}
-                            </ul>
-                        {/if}
-                    </li>
-                {/each}
-            </ul>
-        {/if}
         {#if receipt.graph.edges.length}
             <h4>{$t("agent.contextRelations")}</h4>
             <ul>
@@ -88,5 +112,8 @@
     h4 { font-weight: 600; }
     ul { display: grid; gap: .3rem; }
     li { display: grid; gap: .15rem; }
+    .source, .passage { border-top: 1px solid var(--border); padding-top: .35rem; }
+    .passage { padding: .35rem; border-radius: .25rem; }
+    .passage.selected, .passage:focus-visible { outline: 2px solid var(--ring); }
     small, .hint, dt { color: var(--muted-foreground); }
 </style>

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { validResourceContent, validResourceContentRequest } from "@milo-platform/plugin-ui/resource";
-import { decodeCompletion, citationParts, turnSources } from "../src/lib/modules/agent/context-receipt.ts";
+import { decodeCompletion, citationParts, turnSources, receiptSourceGroups, fragmentNavigationAddress } from "../src/lib/modules/agent/context-receipt.ts";
 
 const ref = { owner: "example.notes", type: "block", id: "a" };
 const address = "milo://example.notes/block/a";
@@ -136,4 +136,53 @@ test("distinct same-resource passages retain their exact citation and aggregate 
     assert.throws(() => decodeCompletion(envelope([{ ...a, text: "x".repeat(600) }, { ...b, text: "x".repeat(600) }]), approved));
     assert.throws(() => decodeCompletion(envelope([{ ...a, additional: [b] }]), approved));
     assert.equal(validResourceContent({ ...a, additional: [b] }, { version: 1, ref, revision: "r1", maxBytes: 16, maxFragments: 2 }), true);
+});
+
+test("fragment citations select the exact historical receipt and reject ambiguous reused markers", () => {
+    const excerpt = { version: 1, ref, revision: "r1", supported: true, fragmentId: "body", kind: "text", text: "One", partial: false };
+    const approved = { ...request, resourceContext: { ...request.resourceContext, content: true } };
+    const receiptFor = (passages, revision = "r1") => {
+        const g = { ...graph, nodes: [{ resource: { ref, title: "A", revision }, depth: 0 }] };
+        const json = JSON.stringify({ graph: g, contents: passages, truncated: false, incomplete: false });
+        const bytes = new TextEncoder().encode(json).length;
+        return decodeCompletion(raw({ callId: "c", json, bytes, estimatedTokens: Math.ceil(bytes / 3) + 32 }), approved).receipt;
+    };
+    const first = receiptFor([excerpt]);
+    const second = receiptFor([{ ...excerpt, fragmentId: "another", text: "Two" }]);
+    const messages = [{ role: "user", content: "Q" }, reply, reply, reply, { role: "user", content: "Next" }, reply];
+    const marker = "[[fragment:" + address + "#body]]";
+    const source = citationParts(marker, turnSources(messages, { 1: first, 2: second }, 3))[0];
+    assert.equal(source.receiptIndex, 1);
+    assert.equal(source.source.excerpt.text, "One");
+    assert.equal(citationParts(marker, turnSources(messages, { 1: first }, 5))[0].source, undefined);
+    const changed = receiptFor([{ ...excerpt, text: "Changed window", partial: true }]);
+    const revised = receiptFor([{ ...excerpt, revision: "r2", text: "New revision" }], "r2");
+    for (const conflict of [changed, revised]) {
+        assert.deepEqual(citationParts(marker, turnSources(messages, { 1: first, 2: conflict }, 3)), [{ text: marker }]);
+    }
+    assert.equal(citationParts(marker, turnSources(messages, { 1: first, 2: first }, 3))[0].receiptIndex, 2);
+    assert.equal(citationParts(reply.content, turnSources(messages, { 1: first }, 3))[0].receiptIndex, undefined);
+});
+
+test("source explorer groups only actual excerpts and opens verified block anchors", () => {
+    const doc = { owner: "example.notes", type: "document", id: "doc" };
+    const block = { ...doc, type: "block", id: "a" };
+    const docAddress = "milo://example.notes/document/doc";
+    const blockAddress = "milo://example.notes/block/a";
+    const excerpt = { version: 1, ref: doc, revision: "r1", supported: true, fragmentId: "a", kind: "text", text: "<script>untrusted</script>", partial: false };
+    const other = { ...excerpt, ref: block, text: "Block" };
+    const receipt = { graph: { ...graph, seed: doc, nodes: [
+        { resource: { ref: doc, title: "Doc", revision: "r1" }, depth: 0 },
+        { resource: { ref: block, title: "Block", revision: "r1" }, depth: 1 }],
+        edges: [{ source: doc, target: block, kind: "contains" }] },
+        content: { excerpts: [other, excerpt], truncated: false, incomplete: false } };
+    const groups = receiptSourceGroups(receipt);
+    assert.deepEqual(groups.map(g => [g.address, g.passages.map(p => p.order)]), [[docAddress, [2]], [blockAddress, [1]]]);
+    assert.equal(groups[0].passages[0].excerpt.text, "<script>untrusted</script>");
+    assert.equal(fragmentNavigationAddress(receipt, excerpt), blockAddress);
+    assert.equal(fragmentNavigationAddress(receipt, { ...excerpt, fragmentId: "fake" }), docAddress);
+    assert.equal(fragmentNavigationAddress({ ...receipt, graph: { ...receipt.graph, edges: [] } }, excerpt), docAddress);
+    assert.equal(fragmentNavigationAddress({ ...receipt, graph: { ...receipt.graph, nodes: receipt.graph.nodes.map(n => n.depth ? { ...n, resource: { ...n.resource, revision: "r2" } } : n) } }, excerpt), docAddress);
+    assert.equal(fragmentNavigationAddress(receipt, other), blockAddress);
+    assert.ok(!readFileSync(new URL("../src/lib/modules/agent/context-inspector.svelte", import.meta.url), "utf8").includes("{@html"));
 });

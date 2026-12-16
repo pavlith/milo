@@ -133,3 +133,26 @@ already received.
 
 See [LC11 Knowledge](knowledge.md#lc11--approved-semantic-content-retrieval)
 for provider coverage, retrieval limits, and verification.
+
+## LC12g — historical source explorer
+
+The existing Context Inspector groups exact sent passages under their
+canonical resources and displays the sent revision, heading, position,
+partial flags, admission order, graph depth and directed edges. Admission
+order is not a BM25 score. Actual bytes, estimated tokens, provider calls,
+content reads, elapsed retrieval time and graph usage are shown against
+native limits. EN/RU approval copy reflects the four-resource/eight-passage
+budget and the per-resource byte cap.
+
+Fragment citations focus the exact historical passage in its originating
+receipt; metadata citations retain normal resource navigation. A repeated
+fragment marker with conflicting delivered text or revision is inert for
+that turn. Historical excerpts remain text, not markup. Current resource
+links reuse the existing navigation route; a document passage uses an exact
+block anchor only if the receipt contains a matching same-revision contains
+edge, otherwise it opens the document. The current graph remains separate
+from the historical snapshot. No new RPC, storage or dependency.
+
+Regression tests cover grouping, citation provenance, conflicting markers,
+turn isolation and conservative block navigation. Linux CI and interactive
+acceptance are pending.

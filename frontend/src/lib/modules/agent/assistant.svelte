@@ -49,6 +49,7 @@
     let sourceError = $state(false);
     let sourceOpening = $state(false);
     let receipts = $state.raw<Record<number, ContextReceipt>>({});
+    let citationSelection = $state.raw<{ index: number; key: string }>();
 
     async function openSource(address: string, graph = false) {
         if (active || sourceOpening) return;
@@ -321,6 +322,7 @@
         audit = {};
         outcomes = {};
         receipts = {};
+        citationSelection = undefined;
         sourceError = false;
         plans = {};
         interrupted = {};
@@ -364,13 +366,13 @@
                                 <BubbleContent class="whitespace-pre-wrap">{message.content}</BubbleContent>
                             </Bubble>
                         {:else}
-                            <p class="whitespace-pre-wrap wrap-anywhere">{#each citationParts(message.content, turnSources(messages, receipts, index)) as part}{#if part.source}<button type="button" class="citation" disabled={active || sourceOpening} title={part.source.excerpt ? part.source.resource.title + " · " + part.source.excerpt.revision + "\n" + part.source.excerpt.text : part.source.resource.title} onclick={() => void openSource(part.source!.address)}>{part.text}</button>{:else}{part.text}{/if}{/each}</p>
+                            <p class="whitespace-pre-wrap wrap-anywhere">{#each citationParts(message.content, turnSources(messages, receipts, index)) as part}{#if part.source}<button type="button" class="citation" disabled={active || sourceOpening} title={part.receiptIndex !== undefined && part.source.excerpt ? part.source.resource.title + " · " + part.source.excerpt.revision : part.source.resource.title} onclick={() => { if (part.receiptIndex !== undefined && part.source?.excerpt) citationSelection = { index: part.receiptIndex, key: part.source.address + "#" + part.source.excerpt.fragmentId }; else void openSource(part.source!.address); }}>{part.text}</button>{:else}{part.text}{/if}{/each}</p>
                         {/if}
                     </MessageContent>
                 </ChatMessage>
             {/if}
             {#if receipts[index]}
-                <ContextInspector receipt={receipts[index]} disabled={active || sourceOpening} open={(address) => void openSource(address)} graph={(address) => void openSource(address, true)} />
+                <ContextInspector receipt={receipts[index]} selection={citationSelection?.index === index ? citationSelection : undefined} disabled={active || sourceOpening} open={(address) => void openSource(address)} graph={(address) => void openSource(address, true)} />
             {/if}
             {#if plans[index]}
                 {@const plan = plans[index]}

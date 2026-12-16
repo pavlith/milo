@@ -8,8 +8,8 @@ export type ContextReceipt = {
     callId: string; graph: AIContextResult; bytes: number; estimatedTokens: number; budget: ContextBudgetUsage;
     content?: { excerpts: ContentExcerpt[]; truncated: boolean; incomplete: boolean };
 };
-export type ContextSource = { address: string; resource: ResourceProjection; number: number; excerpt?: ContentExcerpt; excerpts?: ContentExcerpt[] };
-export type CitationPart = { text: string; source?: ContextSource };
+export type ContextSource = { address: string; resource: ResourceProjection; number: number; excerpt?: ContentExcerpt; excerpts?: ContentExcerpt[]; fragmentReceipts?: ReadonlyMap<string, number> };
+export type CitationPart = { text: string; source?: ContextSource; receiptIndex?: number };
 
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const exact = (v: Record<string, unknown>, keys: string[]) =>
@@ -84,6 +84,8 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
  * Preserve first occurrence numbering and latest delivered metadata. */
 export function turnSources(messages: readonly Message[], receipts: Readonly<Record<number, ContextReceipt>>, index: number): ContextSource[] {
     const sources = new Map<string, ContextSource>();
+    const delivered = new Map<string, string>();
+    const ambiguous = new Set<string>();
     let start = index;
     while (start >= 0 && messages[start]?.role !== "user") start--;
     for (let i = start + 1; i <= index; i++) {
@@ -93,15 +95,25 @@ export function turnSources(messages: readonly Message[], receipts: Readonly<Rec
             const address = resourceURI(resource.ref);
             const previous = sources.get(address);
             const fragments = new Map<string, ContentExcerpt>();
+            const fragmentReceipts = new Map<string, number>();
             if (previous?.resource.revision === resource.revision) {
                 for (const excerpt of previous.excerpts ?? []) fragments.set(excerpt.fragmentId, excerpt);
+                for (const [id, at] of previous.fragmentReceipts ?? []) fragmentReceipts.set(id, at);
             }
             for (const excerpt of receipt.content?.excerpts ?? []) {
-                if (resourceURI(excerpt.ref) === address) fragments.set(excerpt.fragmentId, excerpt);
+                if (resourceURI(excerpt.ref) !== address) continue;
+                const key = address + "#" + excerpt.fragmentId;
+                const signature = JSON.stringify(excerpt);
+                // The model marker has no revision or window identifier. Never
+                // resolve it to a different historical text when reused in a turn.
+                if (delivered.has(key) && delivered.get(key) !== signature) ambiguous.add(key);
+                delivered.set(key, signature);
+                fragments.set(excerpt.fragmentId, excerpt);
+                fragmentReceipts.set(excerpt.fragmentId, i);
             }
-            const excerpts = [...fragments.values()];
+            const excerpts = [...fragments.values()].filter(excerpt => !ambiguous.has(address + "#" + excerpt.fragmentId));
             sources.set(address, { address, resource, number: previous?.number ?? sources.size + 1,
-                ...(excerpts.length ? { excerpt: excerpts[0], excerpts } : {}) });
+                ...(excerpts.length ? { excerpt: excerpts[0], excerpts, fragmentReceipts } : {}) });
         }
     }
     return [...sources.values()];
@@ -111,16 +123,44 @@ export function turnSources(messages: readonly Message[], receipts: Readonly<Rec
 export function citationParts(text: string, sources: readonly ContextSource[]): CitationPart[] {
     const known = new Map(sources.map(source => [source.address, source]));
     const fragments = new Map(sources.flatMap(source => (source.excerpts ?? [])
-        .map(excerpt => [source.address + "#" + excerpt.fragmentId, { ...source, excerpt }] as const)));
+        .map((excerpt, index) => [source.address + "#" + excerpt.fragmentId, {
+            source: { ...source, excerpt }, receiptIndex: source.fragmentReceipts?.get(excerpt.fragmentId), index,
+        }] as const)));
     const parts: CitationPart[] = [];
     let cursor = 0;
     for (const match of text.matchAll(/\[\[(source|fragment):(milo:\/\/[^\s\[\]]{1,485})\]\]/g)) {
-        const source = match[1] === "fragment" ? fragments.get(match[2]) : known.get(match[2]);
-        if (!source || match.index === undefined) continue;
+        const fragment = match[1] === "fragment" ? fragments.get(match[2]) : undefined;
+        const source = match[1] === "fragment" ? fragment?.source : known.get(match[2]);
+        if (!source || match.index === undefined || (fragment && fragment.receiptIndex === undefined)) continue;
         if (match.index > cursor) parts.push({ text: text.slice(cursor, match.index) });
-        parts.push({ text: "[" + source.number + "]", source });
+        parts.push(fragment ? { text: "[" + source.number + "." + (fragment.index + 1) + "]", source, receiptIndex: fragment.receiptIndex }
+            : { text: "[" + source.number + "]", source });
         cursor = match.index + match[0].length;
     }
     if (cursor < text.length) parts.push({ text: text.slice(cursor) });
     return parts;
+}
+
+/** Display only delivered data. Admission order is not a numeric relevance score. */
+export function receiptSourceGroups(receipt: ContextReceipt) {
+    const passages = receipt.content?.excerpts ?? [];
+    return receipt.graph.nodes.map(node => {
+        const address = resourceURI(node.resource.ref);
+        return { ...node, address, passages: passages.flatMap((excerpt, index) =>
+            resourceURI(excerpt.ref) === address ? [{ excerpt, order: index + 1, key: address + "#" + excerpt.fragmentId }] : []) };
+    });
+}
+
+/** A document passage may point to a separately verified, same-revision block.
+ * An arbitrary provider fragment ID is not a resource address. */
+export function fragmentNavigationAddress(receipt: ContextReceipt, excerpt: ContentExcerpt): string {
+    const address = resourceURI(excerpt.ref);
+    if (!receipt.content?.excerpts.includes(excerpt) || excerpt.ref.type !== "document") return address;
+    const target = receipt.graph.nodes.find(({ resource }) => resource.ref.owner === excerpt.ref.owner &&
+        resource.ref.type === "block" && resource.ref.id === excerpt.fragmentId && resource.revision === excerpt.revision);
+    if (target && receipt.graph.edges.some(edge => edge.kind === "contains" &&
+        resourceURI(edge.source) === address && resourceURI(edge.target) === resourceURI(target.resource.ref))) {
+        return resourceURI(target.resource.ref);
+    }
+    return address;
 }
