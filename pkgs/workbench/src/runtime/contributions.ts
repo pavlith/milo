@@ -78,6 +78,8 @@ export type ComponentView = ViewEntry & {
     kind: "custom";
     action?: never;
     refresh?: ViewRefresh;
+    /** Fill available sidebar height when expanded (e.g. a chat transcript). */
+    fill?: boolean;
 } & ViewPlacement & ViewProvider;
 
 export type ViewDescriptor = NavigationView | ComponentView;
