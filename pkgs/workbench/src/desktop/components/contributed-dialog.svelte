@@ -12,6 +12,7 @@
     let { dialog }: { dialog: ContributedDialog } = $props();
     const { translate: t } = useWorkbenchPresentation();
     const confirming = { subscribe: (run: (value: boolean) => void) => dialog.confirming.subscribe(run) };
+    const preferredHeight = { subscribe: dialog.preferredHeight.subscribe };
     const focus = dialogFocus("[data-workbench-focus]");
     const confirmFocus = dialogFocus(() => content?.querySelector("iframe"));
     let content = $state<HTMLElement | null>(null);
@@ -32,7 +33,8 @@
             {#snippet title()}<Dialog.Title tabindex={-1} class="text-sm font-semibold">{$t(dialog.entry.title)}</Dialog.Title>{/snippet}
             {#snippet actions()}<Dialog.Close label={$t("workbench.layout.close", $t(dialog.entry.title))} />{/snippet}
         </ModalHeader>
-        <div class={["flex min-h-0 flex-col", dialog.entry.compact ? "h-[min(9rem,55dvh)]" : "h-[min(32rem,75dvh)]"]}>
+        <div class={["flex min-h-0 flex-col", !$preferredHeight && (dialog.entry.compact ? "h-[min(9rem,55dvh)]" : "h-[min(32rem,75dvh)]")]}
+            style:height={$preferredHeight ? `min(${$preferredHeight}px, ${dialog.entry.compact ? "65dvh" : "75dvh"})` : undefined}>
             <ContributionContent entry={dialog.entry} props={dialog.props} />
         </div>
 
