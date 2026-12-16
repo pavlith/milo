@@ -4,6 +4,8 @@ export type GraphNode = {
     detail?: string;
     icon?: string;
     group?: string;
+    /** Optional caller-localized status; a node remains selectable. */
+    status?: string;
     depth: number;
 };
 export type GraphEdge = { source: string; target: string; kind: string };

@@ -55,6 +55,15 @@ export function Reject(id: string, token: string, reason: string): $CancellableP
 }
 
 /**
+ * ResourceRequest is a native Workbench-only transport for explicitly selected
+ * resource identities. It is not a plugin method, does not impersonate a
+ * plugin, and cannot invoke arbitrary capabilities or backend handlers.
+ */
+export function ResourceRequest(method: string, payload: string): $CancellablePromise<$models.Reply> {
+    return $Call.ByID(314582786, method, payload);
+}
+
+/**
  * SaveFile is called by the trusted Workbench for the requesting editor resource.
  */
 export function SaveFile(id: string, token: string, resource: string, sourceID: string, options: string): $CancellablePromise<boolean> {

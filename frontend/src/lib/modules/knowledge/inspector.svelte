@@ -1,5 +1,9 @@
 <script lang="ts">
-    import { onDestroy } from "svelte";
+    import { onDestroy, untrack } from "svelte";
+    import { useActions } from "@milo-platform/workbench/actions/context";
+    import { ResourcePreview } from "@milo-platform/view/resources";
+    import { liveResourceLinks, previewResource, openResourceReference, type LiveResourcePresentation } from "@milo-platform/plugin-ui/integrations";
+    import { knowledgeResources } from "./resources";
     import { Button } from "@milo-platform/ui/button";
     import { language, t } from "$lib/i18n";
     import { List, Query } from "../../../../bindings/github.com/pavlith/milo/services/search/workbench";
@@ -37,10 +41,58 @@
     let graphVersion = $state(0);
     let selectedNode = $state("");
     let graphPresentation = $state.raw(new Map<string, TypePresentation>());
-    let nodes = $derived(graph ? graphNodes(graph, graphPresentation, $language) : []);
+    const resourceAPI = knowledgeResources(useActions());
+    const subscribe = liveResourceLinks(resourceAPI);
+    const preview = (address: string, signal: AbortSignal) => previewResource(resourceAPI, address, signal);
+    let live = $state.raw(new Map<string, LiveResourcePresentation>());
+    let nodes = $derived(graph ? graphNodes(graph, graphPresentation, $language, live) : []);
     let edges = $derived(graph ? graphEdges(graph) : []);
     let selected = $derived(graph?.nodes.find(node => uri(node.resource.ref) === selectedNode)?.resource);
     const uri = resourceURI;
+    let selectedPresentation = $derived(live.get(selectedNode));
+    let selectedGraphNode = $derived(nodes.find(node => node.id === selectedNode));
+    let opening = $state(false);
+    let openFailed = $state(false);
+    let openController: AbortController | undefined;
+
+    $effect(() => {
+        const snapshot = graph;
+        live = new Map();
+        if (!snapshot) return;
+        const off = untrack(() => snapshot.nodes.map(({ resource }) => {
+            const id = uri(resource.ref);
+            return subscribe(id, value => {
+                live = new Map(live).set(id, value);
+            });
+        }));
+        return () => { for (const stop of off) stop(); };
+    });
+
+    $effect(() => {
+        void selected;
+        opening = false;
+        openFailed = false;
+        return () => { openController?.abort(); openController = undefined; };
+    });
+
+    async function openSelected() {
+        const resource = selected;
+        if (!resource || selectedPresentation?.status !== "available" || opening) return;
+        const request = new AbortController();
+        openController = request;
+        opening = true;
+        openFailed = false;
+        try {
+            await openResourceReference(resourceAPI, resource.ref, request.signal);
+        } catch {
+            if (!request.signal.aborted) openFailed = true;
+        } finally {
+            if (openController === request) {
+                openController = undefined;
+                opening = false;
+            }
+        }
+    }
 
     async function loadGraph() {
         const seed = address.trim();
@@ -195,7 +247,7 @@
         graph = undefined;
     }
 
-    onDestroy(() => { cancelSearch(); cancel(); });
+    onDestroy(() => { openController?.abort(); cancelSearch(); cancel(); });
 </script>
 
 <div class="knowledge-inspector">
@@ -239,10 +291,23 @@
                     fit: $t("knowledge.fit"), pan: $t("knowledge.graphPan")
                 }} />
             {/key}
-            {#if selected}
-                <p>{selected.title}</p>
-                <p class="hint address">{uri(selected.ref)}</p>
-                <Button size="sm" variant="outline" disabled={busy || searching} onclick={() => { if (selected) { address = uri(selected.ref); void inspect(false); } }} >{$t("knowledge.inspect")}</Button>
+            {#if selected && selectedGraphNode}
+                {#key selectedNode}
+                    <div class="buttons">
+                        <strong>{selectedGraphNode.label}</strong>
+                        <ResourcePreview address={selectedNode} title={selectedGraphNode.label}
+                            typeTitle={selectedGraphNode.detail} icon={selectedGraphNode.icon}
+                            status={selectedPresentation?.status} revision={selectedPresentation?.revision}
+                            locale={$language} load={preview} open={() => void openSelected()} />
+                    </div>
+                {/key}
+                {#if selectedGraphNode.status}<p role="status" class="hint">{selectedGraphNode.status}</p>{/if}
+                <p class="hint address">{selectedNode}</p>
+                <div class="buttons">
+                    <Button size="sm" disabled={opening || selectedPresentation?.status !== "available"} onclick={() => void openSelected()}>{$language === "ru" ? "Открыть ресурс" : "Open resource"}</Button>
+                    <Button size="sm" variant="outline" disabled={busy || searching || !!selectedGraphNode.status} onclick={() => { if (selected) { address = uri(selected.ref); void inspect(false); } }} >{$t("knowledge.inspect")}</Button>
+                </div>
+                {#if openFailed}<p role="alert">{$t("knowledge.unavailable")}</p>{/if}
             {/if}
         </section>
     {/if}

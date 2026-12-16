@@ -115,9 +115,28 @@ func (h *Host) resolveResources(parent context.Context, source *session, ui bool
 		}) {
 		return nil, denied()
 	}
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+	stop := context.AfterFunc(source.ctx, cancel)
+	defer stop()
+	if source.ctx.Err() != nil {
+		return nil, cancelled()
+	}
+	result, failure := h.describeResourceBatch(ctx, req.Refs)
+	if ctx.Err() != nil || source.ctx.Err() != nil || !h.current(source) || !source.ready.Load() {
+		return nil, cancelled()
+	}
+	return result, failure
+}
+
+// Shared bounded batch resolver for authorized peers and the native UI.
+func (h *Host) describeResourceBatch(ctx context.Context, refs []protocol.ResourceRef) (any, *protocol.Error) {
+	if len(refs) == 0 || len(refs) > maxResourceResolveBatch {
+		return nil, invalid()
+	}
 	positions := make(map[protocol.ResourceRef][]int)
-	keys := make([]protocol.ResourceRef, 0, len(req.Refs))
-	for i, ref := range req.Refs {
+	keys := make([]protocol.ResourceRef, 0, len(refs))
+	for i, ref := range refs {
 		if !ref.Valid() {
 			return nil, invalid()
 		}
@@ -126,14 +145,7 @@ func (h *Host) resolveResources(parent context.Context, source *session, ui bool
 		}
 		positions[ref] = append(positions[ref], i)
 	}
-	ctx, cancel := context.WithCancel(parent)
-	defer cancel()
-	stop := context.AfterFunc(source.ctx, cancel)
-	defer stop()
-	if source.ctx.Err() != nil {
-		return nil, cancelled()
-	}
-	results := make([]protocol.ResourceDescriptor, len(req.Refs))
+	results := make([]protocol.ResourceDescriptor, len(refs))
 	for i := 0; i < len(keys); i += resourceResolveParallel {
 		if ctx.Err() != nil {
 			return nil, cancelled()
@@ -151,7 +163,7 @@ func (h *Host) resolveResources(parent context.Context, source *session, ui bool
 		}
 		wg.Wait()
 	}
-	if ctx.Err() != nil || source.ctx.Err() != nil || !h.current(source) || !source.ready.Load() {
+	if ctx.Err() != nil {
 		return nil, cancelled()
 	}
 	if encoded, err := json.Marshal(results); err != nil || len(encoded) > protocol.MaxDataReply {

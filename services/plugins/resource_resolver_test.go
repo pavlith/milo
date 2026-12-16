@@ -41,7 +41,8 @@ func TestPeerResourceResolver(t *testing.T) {
 					{Name: "open", Handler: action, Action: action},
 				}
 				if kind == "record" {
-					ops = append(ops, protocol.CapabilityOperation{Name: "resolve", Handler: handler})
+					ops = append(ops, protocol.CapabilityOperation{Name: "resolve", Handler: handler},
+						protocol.CapabilityOperation{Name: "preview", Handler: owner + ".preview"})
 				}
 				provider.Manifest.Capabilities.Provides = append(provider.Manifest.Capabilities.Provides,
 					protocol.CapabilityProvider{Capability: capability, ResourceType: kind, Operations: ops})
@@ -55,6 +56,19 @@ func TestPeerResourceResolver(t *testing.T) {
 					},
 					action: func(context.Context, json.RawMessage) (protocol.IntegrationResult, error) {
 						return protocol.IntegrationResult{Action: &protocol.Reference{ID: action}}, nil
+					},
+					owner + ".preview": func(_ context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
+						var request struct {
+							ID string `json:"id"`
+						}
+						if err := protocol.Decode(input, &request); err != nil {
+							return protocol.IntegrationResult{}, err
+						}
+						value, err := json.Marshal(protocol.ResourcePreview{
+							Ref: protocol.ResourceRef{Owner: owner, Type: "record", ID: request.ID},
+							Fields: []protocol.ResourcePreviewField{{Label: protocol.ResourcePreviewLabel{EN: "Status", RU: "Статус"}, Value: "Ready"}},
+						})
+						return protocol.IntegrationResult{Value: value}, err
 					},
 					handler: func(ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
 						calls.Add(1)
@@ -122,6 +136,42 @@ func TestPeerResourceResolver(t *testing.T) {
 			}
 			if calls.Load() != 4 {
 				t.Fatalf("duplicate or unapproved type reached resolver: %d", calls.Load())
+			}
+			// The native UI uses the same descriptors without a peer session.
+			native := w.ResourceRequest(t.Context(), integrationResolve, encode(refs))
+			if native.Error != nil || native.JSON != reply.JSON {
+				t.Fatalf("native descriptors differ: %+v", native)
+			}
+			if calls.Load() != 8 {
+				t.Fatalf("native batch did not deduplicate: %d", calls.Load())
+			}
+			nativeOpen := w.ResourceRequest(t.Context(), integrationCall,
+				`{"id":"milo.resource.references","version":1,"provider":"example.metadata","resourceType":"record","operation":"open","input":{"id":"1"}}`)
+			var opened integrationReply
+			if nativeOpen.Error != nil || protocol.Decode([]byte(nativeOpen.JSON), &opened) != nil ||
+				opened.Route == nil || opened.Route.Target != owner || opened.Route.Session != targetToken || opened.Route.Action.ID != action {
+				t.Fatalf("invalid native route: %+v", nativeOpen)
+			}
+			nativePreview := w.ResourceRequest(t.Context(), integrationCall,
+				`{"id":"milo.resource.references","version":1,"provider":"example.metadata","resourceType":"record","operation":"preview","input":{"id":"1"}}`)
+			var previewReply integrationReply
+			var preview protocol.ResourcePreview
+			if nativePreview.Error != nil || protocol.Decode([]byte(nativePreview.JSON), &previewReply) != nil ||
+				previewReply.Route != nil || protocol.Decode(previewReply.Value, &preview) != nil || !preview.ValidFor(ref("record", "1")) {
+				t.Fatalf("invalid native preview: %+v", nativePreview)
+			}
+			if missing := w.ResourceRequest(t.Context(), integrationCall,
+				`{"id":"milo.resource.references","version":1,"provider":"example.metadata","resourceType":"record","operation":"open","input":{"id":"missing"}}`); missing.Error == nil {
+				t.Fatal("native route opened a missing resource")
+			}
+			for _, request := range []struct{ method, payload string }{
+				{"knowledge.graph", "{}"},
+				{integrationCall, `{"id":"milo.resource.references","version":1,"provider":"example.metadata","resourceType":"record","operation":"search","input":{"search":"x"}}`},
+				{integrationAvailable, `{"id":"milo.knowledge","version":1,"operation":"open"}`},
+			} {
+				if w.ResourceRequest(t.Context(), request.method, request.payload).Error == nil {
+					t.Fatalf("native resource API accepted %s: %s", request.method, request.payload)
+				}
 			}
 			if reply := w.Call(t.Context(), owner, targetToken, integrationResolve, encode(refs[:1])); reply.Error == nil || reply.Error.Code != protocol.PermissionDenied {
 				t.Fatalf("missing consumer opt-in: %+v", reply)

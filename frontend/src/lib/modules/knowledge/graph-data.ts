@@ -1,4 +1,5 @@
 import { resourceURI, validResourceRef, validResourceProjection, type ResourceProjection, type ResourceRef } from "@milo-platform/plugin-ui/resource";
+import type { LiveResourcePresentation } from "@milo-platform/plugin-ui/integrations";
 import type { GraphNode, GraphEdge } from "@milo-platform/view/graph";
 
 export type KnowledgeGraphResult = {
@@ -43,13 +44,19 @@ export function parseGraph(value: unknown, seed: string): KnowledgeGraphResult {
 }
 
 export type TypePresentation = { title: { en: string; ru?: string }; icon?: string };
-export function graphNodes(graph: KnowledgeGraphResult, presentation: ReadonlyMap<string, TypePresentation>, locale: string): GraphNode[] {
+export function graphNodes(graph: KnowledgeGraphResult, presentation: ReadonlyMap<string, TypePresentation>, locale: string, live: ReadonlyMap<string, LiveResourcePresentation> = new Map()): GraphNode[] {
     return graph.nodes.map(({resource,depth}) => {
         const group = resource.ref.owner + "/" + resource.ref.type;
         const meta = presentation.get(group);
-        return { id: resourceURI(resource.ref), label: resource.title, depth, group,
-            detail: (locale === "ru" ? meta?.title.ru : undefined) || meta?.title.en || resource.ref.type,
-            icon: meta?.icon };
+        const id = resourceURI(resource.ref);
+        const current = live.get(id);
+        const unavailable = current && current.status !== "available";
+        const detail = current?.typeTitle?.[locale === "ru" ? "ru" : "en"] ||
+            (locale === "ru" ? meta?.title.ru : undefined) || meta?.title.en || resource.ref.type;
+        const status = current?.status === "missing" ? (locale === "ru" ? "Ресурс отсутствует" : "Resource missing") :
+            current?.status === "unavailable" ? (locale === "ru" ? "Ресурс недоступен" : "Resource unavailable") : undefined;
+        return { id, label: unavailable ? resource.ref.id : current?.title || resource.title, depth, group,
+            detail, icon: current?.icon ?? meta?.icon, status };
     });
 }
 export function graphEdges(graph: KnowledgeGraphResult): GraphEdge[] {

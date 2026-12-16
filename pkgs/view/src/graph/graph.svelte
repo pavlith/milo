@@ -14,7 +14,8 @@
         onSelect: (id: string) => void;
     } = $props();
 
-    const arrow = $props.id() + "-arrow";
+    const graphID = $props.id();
+    const arrow = graphID + "-arrow";
     let surface: HTMLDivElement;
     let layout = $derived(graphLayout(nodes));
     let overrides = $state.raw<Record<string, GraphPoint>>(Object.create(null));
@@ -114,12 +115,12 @@
                 {@const p = point(node.id)}
                 {@const Icon = resourceIcon(node.icon)}
                 {#if p}
-                    <button type="button" class="node" class:chosen={selected === node.id} class:seed={node.depth === 0}
+                    <button type="button" class="node" class:chosen={selected === node.id} class:seed={node.depth === 0} class:unavailable={!!node.status}
                         style:left={p.x + "px"} style:top={p.y + "px"} style:width={nodeWidth + "px"} style:height={nodeHeight + "px"}
                         style:--node-color={`var(--chart-${groupColor(node.group)}, var(--primary))`}
-                        aria-pressed={selected === node.id} title={node.label + (node.detail ? " · " + node.detail : "")}
+                        aria-pressed={selected === node.id} title={[node.label, node.detail, node.status].filter(Boolean).join(" · ")}
                         onpointerdown={(event) => begin(event, node.id)} onclick={(event) => select(event,node.id)}>
-                        <Icon aria-hidden="true" /><span><strong>{node.label}</strong>{#if node.detail}<small>{node.detail}</small>{/if}</span>
+                        <Icon aria-hidden="true" /><span><strong>{node.label}</strong>{#if node.status || node.detail}<small>{node.status || node.detail}</small>{/if}</span>
                     </button>
                 {/if}
             {/each}
@@ -143,5 +144,6 @@
     .node strong, .node small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
     .node small { color: var(--muted-foreground); font-size: 10px; }
     .node.seed { border-color: var(--node-color); }
+    .node.unavailable { border-style: dashed; color: var(--muted-foreground); }
     .node.chosen, .node:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 </style>

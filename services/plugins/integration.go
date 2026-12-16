@@ -172,6 +172,11 @@ func (h *Host) discoverReferences(source *session, ui bool, params json.RawMessa
 		}) {
 		return nil, denied()
 	}
+	return h.referenceProviders(req)
+}
+
+// Shared active-provider discovery; caller authorization stays at the boundary.
+func (h *Host) referenceProviders(req protocol.Capability) (any, *protocol.Error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	result := make([]referenceProvider, 0)
@@ -269,6 +274,12 @@ func (h *Host) integrate(ctx context.Context, source *session, ui, available boo
 		}
 		return nil, denied()
 	}
+	return h.performIntegration(ctx, source, req, ui, available)
+}
+
+// A nil source is reserved for the trusted Workbench resource API, which
+// independently restricts the capability and operation before reaching here.
+func (h *Host) performIntegration(ctx context.Context, source *session, req protocol.IntegrationRequest, ui, available bool) (any, *protocol.Error) {
 	target, operation := h.resolveIntegration(source, req, ui)
 	if available {
 		return target != nil, nil
@@ -279,15 +290,17 @@ func (h *Host) integrate(ctx context.Context, source *session, ui, available boo
 
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	stopSource := context.AfterFunc(source.ctx, cancel)
-	defer stopSource()
+	if source != nil {
+		stopSource := context.AfterFunc(source.ctx, cancel)
+		defer stopSource()
+	}
 	stopTarget := context.AfterFunc(target.ctx, cancel)
 	defer stopTarget()
-	if source.ctx.Err() != nil || target.ctx.Err() != nil {
+	if (source != nil && source.ctx.Err() != nil) || target.ctx.Err() != nil {
 		return nil, cancelled()
 	}
 	result, err := target.backend.integration(ctx, protocol.DataRequest{ID: operation.Handler, Input: req.Input})
-	if ctx.Err() != nil || source.ctx.Err() != nil || target.ctx.Err() != nil {
+	if ctx.Err() != nil || (source != nil && source.ctx.Err() != nil) || target.ctx.Err() != nil || !h.current(target) || !target.ready.Load() {
 		return nil, cancelled()
 	}
 	if err != nil {
