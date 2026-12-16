@@ -267,6 +267,7 @@
     "output.column.message": "Message",
     "output.empty": "No matching logs.",
     "notify.title": "Notifications",
+    "notify.operationFailed": "Could not update notifications. Try again.",
     "notify.dnd": "Do Not Disturb",
     "notify.all": "All",
     "notify.severityFilter": "Filter by notification severity",

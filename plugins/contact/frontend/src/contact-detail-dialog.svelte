@@ -109,7 +109,7 @@
     async function afterSave(value: Contact) {
         saved(value.id, value.name);
         editing = false;
-        void notify({ severity: "success", title: t("savedChanges") }).catch(() => {});
+        void notify({ severity: "success", title: t("savedChanges"), titleMessage: { key: "savedChanges" } }).catch(() => {});
         status(false, false);
         await load();
         await tick();
@@ -146,7 +146,7 @@
             await client.merge(contact, duplicate);
             if (!alive) return;
             duplicate = undefined;
-            void notify({ severity: "success", title: t("savedChanges") }).catch(() => {});
+            void notify({ severity: "success", title: t("savedChanges"), titleMessage: { key: "savedChanges" } }).catch(() => {});
             await load();
             await tick();
             editButton?.focus({ preventScroll: true });

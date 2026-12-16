@@ -54,6 +54,7 @@
     let srcdoc = $state<string>();
     type Failure = "document" | "navigation";
     let failed = $state<Failure>();
+    let statusWidth = $state<number>();
     let cleanup: (() => void) | undefined;
     // Allow local submit handlers in the sandbox. CSP blocks form navigation.
     const policy = [
@@ -69,6 +70,7 @@
     function start() {
         cleanup?.();
         failed = undefined;
+        statusWidth = undefined;
         srcdoc = undefined;
         const lifetime = new AbortController();
         const nonce = Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) =>
@@ -161,6 +163,11 @@
                 if (data?.type === "milo.dialog.height") {
                     if (surface.kind === "dialog" && Number.isFinite(data.height) && data.height >= 80 && data.height <= 20000)
                         onDialogHeight?.(Math.round(data.height));
+                    return;
+                }
+                if (data?.type === "milo.status.width") {
+                    if (surface.kind === "statusItem" && Number.isFinite(data.pixels) && data.pixels >= 0)
+                        statusWidth = Math.min(360, Math.ceil(data.pixels));
                     return;
                 }
                 if (data?.type === "milo.dialog.status") {
@@ -339,6 +346,8 @@
         {srcdoc}
         sandbox="allow-scripts allow-forms"
         referrerpolicy="no-referrer"
+        style:inline-size={statusWidth === undefined ? undefined : statusWidth + "px"}
+        inert={statusWidth === 0}
         class={[
             "border-0",
             surface.kind === "view" && "min-h-40 flex-1",

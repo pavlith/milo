@@ -19,7 +19,7 @@
 
     async function open(id: string) {
         try { await client.open(id); }
-        catch { void bridge.notify({ severity: "error", title: t("actionFailed") }).catch(() => {}); }
+        catch { void bridge.notify({ severity: "error", title: t("actionFailed"), titleMessage: { key: "actionFailed" } }).catch(() => {}); }
     }
     const updatedFormatter = $derived(new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }));
 

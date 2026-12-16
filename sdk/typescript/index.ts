@@ -20,7 +20,9 @@ export interface ActionReference {
 export interface Notification {
     severity?: "info" | "success" | "warning" | "error";
     title: string;
+    titleMessage?: { key: string; args?: string[] };
     description?: string;
+    descriptionMessage?: { key: string; args?: string[] };
     actions?: ActionReference[];
 }
 
@@ -93,6 +95,7 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     openSettings: (id: string, section?: string) => Promise<boolean>;
     log: (message: string, level?: "debug" | "info" | "warn" | "error") => Promise<void>;
     notify: (message: Notification) => Promise<string>;
+    setStatusWidth: (pixels: number) => void;
     integrations: PluginIntegrations;
     saveFile: (source: string, resource: string, options: Record<string, unknown>, signal?: AbortSignal) => Promise<boolean>;
     themePreference: () => Promise<"light" | "dark" | "system">;
@@ -282,6 +285,10 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                         call("settings.open", { id, args: section ? { section } : undefined }),
                     log: (message, level) => call("logger.write", { message, level }),
                     notify: (message) => call("notify.publish", message),
+                    setStatusWidth(pixels) {
+                        if (event.data.surface.kind === "statusItem" && Number.isFinite(pixels) && pixels >= 0)
+                            surfaceMessage("milo.status.width", { pixels });
+                    },
                     integrations: pluginIntegrations((method, params, signal) => call(method, params, timeoutMS, signal)),
                     saveFile: (source, resource, options, signal) => call("file.save", { source, resource, options }, 120_000, signal),
                     invoke: (reference) => call("action.invoke", reference),

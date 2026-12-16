@@ -39,7 +39,9 @@
             <ModalLayout embedded><FolderDialog client={driveClient(bridge)} t={translator(locale)} onStatus={bridge.setDialogStatus}
                 cancel={bridge.requestDialogClose} saved={async () => {
                     bridge.dataChanged();
-                    await bridge.notify({ severity: "success", title: translator(locale)("folderCreated") }).catch(() => {});
+                    await bridge.notify({
+                        severity: "success", title: translator(locale)("folderCreated"), titleMessage: { key: "folderCreated" },
+                    }).catch(() => {});
                     bridge.completeDialog();
                 }} /></ModalLayout>
         {/if}

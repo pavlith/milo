@@ -9,11 +9,11 @@
     import { Select } from "@milo-platform/ui/select";
     import { onMount, untrack } from "svelte";
     import { blankDraft, draftArgs, type Draft, type Account, type Locale, type MailClient } from "./client";
-    import { translator, jobLabel } from "./i18n";
+    import { translator, jobLabel, type Label } from "./i18n";
     import { observeStatus } from "./status.svelte";
     import ContactRecipients from "./contact-recipients.svelte";
     import { Button } from "@milo-platform/ui/button";
-    let { client, locale, id, mobile=false, onTitle, onDirty, onDelivery }: {client:MailClient;locale:Locale;id:string;mobile?:boolean;onTitle?:(subject:string)=>void;onDirty?:(value:boolean)=>void;onDelivery?:(ok:boolean,title:string)=>void}=$props();
+    let { client, locale, id, mobile=false, onTitle, onDirty, onDelivery }: {client:MailClient;locale:Locale;id:string;mobile?:boolean;onTitle?:(subject:string)=>void;onDirty?:(value:boolean)=>void;onDelivery?:(ok:boolean,key:Label)=>void}=$props();
     let t=$derived(translator(locale));
     let draft=$state<Draft>();
     let contactPickerAvailable = $state(false);
@@ -79,7 +79,7 @@
     $effect(()=>{
         if(own&&own.state!=="running"&&own.id!==handled){
             handled=own.id??"";
-            if (own.state === "done" || own.state === "failed") onDelivery?.(own.state === "done", t(jobLabel(own)));
+            if (own.state === "done" || own.state === "failed") onDelivery?.(own.state === "done", jobLabel(own));
             untrack(()=>void (async()=>{try{await load();}finally{sending=false;}})());
         }
     });

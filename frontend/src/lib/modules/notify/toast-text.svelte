@@ -2,11 +2,12 @@
     import { t } from "$lib/i18n";
     import { titleOf, type ActionTitle } from "@milo-platform/workbench/actions/registry";
 
-    let { text, onclick }: { text: ActionTitle; onclick?: () => void } = $props();
+    let { text, source, onclick }: { text?: ActionTitle; source?: ActionTitle; onclick?: () => void } = $props();
 </script>
 
-{#if onclick}
+{#if onclick && text}
     <button data-button {onclick} type="button">{titleOf(text, $t)}</button>
 {:else}
-    {titleOf(text, $t)}
+    {#if text}<span class="block whitespace-pre-wrap wrap-anywhere">{titleOf(text, $t)}</span>{/if}
+    {#if source}<span class="block text-muted-foreground text-xs wrap-anywhere">{titleOf(source, $t)}</span>{/if}
 {/if}

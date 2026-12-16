@@ -67,6 +67,8 @@ The header has dedicated Maximize/Restore and Close buttons. Maximizing fills th
 
 The 24 px Status Bar truncates long editor titles and gives contributed items horizontal scrolling. The task progress and notification buttons stay visible alongside contributed items.
 
+Mail reports a status item width of zero while synchronization is idle. During a sync, the item reports its preferred width and displays the operation in the status bar. Desktop toasts and the Notification Center share severity colors, localized content and plugin source labels. Reading or clearing a notification also dismisses its current toast.
+
 ### Sidebar responsibilities
 
 The Activity Bar follows the fixed icon sidebar from `sidebar-09` and the content and footer structure in `sidebar-16`. The selected activity has a blue marker. Its button is filled while its Primary Sidebar is visible. Clicking the selected activity toggles the sidebar. Clicking another selects it and shows its views when available. The selected ID and its owner are stored in the WebKit profile and restored when the contribution returns. Deactivation hides its views and removes the active marker. Uninstall through Milo clears that owner’s selection. The Primary Sidebar closes from the Activity Bar or layout actions. The Secondary Sidebar also has a header close action. Sidebars hide when they have no available content. Settings opens the application dialog from the Activity Bar footer. Welcome is available through Help, Open Tab and Search. [Official sidebar blocks](https://www.shadcn-svelte.com/blocks/sidebar)
@@ -143,6 +145,8 @@ An editor tab has its own instance ID, owner ID, editor type ID, optional resour
 The registry rejects duplicate IDs and validates owner namespaces. Registration returns a disposer and the registry supports removing all registrations for an owner. Renderer loads are shared by a live registration. The group mounts only its active renderer and shows loading, unavailable and retry states as appropriate. Editor sessions are keyed by tab instance and remain available across renderer unmounts, focus changes and group moves.
 
 ### Tab operations and previews
+
+The editor group's overflow menu contains Open Tab choices and group actions. The split button remains on the tab rail.
 
 An editor contribution can request preview when opening an editor. The Open tab menu opens permanent tabs. Each group has at most one preview. Opening another preview replaces that eligible tab in place. The preview label is italicized. Double-click, **Keep Open**, editing, pinning or opening the resource permanently promotes it. Dirty and pinned tabs stay open when a new preview replaces an eligible clean preview.
 

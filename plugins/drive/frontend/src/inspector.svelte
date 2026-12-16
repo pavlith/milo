@@ -53,7 +53,7 @@
             <AttributePresenter label={t("folder")}>
                 {#snippet value()}
                     <EntityLink onclick={() => void client.open(parentID).catch(() =>
-                        bridge.notify({ severity: "error", title: t("actionFailed") }).catch(() => {}))}>{parentName}</EntityLink>
+                        bridge.notify({ severity: "error", title: t("actionFailed"), titleMessage: { key: "actionFailed" } }).catch(() => {}))}>{parentName}</EntityLink>
                 {/snippet}
             </AttributePresenter>
         </PropertyList>

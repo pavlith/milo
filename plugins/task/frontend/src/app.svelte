@@ -38,7 +38,10 @@
             {#key bridge.surface.resource}
                 <TaskEditor {client} {locale} resource={bridge.surface.resource}
                 onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle} onDataChanged={bridge.dataChanged} onExternalChange={bridge.onDataChanged} onRefresh={bridge.onRefresh}
-                notify={(ok) => { void bridge.notify({ severity: ok ? "success" : "error", title: t(ok ? "saved" : "actionFailed") }).catch(() => {}); }} />
+                notify={(ok) => {
+                    const key = ok ? "saved" : "actionFailed";
+                    void bridge.notify({ severity: ok ? "success" : "error", title: t(key), titleMessage: { key } }).catch(() => {});
+                }} />
             {/key}
         {/if}
     {/snippet}

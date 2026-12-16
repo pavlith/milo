@@ -69,10 +69,13 @@
             {:else if surface.kind === "settings"}
                 <Accounts {client} {locale} section={surface.section} />
             {:else if surface.kind === "statusItem"}
-                <StatusBar {client} {locale} />
+                <StatusBar {client} {locale} {bridge} />
             {:else if surface.id === composerId && surface.resource}
                 <Composer {client} {locale} id={surface.resource} onDirty={setResourceDirty}
-                    onDelivery={(ok, title) => { bridge.dataChanged(); void bridge.notify({ severity: ok ? "success" : "error", title }).catch(() => {}); }} onTitle={(subject) => setResourceTitle?.({en:subject || translator("en")("compose"),ru:subject || translator("ru")("compose")},"mail")} />
+                    onDelivery={(ok, key) => {
+                        bridge.dataChanged();
+                        void bridge.notify({ severity: ok ? "success" : "error", title: t(key), titleMessage: { key } }).catch(() => {});
+                    }} onTitle={(subject) => setResourceTitle?.({en:subject || translator("en")("compose"),ru:subject || translator("ru")("compose")},"mail")} />
             {:else if surface.id === messageId}
                 <Message {client} {locale} resource={surface.resource} onLoaded={titleMessage} onDataChanged={bridge.dataChanged} />
             {:else if folder}

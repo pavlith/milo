@@ -3,14 +3,30 @@ import type {
     Notification,
     Snapshot,
 } from "../../../../bindings/github.com/pavlith/milo/services/notification/models";
+import type { DisplayText } from "@milo-platform/workbench/model/text";
 
 export const notificationSeverities = ["info", "success", "warning", "error"] as const;
+
+function severityOf(value: Notification["severity"]) {
+    return notificationSeverities.find(severity => severity === value) ?? "info";
+}
+
+export function notificationContent(item: Notification, sources?: ReadonlyMap<string, DisplayText>) {
+    return {
+        title: { en: item.title, ru: item.titleRU },
+        description: item.descriptionKey || (item.description || item.descriptionRU
+            ? { en: item.description || item.descriptionRU || "", ru: item.descriptionRU }
+            : undefined),
+        source: sources?.get(item.owner) ?? { en: item.owner === "milo" || item.owner.startsWith("milo.") ? "Milo" : item.owner },
+        severity: severityOf(item.severity),
+    };
+}
 
 export function filterNotifications(items: readonly Notification[], unreadOnly: boolean, severity: string) {
     const result: Notification[] = [];
     for (let index = items.length - 1; index >= 0; index--) {
         const item = items[index];
-        if ((!unreadOnly || !item.read) && (!severity || item.severity === severity)) result.push(item);
+        if ((!unreadOnly || !item.read) && (!severity || severityOf(item.severity) === severity)) result.push(item);
     }
     return result;
 }
@@ -51,19 +67,20 @@ export function notificationDelivery(
 
     return {
         receive(change: Change, enabled: boolean) {
-            if (change.cleared) dismissAll();
+            if (change.cleared || change.readAll) dismissAll();
             if (change.removed) remove(change.removed);
+            if (change.read) remove(change.read);
             const item = change.added;
-            if (!item || !remember(item.id) || !enabled) return;
+            if (!item || !remember(item.id) || !enabled || item.read) return;
             if (visible.size >= 4) remove(visible.values().next().value!);
             visible.add(item.id);
             show(item, () => visible.delete(item.id));
         },
         reconcile(snapshot: Snapshot) {
             const ids = new Set<string>();
-            for (const { id } of snapshot.items ?? []) {
+            for (const { id, read } of snapshot.items ?? []) {
                 remember(id);
-                ids.add(id);
+                if (!read) ids.add(id);
             }
             for (const id of visible) if (!ids.has(id)) remove(id);
         },

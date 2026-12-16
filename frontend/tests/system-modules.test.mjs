@@ -5,7 +5,7 @@ import { ContributionRegistry } from "@milo-platform/workbench/contributions";
 import { ActionRegistry } from "@milo-platform/workbench/actions/registry";
 import { pluginPollInterval, createPluginRefreshScope, pluginRefresh } from "../src/lib/modules/plugins/catalog.ts";
 import { applyLogChange, atLogBottom, copyText, fieldsText, filterLogs } from "../src/lib/modules/logger/records.ts";
-import { applyNotificationChange, filterNotifications, notificationDelivery } from "../src/lib/modules/notify/inbox.ts";
+import { applyNotificationChange, filterNotifications, notificationContent, notificationDelivery } from "../src/lib/modules/notify/inbox.ts";
 import { runGuarded } from "../src/lib/modules/operation-guard.ts";
 import { SearchRegistry } from "@milo-platform/workbench/search/registry";
 import {
@@ -359,6 +359,29 @@ test("Do Not Disturb dismisses existing notification toasts and suppressed event
     delivery.receive({ revision: 3, added: { id: "next" } }, true);
     assert.deepEqual(shown, ["existing", "next"]);
     assert.deepEqual(dismissed, ["existing"]);
+});
+
+test("notification sources use plugin names and preserve localized content", () => {
+    const sources = new Map([["pavlith.mail", { en: "Mail", ru: "Почта" }]]);
+    const mail = { owner: "pavlith.mail", title: "Message sent", titleRU: "Письмо отправлено", descriptionKey: "settings.saveError" };
+    const notice = notificationContent(mail, sources);
+    assert.deepEqual(notice.title, { en: "Message sent", ru: "Письмо отправлено" });
+    assert.equal(notice.description, "settings.saveError");
+    assert.deepEqual(notice.source, sources.get(mail.owner));
+    assert.equal(notice.severity, "info");
+    assert.equal(notificationContent({ owner: "milo.settings" }).source.en, "Milo");
+    assert.equal(notificationContent({ owner: "milo" }).source.en, "Milo");
+    assert.equal(notificationContent({ owner: "example.plugin" }).source.en, "example.plugin");
+});
+
+test("reading notifications dismisses their current toasts", () => {
+    const dismissed = [];
+    const delivery = notificationDelivery(() => {}, id => dismissed.push(id));
+    for (const id of ["one", "two", "three"]) delivery.receive({ added: { id } }, true);
+    delivery.receive({ read: "one" }, true);
+    delivery.reconcile({ items: [{ id: "two", read: true }, { id: "three", read: false }] });
+    delivery.receive({ readAll: true }, true);
+    assert.deepEqual(dismissed, ["one", "two", "three"]);
 });
 
 test("notifications from snapshots and repeated live events are delivered as toasts at most once", () => {

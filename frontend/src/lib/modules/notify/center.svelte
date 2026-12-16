@@ -2,6 +2,9 @@
     import { Select } from "@milo-platform/ui/select";
     import { Switch } from "@milo-platform/ui/switch";
     import { Button } from "@milo-platform/ui/button";
+    import { EmptyState } from "@milo-platform/ui/empty-state";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
     import * as Popover from "@milo-platform/ui/popover";
     import { Toaster } from "@milo-platform/ui/sonner";
     import { useActions } from "@milo-platform/workbench/actions/context";
@@ -12,7 +15,7 @@
     import { onDestroy } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
     import { runGuarded } from "../operation-guard";
-    import { filterNotifications, notificationSeverities } from "./inbox";
+    import { filterNotifications, notificationContent, notificationSeverities } from "./inbox";
     import { actionReference } from "../command-backend";
     import { usePlatform } from "$lib/platform/context";
     import { preference, toastsID } from "../settings/state";
@@ -20,11 +23,11 @@
     import { useSystemState } from "../system-state";
 
     const actions = useActions();
-    const { notifications, notificationAPI, settings, settingPending, updateSetting } = useSystemState();
+    const { notifications, notificationAPI, notificationSources, openNotificationAction, settings, settingPending, updateSetting } = useSystemState();
     onDestroy(() => {
         notificationCenterOpen.set(false);
     });
-    let error = $state("");
+    let failed = $state(false);
     let items = $derived($notifications.status === "ready" ? ($notifications.value.items ?? []) : []);
     let unreadOnly = $state(false);
     let severity = $state("");
@@ -34,10 +37,9 @@
     const bulkKey = "";
     let unread = $derived(items.reduce((count, item) => count + Number(!item.read), 0));
     const { theme } = usePlatform();
-    const icons = { "": Info, info: Info, success: CircleCheck, warning: TriangleAlert, error: CircleAlert };
+    const icons = { info: Info, success: CircleCheck, warning: TriangleAlert, error: CircleAlert };
 
     const severityStyles = {
-        "": "text-muted-foreground",
         info: "text-status-info",
         success: "text-status-success",
         warning: "text-status-warning",
@@ -51,11 +53,11 @@
     }
 
     async function change(run: () => PromiseLike<unknown> | undefined) {
-        error = "";
+        failed = false;
         try {
             await run();
-        } catch (cause) {
-            error = String(cause);
+        } catch {
+            failed = true;
         }
     }
     function mutate(id: string, run: (api: Awaited<ReturnType<typeof notificationAPI>>) => PromiseLike<void>) {
@@ -163,29 +165,30 @@
                 </Select>
             </div>
         </div>
-        {#if error}<p role="alert" class="text-destructive px-3 py-2 text-xs">{error}</p>{/if}
+        {#if failed}<ErrorState class="px-3 py-2 text-xs" message={$t("notify.operationFailed")} />{/if}
         {#if $notifications.status === "loading"}
-            <p role="status" class="px-3 py-3 text-xs">{$t("system.loading")}</p>
+            <LoadingState class="px-3 py-3 text-xs" message={$t("system.loading")} />
         {:else if $notifications.status === "error"}
-            <p role="alert" class="text-destructive px-3 py-3 text-xs">{$t($notifications.error)}</p>
+            <ErrorState class="px-3 py-3 text-xs" message={$t($notifications.error)} />
         {:else}
             <ul class="max-h-[min(26rem,60vh)] divide-y overflow-auto">
                 {#each visibleItems as item (item.id)}
-                    {@const Icon = icons[item.severity]}
+                    {@const content = notificationContent(item, $notificationSources)}
+                    {@const Icon = icons[content.severity]}
                     <li class="flex items-start gap-2 px-3 py-2 {item.read ? '' : 'bg-muted/60'}">
-                        <Icon aria-hidden="true" class="mt-0.5 size-4 shrink-0 {severityStyles[item.severity]}" />
+                        <Icon aria-hidden="true" class="mt-0.5 size-4 shrink-0 {severityStyles[content.severity]}" />
                         <div class="min-w-0 flex-1">
-                            <p class="text-sm font-semibold wrap-anywhere">{$t({ en: item.title, ru: item.titleRU })}</p>
-                            {#if item.description}<p
+                            <p class="text-sm font-semibold wrap-anywhere">{$t(content.title)}</p>
+                            {#if content.description}<p
                                     class="text-muted-foreground text-xs wrap-anywhere whitespace-pre-wrap"
                                 >
-                                    {$t(item.descriptionKey || { en: item.description, ru: item.descriptionRU })}
+                                    {$t(content.description)}
                                 </p>{/if}
                             <div class="text-muted-foreground flex flex-wrap gap-x-2 pt-1 text-xs">
-                                <span class={severityStyles[item.severity]}>
-                                    {$t("notify.severity." + (item.severity || "info"))}
+                                <span class={severityStyles[content.severity]}>
+                                    {$t("notify.severity." + content.severity)}
                                 </span>
-                                <span class="wrap-anywhere">{item.owner}</span>
+                                <span class="wrap-anywhere" title={item.owner}>{$t(content.source)}</span>
                                 <time datetime={item.time} class="tabular-nums">
                                     {timeLabel.format(new Date(item.time))}
                                 </time>
@@ -204,7 +207,7 @@
                                             title={disabled ? $t("notify.actionUnavailable") : undefined}
                                             onclick={() => {
                                                 $notificationCenterOpen = false;
-                                                void actions.invoke(ref, item.owner);
+                                                void change(() => openNotificationAction(item, wire));
                                             }}
                                         >
                                             {action ? titleOf(action.title, $t) : $t("notify.actionUnavailable")}
@@ -218,7 +221,7 @@
                             variant="ghost"
                             disabled={item.read || pending.has(bulkKey) || pending.has(item.id)}
                             title={$t("notify.markRead")}
-                            aria-label={$t("notify.markReadNamed", $t({ en: item.title, ru: item.titleRU }))}
+                            aria-label={$t("notify.markReadNamed", $t(content.title))}
                             onclick={() => mutate(item.id, (api) => api.MarkRead(item.id))}
                         >
                             <Check />
@@ -228,21 +231,21 @@
                             variant="ghost"
                             disabled={pending.has(bulkKey) || pending.has(item.id)}
                             title={$t("notify.dismiss")}
-                            aria-label={$t("notify.dismissNamed", $t({ en: item.title, ru: item.titleRU }))}
+                            aria-label={$t("notify.dismissNamed", $t(content.title))}
                             onclick={() => mutate(item.id, (api) => api.Dismiss(item.id))}
                         >
                             <X />
                         </Button>
                     </li>
                 {:else}
-                    <li class="text-muted-foreground px-3 py-4 text-xs">
-                        {$t(
+                    <li>
+                        <EmptyState class="px-3 py-4 text-xs" message={$t(
                             !items.length
                                 ? "notify.empty"
                                 : unreadOnly && !severity
                                   ? "notify.noUnread"
                                   : "notify.noMatches"
-                        )}
+                        )} />
                     </li>
                 {/each}
             </ul>

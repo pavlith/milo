@@ -267,6 +267,7 @@
     "output.column.message": "Сообщение",
     "output.empty": "Нет подходящих записей.",
     "notify.title": "Уведомления",
+    "notify.operationFailed": "Не удалось обновить уведомления. Повторите попытку.",
     "notify.dnd": "Не беспокоить",
     "notify.all": "Все",
     "notify.severityFilter": "Фильтр по важности",
