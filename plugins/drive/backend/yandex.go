@@ -568,7 +568,7 @@ func (d *desktopDrive) searchCloud(ctx context.Context, text string, limit int) 
 	}
 	const searchLimit = 100
 	pattern := strings.ToLower(strings.TrimSpace(text))
-	for offset := 0; offset < 300 && len(result) < limit; offset += searchLimit {
+	for offset := 0; ctx.Err() == nil && len(result) < limit; offset += searchLimit {
 		var page remotePage
 		params := url.Values{"limit": {strconv.Itoa(searchLimit)}, "offset": {strconv.Itoa(offset)}, "fields": {"items.path"}}
 		if _, err := y.api(ctx, http.MethodGet, diskAPI+"/resources/files", params, &page); err != nil {
