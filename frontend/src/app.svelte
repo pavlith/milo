@@ -28,7 +28,7 @@
     import { nativeCommandIcon } from "$lib/modules/command-icons";
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { registerSystemContributions } from "$lib/modules/contributions";
-    import { agentActivityID, agentSettingsPageID, agentViewID, provideAgentRegistry, registerAgent } from "$lib/modules/agent/contributions";
+    import { agentSettingsPageID, agentViewID, provideAgentRegistry, registerAgent } from "$lib/modules/agent/contributions";
     import { knowledgeViewID, registerKnowledge } from "$lib/modules/knowledge/contributions";
     import { graphEditorTarget } from "$lib/modules/knowledge/navigation";
     import { connectPlugins } from "$lib/modules/plugins/controller";
@@ -210,8 +210,7 @@
     }, preferences, settings);
     lifetime.add(systemContributions.dispose);
     const disposeAgent = registerAgent(contributions, () => {
-        layout?.revealActivity(agentActivityID);
-        layout?.revealSecondaryView(agentViewID);
+        layout?.revealSecondaryView(agentViewID, true);
     }, () => systemContributions.navigation.openCategory(agentSettingsPageID));
     lifetime.add(() => { void disposeAgent(); });
     const disposeKnowledge = registerKnowledge(contributions, () => layout?.revealSecondaryView(knowledgeViewID), async (resource) => {
