@@ -159,5 +159,22 @@
     "viewBoardPage": "Columns and counts reflect this page. Edit a card's grouping property to move it.",
     "relationSave": "Save relation",
     "relationDelete": "Delete relation",
-    "relationLinksSave": "Save linked records"
+    "relationLinksSave": "Save linked records",
+    "relations": "Relations",
+    "relationNew": "New relation",
+    "relationName": "Relation name",
+    "relationTarget": "Target collection",
+    "relationOne": "One record",
+    "relationMany": "Many records",
+    "relationCardinality": "Cardinality",
+    "relationPick": "Select linked records",
+    "relationSelected": "Selected records",
+    "relationChoose": "Choose",
+    "relationOpen": "Open record",
+    "relationCount": "Linked records",
+    "relationBacklinks": "Backlinks",
+    "relationLive": "Live results; refresh to see changes.",
+    "relationNone": "No links",
+    "relationCollectionOpen": "Open collection",
+    "relationRecordSearch": "Search records"
 }

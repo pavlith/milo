@@ -484,3 +484,23 @@ cells against the current collection revision, independently of saved-view
 filters and pagination. Existing drafts and the active view are preserved.
 The Documents picker shares the same owner-local search implementation;
 My Tasks can now select these types. No new schema or dependency.
+
+## D03f.2 — relation editing and graph projection
+
+Definitions and linked record sets can be edited in the collection editor.
+The owner-scoped relation-counts query returns sparse page-local counts
+under the same source revision, without fetching potentially large title
+sets per cell. Relation columns appear after scalar properties in all
+four layouts. Picker searches are bounded pages; selected targets are
+retained across searches and pages. Save still validates the full set in
+one transaction. Exact record navigation reuses the canonical record reference and existing
+collection editor anchor, independent of saved-view filters or page position.
+
+The Knowledge provider projects one directed edge per definition and
+target using the stable predicate relation-<definition-id>; rename
+does not change edge identity. No duplicate graph storage is introduced.
+Reverse record lookup uses authoritative links with live keyset pages
+and source collection/title metadata. It is not a revision-pinned multi-page
+snapshot; refresh re-reads current data. No automatic reciprocal relation
+definition is created. Relation sorting/filtering/grouping, per-view
+relation column configuration and rollups remain follow-up.

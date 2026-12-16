@@ -159,5 +159,22 @@
     "viewBoardPage": "Столбцы и количество относятся к текущей странице. Чтобы переместить карточку, измените свойство группировки.",
     "relationSave": "Сохранить связь",
     "relationDelete": "Удалить связь",
-    "relationLinksSave": "Сохранить связанные записи"
+    "relationLinksSave": "Сохранить связанные записи",
+    "relations": "Связи",
+    "relationNew": "Новая связь",
+    "relationName": "Название связи",
+    "relationTarget": "Целевая коллекция",
+    "relationOne": "Одна запись",
+    "relationMany": "Несколько записей",
+    "relationCardinality": "Кардинальность",
+    "relationPick": "Выбрать связанные записи",
+    "relationSelected": "Выбранные записи",
+    "relationChoose": "Выбрать",
+    "relationOpen": "Открыть запись",
+    "relationCount": "Связанные записи",
+    "relationBacklinks": "Обратные связи",
+    "relationLive": "Текущие результаты; обновите для просмотра изменений.",
+    "relationNone": "Нет связей",
+    "relationCollectionOpen": "Открыть коллекцию",
+    "relationRecordSearch": "Поиск записей"
 }

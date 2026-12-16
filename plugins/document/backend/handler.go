@@ -56,6 +56,8 @@ func Handler() milo.Handler {
 			"view-get": local.DataJSON((*Store).GetView),
 			"relation-list": local.DataJSON((*Store).ListRelations),
 			"relation-links": local.DataJSON((*Store).ReadRelationLinks),
+			"relation-counts": local.DataJSON((*Store).RelationCounts),
+			"record-backlinks": local.DataJSON((*Store).RecordBacklinks),
 			"record-cells": local.DataJSON((*Store).ReadCells),
 			"record-get": local.DataJSON(func(s *Store, ctx context.Context, req documentID) (*Record, error) { return s.RecordMetadata(ctx, req.ID) }),
 			"collection-get": local.DataJSON(func(s *Store, ctx context.Context, req documentID) (*Collection, error) {

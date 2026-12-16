@@ -70,6 +70,20 @@ func (s *Store) collectionRelations(ctx context.Context, ref protocol.ResourceRe
 			if err := add(target, "references"); err != nil { return protocol.ResourceRelations{}, "", err }
 		}
 		if err := rows.Err(); err != nil { return protocol.ResourceRelations{}, "", err }
+        if err := rows.Close(); err != nil { return protocol.ResourceRelations{}, "", err }
+        links, err := tx.QueryContext(ctx, `SELECT l.relation_id,l.target_record_id FROM collection_record_links l
+ JOIN collection_relations d ON d.id=l.relation_id AND d.deleted=0
+ WHERE l.collection_id=? AND l.record_id=? ORDER BY l.relation_id,l.target_record_id LIMIT ?`,collection,ref.ID,maxCollectionRelations*maxRelationTargets+1)
+        if err != nil { return protocol.ResourceRelations{}, "", err }
+        defer links.Close()
+        for links.Next() {
+            var relation,target string
+            if err:=links.Scan(&relation,&target);err!=nil { return protocol.ResourceRelations{}, "", err }
+            if !local.ValidID(relation) || !local.ValidID(target) { return protocol.ResourceRelations{}, "", local.Invalid() }
+            // Stable predicate per definition, independent of display name.
+            if err:=add(protocol.ResourceRef{Owner:ID,Type:"record",ID:target},"relation-"+relation);err!=nil { return protocol.ResourceRelations{}, "", err }
+        }
+        if err:=links.Err();err!=nil { return protocol.ResourceRelations{}, "", err }
 	}
 	if err := ctx.Err(); err != nil { return protocol.ResourceRelations{}, "", err }
 	return result, strconv.Itoa(revision), nil

@@ -4,6 +4,8 @@
     import { Input } from "@milo-platform/ui/input";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { groupBy } from "@milo-platform/view/grouping";
+    import RelationPicker from "./relation-picker.svelte";
+    import Backlinks from "./record-backlinks.svelte";
     import ViewOptions from "./collection-view-options.svelte";
     import { Board } from "@milo-platform/view/board";
     import { ListView, ListItem } from "@milo-platform/view/list";
@@ -13,7 +15,7 @@
     import { resourceID, validResourceID } from "@milo-platform/plugin-ui/workspace";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
     import { owner, type DocumentClient, type Summary } from "./client";
-    import { propertyKinds, validCellValue, type Collection, type CollectionClient, type CollectionProperty, type PropertyKind, type CellValue, type RecordWrite, type CollectionViewConfig } from "./collections";
+    import { propertyKinds, validCellValue, type Collection, type CollectionClient, type CollectionProperty, type PropertyKind, type CellValue, type RecordWrite, type CollectionViewConfig, type CollectionRelation, type RelationCount } from "./collections";
     import { readCollectionPage, readReferencedRecord, type CollectionRow } from "./collection-page";
     import { translator, type Locale } from "./i18n";
 
@@ -27,6 +29,13 @@
     const initial = untrack(() => resource);
     const fresh = initial.startsWith("new:");
     const id = fresh ? initial.slice(4) : initial;
+    let relations = $state.raw<CollectionRelation[]>([]);
+    let counts = $state.raw<Record<string,number>>({});
+    let linkedRecordID = $state("");
+    let linkedRow = $state.raw<CollectionRow>();
+    let linkedCounts = $state.raw<Record<string,number>>({});
+    let linkedFailed = $state(false);
+    let linkedLoading = $state(false);
     let currentResource = initial;
     let collection = $state.raw<Collection>();
     let rows = $state.raw<CollectionRow[]>([]);
@@ -55,16 +64,14 @@
     let navigationFailed = $state(false);
     let alive = true;
     let scope: AbortController | undefined;
-    let linkedRecordID = $state("");
-    let linkedRow = $state.raw<CollectionRow>();
-    let linkedFailed = $state(false);
-    let linkedLoading = $state(false);
     type Draft = { mode: "collection"; title: string }
         | { mode: "property"; id: string; name: string; kind: PropertyKind; create: boolean }
         | { mode: "record"; record: RecordWrite }
         | { mode: "cell"; row: CollectionRow; property: CollectionProperty; value: string }
+        | { mode: "relation"; relation: CollectionRelation }
+        | { mode: "links"; row: CollectionRow; relation: CollectionRelation; targetIds: string[] }
         | { mode: "view"; item: { id: string; revision: number }; title: string; config: CollectionViewConfig }
-        | { mode: "delete"; target: "collection" | "record" | "property" | "view"; row?: CollectionRow; property?: CollectionProperty; saved?: Summary };
+        | { mode: "delete"; target: "collection" | "record" | "property" | "view" | "relation"; relation?: CollectionRelation; row?: CollectionRow; property?: CollectionProperty; saved?: Summary };
     let draft = $state<Draft>();
     let kindLabels = $derived({text:t("cellText"), number:t("cellNumber"), checkbox:t("cellCheckbox"), date:t("cellDate"), reference:t("cellReference")});
     let orderedProperties = $derived.by(() => {
@@ -73,25 +80,28 @@
         return ids.flatMap(id => { const p = properties.find(p => p.id === id); return p && !config.hidden.includes(id) ? [p] : []; });
     });
     let columns = $derived<TableColumn[]>([{id:"title",title:t("recordTitle"),width:"16rem"},
-        ...orderedProperties.map(property => ({id:property.id,title:property.name,width:"12rem"}))]);
+        ...orderedProperties.map(property => ({id:property.id,title:property.name,width:"12rem"})),
+        ...relations.map(relation => ({id:"relation:"+relation.id,title:relation.name,width:"12rem"}))]);
     let locked = $derived(busy || blocked || !!draft || failed || missing || canonicalFailed);
     $effect(() => onDirty(!!draft));
     $effect(() => {
         const target = linkedRecordID, item = collection;
-        linkedRow = undefined;
-        linkedFailed = false;
-        linkedLoading = false;
+        linkedRow = undefined; linkedCounts = {}; linkedFailed = false; linkedLoading = false;
         if (!target || !item || busy || failed || missing) return;
         if (!validResourceID(target)) { linkedFailed = true; return; }
         const request = new AbortController();
         linkedLoading = true;
-        void readReferencedRecord(client, item, target, request.signal).then(row => {
-            if (alive && !request.signal.aborted && linkedRecordID === target) linkedRow = row;
-        }).catch(() => {
-            if (alive && !request.signal.aborted && linkedRecordID === target) linkedFailed = true;
-        }).finally(() => {
-            if (alive && !request.signal.aborted && linkedRecordID === target) linkedLoading = false;
-        });
+        void (async () => {
+            try {
+                const row = await readReferencedRecord(client,item,target,request.signal);
+                const values = await client.relationCounts(item,[row.id],request.signal);
+                if (alive && !request.signal.aborted && linkedRecordID === target) {
+                    linkedCounts = Object.fromEntries(values.map(value => [value.recordId+":"+value.relationId,value.count]));
+                    linkedRow = row;
+                }
+            } catch { if (alive && !request.signal.aborted && linkedRecordID === target) linkedFailed = true; }
+            finally { if (alive && !request.signal.aborted && linkedRecordID === target) linkedLoading = false; }
+        })();
         return () => request.abort();
     });
 
@@ -136,6 +146,8 @@
                 else missing = true;
                 return;
             }
+            const relationList = await client.relations(item,request.signal);
+            if (!alive || request.signal.aborted) return;
             const available = await client.views(item, request.signal);
             if (!alive || request.signal.aborted) return;
             savedViews = available;
@@ -158,18 +170,41 @@
                 else viewReset = true;
             }
             if (viewBroken) {
-                collection = item; rows = []; next = ""; cursor = "";
+                collection = item; relations = relationList; counts = {}; rows = []; next = ""; cursor = "";
                 onTitle({en:item.title,ru:item.title}); await canonicalize(); return;
             }
             // A page cursor belongs to a particular collection revision and view.
             const effective = collection?.revision === item.revision ? after : "";
             const page = await readCollectionPage(client, item, effective, request.signal, view);
+            const linkCounts = await client.relationCounts(item,page.rows.map(row => row.id),request.signal);
             if (!alive || request.signal.aborted) return;
-            collection = item; rows = page.rows; next = page.next; cursor = effective;
+            collection = item; relations = relationList; setCounts(linkCounts); rows = page.rows; next = page.next; cursor = effective;
             onTitle({en:item.title,ru:item.title});
             await canonicalize();
         } catch { if (alive && !request.signal.aborted) failed = true; }
         finally { if (alive && scope === request) busy = false; }
+    }
+    function setCounts(items: RelationCount[]) {
+        counts = Object.fromEntries(items.map(item => [item.recordId+":"+item.relationId,item.count]));
+    }
+    async function editLinks(row: CollectionRow, relation: CollectionRelation) {
+        if (locked || !collection) return;
+        scope?.abort();
+        const request = new AbortController(); scope = request; busy = true;
+        try {
+            const targetIds = await client.relationLinks(collection,row.id,relation.id,request.signal);
+            if (!alive || request.signal.aborted) return;
+            draft = {mode:"links",row,relation,targetIds}; invalid = false;
+        } catch { if (alive && !request.signal.aborted) failed = true; }
+        finally { if (alive && scope === request) busy = false; }
+    }
+    async function openRecord(id: string) {
+        navigationFailed = false;
+        try { await documents.openReference("milo://"+owner+"/record/"+id); } catch { if (alive) navigationFailed = true; }
+    }
+    async function openCollection(id: string) {
+        navigationFailed = false;
+        try { await client.open(id); } catch { if (alive) navigationFailed = true; }
     }
     function editCell(row: CollectionRow, property: CollectionProperty) {
         const value = row.values[property.id];
@@ -195,12 +230,15 @@
             if (!change.record.title.trim() || (blockId && !validResourceID(blockId))) { invalid = true; return; }
         }
         if (((change.mode === "collection" || change.mode === "view") && !change.title.trim()) || (change.mode === "property" && !change.name.trim())) { invalid = true; return; }
+        if (change.mode === "relation" && (!change.relation.name.trim() || !validResourceID(change.relation.targetCollectionId))) { invalid = true; return; }
         if (!item && change.mode !== "collection") return;
         busy = true; invalid = false;
         try {
             if (change.mode === "collection") await client.save({id,revision:item?.revision ?? 0},change.title.trim());
             else if (item) {
-                if (change.mode === "view") {
+                if (change.mode === "relation") await client.saveRelation(item,{...change.relation,name:change.relation.name.trim()});
+                else if (change.mode === "links") await client.saveRelationLinks(item,change.row,change.relation.id,[...change.targetIds]);
+                else if (change.mode === "view") {
                     await client.saveView(item,change.item,change.title.trim(),change.config);
                     if (!alive) return;
                     selectedView = change.item.id; baseView = undefined; viewModified = false; viewBroken = false;
@@ -212,7 +250,11 @@
                     if (!alive) return;
                     selectedView = ""; baseView = undefined; viewModified = false; viewBroken = false; config = defaultConfig(); viewVersion++;
                 }
-                else if (change.target === "record" && change.row) await client.removeRecord(item,change.row);
+                else if (change.target === "relation" && change.relation) await client.removeRelation(item,change.relation);
+                else if (change.target === "record" && change.row) {
+                    await client.removeRecord(item,change.row);
+                    if (linkedRecordID === change.row.id) linkedRecordID = "";
+                }
                 else if (change.target === "property" && change.property) await client.removeProperty(item,change.property.id);
                 else if (change.target === "collection") {
                     await client.remove(item);
@@ -240,10 +282,7 @@
         } catch { if (alive) navigationFailed = true; }
     }
     onMount(() => {
-        const stopAnchor = onResourceAnchor((value, acknowledge) => {
-            linkedRecordID = value;
-            acknowledge();
-        });
+        const stopAnchor = onResourceAnchor((value, acknowledge) => { linkedRecordID = value; acknowledge(); });
         void load();
         return () => { alive = false; stopAnchor(); scope?.abort(); };
     });
@@ -285,7 +324,11 @@
                     {#each collection.properties as property (property.id)}
                         <div class="record-property"><span>{property.name}</span>{@render propertyValue(row,property)}</div>
                     {/each}
+                    {#each relations as relation (relation.id)}
+                        <div class="record-property"><span>{relation.name}</span>{@render relationValue(row,relation,true)}</div>
+                    {/each}
                     <div class="controls">{@render rowActions(row)}</div>
+                    {#key row.id+":"+collection.revision}<Backlinks {client} {locale} id={row.id} disabled={locked} onOpen={openRecord} />{/key}
                 {/if}
             </section>
         {/if}
@@ -319,11 +362,39 @@
                 </div>
             {/each}
         </details>
+        <details>
+            <summary>{t("relations")}</summary>
+            <Button size="sm" disabled={locked || relations.length >= 16} onclick={() => start({mode:"relation",relation:{id:resourceID(),revision:0,name:"",targetCollectionId:"",cardinality:"many"}})}>{t("relationNew")}</Button>
+            {#each relations as relation (relation.id)}
+                <div class="property">
+                    <span>{relation.name} · {t(relation.cardinality === "one" ? "relationOne" : "relationMany")}</span>
+                    <Button size="sm" variant="ghost" disabled={locked} onclick={() => openCollection(relation.targetCollectionId)}>{t("relationCollectionOpen")}</Button>
+                    <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"relation",relation:{...relation}})}>{t("rename")}</Button>
+                    <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",target:"relation",relation})}>{t("relationDelete")}</Button>
+                </div>
+            {/each}
+        </details>
     {/if}
     {#if draft}
         <section class="draft" aria-label={t("edit")}>
             {#if draft.mode === "collection"}
                 <label>{t("collectionTitle")}<Input bind:value={draft.title} disabled={busy || blocked} maxlength={220} /></label>
+            {:else if draft.mode === "relation"}
+                <label>{t("relationName")}<Input bind:value={draft.relation.name} disabled={busy || blocked} maxlength={120} /></label>
+                {#if draft.relation.revision === 0}
+                    <label>{t("relationCardinality")}
+                        <select bind:value={draft.relation.cardinality} disabled={busy || blocked}>
+                            <option value="one">{t("relationOne")}</option><option value="many">{t("relationMany")}</option>
+                        </select>
+                    </label>
+                    <RelationPicker {client} {locale} single selected={draft.relation.targetCollectionId ? [draft.relation.targetCollectionId] : []} disabled={busy || blocked} onChange={(ids) => { if (draft?.mode === "relation") draft.relation.targetCollectionId = ids[0] ?? ""; }} />
+                {:else}
+                    <p>{t("relationTarget")}: {draft.relation.targetCollectionId} · {t(draft.relation.cardinality === "one" ? "relationOne" : "relationMany")}</p>
+                {/if}
+            {:else if draft.mode === "links"}
+                <p>{draft.row.title} · {draft.relation.name}</p>
+                <RelationPicker {client} {locale} target={draft.relation.targetCollectionId} exclude={draft.row.id} single={draft.relation.cardinality === "one"} selected={draft.targetIds} disabled={busy || blocked}
+                    onChange={(ids) => { if (draft?.mode === "links") draft.targetIds = ids; }} onOpen={openRecord} />
             {:else if draft.mode === "view"}
                 <label>{t("viewTitle")}<Input bind:value={draft.title} disabled={busy || blocked} maxlength={220} /></label>
             {:else if draft.mode === "property"}
@@ -355,11 +426,11 @@
                 </label>
                 <Button size="sm" variant="outline" disabled={busy || blocked} onclick={() => save(true)}>{t("clear")}</Button>
             {:else}
-                <p>{t("confirmRemove")}: {draft.row?.title ?? draft.property?.name ?? draft.saved?.title ?? collection?.title}</p>
+                <p>{t("confirmRemove")}: {draft.row?.title ?? draft.property?.name ?? draft.saved?.title ?? draft.relation?.name ?? collection?.title}</p>
             {/if}
             {#if invalid}<p role="alert">{t("collectionInvalid")}</p>{/if}
             <div class="controls">
-                <Button size="sm" disabled={busy || blocked || failed || missing} onclick={() => save()}>{draft.mode === "delete" ? t("confirmRemove") : draft.mode === "collection" ? t("collectionSave") : draft.mode === "property" ? t("propertySave") : draft.mode === "view" ? t("viewSave") : t("recordSave")}</Button>
+                <Button size="sm" disabled={busy || blocked || failed || missing} onclick={() => save()}>{draft.mode === "delete" ? t("confirmRemove") : draft.mode === "collection" ? t("collectionSave") : draft.mode === "property" ? t("propertySave") : draft.mode === "view" ? t("viewSave") : draft.mode === "relation" ? t("relationSave") : draft.mode === "links" ? t("relationLinksSave") : t("recordSave")}</Button>
                 <Button size="sm" variant="outline" disabled={busy || blocked || !collection} onclick={() => { draft = undefined; invalid = false; }}>{t("cancel")}</Button>
             </div>
         </section>
@@ -412,11 +483,17 @@
 {#snippet propertyValue(row: CollectionRow, property: CollectionProperty)}
     <Button size="sm" variant="ghost" disabled={locked} aria-label={row.title + " · " + property.name + ": " + label(row.values[property.id])} onclick={() => editCell(row,property)}>{label(row.values[property.id])}</Button>
 {/snippet}
+{#snippet relationValue(row: CollectionRow, relation: CollectionRelation, linked = false)}
+    <Button size="sm" variant="ghost" disabled={locked} aria-label={row.title+" · "+relation.name+" · "+t("relationCount")} onclick={() => editLinks(row,relation)}>{(linked ? linkedCounts : counts)[row.id+":"+relation.id] ?? 0} · {t("relationCount")}</Button>
+{/snippet}
 {#snippet cardContent(row: CollectionRow)}
     <div class="record-card">
         <div class="record-title">{@render editTitle(row)}</div>
         {#each orderedProperties as property (property.id)}
             <div class="record-property"><span>{property.name}</span>{@render propertyValue(row,property)}</div>
+        {/each}
+        {#each relations as relation (relation.id)}
+            <div class="record-property"><span>{relation.name}</span>{@render relationValue(row,relation)}</div>
         {/each}
         <div class="controls">{@render rowActions(row)}</div>
     </div>
@@ -427,6 +504,9 @@
             {#snippet cell(row, column)}
                 {#if column.id === "title"}
                     {@render editTitle(row)}
+                {:else if column.id.startsWith("relation:")}
+                    {@const relation = relations.find(item => "relation:"+item.id === column.id)}
+                    {#if relation}{@render relationValue(row,relation)}{/if}
                 {:else}
                     {@const property = collection?.properties.find(item => item.id === column.id)}
                     {#if property}
@@ -437,6 +517,7 @@
         </DataTable>
 {/snippet}
 {#snippet rowActions(row: CollectionRow)}
+    {#if linkedRecordID !== row.id}<Button size="sm" variant="ghost" disabled={locked} onclick={() => { linkedRecordID = row.id; }}>{t("relationOpen")}</Button>{/if}
     {#if row.blockId}<Button size="sm" variant="ghost" disabled={busy} onclick={() => openBlock(row)}>{t("openBlock")}</Button>{/if}
     <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",target:"record",row})}>{t("recordDelete")}</Button>
 {/snippet}

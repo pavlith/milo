@@ -16,6 +16,9 @@ export type CollectionLayout = typeof collectionLayouts[number];
 export type CollectionViewConfig = { version: 1; layout?: CollectionLayout; query: RecordView; columns: string[]; hidden: string[] };
 export type SavedView = Summary & { config: CollectionViewConfig; valid: boolean };
 export type CollectionRelation = Ref & { name: string; targetCollectionId: string; cardinality: "one" | "many" };
+export type RelationCount = { recordId: string; relationId: string; count: number };
+export type RecordBacklink = { relationId: string; relationName: string; recordId: string; recordTitle: string; collectionId: string; collectionTitle: string };
+export type BacklinkPage = { items: RecordBacklink[]; next: string };
 export type RecordPage = { items: CollectionRecord[]; next: string };
 export type CellPage = { items: CellChange[]; next: string };
 export type RecordWrite = { id: string; revision: number; title: string; blockId: string };
@@ -51,6 +54,8 @@ export function collectionClient(transport: OwnedTransport) {
             query<string[]>("relation-links", { id, revision, recordId, relationId }, signal),
         saveRelationLinks: ({ id, revision }: Ref, record: Ref, relationId: string, targetIds: readonly string[]) =>
             mutate("relation-links-save", { id, revision, recordId: record.id, recordRevision: record.revision, relationId, targetIds }),
+        relationCounts: ({ id, revision }: Ref, recordIds: string[], signal?: AbortSignal) => query<RelationCount[]>("relation-counts", { id, revision, recordIds }, signal),
+        backlinks: (recordId: string, after = "", signal?: AbortSignal) => query<BacklinkPage>("record-backlinks", { recordId, after }, signal),
         record: (id: string, signal?: AbortSignal) => query<CollectionRecord | null>("record-get", { id }, signal),
         cells: ({ id, revision }: Ref, recordId: string, after = "", signal?: AbortSignal) =>
             query<CellPage>("record-cells", { id, revision, recordId, after }, signal),
