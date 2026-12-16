@@ -42,3 +42,32 @@ func TestKnowledgeTaskProjection(t *testing.T) {
 		t.Fatal("foreign resource accepted")
 	}
 }
+
+func TestKnowledgeTaskContent(t *testing.T) {
+	ctx := t.Context()
+	store, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer store.Close()
+	project := Project{ID: strings.Repeat("a", 32), Name: "Private project"}
+	must(t, store.CreateProject(ctx, project))
+	task := Task{Ref: Ref{ID: strings.Repeat("b", 32)}, Title: "Check build", Notes: "Review Linux",
+		ProjectID: project.ID, Status: "todo", Priority: "high", Due: "2026-12-10"}
+	must(t, store.Save(ctx, task))
+	must(t, store.Save(ctx, Task{Ref: Ref{ID: strings.Repeat("c", 32)}, Parent: task.ID, Title: "Private child", Status: "todo", Priority: "normal"}))
+	request := protocol.ResourceContentRequest{Version: protocol.ResourceContentVersion,
+		Ref: protocol.ResourceRef{Owner: ID, Type: "task", ID: task.ID}, Revision: "1", MaxBytes: 1024}
+	input, err := json.Marshal(request)
+	must(t, err)
+	reply, err := knowledgeContent(store, ctx, input)
+	must(t, err)
+	var content protocol.ResourceContent
+	must(t, protocol.Decode(reply.Value, &content))
+	want := "title: Check build\nstatus: todo\npriority: high\ndue: 2026-12-10\ndescription:\nReview Linux"
+	if !content.ValidFor(request) || content.FragmentID != "task" || content.Text != want || content.Partial {
+		t.Fatalf("unexpected task content: %+v", content)
+	}
+	must(t, store.SetStatus(ctx, StatusChange{Ref: Ref{ID: task.ID, Revision: 1}, Status: "done"}))
+	if _, err := knowledgeContent(store, ctx, input); err == nil {
+		t.Fatal("an old task revision remained readable")
+	}
+}
