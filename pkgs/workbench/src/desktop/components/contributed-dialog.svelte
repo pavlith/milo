@@ -4,6 +4,7 @@
     import * as Dialog from "@milo-platform/ui/dialog";
     import ModalHeader from "@milo-platform/ui/modal-header";
     import { Button } from "@milo-platform/ui/button";
+    import XIcon from "@lucide/svelte/icons/x";
     import { dialogFocus } from "@milo-platform/ui/dialog-focus";
     import type { ContributedDialog } from "../../runtime/shared/contributed-dialog.ts";
     import { useWorkbenchPresentation } from "../../shared/components/context.ts";
@@ -31,7 +32,8 @@
         onEscapeKeydown={dismiss} onInteractOutside={(event) => event.preventDefault()}>
         <ModalHeader>
             {#snippet title()}<Dialog.Title tabindex={-1} class="text-sm font-semibold">{$t(dialog.entry.title)}</Dialog.Title>{/snippet}
-            {#snippet actions()}<Dialog.Close label={$t("workbench.layout.close", $t(dialog.entry.title))} />{/snippet}
+            {#snippet actions()}<Button type="button" variant="ghost" size="icon" aria-label={$t("workbench.layout.close", $t(dialog.entry.title))}
+                onclick={() => { void dialog.requestClose(); }}><XIcon aria-hidden="true" /></Button>{/snippet}
         </ModalHeader>
         <div class={["flex min-h-0 flex-col", !$preferredHeight && (dialog.entry.compact ? "h-[min(9rem,55dvh)]" : "h-[min(32rem,75dvh)]")]}
             style:height={$preferredHeight ? `min(${$preferredHeight}px, ${dialog.entry.compact ? "65dvh" : "75dvh"})` : undefined}>
