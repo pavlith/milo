@@ -10,7 +10,7 @@ On Android, open **Settings → Plugins** for APK-bundled plugins. The screen sh
 
 Import `CollectionView` from `@milo-platform/plugin-ui/view` when building a Svelte plugin in the Milo workspace. Pass the plugin’s paged state, localized feedback, a retry snippet and a keyed renderer. An optional toolbar snippet groups workspace actions and filters; `next` supplies the label and page callback. Mail, Contacts, Drive and My Tasks use this composition with their own queries, selection rules and renderer choices.
 
-Declare host sidebar placement through the validated v1 manifest. The SDK component runs inside the existing isolated surface and has no access to the host contribution registry or action authorization. [Workbench view containers](WORKBENCH.md#view-containers)
+Declare host sidebar placement through the validated v1 manifest. Set `movable: true` on a primary view to let users move it to Secondary and return it to its owning activity. My Tasks opts in. A package that uses this field requires a Core that recognizes it. The SDK component runs inside the existing isolated surface and has no access to the host contribution registry or action authorization. [Workbench view containers](WORKBENCH.md#view-containers)
 
 ## API version 1 package
 

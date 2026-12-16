@@ -77,6 +77,7 @@ type View struct {
 	Entry
 	Region   string `json:"region"`
 	Activity string `json:"activity,omitempty"`
+	Movable  bool   `json:"movable,omitempty"`
 }
 
 type Editor struct {

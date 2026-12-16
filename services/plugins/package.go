@@ -214,7 +214,7 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 			return err
 		}
 		if (item.Region != "primary" || !activities[item.Activity]) &&
-			(item.Region != "secondary" || item.Activity != "") {
+			(item.Region != "secondary" || item.Activity != "" || item.Movable) {
 			return fmt.Errorf("invalid view placement: %s", item.ID)
 		}
 	}

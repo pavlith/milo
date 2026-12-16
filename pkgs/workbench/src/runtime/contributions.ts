@@ -54,8 +54,8 @@ export interface NavigationView extends ViewEntry {
 }
 
 type ViewPlacement =
-    | { region: "primary"; activity: string }
-    | { region: "secondary" | "overlay"; activity?: never };
+    | { region: "primary"; activity: string; movable?: boolean }
+    | { region: "secondary" | "overlay"; activity?: never; movable?: never };
 
 export type ComponentView = ViewEntry & {
     kind: "custom";

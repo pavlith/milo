@@ -3,7 +3,6 @@ import { test } from "node:test";
 import {
     activityClickOpens,
     activityStorageKey,
-    hasActivityViews,
     loadContributionSelection,
     panelPresentation,
     panelStorageKey,
@@ -36,12 +35,9 @@ test("the activity preference survives deferred contributions and never selects 
     assert.equal(selectedActivity([{ ...activity, owner: "local" }], saved), undefined);
     assert.equal(selectedActivity([activity], saved), activity);
 
-    const nav = { activity: activity.id, action: { id: "local.example.open" } };
-    const hasView = hasActivityViews([nav], activity.id);
-    assert.equal(activityClickOpens(false, false, hasView), true);
-    assert.equal(activityClickOpens(true, true, hasView), false);
-    assert.equal(activityClickOpens(true, false, hasView), true);
-    assert.equal(activityClickOpens(false, false, hasActivityViews([], activity.id)), false);
+    assert.equal(activityClickOpens(false, false), true);
+    assert.equal(activityClickOpens(true, true), false);
+    assert.equal(activityClickOpens(true, false), true);
 
     saveContributionSelection(activityStorageKey, undefined, storage);
     assert.equal(loadContributionSelection(activityStorageKey, storage), undefined);

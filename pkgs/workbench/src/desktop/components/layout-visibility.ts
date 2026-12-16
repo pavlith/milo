@@ -1,5 +1,5 @@
 import type { PreferenceStorage } from "../../runtime/model/platform.ts";
-import type { Activity, View } from "../../runtime/contributions.ts";
+import type { Activity } from "../../runtime/contributions.ts";
 import { validID } from "../../runtime/actions/registry.ts";
 import { paneDefaults, type ResizableRegion } from "../../runtime/state.ts";
 
@@ -53,12 +53,8 @@ export function selectedPanel<T extends ContributionSelection>(
     return panels.find(({ id, owner }) => id === selection.id && owner === selection.owner) ?? panels[0];
 }
 
-export function hasActivityViews(views: readonly View[], activity: string) {
-    return views.some((view) => view.activity === activity);
-}
-
-export function activityClickOpens(selected: boolean, visible: boolean, hasViews: boolean) {
-    return hasViews && (!selected || !visible);
+export function activityClickOpens(selected: boolean, visible: boolean) {
+    return !selected || !visible;
 }
 
 type Pane = { isExpanded: () => boolean; resize: (size: number) => void; collapse: () => void };

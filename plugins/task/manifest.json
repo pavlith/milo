@@ -37,7 +37,8 @@
                 "title": "My tasks",
                 "titleKey": "title",
                 "region": "primary",
-                "activity": "pavlith.task.activity"
+                "activity": "pavlith.task.activity",
+                "movable": true
             }
         ],
         "editors": [

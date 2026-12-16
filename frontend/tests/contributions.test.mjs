@@ -167,8 +167,8 @@ test("settings pages sort by order and ID and roll back atomically", async () =>
     assert.deepEqual(get(registry.settingsPages), []);
 });
 
-test("the sidebar projects contextual views from the contribution registry without eager loading", async () => {
-    const { sidebarViews, loadViewState, saveViewState } = await import("@milo-platform/workbench/components/sidebar-views");
+test("the sidebar projects contextual views without eager loading", async () => {
+    const { sidebarLayout, defaultViewState } = await import("@milo-platform/workbench/components/sidebar-views");
     const registry = createRegistry();
     let loaded = 0;
     const dispose = registry.register(owner, "view", {
@@ -178,20 +178,10 @@ test("the sidebar projects contextual views from the contribution registry witho
         when: ({ location, actionContext }) => location === "secondary" && actionContext.flags.includes("editor"),
     });
     const views = get(registry.views);
-    assert.deepEqual(sidebarViews(views, registry.actions.context()), []);
-    assert.deepEqual(sidebarViews(views, { layer: "workbench", flags: ["workbench", "editor"] }), views);
+    const state = defaultViewState();
+    assert.deepEqual(sidebarLayout(views, [], state, registry.actions.context()).secondary, []);
+    assert.deepEqual(sidebarLayout(views, [], state, { layer: "workbench", flags: ["workbench", "editor"] }).secondary, views);
     assert.equal(loaded, 0);
     assert.equal(await dispose(), true);
     assert.deepEqual(get(registry.views), []);
-
-    const values = new Map();
-    const storage = {
-        getItem: (key) => values.get(key) ?? null,
-        setItem: (key, value) => values.set(key, value),
-        removeItem: (key) => values.delete(key),
-    };
-    saveViewState(storage, { collapsed: new Set([id("inspector"), "invalid id", 42]) });
-    assert.deepEqual(loadViewState(storage).collapsed, new Set([id("inspector")]));
-    saveViewState(storage, { collapsed: new Set() });
-    assert.equal(values.size, 0);
 });

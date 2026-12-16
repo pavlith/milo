@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { SidebarLocation } from "./sidebar-views.ts";
     import type { Activity } from "@milo-platform/workbench/contributions";
     import * as Sidebar from "@milo-platform/ui/sidebar";
     import { useActions } from "@milo-platform/workbench/actions/context";
@@ -9,14 +10,14 @@
     let {
         activities,
         activeId,
-        primaryOpen,
-        hasViews,
+        locationFor,
+        isOpen,
         select,
     }: {
         activities: readonly Activity[];
         activeId?: string;
-        primaryOpen: boolean;
-        hasViews: (id: string) => boolean;
+        locationFor: (id: string) => SidebarLocation | undefined;
+        isOpen: (location: SidebarLocation) => boolean;
         select: (activity: Activity) => void;
     } = $props();
     const actions = useActions();
@@ -33,14 +34,15 @@
     {@const label = $t(activity.title)}
     {@const selected = activeId === activity.id}
     {@const ref = activity.action}
-    {@const controlsView = !ref && hasViews(activity.id)}
+    {@const location = ref ? undefined : locationFor(activity.id)}
+    {@const open = !!location && selected && isOpen(location)}
     <Sidebar.MenuItem>
         <Sidebar.MenuButton
             class={ref ? buttonClass : activityButtonClass}
-            isActive={selected && primaryOpen}
+            isActive={open}
             aria-current={selected ? "true" : undefined}
-            aria-expanded={controlsView ? selected && primaryOpen : undefined}
-            aria-controls={controlsView ? "primary" : undefined}
+            aria-expanded={location ? open : undefined}
+            aria-controls={location}
             aria-haspopup={ref ? "dialog" : undefined}
             aria-label={label}
             tooltipContent={label}

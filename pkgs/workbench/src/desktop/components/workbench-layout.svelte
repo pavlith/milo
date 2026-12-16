@@ -1,7 +1,11 @@
 <script lang="ts">
     import type { Activity, View } from "../../runtime/contributions.ts";
     import SidebarPart from "./sidebar-part.svelte";
-    import { loadViewState, saveViewState, sidebarViews } from "./sidebar-views.ts";
+    import {
+        defaultViewState, loadViewState, moveSidebarView, saveViewState, sidebarLayout,
+        sidebarViewMenuSelector, type SidebarLocation,
+    } from "./sidebar-views.ts";
+    import { tick } from "svelte";
     import LeftSidebar from "@milo-platform/workbench/components/left-sidebar.svelte";
     import EditorArea from "@milo-platform/workbench/components/editor-area/editor-area.svelte";
     import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
@@ -19,7 +23,6 @@
     import { collapseInitially } from "./initial-pane-layout";
     import {
         activityClickOpens,
-        hasActivityViews,
         activityStorageKey,
         loadContributionSelection,
         panelPresentation,
@@ -48,21 +51,36 @@
         saveViewState(preferences, next);
     }
 
-    function toggleView(id: string) {
-        const collapsed = new Set(viewState.collapsed);
-        if (!collapsed.delete(id)) collapsed.add(id);
-        updateViewState({ collapsed });
-    }
-
-    let availableViews = $derived.by(() => {
+    const sidebars = $derived.by(() => {
         $actions;
-        return sidebarViews(views, actions.context());
+        return sidebarLayout(views, activities, viewState, actions.context());
     });
     let selection = $state.raw(loadContributionSelection(activityStorageKey, preferences));
     let activity = $derived(selectedActivity(activities, selection));
-    let firstWithViews = $derived(activities.find(({ id, action }) => !action && hasActivityViews(availableViews, id)));
-    let primaryViews = $derived(availableViews.filter((view) => view.activity === activity?.id && view.activity !== undefined));
-    let secondaryViews = $derived(availableViews.filter((view) => view.region === "secondary"));
+    const firstWithViews = $derived(activities.find(({ id }) => sidebars.primary.has(id)));
+    const primaryViews = $derived(activity ? sidebars.primary.get(activity.id) ?? [] : []);
+    const secondaryViews = $derived(sidebars.secondary);
+
+    function locationFor(id: string): SidebarLocation | undefined {
+        if (sidebars.primary.has(id)) return "primary";
+        if (secondaryViews.some((view) => view.activity === id)) return "secondary";
+    }
+
+    async function relocate(id: string) {
+        const target = sidebars.moves.get(id);
+        const view = views.find((item) => item.id === id);
+        if (!target || !view?.activity) return;
+        updateViewState(moveSidebarView(viewState, id, target));
+        if (target === "primary") {
+            saveSelection(activities.find(({ id }) => id === view.activity));
+        }
+        setOpen(target, true);
+        await tick();
+        const region = document.getElementById(target);
+        const menu = region?.querySelector<HTMLElement>(sidebarViewMenuSelector(id));
+        if (menu && !menu.closest("[inert]")) menu.focus();
+        else region?.querySelector<HTMLElement>("[data-workbench-focus]")?.focus();
+    }
     type Pane = ReturnType<typeof ResizablePane>;
     let primary: Pane | undefined = $state();
     let secondary: Pane | undefined = $state();
@@ -128,10 +146,10 @@
             void actions.invoke(selected.action, selected.owner);
             return;
         }
-        const hasViews = hasActivityViews(availableViews, selected.id);
-        const open = activityClickOpens(activity?.id === selected.id, primaryOpen, hasViews);
+        const location = locationFor(selected.id);
+        const open = location && activityClickOpens(activity?.id === selected.id, isOpen(location));
         saveSelection(selected);
-        if (hasViews) setOpen("primary", open);
+        if (location) setOpen(location, !!open);
     }
 
     export function canToggle(region: ResizableRegion) {
@@ -180,7 +198,7 @@
     export function reset() {
         focusMode = false;
         panelMaximized = false;
-        updateViewState({ collapsed: new Set() });
+        updateViewState(defaultViewState());
         for (const region of layoutRegions) {
             const pane = getPane(region);
             if (pane) resetPane(pane, region);
@@ -224,9 +242,9 @@
     <LeftSidebar
         {activities}
         activeId={activity?.id}
-        {primaryOpen}
+        {locationFor}
+        {isOpen}
         select={selectActivity}
-        hasViews={(id) => hasActivityViews(availableViews, id)}
     />
     <ResizablePaneGroup
         id={groups.primary}
@@ -253,7 +271,9 @@
                     container={{ id: activity.id, location: "primary", title: activity.title, views: primaryViews }}
                     open={primaryOpen}
                     state={viewState}
-                    toggle={toggleView}
+                    moves={sidebars.moves}
+                    updateState={updateViewState}
+                    {relocate}
                 />
             {/if}
         </ResizablePane>
@@ -330,7 +350,9 @@
                             container={{ id: "milo.workbench.secondary", location: "secondary", title: "workbench.secondary", views: secondaryViews }}
                             open={secondaryOpen}
                             state={viewState}
-                            toggle={toggleView}
+                            moves={sidebars.moves}
+                            updateState={updateViewState}
+                            {relocate}
                         />
                     {/if}
                 </ResizablePane>

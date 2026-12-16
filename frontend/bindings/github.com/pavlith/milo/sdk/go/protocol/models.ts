@@ -154,4 +154,5 @@ export interface View {
     "order"?: number;
     "region": string;
     "activity"?: string;
+    "movable"?: boolean;
 }

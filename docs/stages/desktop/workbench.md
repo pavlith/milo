@@ -100,7 +100,7 @@ VS Code informed the distinction between shell layout, container, pane and contr
 | WUI08 | Layout delegates both sidebars to SidebarPart. Existing header, Activity Bar, editor, panel and status components already have separate ownership. | Verify native focus, visibility and teardown for all parts. |
 | WUI09 | Mail and Contacts use the common sidebar and collection paths. Contacts sidebar search filters groups, and directory search filters records. | Exercise Unified Inbox, IMAP sync, composer, contact and organization editing, and bulk operations natively. |
 | WUI10 | Drive and My Tasks use CollectionView with existing table, list and board renderers. Drive’s folder picker uses the shared clear and retry interactions. Both sidebars use NavigationItem and reflect the active resource. | Exercise transfers, versions, task editing, grouping and sorting natively. |
-| WUI11 | Existing pane geometry, focus mode and reset retained. View collapse is saved separately by ID. | Implement persisted order and capability-based placement, including deactivated and removed views. |
+| WUI11 | View preferences persist collapse, order and opted-in movement between sidebars. The layout menu supports keyboard operation and restores focus after relocation. My Tasks opts in through the manifest. | Native acceptance for relocation, reactivation and persisted sizing. |
 | WUI12 | Real sidebar, tree, collection and presenter examples in the dev-only playground. CollectionView is exported from the SDK. | Add remaining form/editor/inspector examples and review unused exports after migrations. |
 
 Android work is frozen. Linux and the default diff-driven checks exclude Android builds and tests. The Android workflow keeps manual dispatch.
@@ -125,4 +125,4 @@ Android work is frozen. Linux and the default diff-driven checks exclude Android
 
 ### Continuation
 
-Start in `pkgs/workbench/src/desktop/components/sidebar-views.ts` with persisted ordering and a capability-aware placement model (WUI11). Keep order and location keyed by view ID, validate both against the live contribution graph, and exercise owner removal and reset with the multi-pane playground. Add keyboard-accessible move commands once projection and restoration have coverage. Continue WUI03 with a concrete standard renderer contribution and its SDK/runtime validation, then address WUI05 and WUI07 with real plugin consumers. Use the native scenarios above for populated workspaces, dirty close, plugin deactivation, IMAP/SMTP with a test account, and Wayland. The full WUI Definition of Done remains open.
+Verify WUI11 in the native shell with My Tasks. Continue WUI03 with a concrete standard renderer contribution and its SDK/runtime validation, then address WUI05 and WUI07 with real plugin consumers. Use the native scenarios above for populated workspaces, dirty close, plugin deactivation, IMAP/SMTP with a test account, and Wayland. The full WUI Definition of Done remains open.

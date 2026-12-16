@@ -112,6 +112,30 @@ func TestManifestValidation(t *testing.T) {
 	}
 }
 
+func TestMovableViewPlacement(t *testing.T) {
+	m := basicManifest()
+	activity := protocol.Entry{ID: fixture + ".activity", Title: "Activity"}
+	m.Contributes.Activities = []protocol.Entry{activity}
+	view := protocol.View{
+		Entry:  protocol.Entry{ID: fixture + ".sidebar", Title: "Sidebar"},
+		Region: "primary", Activity: activity.ID, Movable: true,
+	}
+	m.Contributes.Views = []protocol.View{view}
+	if err := validateManifest(m, "linux-amd64"); err != nil {
+		t.Fatal(err)
+	}
+	for _, placement := range []protocol.View{
+		{Entry: view.Entry, Region: "secondary", Movable: true},
+		{Entry: view.Entry, Region: "primary", Activity: "foreign.activity", Movable: true},
+		{Entry: view.Entry, Region: "primary", Movable: true},
+	} {
+		m.Contributes.Views = []protocol.View{placement}
+		if err := validateManifest(m, "linux-amd64"); err == nil {
+			t.Fatalf("invalid movable view accepted: %+v", placement)
+		}
+	}
+}
+
 func TestSettingsPageValidation(t *testing.T) {
 	m := basicManifest()
 	page := protocol.Entry{ID: fixture + ".settings", Title: "Settings", Icon: "mail"}

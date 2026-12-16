@@ -182,7 +182,7 @@ export function connectPlugins(
                 if (entry.region === "primary" && entry.activity) {
                     const { refresh, attach } = createViewRefresh();
                     viewRefreshers.set(entry.id, refresh.run);
-                    add("view", { ...metadata(entry), kind: "custom", region: "primary", activity: entry.activity }, {
+                    add("view", { ...metadata(entry), kind: "custom", region: "primary", activity: entry.activity, movable: entry.movable }, {
                         component: component<Record<string, never>>("view", entry, undefined, attach), icon, refresh,
                     });
                 } else {

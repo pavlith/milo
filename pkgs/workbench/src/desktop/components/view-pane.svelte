@@ -1,19 +1,19 @@
 <script lang="ts">
-    import { untrack } from "svelte";
+    import { untrack, type Snippet } from "svelte";
     import { ChevronDown, ChevronRight } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { useWorkbenchPresentation } from "../../shared/components/context.ts";
     import ContributionContent from "../../shared/components/contribution-content.svelte";
-    import ViewRefreshButton from "../../shared/components/view-refresh-button.svelte";
     import type { ComponentView } from "../../runtime/contributions.ts";
 
-    let { view, hasHeader, expanded, open, toggle }: {
+    let { view, hasHeader, expanded, open, toggle, actions }: {
         view: ComponentView;
         hasHeader: boolean;
         expanded: boolean;
         open: boolean;
         toggle: () => void;
+        actions: Snippet;
     } = $props();
 
     const { translate: t } = useWorkbenchPresentation();
@@ -33,7 +33,7 @@
                     <span class="truncate">{$t(view.title)}</span>
                 </Button>
             </h3>
-            {#if view.refresh}<ViewRefreshButton refresh={view.refresh} title={view.title} />{/if}
+            {@render actions()}
         </Toolbar>
     {/if}
     <div id={bodyId} hidden={!expanded} class={!hasHeader ? "flex min-h-0 flex-1 flex-col" : undefined}>
