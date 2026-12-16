@@ -512,3 +512,16 @@ list still reflects the currently filtered graph, while the preview reads
 live neighbors independently of canvas filters. Peer-plugin previews remain
 unchanged unless their caller supplies an authorized loader. No new grants,
 provider handlers or storage changes.
+
+
+## K05a — knowledge search foundation
+
+Trusted native SearchTitles discovers published resource titles with bounded
+candidate/result counts, literal parameterized matching and deterministic
+exact/prefix/substring candidate ordering. Every candidate is authorized and
+resolved live; changed nonmatching titles and missing resources are omitted.
+Results carry canonical resource provenance and live revision. No cached
+content, index writes or agent access. SQLite ASCII case folding is a known
+limitation; Unicode tokenization, FTS5, body projections, provider registration
+and Workbench integration are deferred to K05b. SQL may scan the title table;
+the candidate limit bounds returned rows, not scan work. Regression tests added.
