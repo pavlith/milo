@@ -1,0 +1,65 @@
+# Shared editor — E01
+
+## E01a: stable document and engine boundary
+
+The editor is a reusable package, not the Workbench tab lifecycle and not a
+domain data store. The private MIT package `@milo-platform/editor` exposes
+`document` and `adapter` without host bindings, plugin imports or new external
+dependencies. Existing Task, Contact and Mail text fields are unchanged.
+
+Store a versioned transport envelope around ProseMirror/Tiptap JSON. Preserve
+custom node types, marks and attributes on round trips; never silently convert
+an unknown extension to plain text. The envelope checks structure, size
+(1 MiB), depth and value count, and rejects prototype-sensitive keys. It is
+not the engine schema or a sanitizer. The selected engine must reject
+unsupported or unsafe content without losing the source. Block identity,
+persistent storage and authoritative links remain owned by Documents (D02),
+not generated on each editor mount.
+
+The adapter owns abort-bound mounting, snapshot isolation, read-only state,
+focus and destruction. A factory resolving after its view closes is destroyed;
+late callbacks cannot publish changes. The engine is injected at the
+composition boundary; no alternative contenteditable implementation is added.
+
+## Huly source audit and E01b extraction
+
+Audited upstream revision
+[a1dd19d](https://github.com/hcengineering/platform/tree/a1dd19d4f7699e8b8d9e0dbeb610c7884b6255bc).
+
+| Upstream source | Role |
+| --- | --- |
+| [TextEditor.svelte](https://github.com/hcengineering/platform/blob/a1dd19d4f7699e8b8d9e0dbeb610c7884b6255bc/plugins/text-editor-resources/src/components/TextEditor.svelte) | Core Svelte component, Tiptap creation, focus, content lifecycle |
+| [StyledTextEditor.svelte](https://github.com/hcengineering/platform/blob/a1dd19d4f7699e8b8d9e0dbeb610c7884b6255bc/plugins/text-editor-resources/src/components/StyledTextEditor.svelte) | Toolbar/action wrapper and compact/full modes |
+| [editor-kit.ts](https://github.com/hcengineering/platform/blob/a1dd19d4f7699e8b8d9e0dbeb610c7884b6255bc/plugins/text-editor-resources/src/kits/editor-kit.ts) | Huly extension composition |
+| [package.json](https://github.com/hcengineering/platform/blob/a1dd19d4f7699e8b8d9e0dbeb610c7884b6255bc/plugins/text-editor-resources/package.json) | Svelte 4.2, Tiptap 2.11 and Huly workspace dependencies |
+
+Huly's component calls markupToJSON and getMarkup; getMarkup serializes
+editor JSON through Huly text-core. The actual component and editor kit depend
+on Huly platform, presentation, core, text, UI, analytics and other services.
+The existing Milo package boundary tests deliberately reject direct
+@hcengineering imports. Do not remove that guard globally or add the entire
+Huly workspace to Milo. Extract and adapt the selected upstream components
+and extensions, with explicit replacement services and an isolated license
+boundary. Preserve upstream copyright and EPL-2.0 notices, modified source
+and applicable distribution obligations; do not relicense copied Huly code as
+MIT. No Huly source code is copied in E01a. SiYuan is a model reference only.
+
+E01b acceptance: actual Huly-derived Svelte component builds with Milo's
+pinned Svelte 5 toolchain, Tiptap dependencies resolved in the root pnpm
+lockfile, stable JSON round trips, schema validation, safe paste/link
+handling, undo/redo, table and list editing, theme and localization,
+lifecycle disposal, and Linux keyboard/focus smoke tests. Begin with the
+non-collaborative component; replace Huly-specific attachment, model action,
+reference and collaboration services with explicit local adapters. Keep
+domain IDs and credentials out of the editor.
+
+E01c: expose the component to the first consumer through the shared package
+and validate migration of any existing plain-text field separately. Documents
+will use the same component, block IDs and embedded collection node views.
+
+## Verification
+
+E01a contract tests cover transport round trips, malformed data and limits,
+snapshot isolation, cancellation and late asynchronous mounts. Workspace
+lockfile adds only an empty importer. Full pnpm/CI and native acceptance
+remain pending; no usable Huly editor is shipped yet.

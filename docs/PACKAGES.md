@@ -1,12 +1,13 @@
 # Shared frontend packages
 
-Milo uses a single pnpm workspace. The four shared frontend packages are private, MIT-licensed implementation. The plugin API lives in `sdk/typescript`. The SDK exposes `@milo-platform/plugin-ui/view` for standard collection UI with no Workbench dependency.
+Milo uses a single pnpm workspace. The shared frontend packages are private, MIT-licensed implementation (the future Huly port has its own license boundary). The plugin API lives in `sdk/typescript`. The SDK exposes `@milo-platform/plugin-ui/view` for standard collection UI with no Workbench dependency.
 
 | Package | Source structure | Public entrypoints |
 | --- | --- | --- |
 | `@milo-platform/theme` | `src/tokens/` for colors, foundations and density, `src/styles/` for Tailwind mappings and the plugin document, `src/appearance.ts` for the appearance contract | `styles.css`, `tokens.css`, `plugin.css`, `appearance` |
 | `@milo-platform/ui` | `src/components/<name>/`, `src/composites/` for actions, breadcrumbs, forms, section, settings and toolbar, `src/feedback/`, `src/styles/` and `src/internal/` | Functional component subpaths such as `button`, `search-input`, `dialog`, `toolbar`, `action-menu`, `confirm-dialog`, `form-field`, `settings`, `section`, `breadcrumbs`, `sidebar/navigation` and feedback entrypoints. Styles use `controls.css`, `workspace.css`, `settings.css` and `tailwind.css`. |
 | `@milo-platform/view` | `src/collections/` for list, table, tree and board, plus `filters/`, `presentation/`, `layout/`, `state/`, `feedback/` and `utils/` | `list`, `table`, `tree`, `board`, `selection-toolbar`, `filters`, `presentation`, `layout` (including `CollectionView` and `MasterDetail`), `page-status`, `pagination` and focused helpers for filtering, grouping, sorting, selection, presenters and dates |
+| `@milo-platform/editor` | `src/document.ts` for rich document transport and `src/adapter.ts` for engine lifecycle | `document`, `adapter` (E01a; no runtime engine yet) |
 | `@milo-platform/workbench` | `src/runtime/` for registries, editor models and lifecycle, actions, search and state; `src/shared/components/` for shared presentation; `src/desktop/components/` and `src/mobile/` for platform shell UI and adapters | Existing functional runtime and shell entrypoints are preserved; their source targets are under `src/`. See [Workbench](WORKBENCH.md). |
 
 Put new package sources under `src/` in kebab-case files and directories. Use PascalCase for component exports and `.svelte.ts` for modules with runes. Place types and styles with the implementation when they serve one component. Add a functional subpath to `package.json` when a caller needs one. Compose related parts via named exports or a namespace import, for example `Dialog.Root` and `Dialog.Content`. The package manifests define the public surface. Use relative imports within a package and declared `workspace:*` dependencies across packages.
@@ -52,4 +53,4 @@ Mail's shared composer uses FormField, Toolbar and feedback; the shared message 
 
 Contacts and Mail use `ObjectSearchBox` for asynchronous pickers. It composes the canonical `SearchInput` when given a localized `clearLabel` and passes an abort signal to caller-owned queries. Contacts shares its editing, comparison and directory views across platforms. Desktop navigation uses `NavigationItem` and Workbench resource tabs, while the Android destination uses touch filters and action sheets.
 
-Stage A covers the shared theme, collections, selection, filtering, view options, navigation and typed presentation. Rich editing, media, calendar, kanban and gantt can become separate packages when their consumers need them. The current task board lives in `@milo-platform/view/board`. [Stage A audit](stages/plugins/contact.md)
+Stage A covers the shared theme, collections, selection, filtering, view options, navigation and typed presentation. Rich editing now has a separate foundation in the editor package; media, calendar, kanban and gantt can become separate packages when their consumers need them. The current task board lives in `@milo-platform/view/board`. [Stage A audit](stages/plugins/contact.md)
