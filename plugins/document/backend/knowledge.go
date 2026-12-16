@@ -3,7 +3,6 @@ package backend
 import (
 	"context"
 	"encoding/json"
-	"strconv"
 
 	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
@@ -19,6 +18,7 @@ func (s *Store) ResolveKnowledge(ctx context.Context, input json.RawMessage) (pr
 	result := protocol.ResourceLookup{Status: "missing"}
 	var title string
 	var revision int
+	var blockView string
 	switch ref.Type {
 	case "document":
 		item, err := s.Metadata(ctx, ref.ID)
@@ -40,6 +40,14 @@ func (s *Store) ResolveKnowledge(ctx context.Context, input json.RawMessage) (pr
 		item, err := s.RecordMetadata(ctx, ref.ID)
 		if err != nil { return protocol.IntegrationResult{}, err }
 		if item != nil { title, revision = item.Title, item.CollectionRevision }
+	case "view":
+		item, err := s.ViewMetadata(ctx, ref.ID)
+		if err != nil {
+			return protocol.IntegrationResult{}, err
+		}
+		if item != nil {
+			title, revision = item.Title, item.Revision
+		}
 	case "block":
 		item, err := s.BlockMetadata(ctx, ref.ID)
 		if err != nil {
@@ -47,6 +55,7 @@ func (s *Store) ResolveKnowledge(ctx context.Context, input json.RawMessage) (pr
 		}
 		if item != nil {
 			title, revision = item.Title, item.Revision
+			blockView = item.liveViewID
 		}
 	default:
 		return protocol.IntegrationResult{}, local.Invalid()
@@ -54,7 +63,7 @@ func (s *Store) ResolveKnowledge(ctx context.Context, input json.RawMessage) (pr
 	if revision > 0 {
 		result.Status = "found"
 		result.Resource = &protocol.ResourceProjection{
-			Ref: ref, Title: title, Revision: strconv.Itoa(revision),
+			Ref: ref, Title: title, Revision: blockKnowledgeRevision(revision, blockView),
 		}
 	}
 	value, err := json.Marshal(result)

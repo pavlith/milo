@@ -48,6 +48,14 @@ func (s *Store) referenceTarget(ctx context.Context, kind, id string) (reference
 		}
 		title = item.Title
 		action.ID = ID + ".collection-open"
+	case "view":
+		item, err := s.ViewMetadata(ctx, id)
+		if err != nil || item == nil {
+			return referenceMatch{}, nil, err
+		}
+		title = item.Title
+		action.ID = ID + ".collection-open"
+		action.Args["resource"], action.Args["anchor"] = item.CollectionID, "view:"+item.ID
 	case "record":
 		item, err := s.RecordMetadata(ctx, id)
 		if err != nil || item == nil {
@@ -68,7 +76,7 @@ func (s *Store) referenceMatches(ctx context.Context, req referenceSearch) ([]re
 		return nil, local.Invalid()
 	}
 	switch req.Type {
-	case "document", "block", "collection", "record":
+	case "document", "block", "collection", "record", "view":
 	default:
 		return nil, local.Invalid()
 	}
@@ -103,11 +111,18 @@ func (s *Store) referenceMatches(ctx context.Context, req referenceSearch) ([]re
 		for _, item := range page.Items {
 			items = append(items, referenceMatch{ID: item.ID, Name: item.Title})
 		}
-	case "record":
-		rows, err := s.QueryContext(ctx, `SELECT r.id,r.title FROM collection_records r
+	case "record", "view":
+		query := `SELECT r.id,r.title FROM collection_records r
  JOIN collections c ON c.id=r.collection_id
  WHERE r.deleted=0 AND c.deleted=0 AND instr(r.title_key,?)>0
- ORDER BY r.title_key,r.id LIMIT ?`, strings.ToLower(term), pageSize)
+ ORDER BY r.title_key,r.id LIMIT ?`
+		if req.Type == "view" {
+			query = `SELECT v.id,v.title FROM collection_views v
+ JOIN collections c ON c.id=v.collection_id
+ WHERE v.deleted=0 AND c.deleted=0 AND instr(v.title_key,?)>0
+ ORDER BY v.title_key,v.id LIMIT ?`
+		}
+		rows, err := s.QueryContext(ctx, query, strings.ToLower(term), pageSize)
 		if err != nil {
 			return nil, err
 		}

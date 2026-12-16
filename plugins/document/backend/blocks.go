@@ -206,7 +206,14 @@ func (s *Store) backfillBlocks(ctx context.Context) error {
 	}
 }
 
+// Only matching live views can be graph targets for an embed. Keep this join
+// identical in block resolution and relation snapshots.
+const blockLiveViewJoin = ` LEFT JOIN collection_views v ON v.id=b.view_id AND v.collection_id=b.collection_id AND v.deleted=0
+ LEFT JOIN collections c ON c.id=v.collection_id AND c.deleted=0 `
+const blockLiveViewID = "CASE WHEN c.id IS NULL THEN '' ELSE v.id END"
+
 type BlockMetadata struct {
+	liveViewID string
 	ID         string `json:"id"`
 	DocumentID string `json:"documentId"`
 	Kind       string `json:"kind"`
@@ -223,10 +230,10 @@ func (s *Store) BlockMetadata(ctx context.Context, id string) (*BlockMetadata, e
 	}
 	var b BlockMetadata
 	var title string
-	err := s.QueryRowContext(ctx, `SELECT b.id,b.document_id,b.kind,b.position,d.title,d.revision
- FROM document_blocks b JOIN documents d ON d.id=b.document_id
+	err := s.QueryRowContext(ctx, `SELECT b.id,b.document_id,b.kind,b.position,d.title,d.revision,`+blockLiveViewID+`
+ FROM document_blocks b JOIN documents d ON d.id=b.document_id`+blockLiveViewJoin+`
  WHERE b.id=? AND b.active=1 AND d.deleted=0 AND d.blocks_indexed=1`, id).
-		Scan(&b.ID, &b.DocumentID, &b.Kind, &b.Position, &title, &b.Revision)
+		Scan(&b.ID, &b.DocumentID, &b.Kind, &b.Position, &title, &b.Revision, &b.liveViewID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

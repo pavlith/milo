@@ -42,6 +42,16 @@ func (s *Store) collectionRelations(ctx context.Context, ref protocol.ResourceRe
 			if err := add(protocol.ResourceRef{Owner:ID,Type:"record",ID:id}, "contains"); err != nil { return protocol.ResourceRelations{}, "", err }
 		}
 		if err := rows.Err(); err != nil { return protocol.ResourceRelations{}, "", err }
+		if err := rows.Close(); err != nil { return protocol.ResourceRelations{}, "", err }
+		views, err := tx.QueryContext(ctx, "SELECT id FROM collection_views WHERE collection_id=? AND deleted=0 ORDER BY id LIMIT ?", ref.ID, limit+1)
+		if err != nil { return protocol.ResourceRelations{}, "", err }
+		defer views.Close()
+		for views.Next() {
+			var id string
+			if err := views.Scan(&id); err != nil { return protocol.ResourceRelations{}, "", err }
+			if err := add(protocol.ResourceRef{Owner:ID,Type:"view",ID:id}, "has-view"); err != nil { return protocol.ResourceRelations{}, "", err }
+		}
+		if err := views.Err(); err != nil { return protocol.ResourceRelations{}, "", err }
 	} else {
 		var collection, block string
 		err = tx.QueryRowContext(ctx, `SELECT r.collection_id,c.revision,coalesce(r.block_id,'') FROM collection_records r

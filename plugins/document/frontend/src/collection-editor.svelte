@@ -34,6 +34,7 @@
     let linkedRollups = $state.raw<RollupDefinition[]>([]);
     let linkedComputed = $state.raw<Record<string,number|null>>({});
     let linkedRecordID = $state("");
+    let pendingView = $state("");
     let linkedRow = $state.raw<CollectionRow>();
     let linkedCounts = $state.raw<Record<string,number>>({});
     let linkedFailed = $state(false);
@@ -104,6 +105,14 @@
             finally { if (alive && !request.signal.aborted && linkedRecordID === target) linkedLoading = false; }
         })();
         return () => request.abort();
+    });
+
+    $effect(() => {
+        if (pendingView && !busy && !draft && !blocked && !failed && !missing && !canonicalFailed && collection) {
+            const target = pendingView;
+            pendingView = "";
+            untrack(() => chooseView(target));
+        }
     });
 
     function start(value: Draft) { if (!locked) { invalid = false; draft = value; } }
@@ -291,7 +300,19 @@
         } catch { if (alive) navigationFailed = true; }
     }
     onMount(() => {
-        const stopAnchor = onResourceAnchor((value, acknowledge) => { linkedRecordID = value; acknowledge(); });
+        const stopAnchor = onResourceAnchor((value, acknowledge) => {
+            if (value.startsWith("view:")) {
+                const target = value.slice(5);
+                if (validResourceID(target)) {
+                    linkedRecordID = "";
+                    pendingView = target;
+                }
+            } else {
+                pendingView = "";
+                linkedRecordID = value;
+            }
+            acknowledge();
+        });
         const release = onDataChanged(() => { refreshPending = true; });
         void load();
         return () => { alive = false; release(); stopAnchor(); scope?.abort(); };
@@ -362,6 +383,7 @@
             {/if}
             <Button size="sm" variant="outline" disabled={locked || viewBroken || savedViews.length >= 24} onclick={() => saveView(true)}>{t("viewSaveAs")}</Button>
         </div>
+        {#if selectedView && baseView}<p class="address">milo://{owner}/view/{selectedView}</p>{/if}
         {#if viewModified}<p role="status">{t("viewTemporary")}</p>{/if}
         {#if viewBroken}<p role="alert">{t("viewBroken")}</p>{/if}
         {#if viewNotice}<p role="status">{t("viewRemoved")}</p>{/if}

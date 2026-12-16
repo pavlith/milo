@@ -305,6 +305,26 @@
                 ]
             },
             {
+                "id": "milo.resource.references",
+                "version": 1,
+                "resourceType": "view",
+                "operations": [
+                    {
+                        "name": "search",
+                        "handler": "pavlith.document.reference-search-view"
+                    },
+                    {
+                        "name": "open",
+                        "handler": "pavlith.document.reference-open-view",
+                        "action": "pavlith.document.collection-open"
+                    },
+                    {
+                        "name": "resolve",
+                        "handler": "pavlith.document.knowledge-resolve"
+                    }
+                ]
+            },
+            {
                 "id": "milo.knowledge.resource",
                 "version": 1,
                 "operations": [

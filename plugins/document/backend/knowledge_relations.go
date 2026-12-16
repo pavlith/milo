@@ -57,7 +57,17 @@ func (s *Store) relationSnapshot(ctx context.Context, ref protocol.ResourceRef, 
 	if ref.Type == "collection" || ref.Type == "record" {
 		return s.collectionRelations(ctx, ref, limit)
 	}
-	var id, body string
+	if ref.Type == "view" {
+		item, err := s.ViewMetadata(ctx, ref.ID)
+		if err != nil {
+			return protocol.ResourceRelations{}, "", err
+		}
+		if item == nil {
+			return protocol.ResourceRelations{}, "", local.Unavailable()
+		}
+		return protocol.ResourceRelations{Source: ref, Edges: []protocol.ResourceEdge{}}, strconv.Itoa(item.Revision), nil
+	}
+	var id, body, liveView string
 	var revision int
 	var err error
 	switch ref.Type {
@@ -65,9 +75,9 @@ func (s *Store) relationSnapshot(ctx context.Context, ref protocol.ResourceRef, 
 		err = s.QueryRowContext(ctx, `SELECT id,content,revision FROM documents
  WHERE id=? AND deleted=0 AND blocks_indexed=1`, ref.ID).Scan(&id, &body, &revision)
 	case "block":
-		err = s.QueryRowContext(ctx, `SELECT d.id,d.content,d.revision FROM document_blocks b
- JOIN documents d ON d.id=b.document_id
- WHERE b.id=? AND b.active=1 AND d.deleted=0 AND d.blocks_indexed=1`, ref.ID).Scan(&id, &body, &revision)
+		err = s.QueryRowContext(ctx, `SELECT d.id,d.content,d.revision,`+blockLiveViewID+` FROM document_blocks b
+ JOIN documents d ON d.id=b.document_id`+blockLiveViewJoin+`
+ WHERE b.id=? AND b.active=1 AND d.deleted=0 AND d.blocks_indexed=1`, ref.ID).Scan(&id, &body, &revision, &liveView)
 	default:
 		return protocol.ResourceRelations{}, "", local.Invalid()
 	}
@@ -84,7 +94,25 @@ func (s *Store) relationSnapshot(ctx context.Context, ref protocol.ResourceRef, 
 	if err := ctx.Err(); err != nil {
 		return protocol.ResourceRelations{}, "", err
 	}
-	return result, strconv.Itoa(revision), nil
+	if liveView != "" {
+		if len(result.Edges) >= limit {
+			return protocol.ResourceRelations{}, "", local.Invalid()
+		}
+		result.Edges = append(result.Edges, protocol.ResourceEdge{
+			Target: protocol.ResourceRef{Owner: ID, Type: "view", ID: liveView}, Kind: "uses-view",
+		})
+	}
+	return result, blockKnowledgeRevision(revision, liveView), nil
+}
+
+// Membership can change without rewriting the document (view deletion or
+// creation). Pin relation pages to the same effective edge set as resolve.
+func blockKnowledgeRevision(revision int, liveView string) string {
+	token := strconv.Itoa(revision)
+	if liveView != "" {
+		token += ":" + liveView
+	}
+	return token
 }
 
 // Only actual editor nodes participate, never extension attributes, plain

@@ -27,6 +27,8 @@ func Handler() milo.Handler {
 			"reference-open-collection": openReference("collection"),
 			"reference-search-record": searchReferences("record"),
 			"reference-open-record": openReference("record"),
+			"reference-search-view": searchReferences("view"),
+			"reference-open-view": openReference("view"),
 		},
 		Actions: map[string]func(*Store, context.Context, map[string]string) error{
 			"write-begin":  local.ActionJSON((*Store).Begin),
