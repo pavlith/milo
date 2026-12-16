@@ -818,7 +818,7 @@
         {/if}
         {#if mathLabels && (mathEdit || pendingPicker?.kind === "math")}
             <div class="math-fields">
-                <label>{mathLabels.latex}<Input bind:value={mathDraft} maxlength={512} placeholder="\\frac{a}{b}" /></label>
+                <label>{mathLabels.latex}<Input bind:value={mathDraft} maxlength={512} placeholder={"\\frac{a}{b}"} /></label>
                 <small>{mathLabels.hint}</small>
                 <Button size="sm" disabled={!validMathLatex(mathDraft)} onclick={saveMath}>{mathLabels.save}</Button>
                 <Button size="sm" variant="ghost" onclick={cancelMath}>{labels.cancel}</Button>
