@@ -1,6 +1,7 @@
 <script lang="ts">
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import ModalHeader from "@milo-platform/ui/modal-header";
+    import ModalLayout from "@milo-platform/ui/modal-layout";
     import { Button } from "@milo-platform/ui/button";
     import { X } from "@lucide/svelte";
     import { ErrorState } from "@milo-platform/ui/error-state";
@@ -38,7 +39,7 @@
     {#snippet children(bridge, locale)}
         {@const client = contactClient(bridge, bridge.dataChanged)}
         {#if bridge.surface.kind === "dialog"}
-            <div class="contact-dialog milo-form flex h-dvh min-h-0 flex-col overflow-hidden bg-popover text-popover-foreground">
+            <ModalLayout embedded size="md" class="contact-dialog milo-form">
                 <ModalHeader>
                     {#snippet title()}
                         {translator(locale)(
@@ -63,7 +64,7 @@
                         bridge.completeDialog();
                     }} cancel={bridge.requestDialogClose} />
                 </div>
-            </div>
+            </ModalLayout>
         {:else if bridge.surface.kind === "view"}
             <Sidebar onGroupRemoved={(id) => bridge.closeResource("pavlith.contact.browser", "group:" + id, "all")} {client} {locale} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
                 presentation={{ initial: bridge.surfaceState, save: bridge.setSurfaceState }}
