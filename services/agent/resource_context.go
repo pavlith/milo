@@ -1,0 +1,150 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+
+	"github.com/pavlith/milo/sdk/go/protocol"
+	"github.com/pavlith/milo/services/knowledge"
+)
+
+const maxContextScope = 12
+
+// This field belongs to the trusted Workbench completion request, not the
+// model's function arguments. The approved scope and recipient are bound
+// to this one native request; no resource context is stored or replayed.
+type resourceContextApproval struct {
+	CallID string `json:"callId"`
+	Handle string `json:"handle"`
+	Scope []struct {
+		Handle string `json:"handle"`
+		Address string `json:"address"`
+	} `json:"scope"`
+}
+
+type contextMarker struct {
+	OK bool `json:"ok"`
+	Status string `json:"status"`
+}
+
+func validContextMarker(raw string) bool {
+	var marker contextMarker
+	if protocol.Decode([]byte(raw), &marker) != nil { return false }
+	if marker.OK { return marker.Status == "context_approved" }
+	switch marker.Status {
+	case "unavailable", "not_confirmed", "rejected_by_user", "step_limit", "cancelled_effect_not_confirmed":
+		return true
+	}
+	return false
+}
+
+// Only the final paired approval marker can initiate retrieval. Scope handles
+// must be from successful current-turn search results marked canContext;
+// the trusted frontend owns the local handle-to-canonical-address mapping.
+func approvedContext(c completion) (knowledge.AIContextRequest, knowledge.AIContextScope, error) {
+	var q knowledge.AIContextRequest
+	var scope knowledge.AIContextScope
+	a := c.ResourceContext
+	if a == nil || len(c.Messages) < 3 || len(a.Scope) < 1 || len(a.Scope) > maxContextScope {
+		return q, scope, errInvalid
+	}
+	last := len(c.Messages)-1
+	callMessage, markerMessage := c.Messages[last-1], c.Messages[last]
+	if len(callMessage.ToolCalls) != 1 || markerMessage.Role != "tool" {
+		return q, scope, errInvalid
+	}
+	call := callMessage.ToolCalls[0]
+	var args struct { Handle string `json:"handle"` }
+	var marker contextMarker
+	if call.Function.Name != "get_resource_context" || call.ID != a.CallID ||
+		markerMessage.ToolCallID != a.CallID || !validCall(call) ||
+		protocol.Decode([]byte(call.Function.Arguments), &args) != nil || args.Handle != a.Handle ||
+		protocol.Decode([]byte(markerMessage.Content), &marker) != nil || !marker.OK || marker.Status != "context_approved" {
+		return q, scope, errInvalid
+	}
+	handles := map[string]string{}
+	for i := last-2; i >= 1; i-- {
+		msg := c.Messages[i]
+		if msg.Role == "user" { break }
+		prev := c.Messages[i-1]
+		if msg.Role != "tool" || len(prev.ToolCalls) != 1 ||
+			prev.ToolCalls[0].Function.Name != "search_workspace" || prev.ToolCalls[0].ID != msg.ToolCallID { continue }
+		var result struct {
+			OK bool `json:"ok"`
+			Status string `json:"status"`
+			Results []struct {
+				Handle string `json:"handle"`
+				Owner string `json:"owner"`
+				CanContext bool `json:"canContext"`
+			} `json:"results"`
+		}
+		if json.Unmarshal([]byte(msg.Content), &result) != nil || !result.OK || result.Status != "searched" ||
+			len(result.Results) > maxContextScope { continue }
+		for _, hit := range result.Results {
+			if hit.CanContext && boundedText(hit.Handle, 128) {
+				if _, exists := handles[hit.Handle]; exists { return q, scope, errInvalid }
+				handles[hit.Handle] = hit.Owner
+			}
+		}
+	}
+	seen := map[protocol.ResourceRef]bool{}
+	seenHandles := map[string]bool{}
+	for _, entry := range a.Scope {
+		ref, err := protocol.ParseResourceRef(entry.Address)
+		if err != nil || handles[entry.Handle] != ref.Owner || seen[ref] || seenHandles[entry.Handle] {
+			return q, scope, errInvalid
+		}
+		seen[ref], seenHandles[entry.Handle] = true, true
+		if entry.Handle == a.Handle { q.Seed = ref }
+		scope.Refs = append(scope.Refs, ref)
+	}
+	q.Version, q.Depth, q.Direction = knowledge.AIContextVersion, 2, knowledge.Both
+	q.MaxNodes, q.MaxEdges, q.MaxBytes = maxContextScope, 24, 6000
+	if !q.Valid() { return q, scope, errInvalid }
+	return q, scope, nil
+}
+
+func (w *Workbench) prepareResourceContext(ctx context.Context, c *completion) (context.Context, func(), error) {
+	noop := func() {}
+	if c.ResourceContext == nil {
+		// A fresh approved marker must not be forwarded as a successful read.
+		if len(c.Messages) >= 2 {
+			last := c.Messages[len(c.Messages)-1]
+			prev := c.Messages[len(c.Messages)-2]
+			var marker contextMarker
+			if last.Role == "tool" && len(prev.ToolCalls) == 1 && prev.ToolCalls[0].Function.Name == "get_resource_context" &&
+				json.Unmarshal([]byte(last.Content), &marker) == nil && marker.OK {
+				return ctx, noop, errInvalid
+			}
+		}
+		return ctx, noop, nil
+	}
+	q, scope, err := approvedContext(*c)
+	if err != nil { return ctx, noop, err }
+	if w.knowledge == nil { return ctx, noop, errConfig }
+	policy, err := knowledge.NewAIContextPolicy(ctx, q, scope, time.Minute)
+	if err != nil { return ctx, noop, errProvider }
+	access, err := policy.Begin(q)
+	if err != nil { policy.Revoke(); return ctx, noop, errProvider }
+	ok := false
+	defer func(){ if !ok { access.Close() } }()
+	result, err := w.knowledge.TraverseAIContext(access, func(ref protocol.ResourceRef) bool { return ref.Valid() })
+	if err != nil { return ctx, noop, errProvider }
+	assembly, err := access.Assemble(result, 2048)
+	if err != nil || access.Context().Err() != nil { return ctx, noop, errProvider }
+	raw, err := json.Marshal(struct {
+		OK bool `json:"ok"`
+		Status string `json:"status"`
+		Context json.RawMessage `json:"context"`
+	}{true, "context_read", assembly.JSON})
+	if err != nil { return ctx, noop, errInvalid }
+	c.Messages[len(c.Messages)-1].Content = string(raw)
+	c.ResourceContext = nil
+	hydrated, err := json.Marshal(c)
+	if err != nil || len(hydrated) > maxRequest || access.Context().Err() != nil { return ctx, noop, errInvalid }
+	// Keep the grant alive through the outbound provider request; cancellation
+	// and expiry cancel the HTTP request. The input copy is never persisted.
+	ok = true
+	return access.Context(), access.Close, nil
+}

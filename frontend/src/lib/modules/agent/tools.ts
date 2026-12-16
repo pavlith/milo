@@ -3,15 +3,18 @@ import {
     titleOf, validArguments, validID, type Action, type ActionRegistry, type Reference, type Translate,
 } from "@milo-platform/workbench/actions/registry";
 import type { SearchRegistry, Result } from "@milo-platform/workbench/search/registry";
-import { agentOwner, allowsTool, maxSearchResults, type ActionInfo, type Mode, type ToolCall } from "./protocol.ts";
+import { agentOwner, allowsTool, maxSearchResults, type ActionInfo, type Mode, type ToolCall, type ResourceContextApproval } from "./protocol.ts";
 
-export type SearchHit = { result: Result; title: string };
-export type ToolResult = { ok: boolean; status: string; results?: { handle: string; title: string; owner: string; canOpen: boolean }[]; incomplete?: boolean };
+import { resourceAddress } from "../knowledge/discovery.ts";
+
+export type SearchHit = { result: Result; title: string; address?: string; registration?: ReturnType<SearchRegistry["lookup"]> };
+export type ToolResult = { ok: boolean; status: string; results?: { handle: string; title: string; owner: string; canOpen: boolean; canContext?: boolean }[]; incomplete?: boolean };
 export type Proposal = {
-    kind: "search" | "action" | "open";
+    kind: "search" | "context" | "action" | "open";
     title: string;
     detail: string;
     shareSearch?: boolean;
+    contextApproval?: ResourceContextApproval;
     run: (signal: AbortSignal) => Promise<ToolResult>;
 };
 
@@ -75,8 +78,10 @@ function actionProposal(
 export function createToolSession(actions: ActionRegistry, searches: SearchRegistry) {
     const results = new Map<string, SearchHit>();
     let nextHandle = 0;
+    let generation = 0;
+    const live = (hit: SearchHit) => !!hit.registration && searches.lookup(hit.result.provider) === hit.registration;
     return {
-        reset() { results.clear(); nextHandle = 0; },
+        reset() { results.clear(); generation++; },
         proposal(call: ToolCall, mode: Mode, t: Translate, locale: string): Proposal | undefined {
             if (!allowsTool(mode, call.function.name)) return;
             let input: unknown;
@@ -86,19 +91,57 @@ export function createToolSession(actions: ActionRegistry, searches: SearchRegis
                 case "search_workspace": {
                     if (!exact(input, ["query"]) || !bounded(input.query, 192)) return;
                     const query = input.query.trim();
+                    const turn = generation;
                     return {
                         kind: "search", title: t("agent.search"), detail: query, shareSearch: true,
                         async run(signal) {
                             const { hits, incomplete } = await queryWorkspace(searches, query, signal);
                             signal.throwIfAborted();
+                            if (generation !== turn) return { ok: false, status: "unavailable" };
                             const found = hits.map((result) => {
                                 const handle = "r" + ++nextHandle;
                                 const title = (locale === "ru" ? result.titleRU || result.title : result.title).slice(0, 160);
-                                results.set(handle, { result, title });
+                                const address = resourceAddress(result);
+                                const registration = searches.lookup(result.provider);
+                                results.set(handle, { result, title, address, registration });
                                 const canOpen = mode === "agent" && !!result.action && actions.status(result.action, result.owner) === "enabled";
-                                return { handle, title, owner: result.owner, canOpen };
+                                return { handle, title, owner: result.owner, canOpen, ...(address && registration ? { canContext: true } : {}) };
                             });
                             return { ok: true, status: "searched", results: found, incomplete };
+                        },
+                    };
+                }
+                case "get_resource_context": {
+                    if (!exact(input, ["handle"]) || !bounded(input.handle, 128)) return;
+                    const handle = input.handle, hit = results.get(handle);
+                    if (!hit?.address || !live(hit)) return;
+                    const turn = generation;
+                    const selected = [{ handle, address: hit.address }];
+                    const seen = new Set([hit.address]);
+                    // Exact current-turn search identities only, never URI or scope from the model.
+                    for (const [otherHandle, other] of results) {
+                        if (selected.length >= maxSearchResults) break;
+                        if (!other.address || !live(other) || seen.has(other.address)) continue;
+                        selected.push({ handle: otherHandle, address: other.address });
+                        seen.add(other.address);
+                    }
+                    const scope = selected.map(item => Object.freeze(item));
+                    const approval = Object.freeze({ callId: call.id, handle, scope: Object.freeze(scope) });
+                    let used = false;
+                    return {
+                        kind: "context", title: t("agent.resourceContext"),
+                        detail: hit.title + "\n" + scope.map(item => item.address).join("\n"),
+                        contextApproval: approval,
+                        async run(signal) {
+                            signal.throwIfAborted();
+                            if (used || generation !== turn || scope.some(item => {
+                                const current = results.get(item.handle);
+                                return !current || current.address !== item.address || !live(current);
+                            })) return { ok: false, status: "unavailable" };
+                            used = true;
+                            // The trusted native Complete request retrieves and sends the context.
+                            // This marker contains no raw graph data.
+                            return { ok: true, status: "context_approved" };
                         },
                     };
                 }

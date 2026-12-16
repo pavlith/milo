@@ -1,10 +1,10 @@
 export type Mode = "ask" | "plan" | "agent";
-export type ToolName = "search_workspace" | "open_result" | "run_action" | "publish_plan";
+export type ToolName = "search_workspace" | "get_resource_context" | "open_result" | "run_action" | "publish_plan";
 export type Plan = { title: string; summary: string; steps: string[] };
 
 export function allowsTool(mode: Mode, name: ToolName): boolean {
     if (mode !== "ask" && mode !== "plan" && mode !== "agent") return false;
-    return name === "search_workspace" || (mode === "plan" && name === "publish_plan") ||
+    return name === "search_workspace" || name === "get_resource_context" || (mode === "plan" && name === "publish_plan") ||
         (mode === "agent" && (name === "open_result" || name === "run_action"));
 }
 
@@ -38,7 +38,11 @@ export type Message = {
 };
 export type ActionInfo = { id: string; title: string; description?: string };
 export type ProviderSelection = { provider: "api" | "chatgpt"; account?: string; model?: string };
-export type Completion = { messages: readonly Message[]; mode: Mode; actions?: readonly ActionInfo[] } & ProviderSelection;
+export type ResourceContextApproval = {
+    callId: string; handle: string; scope: readonly { handle: string; address: string }[];
+};
+export type Completion = { messages: readonly Message[]; mode: Mode; actions?: readonly ActionInfo[];
+    resourceContext?: ResourceContextApproval } & ProviderSelection;
 
 export const agentOwner = "milo.agent";
 export const maxMessages = 64;
@@ -60,7 +64,7 @@ function validCall(value: unknown): value is ToolCall {
     if (!value || typeof value !== "object") return false;
     const call = value as ToolCall;
     return typeof call.id === "string" && !!call.id && call.id.length <= 200 && call.type === "function" &&
-        !!call.function && ["search_workspace", "open_result", "run_action", "publish_plan"].includes(call.function.name) &&
+        !!call.function && ["search_workspace", "get_resource_context", "open_result", "run_action", "publish_plan"].includes(call.function.name) &&
         typeof call.function.arguments === "string" && call.function.arguments.length <= 8192 &&
         (call.function.name !== "publish_plan" || !!parsePlan(call.function.arguments));
 }

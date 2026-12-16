@@ -13,7 +13,7 @@
     import { language, t } from "$lib/i18n";
     import { useAgentRegistry } from "./contributions";
     import { availableActions, createToolSession, type Proposal, type ToolResult } from "./tools";
-    import { allowsTool, parsePlan, maxMessages, maxToolSteps, toolResult, type Message, type ToolCall, type Mode, type Plan } from "./protocol";
+    import { allowsTool, parsePlan, maxMessages, maxToolSteps, toolResult, type Message, type ToolCall, type Mode, type Plan, type ResourceContextApproval } from "./protocol";
 
     const registry = useAgentRegistry();
     const tools = createToolSession(registry.actions, registry.searches);
@@ -61,6 +61,7 @@
     function resultLabel(result: ToolResult) {
         switch (result.status) {
             case "searched": return $t("agent.searchDone");
+            case "context_approved": return $t("agent.contextApproved");
             case "completed": return $t("agent.success");
             case "rejected_by_user": return $t("agent.rejected");
             case "step_limit": return $t("agent.limit");
@@ -85,7 +86,8 @@
         pending = undefined;
     }
 
-    async function advance(run: AbortController) {
+    async function advance(run: AbortController, resourceContext?: ResourceContextApproval) {
+        if (!conversationProvider || !sameProvider(conversationProvider, $provider)) { failure = "agent.newChatForProvider"; finish(); return; }
         if (messages.length >= maxMessages - 1) {
             failure = "agent.historyLimit";
             finish();
@@ -99,6 +101,7 @@
                 messages,
                 mode,
                 actions: mode !== "ask" ? availableActions(registry.actions, $t) : [],
+                ...(resourceContext ? { resourceContext } : {}),
             }, run.signal, (text) => {
                 if (controller !== run || run.signal.aborted) return;
                 streamText = text;
@@ -174,7 +177,8 @@
         const proposal = pending;
         const run = controller;
         if (!proposal || !run || busy || !allowsTool(mode, proposal.call.function.name)) return;
-        if (mode !== "agent" && proposal.proposal.kind !== "search") return;
+        if (mode !== "agent" && proposal.proposal.kind !== "search" && proposal.proposal.kind !== "context") return;
+        if (!conversationProvider || !sameProvider(conversationProvider, $provider)) { reject(); return; }
         busy = true;
         failure = "";
         try {
@@ -187,8 +191,8 @@
                 finish();
                 return;
             }
-            feedback = proposal.proposal.kind === "search" ? "agent.searchDone" : "agent.success";
-            await advance(run);
+            feedback = proposal.proposal.kind === "search" ? "agent.searchDone" : proposal.proposal.kind === "context" ? "agent.contextApproved" : "agent.success";
+            await advance(run, proposal.proposal.contextApproval);
         } catch {
             if (controller !== run) return;
             pending = undefined;
@@ -324,7 +328,7 @@
                 label={$t("agent.approval")}
                 title={pending.proposal.title}
                 detail={pending.proposal.detail}
-                description={pending.proposal.shareSearch ? $t("agent.shareSearch") : undefined}
+                description={pending.proposal.kind === "context" ? $t("agent.shareContext") : pending.proposal.shareSearch ? $t("agent.shareSearch") : undefined}
                 approveLabel={$t("agent.approve")}
                 rejectLabel={$t("agent.reject")}
                 {busy} {approve} {reject}

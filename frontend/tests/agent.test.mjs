@@ -122,3 +122,30 @@ test("cancelled stream ignores subsequent snapshots", async () => {
     await new Promise((resolve) => setTimeout(resolve, 5));
     assert.deepEqual(seen, []);
 });
+
+test("context proposals use only live current-turn canonical search handles", async () => {
+    const actions = registry(), searches = new SearchRegistry();
+    const remove = searches.register({ id: "test.owner.search", owner: "test.owner", label: "Search", limit: 10, timeoutMS: 1000,
+        query: () => [{ id: "a", title: "A", resource: "milo://test.owner/task/a" },
+            { id: "b", title: "B", resource: "milo://test.owner/task/b" },
+            { id: "foreign", title: "Foreign", resource: "milo://other.owner/task/x" }] });
+    const session = createToolSession(actions, searches);
+    const signal = new AbortController().signal;
+    assert.equal(session.proposal(call("get_resource_context", { handle: "r1" }), "ask", t, "en"), undefined);
+    const result = await session.proposal(call("search_workspace", { query: "a" }), "ask", t, "en").run(signal);
+    assert.deepEqual(result.results.map(r => !!r.canContext), [true, true, false]);
+    assert.equal(session.proposal(call("get_resource_context", { handle: "r3" }), "ask", t, "en"), undefined);
+    assert.equal(session.proposal(call("get_resource_context", { handle: "r1", depth: 4 }), "ask", t, "en"), undefined);
+    for (const mode of ["ask", "plan", "agent"]) {
+        const proposal = session.proposal(call("get_resource_context", { handle: "r1" }), mode, t, "en");
+        assert.ok(proposal);
+        assert.deepEqual(proposal.contextApproval.scope.map(r => r.address), ["milo://test.owner/task/a", "milo://test.owner/task/b"]);
+        assert.deepEqual(await proposal.run(signal), { ok: true, status: "context_approved" });
+        assert.equal((await proposal.run(signal)).ok, false);
+    }
+    const stale = session.proposal(call("get_resource_context", { handle: "r1" }), "ask", t, "en");
+    remove();
+    assert.equal((await stale.run(signal)).ok, false);
+    session.reset();
+    assert.equal(session.proposal(call("get_resource_context", { handle: "r1" }), "ask", t, "en"), undefined);
+});

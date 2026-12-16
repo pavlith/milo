@@ -60,3 +60,30 @@ For a compatible local model server, set MILO_AI_BASE_URL to e.g. http://127.0.0
 Go transport tests cover endpoint validation, chat/agent routing and invalid histories. Frontend contract tests cover explicit delegation, proposal-only execution, stale actions, and bounded search projections. My Tasks tests cover insert-only behavior and invalid arguments. Run `task go:test`, `task frontend:check`, `task frontend:test`, `task bindings`, and the Task plugin verification path, then verify the desktop UI with a configured model in both modes. Actual build, generated binding drift check, provider and native UI acceptance are pending.
 
 Next increments: Markdown, model selector, persistent opt-in conversation history, model settings and OS keyring integration, previewable mail drafts, typed plugin tool schemas and scoped capabilities, task-based long-running agent runs with cancellation, and undo/transaction support where the domain permits it. Do not expose arbitrary shell commands or unrestricted mutation tools.
+
+## LC10f.5 — approved resource context tool
+
+Ask, Plan and Agent may propose get_resource_context with exactly one opaque
+current-turn search handle marked canContext. The trusted Workbench resolves
+owner-bound canonical addresses from its existing search session and displays
+the exact additional eligible identities (at most twelve total) for approval.
+No model-provided URI, depth, scope or content permission is accepted.
+Handles do not repeat across turns in a mounted session; stale provider
+registrations or a reset invalidate pending context proposals.
+
+After approval, the next existing Complete call carries an out-of-band
+approval descriptor, not a model argument. The Go transport validates the
+paired tool call, approval marker, current-turn search handles and owners.
+It creates a single-use metadata policy for exactly those resources, traverses
+and assembles through Knowledge Service (depth 2, at most 12 nodes, 24 edges,
+6000 JSON bytes and 2048 estimated tokens). The local user's provider
+authorization remains mandatory. The raw graph replaces the approval marker
+only in the native copy of that outbound request, under the grant context.
+The provider/account/model is pinned by the existing conversation controls.
+Subsequent requests carry only the local approval marker, not raw graph
+data; assistant replies may naturally contain disclosed information and
+remain in history. This does not revoke data already received by a provider.
+No new Wails RPC, plugin capability, content grant or database change.
+The native bridge remains trusted, not a security sandbox against a
+compromised Workbench. A failed retrieval fails the completion; detailed
+local context inspection and citations are deferred to LC10f.6.
