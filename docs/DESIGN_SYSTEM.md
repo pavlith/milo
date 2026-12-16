@@ -43,7 +43,7 @@ Current consumers include the four first-party plugin lists, Mail and Contacts b
 
 ### Bottom panel composition
 
-The Workbench owns the tab rail, toolbar slot, resize, maximize and close behavior. Use `ui/panel` PanelFeedback for compact loading, error and empty states, and `OperationRow` for task and transfer lists. OperationRow composes metadata, optional actions, optional leading status, details and determinate or indeterminate Progress; consumers retain domain state, labels and callbacks. Use `milo-panel-body` for inset list content and keep Output tables full-width with inset feedback. Host and isolated plugin surfaces share theme tokens and the same component entrypoint.
+The Workbench owns the tab rail, toolbar slot, resize, maximize and close behavior. Use `ui/panel` PanelFeedback for compact loading, error and empty states, and `OperationRow` for task and transfer lists. OperationRow composes metadata, optional actions, optional leading status, details and determinate or indeterminate Progress; consumers retain domain state, labels and callbacks. Use `milo-panel-body` for inset list content and keep Output tables full-width with inset feedback. Host and isolated plugin surfaces share theme tokens and the same component entrypoint. Use `PanelToolbar`, `PanelFilter` and `PanelAction` for wrapping compact controls, accessible filter labels and consistent icon or text actions. Use `OperationStatus` for localized task/transfer states (completed and succeeded share the same presentation); keep logger severity distinct from operation state. Isolated plugin panels render the same toolbar surface inside their document; trusted panels render into the Workbench toolbar slot.
 
 ### Sidebar and modal composition
 

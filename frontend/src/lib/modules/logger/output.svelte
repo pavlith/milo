@@ -1,8 +1,6 @@
 <script lang="ts">
-    import { PanelFeedback } from "@milo-platform/ui/panel";
+    import { PanelFeedback, PanelToolbar, PanelFilter, PanelAction } from "@milo-platform/ui/panel";
     import { Checkbox } from "@milo-platform/ui/checkbox";
-    import { Select } from "@milo-platform/ui/select";
-    import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
     import { DataTable } from "@milo-platform/view/table";
     import type { TableColumn } from "@milo-platform/view/table";
@@ -32,7 +30,6 @@
 
     let { toolbar, visible }: PanelProps = $props();
     const actions = useActions();
-    const selectClass = "max-w-24 px-1 text-xs";
     let level = $state<LogLevel>("");
     let owner = $state("");
     let query = $state("");
@@ -160,59 +157,53 @@
 
     {#if toolbar}
         <Portal to={toolbar}>
-            <div class="flex min-w-0 flex-wrap items-center gap-1">
-                <Select aria-label={$t("output.level")} bind:value={level} class={selectClass}>
+            <PanelToolbar label={$t("output.title")}>
+                <PanelFilter label={$t("output.level")} bind:value={level}>
                     <option value="">{$t("output.allLevels")}</option>
                     {#each levels as item (item)}
                         <option value={item}>{$t("settings.option." + item)}</option>
                     {/each}
-                </Select>
-                <Select aria-label={$t("output.owner")} bind:value={owner} class={selectClass}>
+                </PanelFilter>
+                <PanelFilter label={$t("output.owner")} bind:value={owner}>
                     <option value="">{$t("output.allOwners")}</option>
                     {#if owner && !owners.includes(owner)}<option value={owner}>{owner}</option>{/if}
                     {#each owners as item (item)}<option value={item}>{item}</option>{/each}
-                </Select>
+                </PanelFilter>
                 <Input
                     bind:value={query}
                     type="search"
-                    class="h-7 min-w-20 flex-1 text-xs"
+                    class="milo-panel-field milo-panel-search"
                     aria-label={$t("output.filter")}
                     placeholder={$t("output.filter")}
                 />
-                <div class="ml-auto flex shrink-0 items-center gap-1">
-                    <Button
-                        size="icon-xs"
-                        variant="ghost"
+                {#snippet actions()}
+                    <PanelAction
+                        iconOnly
+                        label={$t("output.scrollToBottom")}
                         class={!following ? "bg-selection text-selection-foreground" : undefined}
                         disabled={!matching.length}
                         onclick={scrollToBottom}
-                        title={$t("output.scrollToBottom")}
-                        aria-label={$t("output.scrollToBottom")}
                     >
                         <ArrowDownToLine />
-                    </Button>
-                    <Button
-                        size="icon-xs"
-                        variant="ghost"
+                    </PanelAction>
+                    <PanelAction
+                        iconOnly
+                        label={$t("output.copy")}
                         disabled={!matching.length}
                         onclick={copy}
-                        title={$t("output.copy")}
-                        aria-label={$t("output.copy")}
                     >
                         <Copy />
-                    </Button>
-                    <Button
-                        size="icon-xs"
-                        variant="ghost"
+                    </PanelAction>
+                    <PanelAction
+                        iconOnly
+                        label={$t("output.clear")}
                         disabled={!records.length || !canClear}
                         onclick={() => void actions.invoke({ id: actionIDs.clearOutput })}
-                        title={$t("output.clear")}
-                        aria-label={$t("output.clear")}
                     >
                         <Trash2 />
-                    </Button>
-                </div>
-            </div>
+                    </PanelAction>
+                {/snippet}
+            </PanelToolbar>
         </Portal>
     {/if}
 {/if}

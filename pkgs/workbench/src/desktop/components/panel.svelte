@@ -128,7 +128,7 @@
                         <div
                             use:attachToolbar={entry}
                             hidden={!visible}
-                            class="bg-sidebar shrink-0 border-b px-2 py-1 empty:hidden"
+                            class="milo-panel-toolbar-surface shrink-0 empty:hidden"
                         ></div>
                     {/if}
                     <div class="min-h-0 flex-1 overflow-hidden">

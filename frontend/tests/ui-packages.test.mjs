@@ -146,3 +146,26 @@ test("bottom panels share compact feedback and operation rows", () => {
         }
     }
 });
+
+
+test("bottom panel controls share their toolbar, filters, actions and operation status", () => {
+    const entry = exportedSource("@milo-platform/ui/panel");
+    for (const symbol of ["PanelToolbar", "PanelFilter", "PanelAction", "OperationStatus"]) assert.ok(entry.includes(symbol));
+    const action = read("pkgs/ui/src/composites/panel/panel-action.svelte");
+    assert.ok(action.includes('aria-label={attributes["aria-label"] ?? label}'));
+    assert.ok(action.includes('size={iconOnly ? "icon-xs" : "xs"}'));
+    const status = read("pkgs/ui/src/composites/panel/operation-status.svelte");
+    for (const state of ["queued", "running", "succeeded", "completed", "failed", "cancelled"]) assert.ok(status.includes(state));
+    for (const path of ["frontend/src/lib/modules/logger/output.svelte", "frontend/src/lib/modules/task/panel.svelte", "plugins/drive/frontend/src/transfers.svelte"]) {
+        const source = read(path);
+        for (const component of ["PanelToolbar", "PanelFilter", "PanelAction"]) assert.ok(source.includes("<" + component));
+        if (!path.includes("logger/")) assert.ok(source.includes("<OperationStatus"));
+    }
+    const transfers = read("plugins/drive/frontend/src/transfers.svelte");
+    assert.ok(transfers.includes("jobs?.filter((job) => !filter || job.state === filter)"));
+    assert.ok(transfers.includes("noMatchingTransfers"));
+    for (const locale of ["en", "ru"]) {
+        const strings = JSON.parse(read("plugins/drive/locale/" + locale + ".json"));
+        for (const key of ["transferStatus", "allTransferStatuses", "noMatchingTransfers"]) assert.ok(strings[key]);
+    }
+});

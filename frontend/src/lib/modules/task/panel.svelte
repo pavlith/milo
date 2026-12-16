@@ -1,12 +1,10 @@
 <script lang="ts">
-    import { PanelFeedback, OperationRow } from "@milo-platform/ui/panel";
-    import { Select } from "@milo-platform/ui/select";
-    import { Button } from "@milo-platform/ui/button";
+    import { PanelFeedback, OperationRow, PanelToolbar, PanelFilter, PanelAction, OperationStatus } from "@milo-platform/ui/panel";
     import { ObjectPresenter } from "@milo-platform/view/presentation";
     import { taskPresentation, taskPresenters } from "./presenter";
     import type { PanelProps } from "@milo-platform/workbench/contributions";
     import { dateTime, numberFormat, t } from "$lib/i18n";
-    import { Ban, CircleAlert, CircleCheck, Hourglass } from "@lucide/svelte";
+    import { X } from "@lucide/svelte";
     import { Portal } from "bits-ui";
     import { untrack } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
@@ -30,7 +28,6 @@
     let list = $state<HTMLDivElement>();
     let scrollTop = 0;
     const pending = new SvelteSet<number>();
-    const icons = { "": Hourglass, running: Hourglass, succeeded: CircleCheck, failed: CircleAlert, cancelled: Ban };
 
     $effect(() => {
         if ($tasks.status !== "ready") return;
@@ -64,15 +61,14 @@
 {#if visible}
     {#if toolbar}
         <Portal to={toolbar}>
-            <label class="flex min-w-0 flex-wrap items-center gap-1 text-xs">
-                {$t("task.filterStatus")}
-                <Select bind:value={filter} class="px-1 text-xs">
+            <PanelToolbar label={$t("task.filterStatus")}>
+                <PanelFilter bind:value={filter} label={$t("task.filterStatus")}>
                     <option value="">{$t("task.allStatuses")}</option>
                     {#each statuses as status (status)}
                         <option value={status}>{$t("task.status." + status)}</option>
                     {/each}
-                </Select>
-            </label>
+                </PanelFilter>
+            </PanelToolbar>
         </Portal>
     {/if}
     <div
@@ -96,6 +92,7 @@
                         <OperationRow progress={{ label: $t("task.progressNamed", $t({ en: item.title, ru: item.titleRU })), value: progress }}>
                             <ObjectPresenter kind="task" presenters={taskPresenters} value={taskPresentation($t({ en: item.title, ru: item.titleRU }), item.description)} />
                             {#snippet metadata()}
+                                <OperationStatus state={item.status} label={$t("task.status." + item.status)} />
                                 <span class="wrap-anywhere">{item.owner}</span>
                                 <span class="tabular-nums" title={$t("task.elapsed", elapsed)}>{elapsed}</span>
                             {/snippet}
@@ -104,17 +101,16 @@
                                     {progress === undefined ? $t("task.working") : percentLabel.format(progress / 100)}
                                 </span>
                                 {#if cancelling || item.canCancel}
-                                    <Button
-                                        size="xs"
-                                        variant="outline"
+                                    <PanelAction
+                                        label={$t(cancelling ? "task.cancelling" : "system.cancel")}
                                         disabled={cancelling}
                                         aria-label={cancelling
                                             ? $t("task.cancelling")
                                             : $t("task.cancelNamed", $t({ en: item.title, ru: item.titleRU }))}
                                         onclick={() => cancel(item)}
                                     >
-                                        {$t(cancelling ? "task.cancelling" : "system.cancel")}
-                                    </Button>
+                                        <X aria-hidden="true" data-icon="inline-start" />
+                                    </PanelAction>
                                 {/if}
                             {/snippet}
                         </OperationRow>
@@ -131,20 +127,11 @@
                 </h3>
                 <ul class="divide-y">
                     {#each history as item (item.run)}
-                        {@const Icon = icons[item.status]}
                         {@const elapsed = item.completed ? taskElapsed(item) : ""}
                         <OperationRow>
-                            {#snippet leading()}
-                                <Icon
-                                    aria-hidden="true"
-                                    class="mt-0.5 size-4 shrink-0 {item.status === 'failed'
-                                        ? 'text-destructive'
-                                        : 'text-muted-foreground'}"
-                                />
-                            {/snippet}
                             <ObjectPresenter kind="task" presenters={taskPresenters} value={taskPresentation($t({ en: item.title, ru: item.titleRU }))} />
                             {#snippet metadata()}
-                                <span>{$t("task.status." + item.status)}</span>
+                                <OperationStatus state={item.status} label={$t("task.status." + item.status)} />
                                 <span class="wrap-anywhere">{item.owner}</span>
                                 {#if item.completed}
                                     <span class="tabular-nums" title={$t("task.elapsed", elapsed)}>{elapsed}</span>
