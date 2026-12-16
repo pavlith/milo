@@ -18,7 +18,7 @@ export const referenceProviders = {
     message: { owner: "pavlith.mail", type: "message", id: "mail.references", version: 1 },
     entry: { owner: "pavlith.drive", type: "entry", id: "drive.references", version: 1 },
 } as const;
-export type ReferenceKind = "document" | keyof typeof referenceProviders;
+export type ReferenceKind = "document" | "block" | keyof typeof referenceProviders;
 export type ReferenceMatch = { uri: string; label: string };
 export function referenceMatch(owner: string, type: string, id: string, name: string): ReferenceMatch | undefined {
     const uri = resourceURI({ owner, type, id });
@@ -51,6 +51,10 @@ export function documentClient(transport: OwnedTransport) {
     return {
         list: (search = "", after = "", signal?: AbortSignal) => query<Page>("list", { search, after }, signal),
         open: (id: string) => open("open", id),
+        async openBlock(documentId: string, blockId: string) {
+            if (!validResourceID(documentId) || !validResourceID(blockId)) throw Error("Invalid block");
+            if (!await transport.invoke({ id: owner + ".open", args: { resource: documentId, anchor: blockId } })) throw Error("Block unavailable");
+        },
         create: () => open("open", "new:" + resourceID()),
         locateBlock: (id: string, signal?: AbortSignal) =>
             query<{ id: string; documentId: string; revision: number } | null>("block-location", { id }, signal),
@@ -58,7 +62,15 @@ export function documentClient(transport: OwnedTransport) {
             const term = search.trim();
             if (!term || new TextEncoder().encode(term).length > 192) throw Error("Invalid search");
             let items: { id: string; name: string }[], targetOwner: string, type: string;
-            if (kind === "document") {
+            if (kind === "block") {
+                const ref = parseResourceRef(term);
+                const id = ref?.owner === owner && ref.type === "block" ? ref.id : term;
+                if (!validResourceID(id)) return [];
+                const item = await query<{ id: string; title: string } | null>("block-location", { id }, signal);
+                items = item && item.id === id ? [{ id, name: item.title }] : [];
+                targetOwner = owner;
+                type = "block";
+            } else if (kind === "document") {
                 const page = await query<Page>("list", { search: term, after: "" }, signal);
                 items = page.items.map(item => ({ id: item.id, name: item.title }));
                 targetOwner = owner;

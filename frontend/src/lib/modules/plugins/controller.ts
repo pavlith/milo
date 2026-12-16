@@ -21,6 +21,7 @@ import { withSignal } from "../backend-catalog";
 import { nativeCommandIcon } from "../command-icons";
 import { settingsOpen, type SettingsNavigation } from "../settings/dialog";
 import { registerPluginEditorActions, validEditorResource } from "./editor-actions";
+import { createEditorAnchors } from "./editor-anchors";
 import { pluginName, pluginText } from "./localization";
 import PluginFrame from "./frame.svelte";
 import { createViewRefresh } from "@milo-platform/workbench/shared/view-refresh";
@@ -108,6 +109,7 @@ export function connectPlugins(
         const viewRefreshers = new Map<string, () => void>();
         const dataListeners = new Set<() => void>();
         const tabStates = new WeakMap<object, string>();
+        const editorAnchors = createEditorAnchors();
         const viewSelections = new WeakMap<object, string>();
         const selectionVersion = writable(0);
         function ownedResource(editor: unknown, resource: unknown): editor is string {
@@ -190,6 +192,8 @@ export function connectPlugins(
                         }
                     },
                     surfaceState,
+                    subscribeAnchor: editorState ? (listener) => editorAnchors.subscribe(editorState, listener) : undefined,
+                    acknowledgeAnchor: editorState ? (id) => editorAnchors.acknowledge(editorState, id) : undefined,
                     columnPreferences,
                     setResourceDirty: kind === "editor" && tab?.resource && tab.ownerId === owner && tab.editorTypeId === entry.id
                         ? (value) => manager.setResourceDirty(tab, value) : undefined,
@@ -338,10 +342,11 @@ export function connectPlugins(
                         undefined, undefined, (props) => props),
                 });
             }
-            registerPluginEditorActions(add, { manifest, session, dictionaries }, async (input, beside, activity) => {
+            registerPluginEditorActions(add, { manifest, session, dictionaries }, async (input, beside, activity, anchor) => {
                 const opened = openObjectEditor(manager, owner, input, beside ? "beside" : "reuse-resource");
                 if (!opened) throw new Error("Plugin editor unavailable");
                 if (activity) revealActivity(activity);
+                if (anchor !== undefined) editorAnchors.publish(manager.context(opened.id), anchor);
                 await focusActiveEditor(manager);
             }, (id, resource) => registry.openDialog(owner, id, resource));
             for (const entry of c.menus ?? []) addMenu(add, entry, titleOf(entry), !!(entry.title || entry.titleKey));

@@ -65,6 +65,8 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     onLocale: (listener: (locale: Locale) => void) => () => void;
     onAppearance: (listener: (appearance: Appearance) => void) => () => void;
     onResources: (listener: (resources: readonly ActiveResource[]) => void) => () => void;
+    /** Ephemeral anchor for this editor tab; acknowledge after handling. */
+    onResourceAnchor: (listener: (value: string, acknowledge: () => void) => void) => () => void;
     /** Opt in to the host primary-view refresh action for this surface. */
     onRefresh: (listener: () => void | Promise<void>) => () => void;
     /** Ask a primary view in the same activation to reload its data. */
@@ -125,6 +127,17 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     }
     let resources: readonly ActiveResource[] = [];
     const resourceListeners = new Set<(resources: readonly ActiveResource[]) => void>();
+    const anchorListeners = new Set<(value: string, acknowledge: () => void) => void>();
+    let pendingAnchor: { id: number; value: string } | undefined;
+    function deliverAnchor(listener: (value: string, acknowledge: () => void) => void) {
+        const current = pendingAnchor;
+        if (!current) return;
+        listener(current.value, () => {
+            if (pendingAnchor !== current) return;
+            pendingAnchor = undefined;
+            surfaceMessage("milo.editor.anchor.ack", { id: current.id });
+        });
+    }
     const refreshListeners = new Set<() => void | Promise<void>>();
     const dataListeners = new Set<() => void>();
     let dialog = false;
@@ -138,6 +151,8 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
         pending.clear();
         listeners.clear();
         resourceListeners.clear();
+        anchorListeners.clear();
+        pendingAnchor = undefined;
         refreshListeners.clear();
         dataListeners.clear();
         if (dialog) window.removeEventListener("keydown", dialogKey);
@@ -219,6 +234,12 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                         resourceListeners.add(listener);
                         listener(resources);
                         return () => resourceListeners.delete(listener);
+                    },
+                    onResourceAnchor(listener) {
+                        if (closed) return () => {};
+                        anchorListeners.add(listener);
+                        deliverAnchor(listener);
+                        return () => { anchorListeners.delete(listener); };
                     },
                     onRefresh(listener) {
                         if (closed) return () => {};
@@ -302,6 +323,14 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
             if (event.data?.type === "milo.appearance") {
                 setAppearance(event.data.appearance);
                 for (const listener of listeners) listener(appearance);
+                return;
+            }
+            if (event.data?.type === "milo.editor.anchor") {
+                const anchor = event.data.anchor;
+                if (Number.isSafeInteger(anchor?.id) && anchor.id > 0 && typeof anchor.value === "string") {
+                    pendingAnchor = anchor;
+                    for (const listener of anchorListeners) deliverAnchor(listener);
+                }
                 return;
             }
             if (event.data?.type === "milo.refresh") {

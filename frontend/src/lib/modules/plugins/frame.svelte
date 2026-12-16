@@ -16,6 +16,8 @@
         surface,
         documentSource,
         subscribeResources,
+        subscribeAnchor,
+        acknowledgeAnchor,
         attachRefresh,
         refreshView,
         surfaceState,
@@ -35,6 +37,8 @@
         surface: Omit<Surface, "theme" | "locale">;
         documentSource: () => Promise<string>;
         subscribeResources?: (publish: (resources: readonly ActiveResource[]) => void) => () => void;
+        subscribeAnchor?: (listener: (anchor: import("./editor-anchors").EditorAnchor) => void) => () => void;
+        acknowledgeAnchor?: (id: unknown) => void;
         attachRefresh?: (handler: () => void | Promise<void>) => () => void;
         refreshView?: (id: string) => void;
         columnPreferences: ReturnType<typeof import("./column-preferences").pluginColumnPreferences>;
@@ -78,6 +82,7 @@
         ).join("");
         const inflight = new Map<number, AbortController>();
         let port: MessagePort | undefined;
+        let stopAnchor: (() => void) | undefined;
         let detachRefresh: (() => void) | undefined;
         let refreshID = 0;
         let finishRefresh: (() => void) | undefined;
@@ -148,6 +153,10 @@
             clearTimeout(handshakeTimer);
             port.onmessage = ({ data }) => {
                 if (lifetime.signal.aborted) return;
+                if (data?.type === "milo.editor.anchor.ack") {
+                    acknowledgeAnchor?.(data.id);
+                    return;
+                }
                 if (data?.type === "milo.request.cancel") {
                     if (Number.isSafeInteger(data.id)) inflight.get(data.id)?.abort();
                     return;
@@ -291,6 +300,9 @@
                 surfaceState: surfaceState?.read(),
                 tableColumns: columnPreferences.snapshot(),
             });
+            stopAnchor = subscribeAnchor?.(anchor => {
+                if (!lifetime.signal.aborted) port?.postMessage({ type: "milo.editor.anchor", anchor });
+            });
         };
         const loaded = () => {
             if (lifetime.signal.aborted) return;
@@ -304,6 +316,7 @@
             lifetime.abort();
             clearTimeout(handshakeTimer);
             stopResources?.();
+            stopAnchor?.();
             stopData?.();
             finishRefresh?.();
             detachRefresh?.();

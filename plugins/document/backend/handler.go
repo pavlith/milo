@@ -52,7 +52,7 @@ func Handler() milo.Handler {
 						return []protocol.Result{}, nil
 					}
 					return []protocol.Result{{ID: item.ID, Title: item.Title, Resource: ref.URI(),
-						Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": item.DocumentID}}}}, nil
+						Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": item.DocumentID, "anchor": item.ID}}}}, nil
 				}
 				page, err := s.List(ctx, ListRequest{Search: query.Query})
 				if err != nil {

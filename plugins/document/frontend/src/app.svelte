@@ -23,7 +23,7 @@
         {:else if bridge.surface.resource}
             {@const resource = bridge.surface.resource}
             {#key resource}
-                <Editor {client} {locale} {resource} onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle}
+                <Editor {client} {locale} {resource} onResourceAnchor={bridge.onResourceAnchor} onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle}
                     onChanged={bridge.dataChanged} onClose={() => bridge.closeResource(owner + ".editor", resource)} />
             {/key}
         {/if}

@@ -197,6 +197,27 @@ source editor for manual reveal; automatic cross-tab anchor delivery is
 still a follow-up, as are direct block search in the picker and browser
 acceptance. No draft is implicitly saved or overwritten.
 
+## D02b.2b — transient cross-tab anchors
+
+Resource editor actions accept an optional bounded presentation anchor.
+The native surface-open request still receives only the canonical resource
+ID, and the original action authorization is unchanged. The Workbench
+reuses its existing resource editor, then publishes an ephemeral anchor
+scoped to that tab's editor context, not the persisted workspace. The
+private frame channel replays a pending anchor after connection and accepts
+an acknowledgement only for its own tab and matching request. A newer
+request supersedes the older one.
+
+Documents resolves a block in its own store before opening its owner with
+the block ID as anchor. The target waits for editor readiness and any
+ongoing save, then focuses the block in its current draft without saving
+or discarding it. Exact block-address search includes the anchor; the
+reference picker also accepts a block ID or canonical address. If the
+current draft no longer contains it, navigation reports missing rather
+than reloading. Existing separately opened new: draft routes are not
+canonicalized by this change. Browser acceptance and editor split/merge/
+paste/undo tests remain required.
+
 ## Verification
 
 D01a adds store, persistence, stale revision, tombstone, pagination,

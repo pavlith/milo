@@ -33,10 +33,11 @@
         editable?: boolean;
         onOpenReference?: (uri: string) => void;
         openReferenceLabel?: string;
+        onReady?: () => void;
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string>;
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, onReady }: Props = $props();
     let element: HTMLElement;
     let editor = $state.raw<Editor>();
     let handle = $state.raw<EditorHandle>();
@@ -241,7 +242,7 @@
             element, document: initial, editable: untrack(() => editable), signal: controller.signal,
             onChange: next => { content = next; },
         }).then(value => {
-            if (!controller.signal.aborted) handle = value;
+            if (!controller.signal.aborted) { handle = value; onReady?.(); }
         }).catch(() => {
             if (!controller.signal.aborted) failed = true;
         });

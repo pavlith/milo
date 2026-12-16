@@ -13,8 +13,9 @@
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource, onDirty, onTitle, onChanged, onClose }: {
+    let { client, locale, resource, onResourceAnchor, onDirty, onTitle, onChanged, onClose }: {
         client: DocumentClient; locale: Locale; resource: string;
+        onResourceAnchor: (listener: (value: string, acknowledge: () => void) => void) => () => void;
         onDirty: (value: boolean) => void; onTitle: (value: {en: string; ru: string}) => void;
         onChanged: () => void; onClose: () => Promise<boolean>;
     } = $props();
@@ -43,6 +44,18 @@
     let textEditor: ReturnType<typeof TextEditor> | undefined = $state();
     let blockAddress = $state("");
     let blockMissing = $state(false);
+    let pendingAnchor = $state.raw<{ value: string; acknowledge: () => void }>();
+    let editorReady = $state(false);
+    $effect(() => {
+        if (!pendingAnchor || loading || busy || (ref && !editorReady)) return;
+        const anchor = pendingAnchor;
+        untrack(() => {
+            blockAddress = anchor.value;
+            jumpToBlock();
+            pendingAnchor = undefined;
+            anchor.acknowledge();
+        });
+    });
     let selectedBlockAddress = $state("");
     let referenceFailed = $state(false);
     let referenceBusy = $state(false);
@@ -52,8 +65,8 @@
     let pickerSearch = $state("");
     let pickerResults = $state.raw<ReferenceMatch[]>([]);
     let pickerSearched = $state(false);
-    const pickerKinds = ["document", "task", "contact", "message", "entry"] as const;
-    let pickerLabels = $derived({ document: t("pickDocument"), task: t("pickTask"), contact: t("pickContact"), message: t("pickMessage"), entry: t("pickEntry") });
+    const pickerKinds = ["document", "block", "task", "contact", "message", "entry"] as const;
+    let pickerLabels = $derived({ document: t("pickDocument"), block: t("pickBlock"), task: t("pickTask"), contact: t("pickContact"), message: t("pickMessage"), entry: t("pickEntry") });
 
     function selectedAddress() {
         const id = textEditor?.selectedBlockID();
@@ -81,9 +94,7 @@
                     jumpToBlock();
                     if (blockMissing) throw Error("Block unavailable in draft");
                 } else {
-                    // Preserve the address for manual reveal in the canonical tab.
-                    selectedBlockAddress = uri;
-                    await client.open(item.documentId);
+                    await client.openBlock(item.documentId, target.id);
                 }
             } else await client.openReference(uri, request.signal);
         } catch { if (!request.signal.aborted && alive) referenceFailed = true; }
@@ -135,6 +146,7 @@
         const request = new AbortController();
         scope = request;
         loading = true;
+        editorReady = false;
         status = undefined;
         blocked = false;
         try {
@@ -196,8 +208,9 @@
         finally { if (alive) busy = false; }
     }
     onMount(() => {
+        const stopAnchor = onResourceAnchor((value, acknowledge) => { pendingAnchor = { value, acknowledge }; });
         void untrack(load);
-        return () => { alive = false; scope?.abort(); referenceScope?.abort(); };
+        return () => { alive = false; stopAnchor(); scope?.abort(); referenceScope?.abort(); };
     });
 </script>
 
@@ -240,7 +253,7 @@
             </div>
         {/if}
         {#if referenceFailed}<p role="alert">{t("referenceFailed")}</p>{/if}
-        <TextEditor bind:this={textEditor} bind:content editable={!busy} {labels} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")} />
+        <TextEditor bind:this={textEditor} bind:content editable={!busy} {labels} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")} />
     {:else if status === "failed"}
         <Button size="sm" onclick={load}>{t("retry")}</Button>
     {/if}
