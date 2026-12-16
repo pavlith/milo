@@ -53,3 +53,16 @@ checked. Omitted labelIds preserve assignments; an explicit empty list clears
 them. List requests accept labelId (one label at a time). The desktop settings
 manage labels, and shared list, board and editor display or assign them. The
 Inspector displays assigned labels. Limits: 200 labels, 32 per task.
+
+## Schema version 5: manual order
+
+Tasks have a persistent global integer order. Migration initializes it by title
+and ID; new tasks append. The manual list and board share this order. A move
+uses revision-checked source and optional anchor references; it changes status
+and order in one SQLite transaction. Column-end drops include unloaded cards.
+The status selector alone preserves the global position. Reordering is disabled
+when search, project, label or priority filters are active. Desktop Board uses
+manual order by default unless the user chooses another sort; keyboard-accessible
+move buttons are available in manual List and Board. Failed moves reload the
+server order rather than persisting an optimistic local rearrangement.
+The generic Board supports optional drag callbacks, not task-specific logic.

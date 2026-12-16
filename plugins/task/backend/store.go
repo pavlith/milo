@@ -36,7 +36,7 @@ CREATE INDEX tasks_project ON tasks(project_key,status,title_key);
 type Store struct{ *sql.DB }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", []string{schema, preferencesSchema, domainSchema, labelSchema})
+	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", []string{schema, preferencesSchema, domainSchema, labelSchema, orderSchema})
 	if err != nil {
 		return nil, err
 	}
@@ -117,8 +117,8 @@ func (s *Store) Save(ctx context.Context, task Task) error {
 		args := []any{task.Title, strings.ToLower(task.Title), task.Notes, projectID,
 			task.Status, task.Priority, task.Due, strings.ToLower(task.Title + " " + task.Notes), now}
 		if task.Revision == 0 {
-			if err := local.Changed(tx.ExecContext(ctx, `INSERT INTO tasks(id,parent,title,title_key,notes,project_id,status,priority,due,search,updated,revision)
- SELECT ?,nullif(?,''),?,?,?,nullif(?,''),?,?,?,?,?,1 WHERE ?='' OR EXISTS(SELECT 1 FROM tasks WHERE id=?) ON CONFLICT DO NOTHING`,
+			if err := local.Changed(tx.ExecContext(ctx, `INSERT INTO tasks(id,parent,title,title_key,notes,project_id,status,priority,due,search,updated,revision,sort_order)
+ SELECT ?,nullif(?,''),?,?,?,nullif(?,''),?,?,?,?,?,1,(SELECT coalesce(max(sort_order),0)+1 FROM tasks) WHERE ?='' OR EXISTS(SELECT 1 FROM tasks WHERE id=?) ON CONFLICT DO NOTHING`,
 				append(append([]any{task.ID, task.Parent}, args...), task.Parent, task.Parent)...)); err != nil {
 				return err
 			}
@@ -217,6 +217,8 @@ func (s *Store) List(ctx context.Context, input ListRequest) (Page, error) {
 	case "", "title":
 	case "due":
 		key = "CASE WHEN due='' THEN '9999-99-99' ELSE due END"
+	case "manual":
+		key = "printf('%020d',sort_order)"
 	case "priority":
 		key = "CASE priority WHEN 'high' THEN '0' WHEN 'normal' THEN '1' ELSE '2' END || title_key"
 	default:

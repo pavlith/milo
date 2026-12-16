@@ -150,6 +150,12 @@
                 "title": "Delete label",
                 "titleKey": "deleteLabel",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.move",
+                "title": "Move task",
+                "titleKey": "moveTask",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [

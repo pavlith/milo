@@ -88,5 +88,12 @@
     "blue": "Blue",
     "purple": "Purple",
     "labelHelp": "Only unused labels can be deleted. A task can have up to 32 labels.",
-    "noLabel": "No label"
+    "noLabel": "No label",
+    "manual": "Manual order",
+    "moveTask": "Move task",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "manualHelp": "Drag cards or use the move buttons to reorder tasks. In Board, dropping in another column changes the status.",
+    "manualFiltered": "Clear search, project, priority and label filters to reorder tasks.",
+    "moveFailed": "Could not move the task. Refresh the view if the order was not restored."
 }

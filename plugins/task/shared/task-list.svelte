@@ -6,7 +6,7 @@
     import { Button } from "@milo-platform/ui/button";
     import { SearchInput } from "@milo-platform/ui/search-input";
     import { ListView, ListItem } from "@milo-platform/view/list";
-    import { Board } from "@milo-platform/view/board";
+    import { Board, createCollectionDrag, dropPlacement, type DropPlacement } from "@milo-platform/view/board";
     import { FilterChips, FilterPopover, ValueSelector } from "@milo-platform/view/filters";
     import { CollectionView } from "@milo-platform/plugin-ui/view";
     import { DirectoryToolbar } from "@milo-platform/view/layout";
@@ -14,14 +14,16 @@
     import { filters, builtinStatuses, statusResource, statusLabel, priorities, type Label, type StatusDefinition, type Filters, type Status, type Task, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource = "all", mobile = false, onTitle, onDataChanged }: {
+    let { client, locale, resource = "all", mobile = false, onTitle, onDataChanged, onChanged }: {
         onDataChanged?: (refresh: () => void) => () => void;
+        onChanged?: () => void;
         client: TaskClient; locale: Locale; resource?: string; mobile?: boolean; onTitle?: (value: { en: string; ru: string }) => void;
     } = $props();
     let t = $derived(translator(locale));
     const query = $state<Filters>(untrack(() => ({ ...filters(), status: statusResource(resource) })));
     let layout = $state<"list" | "board">("list");
     let layoutTouched = false;
+    let sortTouched = false;
     const sectionStatus = $derived(statusResource(resource));
     let definitions = $state.raw<StatusDefinition[]>(builtinStatuses);
     let filterOpen = $state(false);
@@ -42,7 +44,11 @@
     let projects = $state.raw<string[]>([]);
     let warning = $state(false);
     let acting = $state(false);
+    let moveWarning = $state(false);
     const tasks = paged((after, signal) => client.list($state.snapshot(query), after, signal), "", (task: Task) => task.id);
+    const drag = createCollectionDrag<Task>();
+    const orderFiltered = $derived(!!(query.search.trim() || query.project || query.projectId || query.priority || query.labelId || query.parent));
+    const manual = $derived(!mobile && query.sort === "manual" && !orderFiltered && !acting && !tasks.loading);
     let statusOptions = $derived(definitions.map(({ id }) => ({ value: id, label: statusLabel(id, definitions, t) })));
     let priorityOptions = $derived(priorities.map((value) => ({ value, label: t(value) })));
 
@@ -75,7 +81,10 @@
     onMount(() => {
         const scope = new AbortController();
         void client.preferences(scope.signal).then(value => {
-            if (!scope.signal.aborted && !layoutTouched) layout = value.layout;
+            if (!scope.signal.aborted && !layoutTouched) {
+                layout = value.layout;
+                if (layout === "board" && !mobile && !sortTouched) query.sort = "manual";
+            }
         }).catch(() => {});
         void refreshCatalogs(scope.signal);
         const release = onDataChanged?.(() => { void refreshCatalogs(scope.signal); void tasks.refresh(); });
@@ -92,7 +101,33 @@
         } catch { warning = true; }
         finally { acting = false; }
     }
-    const change = (task: Task, next: Status) => void run(() => client.status(task, next), true);
+    const change = (task: Task, next: Status) => void run(async () => { await client.status(task, next); onChanged?.(); }, true);
+
+    async function move(task: Task, status: string, anchor?: Task, placement?: DropPlacement) {
+        if (!manual || task.id === anchor?.id) return;
+        acting = true;
+        moveWarning = false;
+        warning = false;
+        try {
+            await client.move(task, status, placement ?? "end", anchor);
+            onChanged?.();
+        } catch { moveWarning = true; }
+        finally {
+            try { await tasks.refresh(); }
+            catch { moveWarning = true; }
+            finally { acting = false; }
+        }
+    }
+
+    function neighbor(task: Task, direction: -1 | 1) {
+        const items = layout === "board" ? tasks.items.filter(item => item.status === task.status) : tasks.items;
+        const at = items.findIndex(item => item.id === task.id);
+        return at >= 0 ? items[at + direction] : undefined;
+    }
+    function step(task: Task, direction: -1 | 1) {
+        const anchor = neighbor(task, direction);
+        if (anchor) void move(task, layout === "board" ? task.status : "", anchor, direction < 0 ? "before" : "after");
+    }
 </script>
 
 <section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("title")}>
@@ -107,16 +142,28 @@
                 <FilterChips label={t("filters")} filters={activeFilters} removeLabel={label => t("removeFilter") + " · " + label}
                     resetLabel={t("resetFilters")} reset={resetFilters} onRemove={removeFilter} />
             {/if}
+            {#if !mobile && query.sort === "manual"}
+                <small>{t(orderFiltered ? "manualFiltered" : "manualHelp")}</small>
+            {/if}
             {#if warning}<ErrorState message={t("actionFailed")} />{/if}
+            {#if moveWarning}<ErrorState message={t("moveFailed")} />{/if}
         {/snippet}
         {#snippet retry()}<Button variant="outline" onclick={tasks.retry}>{t("retry")}</Button>{/snippet}
         {#if layout === "board" && tasks.items.length}
             <Board columns={statusOptions.filter(({ value }) => !query.status || query.status === value)}
-                items={tasks.items} columnOf={(task) => task.status} keyOf={(task) => task.id} card={item} label={t("board")} showCounts empty={t("empty")} />
+                items={tasks.items} columnOf={(task) => task.status} keyOf={(task) => task.id} card={item} label={t("board")} showCounts empty={t("empty")}
+                dragEnabled={manual} onMove={(task, status, anchor, placement) => { void move(task, status, anchor, placement); }} />
         {:else if tasks.items.length}
             <ListView items={tasks.items} keyOf={(task) => task.id} aria-label={t("title")}>
                 {#snippet row(task)}
-                    <ListItem class="plugin-list-row" interactive>{@render item(task)}</ListItem>
+                    <ListItem class="plugin-list-row" interactive draggable={manual}
+                        ondragstart={(event) => { if (manual && event.target === event.currentTarget) drag.start(event, task, manual); }}
+                        ondragend={drag.end}
+                        ondragover={(event) => drag.over(event, manual)}
+                        ondrop={(event) => {
+                            const placement = dropPlacement(event);
+                            drag.drop(event, manual, (source) => { void move(source, "", task, placement); });
+                        }}>{@render item(task)}</ListItem>
                 {/snippet}
             </ListView>
         {/if}
@@ -131,6 +178,12 @@
     <small>{[task.project, t(task.priority), task.due ? new Intl.DateTimeFormat(locale, { timeZone: "UTC" }).format(new Date(task.due)) : ""].filter(Boolean).join(" · ")}</small>
     <LabelChips labels={labels.filter(label => task.labelIds.includes(label.id))} />
     <ValueSelector label={t("status")} value={task.status} options={statusOptions} disabled={acting} change={(status) => change(task, status)} />
+    {#if !mobile && query.sort === "manual" && !orderFiltered}
+        <div class="task-order-actions">
+            <Button variant="ghost" disabled={!manual || !neighbor(task, -1)} onclick={() => step(task, -1)}>{t("moveUp")}</Button>
+            <Button variant="ghost" disabled={!manual || !neighbor(task, 1)} onclick={() => step(task, 1)}>{t("moveDown")}</Button>
+        </div>
+    {/if}
 {/snippet}
 
 {#snippet filterInput()}
@@ -164,8 +217,13 @@
     </FilterPopover>
 {/snippet}
 {#snippet viewFields()}
-    <ValueSelector label={t("view")} value={layout} change={(value) => { layoutTouched = true; layout = value; }}
+    <ValueSelector label={t("view")} value={layout} change={(value) => { layoutTouched = true; layout = value; if (value === "board" && !mobile && !sortTouched) query.sort = "manual"; }}
         options={[{ value: "list", label: t("list") }, { value: "board", label: t("board") }]} />
-    <ValueSelector label={t("sort")} value={query.sort} change={(value) => { query.sort = value; }}
-        options={[{ value: "title", label: t("name") }, { value: "due", label: t("due") }, { value: "priority", label: t("priority") }]} />
+    <ValueSelector label={t("sort")} value={query.sort} change={(value) => { sortTouched = true; query.sort = value; }}
+        options={[{ value: "title", label: t("name") }, { value: "due", label: t("due") }, { value: "priority", label: t("priority") }, ...(!mobile ? [{ value: "manual" as const, label: t("manual") }] : [])]} />
 {/snippet}
+
+<style>
+    .task-order-actions { display: flex; flex-wrap: wrap; gap: var(--milo-space-1); }
+    :global(.plugin-list-row[draggable="true"]) { cursor: grab; }
+</style>

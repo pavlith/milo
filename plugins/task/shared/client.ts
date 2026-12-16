@@ -36,7 +36,7 @@ export type Task = Ref & {
     labelIds: string[];
     parent: string; title: string; notes: string; project: string; status: Status; priority: Priority; due: string; updated: number;
 };
-export type Filters = { search: string; project: string; projectId?: string; labelId: string; status: "" | Status; priority: "" | Priority; sort: "title" | "due" | "priority"; parent: string };
+export type Filters = { search: string; project: string; projectId?: string; labelId: string; status: "" | Status; priority: "" | Priority; sort: "title" | "due" | "priority" | "manual"; parent: string };
 export const filters = (): Filters => ({ search: "", project: "", labelId: "", status: "", priority: "", sort: "due", parent: "" });
 
 export function taskResource(resource: string): { id: string; fresh?: boolean; parent?: string } | undefined {
@@ -72,6 +72,8 @@ export function taskClient(transport: OwnedTransport) {
         deleteLabel: (label: Label) => mutate("label-delete", label),
         save: (task: Task) => mutate("save", task),
         status: (task: Ref, status: Status) => mutate("status", { ...ref(task), status }),
+        move: (task: Ref, status: string, placement: "before" | "after" | "end", anchor?: Ref) =>
+            mutate("move", { ...ref(task), status, placement, anchor: anchor ? ref(anchor) : undefined }),
         remove: (task: Ref) => mutate("delete", ref(task)),
         open: (id: string) => open("open", id),
         create: (parent = "") => open("open", "new:" + resourceID() + (parent ? ":" + parent : "")),

@@ -28,6 +28,7 @@ func Handler() milo.Handler {
 			"label-create":   local.ActionJSON((*Store).CreateLabel),
 			"label-edit":     local.ActionJSON((*Store).EditLabel),
 			"label-delete":   local.ActionJSON((*Store).DeleteLabel),
+			"move":           local.ActionJSON((*Store).Move),
 		},
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
 			"list":        local.DataJSON((*Store).List),
