@@ -11,8 +11,7 @@ import (
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
-// Only a bounded normalized subject is exported. Mail has no source revision
-// token for this projection; an empty token is deliberate.
+// Export a bounded subject and the live content revision; no body.
 func resolveKnowledge(current func() (*Store, error)) func(context.Context, json.RawMessage) (protocol.IntegrationResult, error) {
 	return func(ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
 		var ref protocol.ResourceRef
@@ -28,7 +27,8 @@ func resolveKnowledge(current func() (*Store, error)) func(context.Context, json
 			return protocol.IntegrationResult{}, err
 		}
 		var title string
-		err = s.db.QueryRowContext(ctx, "SELECT substr(subject,1,128) FROM messages WHERE id=?", id).Scan(&title)
+		var revision int64
+		err = s.db.QueryRowContext(ctx, "SELECT substr(subject,1,128),knowledge_revision FROM messages WHERE id=?", id).Scan(&title, &revision)
 		result := protocol.ResourceLookup{Status: "missing"}
 		if err == nil {
 			title = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
@@ -41,7 +41,7 @@ func resolveKnowledge(current func() (*Store, error)) func(context.Context, json
 				title = "—"
 			}
 			result.Status = "found"
-			result.Resource = &protocol.ResourceProjection{Ref: ref, Title: title}
+			result.Resource = &protocol.ResourceProjection{Ref: ref, Title: title, Revision: strconv.FormatInt(revision,10)}
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return protocol.IntegrationResult{}, err
 		}

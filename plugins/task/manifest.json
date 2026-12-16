@@ -298,6 +298,10 @@
                     {
                         "name": "index-changes",
                         "handler": "pavlith.task.knowledge-index-changes"
+                    },
+                    {
+                        "name": "resource-content",
+                        "handler": "pavlith.task.knowledge-resource-content"
                     }
                 ]
             },

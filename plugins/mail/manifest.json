@@ -241,6 +241,10 @@
                     {
                         "name": "index-changes",
                         "handler": "pavlith.mail.knowledge-index-changes"
+                    },
+                    {
+                        "name": "resource-content",
+                        "handler": "pavlith.mail.knowledge-resource-content"
                     }
                 ]
             },

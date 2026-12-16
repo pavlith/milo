@@ -287,10 +287,6 @@
                     {
                         "name": "resolve",
                         "handler": "pavlith.contact.knowledge-resolve"
-                    },
-                    {
-                        "name": "index-changes",
-                        "handler": "pavlith.contact.knowledge-index-changes"
                     }
                 ],
                 "presentation": {
@@ -306,6 +302,14 @@
                     {
                         "name": "resolve",
                         "handler": "pavlith.contact.knowledge-resolve"
+                    },
+                    {
+                        "name": "resource-content",
+                        "handler": "pavlith.contact.knowledge-resource-content"
+                    },
+                    {
+                        "name": "index-changes",
+                        "handler": "pavlith.contact.knowledge-index-changes"
                     }
                 ]
             },
