@@ -38,7 +38,7 @@
         aria-busy={busy || undefined} aria-current={selected ? "page" : undefined} aria-expanded={expanded} aria-controls={controls} title={attributes.title ?? label}
         data-selected={selected || undefined}>
         {#if icon}{@render icon()}
-        {:else if variant === "section" && expanded !== undefined}<ChevronDown class="disclosure" aria-hidden="true" />{/if}
+        {:else if variant === "section" && expanded !== undefined}<ChevronDown class={["disclosure", !expanded && "collapsed"]} aria-hidden="true" />{/if}
         <span class="label">{label}</span>
         {#if count !== undefined}<span class="count" aria-label={countLabel}>{count}</span>{/if}
         {@render badge?.()}
@@ -98,7 +98,7 @@
     .navigation-item[data-selected], .navigation-item[data-selected]:hover { background: var(--selection); color: var(--selection-foreground); }
     .section { font-weight: 600; }
     .disclosure { transition: transform var(--milo-motion-fast) ease-out; }
-    [aria-expanded="false"] .disclosure { transform: rotate(-90deg); }
+    .disclosure.collapsed { transform: rotate(-90deg); }
     .navigation-item:disabled { opacity: var(--milo-disabled-opacity); cursor: default; }
     .navigation-item :global(svg) { flex-shrink: 0; inline-size: var(--milo-icon-size); block-size: var(--milo-icon-size); }
     .label { flex: 1; min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

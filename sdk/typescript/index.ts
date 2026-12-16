@@ -115,6 +115,7 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     const resourceListeners = new Set<(resources: readonly ActiveResource[]) => void>();
     const refreshListeners = new Set<() => void | Promise<void>>();
     const dataListeners = new Set<() => void>();
+    let dialog = false;
     let connected = false;
     let closed = false;
     let next = 0;
@@ -127,7 +128,7 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
         resourceListeners.clear();
         refreshListeners.clear();
         dataListeners.clear();
-        window.removeEventListener("keydown", dialogKey);
+        if (dialog) window.removeEventListener("keydown", dialogKey);
     };
     function surfaceMessage(type: string, detail?: object) {
         if (!closed) port.postMessage({ type, ...detail });
@@ -186,7 +187,7 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                     theme: event.data.surface.theme, locale: event.data.surface.locale, colors: {},
                 });
                 resources = event.data.resources ?? [];
-                const dialog = event.data.surface.kind === "dialog";
+                dialog = event.data.surface.kind === "dialog";
                 if (dialog) window.addEventListener("keydown", dialogKey);
                 resolve({
                     surface: { ...event.data.surface, locale: appearance.locale },

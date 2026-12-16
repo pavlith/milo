@@ -22,7 +22,7 @@
         if (bridge.surface.id === "pavlith.contact.browser") {
             const resource = bridge.surface.resource;
             const group = resource === "groups" || resource?.startsWith("group:");
-            bridge.setResourceTitle(title(resource), group ? "folder" : undefined);
+            if (!resource?.startsWith("group:")) bridge.setResourceTitle(title(resource), group ? "folder" : undefined);
         }
     }
     function onReturn(bridge: Awaited<ReturnType<typeof connect>>, refresh: () => void) {
@@ -55,7 +55,10 @@
         {:else if bridge.surface.id === "pavlith.contact.browser"}
             <ContactList {client} {locale} resource={bridge.surface.resource}
                 presentation={{ initial: bridge.surfaceState, save: bridge.setSurfaceState }}
-                onGroupsChanged={() => bridge.refreshView("pavlith.contact.sidebar")}
+                onGroupRemoved={(id) => bridge.closeResource("pavlith.contact.browser", "group:" + id, "all")}
+                onContactsRemoved={async (ids) => {
+                    for (const id of ids) await bridge.closeResource("pavlith.contact.editor", id);
+                }}
                 onGroupTitle={(name) => bridge.setResourceTitle(contactTitle(name), "folder")}
                 onDataChanged={bridge.onDataChanged} onReturn={(refresh) => onReturn(bridge, refresh)} />
         {:else if bridge.surface.resource}

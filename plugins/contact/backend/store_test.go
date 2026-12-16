@@ -76,7 +76,7 @@ func TestContactDirectory(t *testing.T) {
 	second := Contact{ID: newID(), Kind: Person, Name: "Анна П.", Notes: "Example",
 		Channels: []ContactChannel{{Kind: "phone", Value: "7123456"}, {Kind: "email", Value: "other@example.test"}}}
 	must(t, store.Save(ctx, second))
-	page, err := store.List(ctx, ListRequest{Search: "АННА СтУдИя", Group: group.ID, Favorite: true, Kind: Person})
+	page, err := store.List(ctx, ListRequest{Search: "АННА СтУдИя", Organization: org.ID, Group: group.ID, Favorite: true, Kind: Person})
 	must(t, err)
 	if len(page.Items) != 1 || page.Items[0].ID != first.ID {
 		t.Fatalf("filtered directory: %+v", page)
@@ -210,5 +210,44 @@ func TestDesktopSearchIncludesAllTypesWithinLimit(t *testing.T) {
 	must(t, err)
 	if len(results) != 0 {
 		t.Fatalf("deleted group still appears in search: %+v", results)
+	}
+}
+
+func TestContactDraftCommitsAvatarWithRevisionCheckedFields(t *testing.T) {
+	ctx := t.Context()
+	store, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer store.Close()
+
+	contact := Contact{ID: newID(), Kind: Person, Name: "Draft"}
+	ref := EntryRef{ID: contact.ID}
+	var buffer bytes.Buffer
+	must(t, jpeg.Encode(&buffer, image.NewRGBA(image.Rect(0, 0, 8, 8)), nil))
+	avatar := base64.StdEncoding.EncodeToString(buffer.Bytes())
+	token := newID()
+	must(t, store.stageAvatar(ctx, avatarStageRequest{ref, token, avatar}))
+	missing, err := store.Contact(ctx, contact.ID)
+	must(t, err)
+	if missing != nil {
+		t.Fatal("staging an avatar created a contact")
+	}
+
+	must(t, store.saveDraft(ctx, saveDraftRequest{contact, token}))
+	saved, err := store.Contact(ctx, contact.ID)
+	must(t, err)
+	if saved == nil || saved.Revision != 1 || saved.Avatar != avatar || saved.Name != contact.Name {
+		t.Fatalf("draft save: %+v", saved)
+	}
+
+	token = newID()
+	must(t, store.stageAvatar(ctx, avatarStageRequest{ref, token, ""}))
+	contact.Name = "Stale edit"
+	if err := store.saveDraft(ctx, saveDraftRequest{contact, token}); err == nil {
+		t.Fatal("stale draft committed")
+	}
+	saved, err = store.Contact(ctx, contact.ID)
+	must(t, err)
+	if saved.Name != "Draft" || saved.Avatar != avatar {
+		t.Fatalf("stale draft changed fields or avatar: %+v", saved)
 	}
 }

@@ -36,15 +36,15 @@
     let alive = true;
     const comparison = latestRequest();
     const presenters = { person: ContactPresenter, organization: ContactPresenter };
-    const detailsRequest = latestRequest();
+    let detailsRequest: AbortController | undefined;
     $effect(() => { if (!editing) onDirty(busy); });
 
-    async function readDetails(value: Contact, current: () => boolean) {
+    async function readDetails(value: Contact, signal: AbortSignal) {
         const [collection, possible, parent] = await Promise.all([
-            client.groups(), value.revision ? client.duplicates(value.id) : Promise.resolve([]),
-            value.organization ? client.get(value.organization) : Promise.resolve(null),
+            client.groups(signal), value.revision ? client.duplicates(value.id, signal) : Promise.resolve([]),
+            value.organization ? client.get(value.organization, signal) : Promise.resolve(null),
         ]);
-        if (!current()) return;
+        if (signal.aborted) return;
         groups = collection;
         duplicates = possible;
         organization = parent?.name ?? "";
@@ -54,24 +54,26 @@
         if (value.revision) onTitle(contactTitle(value.name));
     }
     async function load(background = false) {
-        const current = detailsRequest.begin();
+        detailsRequest?.abort();
+        const request = new AbortController();
+        detailsRequest = request;
         if (!background) loading = true;
         failed = false;
         message = undefined;
         try {
             const ref = resourceContact(resource);
             if (!ref) return;
-            const saved = await client.get(ref.id);
-            if (!current()) return;
+            const saved = await client.get(ref.id, request.signal);
+            if (request.signal.aborted) return;
             const value = saved ?? (mobile && ref.fresh ? blank(ref.id, ref.fresh) : undefined);
             if (value) {
-                await readDetails(value, current);
-                if (!current()) return;
+                await readDetails(value, request.signal);
+                if (request.signal.aborted) return;
                 assign(value);
                 editing = !value.revision;
             } else contact = undefined;
-        } catch { if (current()) failed = true; }
-        finally { if (current()) loading = false; }
+        } catch { if (!request.signal.aborted) failed = true; }
+        finally { if (!request.signal.aborted) loading = false; }
     }
     async function merge() {
         if (!contact || !mergeWith || busy) return;
@@ -124,7 +126,7 @@
                 void load(true);
             }
         });
-        return () => { alive = false; comparison.invalidate(); detailsRequest.invalidate(); release?.(); };
+        return () => { alive = false; comparison.invalidate(); detailsRequest?.abort(); release?.(); };
     });
 </script>
 

@@ -7,13 +7,18 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pavlith/milo/sdk/go/local"
 	_ "modernc.org/sqlite"
 )
 
-type Store struct{ db *sql.DB }
+type Store struct {
+	db       *sql.DB
+	avatarMu sync.Mutex
+	avatars  map[string]stagedAvatar
+}
 
 const schema = `
 CREATE TABLE contacts (
@@ -53,7 +58,7 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 		_ = db.Close()
 		return nil, err
 	}
-	return &Store{db}, nil
+	return &Store{db: db, avatars: make(map[string]stagedAvatar)}, nil
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -214,7 +219,8 @@ func (s *Store) List(ctx context.Context, request ListRequest) (Page, error) {
 	page := Page{Items: []Summary{}}
 	if !textOK(request.Search, 192) || len(request.After) > 512 ||
 		(request.Kind != "" && request.Kind != Person && request.Kind != Organization) ||
-		(request.Group != "" && !validID(request.Group)) {
+		(request.Group != "" && !validID(request.Group)) ||
+		(request.Organization != "" && !validID(request.Organization)) {
 		return page, invalid()
 	}
 	conditions := []string{"1=1"}
@@ -228,6 +234,9 @@ func (s *Store) List(ctx context.Context, request ListRequest) (Page, error) {
 	}
 	if request.Kind != "" {
 		add("c.kind=?", request.Kind)
+	}
+	if request.Organization != "" {
+		add("c.organization=?", request.Organization)
 	}
 	if request.Favorite {
 		add("c.favorite=1")

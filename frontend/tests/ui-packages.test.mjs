@@ -114,7 +114,7 @@ test("shared forms preserve native label and validation associations", () => {
     assert.match(field, /"aria-invalid": error \? true : undefined/);
     for (const path of [
         "plugins/mail/shared/account-form.svelte", "plugins/mail/shared/smtp-form.svelte",
-        "plugins/contact/shared/contact-editor.svelte", "plugins/task/shared/task-editor.svelte",
+        "plugins/contact/shared/contact-fields.svelte", "plugins/task/shared/task-editor.svelte",
         "plugins/drive/shared/directory.svelte",
     ]) {
         const source = read(path);

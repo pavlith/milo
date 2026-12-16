@@ -1,4 +1,4 @@
-import { sectionResource, viewFor } from "./client";
+import { sectionResource, validContactID, viewFor } from "./client";
 
 export type PresentationState = { initial: string | undefined; save: (value: string) => void };
 
@@ -18,6 +18,7 @@ export function directoryState(resource: string, mobile: boolean, initial?: stri
     if (sameSection) {
         if (mobile && typeof saved.search === "string") view.search = saved.search.slice(0, 64);
         if (!view.kind && (saved.kind === "person" || saved.kind === "organization")) view.kind = saved.kind;
+        if (!mobile && validContactID(saved.organization)) view.organization = saved.organization;
         if (saved.favorite === true) view.favorite = true;
         if (!view.group && typeof saved.group === "string") view.group = viewFor("group:" + saved.group).group;
         if (saved.sort === "reverse" || saved.sort === "updated") view.sort = saved.sort;

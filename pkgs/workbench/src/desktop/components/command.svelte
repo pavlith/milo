@@ -39,15 +39,15 @@
     const { preferences } = useWorkbenchPresentation();
     let groups = $state.raw<readonly SearchGroup[]>([]);
     let selected = $state("");
+    let input = $state<HTMLInputElement | null>(null);
+    let shortcutList = $state<HTMLDivElement>();
+    let finishSelection: (() => void) | undefined;
+    const { searches, createSearchSession, lifetime } = untrack(() => runtime);
     let scope = $state("");
     const scopes = $derived([...new Map($searches.flatMap((provider) =>
         provider.scope ? [[provider.scope, provider.label] as const] : []
     ))]);
     const searchScope = $derived(scopes.some(([id]) => id === scope) ? scope : undefined);
-    let input = $state<HTMLInputElement | null>(null);
-    let shortcutList = $state<HTMLDivElement>();
-    let finishSelection: (() => void) | undefined;
-    const { searches, createSearchSession, lifetime } = untrack(() => runtime);
     const session = createSearchSession((update) => (groups = update));
     onDestroy(() => {
         session.cancel();

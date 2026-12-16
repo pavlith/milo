@@ -51,11 +51,21 @@ All contribution IDs are unique within the manifest and start with the plugin ID
 
 Editors are singletons by default. To open individual resources, declare an editor with `"resource": true` and an owned action with `"editor"` set to that editor ID and `"acceptsArguments": true`. Invoke the action with `bridge.invoke({ id, args: { resource } })` and the `action.invoke` grant. The action requires exactly one nonempty opaque string, up to 512 UTF-8 bytes. The renderer receives it as `surface.resource` on Linux and `tab.resource` in the trusted Android component. The Workbench uses the editor type and resource to focus an existing tab in the current group or open a new one. The plugin interprets the reference and checks it against its own data. Keep credentials and message bodies out of resource references.
 
+### Opening modal editors
+
+Declare `dialogs` entries with `id`, `title`, optional localization metadata, `resource` and `compact`. An action's `dialog` points to a dialog owned by the same plugin. `acceptsArguments` matches `resource`. A resource dialog accepts one `resource` argument, like a resource editor. Your existing `action.register` and `action.invoke` grants cover registration and bridge invocation. A resource editor action can declare its owned `activity` to reveal its sidebar on navigation.
+
+When the action runs, Workbench opens the declared dialog above the layout and mounts a new isolated UI surface with `bridge.surface.kind === "dialog"`. Use the surface ID and optional resource to load the form. Report change and save state with `bridge.setDialogStatus(dirty, saving)`. Use `bridge.requestDialogClose()` for Cancel and `bridge.completeDialog()` after the durable operation succeeds. Workbench handles Escape, dirty confirmation, focus restoration, quit and owner deactivation. The status and close messages address the authenticated dialog instance.
+
+Use `bridge.dataChanged()` after durable changes so same-activation surfaces subscribed via `bridge.onDataChanged()` and the owner's active search can refresh. Use `bridge.updateResourceTitles(editor, resource, title, icon?)` to rename matching open tabs of an owned resource. Use `bridge.closeResource(editor, resource, fallback?)` after removing a resource to retire its tabs and recent-close entries. The optional fallback belongs to the same resource editor and opens if the removed resource was focused. Workbench applies the existing dirty-editor protection.
+
 ### Sidebar navigation contributions
 
 A primary view entry can include `navigation` with an `action` ID and an optional `resource` string. Milo renders the entry as a standard navigation item and selects it when the focused editor tab matches the action’s editor and resource. Reference an editor action declared by the same plugin. Resource editor actions require a nonempty resource of at most 512 UTF-8 bytes. Singleton editor actions omit `resource`. Navigation items belong to their activity and use the manifest order.
 
 Drive declares two navigation entries for its root and trash. Both reference the same owned editor action, with `root` and `trash` as their respective resources. The Workbench dispatches the action with the plugin owner and checks the requested editor through the existing runtime path. The resulting editor still runs in the isolated plugin surface. Packages with `navigation` require a Core that supports the field.
+
+Declare `sidebarActions` to place existing actions next to an owned activity or view. Each entry supplies its own ID, `target`, `action` and `placement` (`header`, `create`, `inline` or `overflow`). Optional `args` use the action's existing reference contract. Use `order` for menu ordering and `title`, `titleKey` and `icon` to override the action presentation. `visibility: "hover-focus"` applies to header and inline items. Use `destructive` for destructive controls. Inline entries target navigation views. Inside a custom isolated surface, compose NavigationItem with typed row actions that use the same UI controls and invoke the plugin's owned actions.
 
 ### Menu contributions
 
@@ -304,6 +314,8 @@ The Go SDK also accepts `protocol.MessageRef{Key: "greeting", Args: []string{"Mi
 The optional shared stylesheet `sdk/typescript/settings.css` provides semantic, responsive settings content, group, heading, row, copy, action and select classes. Bundle it into the plugin frontend; do not rely on host DOM or stylesheet inheritance. Use the existing color tokens, plugin-owned translations and platform-appropriate controls. Keep the page title in the host, organize plugin content into groups, and retain touch-sized controls in bundled Android settings. The Mail plugin demonstrates the shared layout. Active desktop plugins with registered settings pages expose shortcuts in Settings → Plugins.
 
 ### Primary Sidebar refresh
+
+Return the refresh Promise from `bridge.onRefresh` so Workbench keeps the control busy until it settles. Old API v1 surfaces can continue to use synchronous callbacks.
 
 A desktop primary view can opt into the host header refresh button with `bridge.onRefresh(listener)`. Register the listener when the view mounts and call the returned unsubscribe during teardown. The Workbench shows the button only while a listener is registered on the authenticated view port. Refresh should reload local view data without resetting navigation or recreating the frame. It is not a request to synchronize remote data. Other surfaces and older packages remain compatible; they do not gain a refresh button automatically. Primary Sidebar visibility remains controlled by the activity bar and Workbench layout actions.
 

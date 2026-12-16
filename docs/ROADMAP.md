@@ -7,7 +7,7 @@
 - UI01–UI02 implemented the shared UI inventory, tokens, density and plugin appearance contract. `task ai:check`, the Workbench and Mail frontend builds, and a Chromium smoke for density, focus, appearance and reduced motion passed. Native platform acceptance belongs to UI08. [Design system](DESIGN_SYSTEM.md)
 - Desktop 10.3.6 covers final cleanup, measurements and native X11/Wayland regression. Implemented increments with pending checks are listed below.
 - Linux Desktop is the active target. Android development and parity work are frozen. Android CI remains available through manual dispatch. [Android foundation](MOBILE.md)
-- WUI01–WUI12 consolidate the desktop Workbench and plugin UI. [Stage status and continuation](stages/desktop/workbench.md#workbench-ui-consolidation)
+- CT01–CT06 refine Contacts on Linux, including modal forms, Header search and the shared Sidebar action standard. The broader WUI cycle is paused during Contacts acceptance. [Contacts stage](stages/plugins/contact.md) · [WUI stage](stages/desktop/workbench.md#workbench-ui-consolidation)
 - Mail 11.2 verifies IMAP account setup and manual Inbox sync on Linux. Stage 11.3 extends folder browsing and adds local search. [Mail stages](stages/plugins/mail.md)
 
 ## Shared UI

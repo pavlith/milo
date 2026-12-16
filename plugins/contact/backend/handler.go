@@ -33,9 +33,10 @@ func DesktopHandler() milo.Handler {
 func handler(search func(*Store, context.Context, protocol.Query) ([]protocol.Result, error)) milo.Handler {
 	return local.Handler(ID, Open, local.Operations[*Store]{
 		Actions: map[string]func(*Store, context.Context, map[string]string) error{
-			"save":       local.ActionJSON((*Store).Save),
-			"batch":      local.ActionJSON((*Store).Batch),
-			"group-save": local.ActionJSON((*Store).SaveGroup),
+			"save":         local.ActionJSON((*Store).saveDraft),
+			"stage-avatar": local.ActionJSON((*Store).stageAvatar),
+			"batch":        local.ActionJSON((*Store).Batch),
+			"group-save":   local.ActionJSON((*Store).SaveGroup),
 			"group-delete": local.ActionJSON(func(s *Store, ctx context.Context, ref EntryRef) error {
 				return s.DeleteGroup(ctx, ref.ID, ref.Revision)
 			}),

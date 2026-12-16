@@ -51,18 +51,20 @@
         onStatus(dirty, true);
         failed = false;
         try {
-            // Fields and avatars have separate revision-checked operations.
-            // Keep each acknowledged revision so a failed image can be retried.
-            if (!snapshot.revision || fingerprint(snapshot) !== baseline) {
-                await client.save(snapshot);
-                snapshot.revision++;
-                draft.revision = snapshot.revision;
-                baseline = fingerprint(snapshot);
-            }
-            if (image !== baselineAvatar) {
-                await client.avatar(snapshot, image);
-                draft.revision++;
-                baselineAvatar = image;
+            if (modal) {
+                await client.saveDraft(snapshot, image !== baselineAvatar ? image : undefined);
+            } else {
+                if (!snapshot.revision || fingerprint(snapshot) !== baseline) {
+                    await client.save(snapshot);
+                    snapshot.revision++;
+                    draft.revision = snapshot.revision;
+                    baseline = fingerprint(snapshot);
+                }
+                if (image !== baselineAvatar) {
+                    await client.avatar(snapshot, image);
+                    draft.revision++;
+                    baselineAvatar = image;
+                }
             }
             saved(snapshot);
         } catch { failed = true; }

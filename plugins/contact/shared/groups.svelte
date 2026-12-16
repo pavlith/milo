@@ -14,8 +14,9 @@
     import { newID, type ContactClient, type Group } from "./client";
     import GroupForm from "./group-form.svelte";
     import type { Translate } from "./i18n";
-    let { client, groups, t, refresh, open, mobile = false }: {
+    let { client, groups, t, refresh, open, onGroupRemoved, mobile = false }: {
         client: ContactClient; groups: readonly Group[]; t: Translate; refresh: () => void; open: (id: string) => void; mobile?: boolean;
+        onGroupRemoved?: (id: string) => Promise<boolean>;
     } = $props();
     let deletion = $state<Group>();
     let confirm: ConfirmDialog;
@@ -28,7 +29,7 @@
     function edit(group: Group, origin: HTMLElement) {
         if (!mobile) {
             failed = false;
-            void (group.revision ? client.editGroup(group.id) : client.createGroup()).catch(() => { failed = true; });
+            void client.editGroup(group.id).catch(() => { failed = true; });
             return;
         }
         formOrigin = origin;
@@ -49,11 +50,16 @@
             deletion = undefined;
             if (editing?.id === group.id) editing = undefined;
             refresh();
+            if (onGroupRemoved) {
+                try { failed = !await onGroupRemoved(group.id); }
+                catch { failed = true; }
+            }
         } finally { busy = false; }
     }
 </script>
 
 <div class="plugin-stack" bind:this={surface} tabindex="-1">
+    {#if mobile}
     <Toolbar aria-label={t("groups")}>
         <Button variant="primary" disabled={busy || !!editing}
             onclick={(event: MouseEvent & { currentTarget: HTMLElement }) =>
@@ -61,6 +67,7 @@
             <PlusIcon aria-hidden="true" />{t("newGroup")}
         </Button>
     </Toolbar>
+    {/if}
     {#if failed}<ErrorState message={t("actionFailed")} />{/if}
     {#if editing}
         <GroupForm {client} {t} group={editing} saved={() => { void closeForm(); refresh(); }} cancel={closeForm} />

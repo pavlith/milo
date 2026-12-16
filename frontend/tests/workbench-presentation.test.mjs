@@ -75,7 +75,7 @@ test("header action overflow keeps registry order and text actions reachable at 
 
 test("desktop shell shares non-wrapping chrome without replacing pane or menu contracts", () => {
     const root = "pkgs/workbench/src/desktop/components/";
-    for (const component of ["workbench-header.svelte", "sidebar-part.svelte", "panel.svelte", "status-bar.svelte"]) {
+    for (const component of ["workbench-header.svelte", "panel.svelte", "status-bar.svelte"]) {
         const source = read(root + component);
         assert.match(source, /@milo-platform\/ui\/toolbar/);
         assert.match(source, /<Toolbar variant="chrome"/);
@@ -86,6 +86,9 @@ test("desktop shell shares non-wrapping chrome without replacing pane or menu co
     assert.match(header, /actions\.invoke\(item\.action, item\.owner\)/);
     const layout = read(root + "workbench-layout.svelte");
     const sidebar = read(root + "sidebar-part.svelte");
+    const sidebarHeader = read("pkgs/ui/src/components/sidebar/sidebar-header.svelte");
+    assert.match(sidebar, /<Sidebar.SidebarHeader/);
+    assert.match(sidebarHeader, /<Toolbar variant="chrome"/);
     assert.match(sidebar, /<Sidebar.NavigationItem/);
     assert.match(sidebar, /selected=\{isActive\}/);
     assert.match(sidebar, /data-workbench-focus/);

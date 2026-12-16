@@ -41,6 +41,14 @@ For paginated workspaces, build a `CollectionView` from the plugin SDK. Compose 
 
 Current consumers include the four first-party plugin lists, Mail and Contacts bulk actions, Drive breadcrumbs, Mail connection and settings forms, Contacts/My Tasks editors, and Logger feedback. Complete Workbench adoption in UI05 and remaining domain composition in UI06.
 
+### Sidebar and modal composition
+
+Use SidebarHeader for container and pane geometry. Put the title or disclosure at the start and Refresh, Create and overflow controls at the end. Use SidebarIconAction for compact buttons and SidebarActionMenu for ordered, keyboard-operable menus. Reveal hover/focus controls through their own header or row. Keep their space reserved and keep busy controls visible.
+
+Use NavigationItem for a selected or expandable row in a Sidebar. Its section variant supplies disclosure typography and a caret. Nested rows use the shared indentation and reserve width for actions. Labels truncate at the available width and retain their full accessible name. Row actions are sibling buttons, with always, hover/focus or overflow policies. Use semantic selection and destructive colors. Use the same LoadingState, EmptyState and ErrorState as collections.
+
+Use DialogHeader and DialogTitle for the modal title and ModalForm for the scrollable body and DialogFooter. The footer keeps Cancel and Save or Create in view as the fields scroll. Disable submission for invalid or pending forms. Keep the form and its error visible after failure. Use the Workbench dialog lifecycle for an isolated plugin's dirty-close confirmation.
+
 ## Using the tokens
 
 Use semantic surfaces and text colors, including `background`, `popover`, `muted` and `sidebar`. Use `accent` for hover, `pressed` for active controls and `selection` with `selection-foreground` for persistent selection. Use the status roles for feedback. Use the existing light and dark palette values from the theme package. Use Tailwind semantic mappings in utility classes and the same CSS custom properties in shared native recipes. Use the named geometry and layers for Workbench chrome, overlays, resize handles and thin scrollbars.
@@ -72,7 +80,7 @@ UI01–UI02 baseline on `8a1f1f2` measured 87 Workbench assets, 1,175,449 bytes 
 
 Run `task ui:playground` and open `http://127.0.0.1:9245/playground.html` (or the configured Vite port). This separate development HTML entry uses the actual UI and View packages, without Go bindings, native runtime or plugin sessions. The default production entry remains `index.html`. The examples use synthetic data and English fixture labels only; they are not shipped as a user-facing settings page.
 
-Exercise Light/Dark, Compact/Comfortable/Touch, available width and 320/360/412/768 px preview widths. Check form labels, required/invalid states, disabled/loading actions, search clear and focus, confirmation success/failure, menu focus recovery, lists, tables and boards. Use the 1,000-row list scenario for manual profiling. Width presets constrain the fixture, not the browser viewport: also resize the actual browser viewport for media-query and overlay checks.
+Exercise Light/Dark, Compact/Comfortable/Touch, available width and 320/360/412/768 px preview widths. The Files sidebar fixture covers Refresh, Create, inline and overflow actions, truncation, selection and a contributed modal form. Check form labels, required/invalid states, disabled/loading actions, search clear and focus, confirmation success/failure, menu focus recovery, lists, tables and boards. Use the 1,000-row list scenario for manual profiling. Width presets constrain the fixture, not the browser viewport: also resize the actual browser viewport for media-query and overlay checks.
 
 ### Performance measurements
 

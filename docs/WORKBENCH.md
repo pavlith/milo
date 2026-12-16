@@ -102,6 +102,10 @@ Trusted host code contributes a `ViewDescriptor` through `ContributionRegistry`.
 
 The active activity forms the primary container. Available secondary contributions form the secondary container. Both use `SidebarPart`, and each component contribution renders in a `ViewPane`. A container with multiple panes has disclosure buttons and keeps each refresh action beside its pane. A single pane uses the container header, with the activity title in Primary and the view title in Secondary. A pane mounts on its first visible expansion. Collapsing it retains its mounted state, and switching containers or removing its contribution disposes its component. The pane’s layout menu moves a pane up or down among its siblings. A primary contribution that opts in with `movable` can move into Secondary or return to its original activity. If an activity’s views have all moved, the Activity Bar opens Secondary. The Workbench moves keyboard focus to the relocated pane’s layout menu. Preferences use view IDs, and the Workbench resolves them against available contributions on each projection. Temporarily deactivated contributions recover their placement when they return. Reset Layout clears collapse, ordering and placement preferences, while PaneForge continues to store pane sizes.
 
+Container and view actions reference the shared ActionRegistry. A container can put actions in its header, the Create menu or the overflow menu. Navigation views can also declare inline actions. The renderer uses action availability and ownership at dispatch, with metadata for order, label, icon, visibility and destructive intent. An activity contributes to the container header, and the sole view's header actions join it when there is one pane.
+
+Header controls reserve their width. Refresh is revealed on header hover or keyboard focus within the header and stays visible while its handler is running. It ignores repeat activation until the handler settles. Create is always visible for a header with Create actions. Its compact menu follows the declared order and restores focus to the trigger when dismissed.
+
 External UI runs in the isolated plugin iframe. The host adapts its validated manifest entry into a custom view and chooses the container. Typed data renderers such as list, table, tree and board are available inside that surface. [Plugin UI](PLUGINS.md#standard-collection-ui)
 
 ## Unified Header
@@ -111,6 +115,12 @@ Milo uses Wails 3 frameless mode on Linux. Empty Header space uses Wails drag re
 The search button in the header opens Search and shows its registered shortcut in the tooltip. Search and Command Palette share one dialog. File opens the palette and can quit the native app. Edit opens Settings. View controls the three panes, offers Focus Mode and Reset Layout, and exposes editor operations including split, navigation, focus and close. It also opens Output and the Notification Center. Help opens Welcome. Menubar supports keyboard navigation and View exposes each pane's open state as a checkmark.
 
 Customize Layout offers the same layout commands as View and the Command Palette, with checked states for pane visibility and Focus Mode. A divider separates layout controls from native window buttons. At widths below 960 CSS pixels all contributed Header Actions appear in the overflow menu. At wider widths up to two icon actions appear inline, with the remaining actions in overflow. The Command Center and window controls use the shared tooltip provider.
+
+Use the source selector in Search to choose all providers or one registered scope. Providers keep their own cancellation, timeout, result limit and action routing. An isolated plugin can invalidate its provider's results when it acknowledges a data change. A declarative editor action can reveal its own activity when routing to a collection, such as a saved group.
+
+### Plugin modal editors
+
+Declare a dialog contribution and bind it to an action. Workbench creates an owner-scoped dialog in a shadcn-svelte portal and mounts the plugin document in its sandbox inside that dialog. The outer Dialog supplies the title, focus trap and dismissal controls. The plugin supplies the fields, scrollable content and footer. Escape and Cancel use the same close request. A pending save blocks dismissal, and a dirty form prompts for discard. Window close and plugin deactivation use the same protection. Successful completion unmounts the surface and restores focus to the invoker. [SDK dialog contract](PLUGINS.md#opening-modal-editors)
 
 ## Menu Registry
 

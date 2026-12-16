@@ -27,7 +27,7 @@ func BundledManifest() protocol.Manifest {
 		return item.ID == manifest.ID+".browser"
 	})
 	manifest.Contributes.Actions = slices.DeleteFunc(manifest.Contributes.Actions, func(item protocol.Action) bool {
-		return item.Editor == manifest.ID+".browser" || item.Dialog != ""
+		return item.Editor == manifest.ID+".browser" || item.Dialog != "" || item.ID == manifest.ID+".stage-avatar"
 	})
 	return manifest
 }

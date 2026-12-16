@@ -65,12 +65,13 @@ type Summary struct {
 }
 
 type ListRequest struct {
-	Search   string `json:"search"`
-	Kind     string `json:"kind"`
-	Favorite bool   `json:"favorite"`
-	Group    string `json:"group"`
-	Sort     string `json:"sort"`
-	After    string `json:"after"`
+	Organization string `json:"organization,omitempty"`
+	Search       string `json:"search"`
+	Kind         string `json:"kind"`
+	Favorite     bool   `json:"favorite"`
+	Group        string `json:"group"`
+	Sort         string `json:"sort"`
+	After        string `json:"after"`
 }
 
 type Page struct {

@@ -26,7 +26,7 @@
     } = $props();
 
     const { translate: t } = useWorkbenchPresentation();
-    const actions = useActions();
+    const registry = useActions();
     const navigation = $derived(container.views.filter((view): view is NavigationView => view.kind === "navigation"));
     const panes = $derived(container.views.filter((view): view is ComponentView => view.kind === "custom"));
     const single = $derived(!navigation.length && panes.length === 1 ? panes[0] : undefined);
@@ -42,13 +42,13 @@
     }
 
     function inlineActions(item: NavigationView) {
-        $actions;
-        return sidebarControls([item], actions, $t).filter(({ placement }) => placement === "inline");
+        $registry;
+        return sidebarControls([item], registry, $t).filter(({ placement }) => placement === "inline");
     }
 
     function actionDisabled(item: NavigationView) {
-        $actions;
-        return actions.status(item.action, item.owner) !== "enabled";
+        $registry;
+        return registry.status(item.action, item.owner) !== "enabled";
     }
 </script>
 
@@ -96,7 +96,7 @@
                 ...(single ? [single] : []),
             ]} />
             {#if container.location === "secondary"}
-                <ShellAction label={$t("workbench.layout.close", title)} onclick={() => void actions.invoke({ id: paneAction(container.location) })}>
+                <ShellAction label={$t("workbench.layout.close", title)} onclick={() => void registry.invoke({ id: paneAction(container.location) })}>
                     <X />
                 </ShellAction>
             {/if}
@@ -110,7 +110,7 @@
                         {#each navigation as item (item.id)}
                             {@const isActive = item.isActive?.(activeTab) ?? false}
                             <Sidebar.MenuItem>
-                                <Sidebar.NavigationItem label={$t(item.title)} selected={isActive} disabled={actionDisabled(item)} actionItems={inlineActions(item)} onclick={() => void actions.invoke(item.action, item.owner)}>
+                                <Sidebar.NavigationItem label={$t(item.title)} selected={isActive} disabled={actionDisabled(item)} actionItems={inlineActions(item)} onclick={() => void registry.invoke(item.action, item.owner)}>
                                     {#snippet icon()}{#if item.icon}<item.icon class="size-toolbar-icon" aria-hidden="true" />{/if}{/snippet}
                                 </Sidebar.NavigationItem>
                             </Sidebar.MenuItem>

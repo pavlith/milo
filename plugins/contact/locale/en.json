@@ -115,5 +115,6 @@
     "search_contact": "Contact · {0}",
     "search_organization": "Organization · {0}",
     "search_group": "Group",
-    "confirmNamedGroup": "Delete the group “{0}”? Its contacts will stay in Contacts and will be removed from this group."
+    "confirmNamedGroup": "Delete the group “{0}”? Its contacts will stay in Contacts and will be removed from this group.",
+    "filterOrganization": "Filter by organization"
 }

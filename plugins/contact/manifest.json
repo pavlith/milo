@@ -151,6 +151,12 @@
                 "titleKey": "editGroup",
                 "dialog": "pavlith.contact.edit-group-dialog",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.contact.stage-avatar",
+                "title": "Prepare avatar",
+                "titleKey": "avatar",
+                "acceptsArguments": true
             }
         ],
         "searchProviders": [

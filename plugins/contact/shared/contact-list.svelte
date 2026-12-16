@@ -6,7 +6,7 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
-    import { clearSelection, resolveSelection, selectedCount, selectPage } from "@milo-platform/view/selection";
+    import { clearSelection, reconcileSelection, resolveSelection, selectedCount, selectPage } from "@milo-platform/view/selection";
     import { onMount, tick, untrack } from "svelte";
     import { Button, buttonVariants } from "@milo-platform/ui/button";
     import { Checkbox } from "@milo-platform/ui/checkbox";
@@ -19,16 +19,18 @@
     import { FilterButton, ValueSelector } from "@milo-platform/view/filters";
     import { GroupedList, ListView, ListItem } from "@milo-platform/view/list";
     import { EmptyState } from "@milo-platform/ui/empty-state";
-    import { latestRequest, paged } from "@milo-platform/view/pagination";
+    import { paged } from "@milo-platform/view/pagination";
     import ContactRoundIcon from "@lucide/svelte/icons/contact-round";
     import BuildingIcon from "@lucide/svelte/icons/building-2";
     import CheckSquareIcon from "@lucide/svelte/icons/square-check";
+    import PencilIcon from "@lucide/svelte/icons/pencil";
     import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
     import FilterIcon from "@lucide/svelte/icons/list-filter";
     import PlusIcon from "@lucide/svelte/icons/plus";
     import SettingsIcon from "@lucide/svelte/icons/sliders-horizontal";
     import StarIcon from "@lucide/svelte/icons/star";
     import TrashIcon from "@lucide/svelte/icons/trash-2";
+    import ContactPicker from "./contact-picker.svelte";
     import ContactPresenter from "./contact-presenter.svelte";
     import ContactMultiSelect from "./contact-multi-select.svelte";
     import ContactsTabs from "./contacts-tabs.svelte";
@@ -37,10 +39,12 @@
     import { viewFor, type BatchOperation, type ContactClient, type Group, type Summary, type View } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource = "all", mobile = false, onGroupTitle, onReturn, onGroupsChanged, onDataChanged, presentation }: {
+    let { client, locale, resource = "all", mobile = false, onGroupTitle, onReturn, onGroupRemoved, onContactsRemoved, onDataChanged, presentation }: {
         client: ContactClient; locale: Locale; resource?: string; mobile?: boolean; onGroupTitle?: (name: string) => void;
         onReturn?: (refresh: () => void) => () => void;
-        onGroupsChanged?: () => void; onDataChanged?: (refresh: () => void) => () => void; presentation?: PresentationState;
+        onGroupRemoved?: (id: string) => Promise<boolean>;
+        onContactsRemoved?: (ids: string[]) => Promise<void>;
+        onDataChanged?: (refresh: () => void) => () => void; presentation?: PresentationState;
     } = $props();
     const restored = untrack(() => directoryState(resource, mobile, presentation?.initial));
     let t = $derived(translator(locale));
@@ -57,10 +61,15 @@
     let sectionGroup = $derived(groups.find((group) => "group:" + group.id === section));
     let scope = $derived(viewFor(section));
     let missingGroup = $derived(groupsLoaded && !!scope.group && !sectionGroup);
+    let organizationName = $state("");
+    let organizationOpen = $state(false);
+    let organizationVersion = $state(0);
     let canGroup = $derived(groups.length > 0 && !scope.group);
     let filters = $derived([
         ...(!scope.kind && view.kind ? [{ id: "kind", label: t(view.kind), clear: () => { view.kind = ""; } }] : []),
         ...(!scope.favorite && view.favorite ? [{ id: "favorite", label: t("favorites"), clear: () => { view.favorite = false; } }] : []),
+        ...(view.organization ? [{ id: "organization", label: organizationName || t("organization"),
+            clear: () => { view.organization = undefined; } }] : []),
         ...(!scope.group && view.group ? [{ id: "group", label: groups.find(({ id }) => id === view.group)?.name ?? t("groups"),
             clear: () => { view.group = ""; } }] : []),
     ]);
@@ -86,7 +95,7 @@
             { id: "delete", label: t("delete"), destructive: true, disabled: busy, run: (origin) => askDelete([item], origin) },
         ] }];
     });
-    const groupsRequest = latestRequest();
+    let groupsRequest: AbortController | undefined;
     const list = paged((after, signal) => client.list($state.snapshot(view), after, signal), "", (item: Summary) => item.id);
     let searching = $derived(!!view.search.trim() || filters.length > 0);
     let empty = $derived(list.loaded && !list.loading && !list.failed && !list.items.length);
@@ -100,11 +109,29 @@
 
     $effect(() => {
         void loadGroups();
-        return () => groupsRequest.invalidate();
+        return () => groupsRequest?.abort();
     });
 
     $effect(() => {
         if (sectionGroup) onGroupTitle?.(sectionGroup.name);
+    });
+
+    $effect(() => {
+        organizationVersion;
+        const id = view.organization;
+        if (!id) {
+            organizationName = "";
+            return;
+        }
+        const request = new AbortController();
+        void client.get(id, request.signal).then((organization) => {
+            if (request.signal.aborted) return;
+            if (organization?.kind === "organization") organizationName = organization.name;
+            else view.organization = undefined;
+        }).catch(() => {
+            if (!request.signal.aborted) organizationName = "";
+        });
+        return () => request.abort();
     });
 
     onMount(() => {
@@ -142,7 +169,7 @@
 
     $effect(() => {
         section;
-        view.search; view.kind; view.favorite; view.group; view.sort;
+        view.search; view.kind; view.favorite; view.group; view.sort; view.organization;
         untrack(() => {
             selection = clearSelection();
             const pages = firstQuery ? restored.pages : 1;
@@ -173,20 +200,29 @@
         else void launch(() => client.browse(next));
     }
     async function loadGroups() {
-        const current = groupsRequest.begin();
+        groupsRequest?.abort();
+        const request = new AbortController();
+        groupsRequest = request;
         groupError = false;
         try {
-            const loaded = await client.groups();
-            if (current()) {
+            const loaded = await client.groups(request.signal);
+            if (!request.signal.aborted) {
                 groups = loaded;
                 groupsLoaded = true;
+                if (view.group && !scope.group && !loaded.some(({ id }) => id === view.group)) view.group = "";
+                if (batchGroup && !loaded.some(({ id }) => id === batchGroup)) batchGroup = "";
             }
-        } catch { if (current()) groupError = true; }
+        } catch { if (!request.signal.aborted) groupError = true; }
+    }
+    async function refreshList() {
+        await list.refresh();
+        if (list.loading || list.failed) return;
+        selection = reconcileSelection(selection, new Set(list.items.map(({ id }) => id)));
     }
     function refresh() {
-        selection = clearSelection();
         void loadGroups();
-        if (section !== "groups") void list.refresh();
+        organizationVersion++;
+        if (section !== "groups") void refreshList();
     }
     function toggleSelection() {
         selectMode = !selectMode;
@@ -202,7 +238,7 @@
         await launch(async () => {
             await client.batch(operation, items, group);
             selection = clearSelection();
-            await list.refresh();
+            await refreshList();
         });
         busy = false;
     }
@@ -216,9 +252,11 @@
         busy = true;
         failed = false;
         try {
+            const removed = deletion.map(({ id }) => id);
             await client.batch("delete", deletion);
             selection = clearSelection();
-            await list.refresh();
+            await onContactsRemoved?.(removed);
+            await refreshList();
         } finally {
             busy = false;
         }
@@ -254,15 +292,15 @@
     {/if}
     {#if section === "groups"}
         {#if groupsLoaded}
-            <Groups {client} {groups} {t} {mobile} refresh={() => { void loadGroups(); onGroupsChanged?.(); }} open={openGroup} />
+            <Groups {client} {groups} {t} {mobile} refresh={loadGroups} {onGroupRemoved} open={openGroup} />
         {:else if !groupError}
             <LoadingState message={t("loading")} />
         {/if}
     {:else if missingGroup}
         <EmptyState class="contact-empty" message={t("groupMissing")}>
             {#snippet action()}
-                <Button variant="outline" onclick={() => mobile ? switchSection("groups") : launch(() => client.browse("groups"))}>
-                    {t("manageGroups")}
+                <Button variant="outline" onclick={() => mobile ? switchSection("groups") : launch(() => client.browse("all"))}>
+                    {t(mobile ? "manageGroups" : "all")}
                 </Button>
             {/snippet}
         </EmptyState>
@@ -343,7 +381,7 @@
 
 {#snippet directoryActions()}
     <div class="contact-directory-actions">
-        {#if !scope.kind || !scope.favorite || canGroup}
+        {#if !scope.kind || !scope.favorite || canGroup || (!mobile && scope.kind !== "organization")}
             <Popover.Root>
                 <Popover.Trigger class={buttonVariants({ variant: "ghost", size: "icon", class: "contact-filter-trigger" })}
                     data-active={filters.length > 0 || undefined} aria-label={t("filters")} title={t("filters")}>
@@ -352,8 +390,22 @@
                 </Popover.Trigger>
                 <Popover.Content align="end" class="contact-popover" aria-label={t("filters")}>
                     {#if !scope.kind}
-                        <ValueSelector label={t("kind")} value={view.kind} change={(kind) => { view.kind = kind; }}
+                        <ValueSelector label={t("kind")} value={view.kind} change={(kind) => { view.kind = kind; if (kind === "organization") view.organization = undefined; }}
                             options={[{ value: "", label: t("everyone") }, { value: "person", label: t("person") }, { value: "organization", label: t("organization") }]} />
+                    {/if}
+                    {#if !mobile && view.kind !== "organization"}
+                        <Popover.Root bind:open={organizationOpen}>
+                            <Popover.Trigger class={buttonVariants({ variant: "outline" })}>
+                                <BuildingIcon aria-hidden="true" />{organizationName || t("filterOrganization")}
+                            </Popover.Trigger>
+                            <Popover.Content align="start" class="contact-popover" aria-label={t("filterOrganization")}>
+                                <ContactPicker {client} {t} kind="organization" select={(item) => {
+                                    view.organization = item.id;
+                                    organizationName = item.name;
+                                    organizationOpen = false;
+                                }} />
+                            </Popover.Content>
+                        </Popover.Root>
                     {/if}
                     {#if canGroup}
                         <ValueSelector label={t("groups")} value={view.group} change={(group) => { view.group = group; }}
@@ -387,7 +439,7 @@
                 <Button variant="ghost" disabled={list.loading} onclick={() => { refresh(); optionsOpen = false; }}>{t("reload")}</Button>
             </Popover.Content>
         </Popover.Root>
-        {@render newContact()}
+        {#if mobile}{@render newContact()}{/if}
     </div>
 {/snippet}
 
@@ -430,6 +482,9 @@
             <ContextMenuTrigger>{@render rowButton()}</ContextMenuTrigger>
             <ContextMenuContent class="contact-menu">
                 <ContextMenuItem onSelect={() => launch(() => client.open(item.id))}>{t("open")}</ContextMenuItem>
+                <ContextMenuItem disabled={busy} onSelect={() => launch(() => client.edit(item.kind, item.id))}>
+                    <PencilIcon aria-hidden="true" />{t("edit")}
+                </ContextMenuItem>
                 <ContextMenuItem disabled={busy} onSelect={() => toggleFavorite(item)}>
                     <StarIcon aria-hidden="true" />{t(item.favorite ? "unfavorite" : "favorite")}
                 </ContextMenuItem>
@@ -460,6 +515,9 @@
                     <EllipsisIcon aria-hidden="true" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" class="contact-menu">
+                    <DropdownMenuItem disabled={busy} onSelect={() => launch(() => client.edit(item.kind, item.id))}>
+                        <PencilIcon aria-hidden="true" />{t("edit")}
+                    </DropdownMenuItem>
                     <DropdownMenuItem disabled={busy} onSelect={() => toggleFavorite(item)}>
                         <StarIcon aria-hidden="true" />{t(item.favorite ? "unfavorite" : "favorite")}
                     </DropdownMenuItem>

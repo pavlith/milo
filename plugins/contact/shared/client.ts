@@ -14,7 +14,7 @@ export type Summary = Ref & {
     name: string; kind: Kind; organization: string; jobTitle: string;
     email: string; phone: string; favorite: boolean;
 };
-export type View = { search: string; kind: "" | Kind; favorite: boolean; group: string; sort: "name" | "reverse" | "updated" };
+export type View = { search: string; kind: "" | Kind; favorite: boolean; group: string; organization?: string; sort: "name" | "reverse" | "updated" };
 export type BatchOperation = "delete" | "favorite" | "unfavorite" | "group" | "ungroup";
 
 export function blank(id: string, kind: Kind): Contact {
@@ -51,9 +51,17 @@ export function contactClient(bridge: OwnedTransport, dataChanged?: () => void) 
     return {
         list: (view: View, after = "", signal?: AbortSignal) =>
             query<{ items: Summary[]; next: string }>("list", { ...view, after }, signal),
-        get: (id: string) => query<Contact | null>("get", { id }),
+        get: (id: string, signal?: AbortSignal) => query<Contact | null>("get", { id }, signal),
         groups: (signal?: AbortSignal) => query<Group[]>("groups", {}, signal),
-        duplicates: (id: string) => query<Summary[]>("duplicates", { id }),
+        duplicates: (id: string, signal?: AbortSignal) => query<Summary[]>("duplicates", { id }, signal),
+        async saveDraft({ avatar: _avatar, ...contact }: Contact, image?: string) {
+            let avatarToken: string | undefined;
+            if (image !== undefined) {
+                avatarToken = newID();
+                await write("stage-avatar", { ...ref(contact), token: avatarToken, image });
+            }
+            await mutate("save", { ...contact, avatarToken });
+        },
         save: ({ avatar: _avatar, ...contact }: Contact) => mutate("save", contact),
         avatar: (contact: Ref, image: string) => mutate("avatar", { ...ref(contact), image }),
         batch: (operation: BatchOperation, entries: Ref[], group?: string) =>
@@ -77,6 +85,10 @@ export function contactClient(bridge: OwnedTransport, dataChanged?: () => void) 
 
 export type ContactClient = ReturnType<typeof contactClient>;
 export const sections = ["all", "favorites", "persons", "organizations", "groups"] as const;
+
+export function validContactID(value: unknown): value is string {
+    return typeof value === "string" && uuid.test(value);
+}
 
 export function sectionResource(value: unknown): value is string {
     return typeof value === "string" && (sections.some((section) => section === value) ||

@@ -15,7 +15,7 @@
                     data-reveal={action.visibility === "hover-focus" || undefined}
                     aria-label={action.label} aria-busy={action.loading || undefined}
                     aria-disabled={action.loading || undefined} disabled={action.disabled}
-                    onclick={(event) => { if (!action.loading) action.run(event.currentTarget); }}>
+                    onclick={(event: MouseEvent & { currentTarget: HTMLButtonElement }) => { if (!action.loading) action.run(event.currentTarget); }}>
                     {#if action.icon}<action.icon aria-hidden="true" />{:else}{action.label}{/if}
                 </Button>
             {/snippet}

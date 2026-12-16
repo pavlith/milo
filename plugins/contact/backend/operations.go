@@ -140,26 +140,36 @@ func (s *Store) Batch(ctx context.Context, batch Batch) error {
 }
 
 func (s *Store) SaveAvatar(ctx context.Context, ref EntryRef, encoded string) error {
-	if !validID(ref.ID) || ref.Revision < 1 || len(encoded) > base64.StdEncoding.EncodedLen(maxAvatar) {
+	if !validID(ref.ID) || ref.Revision < 1 {
 		return invalid()
 	}
-	var image []byte
-	if encoded != "" {
-		var err error
-		image, err = base64.StdEncoding.DecodeString(encoded)
-		if err != nil {
-			return invalid()
-		}
-		config, err := jpeg.DecodeConfig(bytes.NewReader(image))
-		if err != nil || len(image) > maxAvatar || config.Width > 128 || config.Height > 128 {
-			return invalid()
-		}
-		if _, err := jpeg.Decode(bytes.NewReader(image)); err != nil {
-			return invalid()
-		}
+	image, err := decodeAvatar(encoded)
+	if err != nil {
+		return err
 	}
 	return changed(s.db.ExecContext(ctx, "UPDATE contacts SET avatar=?,revision=revision+1,updated=? WHERE id=? AND revision=?",
 		image, time.Now().UnixMilli(), ref.ID, ref.Revision))
+}
+
+func decodeAvatar(encoded string) ([]byte, error) {
+	if len(encoded) > base64.StdEncoding.EncodedLen(maxAvatar) {
+		return nil, invalid()
+	}
+	if encoded == "" {
+		return nil, nil
+	}
+	image, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return nil, invalid()
+	}
+	config, err := jpeg.DecodeConfig(bytes.NewReader(image))
+	if err != nil || len(image) > maxAvatar || config.Width > 128 || config.Height > 128 {
+		return nil, invalid()
+	}
+	if _, err := jpeg.Decode(bytes.NewReader(image)); err != nil {
+		return nil, invalid()
+	}
+	return image, nil
 }
 
 func (s *Store) Duplicates(ctx context.Context, id string) ([]Summary, error) {
