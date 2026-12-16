@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/pavlith/milo/sdk/go/protocol"
-	"github.com/pavlith/milo/services/knowledge"
+	knowledge "github.com/pavlith/milo/services/graph"
 )
 
 func validKnowledgeProvider(provider protocol.CapabilityProvider) bool {

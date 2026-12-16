@@ -84,7 +84,7 @@ migration and persistence. Go/CI execution remains pending.
 ## K03b.1 — host provider adapter
 
 A Desktop plugin may declare the reserved platform capability
-`milo.knowledge.resource` version 1 with a single backend-only
+`milo.graph.resource` version 1 with a single backend-only
 `resolve` operation and the existing integration.provide grant. The
 host binds the provider to its authenticated activation scope and uses
 the existing integration/invoke transport. Peer-plugin requirements and
@@ -877,3 +877,7 @@ ephemeral FTS5, and Drive selects relevant bounded windows from approved
 local text. Contacts, Mail and Tasks supply bounded domain projections through
 the same contract. The SDKs exercise the same valid and invalid wire fixtures.
 [Release consolidation](lc13.md)
+
+## Graph workspace
+
+The desktop Graph module lives in `frontend/src/lib/modules/graph` with its own Activity Bar entry, Primary Sidebar, local/global graph editors, and a Graph settings page. The Go package is `services/graph`. The graph preferences set defaults for new graph editor sessions and the resource explorer; existing open graph tabs retain their session state. The local knowledge index file and provider capability contracts remain unchanged. The notification service is now `services/notify`, matching the existing frontend module.

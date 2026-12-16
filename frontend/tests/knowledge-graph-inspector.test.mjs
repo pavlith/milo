@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { graphNeighbors } from "../src/lib/modules/knowledge/graph-data.ts";
+import { graphNeighbors } from "../src/lib/modules/graph/graph-data.ts";
 
 test("node inspection preserves edge direction, kinds and local scope", () => {
     const ref = id => ({ owner: "example.notes", type: "record", id });

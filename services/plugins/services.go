@@ -13,7 +13,7 @@ import (
 
 	"github.com/pavlith/milo/sdk/go/protocol"
 	"github.com/pavlith/milo/services/action"
-	"github.com/pavlith/milo/services/notification"
+	"github.com/pavlith/milo/services/notify"
 	"github.com/pavlith/milo/services/search"
 	"github.com/pavlith/milo/services/settings"
 	"github.com/pavlith/milo/services/task"
@@ -188,12 +188,12 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 		if protocol.Decode(params, &req) != nil || len(req.Actions) > 5 {
 			return nil, invalid()
 		}
-		refs := make([]notification.ActionRef, 0, len(req.Actions))
+		refs := make([]notify.ActionRef, 0, len(req.Actions))
 		for _, ref := range req.Actions {
 			if !a.reference(ref) {
 				return nil, denied()
 			}
-			refs = append(refs, notification.ActionRef{ID: ref.ID, Args: ref.Args})
+			refs = append(refs, notify.ActionRef{ID: ref.ID, Args: ref.Args})
 		}
 		if req.Severity == "" {
 			req.Severity = "info"
@@ -203,8 +203,8 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 		if !titleOK || !descriptionOK {
 			return nil, invalid()
 		}
-		id, err := h.services.Notify.Publish(owner, notification.Message{
-			Title: title, TitleRU: titleRU, Description: description, DescriptionRU: descriptionRU, Severity: notification.Severity(req.Severity), Actions: refs,
+		id, err := h.services.Notify.Publish(owner, notify.Message{
+			Title: title, TitleRU: titleRU, Description: description, DescriptionRU: descriptionRU, Severity: notify.Severity(req.Severity), Actions: refs,
 		})
 		if err != nil {
 			return nil, invalid()

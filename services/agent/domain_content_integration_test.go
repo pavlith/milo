@@ -15,7 +15,7 @@ import (
 	taskbackend "github.com/pavlith/milo/plugins/task/backend"
 	milo "github.com/pavlith/milo/sdk/go"
 	"github.com/pavlith/milo/sdk/go/protocol"
-	"github.com/pavlith/milo/services/knowledge"
+	knowledge "github.com/pavlith/milo/services/graph"
 )
 
 func TestAgentContextWithTaskAndDriveProviders(t *testing.T) {

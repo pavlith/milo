@@ -29,8 +29,8 @@
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { registerSystemContributions } from "$lib/modules/contributions";
     import { agentSettingsPageID, agentViewID, provideAgentRegistry, registerAgent } from "$lib/modules/agent/contributions";
-    import { knowledgeViewID, registerKnowledge } from "$lib/modules/knowledge/contributions";
-    import { graphEditorTarget } from "$lib/modules/knowledge/navigation";
+    import { graphActivityID, graphSettingsPageID, registerGraph } from "$lib/modules/graph/contributions";
+    import { graphEditorTarget } from "$lib/modules/graph/navigation";
     import { connectPlugins } from "$lib/modules/plugins/controller";
     import SystemFooter from "$lib/modules/footer.svelte";
     import SystemPanel from "@milo-platform/workbench/components/panel.svelte";
@@ -213,11 +213,11 @@
         layout?.revealSecondaryView(agentViewID, true);
     }, () => systemContributions.navigation.openCategory(agentSettingsPageID));
     lifetime.add(() => { void disposeAgent(); });
-    const disposeKnowledge = registerKnowledge(contributions, () => layout?.revealSecondaryView(knowledgeViewID), async (resource) => {
-        if (!manager.open(graphEditorTarget(resource), { preview: false })) throw Error("Knowledge graph unavailable");
+    const disposeGraph = registerGraph(contributions, () => layout?.revealActivity(graphActivityID), async (resource) => {
+        if (!manager.open(graphEditorTarget(resource), { preview: false })) throw Error("Graph unavailable");
         await focusActiveEditor(manager);
-    });
-    lifetime.add(() => { void disposeKnowledge(); });
+    }, () => systemContributions.navigation.openCategory(graphSettingsPageID), preferences);
+    lifetime.add(() => { void disposeGraph(); });
     registerBuiltinSearch(
         contributions,
         () => $actions,

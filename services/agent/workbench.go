@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pavlith/milo/services/knowledge"
+	knowledge "github.com/pavlith/milo/services/graph"
 )
 
 const maxRequest = 128 << 10

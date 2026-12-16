@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resourceAddress } from "../src/lib/modules/knowledge/discovery.ts";
+import { resourceAddress } from "../src/lib/modules/graph/discovery.ts";
 
 test("knowledge discovery accepts only canonical owner-bound search addresses", () => {
     const owner = "example.notes";
@@ -11,7 +11,7 @@ test("knowledge discovery accepts only canonical owner-bound search addresses", 
     }
 });
 
-import { graphNodes } from "../src/lib/modules/knowledge/graph-data.ts";
+import { graphNodes } from "../src/lib/modules/graph/graph-data.ts";
 test("graph live metadata preserves canonical identity and represents unavailable nodes", () => {
     const ref = { owner: "example.notes", type: "record", id: "one" };
     const id = "milo://example.notes/record/one";

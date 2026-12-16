@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseAIContext, validAIContextRequest } from "../src/lib/modules/knowledge/ai-context.ts";
+import { parseAIContext, validAIContextRequest } from "../src/lib/modules/graph/ai-context.ts";
 
 const a = { owner: "example.notes", type: "document", id: "a" };
 const b = { owner: "example.tasks", type: "task", id: "b" };

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/pavlith/milo/core/lifecycle"
-	"github.com/pavlith/milo/services/knowledge"
+	knowledge "github.com/pavlith/milo/services/graph"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 

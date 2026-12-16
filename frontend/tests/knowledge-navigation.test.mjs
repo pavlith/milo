@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { graphAction, graphEditorTarget, graphNavigation, graphEditorID, globalGraphEditorID, openGraphID, openGlobalGraphID, knowledgeOwner } from "../src/lib/modules/knowledge/navigation.ts";
+import { graphAction, graphEditorTarget, graphNavigation, graphEditorID, globalGraphEditorID, openGraphID, openGlobalGraphID, graphOwner } from "../src/lib/modules/graph/navigation.ts";
 
 const address = "milo://example.notes/record/a";
 
@@ -22,8 +22,8 @@ test("graph navigation invokes only trusted actions and forwards cancellation", 
     await route.local(address, request.signal);
     await route.global();
     assert.deepEqual(calls, [
-        [graphAction(address), knowledgeOwner, { signal: request.signal }],
-        [graphAction(), knowledgeOwner, { signal: undefined }],
+        [graphAction(address), graphOwner, { signal: request.signal }],
+        [graphAction(), graphOwner, { signal: undefined }],
     ]);
     request.abort();
     await assert.rejects(route.local(address, request.signal), { name: "AbortError" });

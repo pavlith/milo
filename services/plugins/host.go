@@ -17,9 +17,9 @@ import (
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/sdk/go/protocol"
 	"github.com/pavlith/milo/services/action"
-	"github.com/pavlith/milo/services/knowledge"
+	knowledge "github.com/pavlith/milo/services/graph"
 	"github.com/pavlith/milo/services/logger"
-	"github.com/pavlith/milo/services/notification"
+	"github.com/pavlith/milo/services/notify"
 	"github.com/pavlith/milo/services/search"
 	"github.com/pavlith/milo/services/settings"
 	"github.com/pavlith/milo/services/task"
@@ -34,7 +34,7 @@ type Services struct {
 	Actions  *action.Service
 	Search   *search.Service
 	Logger   *logger.Service
-	Notify   *notification.Service
+	Notify   *notify.Service
 	Settings *settings.Service
 	Tasks    *task.Service
 	Knowledge *knowledge.Service
@@ -91,7 +91,7 @@ func New(data string, services Services, changed func()) *Host {
 }
 
 func (h *Host) Definition() lifecycle.Definition {
-	dependencies := []string{action.ID, search.ID, logger.ID, notification.ID, settings.ID, task.ID}
+	dependencies := []string{action.ID, search.ID, logger.ID, notify.ID, settings.ID, task.ID}
 	if h.services.Knowledge != nil {
 		dependencies = append(dependencies, knowledge.ID)
 	}

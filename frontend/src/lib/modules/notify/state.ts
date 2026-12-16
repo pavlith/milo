@@ -3,7 +3,7 @@ import type { MobileLifecycle } from "$lib/platform/types";
 import type { Component } from "svelte";
 import { toast } from "svelte-sonner";
 import { get, type Readable } from "svelte/store";
-import type { ActionRef, Notification } from "../../../../bindings/github.com/pavlith/milo/services/notification/models";
+import type { ActionRef, Notification } from "../../../../bindings/github.com/pavlith/milo/services/notify/models";
 import type { ActionRegistry } from "@milo-platform/workbench/actions/registry";
 import type { DisplayText } from "@milo-platform/workbench/model/text";
 import { projectService } from "../backend-store";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseKnowledgeSearch, knowledgeSearchItems, openSearchResourceID } from "../src/lib/modules/knowledge/search-data.ts";
+import { parseKnowledgeSearch, knowledgeSearchItems, openSearchResourceID } from "../src/lib/modules/graph/search-data.ts";
 
 const ref = { owner: "example.notes", type: "block", id: "one:two" };
 const resource = { ref, title: "Paragraph", revision: "4" };
@@ -8,13 +8,13 @@ const hit = { resource, match: "content", snippet: "Verified text", partial: tru
 const raw = { items: [hit], incomplete: true, truncated: false };
 test("knowledge search reconstructs canonical actions without trusting wire routes", () => {
     const parsed = parseKnowledgeSearch({ ...raw, items: [{ ...hit, action: { id: "evil.open" } }] }, 25);
-    const [item] = knowledgeSearchItems(parsed, "milo.knowledge.open-graph");
+    const [item] = knowledgeSearchItems(parsed, "milo.graph.open-graph");
     assert.equal(item.resource, "milo://example.notes/block/one:two");
     assert.deepEqual(item.action, { id: openSearchResourceID, args: { resource: item.resource } });
-    assert.deepEqual(item.detailAction, { id: "milo.knowledge.open-graph", args: { resource: item.resource } });
+    assert.deepEqual(item.detailAction, { id: "milo.graph.open-graph", args: { resource: item.resource } });
     assert.match(item.description, /Verified text/);
     assert.equal(parsed.incomplete, true);
-    assert.equal(knowledgeSearchItems(parseKnowledgeSearch(raw, 25), "milo.knowledge.open-graph")[0].id, item.id);
+    assert.equal(knowledgeSearchItems(parseKnowledgeSearch(raw, 25), "milo.graph.open-graph")[0].id, item.id);
 });
 test("knowledge search rejects malformed, oversized and duplicate results", () => {
     for (const bad of [

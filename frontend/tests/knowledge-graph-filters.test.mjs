@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { defaultGraphFilters, filterGraph, graphFilterOptions, toggleGraphFilter, pruneGraphFilters } from "../src/lib/modules/knowledge/graph-filters.ts";
+import { defaultGraphFilters, filterGraph, graphFilterOptions, toggleGraphFilter, pruneGraphFilters } from "../src/lib/modules/graph/graph-filters.ts";
 const ref = (owner,type,id) => ({owner,type,id});
 const seed = ref("example.docs","document","root"), a=ref("example.docs","record","a"), b=ref("example.tasks","record","b"), c=ref("example.tasks","task","c");
 const uri = r => "milo://"+r.owner+"/"+r.type+"/"+r.id;

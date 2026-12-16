@@ -80,7 +80,7 @@ test("quick, full and fallback plans select applicable read-only checks", () => 
     assert.deepEqual(plan(["build/linux/INSTALL.md"]), ["node tools/ai/validate.mjs docs build/linux/INSTALL.md"]);
     assert.deepEqual(plan(["frontend/src/lib/components/command.svelte"]), [task("i18n:check"), task("frontend:check"), task("frontend:test")]);
     assert.deepEqual(plan(["services/task/task_test.go"]), ["go test ./services/task", "go vet ./services/task"]);
-    assert.deepEqual(plan(["services/notification/notify_test.go"]), ["go test ./services/notification", "go vet ./services/notification"]);
+    assert.deepEqual(plan(["services/notify/notify_test.go"]), ["go test ./services/notify", "go vet ./services/notify"]);
     assert.deepEqual(plan(["core/lifecycle/manager.go"]), ["go test ./core/lifecycle ./desktop", "go vet ./core/lifecycle ./desktop"]);
     assert.ok(plan(["services/deleted/gone.go"]).includes(task("go:test")));
     assert.deepEqual(plan(["AGENTS.md", ".agents/skills/milo-ci/SKILL.md"]), [

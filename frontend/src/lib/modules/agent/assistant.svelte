@@ -13,10 +13,10 @@
     import ContextInspector from "./context-inspector.svelte";
     import { citationParts, turnSources, type ContextReceipt } from "./context-receipt";
     import { contextBudget } from "./context-budget";
-    import { knowledgeResources } from "../knowledge/resources";
-    import { searchKnowledge, searchKnowledgeTitles } from "../knowledge/search";
-    import { knowledgeSearchItems, type KnowledgeHit } from "../knowledge/search-data";
-    import { graphNavigation, openGraphID } from "../knowledge/navigation";
+    import { knowledgeResources } from "../graph/resources";
+    import { searchKnowledge, searchKnowledgeTitles } from "../graph/search";
+    import { knowledgeSearchItems, type KnowledgeHit } from "../graph/search-data";
+    import { graphNavigation, openGraphID } from "../graph/navigation";
     import { openResourceReference, resolveResources } from "@milo-platform/plugin-ui/integrations";
     import { parseResourceRef, resourceURI } from "@milo-platform/plugin-ui/resource";
     import { provider, accounts, models, apiConfigured, providerBusy, agentRunning, sameProvider, providerLoaded, refreshProviders, chooseModel } from "./providers";

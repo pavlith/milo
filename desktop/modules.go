@@ -6,7 +6,7 @@ import (
 
 	"github.com/pavlith/milo/core"
 	"github.com/pavlith/milo/services/agent"
-	"github.com/pavlith/milo/services/knowledge"
+	knowledge "github.com/pavlith/milo/services/graph"
 	"github.com/pavlith/milo/services/plugins"
 	"github.com/pavlith/milo/services/system"
 	systemnative "github.com/pavlith/milo/services/system/native"

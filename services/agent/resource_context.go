@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/pavlith/milo/sdk/go/protocol"
-	"github.com/pavlith/milo/services/knowledge"
+	knowledge "github.com/pavlith/milo/services/graph"
 )
 
 const maxContextScope = knowledge.AgentContextMaxResources

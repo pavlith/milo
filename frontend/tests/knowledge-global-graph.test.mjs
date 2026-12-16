@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseGlobalGraph } from "../src/lib/modules/knowledge/graph-data.ts";
-import { defaultGraphFilters, filterGraph } from "../src/lib/modules/knowledge/graph-filters.ts";
+import { parseGlobalGraph } from "../src/lib/modules/graph/graph-data.ts";
+import { defaultGraphFilters, filterGraph } from "../src/lib/modules/graph/graph-filters.ts";
 
 const resource = (owner,id) => ({ref:{owner,type:"record",id},title:id,revision:"1"});
 const a=resource("example.docs","a"), b=resource("example.tasks","b"), c=resource("example.docs","c");

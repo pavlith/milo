@@ -15,7 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/sdk/go/protocol"
-	"github.com/pavlith/milo/services/knowledge"
+	knowledge "github.com/pavlith/milo/services/graph"
 )
 
 func contextCompletion(t *testing.T) completion {

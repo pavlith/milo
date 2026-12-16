@@ -10,7 +10,7 @@ import type { Events } from "@wailsio/runtime";
 import type * as logger$0 from "../../../../pavlith/milo/services/logger/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import type * as notification$0 from "../../../../pavlith/milo/services/notification/models.js";
+import type * as notification$0 from "../../../../pavlith/milo/services/notify/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import type * as settings$0 from "../../../../pavlith/milo/services/settings/models.js";

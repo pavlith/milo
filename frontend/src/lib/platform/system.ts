@@ -8,7 +8,7 @@ import {
     MiloTaskChanged,
 } from "../../../bindings/events";
 import type { Change as LogChange } from "../../../bindings/github.com/pavlith/milo/services/logger/models";
-import type { Change as NotificationChange } from "../../../bindings/github.com/pavlith/milo/services/notification/models";
+import type { Change as NotificationChange } from "../../../bindings/github.com/pavlith/milo/services/notify/models";
 import type { Change as SettingsChange } from "../../../bindings/github.com/pavlith/milo/services/settings/models";
 import type { Change as TaskChange } from "../../../bindings/github.com/pavlith/milo/services/task/models";
 
@@ -30,7 +30,7 @@ const nativeLog = {
     onChanged: (receive: (change: LogChange) => void) => Events.On(MiloLogChanged, ({ data }) => receive(data)),
 };
 const nativeNotifications = {
-    connect: () => import("../../../bindings/github.com/pavlith/milo/services/notification/workbench"),
+    connect: () => import("../../../bindings/github.com/pavlith/milo/services/notify/workbench"),
     onChanged: (receive: (change: NotificationChange) => void) =>
         Events.On(MiloNotificationChanged, ({ data }) => receive(data)),
 };

@@ -2,7 +2,7 @@ import type {
     Change,
     Notification,
     Snapshot,
-} from "../../../../bindings/github.com/pavlith/milo/services/notification/models";
+} from "../../../../bindings/github.com/pavlith/milo/services/notify/models";
 import type { DisplayText } from "@milo-platform/workbench/model/text";
 
 export const notificationSeverities = ["info", "success", "warning", "error"] as const;

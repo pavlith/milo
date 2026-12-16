@@ -4,12 +4,12 @@ import {
 import type { SearchRegistry, Result } from "@milo-platform/workbench/search/registry";
 import { agentOwner, allowsTool, maxSearchResults, type ActionInfo, type Mode, type ToolCall, type ResourceContextSelection } from "./protocol.ts";
 
-import { resourceAddress } from "../knowledge/discovery.ts";
+import { resourceAddress } from "../graph/discovery.ts";
 
 export type SearchHit = { result: Result; title: string; address?: string; registration?: ReturnType<SearchRegistry["lookup"]> };
 export type SearchSelection = ReadonlyMap<string, string>;
 type Search = (query: string, signal: AbortSignal, selection?: SearchSelection) => Promise<{ hits: Result[]; incomplete: boolean }>;
-export const modelMetadataProvider = "milo.knowledge.search";
+export const modelMetadataProvider = "milo.graph.search";
 export type ToolResult = { ok: boolean; status: string; results?: { handle: string; title: string; owner: string; canOpen: boolean; canContext?: boolean }[]; incomplete?: boolean };
 export type Proposal = {
     kind: "search" | "context" | "action" | "open";

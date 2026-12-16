@@ -16,7 +16,7 @@ import (
 	"github.com/pavlith/milo/sdk/go/protocol"
 	"github.com/pavlith/milo/services/action"
 	"github.com/pavlith/milo/services/logger"
-	"github.com/pavlith/milo/services/notification"
+	"github.com/pavlith/milo/services/notify"
 	"github.com/pavlith/milo/services/search"
 	"github.com/pavlith/milo/services/settings"
 	"github.com/pavlith/milo/services/task"
@@ -439,7 +439,7 @@ func testHost(t *testing.T, construct func(string, Services) *Host) (*Host, Serv
 	log := slog.New(slog.DiscardHandler)
 	logs := logger.New(log.Handler(), nil)
 	preferences := settings.New(filepath.Join(dir, "settings.json"), log, nil)
-	inbox := notification.New(nil)
+	inbox := notify.New(nil)
 	tasks := task.New(logs, inbox, nil)
 	actions := action.New(log, nil)
 	searches := search.New(log, nil)

@@ -1,5 +1,5 @@
 import { parseResourceRef, resourceURI, validResourceExcerpt, resourceContentVersion, maxResourceContentDependencies, maxResourceContentFragments, type ResourceProjection, type ResourceExcerpt } from "@milo-platform/plugin-ui/resource";
-import { aiContextVersion, parseAIContext, type AIContextRequest, type AIContextResult } from "../knowledge/ai-context.ts";
+import { aiContextVersion, parseAIContext, type AIContextRequest, type AIContextResult } from "../graph/ai-context.ts";
 import { decodeReply, type Completion, type Message } from "./protocol.ts";
 import { contextBudget, estimateContextTokens, type ContextBudgetUsage } from "./context-budget.ts";
 

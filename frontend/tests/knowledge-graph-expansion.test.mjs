@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeGraph, maxLocalNodes, maxLocalEdges, maxExpansions } from "../src/lib/modules/knowledge/graph-data.ts";
+import { composeGraph, maxLocalNodes, maxLocalEdges, maxExpansions } from "../src/lib/modules/graph/graph-data.ts";
 
 const ref = id => ({ owner: "example.notes", type: "record", id });
 const uri = id => "milo://example.notes/record/" + id;

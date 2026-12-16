@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readRelationTypes, relationLabel } from "../src/lib/modules/knowledge/relation-presentation.ts";
+import { readRelationTypes, relationLabel } from "../src/lib/modules/graph/relation-presentation.ts";
 
 test("relation labels belong to the source owner and respect direction and locale", () => {
     const entry = (kind, title, inverseTitle, extra = {}) => ({ kind, ...extra, presentation: { title, inverseTitle } });
     const pack = (id, entries, state = "active") => ({ id, state, manifest: {
-        capabilities: { provides: [{ id: "milo.knowledge.resource", version: 1, relationTypes: entries }] }
+        capabilities: { provides: [{ id: "milo.graph.resource", version: 1, relationTypes: entries }] }
     } });
     const catalog = readRelationTypes([
         pack("example.notes", [entry("references", "References", "Referenced by"), entry("relation", "Collection link", "Incoming link", { family: true }),
