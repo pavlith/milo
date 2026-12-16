@@ -14,6 +14,39 @@
     let locale = $state<Locale>("en");
     let error = $state(false);
 
+    // The host owns the dialog chrome and viewport cap; the iframe reports only
+    // the intrinsic form height, including the footer.
+    $effect(() => {
+        if (!bridge || bridge.surface.kind !== "dialog") return;
+        const root = document.body;
+        let frame = 0;
+        let previous = 0;
+        const measure = () => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => {
+                const body = root.querySelector<HTMLElement>('[data-slot="modal-body"]');
+                const footer = root.querySelector<HTMLElement>('[data-slot="dialog-footer"]');
+                if (!body || !footer) return;
+                const preferred = Math.ceil(body.scrollHeight + footer.getBoundingClientRect().height);
+                if (preferred >= 80 && preferred !== previous) {
+                    previous = preferred;
+                    bridge.setDialogHeight(preferred);
+                }
+            });
+        };
+        const resize = new ResizeObserver(measure);
+        resize.observe(root);
+        const mutation = new MutationObserver(measure);
+        mutation.observe(root, { childList: true, subtree: true, characterData: true });
+        measure();
+        return () => {
+            cancelAnimationFrame(frame);
+            resize.disconnect();
+            mutation.disconnect();
+        };
+    });
+
+
     onMount(() => {
         let alive = true;
         let close: (() => void) | undefined;
