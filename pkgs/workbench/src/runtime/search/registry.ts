@@ -10,7 +10,10 @@ type ResultItem = {
     icon?: ActionIcon;
     resource?: string;
     action?: Reference;
+    detailAction?: Reference;
 };
+
+export type SearchBatch = { items: readonly ResultItem[]; partial: boolean };
 
 import type { DisplayText } from "../model/text.ts";
 
@@ -32,7 +35,7 @@ export interface Provider {
         query: string,
         limit: number,
         signal: AbortSignal
-    ) => readonly ResultItem[] | PromiseLike<readonly ResultItem[]>;
+    ) => readonly ResultItem[] | SearchBatch | PromiseLike<readonly ResultItem[] | SearchBatch>;
 }
 
 export class SearchRegistry {
@@ -93,7 +96,7 @@ export class SearchRegistry {
         this.#catalog.set([...this.#entries.values()].map(({ provider }) => provider));
     }
 
-    #run(provider: Provider, query: string, request: AbortSignal): Promise<readonly Result[]> {
+    #run(provider: Provider, query: string, request: AbortSignal): Promise<{ results: readonly Result[]; partial?: boolean }> {
         const entry = this.#entries.get(provider.id);
         if (!entry || entry.provider !== provider) return Promise.reject(new DOMException("Unavailable", "AbortError"));
         const deadline = new AbortController();
@@ -120,7 +123,9 @@ export class SearchRegistry {
                     provider.timeoutMS
                 );
                 try {
-                    const items = await provider.query(query, provider.limit, signal);
+                    const reply = await provider.query(query, provider.limit, signal);
+                    const batch = "items" in reply ? reply : undefined;
+                    const items = "items" in reply ? reply.items : reply;
                     signal.throwIfAborted();
                     const seen = new Set<string>();
                     const results = [];
@@ -138,9 +143,12 @@ export class SearchRegistry {
                         )
                             continue;
                         seen.add(item.id);
-                        results.push({ ...item, owner: provider.owner, provider: provider.id });
+                        const detailAction = item.detailAction;
+                        const validDetail = detailAction && validID(detailAction.id) &&
+                            (detailAction.args === undefined || validArguments(detailAction.args));
+                        results.push({ ...item, ...(detailAction ? { detailAction: validDetail ? detailAction : undefined } : {}), owner: provider.owner, provider: provider.id });
                     }
-                    resolve(results);
+                    resolve({ results, ...(batch?.partial === true ? { partial: true } : {}) });
                 } catch (error) {
                     reject(error);
                 } finally {
@@ -180,6 +188,7 @@ export class SearchRegistry {
                                     key = JSON.stringify([
                                         item.owner, item.title, item.titleRU, item.description, item.descriptionRU, item.resource, item.action.id,
                                         Object.entries(item.action.args ?? {}).sort(([a], [b]) => a.localeCompare(b)),
+                                        item.detailAction?.id, Object.entries(item.detailAction?.args ?? {}).sort(([a], [b]) => a.localeCompare(b)),
                                     ]);
                                     resultKeys.set(item, key);
                                 }
@@ -202,13 +211,13 @@ export class SearchRegistry {
                 }
                 update();
                 for (const [index, provider] of ordered.entries()) {
-                    const finish = (results: readonly Result[], error?: SearchGroup["error"]) => {
+                    const finish = (results: readonly Result[], error?: SearchGroup["error"], partial?: boolean) => {
                         if (current !== request || request.signal.aborted) return;
-                        groups[index] = { provider, results, error, pending: false };
+                        groups[index] = { provider, results, error, pending: false, ...(partial ? { partial: true } : {}) };
                         scheduleUpdate();
                     };
                     void this.#run(provider, query, request.signal).then(
-                        (results) => finish(results),
+                        ({ results, partial }) => finish(results, undefined, partial),
                         (error: unknown) => {
                             const removed = this.lookup(provider.id) !== provider;
                             finish(
@@ -236,4 +245,5 @@ export interface SearchGroup {
     pending: boolean;
     results: readonly Result[];
     error?: "timeout" | "failed";
+    partial?: boolean;
 }

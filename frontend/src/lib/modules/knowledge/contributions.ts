@@ -1,4 +1,8 @@
 import { Network } from "@lucide/svelte";
+import { openResourceReference, resolveResources } from "@milo-platform/plugin-ui/integrations";
+import { knowledgeResources } from "./resources";
+import { searchKnowledge } from "./search";
+import { knowledgeSearchItems, openSearchResourceID } from "./search-data";
 import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
 import { createGraphSession } from "./graph-session";
 import type { ContributionRegistry } from "@milo-platform/workbench/contributions";
@@ -35,6 +39,34 @@ export function registerKnowledge(registry: ContributionRegistry, open: () => vo
             available: ({ layer }) => layer !== "modal",
             validate: (args) => Object.keys(args).length === 1 && !!parseResourceRef(args.resource || ""),
             run: ({ resource }) => openGraph(resource),
+        });
+        add("action", { id: openSearchResourceID, title: "knowledge.openResource", listed: false }, {
+            icon: Network,
+            available: ({ layer }) => layer !== "modal",
+            validate: (args) => Object.keys(args).length === 1 && !!parseResourceRef(args.resource || ""),
+            run: async ({ resource }, signal) => {
+                const ref = parseResourceRef(resource);
+                if (!ref) throw Error("Invalid resource");
+                const api = knowledgeResources(registry.actions);
+                const [current] = await resolveResources(api, [ref], signal);
+                if (current?.status !== "available") throw Error("Resource unavailable");
+                await openResourceReference(api, ref, signal);
+            },
+        });
+        add("searchProvider", {
+            id: "milo.knowledge.search",
+            label: "knowledge.searchSource",
+            scope: "knowledge",
+            order: -10,
+            limit: 25,
+            timeoutMS: 5000,
+            debounceMS: 150,
+        }, {
+            query: async (query, limit, signal) => {
+                const result = await searchKnowledge(query, limit, signal);
+                return { items: knowledgeSearchItems(result, openGraphID).map(item => ({ ...item, icon: Network })),
+                    partial: result.incomplete || result.truncated };
+            },
         });
         add("action", { id: openID, title: "knowledge.open" }, {
             icon: Network,

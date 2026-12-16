@@ -710,3 +710,29 @@ deferred pending stronger content policy and revision guarantees.
 No new host schema, agent permissions or dependencies. Regression tests
 cover merge retirement, inherited visibility and cascading message deletion;
 CI and desktop acceptance remain pending.
+
+
+## K05b.3 — global Workbench Knowledge search
+
+Desktop Knowledge contributions register a scoped Knowledge Index provider
+in the existing Workbench search registry, with 25 results, 150 ms debounce
+and the registry's five-second timeout. The native FTS query is shared with
+the sidebar through one strict response parser. The parser bounds result
+counts and snippets, validates projections and revision-bearing content
+hits, rejects duplicates, and reconstructs trusted action references from
+canonical resource identities. Results retain source owner/type, plain
+snippet and partial-content marker. No provider-supplied route is executed.
+
+Enter opens the original resource through a hidden owner-bound action that
+resolves the selected identity live before invoking the existing trusted
+resource opener. A selected result can also open its local graph through
+the command center's secondary action footer, with existing node inspector
+and resource preview. The generic registry accepts optional partial batches
+and secondary actions while retaining compatibility with array providers;
+the palette reports incomplete/truncated batches and validates action
+availability with the result provider's owner. No nested interactive
+controls inside listbox options. Existing plugin search groups remain
+independent (cross-group duplicates may remain); the Knowledge sidebar
+still deduplicates canonical URIs. Mobile and agent access unchanged.
+No schema/dependency changes. Added parser and registry regression tests;
+frontend build and Linux interaction acceptance pending.

@@ -10,9 +10,10 @@
     import { graphNavigation } from "./navigation";
     import { loadResourceRelations } from "./resources";
     import { ResourceRelations, type RelationOptions } from "@milo-platform/view/resources";
-    import { KnowledgeInspect, KnowledgeSearch, KnowledgeIndexContent } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
+    import { searchKnowledge } from "./search";
+    import { KnowledgeInspect, KnowledgeIndexContent } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
 
-    import { parseResourceRef, resourceURI, validResourceProjection, type ResourceProjection as Resource } from "@milo-platform/plugin-ui/resource";
+    import { parseResourceRef, resourceURI, type ResourceProjection as Resource } from "@milo-platform/plugin-ui/resource";
     type Inspection = {
         resource: Resource;
         relationsSupported: boolean;
@@ -140,14 +141,11 @@
             const found = new Map<string, Match>();
             let incomplete = false;
             try {
-                const indexed = JSON.parse(await KnowledgeSearch(query, 25).cancelOn(request.signal));
-                if (!Array.isArray(indexed.items) || indexed.items.length > 25) throw Error("Invalid search");
-                incomplete = indexed.incomplete === true || indexed.truncated === true;
+                const indexed = await searchKnowledge(query, 25, request.signal);
+                incomplete = indexed.incomplete || indexed.truncated;
                 for (const hit of indexed.items) {
-                    if (!validResourceProjection(hit?.resource)) continue;
                     const ref = uri(hit.resource.ref);
-                    found.set(ref, { address: ref, title: hit.resource.title, owner: hit.resource.ref.owner,
-                        snippet: typeof hit.snippet === "string" && hit.snippet.length <= 513 ? hit.snippet : undefined });
+                    found.set(ref, { address: ref, title: hit.resource.title, owner: hit.resource.ref.owner, snippet: hit.snippet });
                 }
             } catch { incomplete = true; }
             request.signal.throwIfAborted();

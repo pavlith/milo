@@ -7,6 +7,7 @@
         CommandList,
         CommandShortcut,
     } from "@milo-platform/ui/command";
+    import { Button } from "@milo-platform/ui/button";
     import { Select } from "@milo-platform/ui/select";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { EmptyState } from "@milo-platform/ui/empty-state";
@@ -108,6 +109,16 @@
                       .map(resultKey)
               );
         if (!ids.includes(untrack(() => selected))) selected = ids[0] ?? "";
+    });
+
+    const selectedResult = $derived(!commandMode && !shortcutMode
+        ? groups.flatMap(group => group.results).find(result => resultKey(result) === selected) : undefined);
+    const selectedDetail = $derived.by(() => {
+        $actions;
+        const result = selectedResult;
+        if (!result?.detailAction || actions.status(result.detailAction, result.owner) !== "enabled") return undefined;
+        const action = actions.lookup(result.detailAction.id);
+        return action ? { ref: result.detailAction, owner: result.owner, title: titleOf(action.title, $t) } : undefined;
     });
 
     function resultKey(result: { id: string; provider: string }) {
@@ -286,6 +297,7 @@
                         {/each}
                     </CommandGroup>
                 {/if}
+                {#if group.partial}<p role="status" class="text-muted-foreground px-3 py-1.5 text-xs">{$t("workbench.search.partial", $t(group.provider.label))}</p>{/if}
                 {#if group.error}
                     <ErrorState role="status" class="px-3 py-1.5 text-xs" message={$t("workbench.search." + group.error, $t(group.provider.label))} />
                 {/if}
@@ -297,5 +309,11 @@
             <EmptyState role="status" class="text-muted-foreground px-3 py-8" message={$t(commandMode ? "workbench.command.empty" : "workbench.search.empty")} />
         {/if}
     </CommandList>
+    {#if selectedDetail}
+        <div class="border-t flex items-center justify-between gap-2 px-3 py-2">
+            <span class="text-muted-foreground text-xs min-w-0 truncate">{selectedResult?.title}</span>
+            <Button size="sm" variant="outline" onclick={() => { if (selectedDetail) select(selectedDetail.ref, selectedDetail.owner); }}>{selectedDetail.title}</Button>
+        </div>
+    {/if}
     {/if}
 </CommandDialog>

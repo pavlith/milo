@@ -614,3 +614,24 @@ test("search coalesces immediately settled providers and cancels queued publicat
     assert.equal(batches.length, 3);
     assert.ok(batches[2].every(({ pending }) => pending));
 });
+
+
+test("search registry preserves partial batches and validates secondary actions", async () => {
+    const searches = new SearchRegistry();
+    searches.register(provider("details", () => ({
+        partial: true,
+        items: [
+            { ...result("one"), action: { id: "test.open" }, detailAction: { id: "test.graph", args: { resource: "one" } } },
+            { ...result("two"), action: { id: "test.open" }, detailAction: { id: "bad action" } },
+        ],
+    }), { limit: 2 }));
+    let latest;
+    const session = searches.session(groups => latest = groups);
+    session.query("q", [searches.lookup("test.details")]);
+    await pause();
+    assert.equal(latest[0].partial, true);
+    assert.deepEqual(latest[0].results[0].detailAction, { id: "test.graph", args: { resource: "one" } });
+    assert.equal(latest[0].results[1].detailAction, undefined);
+    assert.equal(latest[0].results[0].owner, "test");
+    session.cancel();
+});
