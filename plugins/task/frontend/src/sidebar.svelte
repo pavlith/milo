@@ -1,8 +1,12 @@
 <script lang="ts">
     import { onMount, tick, untrack } from "svelte";
-    import { NavigationItem, PrimarySidebar, SidebarMenu, SidebarSection, SidebarFeedback } from "@milo-platform/ui/sidebar/navigation";
+    import { NavigationItem, PrimarySidebar, SidebarMenu, SidebarSection, SidebarFeedback, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
     import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
     import { latestRequest } from "@milo-platform/view/pagination";
+    import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
+    import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
+    import SettingsIcon from "@lucide/svelte/icons/settings";
+    import TrashIcon from "@lucide/svelte/icons/trash-2";
     import Bookmark from "@lucide/svelte/icons/bookmark";
     import ListTodo from "@lucide/svelte/icons/list-todo";
     import CalendarDays from "@lucide/svelte/icons/calendar-days";
@@ -13,10 +17,13 @@
     import { isSystemResource, systemResources, statusResource, savedViewResource, savedViewID, projectResource, projectResourceID, type Project, type SavedView, type TaskClient } from "../../shared/client";
     import { translator, type Locale } from "../../shared/i18n";
 
-    let { client, locale, active, initialState, saveState, onDataChanged, onRefresh }: {
+    let { client, locale, active, initialState, saveState, onDataChanged, onRefresh, manageProjects, onChanged, onViewRemoved }: {
         client: TaskClient; locale: Locale; active?: string; initialState?: string; saveState: (value: string) => void;
         onDataChanged?: (refresh: () => void) => () => void;
         onRefresh?: (refresh: () => void) => () => void;
+        manageProjects: () => Promise<boolean>;
+        onChanged: () => void;
+        onViewRemoved: (id: string) => Promise<boolean>;
     } = $props();
 
     const saved = untrack(() => readSidebarState(initialState, { selected: "all", expanded: ["projects", "views"] }));
@@ -38,6 +45,11 @@
     const icons = { all: ListTodo, today: CalendarDays, upcoming: CalendarRange, overdue: Clock, completed: CircleCheck };
     let t = $derived(translator(locale));
     let scope: AbortController | undefined;
+    let actionFailed = $state(false);
+    let deleting = $state.raw<SavedView>();
+    let removing = $state(false);
+    let confirm: ConfirmDialog;
+    const viewListID = $props.id();
 
     async function reveal() {
         await tick();
@@ -66,6 +78,40 @@
             await client.browse(value);
             if (current()) selected = value;
         } catch { if (current()) failed = value; }
+    }
+
+    function projectActions(project: Project): SidebarControl[] {
+        return [
+            { id: "open", label: t("open") + " · " + project.name, icon: ArrowUpRight, run: () => browse(projectResource(project.id)) },
+            { id: "manage", label: t("manageProjects"), icon: SettingsIcon, run: () => {
+                actionFailed = false;
+                void manageProjects().then(ok => { if (!ok) actionFailed = true; }).catch(() => { actionFailed = true; });
+            } },
+        ];
+    }
+
+    function viewActions(view: SavedView): SidebarControl[] {
+        return [
+            { id: "open", label: t("open") + " · " + view.name, icon: ArrowUpRight, disabled: removing, run: () => browse(savedViewResource(view.id)) },
+            { id: "delete", label: t("deleteView") + " · " + view.name, icon: TrashIcon, shortcut: "Delete", destructive: true,
+                disabled: removing, run: origin => { actionFailed = false; deleting = view; confirm.show(origin); } },
+        ];
+    }
+
+    async function removeView() {
+        if (!deleting || removing) return;
+        const view = deleting;
+        removing = true;
+        try {
+            await client.deleteView(view);
+            onChanged();
+            try { actionFailed = !await onViewRemoved(view.id); } catch { actionFailed = true; }
+            await refresh();
+        } finally { removing = false; }
+    }
+
+    function viewTrigger() {
+        return scroller?.querySelector<HTMLButtonElement>('[aria-controls="' + viewListID + '"]') ?? undefined;
     }
 
     async function refresh() {
@@ -115,20 +161,20 @@
             <SidebarMenu>
                 {#each projects as project (project.id)}
                     {@const resource = projectResource(project.id)}
-                    <li><NavigationItem label={project.name} selected={selected === resource} onclick={() => browse(resource)}>
+                    <li><NavigationItem label={project.name} selected={selected === resource} actionItems={projectActions(project)} actionPolicy="overflow" overflowVisibility="hover-focus" contextMenu onclick={() => browse(resource)}>
                         {#snippet icon()}<Folder aria-hidden="true" />{/snippet}
                     </NavigationItem></li>
                 {/each}
             </SidebarMenu>
         {/snippet}
     </SidebarSection>
-    <SidebarSection label={t("savedViews")} expanded={viewsExpanded} toggle={() => { viewsExpanded = !viewsExpanded; }}>
+    <SidebarSection label={t("savedViews")} expanded={viewsExpanded} controls={viewListID} toggle={() => { viewsExpanded = !viewsExpanded; }}>
         {#snippet children()}
             {#if loadState === "ready" && !views.length}<SidebarFeedback state="empty" message={t("emptyViews")} />{/if}
             <SidebarMenu>
                 {#each views as view (view.id)}
                     {@const resource = savedViewResource(view.id)}
-                    <li><NavigationItem label={view.name} selected={selected === resource} onclick={() => browse(resource)}>
+                    <li><NavigationItem label={view.name} selected={selected === resource} actionItems={viewActions(view)} actionPolicy="overflow" overflowVisibility="hover-focus" contextMenu onclick={() => browse(resource)}>
                         {#snippet icon()}<Bookmark aria-hidden="true" />{/snippet}
                     </NavigationItem></li>
                 {/each}
@@ -136,4 +182,8 @@
         {/snippet}
     </SidebarSection>
     {#if failed}<SidebarFeedback state="error" message={t("actionFailed")} retry={() => failed && browse(failed)} retryLabel={t("retry")} />{/if}
+    {#if actionFailed}<SidebarFeedback state="error" message={t("actionFailed")} />{/if}
 </PrimarySidebar>
+<ConfirmDialog bind:this={confirm} title={t("deleteView")} description={deleting && deleting.name + " · " + t("viewDeleteConfirm")}
+    confirmLabel={t("deleteView")} cancelLabel={t("cancel")} errorMessage={t("viewFailed")}
+    confirm={removeView} destructive fallback={viewTrigger} />

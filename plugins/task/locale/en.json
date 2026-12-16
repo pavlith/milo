@@ -58,6 +58,7 @@
     "defaultViewHelp": "Applied when opening a new task view.",
     "settingsFailed": "Could not load or save preferences.",
     "projects": "Projects",
+    "manageProjects": "Manage projects",
     "workflow": "Workflow",
     "newProject": "New project",
     "renameProject": "Rename project",

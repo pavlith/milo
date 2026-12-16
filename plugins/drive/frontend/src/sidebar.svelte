@@ -94,6 +94,7 @@
                 expanded = new Set([...expanded, ...reveal.slice(0, -1)]);
             } else {
                 reveal = [];
+                if (selectedID === root && !expanded.has(root)) expanded = new Set([...expanded, root]);
             }
             await tick();
             if (!signal.aborted) scroller?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -105,6 +106,7 @@
         pending?.abort();
         const request = new AbortController();
         pending = request;
+        failed = "";
         try {
             const [status, settings] = await Promise.all([client.account(request.signal), client.preferences(request.signal)]);
             if (request.signal.aborted) return;

@@ -29,7 +29,7 @@
     let t = $derived(translator(locale));
     let selected = $state.raw<Folder>();
     let unified = $state.raw<Folder>();
-    let error = $state(false);
+    let failedFolder = $state.raw<Folder>();
     const navigation = latestRequest();
     let refreshVersion = $state(0);
     const saved = untrack(() => readSidebarState(initialState, { expanded: ["accounts"] }));
@@ -45,7 +45,7 @@
     let draftID = $derived(selection?.startsWith("draft:") ? selection.slice(6) : undefined);
     $effect(() => {
         const next = activeDraft ? "draft:" + activeDraft : activeFolder ? "folder:" + activeFolder : undefined;
-        if (next) untrack(() => { navigation.invalidate(); selection = next; error = false; });
+        if (next) untrack(() => { navigation.invalidate(); selection = next; failedFolder = undefined; });
     });
     $effect(() => {
         saveState(sidebarStateJSON({ selected: selection,
@@ -135,12 +135,12 @@
 
     async function open(folder: Folder) {
         const current = navigation.begin();
-        error = false;
+        failedFolder = undefined;
         try {
             await client.openFolder(folder.id);
             if (current()) selection = "folder:" + folder.id;
         } catch {
-            if (current()) error = true;
+            if (current()) failedFolder = folder;
         }
     }
 
@@ -163,7 +163,7 @@
 
 <PrimarySidebar standalone aria-label={t("mail")} aria-busy={list.loading} bind:ref={scroller}
     onscroll={(event) => { scroll = sidebarScroll.capture(event.currentTarget) ?? scroll; }}>
-    {#if error}<SidebarFeedback state="error" message={t("openFailed")} />{/if}
+    {#if failedFolder}<SidebarFeedback state="error" message={t("openFailed")} retry={() => failedFolder && open(failedFolder)} retryLabel={t("retry")} />{/if}
     {#if unified && list.items.length}
         {@const folder = unified}
         <SidebarMenu><li>

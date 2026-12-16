@@ -51,3 +51,14 @@ test("desktop sidebar refresh and selection follow the host contract", () => {
         assert.match(read(path), /singleSelectedResource\(/);
     }
 });
+
+
+test("task inspector selection is wired to the task collection rather than settings", () => {
+    const app = read("plugins/task/frontend/src/app.svelte");
+    const sidebar = read("plugins/task/frontend/src/sidebar.svelte");
+    assert.match(app, /<TaskList[^>]*onSelectEntity=\{bridge\.setViewSelection\}/);
+    assert.doesNotMatch(app, /<Preferences[^>]*onSelectEntity/);
+    assert.match(sidebar, /actionItems=\{projectActions\(project\)\}/);
+    assert.match(sidebar, /actionItems=\{viewActions\(view\)\}/);
+    assert.match(sidebar, /<ConfirmDialog[\s\S]*?confirm=\{removeView\}/);
+});
