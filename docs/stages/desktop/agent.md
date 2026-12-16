@@ -87,3 +87,27 @@ No new Wails RPC, plugin capability, content grant or database change.
 The native bridge remains trusted, not a security sandbox against a
 compromised Workbench. A failed retrieval fails the completion; detailed
 local context inspection and citations are deferred to LC10f.6.
+
+## LC10f.6 — local context receipts and source citations
+
+For a successful context-bearing model completion the native bridge returns
+a separate receipt derived from the exact assembled outbound graph, not
+from model output. Ordinary completions retain their existing wire shape.
+The receipt carries the paired call ID, exact JSON and byte/token counts.
+The trusted frontend validates it against the approved scope, graph
+contract, and fixed integration limits, then stores it separately from
+messages in the in-memory chat view. No receipt is included in subsequent
+model requests. Failed or cancelled completions do not establish a receipt;
+this is not evidence that no data reached a remote provider.
+
+Context Inspector shows the delivered resource titles, canonical identities,
+revisions, directed relations, size and incompleteness flags. It is a
+historical disclosure record, not proof the model relied on any source.
+ResourceLink and the existing trusted live navigation routes open resources
+or the current local graph only on user action. The live graph may differ
+from the delivered snapshot. The model is instructed to cite exact canonical
+URI markers [[source:milo://owner/type/id]]. The renderer converts only
+markers matched to receipts from the same user turn into numbered buttons;
+unknown markers remain inert text. Citations are provenance links, not
+verification of factual claims. New chat clears the local receipts.
+No new RPC, persistence, content grants or dependencies.

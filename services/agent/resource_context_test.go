@@ -116,11 +116,22 @@ func TestResourceContextNativeEgress(t *testing.T) {
 	w:=&Workbench{endpoint:server.URL,model:"test",client:server.Client(),knowledge:service}
 	c:=contextCompletion(t)
 	raw,_:=json.Marshal(c)
-	if _,err:=w.Complete(t.Context(),string(raw));err!=nil { t.Fatal(err) }
+	reply,err:=w.Complete(t.Context(),string(raw))
+	if err!=nil { t.Fatal(err) }
+	var envelope struct {
+		Reply message `json:"reply"`
+		Context resourceContextReceipt `json:"context"`
+	}
+	if err:=json.Unmarshal([]byte(reply),&envelope);err!=nil || envelope.Reply.Content!="Hello" ||
+		envelope.Context.CallID!="context" || envelope.Context.Bytes!=len(envelope.Context.JSON) ||
+		envelope.Context.EstimatedTokens!=knowledge.EstimateAIContextTokens(envelope.Context.Bytes) ||
+		!strings.Contains(envelope.Context.JSON,"live-a") || strings.Contains(envelope.Context.JSON,"secret") {
+		t.Fatalf("invalid native receipt: %s (%v)",reply,err)
+	}
 	if forbidden.Load()!=0 { t.Fatal("unapproved endpoint resolved") }
 	c.ResourceContext=nil
 	c.Messages=append(c.Messages,message{Role:"assistant",Content:"Hello"},message{Role:"user",Content:"Continue"})
 	raw,_=json.Marshal(c)
-	if _,err:=w.Complete(t.Context(),string(raw));err!=nil { t.Fatal(err) }
+	if reply,err:=w.Complete(t.Context(),string(raw));err!=nil || strings.Contains(reply,"context") { t.Fatalf("unexpected receipt: %s %v",reply,err) }
 	if requests.Load()!=2 { t.Fatal("unexpected provider requests") }
 }

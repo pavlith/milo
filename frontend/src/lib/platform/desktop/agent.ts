@@ -1,6 +1,7 @@
 import { Configured, Complete, PollStream, ChatGPTAccounts, ChatGPTSignIn, ChatGPTSignOut, ChatGPTModels } from "../../../../bindings/github.com/pavlith/milo/services/agent/workbench";
-import { decodeReply, maxRequestBytes, type Completion } from "$lib/modules/agent/protocol";
+import { maxRequestBytes, type Completion } from "$lib/modules/agent/protocol";
 
+import { decodeCompletion } from "$lib/modules/agent/context-receipt";
 import { followStream } from "$lib/modules/agent/stream";
 
 export const agentAPI = {
@@ -21,6 +22,6 @@ export const agentAPI = {
             onText
         );
         signal.throwIfAborted();
-        return decodeReply(result, request.mode);
+        return decodeCompletion(result, request);
     },
 };

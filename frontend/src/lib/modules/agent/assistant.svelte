@@ -8,6 +8,12 @@
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { agentAPI } from "$lib/platform/desktop/agent";
     import ProviderSettings from "./provider-settings.svelte";
+    import ContextInspector from "./context-inspector.svelte";
+    import { citationParts, turnSources, type ContextReceipt } from "./context-receipt";
+    import { knowledgeResources } from "../knowledge/resources";
+    import { graphNavigation } from "../knowledge/navigation";
+    import { openResourceReference } from "@milo-platform/plugin-ui/integrations";
+    import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
     import { provider, accounts, models, apiConfigured, providerBusy, agentRunning, sameProvider } from "./providers";
     import type { ProviderSelection } from "./protocol";
     import { language, t } from "$lib/i18n";
@@ -17,6 +23,27 @@
 
     const registry = useAgentRegistry();
     const tools = createToolSession(registry.actions, registry.searches);
+    const resourceAPI = knowledgeResources(registry.actions);
+    const graphRoute = graphNavigation(registry.actions);
+    let navigation: AbortController | undefined;
+    let sourceError = $state(false);
+    let sourceOpening = $state(false);
+    let receipts = $state.raw<Record<number, ContextReceipt>>({});
+
+    async function openSource(address: string, graph = false) {
+        if (active || sourceOpening) return;
+        const ref = parseResourceRef(address);
+        if (!ref) return;
+        const request = new AbortController();
+        navigation = request;
+        sourceOpening = true;
+        sourceError = false;
+        try {
+            if (graph) await graphRoute.local(address, request.signal);
+            else await openResourceReference(resourceAPI, ref, request.signal);
+        } catch { if (!request.signal.aborted) sourceError = true; }
+        finally { if (navigation === request) { navigation = undefined; sourceOpening = false; } }
+    }
     let conversationProvider = $state.raw<ProviderSelection>();
     const providerChanged = $derived(!!conversationProvider && !sameProvider(conversationProvider, $provider));
     const configured = $derived(!$providerBusy && !providerChanged && ($provider.provider === "api" ? $apiConfigured : !!$provider.model && $models.some((m) => m.slug === $provider.model) && $accounts.some((a) => a.clientId === $provider.account && a.connected)));
@@ -39,6 +66,7 @@
     let steps = 0;
 
     onDestroy(() => {
+        navigation?.abort();
         controller?.abort();
         controller = undefined;
         agentRunning.set(false);
@@ -96,7 +124,7 @@
         busy = true;
         streamText = "";
         try {
-            const reply = await agentAPI.complete({
+            const { reply, receipt } = await agentAPI.complete({
                 ...conversationProvider!,
                 messages,
                 mode,
@@ -109,6 +137,7 @@
             });
             if (controller !== run) return;
             streamText = "";
+            if (receipt) receipts = { ...receipts, [messages.length]: receipt };
             append(reply);
             const call = reply.tool_calls?.[0];
             if (!call) { finish(); return; }
@@ -232,6 +261,8 @@
         following = true;
         audit = {};
         outcomes = {};
+        receipts = {};
+        sourceError = false;
         plans = {};
         interrupted = {};
         streamText = "";
@@ -274,10 +305,13 @@
                                 <BubbleContent class="whitespace-pre-wrap">{message.content}</BubbleContent>
                             </Bubble>
                         {:else}
-                            <p class="whitespace-pre-wrap wrap-anywhere">{message.content}</p>
+                            <p class="whitespace-pre-wrap wrap-anywhere">{#each citationParts(message.content, turnSources(messages, receipts, index)) as part}{#if part.source}<button type="button" class="citation" disabled={active || sourceOpening} title={part.source.resource.title} onclick={() => void openSource(part.source!.address)}>{part.text}</button>{:else}{part.text}{/if}{/each}</p>
                         {/if}
                     </MessageContent>
                 </ChatMessage>
+            {/if}
+            {#if receipts[index]}
+                <ContextInspector receipt={receipts[index]} disabled={active || sourceOpening} open={(address) => void openSource(address)} graph={(address) => void openSource(address, true)} />
             {/if}
             {#if plans[index]}
                 {@const plan = plans[index]}
@@ -337,6 +371,7 @@
         {#if busy && !streamText}<PanelFeedback kind="loading" message={$t("agent.thinking")} />{/if}
         {#if feedback}<p class="notice" role="status">{$t(feedback)}</p>{/if}
         {#if failure}<PanelFeedback kind="error" message={$t(failure)} />{/if}
+        {#if sourceError}<PanelFeedback kind="error" message={$t("knowledge.openFailed")} />{/if}
     </Chat>
 
     <PromptInput bind:value={prompt} label={$t("agent.prompt")} sendLabel={$t("agent.send")} stopLabel={$t("agent.stop")}
@@ -357,6 +392,8 @@
     .agent-view :global(.agent-toolbar) { flex: none; padding: var(--milo-space-4); border-block-end: var(--milo-border-width) solid var(--border); }
     .toolbar-title { display: flex; align-items: center; gap: var(--milo-space-3); min-width: 0; flex: 1; font-weight: 600; }
     .toolbar-title :global(svg) { flex: none; width: var(--milo-icon-size); height: var(--milo-icon-size); }
+    .citation { color: var(--primary); text-decoration: underline; cursor: pointer; }
+    .citation:disabled { cursor: default; opacity: .7; }
     .notice { color: var(--muted-foreground); font-size: var(--milo-text-caption); }
     .welcome { display: grid; gap: var(--milo-space-4); justify-items: start; color: var(--muted-foreground); }
     .search-results { list-style: disc; padding-inline-start: var(--milo-space-8); }

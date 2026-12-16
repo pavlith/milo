@@ -23,6 +23,15 @@ type resourceContextApproval struct {
 	} `json:"scope"`
 }
 
+// Receipt is constructed from the exact native payload, never the model reply.
+ // It is local-only and returned only with a successfully validated completion.
+type resourceContextReceipt struct {
+	CallID string `json:"callId"`
+	JSON string `json:"json"`
+	Bytes int `json:"bytes"`
+	EstimatedTokens int `json:"estimatedTokens"`
+}
+
 type contextMarker struct {
 	OK bool `json:"ok"`
 	Status string `json:"status"`
@@ -140,6 +149,7 @@ func (w *Workbench) prepareResourceContext(ctx context.Context, c *completion) (
 	}{true, "context_read", assembly.JSON})
 	if err != nil { return ctx, noop, errInvalid }
 	c.Messages[len(c.Messages)-1].Content = string(raw)
+	c.contextReceipt = &resourceContextReceipt{CallID: c.ResourceContext.CallID, JSON: string(assembly.JSON), Bytes: assembly.Bytes, EstimatedTokens: assembly.EstimatedTokens}
 	c.ResourceContext = nil
 	hydrated, err := json.Marshal(c)
 	if err != nil || len(hydrated) > maxRequest || access.Context().Err() != nil { return ctx, noop, errInvalid }
