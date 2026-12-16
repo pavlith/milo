@@ -73,3 +73,31 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+func TestDirectoryPreferencesPersist(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	store, err := Open(ctx, dir)
+	must(t, err)
+	prefs, err := store.Preferences(ctx, preferencesRequest{})
+	must(t, err)
+	if prefs.Layout != "list" {
+		t.Fatal(prefs)
+	}
+	board := "board"
+	_, err = store.Preferences(ctx, preferencesRequest{Layout: &board})
+	must(t, err)
+	invalid := "unknown"
+	if _, err := store.Preferences(ctx, preferencesRequest{Layout: &invalid}); err == nil {
+		t.Fatal("invalid layout accepted")
+	}
+	must(t, store.Close())
+	store, err = Open(ctx, dir)
+	must(t, err)
+	defer store.Close()
+	prefs, err = store.Preferences(ctx, preferencesRequest{})
+	must(t, err)
+	if prefs.Layout != "board" {
+		t.Fatal(prefs)
+	}
+}

@@ -269,8 +269,9 @@ test("native and plugin settings use a self-contained horizontal switch", () => 
     const drive = read("plugins/drive/frontend/src/settings.svelte");
     assert.match(drive, /<SettingsToggle\b/);
     const toggle = read("pkgs/ui/src/composites/settings/settings-toggle.svelte");
+    assert.match(control, /from "@milo-platform\/ui\/switch"/);
+    assert.match(toggle, /from "..\/..\/components\/switch\/index.ts"/);
     for (const source of [control, toggle]) {
-        assert.match(source, /from "@milo-platform\/ui\/switch"/);
         assert.match(source, /<Switch\b/);
     }
     const sw = read("pkgs/ui/src/components/switch/switch.svelte");

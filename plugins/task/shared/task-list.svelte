@@ -20,6 +20,7 @@
     let t = $derived(translator(locale));
     const query = $state<Filters>(untrack(() => ({ ...filters(), status: statuses.find((item) => item === resource) ?? "" })));
     let layout = $state<"list" | "board">("list");
+    let layoutTouched = false;
     const sectionStatus = $derived(statuses.find(item => item === resource) ?? "");
     let filterOpen = $state(false);
     let filterTrigger = $state<HTMLButtonElement | null>(null);
@@ -54,7 +55,14 @@
         return () => { alive = false; };
     });
 
-    onMount(() => onDataChanged?.(() => { void tasks.refresh(); }));
+    onMount(() => {
+        const scope = new AbortController();
+        void client.preferences(scope.signal).then(value => {
+            if (!scope.signal.aborted && !layoutTouched) layout = value.layout;
+        }).catch(() => {});
+        const release = onDataChanged?.(() => { void tasks.refresh(); });
+        return () => { scope.abort(); release?.(); };
+    });
 
     async function run(operation: () => Promise<void>, refresh = false) {
         if (acting) return;
@@ -133,7 +141,7 @@
     </FilterPopover>
 {/snippet}
 {#snippet viewFields()}
-    <ValueSelector label={t("view")} value={layout} change={(value) => { layout = value; }}
+    <ValueSelector label={t("view")} value={layout} change={(value) => { layoutTouched = true; layout = value; }}
         options={[{ value: "list", label: t("list") }, { value: "board", label: t("board") }]} />
     <ValueSelector label={t("sort")} value={query.sort} change={(value) => { query.sort = value; }}
         options={[{ value: "title", label: t("name") }, { value: "due", label: t("due") }, { value: "priority", label: t("priority") }]} />

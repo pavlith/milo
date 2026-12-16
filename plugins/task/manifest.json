@@ -105,7 +105,9 @@
                 "titleKey": "new",
                 "target": "pavlith.task.sidebar",
                 "action": "pavlith.task.open",
-                "args": { "resource": "new:{newId}" },
+                "args": {
+                    "resource": "new:{newId}"
+                },
                 "placement": "create"
             }
         ],
@@ -115,6 +117,17 @@
                 "title": "My tasks",
                 "titleKey": "title",
                 "scope": "pavlith.task.directory"
+            }
+        ],
+        "settingsPages": [
+            {
+                "id": "pavlith.task.settings",
+                "title": "My tasks",
+                "titleKey": "title",
+                "icon": "tasks",
+                "order": 40,
+                "description": "Configure the default task view.",
+                "descriptionKey": "settingsDescription"
             }
         ]
     }

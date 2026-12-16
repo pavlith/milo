@@ -23,6 +23,8 @@ export function taskClient(transport: OwnedTransport) {
     const { query, mutate, open } = ownedClient(owner, transport);
     const ref = ({ id, revision }: Ref) => ({ id, revision });
     return {
+        preferences: (signal?: AbortSignal) => query<{ layout: "list" | "board" }>("preferences", {}, signal),
+        setPreferences: (layout: "list" | "board") => query<{ layout: "list" | "board" }>("preferences", { layout }),
         list: (input: Filters, after = "", signal?: AbortSignal) =>
             query<{ items: Task[]; next: string }>("list", { ...input, after }, signal),
         get: (id: string, signal?: AbortSignal) => query<Task | null>("get", { id }, signal),

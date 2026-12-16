@@ -37,7 +37,7 @@ CREATE INDEX tasks_project ON tasks(project_key,status,title_key);
 type Store struct{ *sql.DB }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", []string{schema})
+	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", []string{schema, `CREATE TABLE directory_preferences (id INTEGER PRIMARY KEY CHECK(id=1), layout TEXT NOT NULL);`})
 	if err != nil {
 		return nil, err
 	}

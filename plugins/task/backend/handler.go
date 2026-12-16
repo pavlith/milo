@@ -21,7 +21,8 @@ func Handler() milo.Handler {
 			"delete": local.ActionJSON((*Store).Delete),
 		},
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
-			"list": local.DataJSON((*Store).List),
+			"list":        local.DataJSON((*Store).List),
+			"preferences": local.DataJSON((*Store).Preferences),
 			"get": local.DataJSON(func(s *Store, ctx context.Context, request taskID) (*Task, error) {
 				return s.Get(ctx, request.ID)
 			}),

@@ -51,5 +51,10 @@
     "selectDetails": "Open a saved task to see its details.",
     "saved": "Task saved.",
     "filterInView": "Filter this view",
-    "discardConfirm": "Discard the unsaved changes to this task?"
+    "discardConfirm": "Discard the unsaved changes to this task?",
+    "settingsDescription": "Configure the default task view.",
+    "displaySettings": "Display",
+    "defaultView": "Default view",
+    "defaultViewHelp": "Applied when opening a new task view.",
+    "settingsFailed": "Could not load or save preferences."
 }
