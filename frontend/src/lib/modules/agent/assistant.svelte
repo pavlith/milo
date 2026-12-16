@@ -2,7 +2,7 @@
     import { onDestroy, onMount, tick, untrack } from "svelte";
     import { get } from "svelte/store";
     import { chatHistory, historyVisible, type ChatSnapshot } from "./chat-history";
-    import { Bot, MessageSquare, Settings, SquarePen, X, LoaderCircle, Volume2 } from "@lucide/svelte";
+    import { Bot, MessageSquare, X, LoaderCircle, Volume2 } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Checkbox } from "@milo-platform/ui/checkbox";
     import { Chat, Message as ChatMessage, MessageContent, MessageFooter, Bubble, BubbleContent, PromptInput, AccessSwitcher, Confirmation, ToolTrace, VoiceButton, VoiceSession, Plan as PlanCard } from "@milo-platform/ui/ai";
@@ -31,7 +31,7 @@
     import { provider, accounts, models, apiConfigured, providerBusy, agentRunning, sameProvider, providerLoaded, refreshProviders, chooseModel } from "./providers";
     import type { ProviderSelection } from "./protocol";
     import { language, t } from "$lib/i18n";
-    import { agentSettingsID, useAgentRegistry } from "./contributions";
+    import { agentNewChatID, useAgentRegistry } from "./contributions";
     import { availableActions, createToolSession, modelMetadataProvider, type Proposal, type ToolResult } from "./tools";
     import { allowsTool, parsePlan, maxMessages, maxSearchResults, maxToolSteps, toolResult, type Message, type ToolCall, type Mode, type Plan, type ResourceContextApproval } from "./protocol";
 
@@ -368,13 +368,25 @@
 
     restore(chatHistory.read(chatId));
     onMount(() => {
+        const unregisterNewChat = registry.actions.register({
+            id: agentNewChatID,
+            owner: "milo.agent",
+            title: "agent.new",
+            listed: false,
+            enabled: ({ layer }) => layer !== "modal" && !active,
+            run: newChat,
+        });
         if (!$providerLoaded) void refreshProviders();
         microphoneReady = microphoneAvailable();
         void refreshAudio().catch(() => {});
         let mounted = true;
         void agentAPI.localAPI().then(local => { if (mounted) localModel = local; }).catch(() => {});
         const timer = setInterval(() => { now = Date.now(); }, 60_000);
-        return () => { mounted = false; clearInterval(timer); };
+        return () => {
+            mounted = false;
+            clearInterval(timer);
+            unregisterNewChat();
+        };
     });
 
     onDestroy(() => {
@@ -628,14 +640,9 @@
 </script>
 
 <div class="agent-view">
-    <PrimarySidebar class="recent-chats" aria-label={$t("agent.chatHistory")}>
-        <SidebarMenu>
-            <li>
-                <NavigationItem label={$t("agent.new")} disabled={active} onclick={newChat}>
-                    {#snippet icon()}<SquarePen aria-hidden="true" />{/snippet}
-                </NavigationItem>
-            </li>
-            {#if $historyVisible}
+    {#if $historyVisible}
+        <PrimarySidebar class="recent-chats" aria-label={$t("agent.chatHistory")}>
+            <SidebarMenu>
                 {#each visibleChats as item (item.id)}
                     <li>
                         <NavigationItem label={item.title} selected={$current === item.id}
@@ -653,12 +660,12 @@
                             onclick={() => { showAll = !showAll; }} />
                     </li>
                 {/if}
+            </SidebarMenu>
+            {#if !$entries.length}
+                <SidebarFeedback state="empty" message={$t("agent.noChats")} />
             {/if}
-        </SidebarMenu>
-        {#if $historyVisible && !$entries.length}
-            <SidebarFeedback state="empty" message={$t("agent.noChats")} />
-        {/if}
-    </PrimarySidebar>
+        </PrimarySidebar>
+    {/if}
     <div class="transcript" class:empty={!messages.length && configured && !active && !failure}>
     <Chat bind:viewport={list} bind:following label={$t("agent.title")} latestLabel={$t("agent.latest")}>
         {#if $providerBusy}
@@ -839,12 +846,6 @@
     <PromptInput bind:value={prompt} label={$t("agent.prompt")} sendLabel={$t("agent.send")} stopLabel={$t("agent.stop")}
         disabled={!configured || !!voice || dictationPhase !== "idle"} {active} {submit} stop={voice ? endVoice : stop}>
         {#snippet controls()}
-            {#if !configured && !providerChanged && !$providerBusy}
-                <Button size="icon-sm" variant="ghost" title={$t("agent.settings")} aria-label={$t("agent.settings")}
-                    onclick={() => void registry.actions.invoke({ id: agentSettingsID }, "milo.agent")}>
-                    <Settings aria-hidden="true" />
-                </Button>
-            {/if}
             <AccessSwitcher bind:value={mode} label={$t("agent.mode")} disabled={active || !!voice}
                 options={[
                     { value: "ask", label: $t("agent.ask"), description: $t("agent.modeHint.ask") },

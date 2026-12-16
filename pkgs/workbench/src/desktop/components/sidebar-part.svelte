@@ -95,7 +95,7 @@
                 ...(container.owner ? [{ owner: container.owner, actions: container.actions }] : []),
                 ...(single ? [single] : []),
             ]} />
-            {#if container.location === "secondary"}
+            {#if container.location === "secondary" && !(single?.region === "secondary" && single.hideContainerClose)}
                 <ShellAction label={$t("workbench.layout.close", title)} onclick={() => void registry.invoke({ id: paneAction(container.location) })}>
                     <X />
                 </ShellAction>

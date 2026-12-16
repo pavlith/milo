@@ -72,7 +72,14 @@ export interface NavigationView extends ViewEntry {
 
 type ViewPlacement =
     | { region: "primary"; activity: string; movable?: boolean }
-    | { region: "secondary" | "overlay"; activity?: never; movable?: never };
+    | {
+          region: "secondary";
+          activity?: never;
+          movable?: never;
+          /** Let the sole view supply the trailing header action. */
+          hideContainerClose?: boolean;
+      }
+    | { region: "overlay"; activity?: never; movable?: never };
 
 export type ComponentView = ViewEntry & {
     kind: "custom";

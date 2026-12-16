@@ -6,7 +6,8 @@ import type { ContributionRegistry } from "@milo-platform/workbench/contribution
 export const agentViewID = "milo.agent.view";
 export const agentActivityID = "milo.agent.activity";
 export const agentOpenID = "milo.agent.open";
-export const agentSettingsID = "milo.agent.settings";
+export const agentNewChatID = "milo.agent.new-chat";
+const agentSettingsID = "milo.agent.settings";
 const agentHistoryID = "milo.agent.history";
 export const agentSettingsPageID = "milo.agent.providers";
 export const [useAgentRegistry, provideAgentRegistry] = createContext<ContributionRegistry>();
@@ -18,9 +19,10 @@ export function registerAgent(registry: ContributionRegistry, open: () => void, 
             load: () => import("./provider-settings.svelte"),
         });
         add("activity", { id: agentActivityID, title: "agent.title", order: 80, action: { id: agentOpenID } }, { icon: Bot });
-        add("view", { id: agentViewID, title: "agent.title", kind: "custom", region: "secondary", order: -100, fill: true, actions: [
+        add("view", { id: agentViewID, title: "agent.title", kind: "custom", region: "secondary", order: -100, fill: true, hideContainerClose: true, actions: [
             { id: agentHistoryID, action: { id: agentHistoryID }, placement: "header", order: 10 },
             { id: agentSettingsID, action: { id: agentSettingsID }, placement: "header", order: 20 },
+            { id: agentNewChatID, action: { id: agentNewChatID }, placement: "create", title: "agent.new" },
         ] }, {
             icon: Bot,
             load: () => import("./assistant.svelte"),
@@ -40,6 +42,5 @@ export function registerAgent(registry: ContributionRegistry, open: () => void, 
             available: ({ layer }) => layer !== "modal",
             run: openSettings,
         });
-        add("headerAction", { id: "milo.agent.header", title: "agent.open", action: { id: agentOpenID }, order: 20 }, { icon: Bot });
     });
 }
