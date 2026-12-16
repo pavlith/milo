@@ -12,7 +12,7 @@ import (
 
 	"github.com/pavlith/milo/core/lifecycle"
 	drivebackend "github.com/pavlith/milo/plugins/drive/backend"
-	taskbackend "github.com/pavlith/milo/plugins/task/backend"
+	taskbackend "github.com/pavlith/milo/plugins/project/backend"
 	milo "github.com/pavlith/milo/sdk/go"
 	"github.com/pavlith/milo/sdk/go/protocol"
 	knowledge "github.com/pavlith/milo/services/graph"
