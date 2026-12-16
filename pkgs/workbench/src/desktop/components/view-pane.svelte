@@ -18,13 +18,14 @@
 
     const { translate: t } = useWorkbenchPresentation();
     const bodyId = $props.id();
+    const fill = $derived(!hasHeader || !!view.fill);
     let mounted = $state(untrack(() => expanded && open));
     $effect(() => {
         if (open && expanded) mounted = true;
     });
 </script>
 
-<section aria-label={$t(view.title)} class={["min-w-0", !hasHeader && "flex min-h-0 flex-1 flex-col"]}>
+<section aria-label={$t(view.title)} class={["min-w-0", fill && expanded && "flex min-h-0 flex-1 flex-col"]}>
     {#if hasHeader}
         <SidebarHeader nested divider="start" {actions}>
             {#snippet heading()}
@@ -37,7 +38,7 @@
             {/snippet}
         </SidebarHeader>
     {/if}
-    <div id={bodyId} hidden={!expanded} class={!hasHeader ? "flex min-h-0 flex-1 flex-col" : undefined}>
+    <div id={bodyId} hidden={!expanded} class={expanded && fill ? "flex min-h-0 flex-1 flex-col" : undefined}>
         {#if mounted}<ContributionContent entry={view} props={{}} />{/if}
     </div>
 </section>
