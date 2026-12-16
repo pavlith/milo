@@ -18,6 +18,23 @@ const CompatibleOrderedList = OrderedList.extend({
     },
 });
 
+// Tiptap 3 also adds an alignment attribute to table cells. Keep the
+// existing schema closed until alignment receives explicit validation.
+const CompatibleTableCell = TableCell.extend({
+    addAttributes() {
+        const attributes = { ...this.parent?.() };
+        delete attributes.align;
+        return attributes;
+    },
+});
+const CompatibleTableHeader = TableHeader.extend({
+    addAttributes() {
+        const attributes = { ...this.parent?.() };
+        delete attributes.align;
+        return attributes;
+    },
+});
+
 export function editorKit() {
     return [
         StarterKit.configure({
@@ -30,7 +47,7 @@ export function editorKit() {
         }),
         CompatibleOrderedList,
         Table.configure({ resizable: false }),
-        TableRow, TableHeader, TableCell, BlockIdentity, ResourceReference,
+        TableRow, CompatibleTableHeader, CompatibleTableCell, BlockIdentity, ResourceReference,
     ];
 }
 

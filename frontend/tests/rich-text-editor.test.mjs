@@ -11,6 +11,7 @@ test("Shared editor accepts starter kit and tables", () => {
     const result = checkedContent({ version: 1, content: { type: "doc", content: [paragraph, table] } });
     assert.equal(result.content[0].content[0].marks[0].type, "bold");
     assert.equal(result.content[1].type, "table");
+    assert.equal(Object.hasOwn(result.content[1].content[0].content[0].attrs, "align"), false);
 });
 
 test("Shared editor rejects unknown nodes, marks, attributes and unsafe table widths", () => {
@@ -62,6 +63,9 @@ test("Tiptap 3 keeps the existing document schema and rejects newly enabled mark
     const result = checkedContent({ version: 1, content: { type: "doc", content: [list] } });
     assert.equal(result.content[0].attrs.start, 2);
     assert.equal(Object.hasOwn(result.content[0].attrs, "type"), false);
+    assert.throws(() => checkedContent({ version: 1, content: { type: "doc", content: [
+        { ...list, attrs: { start: 2, type: "a" } },
+    ] } }));
     assert.throws(() => checkedContent({ version: 1, content: { type: "doc", content: [
         { type: "paragraph", content: [{ type: "text", text: "Milo", marks: [{ type: "underline" }] }] },
     ] } }));
