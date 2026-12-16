@@ -22,6 +22,7 @@
         setResourceTitle,
         setResourceDirty,
         dialog,
+        onDialogHeight,
         subscribeData,
         dataChanged,
         updateResourceTitles,
@@ -38,6 +39,7 @@
         setResourceDirty?: (value: unknown) => boolean;
         setResourceTitle?: (value: unknown, icon?: unknown) => boolean;
         dialog?: import("@milo-platform/workbench/contributions").DialogProps;
+        onDialogHeight?: (height: number) => void;
         subscribeData?: (listener: () => void) => () => void;
         dataChanged?: () => void;
         updateResourceTitles?: (editor: unknown, resource: unknown, title: unknown, icon: unknown) => void;
@@ -150,6 +152,11 @@
                 }
                 if (data?.type === "milo.data.changed") {
                     dataChanged?.();
+                    return;
+                }
+                if (data?.type === "milo.dialog.height") {
+                    if (surface.kind === "dialog" && Number.isFinite(data.height) && data.height >= 80 && data.height <= 20000)
+                        onDialogHeight?.(Math.round(data.height));
                     return;
                 }
                 if (data?.type === "milo.dialog.status") {
