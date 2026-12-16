@@ -19,7 +19,7 @@
     } = $props();
     let t = $derived(translator(locale));
     const page = paged((after, signal) => client.tree(parent, after, signal), "", (entry: TreeEntry) => entry.id);
-    let sought = $derived(parent ? reveal[reveal.indexOf(parent) + 1] : reveal[0]);
+    let sought = $derived(parent ? reveal.includes(parent) ? reveal[reveal.indexOf(parent) + 1] : undefined : reveal[0]);
     $effect(() => {
         parent;
         untrack(() => { page.invalidate(true); void page.refresh(); });
