@@ -9,6 +9,7 @@ import { MenuRegistry, type MenuRegistration } from "./menu.ts";
 import {
     validID,
     type Action,
+    type ActionContext,
     type ActionIcon,
     type ActionRegistry,
     type Reference,
@@ -31,19 +32,46 @@ export interface Activity extends Labeled {
     action?: Reference;
 }
 
-export interface NavigationView extends Labeled {
-    activity: string;
-    action: Reference;
-    isActive?: () => boolean;
-    region?: never;
+export type ViewLocation = "primary" | "secondary" | "overlay";
+export type ViewAction = Reference;
+export type ViewProvider = ContributionComponent;
+export interface ViewContext {
+    location: ViewLocation;
+    activity?: string;
+    actionContext: ActionContext;
 }
 
-export type ComponentView = Labeled & { action?: never; refresh?: ViewRefresh } & (
-        { region: "primary"; activity: string } | { region: "secondary" | "overlay"; activity?: never }
-    ) &
-    ContributionComponent;
+interface ViewEntry extends Labeled {
+    when?: (context: ViewContext) => boolean;
+}
 
-export type View = NavigationView | ComponentView;
+export interface NavigationView extends ViewEntry {
+    kind: "navigation";
+    activity: string;
+    action: ViewAction;
+    region?: never;
+    isActive?: () => boolean;
+}
+
+type ViewPlacement =
+    | { region: "primary"; activity: string }
+    | { region: "secondary" | "overlay"; activity?: never };
+
+export type ComponentView = ViewEntry & {
+    kind: "custom";
+    action?: never;
+    refresh?: ViewRefresh;
+} & ViewPlacement & ViewProvider;
+
+export type ViewDescriptor = NavigationView | ComponentView;
+export type View = ViewDescriptor;
+
+export interface ViewContainer {
+    id: string;
+    location: Exclude<ViewLocation, "overlay">;
+    title: DisplayText;
+    views: readonly ViewDescriptor[];
+}
 
 export interface HeaderAction extends Labeled {
     action: Reference;
@@ -99,6 +127,7 @@ type Definitions = {
 type RuntimeKey =
     | "icon"
     | "isActive"
+    | "when"
     | "component"
     | "refresh"
     | "load"
@@ -152,10 +181,13 @@ function orderedRegistry<T extends Entry>(compareTies = (_a: T, _b: T) => 0) {
     };
 }
 
+export type ViewRegistry = Pick<ReturnType<typeof orderedRegistry<ViewDescriptor>>, "subscribe">;
+
 export class ContributionRegistry {
     readonly settingsPages = orderedRegistry<SettingsPage>((a, b) => (a.id < b.id ? -1 : Number(a.id !== b.id)));
     readonly activities = orderedRegistry<Activity>();
-    readonly views = orderedRegistry<View>();
+    #views = orderedRegistry<ViewDescriptor>();
+    readonly views: ViewRegistry = this.#views;
     readonly editors = new EditorRegistry();
     readonly menus = new MenuRegistry();
     readonly headerActions = orderedRegistry<HeaderAction>();
@@ -271,8 +303,26 @@ export class ContributionRegistry {
                 return this.settingsPages.register({ ...metadata, ...runtime, owner });
             case "activity":
                 return this.activities.register({ ...metadata, ...runtime, owner });
-            case "view":
-                return this.views.register({ ...metadata, ...runtime, owner } as View);
+            case "view": {
+                if (metadata.kind === "navigation") {
+                    if ("component" in runtime || "load" in runtime) throw new Error("Invalid navigation provider");
+                    return this.#views.register({ ...metadata, ...runtime, owner });
+                }
+                const provider = "component" in runtime && typeof runtime.component === "function"
+                    ? { component: runtime.component }
+                    : "load" in runtime && typeof runtime.load === "function"
+                        ? { load: runtime.load }
+                        : undefined;
+                if (!provider) throw new Error("Missing view provider");
+                return this.#views.register({
+                    ...metadata,
+                    ...provider,
+                    owner,
+                    icon: runtime.icon,
+                    when: runtime.when,
+                    refresh: "refresh" in runtime ? runtime.refresh : undefined,
+                });
+            }
             case "editor":
                 return this.editors.register({ ...metadata, ...runtime, ownerId: owner } as EditorRegistration);
             case "menu":

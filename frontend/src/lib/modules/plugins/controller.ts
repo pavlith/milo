@@ -182,11 +182,11 @@ export function connectPlugins(
                 if (entry.region === "primary" && entry.activity) {
                     const { refresh, attach } = createViewRefresh();
                     viewRefreshers.set(entry.id, refresh.run);
-                    add("view", { ...metadata(entry), region: "primary", activity: entry.activity }, {
+                    add("view", { ...metadata(entry), kind: "custom", region: "primary", activity: entry.activity }, {
                         component: component<Record<string, never>>("view", entry, undefined, attach), icon, refresh,
                     });
                 } else {
-                    add("view", { ...metadata(entry), region: "secondary" }, { component: component<Record<string, never>>("view", entry), icon });
+                    add("view", { ...metadata(entry), kind: "custom", region: "secondary" }, { component: component<Record<string, never>>("view", entry), icon });
                 }
             }
             for (const entry of c.editors ?? []) {

@@ -37,7 +37,7 @@ export function registerSystemContributions(
         );
         add(
             "view",
-            { id: "milo.settings.dialog", title: "tab.settings", region: "overlay" },
+            { id: "milo.settings.dialog", title: "tab.settings", kind: "custom", region: "overlay" },
             { component: settingsDialog }
         );
         add(

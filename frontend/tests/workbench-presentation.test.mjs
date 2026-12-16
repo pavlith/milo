@@ -75,7 +75,7 @@ test("header action overflow keeps registry order and text actions reachable at 
 
 test("desktop shell shares non-wrapping chrome without replacing pane or menu contracts", () => {
     const root = "pkgs/workbench/src/desktop/components/";
-    for (const component of ["workbench-header.svelte", "workbench-layout.svelte", "panel.svelte", "status-bar.svelte"]) {
+    for (const component of ["workbench-header.svelte", "sidebar-part.svelte", "panel.svelte", "status-bar.svelte"]) {
         const source = read(root + component);
         assert.match(source, /@milo-platform\/ui\/toolbar/);
         assert.match(source, /<Toolbar variant="chrome"/);
@@ -85,9 +85,11 @@ test("desktop shell shares non-wrapping chrome without replacing pane or menu co
     assert.match(header, /DropdownMenuContent/);
     assert.match(header, /actions\.invoke\(item\.action, item\.owner\)/);
     const layout = read(root + "workbench-layout.svelte");
-    assert.match(layout, /<NavigationItem/);
-    assert.match(layout, /selected=\{isActive\}/);
-    assert.match(layout, /data-workbench-focus/);
+    const sidebar = read(root + "sidebar-part.svelte");
+    assert.match(sidebar, /<Sidebar.NavigationItem/);
+    assert.match(sidebar, /selected=\{isActive\}/);
+    assert.match(sidebar, /data-workbench-focus/);
+    assert.equal((layout.match(/<SidebarPart/g) ?? []).length, 2);
     assert.match(layout, /<ResizablePaneGroup/);
     const panel = read(root + "panel.svelte");
     assert.match(panel, /use:attachToolbar=\{entry\}/);

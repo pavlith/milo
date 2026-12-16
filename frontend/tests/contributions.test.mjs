@@ -27,7 +27,7 @@ function activateFixture(registry, run = () => {}) {
     return registry.activate(owner, (add) => {
         add("settingsPage", { id: id("settings"), title, pluginName: title }, { load });
         add("activity", { id: id("activity"), title }, {});
-        add("view", { id: id("view"), title, activity: id("activity"), action }, {});
+        add("view", { id: id("view"), title, kind: "navigation", activity: id("activity"), action }, {});
         add("editor", { id: id("editor"), title, kind: "singleton" }, { load });
         add("menu", { id: id("menu"), kind: "section", label: title }, {});
         add("menu", { id: id("item"), parent: id("menu"), kind: "item", action: action.id }, {});
@@ -94,7 +94,7 @@ test("duplicate or misnamespaced IDs roll back only the failed activation", () =
         () =>
             registry.activate(owner, (add) => {
                 add("action", { id: action.id, title }, { run() {} });
-                add("view", { id: id("view"), title, region: "secondary" }, { component });
+                add("view", { id: id("view"), title, kind: "custom", region: "secondary" }, { component });
                 add("panel", { id: panel.id, title }, { load });
             }),
         /duplicate/i
@@ -165,4 +165,33 @@ test("settings pages sort by order and ID and roll back atomically", async () =>
     assert.deepEqual(get(registry.settingsPages).map(({ id }) => id), [id("a"), id("z")]);
     await registry.removeOwner(owner);
     assert.deepEqual(get(registry.settingsPages), []);
+});
+
+test("the sidebar projects contextual views from the contribution registry without eager loading", async () => {
+    const { sidebarViews, loadViewState, saveViewState } = await import("@milo-platform/workbench/components/sidebar-views");
+    const registry = createRegistry();
+    let loaded = 0;
+    const dispose = registry.register(owner, "view", {
+        id: id("inspector"), title, kind: "custom", region: "secondary",
+    }, {
+        load: async () => { loaded++; return { default: component }; },
+        when: ({ location, actionContext }) => location === "secondary" && actionContext.flags.includes("editor"),
+    });
+    const views = get(registry.views);
+    assert.deepEqual(sidebarViews(views, registry.actions.context()), []);
+    assert.deepEqual(sidebarViews(views, { layer: "workbench", flags: ["workbench", "editor"] }), views);
+    assert.equal(loaded, 0);
+    assert.equal(await dispose(), true);
+    assert.deepEqual(get(registry.views), []);
+
+    const values = new Map();
+    const storage = {
+        getItem: (key) => values.get(key) ?? null,
+        setItem: (key, value) => values.set(key, value),
+        removeItem: (key) => values.delete(key),
+    };
+    saveViewState(storage, { collapsed: new Set([id("inspector"), "invalid id", 42]) });
+    assert.deepEqual(loadViewState(storage).collapsed, new Set([id("inspector")]));
+    saveViewState(storage, { collapsed: new Set() });
+    assert.equal(values.size, 0);
 });

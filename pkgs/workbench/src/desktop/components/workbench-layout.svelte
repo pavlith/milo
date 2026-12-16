@@ -1,25 +1,19 @@
 <script lang="ts">
-    import type { ComponentView, NavigationView, View } from "@milo-platform/workbench/contributions";
-    import ContributionContent from "../../shared/components/contribution-content.svelte";
-    import ViewRefreshButton from "../../shared/components/view-refresh-button.svelte";
-    import type { Activity } from "@milo-platform/workbench/contributions";
+    import type { Activity, View } from "../../runtime/contributions.ts";
+    import SidebarPart from "./sidebar-part.svelte";
+    import { loadViewState, saveViewState, sidebarViews } from "./sidebar-views.ts";
     import LeftSidebar from "@milo-platform/workbench/components/left-sidebar.svelte";
     import EditorArea from "@milo-platform/workbench/components/editor-area/editor-area.svelte";
     import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
-    import { Toolbar } from "@milo-platform/ui/toolbar";
-    import { NavigationItem } from "@milo-platform/ui/sidebar/navigation";
-    import ShellAction from "../../shared/components/shell-action.svelte";
     import * as Sidebar from "@milo-platform/ui/sidebar";
     import { ResizableHandle, ResizablePane, ResizablePaneGroup } from "@milo-platform/ui/resizable";
     import type { EditorManager } from "@milo-platform/workbench/editors/manager";
     import type { EditorChoice, EditorWorkspace } from "@milo-platform/workbench/editors/model";
-    import { paneAction } from "@milo-platform/workbench/actions/ids";
     import { useActions } from "@milo-platform/workbench/actions/context";
     import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
     const { translate: t } = useWorkbenchPresentation();
     import { paneDefaults, type ResizableRegion } from "@milo-platform/workbench/state";
     import { layoutRegions } from "@milo-platform/workbench/actions/layout";
-    import { X } from "@lucide/svelte";
     import type { Snippet } from "svelte";
 
     import { collapseInitially } from "./initial-pane-layout";
@@ -48,20 +42,27 @@
     let { activities, views, manager, editor, choices, panel }: Props = $props();
     const actions = useActions();
     const { preferences } = useWorkbenchPresentation();
-    const actionDisabled = (action: NavigationView["action"], owner: string) => {
+    let viewState = $state.raw(loadViewState(preferences));
+    function updateViewState(next: typeof viewState) {
+        viewState = next;
+        saveViewState(preferences, next);
+    }
+
+    function toggleView(id: string) {
+        const collapsed = new Set(viewState.collapsed);
+        if (!collapsed.delete(id)) collapsed.add(id);
+        updateViewState({ collapsed });
+    }
+
+    let availableViews = $derived.by(() => {
         $actions;
-        return actions.status(action, owner) !== "enabled";
-    };
+        return sidebarViews(views, actions.context());
+    });
     let selection = $state.raw(loadContributionSelection(activityStorageKey, preferences));
     let activity = $derived(selectedActivity(activities, selection));
-    let firstWithViews = $derived(activities.find(({ id, action }) => !action && hasActivityViews(views, id)));
-    let navigation = $derived(
-        views.filter((view): view is NavigationView => view.action !== undefined && view.activity === activity?.id)
-    );
-    let primaryViews = $derived(
-        views.filter((view): view is ComponentView => view.region === "primary" && view.activity === activity?.id)
-    );
-    let secondaryViews = $derived(views.filter((view): view is ComponentView => view.region === "secondary"));
+    let firstWithViews = $derived(activities.find(({ id, action }) => !action && hasActivityViews(availableViews, id)));
+    let primaryViews = $derived(availableViews.filter((view) => view.activity === activity?.id && view.activity !== undefined));
+    let secondaryViews = $derived(availableViews.filter((view) => view.region === "secondary"));
     type Pane = ReturnType<typeof ResizablePane>;
     let primary: Pane | undefined = $state();
     let secondary: Pane | undefined = $state();
@@ -70,7 +71,7 @@
     let panelReady = $state(false);
     let focusMode = $state(false);
     let panelMaximized = $state(false);
-    let primaryHasContent = $derived(navigation.length > 0 || primaryViews.length > 0);
+    let primaryHasContent = $derived(primaryViews.length > 0);
     let primaryOpen = $derived(paneVisible(primary, focusMode, primaryHasContent));
     let secondaryOpen = $derived(paneVisible(secondary, focusMode, secondaryViews.length > 0));
     let panelMode = $derived(panelPresentation(bottom, focusMode, panelMaximized));
@@ -127,7 +128,7 @@
             void actions.invoke(selected.action, selected.owner);
             return;
         }
-        const hasViews = hasActivityViews(views, selected.id);
+        const hasViews = hasActivityViews(availableViews, selected.id);
         const open = activityClickOpens(activity?.id === selected.id, primaryOpen, hasViews);
         saveSelection(selected);
         if (hasViews) setOpen("primary", open);
@@ -179,6 +180,7 @@
     export function reset() {
         focusMode = false;
         panelMaximized = false;
+        updateViewState({ collapsed: new Set() });
         for (const region of layoutRegions) {
             const pane = getPane(region);
             if (pane) resetPane(pane, region);
@@ -218,33 +220,13 @@
     />
 {/snippet}
 
-{#snippet sidebarHeader(region: "primary" | "secondary", title: string)}
-    <Toolbar variant="chrome" class={["h-editor-tab shrink-0 justify-between ps-3 pe-1", region === "secondary" && "border-b"]}>
-        <h2 id={`${region}-title`} data-workbench-focus tabindex="-1" class="ui-focus min-w-0 truncate text-sm font-medium">{title}</h2>
-        {#if region === "primary"}
-            <Toolbar variant="chrome" class="shrink-0" style="--milo-toolbar-gap: 2px">
-                {#each primaryViews as entry (entry.id)}
-                    {#if entry.refresh}<ViewRefreshButton refresh={entry.refresh} title={entry.title} />{/if}
-                {/each}
-            </Toolbar>
-        {:else}
-            <ShellAction
-                label={$t("workbench.layout.close", title)}
-                onclick={() => void actions.invoke({ id: paneAction(region) })}
-            >
-                <X />
-            </ShellAction>
-        {/if}
-    </Toolbar>
-{/snippet}
-
 <Sidebar.Provider data-region="body" class="h-auto flex-1 overflow-hidden">
     <LeftSidebar
         {activities}
         activeId={activity?.id}
         {primaryOpen}
         select={selectActivity}
-        hasViews={(id) => hasActivityViews(views, id)}
+        hasViews={(id) => hasActivityViews(availableViews, id)}
     />
     <ResizablePaneGroup
         id={groups.primary}
@@ -266,35 +248,14 @@
             maxSize={paneDefaults.primary.max}
             collapsible
         >
-            <Sidebar.Root class="w-full overflow-hidden" inert={!primaryOpen}>
-                {#if activity && primaryHasContent}
-                    {@render sidebarHeader("primary", $t(activity.title))}
-                    <Sidebar.Content>
-                        <Sidebar.Group role="navigation" aria-labelledby="primary-title" class={navigation.length ? undefined : "min-h-0 flex-1 p-0"}>
-                            {#if navigation.length}<Sidebar.GroupContent>
-                                <Sidebar.Menu>
-                                    {#each navigation as item (item.id)}
-                                        {@const isActive = item.isActive?.() ?? false}
-                                        <Sidebar.MenuItem>
-                                            <NavigationItem
-                                                label={$t(item.title)}
-                                                selected={isActive}
-                                                disabled={actionDisabled(item.action, item.owner)}
-                                                onclick={() => void actions.invoke(item.action, item.owner)}
-                                            >
-                                                {#snippet icon()}{#if item.icon}<item.icon class="size-toolbar-icon" aria-hidden="true" />{/if}{/snippet}
-                                            </NavigationItem>
-                                        </Sidebar.MenuItem>
-                                    {/each}
-                                </Sidebar.Menu>
-                            </Sidebar.GroupContent>{/if}
-                            {#each primaryViews as entry (entry.id)}
-                                <ContributionContent {entry} props={{}} />
-                            {/each}
-                        </Sidebar.Group>
-                    </Sidebar.Content>
-                {/if}
-            </Sidebar.Root>
+            {#if activity && primaryHasContent}
+                <SidebarPart
+                    container={{ id: activity.id, location: "primary", title: activity.title, views: primaryViews }}
+                    open={primaryOpen}
+                    state={viewState}
+                    toggle={toggleView}
+                />
+            {/if}
         </ResizablePane>
         {@render sidebarDivider("primary", primary)}
         <ResizablePane id="workspace" order={2} minSize={100 - paneDefaults.primary.max}>
@@ -364,18 +325,14 @@
                     maxSize={paneDefaults.secondary.max}
                     collapsible
                 >
-                    <div class="h-full min-w-0 overflow-hidden" inert={!secondaryOpen}>
-                        <aside aria-labelledby="secondary-title" class="bg-sidebar flex h-full flex-col">
-                            {@render sidebarHeader("secondary", $t("workbench.secondary"))}
-                            <div class="flex-1 overflow-auto">
-                                {#each secondaryViews as entry (entry.id)}
-                                    <section aria-label={$t(entry.title)}>
-                                        <ContributionContent {entry} props={{}} />
-                                    </section>
-                                {/each}
-                            </div>
-                        </aside>
-                    </div>
+                    {#if secondaryViews.length}
+                        <SidebarPart
+                            container={{ id: "milo.workbench.secondary", location: "secondary", title: "workbench.secondary", views: secondaryViews }}
+                            open={secondaryOpen}
+                            state={viewState}
+                            toggle={toggleView}
+                        />
+                    {/if}
                 </ResizablePane>
             </ResizablePaneGroup>
         </ResizablePane>
