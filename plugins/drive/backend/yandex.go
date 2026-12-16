@@ -300,6 +300,7 @@ func (y *yandexProvider) list(ctx context.Context, req browseRequest) (Directory
 	var paths []string
 	var breadcrumbs []string
 	var observed []remoteResource
+	var requestedPath string
 	switch req.Resource {
 	case cloudRecent:
 		params.Del("offset")
@@ -312,11 +313,12 @@ func (y *yandexProvider) list(ctx context.Context, req browseRequest) (Directory
 		if err != nil {
 			return result, err
 		}
+		requestedPath = value
 		params.Set("path", value)
 		params.Set("sort", sort)
 		var folder remoteResource
 		_, err = y.api(ctx, http.MethodGet, resourceURL(value), params, &folder)
-		if err == nil && folder.Type != "dir" {
+		if err == nil && (folder.Type != "dir" || folder.Path != value) {
 			return result, errNotFound
 		}
 		if err == nil {
@@ -340,14 +342,17 @@ func (y *yandexProvider) list(ctx context.Context, req browseRequest) (Directory
 	}
 	var items []remoteResource
 	for _, item := range page.Items {
-		if req.Folders && item.Type != "dir" {
-			continue
-		}
 		if !strings.HasPrefix(item.Path, "disk:/") && !strings.HasPrefix(item.Path, "trash:/") {
 			continue
 		}
-		items = append(items, item)
+		if requestedPath != "" && parentPath(item.Path) != requestedPath {
+			continue
+		}
+		observed = append(observed, item)
 		paths = append(paths, item.Path, parentPath(item.Path))
+		if !req.Folders || item.Type == "dir" {
+			items = append(items, item)
+		}
 	}
 	next := offset + len(page.Items)
 	if req.Resource != cloudRecent &&
@@ -355,9 +360,12 @@ func (y *yandexProvider) list(ctx context.Context, req browseRequest) (Directory
 			(page.Total == nil && len(page.Items) == listLimit)) {
 		result.Next = strconv.Itoa(next)
 	}
-	ids, err := y.observeResources(ctx, append(observed, items...), paths)
+	ids, err := y.observeResources(ctx, observed, append(paths, requestedPath))
 	if err != nil {
 		return result, err
+	}
+	if requestedPath != "" && ids[requestedPath] != req.Resource {
+		return result, errNotFound
 	}
 	for _, value := range breadcrumbs {
 		result.Path = append(result.Path, PathItem{ID: ids[value], Name: path.Base(value)})

@@ -125,6 +125,102 @@ func (y *yandexProvider) syncFilePage(ctx context.Context, offset int) (int, err
 	return next, nil
 }
 
+const syncFolderLimit = 20000
+const syncFolderPage = 100
+
+type folderScanItem struct {
+	id string
+	offset int
+}
+
+type folderScan struct {
+	queue []folderScanItem
+	seen map[string]bool
+	// A capped scan is not a complete snapshot.
+	capped bool
+}
+
+func newFolderScan() *folderScan {
+	return &folderScan{queue: []folderScanItem{{id: cloudRoot}}, seen: map[string]bool{cloudRoot: true}}
+}
+
+func (s *folderScan) step(ctx context.Context, y *yandexProvider) (bool, error) {
+	if len(s.queue) == 0 {
+		return true, nil
+	}
+	current := s.queue[0]
+	value, err := y.resolve(ctx, current.id)
+	if errors.Is(err, errNotFound) {
+		s.queue = s.queue[1:]
+		return len(s.queue) == 0, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	var folder remoteResource
+	params := url.Values{"path": {value}, "limit": {strconv.Itoa(syncFolderPage)}, "offset": {strconv.Itoa(current.offset)}, "sort": {"name"}}
+	_, err = y.api(ctx, http.MethodGet, resourceURL(value), params, &folder)
+	if errors.Is(err, errNotFound) {
+		// A moved folder can be rediscovered by another parent. Do not
+		// delete its identity on a missing path.
+		s.queue = s.queue[1:]
+		return len(s.queue) == 0, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if folder.Type != "dir" || folder.Path != value {
+		s.queue = s.queue[1:]
+		return len(s.queue) == 0, nil
+	}
+	observed := []remoteResource{folder}
+	paths := []string{value}
+	for _, item := range folder.Embedded.Items {
+		if parentPath(item.Path) != value || item.Path == value ||
+			(item.Type != "file" && item.Type != "dir") {
+			continue
+		}
+		observed = append(observed, item)
+		paths = append(paths, item.Path)
+	}
+	ids, err := y.observeResources(ctx, observed, paths)
+	if err != nil {
+		return false, err
+	}
+	s.queue = s.queue[1:]
+	if ids[value] != current.id {
+		// The old folder path now belongs to another identity.
+		if replacement := ids[value]; replacement != "" {
+			s.add(replacement)
+		}
+		return len(s.queue) == 0, nil
+	}
+	for _, item := range observed[1:] {
+		if item.Type == "dir" {
+			s.add(ids[item.Path])
+		}
+	}
+	count := len(folder.Embedded.Items)
+	next := current.offset + count
+	if count > 0 && ((folder.Embedded.Total != nil && next < *folder.Embedded.Total) ||
+		(folder.Embedded.Total == nil && count >= syncFolderPage)) {
+		s.queue = append(s.queue, folderScanItem{id: current.id, offset: next})
+	}
+	return len(s.queue) == 0, nil
+}
+
+func (s *folderScan) add(id string) {
+	if id == "" || s.seen[id] {
+		return
+	}
+	if len(s.seen) >= syncFolderLimit {
+		s.capped = true
+		return
+	}
+	s.seen[id] = true
+	s.queue = append(s.queue, folderScanItem{id: id})
+}
+
 // Start only after a successful account status check, not at process
 // startup. Account cancellation and Store.Close stop this worker.
 func (d *desktopDrive) startMetadataSync(account string) {
@@ -146,6 +242,8 @@ func (d *desktopDrive) startMetadataSync(account string) {
 		timer := time.NewTimer(30*time.Second)
 		defer timer.Stop()
 		offset := 0
+		folders := newFolderScan()
+		fileDone, folderDone := false, false
 		for {
 			select {
 			case <-scope.Done():
@@ -159,8 +257,12 @@ func (d *desktopDrive) startMetadataSync(account string) {
 				return
 			}
 			delay := 30*time.Second
-			if err == nil {
+			if err == nil && !fileDone {
 				offset, err = y.syncFilePage(ctx, offset)
+				fileDone = err == nil && offset == 0
+			}
+			if err == nil && !folderDone {
+				folderDone, err = folders.step(ctx, y)
 			}
 			cancel()
 			if err != nil {
@@ -168,8 +270,11 @@ func (d *desktopDrive) startMetadataSync(account string) {
 					return
 				}
 				delay = 2*time.Minute
-			} else if offset == 0 {
+			} else if fileDone && folderDone {
 				delay = 5*time.Minute
+				offset = 0
+				folders = newFolderScan()
+				fileDone, folderDone = false, false
 			}
 			timer.Reset(delay)
 		}
