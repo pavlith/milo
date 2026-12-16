@@ -110,7 +110,9 @@
                 aria-pressed={pressed}
                 {disabled}
                 class={[
-                    pane ? "text-muted-foreground hover:text-foreground" : "aria-pressed:bg-selection aria-pressed:text-selection-foreground",
+                    pane
+                        ? "text-muted-foreground hover:text-foreground aria-pressed:bg-transparent"
+                        : "aria-pressed:bg-selection aria-pressed:text-selection-foreground",
                     Icon ? "size-7" : "h-7 w-auto px-2",
                     destructive && "hover:bg-destructive hover:text-destructive-foreground",
                 ]}
