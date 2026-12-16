@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
+    import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { FormField, ModalForm } from "@milo-platform/ui/form-field";
     import { Input } from "@milo-platform/ui/input";
@@ -43,11 +44,14 @@
             <Input {...control} maxlength={120} bind:ref={input} bind:value={name} />
         {/snippet}
     </FormField>
-    {#if failed}<ErrorState message={t("groupSaveFailed")} />{/if}
+    {#if failed && !onStatus}<ErrorState message={t("groupSaveFailed")} />{/if}
 {/snippet}
 
 {#if onStatus}
-    <ModalForm submit={save} {cancel} saveLabel={t(group.revision ? "saveChanges" : "createEntry")}
+    {#snippet feedback()}
+        <InlineStatus tone="error" message={t("groupSaveFailed")} />
+    {/snippet}
+    <ModalForm feedback={failed ? feedback : undefined} submit={save} {cancel} saveLabel={t(group.revision ? "saveChanges" : "createEntry")}
         cancelLabel={t("cancel")} {disabled} {busy}>
         <div class="grid gap-3">
             {@render fields()}

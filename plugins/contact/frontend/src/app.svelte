@@ -10,6 +10,7 @@
     import { sectionIcons } from "../../shared/section-icons";
     import { translator } from "../../shared/i18n";
     import EditorDialog from "./editor-dialog.svelte";
+    import ContactDetailDialog from "./contact-detail-dialog.svelte";
     import Sidebar from "./sidebar.svelte";
 
     let resources = $state.raw<readonly ActiveResource[]>([]);
@@ -37,14 +38,19 @@
         {@const client = contactClient(bridge, bridge.dataChanged)}
         {#if bridge.surface.kind === "dialog"}
             <ModalLayout embedded class="contact-dialog milo-form">
-                <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+                {#if bridge.surface.id === "pavlith.contact.view-dialog"}
+                    <ContactDetailDialog {client} {locale} resource={bridge.surface.resource ?? ""}
+                        onStatus={bridge.setDialogStatus} cancel={bridge.requestDialogClose}
+                        onDataChanged={bridge.onDataChanged}
+                        saved={(id, name) => bridge.updateResourceTitles("pavlith.contact.editor", id, contactTitle(name))} />
+                {:else}
                     <EditorDialog {client} {locale} surface={bridge.surface} onStatus={bridge.setDialogStatus}
-                    saved={(id, name, group) => {
-                        bridge.updateResourceTitles(group ? "pavlith.contact.browser" : "pavlith.contact.editor",
-                            group ? "group:" + id : id, contactTitle(name), group ? sectionIcons.groups : undefined);
-                        bridge.completeDialog();
-                    }} cancel={bridge.requestDialogClose} />
-                </div>
+                        saved={(id, name, group) => {
+                            bridge.updateResourceTitles(group ? "pavlith.contact.browser" : "pavlith.contact.editor",
+                                group ? "group:" + id : id, contactTitle(name), group ? sectionIcons.groups : undefined);
+                            bridge.completeDialog();
+                        }} cancel={bridge.requestDialogClose} />
+                {/if}
             </ModalLayout>
         {:else if bridge.surface.kind === "view"}
             <Sidebar onGroupRemoved={(id) => bridge.closeResource("pavlith.contact.browser", "group:" + id, "all")} {client} {locale} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}

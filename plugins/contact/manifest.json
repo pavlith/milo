@@ -71,7 +71,7 @@
                 "id": "pavlith.contact.open",
                 "title": "Open contact",
                 "titleKey": "open",
-                "editor": "pavlith.contact.editor",
+                "dialog": "pavlith.contact.view-dialog",
                 "acceptsArguments": true
             },
             {
@@ -168,6 +168,12 @@
             }
         ],
         "dialogs": [
+            {
+                "id": "pavlith.contact.view-dialog",
+                "title": "Contact details",
+                "titleKey": "contactDetails",
+                "resource": true
+            },
             {
                 "id": "pavlith.contact.new-contact-dialog",
                 "title": "New contact",

@@ -44,7 +44,7 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 		for _, operation := range provider.Operations {
 			if !operationName.MatchString(operation.Name) || names[operation.Name] || !owns(m.ID, operation.Handler) ||
 				(operation.Action != "" && !slices.ContainsFunc(m.Contributes.Actions, func(action protocol.Action) bool {
-					return action.ID == operation.Action && action.Editor != ""
+					return action.ID == operation.Action && (action.Editor != "" || action.Dialog != "")
 				})) {
 				return fmt.Errorf("invalid capability operation: %s", operation.Name)
 			}

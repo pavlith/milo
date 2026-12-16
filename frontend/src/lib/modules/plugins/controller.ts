@@ -220,8 +220,17 @@ export function connectPlugins(
                         }
                         const result: unknown = JSON.parse(reply.json);
                         if (method === "integration.call") {
-                            return resolveIntegration(server, result, signal,
-                                (ref, target) => registry.actions.invoke(ref, target, { signal }));
+                            return resolveIntegration(server, result, signal, async (ref, target) => {
+                                // Only an authenticated integration route can hand off the originating clean
+                                // dialog to a registered editor. Ordinary frame actions stay modal-isolated.
+                                const source = dialogProps?.(props);
+                                if (source && registry.actions.lookup(ref.id)?.dialogHandoff) {
+                                    const opened = await registry.handoffDialog(source, ref, target, signal);
+                                    if (opened) void focusActiveEditor(manager);
+                                    return opened;
+                                }
+                                return registry.actions.invoke(ref, target, { signal });
+                            });
                         }
                         return result;
                     },

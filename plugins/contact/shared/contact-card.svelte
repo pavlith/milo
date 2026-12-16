@@ -7,14 +7,19 @@
     import ContactChannelPresenter from "./contact-channel-presenter.svelte";
     import OrganizationPresenter from "./organization-presenter.svelte";
     import type { Contact } from "./client";
-    import type { Translate } from "./i18n";
-    let { contact, t, organization, groupNames = [], write, writing = false, edit }: {
+    import type { Locale, Translate } from "./i18n";
+    let { contact, t, organization, groupNames = [], write, writing = false, edit, modal = false, locale }: {
         contact: Contact; t: Translate; organization?: string; groupNames?: string[]; write?: (email: string) => void; edit?: () => void;
-        writing?: boolean;
+        writing?: boolean; modal?: boolean; locale?: Locale;
     } = $props();
+    function birthdayLabel(value: string) {
+        if (!modal || !locale) return value;
+        const date = new Date(value + "T00:00:00Z");
+        return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(date);
+    }
 </script>
 
-<section class="contact-card" aria-label={contact.name}>
+<section class="contact-card" class:contact-card-modal={modal} aria-label={contact.name}>
     <header class="contact-identity">
         <ContactAvatar name={contact.name} image={contact.avatar} kind={contact.kind} />
         <div class="contact-identity-name">
@@ -28,15 +33,43 @@
             </Button>
         {/if}
     </header>
-    <dl class="contact-attributes">
+    {#if modal}
+        <section class="contact-detail-section" aria-label={t("channels")}>
+            <h3>{t("channels")}</h3>
+            {#if contact.channels.length}
+                <dl class="contact-attributes">
+                    {#each contact.channels as channel (channel.kind + ":" + channel.value)}
+                        <ContactChannelPresenter {channel} {t} {write} {writing} />
+                    {/each}
+                </dl>
+            {:else}
+                <p class="text-muted-foreground text-xs">{t("noChannels")}</p>
+            {/if}
+        </section>
+        {#if organization || contact.address || contact.birthday || contact.notes || groupNames.length}
+            <section class="contact-detail-section" aria-label={t("additionalDetails")}>
+                <h3>{t("additionalDetails")}</h3>
+                <dl class="contact-attributes">{@render details()}</dl>
+            </section>
+        {/if}
+    {:else}
+        <dl class="contact-attributes">
+            {@render details(true)}
+        </dl>
+    {/if}
+</section>
+
+{#snippet details(withChannels = false)}
         {#if organization}
             <AttributePresenter label={t("organization")}>
                 {#snippet value()}<OrganizationPresenter name={organization} />{/snippet}
             </AttributePresenter>
         {/if}
-        {#each contact.channels as channel (channel.kind + ":" + channel.value)}
-            <ContactChannelPresenter {channel} {t} {write} {writing} />
-        {/each}
+        {#if withChannels}
+            {#each contact.channels as channel (channel.kind + ":" + channel.value)}
+                <ContactChannelPresenter {channel} {t} {write} {writing} />
+            {/each}
+        {/if}
         {#if contact.address}
             <AttributePresenter label={t("address")}>
                 {#snippet value()}{contact.address}{/snippet}
@@ -44,7 +77,7 @@
         {/if}
         {#if contact.birthday}
             <AttributePresenter label={t("birthday")}>
-                {#snippet value()}{contact.birthday}{/snippet}
+                {#snippet value()}{birthdayLabel(contact.birthday)}{/snippet}
             </AttributePresenter>
         {/if}
         {#if contact.notes}
@@ -57,5 +90,4 @@
                 {#snippet value()}{groupNames.join(", ")}{/snippet}
             </AttributePresenter>
         {/if}
-    </dl>
-</section>
+{/snippet}

@@ -4,8 +4,9 @@
     import ModalBody from "../modal-body.svelte";
     import { Button } from "../../components/button/index.ts";
 
-    let { children, submit, cancel, saveLabel, cancelLabel, disabled, busy }: {
+    let { children, feedback, submit, cancel, saveLabel, cancelLabel, disabled, busy }: {
         children: Snippet;
+        feedback?: Snippet;
         submit: (event: SubmitEvent) => void;
         cancel: () => void;
         saveLabel: string;
@@ -20,6 +21,7 @@
         {@render children()}
     </ModalBody>
     <ModalFooter>
+        {#if feedback}<div class="min-w-0 basis-full">{@render feedback()}</div>{/if}
         <Button type="button" variant="outline" disabled={busy} onclick={cancel}>{cancelLabel}</Button>
         <Button type="submit" variant="primary" loading={busy} {disabled}>{saveLabel}</Button>
     </ModalFooter>

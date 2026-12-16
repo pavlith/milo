@@ -5,9 +5,9 @@
     import type { Contact } from "./client";
     import type { Key, Translate } from "./i18n";
 
-    let { keep, remove, organization, duplicateOrganization, t, busy, confirm, cancel }: {
+    let { keep, remove, organization, duplicateOrganization, t, busy, confirm, cancel, modal = false }: {
         keep: Contact; remove: Contact; organization: string; duplicateOrganization: string;
-        t: Translate; busy: boolean; confirm: () => void; cancel: () => void;
+        t: Translate; busy: boolean; modal?: boolean; confirm: () => void; cancel: () => void;
     } = $props();
 
     let differences = $derived.by(() => {
@@ -36,6 +36,7 @@
         {@render record(remove, t("mergeDuplicate"))}
     </div>
     <p>{t("mergeHint")}</p>
+    {#if modal}<p class="contact-merge-warning">{t("mergeWarning")}</p>{/if}
     {#if differences.length}
         <dl class="contact-merge-fields">
             {#each differences as field (field.key)}
@@ -56,8 +57,8 @@
             {/each}
         </dl>
     {/if}
-    <Toolbar aria-label={t("compare")}>
+    {#if !modal}<Toolbar aria-label={t("compare")}>
         <Button variant="primary" disabled={busy} onclick={confirm}>{t("merge")}</Button>
         <Button variant="outline" disabled={busy} onclick={cancel}>{t("cancel")}</Button>
-    </Toolbar>
+    </Toolbar>{/if}
 </section>

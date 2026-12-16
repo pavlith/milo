@@ -86,3 +86,21 @@ test("desktop settings and plugin management share a scrollable settings surface
     assert.match(settings, /await resetSettingsCategory\(target, entries\);[\s\S]*?confirmation = undefined;\s*\} catch \{\s*resetFailed = true/);
     assert.match(plugins, /if \(await perform\(target\.id, \(\) => uninstall\(target\.id\)\)\) removal = undefined/);
 });
+
+test("Contacts open action uses a resource modal on desktop and preserves the bundled editor", () => {
+    const manifest = JSON.parse(read("plugins/contact/manifest.json"));
+    const action = manifest.contributes.actions.find(({ id }) => id === "pavlith.contact.open");
+    assert.equal(action.dialog, "pavlith.contact.view-dialog");
+    assert.equal(action.editor, undefined);
+    assert.equal(manifest.contributes.dialogs.find(({ id }) => id === action.dialog).resource, true);
+    const bundled = read("plugins/contact/manifest.go");
+    assert.match(bundled, /action\.ID == manifest\.ID\+"\.open"[\s\S]*?action\.Dialog = ""[\s\S]*?action\.Editor = manifest\.ID \+ "\.editor"/);
+    const app = read("plugins/contact/frontend/src/app.svelte");
+    const detail = read("plugins/contact/frontend/src/contact-detail-dialog.svelte");
+    assert.match(app, /<ContactDetailDialog\b/);
+    assert.match(detail, /<ContactForm modal\b/);
+    assert.match(detail, /<ModalBody>[\s\S]*<\/ModalBody>\s*<ModalFooter>/);
+    assert.match(detail, /<ConfirmDialog\b/);
+    assert.match(detail, /<MergeComparer\b[^>]*\bmodal\b/);
+    assert.match(detail, /<ContactCard modal\b/);
+});

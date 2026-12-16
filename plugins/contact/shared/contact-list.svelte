@@ -361,7 +361,8 @@
             {/if}
         </CollectionView>
     {/if}
-    <ConfirmDialog bind:this={deleteDialog} title={t("delete")} description={t("confirmDelete")}
+    <ConfirmDialog bind:this={deleteDialog} title={t("delete")} description={mobile || !deletion?.length ? t("confirmDelete")
+        : deletion.length === 1 ? t("confirmNamedContact", deletion[0].name) : t("confirmContactCount", deletion.length)}
         confirmLabel={t("delete")} cancelLabel={t("cancel")} errorMessage={t("actionFailed")}
         confirm={deleteContacts} destructive sheet={mobile} fallback={() => surface} />
     <ActionMenu bind:this={menu} label={t("actions")} context={menuItem?.name} closeLabel={t("cancel")}

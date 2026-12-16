@@ -249,6 +249,14 @@ export class ContributionRegistry {
         return true;
     }
 
+    handoffDialog(source: DialogProps, ref: Reference, owner: string, signal: AbortSignal): Promise<boolean> {
+        const dialog = get(this.#activeDialog);
+        if (!dialog || dialog.props.requestClose !== source.requestClose ||
+            dialog.props.setStatus !== source.setStatus || signal.aborted || this.#unmounted ||
+            !this.actions.lookup(ref.id)?.dialogHandoff) return Promise.resolve(false);
+        return dialog.handoff(() => this.actions.invoke(ref, owner, { signal, dialogHandoff: true }));
+    }
+
     requestDialogClose(): Promise<boolean> {
         return get(this.activeDialog)?.requestClose() ?? Promise.resolve(true);
     }

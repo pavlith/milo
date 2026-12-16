@@ -3,6 +3,7 @@ package plugins
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"testing"
 
 	"github.com/pavlith/milo/plugins/contact"
@@ -134,4 +135,48 @@ func TestContactMailCapabilities(t *testing.T) {
 	}
 	w.Deactivate(contactOwner, contactsSession)
 	check(callMail("search", `{"search":"Eva"}`), protocol.Unavailable)
+}
+
+// The standalone Linux manifest must remain installable after changing open
+// from an editor action to a resource dialog. Bundled mobile keeps the editor.
+func TestContactDesktopDialogManifest(t *testing.T) {
+	data, err := os.ReadFile("../../plugins/contact/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var desktop protocol.Manifest
+	if err := protocol.Decode(data, &desktop); err != nil {
+		t.Fatal(err)
+	}
+	for name, manifest := range map[string]protocol.Manifest{
+		"desktop": desktop,
+		"bundled": contact.BundledManifest(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := readBundledDictionaries(&manifest, contact.Locales); err != nil {
+				t.Fatal(err)
+			}
+			var err error
+			if name == "desktop" {
+				err = validateManifest(manifest, "linux-amd64")
+			} else {
+				err = validateContributions(manifest, true, true)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, action := range manifest.Contributes.Actions {
+				if action.ID != manifest.ID+".open" {
+					continue
+				}
+				if !action.AcceptsArguments ||
+					(name == "desktop" && (action.Dialog != manifest.ID+".view-dialog" || action.Editor != "")) ||
+					(name == "bundled" && (action.Editor != manifest.ID+".editor" || action.Dialog != "")) {
+					t.Fatalf("wrong open route: %+v", action)
+				}
+				return
+			}
+			t.Fatal("missing open action")
+		})
+	}
 }

@@ -26,6 +26,14 @@ func BundledManifest() protocol.Manifest {
 	manifest.Contributes.Editors = slices.DeleteFunc(manifest.Contributes.Editors, func(item protocol.Editor) bool {
 		return item.ID == manifest.ID+".browser"
 	})
+	// Desktop opens a resource dialog; bundled mobile keeps its existing editor.
+	for i := range manifest.Contributes.Actions {
+		action := &manifest.Contributes.Actions[i]
+		if action.ID == manifest.ID+".open" {
+			action.Dialog = ""
+			action.Editor = manifest.ID + ".editor"
+		}
+	}
 	manifest.Contributes.Actions = slices.DeleteFunc(manifest.Contributes.Actions, func(item protocol.Action) bool {
 		return item.Editor == manifest.ID+".browser" || item.Dialog != "" || item.ID == manifest.ID+".stage-avatar"
 	})

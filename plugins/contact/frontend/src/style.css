@@ -28,3 +28,74 @@
 .contact-dialog legend { margin-block-end: var(--milo-space-2); }
 .contact-dialog .contact-group-fields label { overflow-wrap: anywhere; }
 .contact-dialog .contact-channel-field { grid-template-columns: min(35%, 10rem) minmax(0, 1fr) auto; }
+
+/* Desktop modal layouts: content drives only the scroll region, not the footer. */
+.contact-dialog .contact-detail-content {
+    display: grid;
+    gap: var(--milo-space-6);
+    min-inline-size: 0;
+    container-type: inline-size;
+}
+.contact-dialog .contact-card-modal {
+    gap: var(--milo-space-6);
+    max-inline-size: none;
+}
+.contact-dialog .contact-card-modal .contact-identity {
+    padding: var(--milo-space-4);
+    background: var(--muted);
+    border: var(--milo-border-width) solid var(--border);
+    border-radius: var(--milo-radius-surface);
+}
+.contact-dialog .contact-card-modal .contact-identity :is(.milo-ui-avatar,.contact-avatar) {
+    inline-size: 3.25rem;
+    block-size: 3.25rem;
+    border: var(--milo-border-width) solid var(--border);
+}
+.contact-dialog .contact-card-modal .contact-identity h2 { font-size: 1.25rem; line-height: 1.3; }
+.contact-dialog .contact-detail-section {
+    display: grid;
+    gap: var(--milo-space-3);
+    min-inline-size: 0;
+}
+.contact-dialog .contact-detail-section h3,
+.contact-dialog .contact-form-heading {
+    font-size: var(--milo-text-comfortable);
+    font-weight: 600;
+    margin: 0;
+}
+.contact-dialog .contact-detail-section:not(:first-child) {
+    border-block-start: var(--milo-border-width) solid var(--border);
+    padding-block-start: var(--milo-space-4);
+}
+.contact-dialog .contact-card-modal .contact-attributes { gap: 0; }
+.contact-dialog .contact-card-modal .contact-attributes > div {
+    align-items: start;
+    grid-template-columns: minmax(7rem, 28%) minmax(0, 1fr);
+    min-block-size: auto;
+    border-block-end: var(--milo-border-width) solid color-mix(in srgb, var(--border) 55%, transparent);
+    padding-block: var(--milo-space-3);
+}
+.contact-dialog .contact-card-modal .contact-attributes > div:last-child { border-block-end: 0; }
+.contact-dialog .contact-card-modal .contact-email-action { min-block-size: var(--milo-control); padding-inline: var(--milo-space-2); max-inline-size: 100%; }
+.contact-dialog .contact-duplicate-list { min-inline-size: 0; display: grid; gap: var(--milo-space-1); }
+.contact-dialog .contact-duplicate-button {
+    inline-size: 100%;
+    justify-content: space-between;
+    min-block-size: var(--milo-row);
+    block-size: auto;
+    white-space: normal;
+    text-align: start;
+    padding-block: var(--milo-space-2);
+}
+.contact-dialog .contact-form-heading ~ .contact-form-heading,
+.contact-dialog .contact-form .contact-channels,
+.contact-dialog .contact-form .contact-group-fields {
+    border-block-start: var(--milo-border-width) solid var(--border);
+    padding-block-start: var(--milo-space-4);
+}
+.contact-dialog .contact-form legend { font-weight: 600; color: var(--foreground); }
+.contact-dialog .contact-form .contact-group-fields { row-gap: var(--milo-space-3); }
+.contact-dialog .contact-merge-warning { color: var(--destructive); font-weight: 500; }
+@container (max-width: 24rem) {
+    .contact-dialog .contact-card-modal .contact-attributes > div { grid-template-columns: minmax(0, 1fr); gap: var(--milo-space-1); }
+}

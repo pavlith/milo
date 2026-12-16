@@ -21,7 +21,7 @@ export function registerPluginEditorActions(
         if (!surface) continue; // Backend actions arrive through the native catalog.
         add(
             "action",
-            { id, title: pluginText(dictionaries, titleKey, title), order, listed: !acceptsArguments },
+            { id, title: pluginText(dictionaries, titleKey, title), order, listed: !acceptsArguments, dialogHandoff: !!editor },
             {
                 icon: icon ? nativeCommandIcon(icon) : undefined,
                 available: ({ layer }) => layer !== "modal",

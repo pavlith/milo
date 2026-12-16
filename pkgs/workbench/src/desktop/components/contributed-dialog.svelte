@@ -17,7 +17,7 @@
     const confirmFocus = dialogFocus(() => content?.querySelector("iframe"));
     let content = $state<HTMLElement | null>(null);
     focus.capture();
-    onDestroy(() => focus.restore());
+    onDestroy(() => { if (!dialog.handedOff) focus.restore(); });
 
     function dismiss(event: Event) {
         event.preventDefault();

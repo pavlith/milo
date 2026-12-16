@@ -1,5 +1,6 @@
 <script lang="ts">
     import { untrack } from "svelte";
+    import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { ModalForm } from "@milo-platform/ui/form-field";
     import { Button } from "@milo-platform/ui/button";
@@ -67,12 +68,17 @@
 {#snippet fields()}
     <ContactFields bind:contact={draft} {initialOrganization} {groups} {client} {t} {busy}
         focusName={modal} {showChannelErrors} onImagePending={(value) => { readingImage = value; }} />
-    {#if !validText}<ErrorState message={t("invalidFields")} />{/if}
-    {#if failed}<ErrorState message={t("saveFailed")} />{/if}
+    {#if !modal && !validText}<ErrorState message={t("invalidFields")} />{/if}
+    {#if !modal && failed}<ErrorState message={t("saveFailed")} />{/if}
 {/snippet}
 
 {#if modal}
-    <ModalForm submit={save} {cancel} saveLabel={t(creating ? "createEntry" : "saveChanges")} cancelLabel={t("cancel")} {disabled} {busy}>
+    {#snippet feedback()}
+        {#if !validText}<InlineStatus tone="error" message={t("invalidFields")} />{/if}
+        {#if !validChannels}<InlineStatus tone="error" message={t("invalidChannel")} />{/if}
+        {#if failed}<InlineStatus tone="error" message={t("saveFailed")} />{/if}
+    {/snippet}
+    <ModalForm feedback={!validText || !validChannels || failed ? feedback : undefined} submit={save} {cancel} saveLabel={t(creating ? "createEntry" : "saveChanges")} cancelLabel={t("cancel")} {disabled} {busy}>
         <div class="contact-form">
             {@render fields()}
         </div>

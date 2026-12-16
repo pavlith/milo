@@ -41,6 +41,8 @@ export interface Action {
     requires?: readonly ContextFlag[];
     delegates?: readonly string[];
     listed?: boolean;
+    /** Trusted host integration routes may explicitly hand a clean contributed dialog off to an editor. */
+    dialogHandoff?: boolean;
     available?: (context: ActionContext) => boolean;
     enabled?: (context: ActionContext, args: Arguments) => boolean;
     validate?: (args: Arguments) => boolean;
@@ -157,12 +159,16 @@ export class ActionRegistry {
     async invoke(
         ref: Reference,
         owner = "",
-        { signal, beforeRun }: { signal?: AbortSignal; beforeRun?: () => Promise<void> } = {}
+        { signal, beforeRun, dialogHandoff }: { signal?: AbortSignal; beforeRun?: () => Promise<void>; dialogHandoff?: boolean } = {}
     ): Promise<boolean> {
         const { id } = ref;
         const entry = this.#entries.get(id);
         try {
             let context = this.context();
+            if (dialogHandoff) {
+                if (!entry?.action.dialogHandoff || context.layer !== "modal" || beforeRun) return false;
+                context = { layer: "workbench", flags: ["workbench", ...context.flags.filter((flag) => flag !== "modal" && flag !== "workbench")] };
+            }
             const status = this.status(ref, owner, context);
             if (signal?.aborted) return false;
             if (status !== "enabled" || !entry) {

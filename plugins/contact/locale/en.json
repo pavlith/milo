@@ -116,5 +116,20 @@
     "search_organization": "Organization · {0}",
     "search_group": "Group",
     "confirmNamedGroup": "Delete the group “{0}”? Its contacts will stay in Contacts and will be removed from this group.",
-    "filterOrganization": "Filter by organization"
+    "filterOrganization": "Filter by organization",
+    "close": "Close",
+    "contactDetails": "Contact details",
+    "identity": "Basic information",
+    "additionalDetails": "Additional information",
+    "noChannels": "No contact channels added.",
+    "discardConfirm": "Return to the contact without saving your changes?",
+    "backToContact": "Back to contact",
+    "editDetails": "Edit details",
+    "viewFailed": "Could not load this contact.",
+    "compareFailed": "Could not load the duplicate.",
+    "mergeFailed": "Could not merge the contacts. Try again.",
+    "mergeWarning": "The duplicate will be removed. Review the changes before merging.",
+    "savedChanges": "Changes saved.",
+    "confirmNamedContact": "Delete “{0}” from Contacts? This action cannot be undone.",
+    "confirmContactCount": "Delete the selected contacts ({0})? This action cannot be undone."
 }

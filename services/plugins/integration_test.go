@@ -229,3 +229,26 @@ func TestIntegrationCannotDispatchAnUndeclaredRoute(t *testing.T) {
 		t.Fatalf("accepted undeclared action: %+v, %d calls", reply, calls)
 	}
 }
+
+func TestCapabilityDialogRouteAuthorization(t *testing.T) {
+	m := basicManifest()
+	m.Permissions = []string{integrationProvide, "action.register"}
+	m.Capabilities = capabilityProvide(m.ID)
+	entry := protocol.Entry{ID: m.ID + ".dialog", Title: "Details"}
+	m.Contributes.Dialogs = []protocol.Dialog{{Entry: entry, Resource: true}}
+	m.Contributes.Actions = []protocol.Action{{
+		Entry: protocol.Entry{ID: m.ID + ".open", Title: "Open"}, Dialog: entry.ID, AcceptsArguments: true,
+	}}
+	m.Capabilities.Provides[0].Operations[0].Action = m.ID + ".open"
+	if err := validateContributions(m, true, true); err != nil {
+		t.Fatalf("valid resource dialog capability rejected: %v", err)
+	}
+	m.Contributes.Actions[0].Dialog = "other.owner.dialog"
+	if err := validateContributions(m, true, true); err == nil {
+		t.Fatal("foreign dialog accepted")
+	}
+	m.Contributes.Actions[0].Dialog = ""
+	if err := validateContributions(m, true, true); err == nil {
+		t.Fatal("backend-only action accepted as a UI route")
+	}
+}

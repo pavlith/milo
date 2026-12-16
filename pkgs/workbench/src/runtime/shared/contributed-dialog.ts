@@ -10,6 +10,8 @@ export function createContributedDialog(
     let pending: Promise<boolean> | undefined;
     let dirty = false;
     let saving = false;
+    let handingOff = false;
+    let handedOff = false;
     let closed = false;
 
     function respond(discard: boolean) {
@@ -27,7 +29,7 @@ export function createContributedDialog(
     }
     function requestClose(): Promise<boolean> {
         if (closed) return Promise.resolve(true);
-        if (saving) return Promise.resolve(false);
+        if (saving || handingOff) return Promise.resolve(false);
         if (!dirty) {
             close();
             return Promise.resolve(true);
@@ -37,6 +39,23 @@ export function createContributedDialog(
             confirming.set(true);
         }
         return pending;
+    }
+
+    async function handoff(run: () => Promise<boolean>) {
+        if (closed || dirty || saving || pending || handingOff) return false;
+        handingOff = true;
+        let opened = false;
+        try {
+            opened = await run();
+        } finally {
+            handingOff = false;
+        }
+        // Never complete a dirty dialog on behalf of an editor route.
+        if (opened && !closed) {
+            handedOff = !dirty && !saving;
+            void requestClose();
+        }
+        return opened;
     }
 
     const props: DialogProps = {
@@ -53,7 +72,8 @@ export function createContributedDialog(
     };
 
     return {
-        entry, props, confirming, preferredHeight, requestClose, close,
+        entry, props, confirming, preferredHeight, requestClose, close, handoff,
+        get handedOff() { return handedOff; },
         decide(discard: boolean) {
             if (discard && !saving) close();
             else respond(false);

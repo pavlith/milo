@@ -94,7 +94,7 @@
             </ListItem>
         {/snippet}
     </ListView>
-    <ConfirmDialog bind:this={confirm} title={t("deleteGroup")} description={deletion ? t("confirmGroup") + " · " + deletion.name : undefined}
+    <ConfirmDialog bind:this={confirm} title={t("deleteGroup")} description={deletion ? (mobile ? t("confirmGroup") + " · " + deletion.name : t("confirmNamedGroup", deletion.name)) : undefined}
         confirmLabel={t("deleteGroup")} cancelLabel={t("cancel")} errorMessage={t("actionFailed")}
         confirm={removeGroup} destructive sheet={mobile} fallback={() => surface} />
 </div>

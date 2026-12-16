@@ -17,6 +17,9 @@ UI04 composites and collection improvements are implemented. UI04.1 consolidates
 
 Desktop settings/dialog follow-up: regular contributed editors keep a stable viewport and scroll only the form body; compact dialogs retain preferred-height sizing. Contacts channel focus, shared settings and plugin-management layouts, and retryable mutation feedback are implemented. The frontend suite (194 tests), Svelte diagnostics, TypeScript SDK check, localization validation, and all four first-party frontend builds passed. Chromium smoke checks exercised the bundled Contacts iframe (16 channels, resize and focus) and the Workbench settings dialog with service fixtures (narrow layout and failure/retry). Native Linux verification and the remaining Mail settings UX and plugin-page search improvements are pending. Android remains frozen.
 
+
+Contacts Desktop resource dialogs: opening contacts and organizations via list, search or integrations now targets the shared modal; edit and duplicate comparison remain within the same surface. Read-only and form footers share scroll ownership and error feedback. Capability routes accept owned dialog actions, and clean modal-to-editor integration handoffs preserve modal isolation. The bundled mobile open action retains its editor. All 197 frontend tests, frontend type checks, Workbench and Contacts frontend builds and localization validation passed. Chromium smoke covered the bundled detail, create and compact group dialogs (including 16 channels, edit/discard/save and merge failure/retry, and Russian compact-group feedback) with simulated services; native Linux runtime and Go checks remain pending.
+
 | Stage | Scope | Status |
 | --- | --- | --- |
 | UI03 | Package Restructuring & UI Primitives Consolidation | Completed. Workbench and five standalone packages built, SDK and frontend checks passed |

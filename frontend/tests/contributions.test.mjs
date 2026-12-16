@@ -232,3 +232,75 @@ test("successful completion closes only its current dialog", () => {
     registry.releaseOnUnmount();
     assert.equal(get(registry.activeDialog), undefined);
 });
+
+test("trusted editor handoff closes only the originating clean modal on success", async () => {
+    const registry = new ContributionRegistry(
+        new ActionRegistry(() => ({ layer: "modal", flags: ["modal"] }), () => {}),
+        new SearchRegistry()
+    );
+    const dialogID = id("handoff-dialog");
+    const editorAction = { id: id("handoff-editor") };
+    const otherAction = { id: id("other") };
+    let calls = 0;
+    let reject = true;
+    registry.activate(owner, (add) => {
+        add("dialog", { id: dialogID, title }, { component });
+        add("action", { id: editorAction.id, title, dialogHandoff: true }, {
+            available: ({ layer }) => layer !== "modal",
+            run: () => { calls++; if (reject) throw new Error("unavailable"); },
+        });
+        add("action", { id: otherAction.id, title }, { run: () => { throw new Error("must not dispatch"); } });
+    });
+    registry.openDialog(owner, dialogID);
+    const dialog = get(registry.activeDialog);
+    const signal = new AbortController().signal;
+    assert.equal(await registry.actions.invoke(editorAction, owner), false);
+    assert.equal(await registry.handoffDialog({}, editorAction, owner, signal), false);
+    assert.equal(await registry.handoffDialog(dialog.props, otherAction, owner, signal), false);
+    dialog.props.setStatus(true, false);
+    assert.equal(await registry.handoffDialog(dialog.props, editorAction, owner, signal), false);
+    dialog.props.setStatus(false, true);
+    assert.equal(await registry.handoffDialog(dialog.props, editorAction, owner, signal), false);
+    assert.equal(calls, 0);
+    dialog.props.setStatus(false, false);
+    assert.equal(await registry.handoffDialog(dialog.props, editorAction, owner, signal), false);
+    assert.equal(get(registry.activeDialog), dialog);
+    reject = false;
+    // Svelte spreads the trusted callbacks into component props.
+    assert.equal(await registry.handoffDialog({ ...dialog.props }, editorAction, owner, signal), true);
+    assert.equal(dialog.handedOff, true);
+    assert.equal(get(registry.activeDialog), undefined);
+    assert.equal(calls, 2);
+});
+
+test("dialog editor handoff is single-flight and cannot close a different dialog", async () => {
+    const registry = new ContributionRegistry(
+        new ActionRegistry(() => ({ layer: "modal", flags: ["modal"] }), () => {}),
+        new SearchRegistry()
+    );
+    const dialogID = id("handoff-source");
+    const ref = { id: id("handoff-target") };
+    let finish;
+    let calls = 0;
+    registry.activate(owner, (add) => {
+        add("dialog", { id: dialogID, title }, { component });
+        add("action", { id: ref.id, title, dialogHandoff: true }, {
+            available: ({ layer }) => layer !== "modal",
+            run: () => { calls++; return new Promise((resolve) => { finish = resolve; }); },
+        });
+    });
+    registry.openDialog(owner, dialogID);
+    const first = get(registry.activeDialog);
+    const signal = new AbortController().signal;
+    const pending = registry.handoffDialog({ ...first.props }, ref, owner, signal);
+    assert.equal(await registry.handoffDialog(first.props, ref, owner, signal), false);
+    assert.equal(await registry.requestDialogClose(), false);
+    assert.equal(calls, 1);
+    finish();
+    assert.equal(await pending, true);
+    assert.equal(get(registry.activeDialog), undefined);
+    registry.openDialog(owner, dialogID);
+    const second = get(registry.activeDialog);
+    assert.equal(await registry.handoffDialog(first.props, ref, owner, signal), false);
+    assert.equal(get(registry.activeDialog), second);
+});

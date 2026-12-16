@@ -24,9 +24,10 @@
 </script>
 
 <div class="contact-form-fields" class:contact-organization-fields={contact.kind === "organization"}>
+    {#if focusName}<h3 class="contact-form-wide contact-form-heading">{t("identity")}</h3>{/if}
     <div class="contact-form-wide">
         <EditableAvatar name={contact.name} image={contact.avatar} kind={contact.kind} {t}
-            pending={onImagePending} change={(image) => { contact.avatar = image; }} />
+            disabled={focusName && busy} pending={onImagePending} change={(image) => { contact.avatar = image; }} />
     </div>
     <div class="contact-form-wide">
         <FormField label={t(contact.kind === "person" ? "name" : "orgName")} required disabled={busy}>
@@ -38,7 +39,7 @@
             {#snippet children(field)}
             <div class="contact-organization-control">
                 <Popover.Root bind:open={pickerOpen}>
-                    <Popover.Trigger id={field.id} aria-haspopup="dialog" class={buttonVariants({ variant: "outline", class: "contact-org-trigger" })}>
+                    <Popover.Trigger id={field.id} disabled={focusName && busy} aria-haspopup="dialog" class={buttonVariants({ variant: "outline", class: "contact-org-trigger" })}>
                         <span>{organization || t("searchOrg")}</span>
                     </Popover.Trigger>
                     <Popover.Content align="start" class="contact-popover" aria-label={t("organization")}>
@@ -50,7 +51,7 @@
                     </Popover.Content>
                 </Popover.Root>
                 {#if contact.organization}
-                    <Button variant="ghost" size="icon" aria-label={t("remove") + " · " + t("organization")}
+                    <Button variant="ghost" size="icon" disabled={focusName && busy} aria-label={t("remove") + " · " + t("organization")}
                         title={t("remove")} onclick={() => { contact.organization = ""; organization = ""; }}>
                         <XIcon aria-hidden="true" />
                     </Button>
@@ -63,6 +64,7 @@
         </FormField>
     {/if}
     <ChannelsEditor bind:channels={contact.channels} {t} {busy} manageFocus={focusName} showErrors={showChannelErrors} />
+    {#if focusName}<h3 class="contact-form-wide contact-form-heading">{t("additionalDetails")}</h3>{/if}
     <FormField label={t("address")} disabled={busy}>
         {#snippet children(field)}<Textarea {...field} bind:value={contact.address} maxlength={480} rows={2}></Textarea>{/snippet}
     </FormField>

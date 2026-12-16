@@ -7,7 +7,7 @@
     import type { Kind } from "./client";
     import ContactAvatar from "./contact-avatar.svelte";
     import type { Translate } from "./i18n";
-    let { name, image, kind, change, t, pending }: { name: string; image?: string; kind: Kind; change: (image: string) => void; t: Translate; pending?: (busy: boolean) => void } = $props();
+    let { name, image, kind, change, t, pending, disabled = false }: { name: string; image?: string; kind: Kind; change: (image: string) => void; t: Translate; pending?: (busy: boolean) => void; disabled?: boolean } = $props();
     let input: HTMLInputElement;
     let failed = $state(false);
     let request = 0;
@@ -49,18 +49,18 @@
 
 <div class="contact-avatar-editor">
     <ContactAvatar {name} {image} {kind} />
-    <FormField label={t("avatar")}>
+    <FormField label={t("avatar")} {disabled}>
         {#snippet children(control)}
             <input {...control} bind:this={input} hidden type="file" accept="image/png,image/jpeg,image/webp" onchange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = "";
                 if (file) void read(file);
             }} />
-            <Button variant="outline" onclick={() => input.click()}>
+            <Button variant="outline" {disabled} onclick={() => input.click()}>
                 <CameraIcon aria-hidden="true" />{t("changeAvatar")}
             </Button>
         {/snippet}
     </FormField>
-    {#if image}<Button variant="ghost" onclick={() => { request++; pending?.(false); change(""); }}>{t("removeAvatar")}</Button>{/if}
+    {#if image}<Button variant="ghost" {disabled} onclick={() => { request++; pending?.(false); change(""); }}>{t("removeAvatar")}</Button>{/if}
     {#if failed}<ErrorState message={t("imageFailed")} />{/if}
 </div>

@@ -53,6 +53,8 @@ Inside isolated plugin documents, use embedded ModalLayout without an additional
 
 For desktop system settings and plugin management, compose SettingsContent (a single responsive scroll viewport) with SettingsGroup and SettingsRow. Keep navigation, search and the current section header outside the scroll viewport. Group language and notifications before diagnostics. Show pending and failed edits at their own row; leave failed destructive confirmations open for retry. Keep plugin-specific technical metadata collapsed by default, with primary actions visible. Existing mobile and embedded plugin settings retain their own layout.
 
+For read-only resource dialogs, use the same embedded ModalLayout, ModalBody and ModalFooter as editors. Keep the primary action and Close visible. Contacts uses one resource dialog for details, its edit form and duplicate comparison; a successful edit reloads the card, and cancelling a dirty edit uses ConfirmDialog before returning. Report loading, missing resources and errors with shared feedback. ModalForm accepts optional footer feedback for failed submissions and validation summaries, so it remains visible when a long form is scrolled.
+
 ## Using the tokens
 
 Use semantic surfaces and text colors, including `background`, `popover`, `muted` and `sidebar`. Use `accent` for hover, `pressed` for active controls and `selection` with `selection-foreground` for persistent selection. Use the status roles for feedback. Use the existing light and dark palette values from the theme package. Use Tailwind semantic mappings in utility classes and the same CSS custom properties in shared native recipes. Use the named geometry and layers for Workbench chrome, overlays, resize handles and thin scrollbars.

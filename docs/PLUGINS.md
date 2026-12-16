@@ -118,7 +118,7 @@ The `@milo-platform/plugin-ui/workspace` entrypoint provides `OwnedTransport` an
 A provider declares `capabilities.provides` and grants `integration.provide`.
 Each entry identifies a contract and an exact positive integer version. Each
 operation names an owned `Handler.Integrations` handler and can name an owned
-editor action for UI navigation.
+editor or dialog action for UI navigation.
 
 ```json
 {
@@ -150,14 +150,14 @@ The TypeScript SDK exposes `integrations.available(capability, operation, signal
 `integrations.open(capability, operation, input, signal?)`. Pass
 `{ id, version }` as the capability and a JSON object as the input.
 On Go, use `Client.IntegrationAvailable` and `Client.CallIntegration` for operations
-that return data. Operations with a declared editor action require a Workbench
+that return data. Operations with a declared editor or dialog action require a Workbench
 surface and are unavailable to Go callers.
 
 Go providers return `protocol.IntegrationResult`. The host checks a returned
-action against the operation's declaration and the provider's editor argument
+action against the operation's declaration and the provider's owned surface argument
 contract. Before dispatch, the trusted Workbench checks the target activation
 and invokes through its owner-scoped registry. The isolated UI receives the
-value and dispatch status. Session tokens and action references stay inside the
+value and dispatch status. A trusted integration route from a clean contributed dialog may hand off to a registered editor; dirty, saving, stale or already-transitioning dialogs cannot hand off. Ordinary actions remain modal-isolated, and a failed route leaves the original dialog open. Packages declaring a dialog integration action require an updated host supporting this route. Session tokens and action references stay inside the
 trusted host. The separate handler table keeps integration operations
 inaccessible through `data.query` and `action.invoke`.
 
