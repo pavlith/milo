@@ -5,9 +5,8 @@
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { NavigationItem, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
     import { paged } from "@milo-platform/view/pagination";
-    import { TreeView } from "@milo-platform/view/tree";
+    import { TreeView, TreeToggle } from "@milo-platform/view/tree";
     import Folder from "@lucide/svelte/icons/folder";
-    import Chevron from "@lucide/svelte/icons/chevron-right";
     import type { Entry } from "./client";
     import type { DesktopClient } from "./desktop-client";
     import { startDriveDrag, acceptDriveDrag, readDriveDrag } from "./drag";
@@ -54,10 +53,8 @@
             } : undefined}>
             {#snippet icon()}<Folder aria-hidden="true" />{/snippet}
             {#snippet actions()}
-                <Button variant="ghost" size="icon-xs" data-tree-toggle aria-expanded={open} aria-controls={controls}
-                    aria-label={t(open ? "collapseFolder" : "expandFolder") + " · " + entry.name} onclick={() => toggle(entry.id)}>
-                    <Chevron class={open ? "rotate-90" : undefined} aria-hidden="true" />
-                </Button>
+                <TreeToggle expanded={open} {controls} label={t(open ? "collapseFolder" : "expandFolder") + " · " + entry.name}
+                    toggle={() => toggle(entry.id)} />
             {/snippet}
         </NavigationItem>
     {/snippet}

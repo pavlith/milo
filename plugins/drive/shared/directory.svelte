@@ -11,9 +11,8 @@
     import { Button } from "@milo-platform/ui/button";
     import { SearchInput } from "@milo-platform/ui/search-input";
     import { createTableColumns, DataTable, TableText, TableToolbar, type ColumnStorage, type TableColumn } from "@milo-platform/view/table";
-    import { DateValue, EntityLabel, EntityLink } from "@milo-platform/view/presentation";
-    import FileIcon from "@lucide/svelte/icons/file";
-    import FolderIcon from "@lucide/svelte/icons/folder";
+    import { DateValue, EntityLink } from "@milo-platform/view/presentation";
+    import FilePresenter from "./file-presenter.svelte";
     import PencilIcon from "@lucide/svelte/icons/pencil";
     import MoveIcon from "@lucide/svelte/icons/folder-input";
     import TrashIcon from "@lucide/svelte/icons/trash-2";
@@ -264,10 +263,7 @@
     {/if}
 {/snippet}
 {#snippet entryLabel(entry: Entry)}
-    {@const Icon = entry.kind === "folder" ? FolderIcon : FileIcon}
-    <EntityLabel name={entry.name} secondary={tableMode ? undefined : t(entry.kind)}>
-        {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
-    </EntityLabel>
+    <FilePresenter {entry} secondary={tableMode ? undefined : t(entry.kind)} />
 {/snippet}
 {#snippet entryActions(entry: Entry)}
     {#if mobile}

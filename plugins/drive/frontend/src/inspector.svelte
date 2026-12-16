@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { connect } from "@milo-platform/plugin-ui";
     import { ContentHeader } from "@milo-platform/ui/section";
-    import { AttributePresenter, DateValue, EntityBadge, EntityDetails, EntityLink, PropertyList } from "@milo-platform/view/presentation";
+    import { AttributePresenter, DateValue, EntityBadge, EntityDetails, EntityLink, PropertyList, PropertySection } from "@milo-platform/view/presentation";
     import { validResourceID } from "@milo-platform/plugin-ui/workspace";
     import { fileIcon } from "../../shared/file-icon";
     import { sizeLabel } from "../../shared/client";
@@ -36,6 +36,7 @@
             {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
             {#snippet summary()}<EntityBadge label={t(entry.kind)} />{/snippet}
         </ContentHeader>
+        <PropertySection title={t("details")}>
         <PropertyList stacked>
             {#if entry.created}<AttributePresenter label={t("created")}>
                 {#snippet value()}<DateValue value={entry.created} {formatter} />{/snippet}
@@ -44,6 +45,7 @@
                 {#snippet value()}<DateValue value={entry.updated} {formatter} />{/snippet}
             </AttributePresenter>
             {#if entry.kind === "file"}
+                {#if entry.mime}<AttributePresenter label={t("type")} text={entry.mime} />{/if}
                 <AttributePresenter label={t("size")} text={sizeLabel(entry.size, locale)} />
                 {#if !isCloudEntry(entry.id)}<AttributePresenter label={t("version")} text={entry.version} />{/if}
             {/if}
@@ -54,5 +56,6 @@
                 {/snippet}
             </AttributePresenter>
         </PropertyList>
+        </PropertySection>
     {/snippet}
 </EntityDetails>

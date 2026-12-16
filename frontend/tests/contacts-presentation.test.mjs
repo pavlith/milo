@@ -68,3 +68,19 @@ test("Contacts and Drive share directory tools while keeping provider settings o
     const sidebar = read("plugins/drive/frontend/src/sidebar.svelte");
     assert.doesNotMatch(sidebar, /openSettings\(|t\("connect"\)/);
 });
+
+test("Drive uses shared keyed grid, file presenter and accessible tree disclosure", () => {
+    const browser = read("plugins/drive/frontend/src/cloud-browser.svelte");
+    assert.match(browser, /<GridView items=\{rows\}/);
+    assert.match(browser, /<GridTile selected=/);
+    assert.match(browser, /<FilePresenter \{entry\}/);
+    assert.match(read("plugins/drive/shared/directory.svelte"), /<FilePresenter \{entry\}/);
+    assert.match(read("plugins/drive/shared/file-presenter.svelte"), /<EntityLabel name=\{entry.name\}/);
+    const grid = read("pkgs/view/src/collections/grid/grid-view.svelte");
+    assert.match(grid, /\{#each items as item \(keyOf\(item\)\)\}/);
+    for (const path of ["plugins/drive/shared/folder-tree.svelte", "plugins/drive/frontend/src/sidebar.svelte"]) {
+        assert.match(read(path), /<TreeToggle expanded=/);
+    }
+    assert.match(read("pkgs/view/src/collections/tree/tree-toggle.svelte"), /aria-expanded=\{expanded\}/);
+    assert.match(read("plugins/drive/frontend/src/inspector.svelte"), /<PropertySection title=\{t\("details"\)\}/);
+});

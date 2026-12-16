@@ -1,12 +1,10 @@
 <script lang="ts">
     import { onMount, tick, untrack } from "svelte";
     import { ErrorState } from "@milo-platform/ui/error-state";
-    import { Button } from "@milo-platform/ui/button";
     import { acceptDriveDrag, readDriveDrag, planDriveDrop } from "../../shared/drag";
     import { NavigationItem, PrimarySidebar, SidebarMenu, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
-    import { treeKeyboard } from "@milo-platform/view/tree";
+    import { treeKeyboard, TreeToggle } from "@milo-platform/view/tree";
     import Cloud from "@lucide/svelte/icons/cloud";
-    import Chevron from "@lucide/svelte/icons/chevron-right";
     import Clock from "@lucide/svelte/icons/clock";
     import Folder from "@lucide/svelte/icons/folder";
     import Link from "@lucide/svelte/icons/link";
@@ -195,25 +193,23 @@
 {#snippet storage(root: string, label: Key, Icon: typeof Folder, trash: string, trashLabel: Key)}
     {@const open = expanded.has(root)}
     {@const controls = branchID + "-" + root}
-    <li>
-        <NavigationItem label={t(label)} selected={selected === root} onclick={() => browse(root)}
+    <li use:treeKeyboard>
+        <NavigationItem data-tree-node={controls} label={t(label)} selected={selected === root} onclick={() => browse(root)}
             class={rootDrop === root ? "drive-drop-target" : undefined}
             ondragover={(event) => rootOver(event, root)} ondragleave={() => { rootDrop = ""; }}
             ondrop={(event) => rootDropped(event, root)}>
             {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
             {#snippet actions()}
-                <Button variant="ghost" size="icon-xs" aria-expanded={open} aria-controls={open ? controls : undefined}
-                    aria-label={t(open ? "collapseFolder" : "expandFolder") + " · " + t(label)} onclick={() => toggle(root)}>
-                    <Chevron class={open ? "rotate-90" : undefined} aria-hidden="true" />
-                </Button>
+                <TreeToggle expanded={open} {controls} label={t(open ? "collapseFolder" : "expandFolder") + " · " + t(label)}
+                    toggle={() => toggle(root)} />
             {/snippet}
         </NavigationItem>
-        {#if open}
-            <div class="storage-tree" id={controls} use:treeKeyboard>
+        <div class="storage-tree" id={controls} data-tree-branch hidden={!open}>
+            {#if open}
                 <FolderTree {client} {t} parent={root} active={selected} {expanded} {reveal}
                     refresh={version} {toggle} select={browse} {actions} {drop} />
-            </div>
-        {/if}
+            {/if}
+        </div>
     </li>
     {#if root === cloudRoot}
         <li><NavigationItem label={t("recent")} selected={selected === cloudRecent} onclick={() => browse(cloudRecent)}>

@@ -4,7 +4,8 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { EmptyState } from "@milo-platform/ui/empty-state";
     import type { HTMLButtonAttributes } from "svelte/elements";
-    import { fileIcon } from "../../shared/file-icon";
+    import FilePresenter from "../../shared/file-presenter.svelte";
+    import { GridView, GridTile } from "@milo-platform/view/grid";
     import { EntityActionMenu } from "@milo-platform/ui/action-menu";
     import { SearchInput } from "@milo-platform/ui/search-input";
     import { FilterChips, FilterPopover } from "@milo-platform/view/filters";
@@ -18,7 +19,7 @@
     import FileOperation from "../../shared/file-operation.svelte";
     import { entryActions, errorLabel, resourceKey } from "../../shared/desktop-presentation";
     import { createTableColumns, DataTable, TableText, type ColumnStorage, type TableColumn } from "@milo-platform/view/table";
-    import { DateValue, EntityLabel } from "@milo-platform/view/presentation";
+    import { DateValue } from "@milo-platform/view/presentation";
     import { paged } from "@milo-platform/view/pagination";
     import { SelectionCheckbox, SelectionToolbar } from "@milo-platform/view/selection-toolbar";
     import { toggleSelection, selectPage, resolveSelection } from "@milo-platform/view/selection";
@@ -338,26 +339,27 @@
             feedback={directoryEmpty ? emptyDirectory : undefined}
             next={entries.next ? { label: t(cloudSearch ? "continueSearch" : "more"), load: entries.more } : undefined}>
             {#if layout === "grid"}
-                <div class="drive-grid">
-                    {#each rows as entry (entry.id)}
-                        <article class="drive-tile" class:chosen={selected.includes(entry.id)}>
-                            {#if selectMode}{@render selectionCell(entry)}{/if}
-                            {#if entry.trashed}
-                                <Thumbnail {client} {entry} enabled={false} />
-                            {:else}
-                                <button type="button" class="drive-tile-preview" use:dragTarget={entry} class:drop-target={dropFolder === entry.id} aria-label={t("open") + " · " + entry.name}
-                                    onclick={() => { if (selectMode) selected = toggleSelection(selected, entry.id, batchLimit); else void open(entry); }}>
-                                    <Thumbnail {client} {entry} enabled={prefs?.images ?? true} />
-                                </button>
-                            {/if}
-                            <div class="drive-tile-info">
-                                <div class="drive-tile-name">{@render nameCell(entry)}</div>
-                                {@render rowActions(entry)}
-                            </div>
-                            <small>{entry.kind === "folder" ? t("folder") : sizeLabel(entry.size, locale)}</small>
-                        </article>
-                    {/each}
-                </div>
+                <GridView items={rows} keyOf={entry => entry.id} aria-label={t("title")}>
+                    {#snippet tile(entry)}
+                        <GridTile selected={selected.includes(entry.id)}>
+                            {#snippet leading()}{#if selectMode}{@render selectionCell(entry)}{/if}{/snippet}
+                            {#snippet media()}
+                                {#if entry.trashed}
+                                    <Thumbnail {client} {entry} enabled={false} />
+                                {:else}
+                                    <button type="button" class="drive-tile-preview" use:dragTarget={entry}
+                                        class:drop-target={dropFolder === entry.id} aria-label={t("open") + " · " + entry.name}
+                                        onclick={() => { if (selectMode) selected = toggleSelection(selected, entry.id, batchLimit); else void open(entry); }}>
+                                        <Thumbnail {client} {entry} enabled={prefs?.images ?? true} />
+                                    </button>
+                                {/if}
+                            {/snippet}
+                            {@render nameCell(entry)}
+                            {#snippet trailing()}{@render rowActions(entry)}{/snippet}
+                            {#snippet secondary()}{entry.kind === "folder" ? t("folder") : sizeLabel(entry.size, locale)}{/snippet}
+                        </GridTile>
+                    {/snippet}
+                </GridView>
             {:else}
             <ListView items={rows} keyOf={entry => entry.id}>
                 {#snippet row(entry)}
@@ -394,13 +396,10 @@
 {#snippet retryEntries()}<Button variant="outline" onclick={entries.retry}>{t("retry")}</Button>{/snippet}
 
 {#snippet nameCell(entry: Entry)}
-    {@const Icon = fileIcon(entry)}
     {#snippet target(props: HTMLButtonAttributes)}
         <button {...props} type="button" use:dragTarget={entry} class:drop-target={dropFolder === entry.id} class="ui-focus drive-entity"
             title={entry.name} onclick={() => { if (selectMode || entry.trashed) { selectMode = true; selected = toggleSelection(selected, entry.id, batchLimit); } else void open(entry); }}>
-            <EntityLabel name={entry.name}>
-                {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
-            </EntityLabel>
+            <FilePresenter {entry} />
         </button>
     {/snippet}
     <EntityActionMenu label={t("actions") + " · " + entry.name} actions={actions(entry)} {target}
@@ -449,14 +448,8 @@
     .drive-directory.drop-target { outline-offset: -2px; }
     .drive-filter-scope { display: flex; align-items: center; gap: var(--milo-space-3); min-block-size: var(--milo-control); }
     .drive-selection { padding: var(--milo-space-3); border-radius: var(--milo-radius-control); background: var(--muted); }
-    .drive-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: var(--milo-space-3); }
-    .drive-tile { min-inline-size: 0; display: grid; gap: var(--milo-space-1); padding: var(--milo-space-2);
         border: var(--milo-border-width) solid var(--border); border-radius: var(--milo-radius-control); }
     .drive-tile-preview { display: block; inline-size: 100%; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
     .drive-tile-preview:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-    .drive-tile-info { display: flex; align-items: center; justify-content: space-between; gap: var(--milo-space-1); min-inline-size: 0; }
-    .drive-tile-name { min-inline-size: 0; overflow-wrap: anywhere; }
-    .drive-tile small { overflow-wrap: anywhere; }
-    .drive-tile.chosen { background: var(--selection); color: var(--selection-foreground); }
     .drop-target { outline: 2px solid var(--ring); outline-offset: 2px; }
 </style>
