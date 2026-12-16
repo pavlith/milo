@@ -11,3 +11,4 @@ export { default as NavigationItem } from "./navigation-item.svelte";
 export { default as SidebarActionMenu } from "./sidebar-action-menu.svelte";
 export { default as SidebarIconAction } from "./sidebar-icon-action.svelte";
 export type { SidebarControl, SidebarActionVisibility } from "./sidebar-actions.ts";
+export { default as SidebarHeader } from "./sidebar-header.svelte";

@@ -13,6 +13,7 @@
     let { active, change, t, mobile = false, groupName }: {
         active?: string; change: (section: string) => void; t: Translate; mobile?: boolean; groupName?: string;
     } = $props();
+    const desktopSections = ["all", "persons", "organizations", "favorites"] as const;
     const icons = { all: ContactRoundIcon, favorites: StarIcon, persons: UserRoundIcon, organizations: BuildingIcon, groups: FolderIcon };
     let activeSection = $derived(sections.find((section) => section === active) ?? (active?.startsWith("group:") ? "groups" : "all"));
     let currentLabel = $derived(groupName ?? t(activeSection));
@@ -35,7 +36,7 @@
     </DropdownMenu>
 {:else}
     <ul class="contact-tabs">
-        {#each sections.filter((section) => section !== "groups") as section (section)}
+        {#each desktopSections as section (section)}
             {@const Icon = icons[section]}
             <li>
                 <NavigationItem label={t(section)} selected={section === active} onclick={() => change(section)}>

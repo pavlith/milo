@@ -113,7 +113,8 @@
     gap: var(--milo-space-2);
     box-sizing: border-box;
     block-size: 100dvh;
-    overflow: auto;
+    overflow: hidden auto;
+    scrollbar-width: var(--milo-scrollbar-width);
     padding: var(--milo-space-2);
     color: var(--sidebar-foreground);
 }

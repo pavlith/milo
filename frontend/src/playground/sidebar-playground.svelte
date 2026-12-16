@@ -1,5 +1,10 @@
 <script lang="ts">
-    import { tick } from "svelte";
+    import Folder from "@lucide/svelte/icons/folder";
+    import FileText from "@lucide/svelte/icons/file-text";
+    import ContributedDialog from "@milo-platform/workbench/components/contributed-dialog.svelte";
+    import { createViewRefresh } from "@milo-platform/workbench/shared/view-refresh";
+    import SidebarForm from "./sidebar-form.svelte";
+    import { onMount, tick } from "svelte";
     import { ActionRegistry } from "@milo-platform/workbench/actions/registry";
     import { provideActions } from "@milo-platform/workbench/actions/context";
     import { paneAction, workbenchOwner } from "@milo-platform/workbench/actions/ids";
@@ -19,8 +24,22 @@
 
     const actions = provideActions(new ActionRegistry(() => ({ layer: "workbench", flags: ["workbench"] }), () => {}));
     const registry = new ContributionRegistry(actions, new SearchRegistry());
-    const { views, activities } = registry;
+    const { views, activities, activeDialog } = registry;
+    const { refresh, attach } = createViewRefresh();
+    onMount(() => attach(() => new Promise<void>((resolve) => setTimeout(resolve, 650))));
+    const newFolder = { id: "playground.newFolder" };
+    const newFile = { id: "playground.newFile" };
     registry.activate("playground", (add) => {
+        add("activity", { id: "playground.single", title: "Files", actions: [
+            { id: "playground.createFolder", action: newFolder, placement: "create", order: 10 },
+            { id: "playground.createFile", action: newFile, placement: "create", order: 20 },
+        ] }, {});
+        add("view", { id: "playground.files", title: "Files", kind: "custom", region: "primary", activity: "playground.single" },
+            { component: SidebarSample, refresh });
+        add("dialog", { id: "playground.folderForm", title: "New folder", compact: true }, { component: SidebarForm });
+        add("dialog", { id: "playground.fileForm", title: "New file", compact: true }, { component: SidebarForm });
+        add("action", { ...newFolder, title: "New folder" }, { icon: Folder, run: () => { registry.openDialog("playground", "playground.folderForm"); } });
+        add("action", { ...newFile, title: "New file" }, { icon: FileText, run: () => { registry.openDialog("playground", "playground.fileForm"); } });
         add("activity", { id: "playground.primary", title: "Primary Sidebar" }, {});
         add("action", { id: "playground.open", title: "Overview" }, { run: () => { active = !active; } });
         add("view", { id: "playground.overview", title: "Overview", kind: "navigation", activity: "playground.primary", action: { id: "playground.open" } }, { isActive: () => active });
@@ -39,6 +58,7 @@
     let viewState = $state.raw(loadViewState(preferences));
     const sidebars = $derived(sidebarLayout($views, $activities, viewState, actions.context()));
     const primaryViews = $derived(sidebars.primary.get("playground.primary") ?? []);
+    const sample = $derived($activities.find(({ id }) => id === "playground.single"));
     let fixture: HTMLElement;
 
     function updateState(next: ViewState) {
@@ -56,6 +76,12 @@
     }
 </script>
 
+{#if sample}
+    <div class="w-56 max-w-full">
+        <SidebarPart container={{ ...sample, location: "primary", views: sidebars.primary.get(sample.id) ?? [] }}
+            open={true} state={viewState} moves={sidebars.moves} {updateState} {relocate} />
+    </div>
+{/if}
 <div bind:this={fixture} class="grid min-h-0 grid-cols-2 gap-2">
     <SidebarPart container={{ id: "playground.primary", title: "Primary Sidebar", location: "primary", views: primaryViews }}
         open={true} state={viewState} moves={sidebars.moves} {updateState} {relocate} />
@@ -67,3 +93,8 @@
     {/if}
     <button class="ui-focus justify-self-start" onclick={() => updateState(defaultViewState())}>Reset sidebar layout</button>
 </div>
+
+
+{#if $activeDialog}
+    {#key $activeDialog}<ContributedDialog dialog={$activeDialog} />{/key}
+{/if}
