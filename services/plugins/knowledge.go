@@ -9,10 +9,10 @@ import (
 )
 
 func validKnowledgeProvider(provider protocol.CapabilityProvider) bool {
-	if provider.Version != 1 || len(provider.Operations) < 1 || len(provider.Operations) > 3 {
+	if provider.Version != 1 || len(provider.Operations) < 1 || len(provider.Operations) > 4 {
 		return false
 	}
-	resolve, relations, content := false, false, false
+	resolve, relations, content, changes := false, false, false, false
 	for _, op := range provider.Operations {
 		if op.Action != "" {
 			return false
@@ -30,6 +30,8 @@ func validKnowledgeProvider(provider protocol.CapabilityProvider) bool {
 			relations = true
 		case "search-content":
 			if content { return false }; content = true
+		case "index-changes":
+			if changes { return false }; changes = true
 		default:
 			return false
 		}
@@ -49,13 +51,15 @@ func (h *Host) registerKnowledge(a *session) error {
 		if !validKnowledgeProvider(provider) {
 			return knowledge.ErrInvalid
 		}
-		var resolveHandler, relationHandler, pageHandler, contentHandler string
+		var resolveHandler, relationHandler, pageHandler, contentHandler, changesHandler string
 		for _, op := range provider.Operations {
 			if !owns(a.Manifest.ID, op.Handler) {
 				return knowledge.ErrInvalid
 			}
 			if op.Name == "resolve" {
 				resolveHandler = op.Handler
+			} else if op.Name == "index-changes" {
+				changesHandler = op.Handler
 			} else if op.Name == "search-content" {
 				contentHandler = op.Handler
 			} else if op.Name == "relations-page" {
@@ -67,13 +71,29 @@ func (h *Host) registerKnowledge(a *session) error {
 		resolve := func(ctx context.Context, ref protocol.ResourceRef) (knowledge.Resource, error) {
 			return resolveKnowledge(ctx, a, resolveHandler, ref)
 		}
-		attachContent := func(owner *knowledge.Owner, err error) error {
-			if err != nil || contentHandler == "" { return err }
-			return owner.AttachSearchContent(func(ctx context.Context, req protocol.ResourceSearchContentRequest) (protocol.ResourceSearchContent,error) {
-				var result protocol.ResourceSearchContent
-				err := callKnowledgeInput(ctx,a,contentHandler,req.Ref,req,&result)
-				return result,err
-			})
+		attachIndexing := func(owner *knowledge.Owner, err error) error {
+			if err != nil {
+				return err
+			}
+			if contentHandler != "" {
+				if err := owner.AttachSearchContent(func(ctx context.Context, req protocol.ResourceSearchContentRequest) (protocol.ResourceSearchContent, error) {
+					var result protocol.ResourceSearchContent
+					err := callKnowledgeInput(ctx, a, contentHandler, req.Ref, req, &result)
+					return result, err
+				}); err != nil {
+					return err
+				}
+			}
+			if changesHandler != "" {
+				return owner.AttachIndexChanges(func(ctx context.Context, req protocol.IndexChangesRequest) (protocol.IndexChangesPage, error) {
+					var result protocol.IndexChangesPage
+					// The transport is bound to this activation, not an
+					// identity supplied by the feed request.
+					err := callKnowledgeOwner(ctx, a, changesHandler, req, &result)
+					return result, err
+				})
+			}
+			return nil
 		}
 		if pageHandler != "" {
 			owner, err := h.services.Knowledge.AttachPagedProvider(&a.scope, a.Manifest.ID, resolve,
@@ -82,7 +102,7 @@ func (h *Host) registerKnowledge(a *session) error {
 					err := callKnowledgeInput(ctx, a, pageHandler, req.Source, req, &result)
 					return result, err
 				})
-			return attachContent(owner,err)
+			return attachIndexing(owner,err)
 		}
 		var snapshot knowledge.RelationResolver
 		if relationHandler != "" {
@@ -94,7 +114,7 @@ func (h *Host) registerKnowledge(a *session) error {
 		}
 		owner, err := h.services.Knowledge.AttachProvider(&a.scope, a.Manifest.ID,
 			resolve, snapshot)
-		return attachContent(owner,err)
+		return attachIndexing(owner,err)
 	}
 	return nil
 }
@@ -104,7 +124,14 @@ func callKnowledge(ctx context.Context, a *session, handler string, ref protocol
 }
 
 func callKnowledgeInput(ctx context.Context, a *session, handler string, ref protocol.ResourceRef, request any, output any) error {
-	if !a.ready.Load() || a.ctx.Err() != nil || !a.backend.available() || ref.Owner != a.Manifest.ID {
+	if ref.Owner != a.Manifest.ID {
+		return knowledge.ErrOwner
+	}
+	return callKnowledgeOwner(ctx, a, handler, request, output)
+}
+
+func callKnowledgeOwner(ctx context.Context, a *session, handler string, request any, output any) error {
+	if !a.ready.Load() || a.ctx.Err() != nil || !a.backend.available() {
 		return knowledge.ErrUnavailable
 	}
 	ctx, cancel := context.WithCancel(ctx)

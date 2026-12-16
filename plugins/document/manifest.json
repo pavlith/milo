@@ -430,6 +430,10 @@
                     {
                         "name": "search-content",
                         "handler": "pavlith.document.knowledge-search-content"
+                    },
+                    {
+                        "name": "index-changes",
+                        "handler": "pavlith.document.knowledge-index-changes"
                     }
                 ]
             }

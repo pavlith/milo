@@ -566,3 +566,31 @@ traversal is the intended underlying reader; indexed content is not
 automatically eligible for AI disclosure. All titles and future content
 remain untrusted data rather than instructions. Byte limits are not model
 token limits; token budgeting belongs to context assembly.
+
+
+## K05b.1 — durable automatic indexing lifecycle
+
+The optional host-only index-changes operation is activation-bound and
+returns at most four strictly ordered, unique own-resource references per
+page, with a durable journal epoch. Documents migration ten coalesces saves
+and deletion tombstones in a transactional per-document sequence journal;
+existing documents are seeded. No raw content or peer-plugin notification
+is in the feed. A provider opts in explicitly through its manifest.
+
+Knowledge migration five stores an independent epoch/sequence checkpoint
+per owner. One worker per opted-in active provider polls every three seconds;
+a global two-slot semaphore bounds concurrent pages. The scheduler resolves
+each reference and refreshes revision-pinned search content through existing
+provider contracts. Missing resources cascade out of the index; other
+failures retain the checkpoint and retry. Each successful item is
+acknowledged after indexing, so crash recovery may replay safely. Provider
+deactivation cancels the worker and rejects late checkpoint writes. Epoch
+changes restart the feed; old candidates remain subject to live verification.
+
+This phase automatically indexes document titles and document text only.
+Block/collection/record/view change feeds, cross-provider relation refresh,
+durable retry diagnostics and explicit global indexing settings remain
+follow-ups. No cross-owner traversal or AI disclosure is introduced.
+Manual indexing remains available. A permanently failing item can delay
+later changes for that owner until corrected. Tests and migration/runtime
+acceptance require CI verification.

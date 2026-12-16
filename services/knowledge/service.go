@@ -41,11 +41,12 @@ type Service struct {
 	ctx    context.Context
 	store  *store
 	owners map[string]*Owner
+	indexSlots chan struct{}
 }
 
 // New receives an absolute host-owned data directory, not a plugin path.
 func New(dir string) *Service {
-	return &Service{dir: dir, owners: make(map[string]*Owner)}
+	return &Service{dir: dir, owners: make(map[string]*Owner), indexSlots: make(chan struct{}, 2)}
 }
 
 func (s *Service) Definition() lifecycle.Definition {

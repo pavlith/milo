@@ -77,3 +77,24 @@ type ResourceSearchContent struct {
 	Text string `json:"text"`
 	Partial bool `json:"partial"`
 }
+
+
+// Index changes are a provider-owned, durable, coalescing change feed.
+// Epoch identifies a journal generation. After is the last acknowledged
+// sequence, not a resource revision. A different epoch restarts at zero.
+const MaxIndexChanges = 4
+
+type IndexChangesRequest struct {
+	Epoch string `json:"epoch"`
+	After int64 `json:"after"`
+}
+
+type IndexChange struct {
+	Sequence int64 `json:"sequence"`
+	Ref ResourceRef `json:"ref"`
+}
+
+type IndexChangesPage struct {
+	Epoch string `json:"epoch"`
+	Items []IndexChange `json:"items"`
+}
