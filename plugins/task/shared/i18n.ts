@@ -1,11 +1,8 @@
+import { createTranslator, type Locale, type Translation } from "@milo-platform/plugin-ui/i18n";
 import en from "../locale/en.json";
 import ru from "../locale/ru.json";
 
-export type Locale = "en" | "ru";
+export type { Locale };
 export type Key = keyof typeof en;
-export type Translate = (key: Key) => string;
-
-export function translator(locale: Locale): Translate {
-    const dictionary = locale === "ru" ? ru : en;
-    return (key) => dictionary[key];
-}
+export type Translate = Translation<Key>;
+export const translator = createTranslator(en, ru);

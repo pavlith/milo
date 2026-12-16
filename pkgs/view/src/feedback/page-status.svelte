@@ -6,7 +6,7 @@
     import { pagePhase, type PageProgress } from "./page-phase";
 
     let { page, loading, failed, empty, retry, retryMore, searching, noResults, refreshing, loadingMore,
-        refreshFailed, moreFailed, skeleton, class: className }: {
+        refreshFailed, moreFailed, skeleton, emptyAction, class: className }: {
         page: PageProgress;
         loading: string;
         failed: string;
@@ -20,6 +20,7 @@
         refreshFailed?: string;
         moreFailed?: string;
         skeleton?: Snippet;
+        emptyAction?: Snippet;
         class?: string;
     } = $props();
 
@@ -35,7 +36,7 @@
         message={(phase === "refreshing" ? refreshing : phase === "more" ? loadingMore : undefined) ?? loading} />
     {#if phase === "initial"}{@render skeleton?.()}{/if}
 {:else if phase === "no-results"}
-    <NoResultsState class={className} message={noResults ?? empty} />
+    <NoResultsState class={className} message={noResults ?? empty} action={emptyAction} />
 {:else if phase === "empty"}
-    <EmptyState class={className} message={empty} />
+    <EmptyState class={className} message={empty} action={emptyAction} />
 {/if}

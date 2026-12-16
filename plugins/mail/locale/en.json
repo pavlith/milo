@@ -125,6 +125,8 @@
     "messageActions": "Message actions",
     "metadata.seen": "Change read status",
     "selectPage": "Select first 20 shown",
+    "selectFirst": "Select first {0}",
+    "exitSelection": "Exit selection mode",
     "selectMessage": "Select message",
     "openMessage": "Open message",
     "closeActions": "Close actions",

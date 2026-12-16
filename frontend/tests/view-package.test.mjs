@@ -164,10 +164,12 @@ test("Mail and Tasks use shared directory controls without replacing their domai
     const mail = read("plugins/mail/shared/inbox.svelte");
     const tasks = read("plugins/task/shared/task-list.svelte");
     for (const source of [mail, tasks]) {
-        assert.match(source, /<DirectoryToolbar\b/);
+        assert.match(source, /<DirectoryToolbar\b[^>]+search=\{/);
         assert.match(source, /<FilterPopover\b/);
         assert.match(source, /<FilterChips\b/);
         assert.match(source, /<CollectionView\b/);
+        assert.match(source, /emptyAction=\{/);
+        assert.match(source, /t\("exitSelection"\)/);
         assert.doesNotMatch(source, /<ContentHeader\b/);
     }
     assert.match(mail, /<SelectionCheckbox bind:value=\{checked\}/);
@@ -175,6 +177,7 @@ test("Mail and Tasks use shared directory controls without replacing their domai
     assert.match(mail, /\{#if !unified\}/);
     assert.match(tasks, /<Board columns=/);
     assert.match(tasks, /query.status = sectionStatus/);
+    assert.match(tasks, /confirm=\{removeView\}/);
 });
 
 test("directory rows and selection surfaces share visual states", () => {

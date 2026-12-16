@@ -4,6 +4,7 @@
     import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem } from "@milo-platform/ui/context-menu";
     import { EntityLink } from "@milo-platform/view/presentation";
     import { SelectionCheckbox } from "@milo-platform/view/selection-toolbar";
+    import { toggleSelection } from "@milo-platform/view/selection";
     import Circle from "@lucide/svelte/icons/circle";
     import CircleDot from "@lucide/svelte/icons/circle-dot";
     import CircleCheck from "@lucide/svelte/icons/circle-check";
@@ -49,7 +50,13 @@
         <div class="task-title">
             <ContextMenu>
                 <ContextMenuTrigger {disabled}>
-                    {#snippet child({ props })}<EntityLink {...props} onclick={open} {disabled}>{task.title}</EntityLink>{/snippet}
+                    {#snippet child({ props })}
+                        <EntityLink {...props} {disabled} aria-pressed={selectable ? selected.includes(task.id) : undefined}
+                            onclick={() => {
+                                if (selectable) selected = toggleSelection(selected, task.id, maxTaskSelection);
+                                else open();
+                            }}>{task.title}</EntityLink>
+                    {/snippet}
                 </ContextMenuTrigger>
                 <ContextMenuContent>
                     {#each actions as action (action.id)}

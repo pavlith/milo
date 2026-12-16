@@ -125,6 +125,8 @@
     "messageActions": "Действия с письмом",
     "metadata.seen": "Изменить статус прочтения",
     "selectPage": "Выбрать первые 20",
+    "selectFirst": "Выбрать первые {0}",
+    "exitSelection": "Выйти из режима выбора",
     "selectMessage": "Выбрать письмо",
     "openMessage": "Открыть письмо",
     "closeActions": "Закрыть действия",

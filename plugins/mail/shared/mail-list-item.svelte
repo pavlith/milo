@@ -4,16 +4,17 @@
     import { dateFormatter, type Translate } from "./i18n";
     import { senderParts } from "./presentation";
 
-    let { message, locale, active, comfortable, time, t, onclick, onkeydown, oncontextmenu, button }: {
+    let { message, locale, active, comfortable, time, t, onclick, onkeydown, oncontextmenu, button, pressed }: {
         message: Summary; locale: Locale; active: boolean; comfortable: boolean; time: string; t: Translate;
         onclick: () => void; onkeydown: (event: KeyboardEvent & { currentTarget: HTMLButtonElement }) => void;
         oncontextmenu?: HTMLButtonAttributes["oncontextmenu"];
         button?: HTMLButtonAttributes;
+        pressed?: boolean;
     } = $props();
     let sender = $derived(senderParts(message.From));
 </script>
 <button type="button" {...button} class="mail-row" data-unread={message.Unread || undefined} data-selected={active || undefined}
-    aria-current={active ? "true" : undefined} {onclick} {onkeydown} oncontextmenu={oncontextmenu ?? button?.oncontextmenu}>
+    aria-current={active ? "true" : undefined} aria-pressed={pressed} {onclick} {onkeydown} oncontextmenu={oncontextmenu ?? button?.oncontextmenu}>
     <span class="mail-sender">
         <span class="mail-dot" aria-hidden="true"></span>
         {#if message.Unread}<span class="mail-sr-only">{t("unread")}</span>{/if}

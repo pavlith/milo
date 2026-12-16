@@ -5,12 +5,16 @@
     import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
     import { selectPage, reconcileSelection, resolveSelection, singleSelectedResource } from "@milo-platform/view/selection";
     import Plus from "@lucide/svelte/icons/plus";
+    import CheckSquareIcon from "@lucide/svelte/icons/square-check";
+    import RefreshIcon from "@lucide/svelte/icons/refresh-cw";
     import { Input } from "@milo-platform/ui/input";
     import LabelChips from "./label-chips.svelte";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
+    import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
     import { onMount, tick, untrack } from "svelte";
-    import { Button } from "@milo-platform/ui/button";
+    import { Button, buttonVariants } from "@milo-platform/ui/button";
+    import * as Popover from "@milo-platform/ui/popover";
     import { SearchInput } from "@milo-platform/ui/search-input";
     import { ListView, ListItem, GroupedList } from "@milo-platform/view/list";
     import { Board, createCollectionDrag, dropPlacement, type DropPlacement } from "@milo-platform/view/board";
@@ -42,7 +46,8 @@
     let viewMissing = $state(false);
     let viewForm = $state(false);
     let viewName = $state("");
-    let deletePending = $state(false);
+    let deleteConfirmation = $state<ConfirmDialog>();
+    let surface: HTMLElement;
     let viewWarning = $state(false);
     const viewScope = new AbortController();
     let layoutTouched = false;
@@ -51,25 +56,31 @@
     let definitions = $state.raw<StatusDefinition[]>(builtinStatuses);
     let filterOpen = $state(false);
     let filterTrigger = $state<HTMLButtonElement | null>(null);
+    let searchInput = $state<HTMLInputElement | null>(null);
+    let selectionTrigger = $state<HTMLButtonElement | null>(null);
+    let viewOptionsOpen = $state(false);
+    let viewOptionsTrigger = $state<HTMLButtonElement | null>(null);
     let labels = $state.raw<Label[]>([]);
     let projects = $state.raw<Project[]>([]);
     const activeFilters = $derived([
         ...(query.scope !== sectionScope ? [{ id: "scope", label: t(query.scope || "allTasks"), clear: () => { query.scope = sectionScope; } }] : []),
-        ...(query.search.trim() ? [{ id: "search", label: query.search.trim(), clear: () => { query.search = ""; } }] : []),
         ...(query.status !== sectionStatus ? [{ id: "status", label: query.status ? statusLabel(query.status, definitions, t) : t("all"), clear: () => { query.status = sectionStatus; } }] : []),
         ...(query.priority ? [{ id: "priority", label: t(query.priority), clear: () => { query.priority = ""; } }] : []),
         ...(query.labelId ? [{ id: "label", label: labels.find(item => item.id === query.labelId)?.name ?? t("label"), clear: () => { query.labelId = ""; } }] : []),
         ...(query.projectId && query.projectId !== sectionProject ? [{ id: "project", label: projects.find(item => item.id === query.projectId)?.name ?? t("project"), clear: () => { query.projectId = ""; } }] : []),
     ]);
+    const searching = $derived(!!query.search.trim() || activeFilters.length > 0);
     function resetFilters() {
         query.search = ""; query.status = sectionStatus; query.priority = ""; query.project = ""; query.projectId = sectionProject; query.labelId = ""; query.scope = sectionScope;
-        if (!filterOpen) filterTrigger?.focus();
+        if (filterOpen) filterOpen = false;
+        else searchInput?.focus();
     }
     function removeFilter(clear: () => void) { clear(); filterTrigger?.focus(); }
     let warning = $state(false);
     let acting = $state(false);
     let moveWarning = $state(false);
     let selected = $state<string[]>([]);
+    let selectionMode = $state(false);
     let treeRequested = $state(false);
     let collapsedGroups = $state<string[]>([]);
     let epoch = $state(0);
@@ -112,13 +123,21 @@
     $effect(() => { if (!mobile) onSelectEntity?.(inspectedTask); });
     onMount(() => () => { if (!mobile) onSelectEntity?.(undefined); });
     const orderFiltered = $derived(!!(query.search.trim() || query.scope || query.project || query.projectId || query.priority || query.labelId || query.parent));
-    const manual = $derived(!mobile && !treeMode && (layout === "board" || groupBy === "none") && query.sort === "manual" && !orderFiltered && !acting && !tasks.loading && !tasks.failed && !selected.length);
+    const manual = $derived(!mobile && !treeMode && (layout === "board" || groupBy === "none") && query.sort === "manual" && !orderFiltered && !acting && !tasks.loading && !tasks.failed && !selectionMode);
     let priorityOptions = $derived(priorities.map((value) => ({ value, label: t(value) })));
 
     $effect(() => {
         query.search; query.project; query.projectId; query.status; query.priority; query.sort; query.labelId; query.scope; treeMode; layout; groupBy;
         if (!viewReady || viewMissing || projectMissing) return;
-        untrack(() => { selected = []; collapsedGroups = []; statusCounts = undefined; quickOpen = false; tasks.invalidate(true); void tasks.refresh(); });
+        untrack(() => {
+            selected = [];
+            if (treeMode) selectionMode = false;
+            collapsedGroups = [];
+            statusCounts = undefined;
+            quickOpen = false;
+            tasks.invalidate(true);
+            void tasks.refresh();
+        });
         return () => tasks.invalidate();
     });
     $effect(() => {
@@ -219,21 +238,36 @@
     async function removeView() {
         if (!view || acting) return;
         acting = true;
-        viewWarning = false;
         try {
             await client.deleteView(view);
             onChanged?.();
             viewMissing = true;
             viewReady = false;
-            deletePending = false;
-            await client.browse();
-        } catch { if (!viewScope.signal.aborted) viewWarning = true; }
-        finally { if (!viewScope.signal.aborted) acting = false; }
+            await client.browse().catch(() => {
+                // The missing-view state still offers navigation if the host could not open the list.
+            });
+        } finally { if (!viewScope.signal.aborted) acting = false; }
+    }
+
+    async function confirmRemoveView() {
+        viewOptionsOpen = false;
+        await tick();
+        deleteConfirmation?.show(viewOptionsTrigger ?? undefined);
     }
 
     function toggleGroup(key: string) {
         collapsedGroups = collapsedGroups.includes(key) ? collapsedGroups.filter(item => item !== key) : [...collapsedGroups, key];
         selected = []; // Never apply a bulk action to a newly hidden row.
+    }
+
+    function toggleSelection() {
+        selectionMode = !selectionMode;
+        if (!selectionMode) selected = [];
+    }
+
+    function finishSelection() {
+        toggleSelection();
+        (visibleTasks.length ? selectionTrigger : searchInput)?.focus();
     }
 
     function groupKey(task: Task) {
@@ -310,7 +344,6 @@
         quickFailed = false;
         quickOpen = true;
         viewForm = false;
-        deletePending = false;
         await tick();
         quickInput?.focus();
     }
@@ -361,7 +394,7 @@
     }
 </script>
 
-<section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("title")}>
+<section bind:this={surface} tabindex="-1" class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("title")}>
     {#if projectMissing}
         <ErrorState message={t("projectMissing")}>
             {#snippet retry()}<Button variant="outline" onclick={() => run(() => client.browse())}>{t("allTasks")}</Button>{/snippet}
@@ -377,30 +410,33 @@
     {:else if !viewReady}
         <LoadingState message={t("loading")} />
     {:else}
-    <CollectionView page={tasks} loading={t("loading")} failed={t("failed")} empty={t("empty")} searching={activeFilters.length > 0} noResults={t("noResults")}
+    <CollectionView page={tasks} loading={t("loading")} failed={t("failed")} empty={t("empty")} {searching} noResults={t("noResults")}
+        emptyAction={!mobile && searching ? resetFilterAction : undefined}
         next={tasks.next ? { label: t("more"), load: tasks.more } : undefined}>
         {#snippet toolbar()}
             {#if mobile}
-                <DirectoryToolbar label={t("title")} search={filterInput} primary={commands} />
+                <DirectoryToolbar label={t("title")} search={filterInput} primary={mobileCommands} />
                 <DirectoryToolbar label={t("filters")} primary={filterFields} view={viewFields} />
             {:else}
-                <DirectoryToolbar label={t("actions")} primary={commands} filters={directoryFilters} view={viewFields} />
+                <DirectoryToolbar label={t("actions")} primary={createCommands} search={filterInput}
+                    filters={directoryFilters} view={viewOptions} actions={directoryActions} />
                 <FilterChips label={t("filters")} filters={activeFilters} removeLabel={label => t("removeFilter") + " · " + label}
                     resetLabel={t("resetFilters")} reset={resetFilters} onRemove={removeFilter} />
             {/if}
-            {#if !mobile && !treeMode && selected.length}
+            {#if !mobile && !treeMode && selectionMode}
                 <SelectionToolbar label={t("selectTasks")} count={selected.length} limit={maxTaskSelection}
-                    selectedLabel={count => t("selectedTasks") + ": " + count} selectLabel={t("selectLoaded")} clearLabel={t("clearSelection")}
+                    selectedLabel={count => t("selectedTasks") + ": " + count}
+                    selectLabel={t("selectFirst", Math.min(visibleTasks.length, maxTaskSelection))} clearLabel={t("clearSelection")}
                     selectPage={() => { selected = selectPage(visibleTasks, task => task.id, maxTaskSelection); }} clear={() => { selected = []; }}
-                    disabled={tasks.loading || tasks.failed} busy={acting}>
+                    pageAvailable={visibleTasks.length > 0} disabled={tasks.loading || tasks.failed} busy={acting}>
                     {#snippet actions(disabled)}
+                        <Button variant="ghost" disabled={acting} onclick={finishSelection}>{t("exitSelection")}</Button>
                         <PropertyMenu label={t("setStatus")} options={statusOptions} {disabled} change={value => { void patch(selectedTasks, "status", value, true); }} />
                         <PropertyMenu label={t("setPriority")} options={priorityOptions} {disabled} change={value => { void patch(selectedTasks, "priority", value, true); }} />
                         <PropertyMenu label={t("setDue")} options={[{ value: localDate(), label: t("today") }, { value: "", label: t("clearDue") }]}
                             {disabled} change={value => { void patch(selectedTasks, "due", value, true); }} />
                     {/snippet}
                 </SelectionToolbar>
-                <small>{t("selectionHelp")}</small>
             {/if}
             {#if !mobile && quickOpen}
                 <form class="task-order-actions" onsubmit={event => { event.preventDefault(); void addQuick(); }}>
@@ -423,16 +459,9 @@
                     </div>
                 </form>
             {/if}
-            {#if deletePending}
-                <p>{t("viewDeleteConfirm")}</p>
-                <div class="task-order-actions">
-                    <Button variant="outline" disabled={acting} onclick={removeView}>{t("deleteView")}</Button>
-                    <Button variant="outline" disabled={acting} onclick={() => { deletePending = false; }}>{t("cancel")}</Button>
-                </div>
-            {/if}
             {#if viewWarning}<ErrorState message={t("viewFailed")} />{/if}
             {#if view}<small>{t("viewHelp")}</small>{/if}
-            {#if !mobile && query.sort === "manual" && !treeMode && (layout === "board" || groupBy === "none")}
+            {#if !mobile && query.sort === "manual" && !treeMode && !selectionMode && (layout === "board" || groupBy === "none")}
                 <small>{t(orderFiltered ? "manualFiltered" : "manualHelp")}</small>
             {/if}
             {#if warning}<ErrorState message={t("actionFailed")} />{/if}
@@ -464,6 +493,11 @@
     </CollectionView>
     {/if}
 </section>
+{#if !mobile}
+    <ConfirmDialog bind:this={deleteConfirmation} title={t("deleteView")} description={view && view.name + " · " + t("viewDeleteConfirm")}
+        confirmLabel={t("deleteView")} cancelLabel={t("cancel")} errorMessage={t("viewFailed")}
+        confirm={removeView} destructive fallback={() => surface} />
+{/if}
 {#snippet taskRow(task: Task)}
     <ListItem class={mobile ? "plugin-list-row" : "task-list-row"} interactive separator={!mobile} draggable={manual}
         ondragstart={(event) => { if (manual && event.target === event.currentTarget) drag.start(event, task, manual); }}
@@ -482,7 +516,7 @@
         <ValueSelector label={t("status")} value={task.status} options={statusOptions} disabled={acting} change={(status) => change(task, status)} />
     {:else}
         <CompactTask {task} {locale} {definitions} {labels} bind:selected disabled={acting || tasks.loading || tasks.failed}
-            board={layout === "board"} selectable={!treeMode} open={() => run(() => client.open(task.id))} openParent={() => run(() => client.open(task.parent))}
+            board={layout === "board"} selectable={selectionMode && !treeMode} open={() => run(() => client.open(task.id))} openParent={() => run(() => client.open(task.parent))}
             createChild={() => run(() => client.create(task.id))}
             patch={(field, value) => { void patch([task], field, value); }}
             canUp={manual && !!neighbor(task, -1)} canDown={manual && !!neighbor(task, 1)} move={direction => step(task, direction)} />
@@ -490,20 +524,28 @@
 {/snippet}
 
 {#snippet filterInput()}
-    <SearchInput value={query.search} label={t(mobile ? "search" : "filterInView")} clearLabel={t("clear")} maxlength={192}
+    <SearchInput bind:ref={searchInput} value={query.search} label={t(mobile ? "search" : "filterInView")} clearLabel={t("clear")} maxlength={192}
         change={(value) => { query.search = value; }} />
 {/snippet}
-{#snippet commands()}
+{#snippet createTask()}
     <Button variant="primary" onclick={() => run(() => query.projectId ? client.createInProject(query.projectId) : query.scope === "today" ? client.createToday() : client.create())}>{t("new")}</Button>
+{/snippet}
+{#snippet mobileCommands()}
+    {@render createTask()}
     <Button variant="ghost" disabled={tasks.loading} onclick={() => { epoch++; void tasks.refresh(); }}>{t("refresh")}</Button>
-    {#if !mobile}
-        {#if quickAvailable}<Button variant="outline" disabled={acting} onclick={() => openQuick()}>{t("quickCreate")}</Button>{/if}
-        <Button variant="outline" disabled={acting} onclick={() => { quickOpen = false; viewName = view?.name ?? ""; viewForm = !viewForm; deletePending = false; }}>{t("saveView")}</Button>
-        {#if view}
-            <Button variant="ghost" disabled={acting} onclick={() => { deletePending = true; viewForm = false; }}>{t("deleteView")}</Button>
-            <Button variant="ghost" disabled={acting || viewLoading} onclick={() => { viewForm = false; deletePending = false; viewWarning = false; void loadView(); }}>{t("discard")}</Button>
-        {/if}
-    {/if}
+{/snippet}
+{#snippet createCommands()}
+    {@render createTask()}
+    {#if quickAvailable}<Button variant="outline" disabled={acting} onclick={() => openQuick()}>{t("quickCreate")}</Button>{/if}
+{/snippet}
+{#snippet directoryActions()}
+    <Button bind:ref={selectionTrigger} variant="ghost" size="icon" aria-label={t("selectTasks")} title={t("selectTasks")}
+        aria-pressed={selectionMode} disabled={treeMode || acting || (!visibleTasks.length && !selectionMode)} onclick={toggleSelection}>
+        <CheckSquareIcon aria-hidden="true" />
+    </Button>
+    <Button variant="ghost" size="icon" aria-label={t("refresh")} title={t("refresh")} disabled={tasks.loading} onclick={() => { epoch++; void tasks.refresh(); }}>
+        <RefreshIcon aria-hidden="true" />
+    </Button>
 {/snippet}
 
 {#snippet filterFields()}
@@ -526,10 +568,25 @@
 {/snippet}
 {#snippet directoryFilters()}
     <FilterPopover bind:open={filterOpen} bind:ref={filterTrigger} label={t("filters")} count={activeFilters.length}>
-        {@render filterInput()}
         {@render filterFields()}
-        {#if activeFilters.length}<Button variant="outline" onclick={resetFilters}>{t("resetFilters")}</Button>{/if}
+        {#if searching}{@render resetFilterAction()}{/if}
     </FilterPopover>
+{/snippet}
+{#snippet resetFilterAction()}
+    <Button variant="outline" onclick={resetFilters}>{t("resetFilters")}</Button>
+{/snippet}
+{#snippet viewOptions()}
+    <Popover.Root bind:open={viewOptionsOpen}>
+        <Popover.Trigger bind:ref={viewOptionsTrigger} class={buttonVariants({ variant: "outline" })}>{t("viewOptions")}</Popover.Trigger>
+        <Popover.Content align="end" class="grid gap-2" aria-label={t("viewOptions")}>
+            {@render viewFields()}
+            <Button variant="outline" disabled={acting} onclick={() => { viewOptionsOpen = false; quickOpen = false; viewName = view?.name ?? ""; viewForm = !viewForm; }}>{t("saveView")}</Button>
+            {#if view}
+                <Button variant="ghost" disabled={acting || viewLoading} onclick={() => { viewOptionsOpen = false; viewForm = false; viewWarning = false; void loadView(); }}>{t("discard")}</Button>
+                <Button variant="ghost" disabled={acting} onclick={confirmRemoveView}>{t("deleteView")}</Button>
+            {/if}
+        </Popover.Content>
+    </Popover.Root>
 {/snippet}
 {#snippet viewFields()}
     <ValueSelector label={t("view")} value={layout} change={(value) => { layoutTouched = true; layout = value; if (value === "board" && !mobile && !sortTouched) query.sort = "manual"; }}

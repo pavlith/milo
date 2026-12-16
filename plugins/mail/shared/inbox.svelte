@@ -14,6 +14,7 @@
     import { DirectoryToolbar } from "@milo-platform/view/layout";
     import { FilterPopover, FilterChips } from "@milo-platform/view/filters";
     import Ellipsis from "@lucide/svelte/icons/ellipsis";
+    import CheckSquareIcon from "@lucide/svelte/icons/square-check";
     import RefreshIcon from "@lucide/svelte/icons/refresh-cw";
     import MailIcon from "@lucide/svelte/icons/mail";
     import MailOpenIcon from "@lucide/svelte/icons/mail-open";
@@ -64,14 +65,16 @@
     let query = $state(untrack(() => search));
     let filterOpen = $state(false);
     let filterTrigger = $state<HTMLButtonElement | null>(null);
+    let searchInput = $state<HTMLInputElement | null>(null);
+    let selectionTrigger = $state<HTMLButtonElement | null>(null);
     const activeFilters = $derived([
-        ...(search.trim() ? [{ id: "search", label: search.trim(), clear: () => searchFor("") }] : []),
         ...(filter !== "all" ? [{ id: "kind", label: t(filter === "unread" ? "unreadFilter" : "favoriteFilter"), clear: () => changeFilter("all") }] : []),
     ]);
     function resetFilters() {
         searchFor("");
         changeFilter("all");
-        if (!filterOpen) filterTrigger?.focus();
+        if (filterOpen) filterOpen = false;
+        else searchInput?.focus();
     }
     function removeFilter(clear: () => void) { clear(); filterTrigger?.focus(); }
     let density = $state<Density>("compact");
@@ -133,6 +136,10 @@
     function clearSelection() {
         checked = clearChecked();
         selectionMode = false;
+    }
+    function finishSelection() {
+        clearSelection();
+        (messages.items.length ? selectionTrigger : searchInput)?.focus();
     }
 
     function toggleChecked(id: number) {
@@ -264,18 +271,21 @@
             <DirectoryToolbar label={t("messageActions")} primary={messageFilters} actions={commands} />
             {@render searchControl()}
         {:else}
-            <DirectoryToolbar label={t("messageActions")} filters={directoryFilters} actions={commands} />
+            <DirectoryToolbar label={t("messageActions")} search={searchControl} filters={directoryFilters} actions={commands} />
             <FilterChips label={t("messageFilter")} filters={activeFilters}
                 removeLabel={label => t("removeFilter") + " · " + label}
                 resetLabel={t("resetFilters")} reset={resetFilters} onRemove={removeFilter} />
         {/if}
         {#if selectionMode}
             <SelectionToolbar label={t("selectMessages")} count={selectedCount(checked)} limit={maxSelection}
-                selectedLabel={(count) => t("selectedMessages", count)} selectLabel={t("selectPage")} clearLabel={t("clearSelection")}
+                selectedLabel={(count) => t("selectedMessages", count)}
+                selectLabel={mobile ? t("selectPage") : t("selectFirst", Math.min(messages.items.length, maxSelection))}
+                clearLabel={t("clearSelection")}
                 variant="ghost" busy={job.busy} pageAvailable={!!messages.items.length}
                 selectPage={() => { checked = selectPage(messages.items, (item) => item.ID, maxSelection); }}
                 clear={() => { checked = clearChecked(); }}>
                 {#snippet actions(disabled)}
+                    {#if !mobile}<Button variant="ghost" disabled={job.busy} onclick={finishSelection}>{t("exitSelection")}</Button>{/if}
                     <Button variant="ghost" {disabled} onclick={() => mark([...checked], false)}>{t("markRead")}</Button>
                     <Button variant="ghost" {disabled} onclick={() => mark([...checked], true)}>{t("markUnread")}</Button>
                 {/snippet}
@@ -298,7 +308,8 @@
         <CollectionView page={messages} class={messages.failed ? "mail-chrome mail-error" : "mail-chrome mail-muted"}
             loading={t("loading")} failed={t("messagesFailed")}
             empty={t(filter === "unread" ? "noUnread" : filter === "favorite" ? "noFavorites" : "noMessages")}
-            searching={!!search.trim()} noResults={t("noMatches")}>
+            searching={!!search.trim()} noResults={t("noMatches")}
+            emptyAction={!mobile && (search.trim() || activeFilters.length) ? resetFilterAction : undefined}>
             {#snippet retryMore()}<Button variant="outline" onclick={messages.retry}>{t("retry")}</Button>{/snippet}
             {#snippet retry()}<div class="mail-chrome"><Button variant="outline" onclick={refresh}>{t("retry")}</Button></div>{/snippet}
             <ListView items={messages.items} keyOf={(message) => message.ID}>
@@ -323,6 +334,7 @@
                             {:else}
                                 {#snippet target(props: HTMLButtonAttributes)}
                                     <MessageRow button={props} {message} {locale} {active} comfortable={density === "comfortable"}
+                                        pressed={selectionMode ? checked.includes(message.ID) : undefined}
                                         time={listDate(message.ReceivedAt)} {t} onclick={() => selectionMode ? toggleChecked(message.ID) : open(message)}
                                         onkeydown={(event) => {
                                             props.onkeydown?.(event);
@@ -362,20 +374,30 @@
 </section>
 
 {#snippet searchControl()}
-    <SearchInput value={search} label={t(mobile ? "search" : "filterInFolder")} clearLabel={t("clearSearch")} change={searchFor} />
+    <SearchInput bind:ref={searchInput} value={search} label={t(mobile ? "search" : "filterInFolder")} clearLabel={t("clearSearch")} change={searchFor} />
+{/snippet}
+{#snippet resetFilterAction()}
+    <Button variant="outline" onclick={resetFilters}>{t("resetFilters")}</Button>
 {/snippet}
 {#snippet directoryFilters()}
     <FilterPopover bind:open={filterOpen} bind:ref={filterTrigger} label={t("messageFilter")} count={activeFilters.length}>
-        {@render searchControl()}
         {@render messageFilters()}
-        {#if activeFilters.length}<Button variant="outline" onclick={resetFilters}>{t("resetFilters")}</Button>{/if}
+        {#if activeFilters.length || search.trim()}{@render resetFilterAction()}{/if}
     </FilterPopover>
 {/snippet}
 {#snippet messageFilters()}
     <Segmented options={filters} value={filter} label={t("messageFilter")} change={changeFilter} />
 {/snippet}
 {#snippet commands()}
-    {#if !unified}<Button variant="ghost" aria-pressed={selectionMode} disabled={job.busy} onclick={() => selectionMode ? clearSelection() : selectionMode = true}>{t(selectionMode ? "clearSelection" : "selectMessages")}</Button>{/if}
+    {#if !unified}
+        {#if mobile}
+            <Button variant="ghost" aria-pressed={selectionMode} disabled={job.busy} onclick={() => selectionMode ? clearSelection() : selectionMode = true}>{t(selectionMode ? "clearSelection" : "selectMessages")}</Button>
+        {:else}
+            <Button bind:ref={selectionTrigger} variant="ghost" size="icon" aria-label={t("selectMessages")} title={t("selectMessages")}
+                aria-pressed={selectionMode} disabled={job.busy || (!messages.items.length && !selectionMode)}
+                onclick={() => selectionMode ? clearSelection() : selectionMode = true}><CheckSquareIcon aria-hidden="true" /></Button>
+        {/if}
+    {/if}
     <Button variant="ghost" size="icon" title={t("refresh")} aria-label={t("refresh")} disabled={messages.loading} onclick={refresh}>
         <RefreshIcon aria-hidden="true" />
     </Button>
