@@ -26,7 +26,7 @@
             cancelAnimationFrame(frame);
             frame = requestAnimationFrame(() => {
                 const body = root.querySelector<HTMLElement>('[data-slot="modal-body"]');
-                const footer = root.querySelector<HTMLElement>('[data-slot="dialog-footer"]');
+                const footer = root.querySelector<HTMLElement>('[data-slot="modal-footer"]');
                 if (!body || !footer) return;
                 const bodyRect = body.getBoundingClientRect();
                 const padding = getComputedStyle(body);
