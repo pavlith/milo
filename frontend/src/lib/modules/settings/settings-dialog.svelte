@@ -1,6 +1,7 @@
 <script lang="ts">
     import { SettingsRow } from "@milo-platform/ui/settings";
     import ModalHeader from "@milo-platform/ui/modal-header";
+    import ModalLayout from "@milo-platform/ui/modal-layout";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { EmptyState } from "@milo-platform/ui/empty-state";
@@ -110,8 +111,9 @@
             event.preventDefault();
             search.focus({ preventScroll: true });
         }}
-        class="@container/settings flex h-[min(40rem,calc(100dvh-2rem))] max-w-[min(60rem,calc(100vw-2rem))] flex-col gap-0 overflow-hidden rounded-lg p-0 sm:max-w-[min(60rem,calc(100vw-2rem))]"
+        class="@container/settings w-full max-w-[min(60rem,calc(100vw-2rem))] gap-0 overflow-hidden rounded-lg p-0 sm:max-w-[min(60rem,calc(100vw-2rem))]"
     >
+        <ModalLayout size="lg" class="max-w-none">
         <Dialog.Description class="sr-only">{$t("settings.description")}</Dialog.Description>
         <ModalHeader>
             {#snippet title()}<Dialog.Title class="text-sm font-semibold">{$t("tab.settings")}</Dialog.Title>{/snippet}
@@ -340,5 +342,6 @@
                 </AlertDialog.Content>
             {/if}
         </AlertDialog.Root>
+        </ModalLayout>
     </Dialog.Content>
 </Dialog.Root>
