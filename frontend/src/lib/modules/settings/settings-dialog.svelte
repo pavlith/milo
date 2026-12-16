@@ -6,6 +6,7 @@
     import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { EmptyState } from "@milo-platform/ui/empty-state";
     import SettingControl from "./setting-control.svelte";
+    import { SearchInput } from "@milo-platform/ui/search-input";
     import ContributionContent from "@milo-platform/workbench/components/contribution-content.svelte";
     import type { SettingsPage } from "@milo-platform/workbench/contributions";
     import type { Readable } from "svelte/store";
@@ -23,6 +24,8 @@
         desktopSettingsCategories,
         desktopGeneralGroups,
         groupSettings,
+        filterSettings,
+        filterSettingsPages,
         settingOptionLabel,
     } from "./entries";
     import { useSystemState } from "../system-state";
@@ -47,14 +50,21 @@
     let resetting = $state(false);
     let resetFailed = $state(false);
     let body = $state<HTMLDivElement | null>(null);
+    let search = $state<HTMLInputElement | null>(null);
+    let query = $state("");
+    const searching = $derived(!!query.trim());
+    function navigate(id: string) { query = ""; selectCategory(id); }
     $effect(() => {
         if (!$settingsOpen) {
             confirmation = undefined;
+            query = "";
             errors.clear();
             resetFailed = false;
         }
     });
-    let all = $derived($settings.status === "ready" ? ($settings.value.entries ?? []) : []);
+    const all = $derived($settings.status === "ready" ? ($settings.value.entries ?? []) : []);
+    const matchedSettings = $derived(filterSettings(all, query, $t));
+    const matchedPages = $derived(filterSettingsPages($pages, query, $t));
     let grouped = $derived(groupSettings(all));
     let categories = $derived(desktopSettingsCategories([...grouped.keys()]));
     let managing = $derived($selectedCategory === "plugins");
@@ -72,6 +82,7 @@
     $effect(() => {
         // Reset the scroll position for navigation, not for individual preference updates.
         void $selectedCategory;
+        void searching;
         if (body) body.scrollTop = 0;
     });
     let canReset = $derived(
@@ -164,6 +175,10 @@
                 <Management />
             {/if}
         {:else}
+        <div class="shrink-0 border-b px-4 py-2">
+            <SearchInput bind:ref={search} value={query} label={$t("settings.search")} clearLabel={$t("settings.clearSearch")}
+                maxlength={256} change={value => { query = value; }} />
+        </div>
         <div class="flex min-h-0 flex-1 flex-col @xl/settings:flex-row">
             <nav
                 use:horizontalScroll
@@ -172,14 +187,14 @@
             >
                 {#each categories as item (item)}
                     {@const Icon = categoryIcons[item] ?? Settings}
-                    {@const active = !page && item === category}
+                    {@const active = !searching && !page && item === category}
                     <Button
                         variant="ghost"
                         size="xs"
                         class={["max-w-full justify-start", active && "bg-selection text-selection-foreground"]}
                         title={categoryLabel(item)}
                         aria-current={active ? "page" : undefined}
-                        onclick={() => selectCategory(item)}
+                        onclick={() => navigate(item)}
                     >
                         <Icon />
                         <span class="truncate">{categoryLabel(item)}</span>
@@ -196,11 +211,11 @@
                             size="xs"
                             class={[
                                 "max-w-full justify-start",
-                                page?.id === item.id && "bg-selection text-selection-foreground",
+                                !searching && page?.id === item.id && "bg-selection text-selection-foreground",
                             ]}
-                            aria-current={page?.id === item.id ? "page" : undefined}
+                            aria-current={!searching && page?.id === item.id ? "page" : undefined}
                             title={$t(item.title)}
-                            onclick={() => selectCategory(item.id)}
+                            onclick={() => navigate(item.id)}
                         >
                             <Icon />
                             <span class="truncate">{$t(item.title)}</span>
@@ -212,19 +227,46 @@
                 <header class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-baseline gap-2">
-                            <h2 class="text-sm font-semibold">{page ? $t(page.title) : categoryLabel(category)}</h2>
+                            <h2 class="text-sm font-semibold">{searching ? $t("settings.results") : page ? $t(page.title) : categoryLabel(category)}</h2>
                         </div>
-                        {#if page?.description && $t(page.description)}
+                        {#if !searching && page?.description && $t(page.description)}
                             <p class="text-muted-foreground mt-1 text-xs">{$t(page.description)}</p>
                         {/if}
                     </div>
-                    {#if !page && $settings.status === "ready"}
+                    {#if !searching && !page && $settings.status === "ready"}
                         <Button size="xs" variant="ghost" disabled={!canReset} onclick={() => { resetFailed = false; confirmation = category; }}>
                             <RotateCcw />{$t("settings.resetCategory")}
                         </Button>
                     {/if}
                 </header>
-                {#if page}
+                {#if searching}
+                    <SettingsContent bind:ref={body}>
+                        {#if matchedPages.length}
+                            <SettingsGroup title={$t("settings.pluginPages")}>
+                                {#each matchedPages as item (item.id)}
+                                    <SettingsRow>
+                                        <strong>{$t(item.title)}</strong>
+                                        {#if item.description}<p class="milo-settings-description">{$t(item.description)}</p>{/if}
+                                        {#snippet actions()}
+                                            <Button variant="outline" onclick={() => navigate(item.id)}>{$t("tab.settings")}</Button>
+                                        {/snippet}
+                                    </SettingsRow>
+                                {/each}
+                            </SettingsGroup>
+                        {/if}
+                        {#if $settings.status === "loading"}
+                            <LoadingState message={$t("system.loading")} />
+                        {:else if $settings.status === "error"}
+                            <ErrorState message={$t($settings.error)} />
+                        {:else}
+                            {#each matchedSettings as entry (entry.schema.id)}
+                                {@render settingRow(entry)}
+                            {:else}
+                                {#if !matchedPages.length}<EmptyState message={$t("settings.empty")} />{/if}
+                            {/each}
+                        {/if}
+                    </SettingsContent>
+                {:else if page}
                     {#key page}
                         {#key $selectedSection}
                             <div class="flex min-h-0 flex-1 flex-col">

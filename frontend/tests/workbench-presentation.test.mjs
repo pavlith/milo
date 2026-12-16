@@ -284,3 +284,31 @@ test("native and plugin settings use a self-contained horizontal switch", () => 
     assert.match(sw, /:focus-visible/);
     assert.doesNotMatch(read("pkgs/ui/src/composites/settings/settings.css"), /\[data-slot="switch"\]/);
 });
+
+test("each bundled desktop plugin contributes its own settings page", () => {
+    for (const name of ["mail", "drive", "contact", "task"]) {
+        const manifest = JSON.parse(read("plugins/" + name + "/manifest.json"));
+        const pages = manifest.contributes.settingsPages;
+        assert.equal(pages.length, 1);
+        assert.equal(pages[0].id, manifest.id + ".settings");
+        assert.ok(pages[0].titleKey);
+        assert.ok(pages[0].descriptionKey);
+        const app = read("plugins/" + name + "/frontend/src/app.svelte");
+        assert.match(app, /\.kind === "settings"/);
+    }
+    const mail = read("plugins/mail/accounts.svelte");
+    const drive = read("plugins/drive/frontend/src/settings.svelte");
+    const contacts = read("plugins/contact/shared/contact-settings.svelte");
+    const tasks = read("plugins/task/shared/preferences.svelte");
+    for (const source of [mail, drive, contacts, tasks]) {
+        assert.match(source, /<SettingsContent\b/);
+        assert.match(source, /<SettingsGroup\b/);
+    }
+    assert.match(contacts, /accept="\.vcf,text\/vcard,text\/x-vcard"/);
+    assert.match(contacts, /command: "preview"/);
+    assert.match(contacts, /command: "commit"/);
+    assert.match(tasks, /<SettingsChoice\b/);
+    const bridge = read("frontend/src/lib/modules/plugins/controller.ts");
+    assert.match(bridge, /kind === "settings" \? entry.id/);
+    assert.match(bridge, /resource !== allowedResource/);
+});

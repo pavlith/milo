@@ -292,3 +292,30 @@ func TestVCardInterchange(t *testing.T) {
 	if len(cards)!=1 || cards[0].Name!=c.Name || cards[0].Notes!=c.Notes { t.Fatal(cards) }
 	if _,err:=parseVCards(raw+"BEGIN:VCARD\nVERSION:4.0\n");err==nil { t.Fatal("incomplete card accepted") }
 }
+
+func TestVCardImportNeverOverwritesExistingUID(t *testing.T) {
+	ctx := t.Context()
+	s, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer s.Close()
+	existing := Contact{ID: newID(), Kind: Person, Name: "Existing"}
+	must(t, s.Save(ctx, existing))
+	raw := "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Imported\r\nUID:" + existing.ID + "\r\nEND:VCARD\r\n"
+	token := newID()
+	_, err = s.ImportVCard(ctx, vcardRequest{Command: "begin", Token: token})
+	must(t, err)
+	_, err = s.ImportVCard(ctx, vcardRequest{Command: "write", Token: token, Data: base64.StdEncoding.EncodeToString([]byte(raw))})
+	must(t, err)
+	_, err = s.ImportVCard(ctx, vcardRequest{Command: "commit", Token: token})
+	must(t, err)
+	original, err := s.Contact(ctx, existing.ID)
+	must(t, err)
+	if original.Name != "Existing" || original.Revision != 1 {
+		t.Fatal("import modified existing contact")
+	}
+	page, err := s.List(ctx, ListRequest{})
+	must(t, err)
+	if len(page.Items) != 2 {
+		t.Fatal(page)
+	}
+}

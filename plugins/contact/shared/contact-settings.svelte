@@ -13,7 +13,7 @@
     } = $props();
     const t = $derived(translator(locale));
     const scope = new AbortController();
-    let picker: HTMLInputElement;
+    let picker = $state<HTMLInputElement | null>(null);
     let token = "";
     let count = $state(0);
     let busy = $state(false);
@@ -78,7 +78,7 @@
             <input type="file" accept=".vcf,text/vcard,text/x-vcard" hidden bind:this={picker}
                 onchange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void read(file); }} />
             {#snippet actions()}
-                <Button variant="outline" disabled={busy} onclick={() => picker.click()}>{t("vcardChoose")}</Button>
+                <Button variant="outline" disabled={busy || !picker} onclick={() => picker?.click()}>{t("vcardChoose")}</Button>
             {/snippet}
         </SettingsRow>
         {#if count}
