@@ -1,0 +1,182 @@
+package backend
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/pavlith/milo/sdk/go/local"
+	_ "modernc.org/sqlite"
+)
+
+const ID = "pavlith.document"
+const pageSize = 24
+
+const schema = `
+CREATE TABLE documents (
+ id TEXT PRIMARY KEY NOT NULL,
+ title TEXT NOT NULL,
+ title_key TEXT NOT NULL,
+ content TEXT NOT NULL CHECK(json_valid(content)),
+ revision INTEGER NOT NULL CHECK(revision > 0),
+ created INTEGER NOT NULL,
+ updated INTEGER NOT NULL,
+ deleted INTEGER NOT NULL DEFAULT 0 CHECK(deleted IN (0,1))
+);
+CREATE INDEX documents_title ON documents(deleted,title_key,id);
+`
+
+type Store struct{ *sql.DB }
+
+func Open(ctx context.Context, dir string) (*Store, error) {
+	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", []string{schema})
+	if err != nil {
+		return nil, err
+	}
+	return &Store{db}, nil
+}
+
+type Ref struct {
+	ID       string `json:"id"`
+	Revision int    `json:"revision"`
+}
+
+type Summary struct {
+	Ref
+	Title   string `json:"title"`
+	Created int64  `json:"created"`
+	Updated int64  `json:"updated"`
+}
+
+type Document struct {
+	Summary
+	Content json.RawMessage `json:"content"`
+}
+
+type SaveRequest struct {
+	Ref
+	Title   string          `json:"title"`
+	Content json.RawMessage `json:"content"`
+}
+
+const columns = "id,revision,title,created,updated"
+
+func summaryArgs(s *Summary) []any {
+	return []any{&s.ID, &s.Revision, &s.Title, &s.Created, &s.Updated}
+}
+
+func (s *Store) Get(ctx context.Context, id string) (*Document, error) {
+	if !local.ValidID(id) {
+		return nil, local.Invalid()
+	}
+	var d Document
+	var content string
+	err := s.QueryRowContext(ctx, "SELECT "+columns+",content FROM documents WHERE id=? AND deleted=0", id).
+		Scan(append(summaryArgs(&d.Summary), &content)...)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	d.Content = json.RawMessage(content)
+	return &d, nil
+}
+
+// Metadata deliberately avoids reading the document body.
+func (s *Store) Metadata(ctx context.Context, id string) (*Summary, error) {
+	if !local.ValidID(id) {
+		return nil, local.Invalid()
+	}
+	var item Summary
+	err := s.QueryRowContext(ctx, "SELECT "+columns+" FROM documents WHERE id=? AND deleted=0", id).Scan(summaryArgs(&item)...)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+// Save is an atomic compare-and-swap. Revision zero means create only;
+// existing IDs (including deleted ones) can never be reused.
+func (s *Store) Save(ctx context.Context, request SaveRequest) error {
+	title := strings.TrimSpace(request.Title)
+	if !local.ValidID(request.ID) || request.Revision < 0 || title == "" ||
+		!local.TextOK(title, 220) || strings.ContainsFunc(title, unicode.IsControl) {
+		return local.Invalid()
+	}
+	if err := ValidateContent(request.Content); err != nil {
+		return err
+	}
+	now := time.Now().UnixMilli()
+	if request.Revision == 0 {
+		return local.Changed(s.ExecContext(ctx, `INSERT INTO documents(id,title,title_key,content,revision,created,updated)
+ VALUES(?,?,?,?,1,?,?) ON CONFLICT(id) DO NOTHING`, request.ID, title, strings.ToLower(title), string(request.Content), now, now))
+	}
+	return local.Changed(s.ExecContext(ctx, `UPDATE documents SET title=?,title_key=?,content=?,revision=revision+1,updated=?
+ WHERE id=? AND revision=? AND deleted=0`, title, strings.ToLower(title), string(request.Content), now, request.ID, request.Revision))
+}
+
+// Delete retains a small identity tombstone but removes the body and title
+// from active storage. This is not a secure physical erasure guarantee.
+func (s *Store) Delete(ctx context.Context, ref Ref) error {
+	if !local.ValidID(ref.ID) || ref.Revision < 1 {
+		return local.Invalid()
+	}
+	return local.Changed(s.ExecContext(ctx, `UPDATE documents SET deleted=1,title='',title_key='',content='{}',
+ revision=revision+1,updated=? WHERE id=? AND revision=? AND deleted=0`, time.Now().UnixMilli(), ref.ID, ref.Revision))
+}
+
+type ListRequest struct {
+	Search string `json:"search"`
+	After  string `json:"after"`
+}
+
+type Page struct {
+	Items []Summary `json:"items"`
+	Next  string    `json:"next"`
+}
+
+// List returns bounded metadata-only pages ordered by title and ID.
+func (s *Store) List(ctx context.Context, req ListRequest) (Page, error) {
+	if !local.TextOK(req.Search, 192) {
+		return Page{}, local.Invalid()
+	}
+	cursor, err := local.DecodeCursor(req.After)
+	if err != nil {
+		return Page{}, err
+	}
+	rows, err := s.QueryContext(ctx, "SELECT "+columns+`,title_key FROM documents WHERE deleted=0
+ AND instr(title_key,?)>0 AND (title_key>? OR (title_key=? AND id>?))
+ ORDER BY title_key,id LIMIT `+strconv.Itoa(pageSize+1), strings.ToLower(strings.TrimSpace(req.Search)), cursor.Key, cursor.Key, cursor.ID)
+	if err != nil {
+		return Page{}, err
+	}
+	defer rows.Close()
+	page := Page{Items: []Summary{}}
+	var last local.Cursor
+	for rows.Next() {
+		var item Summary
+		var key string
+		if err := rows.Scan(append(summaryArgs(&item), &key)...); err != nil {
+			return Page{}, err
+		}
+		if len(page.Items) == pageSize {
+			page.Next = last.Encode()
+			break
+		}
+		page.Items = append(page.Items, item)
+		last = local.Cursor{Key: key, ID: item.ID}
+	}
+	if err := rows.Err(); err != nil {
+		return Page{}, err
+	}
+	return page, nil
+}

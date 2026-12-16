@@ -302,6 +302,13 @@ tasks:
     cmds:
       - task --dir plugins/task android-check ARCH={{.ARCH}}
 
+  document:verify:
+    desc: Check and test the independent Documents backend
+    dir: plugins/document
+    cmds:
+      - go vet ./...
+      - go test ./...
+
   verify:checks:
     desc: Run host, Workbench and SDK checks and tests with existing dependencies
     cmds:
@@ -313,6 +320,7 @@ tasks:
       - task: contact:verify
       - task: drive:verify
       - task: task:verify
+      - task: document:verify
 
   verify:
     desc: Verify the host, Workbench and SDKs, then build

@@ -1,0 +1,217 @@
+package backend
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode/utf16"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/pavlith/milo/sdk/go/local"
+	"github.com/pavlith/milo/sdk/go/protocol"
+)
+
+// Transport envelope matches the shared editor. This is not a renderer's
+// ProseMirror schema: unknown extension types and attributes are preserved.
+const MaxContentBytes = 1 << 20
+const maxDepth = 64
+const maxValues = 50000
+
+var typeName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,95}$`)
+
+func decodeValue(d *json.Decoder, depth int, count *int) (any, error) {
+	*count = *count + 1
+	if depth > maxDepth || *count > maxValues {
+		return nil, local.Invalid()
+	}
+	token, err := d.Token()
+	if err != nil {
+		return nil, local.Invalid()
+	}
+	switch token {
+	case json.Delim('{'):
+		object := make(map[string]any)
+		for d.More() {
+			key, err := d.Token()
+			name, ok := key.(string)
+			if err != nil || !ok || name == "__proto__" || name == "constructor" || name == "prototype" {
+				return nil, local.Invalid()
+			}
+			if _, exists := object[name]; exists {
+				return nil, local.Invalid()
+			}
+			value, err := decodeValue(d, depth+1, count)
+			if err != nil {
+				return nil, err
+			}
+			object[name] = value
+		}
+		end, err := d.Token()
+		if err != nil || end != json.Delim('}') {
+			return nil, local.Invalid()
+		}
+		return object, nil
+	case json.Delim('['):
+		items := []any{}
+		for d.More() {
+			value, err := decodeValue(d, depth+1, count)
+			if err != nil {
+				return nil, err
+			}
+			items = append(items, value)
+		}
+		end, err := d.Token()
+		if err != nil || end != json.Delim(']') {
+			return nil, local.Invalid()
+		}
+		return items, nil
+	default:
+		if _, ok := token.(json.Delim); ok {
+			return nil, local.Invalid()
+		}
+		if n, ok := token.(json.Number); ok {
+			if _, err := strconv.ParseFloat(string(n), 64); err != nil {
+				return nil, local.Invalid()
+			}
+		}
+		return token, nil
+	}
+}
+
+func only(object map[string]any, keys ...string) bool {
+	for key := range object {
+		found := false
+		for _, allowed := range keys {
+			if key == allowed {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+func attributes(object map[string]any) (map[string]any, bool) {
+	raw, exists := object["attrs"]
+	if !exists {
+		return nil, true
+	}
+	attrs, ok := raw.(map[string]any)
+	return attrs, ok
+}
+
+func validateNode(value any, root bool, ids map[string]bool) error {
+	node, ok := value.(map[string]any)
+	if !ok || !only(node, "type", "attrs", "content", "marks", "text") {
+		return local.Invalid()
+	}
+	kind, ok := node["type"].(string)
+	if !ok || !typeName.MatchString(kind) || (kind == "doc") != root {
+		return local.Invalid()
+	}
+	attrs, ok := attributes(node)
+	if !ok {
+		return local.Invalid()
+	}
+	if raw := attrs["blockId"]; raw != nil {
+		id, ok := raw.(string)
+		if !ok || !local.ValidID(id) || ids[id] || (kind != "paragraph" && kind != "heading" && kind != "codeBlock") {
+			return local.Invalid()
+		}
+		ids[id] = true
+	}
+	if kind == "resourceReference" {
+		uri, uriOK := attrs["uri"].(string)
+		label, labelOK := attrs["label"].(string)
+		if _, err := protocol.ParseResourceRef(uri); !uriOK || err != nil || !labelOK ||
+			label == "" || !utf8.ValidString(label) || len(utf16.Encode([]rune(label))) > 256 ||
+			strings.TrimSpace(label) != label {
+			return local.Invalid()
+		}
+		for _, r := range label {
+			if unicode.IsControl(r) {
+				return local.Invalid()
+			}
+		}
+		if _, exists := node["content"]; exists {
+			return local.Invalid()
+		}
+	}
+	if raw, exists := node["marks"]; exists {
+		marks, ok := raw.([]any)
+		if !ok || root {
+			return local.Invalid()
+		}
+		for _, item := range marks {
+			mark, ok := item.(map[string]any)
+			if !ok || !only(mark, "type", "attrs") {
+				return local.Invalid()
+			}
+			name, ok := mark["type"].(string)
+			if !ok || !typeName.MatchString(name) {
+				return local.Invalid()
+			}
+			if _, ok := attributes(mark); !ok {
+				return local.Invalid()
+			}
+		}
+	}
+	if kind == "text" {
+		text, ok := node["text"].(string)
+		if !ok || text == "" {
+			return local.Invalid()
+		}
+		if _, exists := node["content"]; exists {
+			return local.Invalid()
+		}
+	} else if _, exists := node["text"]; exists {
+		return local.Invalid()
+	}
+	if raw, exists := node["content"]; exists {
+		children, ok := raw.([]any)
+		if !ok {
+			return local.Invalid()
+		}
+		for _, child := range children {
+			if err := validateNode(child, false, ids); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// ValidateContent checks bounded JSON, exact envelope, text-block identity
+// and reference syntax. A reference is never an authorization grant.
+func ValidateContent(raw json.RawMessage) error {
+	if len(raw) == 0 || len(raw) > MaxContentBytes || !utf8.Valid(raw) {
+		return local.Invalid()
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	count := 0
+	value, err := decodeValue(decoder, 0, &count)
+	if err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return local.Invalid()
+	}
+	envelope, ok := value.(map[string]any)
+	if !ok || !only(envelope, "version", "content") {
+		return local.Invalid()
+	}
+	version, ok := envelope["version"].(json.Number)
+	if !ok || version != "1" {
+		return local.Invalid()
+	}
+	return validateNode(envelope["content"], true, make(map[string]bool))
+}

@@ -192,7 +192,9 @@ discovery and mutation-driven indexing remain follow-ups.
 | E01b.2a | Explicit block identity and inert resource-reference nodes |
 | E01b.2b | Slash command panel and keyboard navigation (browser acceptance pending) |
 | E01b.3 | Browser acceptance, floating toolbar and distribution readiness before production integration |
-| D01–D04 | Documents plugin, durable block identity, typed collections and embedded views using existing View components |
+| D01a | Independent Documents store and metadata lookup (see [Documents stage](documents.md)) |
+| D01b | Bounded document transport, Linux manifest and Huly Workbench editor |
+| D02–D04 | Durable block identity, typed collections and embedded views using existing View components |
 | K04–K06 | Local graph view, full-text and optional vector indexing with explicit source scopes and deletion |
 | AI06+ | Opt-in persistent chat and memory, bounded knowledge retrieval with provenance and existing approval flow |
 | K07 | Hybrid retrieval and graph traversal for AI context |

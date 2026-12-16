@@ -4,6 +4,8 @@
 
 ## Active work
 
+- D01a adds the independent Documents backend, versioned JSON validation, revision-checked SQLite persistence, metadata pagination and a minimal Knowledge lookup. Bounded IPC and the Huly editor surface remain D01b. [Documents stage](stages/desktop/documents.md)
+
 - E01b.2b adds localized slash-command matching, keyboard selection and guarded Tiptap transactions in the development editor. Browser acceptance and production distribution remain pending. [Editor foundation](stages/desktop/editor.md#e01b2b--slash-commands)
 
 - E01b.2a adds explicit text-block identity allocation, JSON-preserved block IDs and inert canonical resource references in the Huly editor playground. Full editing identity semantics and native acceptance remain pending. [Editor foundation](stages/desktop/editor.md#e01b2a--addressable-text-blocks-and-resource-references)

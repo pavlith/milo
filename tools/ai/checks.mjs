@@ -4,7 +4,7 @@ import { areas, git, goPackages, isBinding } from "./changes.mjs";
 
 const validate = (kind, ...files) => ["node", "tools/ai/validate.mjs", kind, ...files];
 const task = (...args) => ["task", "--exit-code", ...args];
-const portablePlugins = ["contact", "drive", "mail", "task"];
+const portablePlugins = ["contact", "drive", "mail", "task", "document"];
 
 export function checks(files, mode, { exists, hasGo, tracked }) {
     const selected = new Set(files.flatMap(file => file.areas));
