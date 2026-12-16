@@ -254,6 +254,35 @@ is implicitly closed. Existing resource restoration policy is unchanged.
 Tests exercise promotion, stale binding rejection, persistence shape and
 dirty collision behavior. End-to-end desktop/browser acceptance is pending.
 
+## D03a — collection storage and property definitions
+
+Collections live in Documents' private SQLite store as independent resources,
+not Tiptap tables or copies of a document. Migration 3 adds collections
+and collection_properties without rewriting documents or their block IDs.
+Collection and property IDs are stable 32-character lowercase hexadecimal
+identities; deleted IDs are reserved by tombstones. Collection revision
+is a CAS token for title and every schema mutation. Property definitions
+are ordered and bounded to 32 live properties; names are unique within a
+collection (case-insensitive), rename preserves identity, and kind cannot
+change without a future explicit migration. Initial property kinds are
+text, number, checkbox, date and reference. No cell values are stored yet.
+
+Owned data/action operations expose metadata pagination, a consistent
+schema read, create/rename/delete collection, and add/rename/delete
+property. A typed frontend client uses the existing owned transport.
+Collection resources have the canonical address
+milo://pavlith.document/collection/<id> and are discoverable through their
+own metadata-only search provider and the host-only Knowledge resolver.
+The collection relation snapshot is empty until records exist. No editor
+open action is advertised for a collection yet. The deletion transaction
+must be extended when record/cell storage lands.
+
+D03b defines validated cell value contracts; D03c adds stable records and
+block bindings; D03d renders the collection using the existing
+@milo-platform/view table and property presentation components. Multiple
+embedded views will reference one collection ID, not duplicate its data.
+No UI, filtering, rollups or embedded collection node is delivered here.
+
 ## Verification
 
 D01a adds store, persistence, stale revision, tombstone, pagination,

@@ -66,5 +66,10 @@
     "openReference": "Open selected reference",
     "selectedBlockAddress": "Show selected block address",
     "pickBlock": "Block (ID or address)",
-    "canonicalFailed": "Document is saved, but its tab could not be switched to the permanent address. Close any duplicate document tab and retry."
+    "canonicalFailed": "Document is saved, but its tab could not be switched to the permanent address. Close any duplicate document tab and retry.",
+    "collections": "Collections",
+    "collectionSave": "Save collection",
+    "collectionDelete": "Delete collection",
+    "propertySave": "Save property",
+    "propertyDelete": "Delete property"
 }

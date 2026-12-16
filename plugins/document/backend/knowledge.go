@@ -28,6 +28,14 @@ func (s *Store) ResolveKnowledge(ctx context.Context, input json.RawMessage) (pr
 		if item != nil {
 			title, revision = item.Title, item.Revision
 		}
+	case "collection":
+		item, err := s.CollectionMetadata(ctx, ref.ID)
+		if err != nil {
+			return protocol.IntegrationResult{}, err
+		}
+		if item != nil {
+			title, revision = item.Title, item.Revision
+		}
 	case "block":
 		item, err := s.BlockMetadata(ctx, ref.ID)
 		if err != nil {

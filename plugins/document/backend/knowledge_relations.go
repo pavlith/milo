@@ -54,6 +54,17 @@ func (s *Store) KnowledgeRelationPage(ctx context.Context, input json.RawMessage
 }
 
 func (s *Store) relationSnapshot(ctx context.Context, ref protocol.ResourceRef, limit int) (protocol.ResourceRelations, string, error) {
+	if ref.Type == "collection" {
+		item, err := s.CollectionMetadata(ctx, ref.ID)
+		if err != nil {
+			return protocol.ResourceRelations{}, "", err
+		}
+		if item == nil {
+			return protocol.ResourceRelations{}, "", local.Unavailable()
+		}
+		// Record containment edges are added with the record store.
+		return protocol.ResourceRelations{Source: ref, Edges: []protocol.ResourceEdge{}}, strconv.Itoa(item.Revision), nil
+	}
 	var id, body string
 	var revision int
 	var err error

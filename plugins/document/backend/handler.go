@@ -25,10 +25,18 @@ func Handler() milo.Handler {
 			"write-chunk":  local.ActionJSON((*Store).Write),
 			"write-commit": local.ActionJSON((*Store).Commit),
 			"write-cancel": local.ActionJSON((*Store).Cancel),
-			"delete":       local.ActionJSON((*Store).Delete),
+			"delete":            local.ActionJSON((*Store).Delete),
+			"collection-save":   local.ActionJSON((*Store).SaveCollection),
+			"collection-delete": local.ActionJSON((*Store).DeleteCollection),
+			"property-save":     local.ActionJSON((*Store).SaveProperty),
+			"property-delete":   local.ActionJSON((*Store).DeleteProperty),
 		},
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
-			"list": local.DataJSON((*Store).List),
+			"list":            local.DataJSON((*Store).List),
+			"collection-list": local.DataJSON((*Store).ListCollections),
+			"collection-get": local.DataJSON(func(s *Store, ctx context.Context, req documentID) (*Collection, error) {
+				return s.Collection(ctx, req.ID)
+			}),
 			"read-header": local.DataJSON(func(s *Store, ctx context.Context, req documentID) (*ReadHeader, error) {
 				return s.ReadHeader(ctx, req.ID)
 			}),
@@ -38,6 +46,35 @@ func Handler() milo.Handler {
 			}),
 		},
 		Search: map[string]func(*Store, context.Context, protocol.Query) ([]protocol.Result, error){
+			"collection-search": func(s *Store, ctx context.Context, query protocol.Query) ([]protocol.Result, error) {
+				if query.Limit < 1 {
+					return nil, local.Invalid()
+				}
+				results := []protocol.Result{}
+				add := func(item Summary) {
+					ref := protocol.ResourceRef{Owner: ID, Type: "collection", ID: item.ID}
+					// Collections are discoverable before their editor exists.
+					results = append(results, protocol.Result{ID: item.ID, Title: item.Title, Resource: ref.URI()})
+				}
+				if ref, err := protocol.ParseResourceRef(query.Query); err == nil && ref.Owner == ID && ref.Type == "collection" {
+					item, err := s.CollectionMetadata(ctx, ref.ID)
+					if err != nil {
+						return nil, err
+					}
+					if item != nil {
+						add(*item)
+					}
+					return results, nil
+				}
+				page, err := s.ListCollections(ctx, ListRequest{Search: query.Query})
+				if err != nil {
+					return nil, err
+				}
+				for _, item := range page.Items[:min(query.Limit, len(page.Items))] {
+					add(item)
+				}
+				return results, nil
+			},
 			"search": func(s *Store, ctx context.Context, query protocol.Query) ([]protocol.Result, error) {
 				if query.Limit < 1 {
 					return nil, local.Invalid()

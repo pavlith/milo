@@ -89,6 +89,30 @@
                 "title": "Delete document",
                 "titleKey": "remove",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.collection-save",
+                "title": "Save collection",
+                "titleKey": "collectionSave",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.collection-delete",
+                "title": "Delete collection",
+                "titleKey": "collectionDelete",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.property-save",
+                "title": "Save property",
+                "titleKey": "propertySave",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.property-delete",
+                "title": "Delete property",
+                "titleKey": "propertyDelete",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [
@@ -110,6 +134,12 @@
                 "title": "Documents",
                 "titleKey": "title",
                 "scope": "pavlith.document.directory"
+            },
+            {
+                "id": "pavlith.document.collection-search",
+                "title": "Collections",
+                "titleKey": "collections",
+                "scope": "pavlith.document.collections"
             }
         ]
     },
