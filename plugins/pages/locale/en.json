@@ -1,4 +1,11 @@
 {
+    "blockActions": "Block actions",
+    "addBlock": "Add block",
+    "duplicateBlock": "Duplicate",
+    "moveBlockUp": "Move up",
+    "moveBlockDown": "Move down",
+    "deleteBlock": "Delete",
+    "blockPlaceholder": "Type / for commands",
     "knowledgeRelationContains": "Contains",
     "knowledgeRelationContainsInverse": "Contained in",
     "knowledgeRelationEmbeds": "Embeds",

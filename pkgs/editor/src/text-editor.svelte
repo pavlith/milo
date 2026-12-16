@@ -20,6 +20,8 @@
     import { onMount, untrack, type Snippet } from "svelte";
     import type { EditorState } from "@tiptap/pm/state";
     import { Button } from "@milo-platform/ui/button";
+    import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@milo-platform/ui/dropdown-menu";
+    import { blockAction, selectedBlocks, type BlockAction } from "./block-actions.ts";
     import { Input } from "@milo-platform/ui/input";
     import { validReference, validCollectionEmbed } from "./extensions.ts";
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
@@ -36,6 +38,7 @@
         editable?: boolean;
         onOpenReference?: (uri: string) => void;
         openReferenceLabel?: string;
+        blockLabels?: Record<BlockAction | "blockActions" | "placeholder", string>;
         onReady?: () => void;
         mountCollectionEmbed?: CollectionEmbedMount;
         mountResourceReference?: ResourceReferenceMount;
@@ -43,8 +46,37 @@
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker }: Props = $props();
     let element: HTMLElement;
+    let body: HTMLDivElement;
+    let blockMenu = $state(false);
+    let blockTop = $state(0);
+    const menuActions = ["duplicateBlock", "moveBlockUp", "moveBlockDown", "deleteBlock"] as const;
+    let blockRange = $derived.by(() => {
+        void transaction;
+        return editor ? selectedBlocks(editor.state) : undefined;
+    });
+    let showPlaceholder = $derived.by(() => {
+        void transaction;
+        return editable && !!editor?.isEmpty && editor.state.doc.childCount === 1 && editor.state.doc.firstChild?.type.name === "paragraph";
+    });
+
+    function updateBlockTop() {
+        if (!editor || !body) return;
+        const block = editor.view.nodeDOM(selectedBlocks(editor.state).from);
+        const target = block instanceof Element ? block.getBoundingClientRect() : undefined;
+        if (target) blockTop = target.top - body.getBoundingClientRect().top;
+    }
+
+    function performBlockAction(action: BlockAction): boolean {
+        if (!editor?.isEditable) return false;
+        const before = editor.state.doc;
+        const tr = blockAction(editor.state, action);
+        if (!tr) return false;
+        editor.view.dispatch(tr);
+        editor.commands.focus();
+        return !editor.state.doc.eq(before);
+    }
     let editor = $state.raw<Editor>();
     let handle = $state.raw<EditorHandle>();
     let transaction = $state(0);
@@ -230,6 +262,8 @@
     onMount(() => {
         const controller = new AbortController();
         const initial = untrack(() => content);
+        const observer = new ResizeObserver(updateBlockTop);
+        observer.observe(element);
         void connectEditor(options => {
             let instance: Editor | undefined;
             function mountDocument(document: RichDocument) {
@@ -240,6 +274,7 @@
                 const extensions = [...editorKit(mount ? hostedCollectionEmbed(mount) : undefined, mountReference ? hostedResourceReference(mountReference) : undefined), boundedTransactions(() => { failed = true; })];
                 const json = checkedContent(document);
                 instance?.destroy();
+                blockMenu = false;
                 pendingCollection = undefined;
                 pendingReference = undefined;
                 showReference = false;
@@ -267,6 +302,10 @@
                                 openSelectedReference();
                                 return true;
                             }
+                            if (blockLabels && editable && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey) {
+                                if (event.key === "ArrowUp") return performBlockAction("moveBlockUp");
+                                if (event.key === "ArrowDown") return performBlockAction("moveBlockDown");
+                            }
                             return slashKeyDown(event);
                         },
                     },
@@ -274,7 +313,10 @@
                     onBlur: () => { focused = false; },
                     onTransaction: ({ transaction: tr }) => {
                         transaction++;
-                        if (tr.docChanged || tr.selectionSet) updateSlash();
+                        if (tr.docChanged || tr.selectionSet) {
+                            updateSlash();
+                            updateBlockTop();
+                        }
                     },
                     onUpdate: ({ editor }) => {
                         const next: RichDocument = { version: 1, content: editor.getJSON() as RichDocument["content"] };
@@ -285,6 +327,7 @@
                     onContentError: ({ error }) => { throw error; },
                 });
                 editor = instance;
+                updateBlockTop();
                 applied = serializeDocument(document);
                 failed = false;
             }
@@ -304,7 +347,7 @@
         }).catch(() => {
             if (!controller.signal.aborted) failed = true;
         });
-        return () => { controller.abort(); };
+        return () => { observer.disconnect(); controller.abort(); };
     });
 
     $effect(() => {
@@ -318,6 +361,7 @@
     $effect(() => {
         handle?.setEditable(editable);
         if (!editable) {
+            blockMenu = false;
             pendingCollection = undefined;
             pendingReference = undefined;
             showReference = false;
@@ -370,7 +414,32 @@
         {/if}
     {/if}
     {#if failed}<p role="alert" class="error">{labels.invalid}</p>{/if}
-    <div class="editor-surface" bind:this={element}></div>
+    <div class="editor-body" class:with-block-actions={editable && !!blockLabels} bind:this={body}>
+        {#if editable && blockLabels && editor && blockRange}
+            <div class="block-actions" style:top={`${blockTop}px`}>
+                <Button variant="ghost" size="icon-xs" aria-label={blockLabels.addBlock} title={blockLabels.addBlock}
+                    onclick={() => performBlockAction("addBlock")}><span aria-hidden="true">+</span></Button>
+                <DropdownMenu bind:open={blockMenu}>
+                    <DropdownMenuTrigger>
+                        {#snippet child({ props })}
+                            <Button {...props} variant="ghost" size="icon-xs" aria-label={blockLabels.blockActions} title={blockLabels.blockActions}>
+                                <span aria-hidden="true">⋮</span>
+                            </Button>
+                        {/snippet}
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                        {#each menuActions as action (action)}
+                            <DropdownMenuItem
+                                disabled={action === "moveBlockUp" && blockRange.from === 0 || action === "moveBlockDown" && blockRange.to === editor.state.doc.content.size}
+                                variant={action === "deleteBlock" ? "destructive" : "default"}
+                                onSelect={() => performBlockAction(action)}>{blockLabels[action]}</DropdownMenuItem>
+                        {/each}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+        {/if}
+        <div class="editor-surface" data-placeholder={showPlaceholder ? blockLabels?.placeholder : undefined} bind:this={element}></div>
+    </div>
     {#if slashOpen}
         <div class="slash-menu" role="group" aria-label={labels.slashMenu}>
             <p class="slash-heading">{labels.slashMenu}</p>
@@ -393,6 +462,10 @@
 <style>
     .rich-editor { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); }
     .rich-editor :global([role="toolbar"]) { flex-wrap: wrap; }
+    .editor-body { position: relative; }
+    .with-block-actions { padding-inline-start: 2.5rem; }
+    .block-actions { position: absolute; inset-inline-start: var(--milo-space-1); display: flex; z-index: 1; }
+    .editor-surface[data-placeholder]::after { content: attr(data-placeholder); position: absolute; inset-block-start: 1.1rem; inset-inline-start: 3.25rem; color: var(--muted-foreground); pointer-events: none; }
     .editor-surface { padding: .75rem; overflow: auto; }
     .editor-surface :global(.milo-rich-content) { min-height: 8rem; outline: none; overflow-wrap: anywhere; }
     .editor-surface :global(.milo-rich-content:focus-visible) { outline: 1px solid var(--ring); outline-offset: 3px; }

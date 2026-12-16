@@ -1,0 +1,36 @@
+# Pages workspace roadmap
+
+The Pages plugin owns its local SQLite database. Tiptap JSON is the document body, and `document_blocks` catalogs persistent block identities. The plugin publishes resource resolution, typed relations, content and index changes through the SDK. Graph and Agent consume those contracts through the host. See the [Documents stage](../desktop/documents.md), [Editor foundation](../desktop/editor.md), and [Knowledge stage](../desktop/knowledge.md).
+
+## Baseline on `dev`
+
+- Pages has a nested sidebar, revision-checked document transfers, addressable paragraphs, headings, code and collection embeds, and a shared renderer for standalone and embedded collections. Record-to-block links and rollups already contribute to Graph. Records currently have their own cells and identities without a document body.
+- `@milo-platform/editor` already has Tiptap 3 with StarterKit, ProseMirror history, resource references, collection node views, tables and a bounded slash menu. Table resizing is disabled. Browser and Go validation share identity rules, with stricter schema validation in the editor. Expand both where new node contracts require it.
+- `@milo-platform/view` provides table column management, board drag, lists, grids and trees. `@milo-platform/ui` supplies menus, popovers, sheet, toolbar and controls. Keep collection query semantics in backend providers and render provider-agnostic data in View.
+- Resource Resolver verifies provider ownership and availability. SDK descriptors, previews, relations, content and index cursors cover discovery and retrieval. P11 needs a provider-owned query and mutation capability in addition to those contracts.
+- Nootion's editor separates handle targeting, range selection and commands from the editor host. Its database separates view configuration, row pages and formula evaluation. Milo can use those feature boundaries with its existing Go backend and Svelte components. SiYuan's block references and embedded database model inform stable resource addresses. [Nootion editor](https://github.com/btronquo/Nootion/blob/13d4f36b40e92ed3a864e45da29fba5700483753/docs/EDITOR.md) · [Nootion databases](https://github.com/btronquo/Nootion/blob/13d4f36b40e92ed3a864e45da29fba5700483753/docs/DATABASES.md) · [SiYuan guide](https://b3log.org/siyuan/static/feature0.html)
+
+## Delivery stages
+
+| Stage | Increments |
+| --- | --- |
+| P01 Block editor | P01a block actions and stable range operations. P01b drag, clipboard, block selection and formatting UX. P01c rich blocks, media, code, math and table controls. P01d atomic cross-page transfers and resource reconciliation. |
+| P02 Page experience | P02a autosave, conflicts and draft recovery. P02b page title, navigation, presentation, favorites, recents and menus. |
+| P03 Records as pages | P03a transactional document lifecycle and identity. P03b Workbench opening, side peek and inline properties. |
+| P04 Advanced properties | P04a typed values, configuration, defaults and conversions. P04b resource-backed editors and computed property presentation. |
+| P05 Database UI | P05a saved full-set queries. P05b unified toolbar, inline editing, bulk actions and board interactions. |
+| P06 Shared views | P06a table, board, list and gallery behavior. P06b calendar, timeline and charts. |
+| P07 Formulas | P07a Go parser, evaluation and dependency graph. P07b authoring UI, sorting, filtering and index extraction. |
+| P08 Templates and daily notes | P08a transactional tree cloning and reference remapping. P08b gallery, default record template, journal and capture. |
+| P09 Import and export | P09a bounded transfer formats and reports. P09b folder trees, assets, collections and Notion export imports. |
+| P10 History and trash | P10a revision snapshots and restore. P10b soft deletion, recovery, purge and retention. |
+| P11 Universal Resource Views | P11a provider metadata, bounded queries and access control. P11b embedded views, live refresh, preview and supported edits. |
+| P12 Synced blocks | P12a canonical ownership, references and cycle checks. P12b inline editing, detach, history and index reconciliation. |
+
+Each increment ships with tests and verification for its affected consumers. Keep existing profile integrity, permissions, canonical resource URIs and revision checks through schema changes.
+
+### P01a — Block actions
+
+Pages enables a contextual block menu, a button that opens slash commands in a new block, and an empty editor prompt. The menu and Alt+Shift+Arrow keys move whole top-level blocks intersecting the selection. Moving preserves their content, order and IDs. Duplicate recursively clears copied IDs for allocation by the existing save path. Delete leaves an editable paragraph when the document would otherwise become empty. Each operation has an undo boundary.
+
+Verification passed for the shared editor lifecycle tests, Pages Go vet and tests, Pages and Workbench Svelte checks, EN/RU dictionaries, and the Linux Pages package and package layout. A Chromium run on the bundled Pages surface with a simulated host bridge exercised the placeholder, adding a block, keyboard movement and menu duplication. Native Wails interaction remains pending.

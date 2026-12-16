@@ -1,4 +1,11 @@
 {
+    "blockActions": "Действия с блоком",
+    "addBlock": "Добавить блок",
+    "duplicateBlock": "Дублировать",
+    "moveBlockUp": "Переместить вверх",
+    "moveBlockDown": "Переместить вниз",
+    "deleteBlock": "Удалить",
+    "blockPlaceholder": "Введите / для выбора команды",
     "knowledgeRelationContains": "Содержит",
     "knowledgeRelationContainsInverse": "Входит в",
     "knowledgeRelationEmbeds": "Встраивает",

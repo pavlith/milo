@@ -313,6 +313,7 @@ tasks:
     cmds:
       - task --dir plugins/pages check
       - task --dir plugins/pages test
+      - node --test pkgs/editor/tests/block-lifecycle.mjs plugins/pages/frontend/tests/cell-values.mjs
 
   pages:package:
     desc: Build the standalone Linux Pages plugin package

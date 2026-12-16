@@ -1,0 +1,79 @@
+import { Fragment, type Node } from "@tiptap/pm/model";
+import { closeHistory } from "@tiptap/pm/history";
+import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+
+interface BlockBoundary {
+    index: number;
+    start: number;
+    node: Node;
+}
+
+function blockAt(doc: Node, pos: number, bias: -1 | 1): BlockBoundary {
+    const $pos = doc.resolve(pos);
+    let index = $pos.index(0);
+    if (!$pos.depth && (bias < 0 && index > 0 || index === doc.childCount)) index--;
+    return { index, start: $pos.posAtIndex(index, 0), node: doc.child(index) };
+}
+
+export function selectedBlocks(state: EditorState) {
+    const { doc, selection } = state;
+    const first = blockAt(doc, selection.from, 1);
+    const last = selection.empty ? first : blockAt(doc, selection.to, -1);
+    return { first, last, from: first.start, to: last.start + last.node.nodeSize };
+}
+
+function draftCopy(node: Node): Node {
+    if (node.isText) return node;
+    const attrs = Object.hasOwn(node.attrs, "blockId") ? { ...node.attrs, blockId: null } : node.attrs;
+    const children: Node[] = [];
+    node.forEach(child => children.push(draftCopy(child)));
+    return node.type.create(attrs, children, node.marks);
+}
+
+export type BlockAction = "addBlock" | "duplicateBlock" | "deleteBlock" | "moveBlockUp" | "moveBlockDown";
+
+export function blockAction(state: EditorState, action: BlockAction): Transaction | undefined {
+    const { doc, schema, selection } = state;
+    const { first, last, from, to } = selectedBlocks(state);
+    const tr = closeHistory(state.tr);
+    if (action === "addBlock") {
+        tr.insert(to, schema.nodes.paragraph.create(null, schema.text("/")));
+        tr.setSelection(TextSelection.create(tr.doc, to + 2));
+    } else if (action === "duplicateBlock") {
+        const copies: Node[] = [];
+        for (let i = first.index; i <= last.index; i++) copies.push(draftCopy(doc.child(i)));
+        tr.insert(to, Fragment.fromArray(copies));
+        selectMovedBlocks(tr, selection, to - from);
+    } else if (action === "deleteBlock") {
+        const replacement = from === 0 && to === doc.content.size ? schema.nodes.paragraph.create() : Fragment.empty;
+        tr.replaceWith(from, to, replacement);
+        tr.setSelection(Selection.near(tr.doc.resolve(from)));
+    } else {
+        const up = action === "moveBlockUp";
+        const adjacent = doc.maybeChild(up ? first.index - 1 : last.index + 1);
+        if (!adjacent) return;
+        return moveBlocks(state, up ? from - adjacent.nodeSize : to + adjacent.nodeSize);
+    }
+    return tr.scrollIntoView();
+}
+
+export function moveBlocks(state: EditorState, target: number): Transaction | undefined {
+    const { doc, selection } = state;
+    const { from, to } = selectedBlocks(state);
+    if (target < 0 || target > doc.content.size || target >= from && target <= to || doc.resolve(target).depth !== 0) return;
+    const tr = closeHistory(state.tr).delete(from, to);
+    const destination = tr.mapping.map(target);
+    tr.insert(destination, doc.slice(from, to).content);
+    selectMovedBlocks(tr, selection, destination - from);
+    return tr.scrollIntoView();
+}
+
+function selectMovedBlocks(tr: Transaction, selection: Selection, offset: number) {
+    if (selection instanceof TextSelection) {
+        tr.setSelection(TextSelection.create(tr.doc, selection.anchor + offset, selection.head + offset));
+    } else if (selection instanceof NodeSelection) {
+        tr.setSelection(NodeSelection.create(tr.doc, selection.from + offset));
+    } else {
+        tr.setSelection(Selection.near(tr.doc.resolve(selection.from + offset)));
+    }
+}

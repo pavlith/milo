@@ -2,9 +2,10 @@ import { matchSlash, insertCollectionAtParagraph } from "../src/slash-commands.t
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getSchema } from "@tiptap/core";
-import { EditorState, TextSelection } from "@tiptap/pm/state";
+import { AllSelection, EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { history, undo, redo } from "@tiptap/pm/history";
 import { editorKit, checkedContent } from "../src/schema.ts";
+import { blockAction, selectedBlocks } from "../src/block-actions.ts";
 import { BlockIdentity } from "../src/extensions.ts";
 import { assignBlockIDs, blockIDs } from "../src/blocks.ts";
 
@@ -85,4 +86,50 @@ test("collection slash preserves persistent text identity and removes only the q
         assert.equal(current.doc.childCount,blockId ? 2 : 1);
         if (blockId) assert.equal(current.doc.firstChild.attrs.blockId,blockId);
     }
+});
+
+test("moving a backwards selection moves complete blocks and keeps selection and identities", () => {
+    let state = stateFor(paragraph(first, "first"), paragraph(second, "second"), paragraph(third, "third"));
+    const apply = tr => { state = state.apply(tr); };
+    const start = state.doc.child(0).nodeSize;
+    apply(state.tr.setSelection(TextSelection.create(state.doc, start + state.doc.child(1).nodeSize - 1, 2)));
+    assert.equal(selectedBlocks(state).from, 0);
+    apply(blockAction(state, "moveBlockDown"));
+    assert.deepEqual(ids(state), [third, first, second]);
+    assert.equal(state.selection.anchor > state.selection.head, true);
+    assert.equal(state.doc.textBetween(state.selection.from, state.selection.to, " "), "irst second");
+    assert.equal(undo(state, apply), true);
+    assert.deepEqual(ids(state), [first, second, third]);
+    assert.equal(redo(state, apply), true);
+    assert.deepEqual(ids(state), [third, first, second]);
+    assert.equal(blockAction(state, "moveBlockDown"), undefined);
+});
+
+test("duplicating a nested block clears copied identities and preserves inline references", () => {
+    const uri = `milo://pavlith.document/document/${third}`;
+    const reference = schema.nodes.resourceReference.create({ uri, label: "Page" });
+    const quote = schema.nodes.blockquote.create(null, schema.nodes.paragraph.create({ blockId: first }, reference));
+    const state = stateFor(quote, paragraph(second, "second"));
+    const copy = state.apply(blockAction(state, "duplicateBlock"));
+    assert.deepEqual(ids(copy), [first, second]);
+    assert.equal(copy.doc.child(1).firstChild.attrs.blockId, null);
+    assert.equal(copy.doc.child(1).firstChild.firstChild.attrs.uri, uri);
+    const stored = assignBlockIDs({ version: 1, content: copy.doc.toJSON() }, () => third);
+    assert.deepEqual([...blockIDs(stored)], [first, third, second]);
+    checkedContent(stored);
+});
+
+test("moving an embedded collection preserves its node selection, and deleting all leaves an editable paragraph", () => {
+    const embed = schema.nodes.collectionEmbed.create({ collectionId: third, blockId: second });
+    let state = stateFor(paragraph(first, "first"), embed);
+    state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, state.doc.firstChild.nodeSize)));
+    state = state.apply(blockAction(state, "moveBlockUp"));
+    assert.equal(state.selection.node, embed);
+    assert.deepEqual(ids(state), [second, first]);
+    state = state.apply(state.tr.setSelection(new AllSelection(state.doc)));
+    state = state.apply(blockAction(state, "deleteBlock"));
+    assert.equal(state.doc.childCount, 1);
+    assert.equal(state.doc.firstChild.type.name, "paragraph");
+    state = state.apply(blockAction(state, "addBlock"));
+    assert.equal(matchSlash(state)?.query, "");
 });
