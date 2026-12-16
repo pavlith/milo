@@ -7,9 +7,9 @@
     import { fileIcon } from "../../shared/file-icon";
     import { EntityActionMenu } from "@milo-platform/ui/action-menu";
     import { SearchInput } from "@milo-platform/ui/search-input";
-    import { FilterButton } from "@milo-platform/view/filters";
+    import { FilterChips, FilterPopover } from "@milo-platform/view/filters";
+    import { DirectoryToolbar } from "@milo-platform/view/layout";
     import { Checkbox } from "@milo-platform/ui/checkbox";
-    import { Toolbar } from "@milo-platform/ui/toolbar";
     import { batchLimit, startDriveDrag, acceptDriveDrag, readDriveDrag, planDriveDrop } from "../../shared/drag";
     import { ListView, ListItem } from "@milo-platform/view/list";
     import { CollectionView } from "@milo-platform/plugin-ui/view";
@@ -29,6 +29,7 @@
     import UploadIcon from "@lucide/svelte/icons/upload";
     import FolderIcon from "@lucide/svelte/icons/folder";
     import RefreshIcon from "@lucide/svelte/icons/refresh-cw";
+    import CheckSquareIcon from "@lucide/svelte/icons/square-check";
 
     let { bridge, locale, resource, columnStorage }: {
         bridge: Bridge; locale: Locale; resource: string; columnStorage?: ColumnStorage;
@@ -39,6 +40,9 @@
     let foldersFirst = $state(true);
     let search = $state("");
     let global = $state(false);
+    let filterOpen = $state(false);
+    let filterTrigger = $state<HTMLButtonElement | null>(null);
+    let selectMode = $state(false);
     let path = $state.raw<PathItem[]>([]);
     const cloud = $derived(isCloud(resource));
     const trash = $derived(resource === "trash" || resource === cloudTrash);
@@ -51,6 +55,13 @@
     const layout = $derived<Layout>(prefs?.layout ?? "table");
     const writable = $derived(!trash && resource !== cloudShared && resource !== cloudRecent);
     const cloudSearch = $derived(cloud && writable && global && !!search.trim());
+    const filters = $derived([
+        ...(search.trim() ? [{ id: "search", label: search.trim(), clear: () => { search = ""; } }] : []),
+        ...(writable && global ? [{ id: "scope", label: t("searchAll"), clear: () => { global = false; } }] : []),
+    ]);
+    function resetFilters() { search = ""; global = false; if (!filterOpen) filterTrigger?.focus(); }
+    function clearFilter(clear: () => void) { clear(); filterTrigger?.focus(); }
+    function toggleSelectMode() { selectMode = !selectMode; if (!selectMode) selected = []; }
     const tableId = $derived(cloud ? "drive.cloud" : "drive.local");
     const schema = $derived<TableColumn[]>((prefs?.columns ?? defaultDriveColumns).map(id => ({
         id, title: t(id), sortable: !cloudSearch && !(cloud && id === "type"),
@@ -280,23 +291,21 @@
             navigate: () => { void client.open(item.id); } })) : []),
         ...(resourceKey(resource) && resource !== rootFor(resource) ? [{ id: resource, label: t(resourceKey(resource)!), current: true }] : []),
     ]} />
-    <Toolbar aria-label={t("actions")} class="drive-toolbar">
-        {#if writable}
-            <Button size="sm" onclick={() => operations.show("mkdir", [], resource)}><FolderPlusIcon aria-hidden="true" />{t("newFolder")}</Button>
-            <Button size="sm" variant="outline" onclick={upload}><UploadIcon aria-hidden="true" />{t("uploadFiles")}</Button>
-        {/if}
-        <div class="drive-search">{@render searchControl()}</div>
-        <Button size="icon-sm" variant="ghost" aria-label={t("refresh")} title={t("refresh")} onclick={refresh}><RefreshIcon aria-hidden="true" /></Button>
-    </Toolbar>
+    {#if writable || layout !== "table"}
+        <DirectoryToolbar label={t("actions")} primary={writable ? primaryActions : undefined}
+            filters={layout !== "table" ? directoryFilters : undefined} actions={layout !== "table" ? directoryActions : undefined} />
+    {/if}
+    {#if filters.length}<FilterChips label={t("filters")} {filters} removeLabel={label => t("removeFilter") + " · " + label}
+        resetLabel={t("resetFilters")} reset={resetFilters} onRemove={clearFilter} />{/if}
     {#if error}<ErrorState message={error} />{/if}
-    {#if selectedEntries.length}
-        <SelectionToolbar label={t("actions")} count={selectedEntries.length} limit={batchLimit}
-            selectedLabel={count => t("selectedItems") + ": " + count} selectLabel={t("selectAll")} clearLabel={t("clearSelection")}
-            selectPage={() => { selected = selectPage(rows, entry => entry.id, batchLimit); }}
-            clear={() => { selected = []; }} pageAvailable={rows.length > 0} disabled={entries.loading}
-            actions={batchActions} />
-    {:else if layout !== "table" && rows.length}
-        <div class="drive-select"><Checkbox checked={false} aria-label={t("selectAll")} onchange={togglePage} /><small>{t("selectAll")}</small></div>
+    {#if selectMode}
+        <div class="drive-selection">
+            <SelectionToolbar label={t("actions")} count={selectedEntries.length} limit={batchLimit}
+                selectedLabel={count => t("selectedItems") + ": " + count} selectLabel={t("selectAll")} clearLabel={t("clearSelection")}
+                selectPage={() => { selected = selectPage(rows, entry => entry.id, batchLimit); }}
+                clear={() => { selected = []; }} pageAvailable={rows.length > 0} disabled={entries.loading}
+                actions={batchActions} />
+        </div>
     {/if}
     {#if layout === "table"}
     <DataTable {tableId} items={rows} columns={schema} keyOf={(entry) => entry.id}
@@ -305,8 +314,8 @@
             searching: !!search.trim(), noResults: t(cloudSearch && entries.next ? "searchMoreHint" : "noResults"),
             retry: retryEntries, feedbackAfter: true, feedback: directoryEmpty ? emptyDirectory : undefined,
             next: entries.next ? { label: t(cloudSearch ? "continueSearch" : "more"), load: entries.more } : undefined }}
-        selected={entry => selected.includes(entry.id)} selection={{ label: t("selectAll"), render: selectionCell, header: selectionHeader }}
-        actions={{ label: t("actions"), render: rowActions }}>
+        selected={entry => selected.includes(entry.id)} selection={selectMode ? { label: t("selectAll"), render: selectionCell, header: selectionHeader } : undefined}
+        actions={{ label: t("actions"), render: rowActions, header: directoryControls, width: "8rem" }}>
         {#snippet cell(entry, column)}
             {#if column.id === "name"}
                 {@render nameCell(entry)}
@@ -330,12 +339,12 @@
                 <div class="drive-grid">
                     {#each rows as entry (entry.id)}
                         <article class="drive-tile" class:chosen={selected.includes(entry.id)}>
-                            {@render selectionCell(entry)}
+                            {#if selectMode}{@render selectionCell(entry)}{/if}
                             {#if entry.trashed}
                                 <Thumbnail {client} {entry} enabled={false} />
                             {:else}
                                 <button type="button" class="drive-tile-preview" use:dragTarget={entry} class:drop-target={dropFolder === entry.id} aria-label={t("open") + " · " + entry.name}
-                                    onclick={() => open(entry)}>
+                                    onclick={() => { if (selectMode) selected = toggleSelection(selected, entry.id, batchLimit); else void open(entry); }}>
                                     <Thumbnail {client} {entry} enabled={prefs?.images ?? true} />
                                 </button>
                             {/if}
@@ -351,7 +360,7 @@
             <ListView items={rows} keyOf={entry => entry.id}>
                 {#snippet row(entry)}
                     <ListItem class="plugin-list-row" selected={selected.includes(entry.id)}>
-                        {#snippet leading()}{@render selectionCell(entry)}{/snippet}
+                        {#snippet leading()}{#if selectMode}{@render selectionCell(entry)}{/if}{/snippet}
                         {@render nameCell(entry)}
                         {#snippet secondary()}
                             <small>{entry.kind === "folder" ? t("folder") : sizeLabel(entry.size, locale)}</small>
@@ -372,6 +381,7 @@
         onchange={() => { selected = toggleSelection(selected, entry.id, batchLimit); }} />
 {/snippet}
 {#snippet batchActions(disabled: boolean)}
+    <Button variant="ghost" onclick={toggleSelectMode}>{t("done")}</Button>
     {#if canRestore}
         <Button variant="outline" {disabled} onclick={() => batch("restore")}>{t("restoreTrash")}</Button>
     {:else}
@@ -387,7 +397,7 @@
     {@const Icon = fileIcon(entry)}
     {#snippet target(props: HTMLButtonAttributes)}
         <button {...props} type="button" use:dragTarget={entry} class:drop-target={dropFolder === entry.id} class="ui-focus drive-entity"
-            title={entry.name} onclick={() => { if (entry.trashed) { selected = toggleSelection(selected, entry.id, batchLimit); } else void open(entry); }}>
+            title={entry.name} onclick={() => { if (selectMode || entry.trashed) { selectMode = true; selected = toggleSelection(selected, entry.id, batchLimit); } else void open(entry); }}>
             <EntityLabel name={entry.name}>
                 {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
             </EntityLabel>
@@ -401,15 +411,35 @@
         {#snippet icon()}<FolderIcon aria-hidden="true" />{/snippet}
         {#snippet action()}
             {#if search.trim()}
-                <Button size="sm" variant="outline" onclick={() => { search = ""; global = false; }}>{t("clear")}</Button>
+                <Button size="sm" variant="outline" onclick={resetFilters}>{t("clear")}</Button>
             {:else if writable}
                 <Button size="sm" variant="outline" onclick={upload}><UploadIcon aria-hidden="true" />{t("uploadFiles")}</Button>
             {/if}
         {/snippet}
     </EmptyState>
 {/snippet}
-{#snippet searchControl()}<SearchInput value={search} label={t(cloud && global && writable ? "searchAll" : cloud ? "filterLoaded" : "filterInView")} clearLabel={t("clear")} maxlength={192} change={value => { search = value; }} />
-    {#if writable}<FilterButton label={t("searchAll")} active={global} onclick={() => { global = !global; }} />{/if}
+{#snippet primaryActions()}
+    <Button size="sm" onclick={() => operations.show("mkdir", [], resource)}><FolderPlusIcon aria-hidden="true" />{t("newFolder")}</Button>
+    <Button size="sm" variant="outline" onclick={upload}><UploadIcon aria-hidden="true" />{t("uploadFiles")}</Button>
+{/snippet}
+{#snippet directoryControls()}
+    <DirectoryToolbar label={t("actions")} filters={directoryFilters} actions={directoryActions} compact />
+{/snippet}
+{#snippet directoryFilters()}
+    <FilterPopover bind:open={filterOpen} bind:ref={filterTrigger} label={t("filters")} count={filters.length}>
+        <SearchInput value={search} label={t(cloud && global && writable ? "searchAll" : cloud ? "filterLoaded" : "filterInView")}
+            clearLabel={t("clear")} maxlength={192} change={value => { search = value; }} />
+        {#if writable}
+            <label class="drive-filter-scope"><Checkbox bind:checked={global} />{t("searchAll")}</label>
+        {/if}
+        {#if filters.length}<Button variant="outline" onclick={resetFilters}>{t("resetFilters")}</Button>{/if}
+    </FilterPopover>
+{/snippet}
+{#snippet directoryActions()}
+    <Button size="icon" variant="ghost" aria-pressed={selectMode} aria-label={t(selectMode ? "done" : "select")}
+        title={t(selectMode ? "done" : "select")} disabled={!rows.length && !selectMode} onclick={toggleSelectMode}><CheckSquareIcon aria-hidden="true" /></Button>
+    <Button size="icon" variant="ghost" aria-label={t("refresh")} title={t("refresh")} disabled={entries.loading}
+        onclick={refresh}><RefreshIcon aria-hidden="true" /></Button>
 {/snippet}
 <style>
     .drive-directory { min-block-size: 100%; }
@@ -417,8 +447,8 @@
     .drive-entity:hover { background: var(--accent); color: var(--accent-foreground); }
     :global(.drive-empty) { padding: var(--milo-space-6); }
     .drive-directory.drop-target { outline-offset: -2px; }
-    .drive-search { display: flex; align-items: center; flex: 1; justify-content: flex-end; gap: var(--milo-space-2); min-inline-size: 0; flex-wrap: wrap; }
-    .drive-select { display: flex; align-items: center; gap: var(--milo-space-2); }
+    .drive-filter-scope { display: flex; align-items: center; gap: var(--milo-space-3); min-block-size: var(--milo-control); }
+    .drive-selection { padding: var(--milo-space-3); border-radius: var(--milo-radius-control); background: var(--muted); }
     .drive-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: var(--milo-space-3); }
     .drive-tile { min-inline-size: 0; display: grid; gap: var(--milo-space-1); padding: var(--milo-space-2);
         border: var(--milo-border-width) solid var(--border); border-radius: var(--milo-radius-control); }

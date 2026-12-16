@@ -35,7 +35,7 @@
         rowClass?: (item: T) => string | undefined;
         selected?: (item: T) => boolean;
         selection?: { label: string; render: Snippet<[T]>; header?: Snippet };
-        actions?: { label: string; render: Snippet<[T]>; header?: Snippet };
+        actions?: { label: string; render: Snippet<[T]>; header?: Snippet; width?: string };
         sort?: TableSort;
         sortBy?: (sort: TableSort) => void;
         scroll?: boolean;
@@ -56,7 +56,7 @@
             {#each columns as column (column.id)}
                 <col data-column-id={column.id} style:width={column.width} />
             {/each}
-            {#if actions}<col class="actions-col" />{/if}
+            {#if actions}<col class="actions-col" style:width={actions.width} />{/if}
         </colgroup>
         <thead>
             <tr>

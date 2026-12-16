@@ -15,8 +15,9 @@
     import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@milo-platform/ui/dropdown-menu";
     import * as Popover from "@milo-platform/ui/popover";
     import { Segmented } from "@milo-platform/ui/segmented";
-    import { createTableColumns, DataTable, TableText, TableToolbar, type ColumnStorage, type TableColumn, type TableSort } from "@milo-platform/view/table";
-    import { FilterButton, ValueSelector } from "@milo-platform/view/filters";
+    import { createTableColumns, DataTable, TableText, type ColumnStorage, type TableColumn, type TableSort } from "@milo-platform/view/table";
+    import { FilterChips, FilterPopover, ValueSelector } from "@milo-platform/view/filters";
+    import { DirectoryToolbar } from "@milo-platform/view/layout";
     import { GroupedList, ListView, ListItem } from "@milo-platform/view/list";
     import { EmptyState } from "@milo-platform/ui/empty-state";
     import { loadColumns } from "@milo-platform/view/column-storage";
@@ -26,7 +27,6 @@
     import CheckSquareIcon from "@lucide/svelte/icons/square-check";
     import PencilIcon from "@lucide/svelte/icons/pencil";
     import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
-    import FilterIcon from "@lucide/svelte/icons/list-filter";
     import PlusIcon from "@lucide/svelte/icons/plus";
     import SettingsIcon from "@lucide/svelte/icons/sliders-horizontal";
     import StarIcon from "@lucide/svelte/icons/star";
@@ -360,13 +360,8 @@
         </EmptyState>
     {:else}
         {#if filters.length}
-            <div class="contact-filter-chips" aria-label={t("filters")}>
-                {#each filters as filter (filter.id)}
-                    <FilterButton label={filter.label + " ×"} active title={filter.label}
-                        aria-label={mobile ? undefined : t("removeFilter", filter.label)} onclick={() => clearFilter(filter.clear)} />
-                {/each}
-                {#if !mobile}<Button variant="ghost" size="xs" onclick={resetFilters}>{t("resetFilters")}</Button>{/if}
-            </div>
+            <FilterChips class="contact-filter-chips" label={t("filters")} {filters}
+                removeLabel={label => t("removeFilter", label)} resetLabel={t("resetFilters")} reset={resetFilters} onRemove={clearFilter} />
         {/if}
         {#if selectMode}
             <div class="contact-selection">
@@ -447,7 +442,7 @@
             {@render newContact()}
         </div>
     {:else}
-        <TableToolbar label={t("actions")} filters={directoryFilters} actions={directoryOptions}
+        <DirectoryToolbar label={t("actions")} filters={directoryFilters} actions={directoryOptions} compact={desktopTable}
             columns={desktopTable ? { columns, title: t("columns"), resetLabel: t("resetColumns"),
                 moveLabel: (title) => t("moveColumn", title), hint: t("moveColumnHint") } : undefined} />
     {/if}
@@ -455,14 +450,7 @@
 
 {#snippet directoryFilters()}
         {#if !scope.kind || !scope.favorite || canGroup || (!mobile && scope.kind !== "organization")}
-            <Popover.Root bind:open={filtersOpen}>
-                <Popover.Trigger bind:ref={filterTrigger} class={buttonVariants({ variant: "ghost", size: "icon", class: "contact-filter-trigger" })}
-                    data-active={filters.length > 0 || undefined}
-                    aria-label={t("filters") + (!mobile && filters.length ? " (" + filters.length + ")" : "")} title={t("filters")}>
-                    <FilterIcon aria-hidden="true" />
-                    {#if filters.length}<span class="contact-filter-dot" aria-hidden="true"></span>{/if}
-                </Popover.Trigger>
-                <Popover.Content align="end" class="contact-popover" aria-label={t("filters")}>
+            <FilterPopover bind:open={filtersOpen} bind:ref={filterTrigger} label={t("filters")} count={filters.length} class="contact-popover">
                     {#if !mobile}{@render searchControl()}{/if}
                     {#if !scope.kind}
                         <ValueSelector label={t("kind")} value={view.kind} change={(kind) => { view.kind = kind; if (kind === "organization") view.organization = undefined; }}
@@ -490,8 +478,7 @@
                         <label class="contact-toggle"><Checkbox bind:checked={view.favorite} /> {t("favorites")}</label>
                     {/if}
                     {#if !mobile && searching}<Button variant="outline" onclick={resetFilters}>{t("resetFilters")}</Button>{/if}
-                </Popover.Content>
-            </Popover.Root>
+            </FilterPopover>
         {/if}
 {/snippet}
 
