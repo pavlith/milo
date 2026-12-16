@@ -155,3 +155,21 @@ test("collection layouts preserve scroll ownership and caller-owned sorting", ()
     assert.match(toolbar, /flex-wrap:\s*wrap/);
     assert.match(toolbar, /aria-busy=\{busy \|\| undefined\}/);
 });
+
+test("Mail and Tasks use shared directory controls without replacing their domain views", () => {
+    const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
+    const mail = read("plugins/mail/shared/inbox.svelte");
+    const tasks = read("plugins/task/shared/task-list.svelte");
+    for (const source of [mail, tasks]) {
+        assert.match(source, /<DirectoryToolbar\b/);
+        assert.match(source, /<FilterPopover\b/);
+        assert.match(source, /<FilterChips\b/);
+        assert.match(source, /<CollectionView\b/);
+        assert.doesNotMatch(source, /<ContentHeader\b/);
+    }
+    assert.match(mail, /<SelectionCheckbox bind:value=\{checked\}/);
+    assert.match(mail, /const maxSelection = 20/);
+    assert.match(mail, /\{#if !unified\}/);
+    assert.match(tasks, /<Board columns=/);
+    assert.match(tasks, /query.status = sectionStatus/);
+});

@@ -1,4 +1,7 @@
 {
+    "filters": "Filters",
+    "removeFilter": "Remove filter",
+    "resetFilters": "Reset filters",
     "noResults": "No matching tasks.",
     "open": "Open",
     "back": "Back",

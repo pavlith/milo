@@ -1,9 +1,9 @@
-<script lang="ts">
+<script lang="ts" generics="T extends string | number">
     import { Checkbox } from "@milo-platform/ui/checkbox";
     import { toggleSelection } from "../../state/selection";
-    let { value = $bindable<string[]>([]), id, label, limit, disabled }: {
-        value?: string[];
-        id: string;
+    let { value = $bindable<T[]>([]), id, label, limit, disabled }: {
+        value?: T[];
+        id: T;
         label: string;
         limit: number;
         disabled?: boolean;

@@ -1,4 +1,6 @@
 {
+    "removeFilter": "Remove filter",
+    "resetFilters": "Reset filters",
     "mail": "Mail",
     "inbox": "Inbox",
     "message": "Message",

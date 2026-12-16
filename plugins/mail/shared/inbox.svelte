@@ -11,18 +11,17 @@
 
 <script lang="ts">
     import { CollectionView } from "@milo-platform/plugin-ui/view";
-    import { ContentHeader } from "@milo-platform/ui/section";
+    import { DirectoryToolbar } from "@milo-platform/view/layout";
+    import { FilterPopover, FilterChips } from "@milo-platform/view/filters";
     import Ellipsis from "@lucide/svelte/icons/ellipsis";
     import RefreshIcon from "@lucide/svelte/icons/refresh-cw";
     import MailIcon from "@lucide/svelte/icons/mail";
     import MailOpenIcon from "@lucide/svelte/icons/mail-open";
     import type { HTMLButtonAttributes } from "svelte/elements";
-    import { Toolbar, ToolbarGroup } from "@milo-platform/ui/toolbar";
-    import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
+    import { SelectionCheckbox, SelectionToolbar } from "@milo-platform/view/selection-toolbar";
     import { ActionMenu, EntityActionMenu, type LocalAction } from "@milo-platform/ui/action-menu";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { InlineStatus } from "@milo-platform/ui/inline-status";
-    import { Checkbox } from "@milo-platform/ui/checkbox";
     import { onMount, tick, untrack } from "svelte";
     import { unifiedInboxId, type Density, type Folder, type Locale, type MailClient, type Summary } from "./client";
     import { folderLabel, jobLabel, translator } from "./i18n";
@@ -63,6 +62,18 @@
     let filters = $derived([{ value: "all" as const, label: t("allMail") }, { value: "unread" as const, label: t("unreadFilter") }, { value: "favorite" as const, label: t("favoriteFilter") }]);
     let search = $state(untrack(() => memory?.search ?? ""));
     let query = $state(untrack(() => search));
+    let filterOpen = $state(false);
+    let filterTrigger = $state<HTMLButtonElement | null>(null);
+    const activeFilters = $derived([
+        ...(search.trim() ? [{ id: "search", label: search.trim(), clear: () => searchFor("") }] : []),
+        ...(filter !== "all" ? [{ id: "kind", label: t(filter === "unread" ? "unreadFilter" : "favoriteFilter"), clear: () => changeFilter("all") }] : []),
+    ]);
+    function resetFilters() {
+        searchFor("");
+        changeFilter("all");
+        if (!filterOpen) filterTrigger?.focus();
+    }
+    function removeFilter(clear: () => void) { clear(); filterTrigger?.focus(); }
     let density = $state<Density>("compact");
     let openingFailed = $state(false);
     let actionFailed = $state<"seenFailed" | "favoriteFailed">();
@@ -250,14 +261,14 @@
 >
     <header class="mail-toolbar">
         {#if mobile}
-            <Toolbar aria-label={t("messageActions")}>
-                {@render messageFilters()}
-                <ToolbarGroup label={t("messageActions")}>{@render commands()}</ToolbarGroup>
-            </Toolbar>
+            <DirectoryToolbar label={t("messageActions")} primary={messageFilters} actions={commands} />
+            {@render searchControl()}
         {:else}
-            <ContentHeader label={t("messageActions")} summary={messageFilters} actions={commands} />
+            <DirectoryToolbar label={t("messageActions")} filters={directoryFilters} actions={commands} />
+            <FilterChips label={t("messageFilter")} filters={activeFilters}
+                removeLabel={label => t("removeFilter") + " · " + label}
+                resetLabel={t("resetFilters")} reset={resetFilters} onRemove={removeFilter} />
         {/if}
-        <SearchInput value={search} label={t(mobile ? "search" : "filterInFolder")} clearLabel={t("clearSearch")} change={searchFor} />
         {#if selectionMode}
             <SelectionToolbar label={t("selectMessages")} count={selectedCount(checked)} limit={maxSelection}
                 selectedLabel={(count) => t("selectedMessages", count)} selectLabel={t("selectPage")} clearLabel={t("clearSelection")}
@@ -299,7 +310,7 @@
                         <div class="mail-message-line">
                             {#if selectionMode}
                                 <label class="mail-message-check">
-                                    <Checkbox checked={checked.includes(message.ID)} disabled={job.busy || (!checked.includes(message.ID) && checked.length >= maxSelection)} aria-label={t("selectMessage") + ": " + (message.Subject || t("noSubject"))} onchange={() => toggleChecked(message.ID)} />
+                                    <SelectionCheckbox bind:value={checked} id={message.ID} limit={maxSelection} disabled={job.busy} label={t("selectMessage") + ": " + (message.Subject || t("noSubject"))} />
                                 </label>
                             {/if}
                             {#if mobile}
@@ -350,6 +361,16 @@
         }} />{/if}
 </section>
 
+{#snippet searchControl()}
+    <SearchInput value={search} label={t(mobile ? "search" : "filterInFolder")} clearLabel={t("clearSearch")} change={searchFor} />
+{/snippet}
+{#snippet directoryFilters()}
+    <FilterPopover bind:open={filterOpen} bind:ref={filterTrigger} label={t("messageFilter")} count={activeFilters.length}>
+        {@render searchControl()}
+        {@render messageFilters()}
+        {#if activeFilters.length}<Button variant="outline" onclick={resetFilters}>{t("resetFilters")}</Button>{/if}
+    </FilterPopover>
+{/snippet}
 {#snippet messageFilters()}
     <Segmented options={filters} value={filter} label={t("messageFilter")} change={changeFilter} />
 {/snippet}

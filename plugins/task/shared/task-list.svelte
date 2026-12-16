@@ -1,16 +1,14 @@
 <script lang="ts">
-    import { ContentHeader } from "@milo-platform/ui/section";
     import { EntityLink } from "@milo-platform/view/presentation";
-    import { Toolbar } from "@milo-platform/ui/toolbar";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { SearchInput } from "@milo-platform/ui/search-input";
     import { ListView, ListItem } from "@milo-platform/view/list";
     import { Board } from "@milo-platform/view/board";
-    import { FilterBar, ValueSelector } from "@milo-platform/view/filters";
+    import { FilterChips, FilterPopover, ValueSelector } from "@milo-platform/view/filters";
     import { CollectionView } from "@milo-platform/plugin-ui/view";
-    import { ViewOptions } from "@milo-platform/view/layout";
+    import { DirectoryToolbar } from "@milo-platform/view/layout";
     import { paged } from "@milo-platform/view/pagination";
     import { filters, statuses, priorities, type Filters, type Status, type Task, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
@@ -22,6 +20,20 @@
     let t = $derived(translator(locale));
     const query = $state<Filters>(untrack(() => ({ ...filters(), status: statuses.find((item) => item === resource) ?? "" })));
     let layout = $state<"list" | "board">("list");
+    const sectionStatus = $derived(statuses.find(item => item === resource) ?? "");
+    let filterOpen = $state(false);
+    let filterTrigger = $state<HTMLButtonElement | null>(null);
+    const activeFilters = $derived([
+        ...(query.search.trim() ? [{ id: "search", label: query.search.trim(), clear: () => { query.search = ""; } }] : []),
+        ...(query.status !== sectionStatus ? [{ id: "status", label: t(query.status || "all"), clear: () => { query.status = sectionStatus; } }] : []),
+        ...(query.priority ? [{ id: "priority", label: t(query.priority), clear: () => { query.priority = ""; } }] : []),
+        ...(query.project ? [{ id: "project", label: query.project, clear: () => { query.project = ""; } }] : []),
+    ]);
+    function resetFilters() {
+        query.search = ""; query.status = sectionStatus; query.priority = ""; query.project = "";
+        if (!filterOpen) filterTrigger?.focus();
+    }
+    function removeFilter(clear: () => void) { clear(); filterTrigger?.focus(); }
     let projects = $state.raw<string[]>([]);
     let warning = $state(false);
     let acting = $state(false);
@@ -58,30 +70,17 @@
 </script>
 
 <section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("title")}>
-    <CollectionView page={tasks} loading={t("loading")} failed={t("failed")} empty={t("empty")} searching={!!query.search.trim()} noResults={t("noResults")}
+    <CollectionView page={tasks} loading={t("loading")} failed={t("failed")} empty={t("empty")} searching={activeFilters.length > 0} noResults={t("noResults")}
         next={tasks.next ? { label: t("more"), load: tasks.more } : undefined}>
         {#snippet toolbar()}
             {#if mobile}
-                <Toolbar aria-label={t("title")} search={filterInput}>{@render commands()}</Toolbar>
+                <DirectoryToolbar label={t("title")} search={filterInput} primary={commands} />
+                <DirectoryToolbar label={t("filters")} primary={filterFields} view={viewFields} />
             {:else}
-                <ContentHeader label={t("actions")} summary={filterInput} actions={commands} />
+                <DirectoryToolbar label={t("actions")} primary={commands} filters={directoryFilters} view={viewFields} />
+                <FilterChips label={t("filters")} filters={activeFilters} removeLabel={label => t("removeFilter") + " · " + label}
+                    resetLabel={t("resetFilters")} reset={resetFilters} onRemove={removeFilter} />
             {/if}
-            <FilterBar label={t("search")}>
-                <ValueSelector label={t("status")} value={query.status} change={(value) => { query.status = value; }}
-                    options={[{ value: "", label: t("all") }, ...statusOptions]} />
-                <ValueSelector label={t("priority")} value={query.priority} change={(value) => { query.priority = value; }}
-                    options={[{ value: "", label: t("all") }, ...priorityOptions]} />
-                {#if projects.length}
-                    <ValueSelector label={t("project")} value={query.project} change={(value) => { query.project = value; }}
-                        options={[{ value: "", label: t("all") }, ...projects.map((name) => ({ value: name, label: name }))]} />
-                {/if}
-            </FilterBar>
-            <ViewOptions label={t("view")}>
-                <ValueSelector label={t("view")} value={layout} change={(value) => { layout = value; }}
-                    options={[{ value: "list", label: t("list") }, { value: "board", label: t("board") }]} />
-                <ValueSelector label={t("sort")} value={query.sort} change={(value) => { query.sort = value; }}
-                    options={[{ value: "title", label: t("name") }, { value: "due", label: t("due") }, { value: "priority", label: t("priority") }]} />
-            </ViewOptions>
             {#if warning}<ErrorState message={t("actionFailed")} />{/if}
         {/snippet}
         {#snippet retry()}<Button variant="outline" onclick={tasks.retry}>{t("retry")}</Button>{/snippet}
@@ -114,4 +113,28 @@
 {#snippet commands()}
     <Button variant="primary" onclick={() => run(() => client.create())}>{t("new")}</Button>
     <Button variant="ghost" disabled={tasks.loading} onclick={() => tasks.refresh()}>{t("refresh")}</Button>
+{/snippet}
+
+{#snippet filterFields()}
+    <ValueSelector label={t("status")} value={query.status} change={(value) => { query.status = value; }}
+        options={[{ value: "", label: t("all") }, ...statusOptions]} />
+    <ValueSelector label={t("priority")} value={query.priority} change={(value) => { query.priority = value; }}
+        options={[{ value: "", label: t("all") }, ...priorityOptions]} />
+    {#if projects.length}
+        <ValueSelector label={t("project")} value={query.project} change={(value) => { query.project = value; }}
+            options={[{ value: "", label: t("all") }, ...projects.map((name) => ({ value: name, label: name }))]} />
+    {/if}
+{/snippet}
+{#snippet directoryFilters()}
+    <FilterPopover bind:open={filterOpen} bind:ref={filterTrigger} label={t("filters")} count={activeFilters.length}>
+        {@render filterInput()}
+        {@render filterFields()}
+        {#if activeFilters.length}<Button variant="outline" onclick={resetFilters}>{t("resetFilters")}</Button>{/if}
+    </FilterPopover>
+{/snippet}
+{#snippet viewFields()}
+    <ValueSelector label={t("view")} value={layout} change={(value) => { layout = value; }}
+        options={[{ value: "list", label: t("list") }, { value: "board", label: t("board") }]} />
+    <ValueSelector label={t("sort")} value={query.sort} change={(value) => { query.sort = value; }}
+        options={[{ value: "title", label: t("name") }, { value: "due", label: t("due") }, { value: "priority", label: t("priority") }]} />
 {/snippet}

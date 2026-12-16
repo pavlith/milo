@@ -1,4 +1,6 @@
 {
+    "removeFilter": "Убрать фильтр",
+    "resetFilters": "Сбросить фильтры",
     "mail": "Почта",
     "inbox": "Входящие",
     "message": "Письмо",
