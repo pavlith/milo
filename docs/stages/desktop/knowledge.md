@@ -736,3 +736,27 @@ independent (cross-group duplicates may remain); the Knowledge sidebar
 still deduplicates canonical URIs. Mobile and agent access unchanged.
 No schema/dependency changes. Added parser and registry regression tests;
 frontend build and Linux interaction acceptance pending.
+
+
+## K05c — explicit graph-aware search
+
+SearchGraph preserves verified FTS5 hit ordering and appends one-hop
+neighbors from at most the first three direct hits, up to 25 total results.
+Each seed uses the existing read-only Graph engine with eight nodes and
+twelve edges; all expansion shares a three-second deadline. Incoming
+discovery is limited to previously indexed and live-verified backlinks.
+Direct hits win identity deduplication; related hits retain the highest
+ranked seed and a deterministic directed incident edge. They contain live
+metadata only, not text snippets. Authorization is checked before
+resolution and again before related results are emitted; caller
+cancellation discards the response. No index mutation or agent grants.
+
+The Workbench exposes a scope-only Knowledge + related resources source;
+ordinary all-source search never runs it. Knowledge Inspector exposes an
+explicit checkbox. A common parser validates provenance against preceding
+direct hits and rejects disconnected edges, duplicates and body-bearing
+related hits. EN/RU descriptions distinguish related hits and edge direction.
+Expansion is a bounded heuristic, not semantic ranking or a complete
+workspace scan; direct matches can fill the result budget. No dependencies
+or migrations. Backend/frontend regression tests added; binding regeneration,
+build and Linux acceptance pending.

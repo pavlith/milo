@@ -10,6 +10,7 @@
     import { graphNavigation } from "./navigation";
     import { loadResourceRelations } from "./resources";
     import { ResourceRelations, type RelationOptions } from "@milo-platform/view/resources";
+    import { relatedDescription } from "./search-data";
     import { searchKnowledge } from "./search";
     import { KnowledgeInspect, KnowledgeIndexContent } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
 
@@ -22,6 +23,7 @@
     };
     type Match = { address: string; title: string; owner: string; snippet?: string };
     let search = $state("");
+    let includeRelated = $state(false);
     let matches = $state.raw<Match[]>([]);
     let searched = $state(false);
     let searchIncomplete = $state(false);
@@ -141,11 +143,11 @@
             const found = new Map<string, Match>();
             let incomplete = false;
             try {
-                const indexed = await searchKnowledge(query, 25, request.signal);
+                const indexed = await searchKnowledge(query, 25, request.signal, includeRelated);
                 incomplete = indexed.incomplete || indexed.truncated;
                 for (const hit of indexed.items) {
                     const ref = uri(hit.resource.ref);
-                    found.set(ref, { address: ref, title: hit.resource.title, owner: hit.resource.ref.owner, snippet: hit.snippet });
+                    found.set(ref, { address: ref, title: hit.resource.title, owner: hit.resource.ref.owner, snippet: relatedDescription(hit, indexed, $language) ?? hit.snippet });
                 }
             } catch { incomplete = true; }
             request.signal.throwIfAborted();
@@ -202,6 +204,8 @@
     <section>
         <label for="knowledge-search">{$t("knowledge.search")}</label>
         <input id="knowledge-search" bind:value={search} disabled={searching || busy} maxlength="192" />
+        <label><input type="checkbox" bind:checked={includeRelated} disabled={searching || busy} /> {$t("knowledge.includeRelated")}</label>
+        <p class="hint">{$t("knowledge.graphSearchScope")}</p>
         <div class="buttons">
             <Button size="sm" disabled={searching || busy || !search.trim()} onclick={() => void discover()}>{$t("knowledge.find")}</Button>
             {#if searching}<Button size="sm" variant="ghost" onclick={cancelSearch}>{$t("system.cancel")}</Button>{/if}

@@ -18,6 +18,7 @@ type SearchHit struct {
 	Match string `json:"match"`
 	Snippet string `json:"snippet,omitempty"`
 	Partial bool `json:"partial,omitempty"`
+	Via *SearchProvenance `json:"via,omitempty"`
 }
 
 type SearchResult struct {

@@ -68,6 +68,22 @@ export function registerKnowledge(registry: ContributionRegistry, open: () => vo
                     partial: result.incomplete || result.truncated };
             },
         });
+        add("searchProvider", {
+            id: "milo.knowledge.graph-search",
+            label: "knowledge.graphSearchSource",
+            scope: "knowledge-graph",
+            scopeOnly: true,
+            order: -10,
+            limit: 25,
+            timeoutMS: 5000,
+            debounceMS: 300,
+        }, {
+            query: async (query, limit, signal) => {
+                const result = await searchKnowledge(query, limit, signal, true);
+                return { items: knowledgeSearchItems(result, openGraphID).map(item => ({ ...item, icon: Network })),
+                    partial: result.incomplete || result.truncated };
+            },
+        });
         add("action", { id: openID, title: "knowledge.open" }, {
             icon: Network,
             available: ({ layer }) => layer !== "modal",

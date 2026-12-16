@@ -28,6 +28,8 @@ export interface Provider {
     label: DisplayText;
     order?: number;
     scope?: string;
+    /** Expensive or explicit-consent sources run only when their scope is selected. */
+    scopeOnly?: boolean;
     limit: number;
     timeoutMS: number;
     debounceMS?: number;
@@ -49,6 +51,7 @@ export class SearchRegistry {
             !validID(id) ||
             !validID(owner) ||
             !id.startsWith(owner + ".") ||
+            (definition.scopeOnly === true && !definition.scope) ||
             !Number.isInteger(limit) ||
             limit < 1 ||
             limit > 25 ||
@@ -169,7 +172,7 @@ export class SearchRegistry {
                 current = request;
                 const query = input.trim();
                 const ordered = providers
-                    .filter((provider) => !scope || scope === provider.scope)
+                    .filter((provider) => scope ? scope === provider.scope : !provider.scopeOnly)
                     .toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.id < b.id ? -1 : a.id === b.id ? 0 : 1));
                 const groups = ordered.map((provider): SearchGroup => ({ provider, pending: true, results: [] }));
                 const resultKeys = new WeakMap<Result, string>();

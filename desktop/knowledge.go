@@ -148,3 +148,18 @@ func (h *Host) KnowledgeIndexContent(ctx context.Context,uri string)(bool,error)
 	}
 	return supported,nil
 }
+
+
+// KnowledgeGraphSearch is an explicit Workbench-only one-hop expansion of
+// verified text matches. It does not grant agent access or write the index.
+func (h *Host) KnowledgeGraphSearch(ctx context.Context,query string,limit int)(string,error){
+	if h.knowledge==nil||h.stopping.Load(){return "",knowledge.ErrUnavailable}
+	result,err:=h.knowledge.SearchGraph(ctx,query,limit,func(ref protocol.ResourceRef)bool{return ref.Valid()})
+	if err!=nil{
+		if errors.Is(err,context.Canceled){return "",context.Canceled}
+		if errors.Is(err,knowledge.ErrInvalid){return "",knowledge.ErrInvalid}
+		return "",knowledge.ErrUnavailable
+	}
+	raw,err:=json.Marshal(result)
+	return string(raw),err
+}

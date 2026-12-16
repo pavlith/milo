@@ -59,3 +59,7 @@ export function KnowledgeSearch(query: string, limit: number): $CancellablePromi
 export function KnowledgeIndexContent(uri: string): $CancellablePromise<boolean> {
     return $Call.ByID(22792198, uri);
 }
+
+export function KnowledgeGraphSearch(query: string, limit: number): $CancellablePromise<string> {
+    return $Call.ByID(381051845, query, limit);
+}
