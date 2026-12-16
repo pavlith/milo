@@ -46,3 +46,9 @@ Pages Go, Svelte, TypeScript lifecycle and localization checks passed. The Workb
 Select Block in the menu or Alt+Shift+A selects a single top-level block. Native copy and cut on a whole-block or whole-document selection include validated Tiptap JSON alongside plain text and HTML. Pages imports the JSON using the existing editor schema and allocates fresh IDs on save. Resource references and collection embed targets survive the copy. A paste at a paragraph with content inserts after that block. A selected block or an empty draft paragraph is replaced.
 
 Editor tests cover copied nested blocks, fresh IDs, references, embeds, invalid input and insertion. Pages Go checks, Pages and Workbench Svelte checks, EN/RU dictionaries and the Linux package layout passed. Chromium exercised selecting, cutting and pasting a heading with native keyboard input. WebKitGTK clipboard verification remains pending.
+
+### P01c.1 — Ordinary document tables
+
+The shared editor enables ProseMirror column resizing. Pages adds column insertion, row and column deletion, and header-row toggling. The readonly editor displays persisted widths and excludes resize interactions. The Go and TypeScript validators agree on table-cell spans, alignment and bounded column widths, including zero for an unmeasured column in a merged cell.
+
+Pages Go vet, Go tests, Svelte diagnostics, editor lifecycle tests, localization validation and Linux package assembly passed. Chromium exercised resizing a column with pointer input and adding a column in packaged Pages with a simulated host bridge. Native WebKitGTK acceptance remains pending.

@@ -33,6 +33,10 @@
         insertReference: t("insertReference"), paragraph: t("paragraph"), heading1: t("heading1"), heading2: t("heading2"),
         heading3: t("heading3"), collection: t("embedInsert"), slashMenu: t("slashMenu"), slashEmpty: t("slashEmpty"), cancel: t("cancel"),
     });
+    let tableLabels = $derived({
+        addColumn: t("tableAddColumn"), deleteColumn: t("tableDeleteColumn"),
+        deleteRow: t("tableDeleteRow"), toggleHeader: t("tableToggleHeader"),
+    });
     let blockLabels = $derived({
         blockActions: t("blockActions"), selectBlock: t("selectBlock"), addBlock: t("addBlock"), duplicateBlock: t("duplicateBlock"),
         moveBlockUp: t("moveBlockUp"), moveBlockDown: t("moveBlockDown"), deleteBlock: t("deleteBlock"),
@@ -312,7 +316,7 @@
                 disabled={busy || referenceBusy} onPick={chooseReference} onCancel={togglePicker} />
         {/if}
         {#if referenceFailed}<p role="alert">{t("referenceFailed")}</p>{/if}
-        <TextEditor {mountCollectionEmbed} {mountResourceReference} bind:this={textEditor} bind:content editable={!busy && !embedDrafts} {labels} {blockLabels} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
+        <TextEditor {mountCollectionEmbed} {mountResourceReference} bind:this={textEditor} bind:content editable={!busy && !embedDrafts} {labels} {blockLabels} {tableLabels} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
             {#snippet collectionPicker(choose, cancel)}
                 <CollectionPicker client={collections} {locale} {choose} {cancel} />
             {/snippet}

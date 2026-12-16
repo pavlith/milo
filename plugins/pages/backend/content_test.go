@@ -95,3 +95,20 @@ func TestCollectionEmbedPersistsWithoutCopyingRecords(t *testing.T) {
 	}
 	must(t, s.Delete(ctx, stored.Ref))
 }
+
+func TestTableCellGeometry(t *testing.T) {
+	body := func(kind, attrs string) json.RawMessage {
+		return json.RawMessage(`{"version":1,"content":{"type":"doc","content":[{"type":"table","content":[{"type":"tableRow","content":[{"type":"` + kind + `","attrs":` + attrs + `,"content":[{"type":"paragraph"}]}]}]}]}}`)
+	}
+	for _, kind := range []string{"tableCell", "tableHeader"} {
+		must(t, ValidateContent(body(kind, `{"align":"left","colspan":2,"rowspan":1,"colwidth":[0,128]}`)))
+		for _, invalid := range []string{
+			`{"colwidth":[-1]}`, `{"colwidth":[10001]}`, `{"colwidth":[128.1]}`, `{"colwidth":"0,128"}`,
+			`{"colspan":0}`, `{"rowspan":65}`, `{"align":"justify"}`, `{"style":"width:20px"}`,
+		} {
+			if ValidateContent(body(kind, invalid)) == nil {
+				t.Errorf("invalid %s geometry accepted: %s", kind, invalid)
+			}
+		}
+	}
+}

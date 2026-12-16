@@ -39,6 +39,7 @@
         editable?: boolean;
         onOpenReference?: (uri: string) => void;
         openReferenceLabel?: string;
+        tableLabels?: Record<"addColumn" | "deleteColumn" | "deleteRow" | "toggleHeader", string>;
         blockLabels?: Record<BlockAction | "blockActions" | "placeholder" | "toParagraph" | "toHeading" | "selectBlock", string>;
         onReady?: () => void;
         mountCollectionEmbed?: CollectionEmbedMount;
@@ -47,7 +48,7 @@
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker }: Props = $props();
     let element: HTMLElement;
     let body: HTMLDivElement;
     let blockMenu = $state(false);
@@ -460,7 +461,22 @@
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>{labels.table}</Button>
             {#if active("table")}
                 <Button size="sm" variant="ghost" onclick={() => editor?.chain().focus().addRowAfter().run()}>{labels.addRow}</Button>
-                <Button size="sm" variant="ghost" onclick={() => editor?.chain().focus().deleteTable().run()}>{labels.deleteTable}</Button>
+                {#if tableLabels}
+                    <Button size="sm" variant="ghost" onclick={() => editor?.chain().focus().addColumnAfter().run()}>{tableLabels.addColumn}</Button>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger>
+                            {#snippet child({ props })}<Button {...props} size="sm" variant="ghost">{labels.table} ⋯</Button>{/snippet}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start">
+                            <DropdownMenuItem onSelect={() => editor?.chain().focus().toggleHeaderRow().run()}>{tableLabels.toggleHeader}</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => editor?.chain().focus().deleteRow().run()}>{tableLabels.deleteRow}</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => editor?.chain().focus().deleteColumn().run()}>{tableLabels.deleteColumn}</DropdownMenuItem>
+                            <DropdownMenuItem variant="destructive" onSelect={() => editor?.chain().focus().deleteTable().run()}>{labels.deleteTable}</DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                {:else}
+                    <Button size="sm" variant="ghost" onclick={() => editor?.chain().focus().deleteTable().run()}>{labels.deleteTable}</Button>
+                {/if}
             {/if}
             <Button size="sm" variant="ghost" disabled={!editor || !!pendingCollection} aria-expanded={showReference} onclick={() => { if (showReference) cancelReference(); else { pendingReference = undefined; showReference = true; } }}>{labels.reference}</Button>
             {#if collectionPicker && labels.collection}
@@ -564,6 +580,9 @@
     .editor-surface :global(ol) { list-style: decimal; padding-inline-start: 1.5rem; }
     .editor-surface :global(blockquote) { border-inline-start: 3px solid var(--border); padding-inline-start: .75rem; }
     .editor-surface :global(pre) { background: var(--muted); padding: .75rem; white-space: pre-wrap; }
+    .editor-surface :global(.tableWrapper) { overflow-x: auto; }
+    .editor-surface :global(.milo-rich-content[contenteditable="true"].resize-cursor) { cursor: col-resize; }
+    .editor-surface :global(.milo-rich-content[contenteditable="true"] .column-resize-handle) { position: absolute; inset-block: 0; right: -2px; width: 4px; background: var(--ring); pointer-events: none; z-index: 1; }
     .editor-surface :global(table) { border-collapse: collapse; table-layout: fixed; width: 100%; }
     .editor-surface :global(td), .editor-surface :global(th) { border: 1px solid var(--border); min-width: 4rem; padding: .35rem; position: relative; }
     .editor-surface :global(th) { background: var(--muted); font-weight: 600; }

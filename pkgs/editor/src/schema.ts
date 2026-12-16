@@ -3,9 +3,19 @@ import StarterKit from "@tiptap/starter-kit";
 import { Table, TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
 import { Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
+import { columnResizing } from "@tiptap/pm/tables";
 import { blockIDs } from "@milo-platform/editor/blocks";
 import { BlockIdentity, ResourceReference, CollectionEmbed, validReference, validCollectionEmbed } from "./extensions.ts";
 import { parseDocument, serializeDocument, type Node, type RichDocument, type Attributes } from "@milo-platform/editor/document";
+
+const cellMinWidth = 64;
+const ResizableTable = Table.extend({
+    addProseMirrorPlugins() {
+        // The same plugin handles editable-state changes after the editor mounts.
+        // ProseMirror checks view.editable before showing or moving a handle.
+        return [columnResizing({ cellMinWidth, defaultCellMinWidth: cellMinWidth, View: null }), ...(this.parent?.() ?? [])];
+    },
+}).configure({ cellMinWidth, resizable: false });
 
 export function editorKit(collectionEmbed = CollectionEmbed, resourceReference = ResourceReference) {
     return [
@@ -16,7 +26,7 @@ export function editorKit(collectionEmbed = CollectionEmbed, resourceReference =
             trailingNode: false,
             listKeymap: false,
         }),
-        Table.configure({ resizable: false }),
+        ResizableTable,
         TableRow, TableHeader, TableCell, BlockIdentity, resourceReference, collectionEmbed,
     ];
 }
@@ -52,7 +62,7 @@ function inspect(node: Node, schema: Schema) {
         }
         const widths = attrs.colwidth;
         if (widths !== undefined && widths !== null &&
-            (!Array.isArray(widths) || widths.length > 64 || widths.some(w => typeof w !== "number" || !Number.isInteger(w) || w < 1 || w > 10000))) invalid();
+            (!Array.isArray(widths) || widths.length > 64 || widths.some(w => typeof w !== "number" || !Number.isInteger(w) || w < 0 || w > 10000))) invalid();
     }
     if (node.type === "codeBlock" && attrs.language !== undefined && attrs.language !== null &&
         (typeof attrs.language !== "string" || !/^[a-zA-Z0-9_+-]{1,32}$/.test(attrs.language))) invalid();

@@ -194,3 +194,16 @@ test("whole-block paste replaces a selected block or an empty draft paragraph", 
     assert.equal(empty.apply(pasteBlocks(empty, blocks)).doc.childCount, 1);
     assert.throws(() => deserializeBlocks('{"version":1,"content":{"type":"doc","content":[{"type":"resourceReference","attrs":{"uri":"javascript:bad","label":"Bad"}}]}}', schema));
 });
+
+test("table width validation supports unmeasured merged columns and preserves child IDs", () => {
+    const cell = schema.nodes.tableCell.create({colspan: 2, colwidth: [0, 100], align: "left"}, paragraph(first, "table"));
+    const row = schema.nodes.tableRow.create(null, cell);
+    const doc = stateFor(schema.nodes.table.create(null, row)).doc;
+    checkedContent({version: 1, content: doc.toJSON()});
+    assert.deepEqual(ids({doc}), [first]);
+    for (const widths of [[-1, 100], [100, 10001], [100, 0.1]]) {
+        const invalid = doc.toJSON();
+        invalid.content[0].content[0].content[0].attrs = {...cell.attrs, colwidth: widths};
+        assert.throws(() => checkedContent({version: 1, content: invalid}));
+    }
+});

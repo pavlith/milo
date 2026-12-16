@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -108,6 +109,41 @@ func attributes(object map[string]any) (map[string]any, bool) {
 	return attrs, ok
 }
 
+func contentInteger(value any, min, max float64) bool {
+	number, ok := value.(json.Number)
+	if !ok {
+		return false
+	}
+	n, err := number.Float64()
+	return err == nil && n >= min && n <= max && math.Trunc(n) == n
+}
+
+func validTableCell(attrs map[string]any) bool {
+	if !only(attrs, "align", "colspan", "rowspan", "colwidth") {
+		return false
+	}
+	if align := attrs["align"]; align != nil && align != "left" && align != "center" && align != "right" {
+		return false
+	}
+	for _, key := range []string{"colspan", "rowspan"} {
+		if value, exists := attrs[key]; exists && !contentInteger(value, 1, 64) {
+			return false
+		}
+	}
+	if raw := attrs["colwidth"]; raw != nil {
+		widths, ok := raw.([]any)
+		if !ok || len(widths) > 64 {
+			return false
+		}
+		for _, width := range widths {
+			if !contentInteger(width, 0, 10000) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func validateNode(value any, root bool, ids map[string]bool) error {
 	node, ok := value.(map[string]any)
 	if !ok || !only(node, "type", "attrs", "content", "marks", "text") {
@@ -127,6 +163,9 @@ func validateNode(value any, root bool, ids map[string]bool) error {
 			return local.Invalid()
 		}
 		ids[id] = true
+	}
+	if (kind == "tableCell" || kind == "tableHeader") && !validTableCell(attrs) {
+		return local.Invalid()
 	}
 	if kind == "collectionEmbed" {
 		collectionID, ok := attrs["collectionId"].(string)
