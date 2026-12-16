@@ -117,8 +117,8 @@
                 applied = "";
                 search = "";
             }
-            onChanged();
             refresh();
+            try { onChanged(); } catch { failed = true; }
             if (created) {
                 try { await revealEntry(created); } catch { failed = true; }
                 if (operation === "page") await open(created);
@@ -144,8 +144,8 @@
             { id: "folder", label: t("treeNewFolder"), icon: FolderPlus, disabled: busy, run: () => begin("folder", entry.id) },
             ...(entry.parent ? [{ id: "root", label: t("treeMoveRoot"), icon: ArrowUp, disabled: busy, run: () => void move(entry, "") }] : []),
             ...(entry.kind === "folder" ? [
-                { id: "rename", label: t("rename"), icon: Pencil, disabled: busy, run: () => begin("rename", "", entry) },
-                { id: "delete", label: t("treeDeleteFolder"), icon: Trash, destructive: true, disabled: busy || entry.hasChildren, run: () => begin("delete", "", entry) },
+                { id: "rename", label: t("rename"), icon: Pencil, shortcut: "F2" as const, disabled: busy, run: () => begin("rename", "", entry) },
+                { id: "delete", label: t("treeDeleteFolder"), icon: Trash, shortcut: "Delete" as const, destructive: true, disabled: busy || entry.hasChildren, run: () => begin("delete", "", entry) },
             ] : []),
         ];
     }
@@ -181,7 +181,7 @@
         {:else if !results.items.length}<SidebarFeedback state="empty" message={t("empty")} />{/if}
     {:else}
         <SidebarSection label={t("title")} expanded={treeOpen} toggle={() => { treeOpen = !treeOpen; }}
-            actionItems={rootActions} actionPolicy="overflow" contextMenu />
+            actionItems={rootActions} actionPolicy="always" contextMenu />
         {#if treeOpen}
             <div use:treeKeyboard={false}>
                 <PageTree {client} {locale} parent="" {active} {selected} {expanded} {reveal} {version} {toggle} {select} {actions} {move} />
