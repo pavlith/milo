@@ -15,12 +15,8 @@ export function registerAgent(registry: ContributionRegistry, open: () => void, 
             icon: Bot,
             load: () => import("./provider-settings.svelte"),
         });
-        add("activity", { id: agentActivityID, title: "agent.title", order: 80 }, { icon: Bot });
-        add("view", { id: "milo.agent.history", title: "agent.chatHistory", kind: "custom", region: "primary", activity: agentActivityID, movable: false }, {
-            icon: Bot,
-            load: () => import("./sidebar.svelte"),
-        });
-        add("view", { id: agentViewID, title: "agent.title", kind: "custom", region: "secondary", order: -100 }, {
+        add("activity", { id: agentActivityID, title: "agent.title", order: 80, action: { id: agentOpenID } }, { icon: Bot });
+        add("view", { id: agentViewID, title: "agent.title", kind: "custom", region: "secondary", order: -100, fill: true }, {
             icon: Bot,
             load: () => import("./assistant.svelte"),
         });
