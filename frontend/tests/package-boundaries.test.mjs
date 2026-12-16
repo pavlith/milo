@@ -230,8 +230,8 @@ test("contacts, drive and tasks share editor and collection compositions", () =>
         "contact/shared/contact-fields.svelte": ["FormField"],
         "drive/shared/directory.svelte": ["FormField", "Progress", "Toolbar"],
         "drive/shared/file-view.svelte": ["FormField", "Progress", "SectionHeader", "ListView", "PageStatus"],
-        "task/shared/task-editor.svelte": ["FormField", "Input", "Toolbar", "SectionHeader", "ConfirmDialog"],
-        "task/shared/task-list.svelte": ["Board", "ListView", "DirectoryToolbar", "FilterPopover", "CollectionView"],
+        "project/shared/task-editor.svelte": ["FormField", "Input", "Toolbar", "SectionHeader", "ConfirmDialog"],
+        "project/shared/task-list.svelte": ["Board", "ListView", "DirectoryToolbar", "FilterPopover", "CollectionView"],
     };
     for (const [path, components] of Object.entries(surfaces)) {
         const source = readFileSync(resolve(root, "plugins", path), "utf8");
@@ -244,7 +244,7 @@ test("first-party plugin entrypoints use shared connection feedback", () => {
         "mail/frontend/src/app.svelte", "mail/mobile/connection.svelte",
         "contact/frontend/src/app.svelte", "contact/mobile/connection.svelte",
         "drive/frontend/src/app.svelte", "drive/mobile/surface.svelte",
-        "task/frontend/src/app.svelte", "task/mobile/surface.svelte",
+        "project/frontend/src/app.svelte", "project/mobile/surface.svelte",
     ];
     for (const path of paths) {
         const source = readFileSync(resolve(root, "plugins", path), "utf8");

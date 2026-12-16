@@ -64,7 +64,7 @@ test("Mail and mobile Notifications consume keyed native lists from the view pac
         assert.ok(source.includes("<ListView"));
         assert.ok(source.includes("<ListItem"));
     }
-    for (const component of ["mail/shared/inbox", "contact/shared/contact-list", "drive/shared/directory", "task/shared/task-list"]) {
+    for (const component of ["mail/shared/inbox", "contact/shared/contact-list", "drive/shared/directory", "project/shared/task-list"]) {
         assert.match(read("plugins/" + component + ".svelte"), /<CollectionView/);
     }
 });
