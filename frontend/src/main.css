@@ -6,6 +6,8 @@
 @import "@milo-platform/ui/workspace.css";
 @import "@milo-platform/ui/settings.css";
 @source "../../pkgs/ui/src/components";
+@source "../../pkgs/ui/src/composites/modal-*.svelte";
+@source "../../pkgs/ui/src/composites/modal-size.ts";
 @source "../../pkgs/workbench/src/desktop";
 @source "../../pkgs/workbench/src/mobile";
 @source "../../pkgs/workbench/src/shared";

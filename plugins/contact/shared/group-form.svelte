@@ -49,7 +49,9 @@
 {#if onStatus}
     <ModalForm submit={save} {cancel} saveLabel={t(group.revision ? "saveChanges" : "createEntry")}
         cancelLabel={t("cancel")} {disabled} {busy}>
-        {@render fields()}
+        <div class="grid gap-3">
+            {@render fields()}
+        </div>
     </ModalForm>
 {:else}
     <form class="contact-group-form" onsubmit={save}>

@@ -36,8 +36,8 @@
     {#snippet children(bridge, locale)}
         {@const client = contactClient(bridge, bridge.dataChanged)}
         {#if bridge.surface.kind === "dialog"}
-            <ModalLayout embedded size="md" class="contact-dialog milo-form">
-                <div class="min-h-0 min-w-0 flex-1">
+            <ModalLayout embedded class="contact-dialog milo-form">
+                <div class="flex min-h-0 min-w-0 flex-1 flex-col">
                     <EditorDialog {client} {locale} surface={bridge.surface} onStatus={bridge.setDialogStatus}
                     saved={(id, name, group) => {
                         bridge.updateResourceTitles(group ? "pavlith.contact.browser" : "pavlith.contact.editor",
