@@ -11,6 +11,9 @@ export type Document = Summary & { content: RichDocument };
 type Header = Summary & { size: number };
 type Chunk = Ref & { offset: number; size: number; data: string };
 export type Page = { items: Summary[]; next: string };
+export type TreeKind = "page" | "folder";
+export type TreeEntry = Ref & { parent: string; kind: TreeKind; title: string; hasChildren: boolean };
+export type TreePage = { items: TreeEntry[]; next: string };
 const readBytes = 32768, writeBytes = 4096;
 
 export type ReferenceMatch = { uri: string; label: string };
@@ -41,6 +44,16 @@ export function documentClient(transport: OwnedTransport) {
         subscribeResource,
         previewResource: (uri: string, signal?: AbortSignal) => previewResource(transport.integrations, uri, signal),
         list: (search = "", after = "", signal?: AbortSignal) => query<Page>("list", { search, after }, signal),
+        tree: (parent = "", after = "", signal?: AbortSignal) => query<TreePage>("tree-list", { parent, after }, signal),
+        treePath: (id: string, signal?: AbortSignal) => query<string[]>("tree-path", { id }, signal),
+        async createTreeEntry(kind: TreeKind, parent: string, title: string) {
+            const id = resourceID();
+            await mutate("tree-create", { id, kind, parent, title });
+            return id;
+        },
+        renameFolder: ({ id, revision }: Ref, title: string) => mutate("tree-rename", { id, revision, title }),
+        moveTreeEntry: ({ id, revision }: Ref, parent: string) => mutate("tree-move", { id, revision, parent }),
+        deleteFolder: ({ id, revision }: Ref) => mutate("tree-delete-folder", { id, revision }),
         open: (id: string) => open("open", id),
         async openBlock(documentId: string, blockId: string) {
             if (!validResourceID(documentId) || !validResourceID(blockId)) throw Error("Invalid block");
