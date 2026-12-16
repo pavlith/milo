@@ -56,7 +56,7 @@ func TestTaskRelations(t *testing.T) {
 	must(t, s.AddRelation(ctx, RelationChange{TaskID: id(1), Relation: Relation{ID: id(25), Kind: "references", Target: "milo://pavlith.document/block/" + id(30), Title: "Block"}}))
 	items, err = s.Relations(ctx, id(1))
 	must(t, err)
-	if len(items) != 3 || items[0].Kind != "references" || items[0].Target != "milo://pavlith.document/block/" + id(30) {
+	if len(items) != 3 || items[0].Kind != "references" || items[0].Target != "milo://pavlith.document/block/"+id(30) {
 		t.Fatalf("canonical references: %+v", items)
 	}
 	must(t, s.Delete(ctx, Ref{ID: id(1), Revision: 1}))
