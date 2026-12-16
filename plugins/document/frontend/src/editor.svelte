@@ -10,8 +10,9 @@
     import { TextEditor } from "@milo-platform/editor/rich-text";
     import { checkedContent } from "@milo-platform/editor/schema";
     import { emptyDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
-    import { documentResource, owner, type DocumentClient, type Ref, type ReferenceMatch } from "./client";
-    import { referenceProviderKey, parseReferenceProvider, type ReferenceProvider } from "@milo-platform/plugin-ui/integrations";
+    import { documentResource, owner, type DocumentClient, type Ref } from "./client";
+    import { referenceProviderKey, parseReferenceProvider, type ReferenceProviderKey } from "@milo-platform/plugin-ui/integrations";
+    import { ResourcePicker, type ResourcePickerSelection } from "@milo-platform/view/resources";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
     import { assignBlockIDs, blockIDs, hasUnassignedBlocks, validBlockID } from "@milo-platform/editor/blocks";
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
@@ -67,11 +68,6 @@
     let referenceBusy = $state(false);
     let referenceScope: AbortController | undefined;
     let pickerOpen = $state(false);
-    let pickerKind = $state("");
-    let providers = $state.raw<ReferenceProvider[]>([]);
-    let pickerSearch = $state("");
-    let pickerResults = $state.raw<ReferenceMatch[]>([]);
-    let pickerSearched = $state(false);
     let pickerLabels = $derived<Record<string, string>>({
         "pavlith.document/document": t("pickDocument"), "pavlith.document/block": t("pickBlock"),
         "pavlith.document/collection": t("pickCollection"), "pavlith.document/record": t("pickRecord"),
@@ -79,25 +75,23 @@
         "pavlith.mail/message": t("pickMessage"), "pavlith.drive/entry": t("pickEntry"),
     });
 
-    async function togglePicker() {
+    async function discoverPicker(signal: AbortSignal) {
+        return (await client.referenceProviders(signal)).map(referenceProviderKey);
+    }
+
+    async function searchPicker(key: ReferenceProviderKey, search: string, signal: AbortSignal) {
+        const provider = parseReferenceProvider(key);
+        if (!provider) throw Error("Invalid provider");
+        return (await client.findReferences(provider, search, signal)).map(match => ({
+            id: match.uri, label: match.label, detail: match.uri,
+        }));
+    }
+
+    function pickerLabel(key: ReferenceProviderKey) { return pickerLabels[key] ?? key; }
+
+    function togglePicker() {
         pickerOpen = !pickerOpen;
-        pickerResults = []; pickerSearched = false;
-        if (!pickerOpen) return;
-        providers = [];
         referenceFailed = false;
-        referenceBusy = true;
-        const request = new AbortController();
-        referenceScope = request;
-        try {
-            const found = await client.referenceProviders(request.signal);
-            if (request.signal.aborted || !alive) return;
-            providers = found;
-            if (!found.some(provider => referenceProviderKey(provider) === pickerKind)) {
-                pickerKind = found.some(provider => referenceProviderKey(provider) === owner + "/document")
-                    ? owner + "/document" : found[0] ? referenceProviderKey(found[0]) : "";
-            }
-        } catch { if (!request.signal.aborted && alive) referenceFailed = true; }
-        finally { if (referenceScope === request) { referenceScope = undefined; referenceBusy = false; } }
     }
 
     function selectedAddress() {
@@ -133,29 +127,10 @@
         finally { if (referenceScope === request) { referenceScope = undefined; referenceBusy = false; } }
     }
 
-    async function findReferences() {
-        const provider = parseReferenceProvider(pickerKind);
-        if (!provider || busy || referenceBusy || !pickerSearch.trim()) return;
-        referenceFailed = false;
-        referenceBusy = true;
-        pickerResults = [];
-        pickerSearched = false;
-        const request = new AbortController();
-        referenceScope = request;
-        try {
-            const matches = await client.findReferences(provider, pickerSearch, request.signal);
-            if (!request.signal.aborted && alive) { pickerResults = matches; pickerSearched = true; }
-        } catch { if (!request.signal.aborted && alive) referenceFailed = true; }
-        finally { if (referenceScope === request) { referenceScope = undefined; referenceBusy = false; } }
-    }
-
-    function chooseReference(match: ReferenceMatch) {
+    function chooseReference({ item }: ResourcePickerSelection<ReferenceProviderKey>) {
         if (busy || referenceBusy) return;
-        if (textEditor?.insertResourceReference(match.uri, match.label)) {
-            pickerOpen = false;
-            pickerResults = [];
-            pickerSearched = false;
-        } else referenceFailed = true;
+        if (textEditor?.insertResourceReference(item.id, item.label)) pickerOpen = false;
+        else referenceFailed = true;
     }
     function jumpToBlock() {
         const id = blockAddress.trim().replace(/^milo:\/\/pavlith\.document\/block\//, "");
@@ -305,19 +280,12 @@
         </div>
         {#if selectedBlockAddress}<label>{t("address")}<input class="copy-address" value={selectedBlockAddress} readonly onfocus={(event) => event.currentTarget.select()} /></label>{/if}
         {#if pickerOpen}
-            <div class="picker">
-                <label>{t("pickType")}
-                    <select bind:value={pickerKind} disabled={referenceBusy || busy} onchange={() => { pickerResults = []; pickerSearched = false; }}>
-                        {#each providers as provider (referenceProviderKey(provider))}<option value={referenceProviderKey(provider)}>{pickerLabels[referenceProviderKey(provider)] ?? referenceProviderKey(provider)}</option>{/each}
-                    </select>
-                </label>
-                <label>{t("search")}<Input bind:value={pickerSearch} maxlength={192} disabled={busy || referenceBusy} /></label>
-                <Button size="sm" disabled={busy || referenceBusy || !pickerKind || !pickerSearch.trim()} onclick={findReferences}>{t("find")}</Button>
-                {#each pickerResults as match (match.uri)}
-                    <button class="match" type="button" disabled={busy || referenceBusy} onclick={() => chooseReference(match)}>{match.label}<small>{match.uri}</small></button>
-                {/each}
-                {#if pickerSearched && !pickerResults.length}<p role="status">{t("noReferences")}</p>{/if}
-            </div>
+            <ResourcePicker discover={discoverPicker} load={searchPicker} labelFor={pickerLabel}
+                defaultProvider={"pavlith.document/document" as ReferenceProviderKey}
+                labels={{ type: t("pickType"), search: t("resourceSearch"), find: t("find"), loading: t("resourceLoading"),
+                    failed: t("referenceFailed"), empty: t("noReferences"), noProviders: t("noResourceProviders"),
+                    retry: t("retry"), cancel: t("cancel") }}
+                disabled={busy || referenceBusy} onPick={chooseReference} onCancel={togglePicker} />
         {/if}
         {#if referenceFailed}<p role="alert">{t("referenceFailed")}</p>{/if}
         <TextEditor {mountCollectionEmbed} bind:this={textEditor} bind:content editable={!busy} {labels} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
@@ -340,9 +308,6 @@
     label { display: grid; gap: var(--milo-space-1); }
     .address { overflow-wrap: anywhere; color: var(--muted-foreground); }
     .reference-tools { display: flex; flex-wrap: wrap; gap: var(--milo-space-2); }
-    .picker { display: grid; gap: var(--milo-space-2); border: 1px solid var(--border); padding: var(--milo-space-2); border-radius: var(--radius); }
-    .picker select, .copy-address { width: 100%; background: var(--background); color: var(--foreground); border: 1px solid var(--border); padding: var(--milo-space-2); border-radius: var(--radius); }
-    .match { display: grid; text-align: start; padding: var(--milo-space-2); border: 1px solid var(--border); border-radius: var(--radius); overflow-wrap: anywhere; }
-    .match small { color: var(--muted-foreground); }
+    .copy-address { width: 100%; background: var(--background); color: var(--foreground); border: 1px solid var(--border); padding: var(--milo-space-2); border-radius: var(--radius); }
     [role="alert"] { color: var(--destructive); }
 </style>

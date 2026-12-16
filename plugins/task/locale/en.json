@@ -179,5 +179,7 @@
     "noRelations": "No linked tasks or resources.",
     "searchRelation": "Search for a task or resource",
     "relationSearchFailed": "Search failed or the provider is unavailable.",
-    "relationActionFailed": "Could not change or open this relation. The resource may be unavailable, the link may already exist, or the dependency may form a cycle."
+    "relationActionFailed": "Could not change or open this relation. The resource may be unavailable, the link may already exist, or the dependency may form a cycle.",
+    "noRelationResults": "No matching resources.",
+    "noResourceProviders": "No resource providers available."
 }

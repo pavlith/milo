@@ -1,0 +1,16 @@
+/** UI-only picker contract. Callers own resource identity, transport and authorization. */
+export type ResourcePickerItem = { id: string; label: string; detail?: string };
+export type ResourcePickerSelection<K extends string = string> = { provider: K; item: ResourcePickerItem };
+export type ResourcePickerLabels = {
+    type: string;
+    search: string;
+    find: string;
+    loading: string;
+    failed: string;
+    empty: string;
+    noProviders: string;
+    retry: string;
+    cancel: string;
+    selected?: string;
+    remove?: string;
+};

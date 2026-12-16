@@ -18,6 +18,7 @@
         "./pagination": "./src/state/index.ts",
         "./presentation": "./src/presentation/index.ts",
         "./presenters": "./src/presentation/presenters.ts",
+        "./resources": "./src/resources/index.ts",
         "./selection": "./src/state/selection.ts",
         "./selection-toolbar": "./src/collections/selection-toolbar/index.ts",
         "./sorting": "./src/state/sorting.ts",
