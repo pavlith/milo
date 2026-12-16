@@ -14,3 +14,15 @@
 @source "../../../../pkgs/ui/src/components/sidebar/sidebar-icon-action.svelte";
 @source "../../../../pkgs/ui/src/components/sidebar/sidebar-action-menu.svelte";
 @source "../../../../pkgs/ui/src/components/tooltip";
+
+.contact-dialog .contact-form { container-type: inline-size; }
+.contact-dialog .contact-form-fields {
+    align-items: start;
+    gap: var(--milo-space-6);
+}
+.contact-dialog .contact-organization-fields { grid-template-columns: minmax(0, 1fr); }
+.contact-dialog :is(fieldset, .contact-organizer, .contact-organization-control) { min-inline-size: 0; }
+.contact-dialog :is(label, legend, .contact-field-label) { color: var(--muted-foreground); }
+.contact-dialog legend { margin-block-end: var(--milo-space-2); }
+.contact-dialog .contact-group-fields label { overflow-wrap: anywhere; }
+.contact-dialog .contact-channel-field { grid-template-columns: min(35%, 10rem) minmax(0, 1fr) auto; }

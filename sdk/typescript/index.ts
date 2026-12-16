@@ -40,7 +40,8 @@ export interface Surface {
 }
 
 /** Host-owned icons supported by resource editor metadata. */
-export type ResourceIcon = "box" | "mail" | "file" | "search" | "terminal" | "tasks" | "trash" | "inbox" | "sent" | "folder";
+export type ResourceIcon = "box" | "mail" | "file" | "search" | "terminal" | "tasks" | "trash" | "inbox" | "sent" | "folder"
+    | "contact" | "user" | "building" | "star";
 
 export interface ActiveResource {
     id: string;

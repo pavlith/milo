@@ -5,24 +5,19 @@
     import Surface from "@milo-platform/plugin-ui/ui/surface.svelte";
     import ContactList from "../../shared/contact-list.svelte";
     import ContactEditor from "../../shared/contact-editor.svelte";
-    import { contactClient, contactTitle } from "../../shared/client";
+    import { contactClient, contactTitle, sections } from "../../shared/client";
+    import { sectionIcons } from "../../shared/section-icons";
     import { translator } from "../../shared/i18n";
     import EditorDialog from "./editor-dialog.svelte";
     import Sidebar from "./sidebar.svelte";
 
     let resources = $state.raw<readonly ActiveResource[]>([]);
 
-    function title(resource?: string) {
-        const section = resource === "favorites" || resource === "persons" || resource === "organizations" ||
-            resource === "groups" || resource === "all" ? resource : resource?.startsWith("group:") ? "groups" : "contacts";
-        return { en: translator("en")(section), ru: translator("ru")(section) };
-    }
     function initialize(bridge: Awaited<ReturnType<typeof connect>>) {
         bridge.onResources((value) => { resources = value; });
         if (bridge.surface.id === "pavlith.contact.browser") {
-            const resource = bridge.surface.resource;
-            const group = resource === "groups" || resource?.startsWith("group:");
-            if (!resource?.startsWith("group:")) bridge.setResourceTitle(title(resource), group ? "folder" : undefined);
+            const section = sections.find((key) => key === bridge.surface.resource);
+            if (section) bridge.setResourceTitle({ en: translator("en")(section), ru: translator("ru")(section) }, sectionIcons[section]);
         }
     }
     function onReturn(bridge: Awaited<ReturnType<typeof connect>>, refresh: () => void) {
@@ -40,11 +35,11 @@
     {#snippet children(bridge, locale)}
         {@const client = contactClient(bridge, bridge.dataChanged)}
         {#if bridge.surface.kind === "dialog"}
-            <div class="h-dvh bg-popover text-popover-foreground">
+            <div class="contact-dialog milo-form h-dvh bg-popover text-popover-foreground">
                 <EditorDialog {client} {locale} surface={bridge.surface} onStatus={bridge.setDialogStatus}
                     saved={(id, name, group) => {
                         bridge.updateResourceTitles(group ? "pavlith.contact.browser" : "pavlith.contact.editor",
-                            group ? "group:" + id : id, contactTitle(name), group ? "folder" : undefined);
+                            group ? "group:" + id : id, contactTitle(name), group ? sectionIcons.groups : undefined);
                         bridge.completeDialog();
                     }} cancel={bridge.requestDialogClose} />
             </div>
@@ -59,7 +54,7 @@
                 onContactsRemoved={async (ids) => {
                     for (const id of ids) await bridge.closeResource("pavlith.contact.editor", id);
                 }}
-                onGroupTitle={(name) => bridge.setResourceTitle(contactTitle(name), "folder")}
+                onGroupTitle={(name) => bridge.setResourceTitle(contactTitle(name), sectionIcons.groups)}
                 onDataChanged={bridge.onDataChanged} onReturn={(refresh) => onReturn(bridge, refresh)} />
         {:else if bridge.surface.resource}
             <ContactEditor {client} {locale} resource={bridge.surface.resource} onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle}

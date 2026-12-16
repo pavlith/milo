@@ -1,4 +1,6 @@
 import Contact from "@lucide/svelte/icons/contact-round";
+import User from "@lucide/svelte/icons/user-round";
+import Star from "@lucide/svelte/icons/star";
 import Building from "@lucide/svelte/icons/building-2";
 import Box from "@lucide/svelte/icons/box";
 import FileText from "@lucide/svelte/icons/file-text";
@@ -17,6 +19,10 @@ export function nativeCommandIcon(icon: string): ActionIcon | undefined {
     switch (icon) {
         case "contact":
             return Contact;
+        case "user":
+            return User;
+        case "star":
+            return Star;
         case "building":
             return Building;
         case "box":

@@ -22,7 +22,7 @@
     onMount(() => { if (focusName) nameInput?.focus(); });
 </script>
 
-<fieldset class="contact-form-fields" disabled={busy}>
+<fieldset class="contact-form-fields" class:contact-organization-fields={contact.kind === "organization"} disabled={busy}>
     <div class="contact-form-wide">
         <EditableAvatar name={contact.name} image={contact.avatar} kind={contact.kind} {t}
             pending={onImagePending} change={(image) => { contact.avatar = image; }} />
@@ -66,8 +66,8 @@
     </FormField>
     {#if contact.kind === "person"}
         <FormField label={t("birthday")}>
-        {#snippet children(field)}<Input {...field} type="date" bind:value={contact.birthday}/>{/snippet}
-    </FormField>
+            {#snippet children(field)}<Input {...field} type="date" bind:value={contact.birthday} />{/snippet}
+        </FormField>
     {/if}
     <div class="contact-form-wide">
         <FormField label={t("notes")}>

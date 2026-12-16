@@ -9,12 +9,13 @@
     import FolderIcon from "@lucide/svelte/icons/folder";
     import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
     import { sections } from "./client";
+    import { sectionIcons } from "./section-icons";
     import type { Translate } from "./i18n";
     let { active, change, t, mobile = false, groupName }: {
         active?: string; change: (section: string) => void; t: Translate; mobile?: boolean; groupName?: string;
     } = $props();
     const desktopSections = ["all", "persons", "organizations", "favorites"] as const;
-    const icons = { all: ContactRoundIcon, favorites: StarIcon, persons: UserRoundIcon, organizations: BuildingIcon, groups: FolderIcon };
+    const icons = { contact: ContactRoundIcon, star: StarIcon, user: UserRoundIcon, building: BuildingIcon, folder: FolderIcon };
     let activeSection = $derived(sections.find((section) => section === active) ?? (active?.startsWith("group:") ? "groups" : "all"));
     let currentLabel = $derived(groupName ?? t(activeSection));
 </script>
@@ -27,7 +28,7 @@
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" class="contact-menu">
             {#each sections as section (section)}
-                {@const Icon = icons[section]}
+                {@const Icon = icons[sectionIcons[section]]}
                 <DropdownMenuItem aria-current={section === activeSection ? "page" : undefined} onSelect={() => change(section)}>
                     <Icon aria-hidden="true" />{t(section)}
                 </DropdownMenuItem>
@@ -37,7 +38,7 @@
 {:else}
     <ul class="contact-tabs">
         {#each desktopSections as section (section)}
-            {@const Icon = icons[section]}
+            {@const Icon = icons[sectionIcons[section]]}
             <li>
                 <NavigationItem label={t(section)} selected={section === active} onclick={() => change(section)}>
                     {#snippet icon()}<Icon aria-hidden="true" />{/snippet}

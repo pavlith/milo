@@ -82,7 +82,9 @@
 
 {#if modal}
     <ModalForm submit={save} {cancel} saveLabel={t(creating ? "createEntry" : "saveChanges")} cancelLabel={t("cancel")} {disabled} {busy}>
-        {@render fields()}
+        <div class="contact-form">
+            {@render fields()}
+        </div>
     </ModalForm>
 {:else}
     <form class="contact-form" onsubmit={save}>
