@@ -3,7 +3,6 @@ packages:
   - pkgs/*
   - sdk/typescript
   - plugins/*/frontend
-  - examples/*/frontend
 
 onlyBuiltDependencies:
   - esbuild

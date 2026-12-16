@@ -491,7 +491,7 @@ tasks:
     vars:
       ARCH: '{{default "arm64" .ARCH}}'
     cmds:
-      # Wake fingerprints frontend/ while the Android bundle imports UI from plugins/ and examples/.
+      # Wake fingerprints frontend/ while the Android bundle imports UI from plugins/.
       - wails3 build --targets android/{{.ARCH}} --formats aab --force
 
   android:build:

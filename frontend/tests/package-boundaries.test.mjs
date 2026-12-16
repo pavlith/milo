@@ -13,15 +13,12 @@ const readManifest = path => JSON.parse(readFileSync(resolve(root, path, "packag
 for (const area of ["frontend", "sdk/typescript", ...readdirSync(resolve(root, "pkgs")).map(name => "pkgs/" + name)]) {
     if (existsSync(resolve(root, area, "package.json"))) manifests.set(area, readManifest(area));
 }
-for (const area of ["plugins", "examples"]) {
-    if (!existsSync(resolve(root, area))) continue;
-    for (const dir of readdirSync(resolve(root, area), { withFileTypes: true }).filter(entry => entry.isDirectory())) {
-        const path = area + "/" + dir.name;
-        if (!existsSync(resolve(root, path, "frontend/package.json"))) continue;
-        const manifest = readManifest(path + "/frontend");
-        domainPackages.set(manifest.name, path);
-        manifests.set(path, manifest);
-    }
+for (const dir of readdirSync(resolve(root, "plugins"), { withFileTypes: true }).filter(entry => entry.isDirectory())) {
+    const path = "plugins/" + dir.name;
+    if (!existsSync(resolve(root, path, "frontend/package.json"))) continue;
+    const manifest = readManifest(path + "/frontend");
+    domainPackages.set(manifest.name, path);
+    manifests.set(path, manifest);
 }
 
 function areaOf(file, specifier) {
@@ -33,7 +30,7 @@ function areaOf(file, specifier) {
     }
     if (!specifier.startsWith(".") && !isAbsolute(specifier)) return undefined;
     const [area, packageName] = relative(root, resolve(dirname(file), specifier)).split(sep);
-    return ["plugins", "examples", "sdk"].includes(area) ? area + "/" + packageName : area;
+    return ["plugins", "sdk"].includes(area) ? area + "/" + packageName : area;
 }
 
 function forbidden(file, specifier) {
@@ -41,14 +38,14 @@ function forbidden(file, specifier) {
     const target = areaOf(file, specifier);
     if (!target) return false;
     if (target === "huly") return true;
-    const domain = target.startsWith("plugins/") || target.startsWith("examples/");
+    const domain = target.startsWith("plugins/");
     const host = target === "frontend" || target === "native";
     if (source[0] === "pkgs" || source[0] === "sdk") return domain || host;
     if (source[0] === "frontend") {
         return target === "sdk/typescript" || (domain &&
             source.join("/") !== "frontend/src/composition/android-plugins.ts");
     }
-    if (source[0] === "plugins" || source[0] === "examples") {
+    if (source[0] === "plugins") {
         const own = source.slice(0, 2).join("/");
         const bindings = target === "native" || /(?:^|\/)bindings(?:\/|$)/.test(specifier);
         return target === "sdk/typescript" || bindings || (domain && target !== own) || (host && source[2] !== "mobile");
@@ -93,7 +90,7 @@ function dependencyManifest(file) {
     const [area, member, type] = relative(root, file).split(sep);
     if (area === "frontend") return manifests.get(area);
     // Bundled platform adapters are compiled by the trusted Workbench.
-    if ((area === "plugins" || area === "examples") && type === "mobile") return manifests.get("frontend");
+    if (area === "plugins" && type === "mobile") return manifests.get("frontend");
     return manifests.get(area + "/" + member);
 }
 
@@ -101,7 +98,7 @@ test("package boundary detection covers host aliases, package names, SDK paths a
     const generic = resolve(root, "pkgs/workbench/src/runtime/model/test.ts");
     for (const specifier of ["$lib/platform/types", "@wailsio/runtime", "@milo-platform/frontend",
         "../../../../../frontend/bindings/events/index", "../../../../../plugins/mail/shared/client", "@milo-platform/task-ui",
-        "../../../../../examples/hello-world/i18n", "@hcengineering/core"]) {
+        "@hcengineering/core"]) {
         assert.equal(forbidden(generic, specifier), true, specifier);
     }
     for (const specifier of ["./text.ts", "../../../../ui/src/internal/labels.ts", "@milo-platform/ui/button", "svelte/store"]) {
@@ -158,7 +155,7 @@ test("shared packages, plugins and host composition preserve source boundaries a
             }
         }
     }
-    for (const directory of ["pkgs", "sdk/typescript", "plugins", "examples", "frontend/src"]) walk(resolve(root, directory));
+    for (const directory of ["pkgs", "sdk/typescript", "plugins", "frontend/src"]) walk(resolve(root, directory));
     assert.deepEqual(violations, []);
 });
 
