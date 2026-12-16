@@ -2,35 +2,148 @@ package backend
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"fmt"
+	"strconv"
 
 	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
-// KnowledgeContent explicitly exports only live owned document/block text.
-// Reuse the same revision-pinned extraction as local search, without reading
-// the FTS index or traversing linked resources.
+// KnowledgeContent projects only the requested resource from a live revision.
+// Embedded and referenced resources must be fetched through their own grants.
 func (s *Store) KnowledgeContent(ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
 	var req protocol.ResourceContentRequest
 	if protocol.Decode(input, &req) != nil || !req.Valid() || req.Ref.Owner != ID || !local.ValidID(req.Ref.ID) {
 		return protocol.IntegrationResult{}, local.Invalid()
 	}
-	result := protocol.ResourceContent{Version: req.Version, Ref: req.Ref, Revision: req.Revision}
-	if req.Ref.Type == "document" || req.Ref.Type == "block" {
-		raw, err := json.Marshal(protocol.ResourceSearchContentRequest{Ref: req.Ref, Revision: req.Revision})
-		if err != nil { return protocol.IntegrationResult{}, err }
-		reply, err := s.KnowledgeSearchContent(ctx, raw)
-		if err != nil { return protocol.IntegrationResult{}, err }
-		var content protocol.ResourceSearchContent
-		if protocol.Decode(reply.Value, &content) != nil || content.Ref != req.Ref ||
-			content.Revision != req.Revision || !content.Supported {
-			return protocol.IntegrationResult{}, local.Invalid()
-		}
-		var ok bool
-		result, ok = protocol.BoundResourceContent(req, content.Text, content.Partial)
-		if !ok { return protocol.IntegrationResult{}, local.Invalid() }
+	var text string
+	var partial bool
+	var err error
+	switch req.Ref.Type {
+	case "document", "block":
+		text, partial, err = s.ownedDocumentText(ctx, req.Ref, req.Revision, true, req.MaxBytes)
+	case "record":
+		text, partial, err = s.ownedRecordContent(ctx, req)
+	case "collection":
+		text, partial, err = s.ownedCollectionContent(ctx, req)
+	case "view":
+		text, partial, err = s.ownedViewContent(ctx, req)
+	default:
+		return protocol.IntegrationResult{}, local.Invalid()
+	}
+	if err != nil {
+		return protocol.IntegrationResult{}, err
+	}
+	result, ok := protocol.BoundResourceContent(req, text, partial)
+	if !ok {
+		return protocol.IntegrationResult{}, local.Invalid()
 	}
 	value, err := json.Marshal(result)
 	return protocol.IntegrationResult{Value: value}, err
+}
+
+func (s *Store) ownedRecordContent(ctx context.Context, req protocol.ResourceContentRequest) (string, bool, error) {
+	tx, err := s.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return "", false, err
+	}
+	defer tx.Rollback()
+	var title, collectionID string
+	var revision int
+	var hasExternalValues bool
+	err = tx.QueryRowContext(ctx, `SELECT r.title,c.id,c.revision,
+ r.block_id IS NOT NULL OR EXISTS (SELECT 1 FROM collection_rollups d WHERE d.collection_id=c.id AND d.deleted=0)
+ OR EXISTS (SELECT 1 FROM collection_record_links l WHERE l.collection_id=c.id AND l.record_id=r.id)
+ FROM collection_records r JOIN collections c ON c.id=r.collection_id
+ WHERE r.id=? AND r.deleted=0 AND c.deleted=0`, req.Ref.ID).Scan(&title, &collectionID, &revision, &hasExternalValues)
+	if err != nil {
+		return "", false, err
+	}
+	if strconv.Itoa(revision) != req.Revision {
+		return "", false, local.Unavailable()
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT p.name,p.kind,v.value FROM collection_cells v JOIN collection_properties p
+ ON p.id=v.property_id AND p.collection_id=v.collection_id
+ WHERE v.collection_id=? AND v.record_id=? AND p.deleted=0 ORDER BY p.position,p.id LIMIT ?`,
+		collectionID, req.Ref.ID, maxCollectionProperties)
+	if err != nil {
+		return "", false, err
+	}
+	defer rows.Close()
+	out := projectionText{preserveLines: true, maxBytes: req.MaxBytes}
+	out.append(title)
+	for rows.Next() {
+		var name, kind, raw string
+		if err := rows.Scan(&name, &kind, &raw); err != nil {
+			return "", false, err
+		}
+		if kind == "reference" {
+			hasExternalValues = true
+			continue
+		}
+		value, err := NormalizeCellValue(kind, json.RawMessage(raw))
+		if err != nil {
+			return "", false, err
+		}
+		out.append(fmt.Sprintf("\n%s (%s): %s", name, kind, value))
+		if out.partial {
+			text, _ := out.result()
+			return text, true, nil
+		}
+	}
+	text, partial := out.result()
+	return text, partial || hasExternalValues, rows.Err()
+}
+
+func (s *Store) ownedCollectionContent(ctx context.Context, req protocol.ResourceContentRequest) (string, bool, error) {
+	collection, err := s.Collection(ctx, req.Ref.ID)
+	if err != nil {
+		return "", false, err
+	}
+	if collection == nil || strconv.Itoa(collection.Revision) != req.Revision {
+		return "", false, local.Unavailable()
+	}
+	out := projectionText{preserveLines: true, maxBytes: req.MaxBytes}
+	out.append(collection.Title)
+	for _, field := range collection.Properties {
+		out.append(fmt.Sprintf("\n%s (%s)", field.Name, field.Kind))
+	}
+	text, _ := out.result()
+	// Collection membership and values belong to separately addressable records.
+	return text, true, nil
+}
+
+func (s *Store) ownedViewContent(ctx context.Context, req protocol.ResourceContentRequest) (string, bool, error) {
+	var title string
+	var revision int
+	var raw []byte
+	err := s.QueryRowContext(ctx, `SELECT v.title,v.revision,v.config FROM collection_views v
+ JOIN collections c ON c.id=v.collection_id WHERE v.id=? AND v.deleted=0 AND c.deleted=0`,
+		req.Ref.ID).Scan(&title, &revision, &raw)
+	if err != nil {
+		return "", false, err
+	}
+	if strconv.Itoa(revision) != req.Revision {
+		return "", false, local.Unavailable()
+	}
+	var config CollectionViewConfig
+	if protocol.Decode(raw, &config) != nil {
+		return "", false, local.Invalid()
+	}
+	layout := config.Layout
+	switch layout {
+	case "":
+		layout = "table"
+	case "table", "board", "list", "grid":
+	default:
+		return "", false, local.Invalid()
+	}
+	out := projectionText{preserveLines: true, maxBytes: req.MaxBytes}
+	out.append(fmt.Sprintf("%s\nLayout: %s\nColumn count: %d\nSort fields: %d\nGrouped: %t\nFiltered: %t",
+		title, layout, len(config.Columns), len(config.Query.Sort), config.Query.Group != "", config.Query.Filter != nil))
+	text, _ := out.result()
+	// Never evaluate a view or return its stored filter values from this operation.
+	return text, true, nil
 }

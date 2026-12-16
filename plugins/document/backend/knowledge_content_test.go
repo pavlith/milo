@@ -1,0 +1,100 @@
+package backend
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	"github.com/pavlith/milo/sdk/go/protocol"
+)
+
+func TestKnowledgeContentProjectsOnlyOwnedResources(t *testing.T) {
+	ctx := t.Context()
+	store, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer store.Close()
+
+	id := func(digit string) string { return strings.Repeat(digit, 32) }
+	doc, heading, body, collection, score, link, record, other, view := id("a"), id("b"), id("c"), id("d"), id("e"), id("f"), id("1"), id("2"), id("3")
+	raw := json.RawMessage(fmt.Sprintf(`{"version":1,"content":{"type":"doc","content":[
+		{"type":"heading","attrs":{"blockId":%q,"level":2},"content":[{"type":"text","text":"Итог"}]},
+		{"type":"paragraph","attrs":{"blockId":%q},"content":[{"type":"text","text":"Unrelated paragraph"},{"type":"resourceReference","attrs":{"uri":"milo://pavlith.task/task/hidden-target","label":"Private label"}}]}
+	]}}`, heading, body))
+	must(t, store.Save(ctx, SaveRequest{Ref: Ref{ID: doc}, Title: "Document", Content: raw}))
+	must(t, store.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: collection}, Title: "Collection"}))
+	must(t, store.SaveProperty(ctx, PropertySaveRequest{Ref: Ref{ID: collection, Revision: 1}, PropertyID: score, Name: "Score", Kind: "number", Create: true}))
+	must(t, store.SaveProperty(ctx, PropertySaveRequest{Ref: Ref{ID: collection, Revision: 2}, PropertyID: link, Name: "Link", Kind: "reference", Create: true}))
+	must(t, store.SaveRecord(ctx, RecordSaveRequest{
+		Ref: Ref{ID: collection, Revision: 3}, RecordID: record, Title: "Selected", BlockID: body,
+		Changes: []CellChange{
+			{PropertyID: score, Value: json.RawMessage("42")},
+			{PropertyID: link, Value: json.RawMessage(`"milo://pavlith.task/task/hidden-target"`)},
+		},
+	}))
+	must(t, store.SaveRecord(ctx, RecordSaveRequest{Ref: Ref{ID: collection, Revision: 4}, RecordID: other, Title: "Hidden row"}))
+	must(t, store.SaveView(ctx, ViewSaveRequest{
+		ViewReadRequest: ViewReadRequest{Ref: Ref{ID: collection, Revision: 5}, ViewID: view},
+		Title:           "Saved view",
+		Config: CollectionViewConfig{Version: 1, Layout: "grid", Columns: []string{score}, Query: RecordViewSpec{
+			Filter: &ViewFilter{Field: "title", Operator: "eq", Value: json.RawMessage(`"Filter secret"`)},
+		}},
+	}))
+
+	read := func(kind, ident, revision string, maxBytes int) (protocol.ResourceContent, error) {
+		t.Helper()
+		req := protocol.ResourceContentRequest{
+			Version: protocol.ResourceContentVersion, Ref: protocol.ResourceRef{Owner: ID, Type: kind, ID: ident},
+			Revision: revision, MaxBytes: maxBytes,
+		}
+		raw, err := json.Marshal(req)
+		must(t, err)
+		res, err := store.KnowledgeContent(ctx, raw)
+		var got protocol.ResourceContent
+		if err == nil {
+			must(t, protocol.Decode(res.Value, &got))
+			if !got.ValidFor(req) || !got.Supported {
+				t.Fatalf("invalid projection for %s: %+v", req.Ref.URI(), got)
+			}
+		}
+		return got, err
+	}
+	document, err := read("document", doc, "1", 256)
+	must(t, err)
+	if document.Text != "Heading: Итог\nUnrelated paragraph" || !document.Partial {
+		t.Fatalf("document content: %+v", document)
+	}
+	block, err := read("block", heading, "1", 256)
+	must(t, err)
+	if block.Text != "Heading: Итог" || block.Partial {
+		t.Fatalf("block content: %+v", block)
+	}
+	bounded, err := read("block", heading, "1", 12)
+	must(t, err)
+	if bounded.Text != "Heading: И" || !bounded.Partial || !utf8.ValidString(bounded.Text) {
+		t.Fatalf("bounded UTF-8 content: %+v", bounded)
+	}
+	row, err := read("record", record, "6", 256)
+	must(t, err)
+	if row.Text != "Selected\nScore (number): 42" || !row.Partial {
+		t.Fatalf("record content: %+v", row)
+	}
+	schema, err := read("collection", collection, "6", 256)
+	must(t, err)
+	if schema.Text != "Collection\nScore (number)\nLink (reference)" || !schema.Partial {
+		t.Fatalf("collection content: %+v", schema)
+	}
+	saved, err := read("view", view, "1", 256)
+	must(t, err)
+	if saved.Text != "Saved view\nLayout: grid\nColumn count: 1\nSort fields: 0\nGrouped: false\nFiltered: true" || !saved.Partial {
+		t.Fatalf("view content: %+v", saved)
+	}
+	if _, err := read("record", record, "5", 256); err == nil {
+		t.Fatal("stale record revision accepted")
+	}
+	must(t, store.DeleteRecord(ctx, RecordDeleteRequest{Ref: Ref{ID: collection, Revision: 6}, RecordID: record, RecordRevision: 1}))
+	if _, err := read("record", record, "7", 256); err == nil {
+		t.Fatal("deleted record returned content")
+	}
+}
