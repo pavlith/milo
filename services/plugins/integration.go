@@ -94,7 +94,7 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 	for _, provider := range caps.Provides {
 		key := providerKey{provider.Capability, provider.ResourceType}
 		if provider.ID == protocol.ResourceReferencesCapabilityID {
-			if !validReferenceProvider(m.ID, provider) {
+			if !validReferenceProvider(m.ID, provider) || !validResourcePresentation(m, provider.Presentation) {
 				return errors.New("invalid resource reference provider")
 			}
 			for _, op := range provider.Operations {
@@ -102,8 +102,8 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 					return errors.New("resource metadata must use the declared Knowledge resolver")
 				}
 			}
-		} else if provider.ResourceType != "" {
-			return errors.New("resourceType is reserved for resource reference providers")
+		} else if provider.ResourceType != "" || provider.Presentation != nil {
+			return errors.New("resourceType and presentation are reserved for resource reference providers")
 		}
 		if provider.ID == protocol.KnowledgeCapabilityID && !validKnowledgeProvider(provider) {
 			return errors.New("invalid host knowledge provider")
@@ -142,11 +142,13 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 	return nil
 }
 
-// referenceProvider is intentionally limited to public identity. No handlers,
+// referenceProvider exposes only public identity and presentation. No handlers,
 // routes, permissions, session tokens or resource data leave the host.
 type referenceProvider struct {
 	Owner string `json:"owner"`
 	Type  string `json:"type"`
+	Presentation *referencePresentation `json:"presentation,omitempty"`
+	Operations []string `json:"operations"`
 }
 
 // discoverReferences returns a live snapshot, not an installed-package catalog.
@@ -175,7 +177,7 @@ func (h *Host) discoverReferences(source *session, ui bool, params json.RawMessa
 		}
 		for _, provider := range candidate.Manifest.Capabilities.Provides {
 			if provider.Capability == req && validReferenceProvider(id, provider) {
-				result = append(result, referenceProvider{Owner: id, Type: provider.ResourceType})
+				result = append(result, referenceProvider{Owner: id, Type: provider.ResourceType, Presentation: resourcePresentation(candidate.Manifest, provider.Presentation), Operations: resourceOperations(provider)})
 			}
 		}
 	}

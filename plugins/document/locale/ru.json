@@ -208,5 +208,6 @@
     "embedLocations": "Используется в документах",
     "embedLocationsHint": "Сохранённые адресуемые блоки коллекции. Выберите документ для перехода к блоку.",
     "embedLocationsEmpty": "Нет сохранённых встроенных блоков.",
-    "embedLocationBlock": "Блок"
+    "embedLocationBlock": "Блок",
+    "resourceTypeView": "Сохранённое представление"
 }

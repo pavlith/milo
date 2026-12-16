@@ -269,7 +269,12 @@
                         "name": "resolve",
                         "handler": "pavlith.mail.knowledge-resolve"
                     }
-                ]
+                ],
+                "presentation": {
+                    "title": "Message",
+                    "titleKey": "message",
+                    "icon": "mail"
+                }
             }
         ],
         "requires": [

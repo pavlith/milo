@@ -6,7 +6,7 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { EntityLink } from "@milo-platform/view/presentation";
     import { ListView, ListItem } from "@milo-platform/view/list";
-    import { ResourcePicker, ResourceLink, type ResourcePickerSelection } from "@milo-platform/view/resources";
+    import { ResourcePicker, ResourceLink, type ResourcePickerProvider, type ResourcePickerSelection } from "@milo-platform/view/resources";
     import { referenceProviderKey } from "@milo-platform/plugin-ui/integrations";
     import { relationKinds, isTaskRelation, type Relation, type RelationKind, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
@@ -16,11 +16,6 @@
         onChanged?: () => void; onExternalChange?: (refresh: () => void) => () => void;
     } = $props();
     const t = $derived(translator(locale));
-    const providerLabels = $derived<Record<string, string>>({
-        "pavlith.contact/contact": t("contact"), "pavlith.mail/message": t("mail"), "pavlith.drive/entry": t("drive"),
-        "pavlith.document/document": t("document"), "pavlith.document/block": t("block"),
-        "pavlith.document/collection": t("collection"), "pavlith.document/record": t("record"),
-    });
     let relations = $state.raw<Relation[]>([]);
     let form = $state(false);
     let loading = $state(true);
@@ -32,11 +27,13 @@
 
     function toggleForm() { form = !form; }
 
-    async function discoverPicker(signal: AbortSignal): Promise<RelationKind[]> {
-        return (await client.referenceProviders(signal)).map(referenceProviderKey);
+    async function discoverPicker(signal: AbortSignal): Promise<ResourcePickerProvider<RelationKind>[]> {
+        return (await client.referenceProviders(signal)).map(provider => ({
+            value: referenceProviderKey(provider), ...provider.presentation,
+        }));
     }
 
-    function pickerLabel(kind: RelationKind) { return isTaskRelation(kind) ? t(kind) : providerLabels[kind] ?? kind; }
+    function pickerLabel(kind: RelationKind) { return isTaskRelation(kind) ? t(kind) : kind; }
 
     async function searchPicker(kind: RelationKind, term: string, signal: AbortSignal) {
         const items = await client.relationTargets(kind, term, signal);
@@ -127,7 +124,7 @@
     {#if form && !readOnly}
         {#key taskId}
             <ResourcePicker local={relationKinds} defaultProvider={"related" as RelationKind}
-                discover={discoverPicker} load={searchPicker} labelFor={pickerLabel}
+                discover={discoverPicker} load={searchPicker} labelFor={pickerLabel} {locale}
                 labels={{ type: t("relationKind"), search: t("searchRelation"), find: t("search"), loading: t("loading"),
                     failed: t("relationSearchFailed"), empty: t("noRelationResults"), noProviders: t("noResourceProviders"),
                     retry: t("retry"), cancel: t("cancel") }}

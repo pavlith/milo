@@ -114,6 +114,9 @@ function checkManifest(dir, firstParty) {
     }
     reference(manifest, "name");
     reference(manifest, "description");
+    for (const provider of manifest.capabilities?.provides ?? []) {
+        if (provider.presentation) reference({ id: provider.resourceType, ...provider.presentation }, "title");
+    }
     for (const entries of Object.values(manifest.contributes ?? {})) {
         for (const entry of entries) {
             reference(entry, "title");

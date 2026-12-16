@@ -293,6 +293,7 @@ func TestResourceReferenceRouting(t *testing.T) {
 		return bundle
 	}
 	alpha := provide("example.alpha", "record")
+	alpha.Manifest.Capabilities.Provides[0].Presentation = &protocol.ResourceTypePresentation{Title: "Record", Icon: "table"}
 	beta := provide("example.beta", "record", "block")
 	host, _ := testHost(t, func(dir string, services Services) *Host {
 		host, err := newBundled(dir, services, nil, "android-arm64", []Bundle{source, alpha, beta})
@@ -312,9 +313,9 @@ func TestResourceReferenceRouting(t *testing.T) {
 	}
 	discover(`[]`)
 	startPlugin(t, w, alpha.Manifest.ID)
-	discover(`[{"owner":"example.alpha","type":"record"}]`)
+	discover(`[{"owner":"example.alpha","type":"record","presentation":{"title":{"en":"Record","ru":"Record"},"icon":"table"},"operations":["search","open"]}]`)
 	betaToken := startPlugin(t, w, beta.Manifest.ID)
-	discover(`[{"owner":"example.alpha","type":"record"},{"owner":"example.beta","type":"block"},{"owner":"example.beta","type":"record"}]`)
+	discover(`[{"owner":"example.alpha","type":"record","presentation":{"title":{"en":"Record","ru":"Record"},"icon":"table"},"operations":["search","open"]},{"owner":"example.beta","type":"block","operations":["search","open"]},{"owner":"example.beta","type":"record","operations":["search","open"]}]`)
 	if reply := w.Call(t.Context(), beta.Manifest.ID, betaToken, integrationDiscover, `{"id":"milo.resource.references","version":1}`); reply.Error == nil || reply.Error.Code != protocol.PermissionDenied {
 		t.Fatalf("unauthorized discovery: %+v", reply)
 	}
@@ -354,7 +355,7 @@ func TestResourceReferenceRouting(t *testing.T) {
 		}
 	}
 	w.Deactivate(beta.Manifest.ID, betaToken)
-	discover(`[{"owner":"example.alpha","type":"record"}]`)
+	discover(`[{"owner":"example.alpha","type":"record","presentation":{"title":{"en":"Record","ru":"Record"},"icon":"table"},"operations":["search","open"]}]`)
 	if reply := call(beta.Manifest.ID, "record", "search", `{"search":"x"}`); reply.Error == nil || reply.Error.Code != protocol.Unavailable {
 		t.Fatalf("inactive owner fell back to another provider: %+v", reply)
 	}

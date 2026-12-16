@@ -253,7 +253,12 @@
                         "name": "resolve",
                         "handler": "pavlith.drive.knowledge-resolve"
                     }
-                ]
+                ],
+                "presentation": {
+                    "title": "File or folder",
+                    "titleKey": "resourceTypeEntry",
+                    "icon": "folder"
+                }
             }
         ]
     }

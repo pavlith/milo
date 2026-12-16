@@ -181,5 +181,6 @@
     "openPDF": "Open PDF in system viewer",
     "folderSelection": "Choose destination folder",
     "localUnavailable": "Could not open this local item.",
-    "accountFailed": "Could not check the account."
+    "accountFailed": "Could not check the account.",
+    "resourceTypeEntry": "File or folder"
 }

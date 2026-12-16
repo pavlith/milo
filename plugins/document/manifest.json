@@ -242,7 +242,12 @@
                         "name": "resolve",
                         "handler": "pavlith.document.knowledge-resolve"
                     }
-                ]
+                ],
+                "presentation": {
+                    "title": "Document",
+                    "titleKey": "pickDocument",
+                    "icon": "file"
+                }
             },
             {
                 "id": "milo.resource.references",
@@ -262,7 +267,12 @@
                         "name": "resolve",
                         "handler": "pavlith.document.knowledge-resolve"
                     }
-                ]
+                ],
+                "presentation": {
+                    "title": "Block (ID or address)",
+                    "titleKey": "pickBlock",
+                    "icon": "box"
+                }
             },
             {
                 "id": "milo.resource.references",
@@ -282,7 +292,12 @@
                         "name": "resolve",
                         "handler": "pavlith.document.knowledge-resolve"
                     }
-                ]
+                ],
+                "presentation": {
+                    "title": "Collection",
+                    "titleKey": "pickCollection",
+                    "icon": "table"
+                }
             },
             {
                 "id": "milo.resource.references",
@@ -302,7 +317,12 @@
                         "name": "resolve",
                         "handler": "pavlith.document.knowledge-resolve"
                     }
-                ]
+                ],
+                "presentation": {
+                    "title": "Record",
+                    "titleKey": "pickRecord",
+                    "icon": "table"
+                }
             },
             {
                 "id": "milo.resource.references",
@@ -322,7 +342,12 @@
                         "name": "resolve",
                         "handler": "pavlith.document.knowledge-resolve"
                     }
-                ]
+                ],
+                "presentation": {
+                    "title": "Saved view",
+                    "titleKey": "resourceTypeView",
+                    "icon": "table"
+                }
             },
             {
                 "id": "milo.knowledge.resource",

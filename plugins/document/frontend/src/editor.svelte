@@ -69,15 +69,10 @@
     let referenceBusy = $state(false);
     let referenceScope: AbortController | undefined;
     let pickerOpen = $state(false);
-    let pickerLabels = $derived<Record<string, string>>({
-        "pavlith.document/document": t("pickDocument"), "pavlith.document/block": t("pickBlock"),
-        "pavlith.document/collection": t("pickCollection"), "pavlith.document/record": t("pickRecord"),
-        "pavlith.task/task": t("pickTask"), "pavlith.contact/contact": t("pickContact"),
-        "pavlith.mail/message": t("pickMessage"), "pavlith.drive/entry": t("pickEntry"),
-    });
-
     async function discoverPicker(signal: AbortSignal) {
-        return (await client.referenceProviders(signal)).map(referenceProviderKey);
+        return (await client.referenceProviders(signal)).map(provider => ({
+            value: referenceProviderKey(provider), ...provider.presentation,
+        }));
     }
 
     async function searchPicker(key: ReferenceProviderKey, search: string, signal: AbortSignal) {
@@ -87,8 +82,6 @@
             id: match.uri, label: match.label, detail: match.uri,
         }));
     }
-
-    function pickerLabel(key: ReferenceProviderKey) { return pickerLabels[key] ?? key; }
 
     function togglePicker() {
         pickerOpen = !pickerOpen;
@@ -298,8 +291,8 @@
         </div>
         {#if selectedBlockAddress}<label>{t("address")}<input class="copy-address" value={selectedBlockAddress} readonly onfocus={(event) => event.currentTarget.select()} /></label>{/if}
         {#if pickerOpen}
-            <ResourcePicker discover={discoverPicker} load={searchPicker} labelFor={pickerLabel}
-                defaultProvider={"pavlith.document/document" as ReferenceProviderKey}
+            <ResourcePicker discover={discoverPicker} load={searchPicker} {locale}
+                defaultProvider={referenceProviderKey({ owner, type: "document" })}
                 labels={{ type: t("pickType"), search: t("resourceSearch"), find: t("find"), loading: t("resourceLoading"),
                     failed: t("referenceFailed"), empty: t("noReferences"), noProviders: t("noResourceProviders"),
                     retry: t("retry"), cancel: t("cancel") }}

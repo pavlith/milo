@@ -288,7 +288,12 @@
                         "name": "resolve",
                         "handler": "pavlith.contact.knowledge-resolve"
                     }
-                ]
+                ],
+                "presentation": {
+                    "title": "Contact",
+                    "titleKey": "contact",
+                    "icon": "contact"
+                }
             },
             {
                 "id": "milo.knowledge.resource",

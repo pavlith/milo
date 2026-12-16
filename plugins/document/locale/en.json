@@ -208,5 +208,6 @@
     "embedLocations": "Embedded in documents",
     "embedLocationsHint": "Saved, addressable collection blocks. Select a document to jump to the block.",
     "embedLocationsEmpty": "No saved embedded blocks.",
-    "embedLocationBlock": "Block"
+    "embedLocationBlock": "Block",
+    "resourceTypeView": "Saved view"
 }

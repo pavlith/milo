@@ -286,7 +286,12 @@
                         "name": "resolve",
                         "handler": "pavlith.task.knowledge-resolve"
                     }
-                ]
+                ],
+                "presentation": {
+                    "title": "Task",
+                    "titleKey": "task",
+                    "icon": "tasks"
+                }
             }
         ],
         "requires": [

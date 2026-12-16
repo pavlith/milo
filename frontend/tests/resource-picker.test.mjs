@@ -20,6 +20,8 @@ test("Documents and Tasks use the same resource picker without domain dependenci
         const source = read(path);
         assert.match(source, /from "@milo-platform\/view\/resources"/);
         assert.match(source, /<ResourcePicker\b/);
+        assert.doesNotMatch(source, /(?:pickerLabels|providerLabels)\s*=/);
+        assert.match(source, /\.\.\.provider\.presentation/);
     }
     const picker = read("pkgs/view/src/resources/resource-picker.svelte");
     assert.doesNotMatch(picker, /@milo-platform\/plugin-ui|pavlith\./);

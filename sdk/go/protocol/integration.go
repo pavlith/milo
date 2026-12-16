@@ -27,6 +27,7 @@ type CapabilityOperation struct {
 type CapabilityProvider struct {
 	Capability
 	ResourceType string                `json:"resourceType,omitempty"`
+	Presentation *ResourceTypePresentation `json:"presentation,omitempty"`
 	Operations   []CapabilityOperation `json:"operations"`
 }
 

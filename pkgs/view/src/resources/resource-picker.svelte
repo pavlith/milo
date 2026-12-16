@@ -5,20 +5,21 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { NoResultsState } from "@milo-platform/ui/empty-state";
-    import LinkIcon from "@lucide/svelte/icons/link";
     import CheckIcon from "@lucide/svelte/icons/check";
     import ValueSelector from "../filters/value-selector.svelte";
     import ListView from "../collections/list/list-view.svelte";
     import ListItem from "../collections/list/list-item.svelte";
-    import type { ResourcePickerItem, ResourcePickerLabels, ResourcePickerSelection } from "./types";
+    import { resourceIcon } from "./icons";
+    import type { ResourcePickerProvider, ResourcePickerItem, ResourcePickerLabels, ResourcePickerSelection } from "./types";
     import { uniqueProviderKeys, uniqueResourceItems, selectionKey, toggleResourceSelection } from "./selection";
 
-    let { discover, local = [], defaultProvider, labelFor, load, labels, disabled = false, onPick, onCancel,
+    let { discover, local = [], defaultProvider, labelFor, locale = "en", load, labels, disabled = false, onPick, onCancel,
         multiple }: {
-        discover: (signal: AbortSignal) => Promise<readonly K[]>;
+        discover: (signal: AbortSignal) => Promise<readonly ResourcePickerProvider<K>[]>;
         local?: readonly K[];
         defaultProvider?: K;
-        labelFor: (key: K) => string;
+        labelFor?: (key: K) => string;
+        locale?: string;
         load: (provider: K, search: string, signal: AbortSignal) => Promise<readonly ResourcePickerItem[]>;
         labels: ResourcePickerLabels;
         disabled?: boolean;
@@ -31,7 +32,7 @@
         };
     } = $props();
 
-    let providers = $state.raw<readonly K[]>([]);
+    let providers = $state.raw<readonly ResourcePickerProvider<K>[]>([]);
     let provider = $state<K | undefined>(undefined);
     let query = $state("");
     let items = $state.raw<ResourcePickerItem[]>([]);
@@ -39,7 +40,12 @@
     let phase = $state<"idle" | "loading" | "ready" | "failed">("idle");
     let revision = $state(0);
     let lookup: AbortController | undefined;
-    const options = $derived(uniqueProviderKeys([...local, ...providers]).map(value => ({ value, label: labelFor(value) })));
+    const options = $derived(uniqueProviderKeys([...local, ...providers.map(item => item.value)]).map(value => {
+        const metadata = providers.find(item => item.value === value);
+        const title = metadata?.title;
+        return { value, label: title ? (locale === "ru" ? title.ru : title.en) : labelFor?.(value) ?? value };
+    }));
+    const ProviderIcon = $derived(resourceIcon(providers.find(item => item.value === provider)?.icon));
     const selectedKeys = $derived(new Set(multiple?.selected.map(selectionKey) ?? []));
     const validSearch = $derived(!!query.trim() && new TextEncoder().encode(query.trim()).length <= 192);
 
@@ -64,8 +70,8 @@
             try {
                 const found = await fetch(request.signal);
                 if (request.signal.aborted) return;
-                providers = uniqueProviderKeys(found);
-                const keys = uniqueProviderKeys([...local, ...providers]);
+                providers = found;
+                const keys = uniqueProviderKeys([...local, ...providers.map(item => item.value)]);
                 if (!provider || !keys.includes(provider)) {
                     provider = defaultProvider && keys.includes(defaultProvider) ? defaultProvider : keys[0];
                 }
@@ -139,7 +145,7 @@
                         <Button variant="ghost" class="resource-result" aria-pressed={multiple ? checked : undefined}
                             disabled={disabled || !!(multiple && !checked && multiple.selected.length >= multiple.limit)}
                             onclick={() => choose(item)}>
-                            {#if checked}<CheckIcon aria-hidden="true" />{:else}<LinkIcon aria-hidden="true" />{/if}
+                            {#if checked}<CheckIcon aria-hidden="true" />{:else}<ProviderIcon aria-hidden="true" />{/if}
                             <span class="result-text">{item.label}{#if item.detail}<small>{item.detail}</small>{/if}</span>
                         </Button>
                     </ListItem>

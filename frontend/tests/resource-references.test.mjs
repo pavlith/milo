@@ -62,17 +62,31 @@ test("discovery preserves distinct owners and rejects invalid identities", async
         assert.equal(method, "integration.discover");
         assert.deepEqual(params, { id: "milo.resource.references", version: 1 });
         return [
-            { owner: "example.alpha", type: "record", session: "hidden" },
-            { owner: "example.beta", type: "record" },
-            { owner: "example.alpha", type: "record" },
+            { owner: "example.alpha", type: "record", operations: ["search", "open"], session: "hidden" },
+            { owner: "example.beta", type: "record", operations: ["search", "open"] },
+            { owner: "example.alpha", type: "record", operations: ["search", "open"] },
             { owner: "bad/owner", type: "record" }, null,
         ];
     });
     const providers = await discoverResourceReferences(api);
-    assert.deepEqual(providers, [{ owner: "example.alpha", type: "record" }, { owner: "example.beta", type: "record" }]);
-    assert.deepEqual(providers.map(p => parseReferenceProvider(referenceProviderKey(p))), providers);
+    assert.deepEqual(providers, [{ owner: "example.alpha", type: "record", operations: ["search", "open"] }, { owner: "example.beta", type: "record", operations: ["search", "open"] }]);
+    assert.deepEqual(providers.map(p => parseReferenceProvider(referenceProviderKey(p))), providers.map(({ owner, type }) => ({ owner, type })));
     assert.equal(parseReferenceProvider("example.alpha/bad/type"), undefined);
     const aborted = new AbortController();
     aborted.abort();
     await assert.rejects(discoverResourceReferences(api, aborted.signal), { name: "AbortError" });
+});
+
+test("provider presentation is safe, localized and separate from resource identity", () => {
+    const base = { owner: "example.custom", type: "record", operations: ["search", "open", "resolve"] };
+    const title = { en: "Record", ru: "Запись" };
+    assert.deepEqual(parseReferenceProviderInfo({ ...base, presentation: { title, icon: "table", handler: "secret" }, session: "hidden" }),
+        { ...base, presentation: { title, icon: "table" } });
+    assert.deepEqual(parseReferenceProviderInfo({ ...base, presentation: { title, icon: "https://example.test/icon.svg" } }),
+        { ...base, presentation: { title } });
+    assert.deepEqual(parseReferenceProviderInfo({ ...base, presentation: { title: { en: "x", ru: String.fromCharCode(0) } } }), base);
+    assert.deepEqual(parseReferenceProviderInfo({ ...base, presentation: { title: { en: "x".repeat(161), ru: "x" } } }), base);
+    assert.equal(parseReferenceProviderInfo({ ...base, operations: ["search", "resolve"] }), undefined);
+    assert.equal(parseReferenceProviderInfo({ ...base, operations: ["search", "open", "resolve", "secret"] }), undefined);
+    assert.equal(referenceProviderKey(base), "example.custom/record");
 });

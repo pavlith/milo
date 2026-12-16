@@ -1,9 +1,10 @@
-import { parseResourceRef, resourceURI, validResourceRef, type ResourceRef } from "./resource.ts";
+import { parseResourceDescriptor, parseResourceRef, resourceURI, validResourceRef, type ResourceDescriptor, type ResourceRef } from "./resource.ts";
 
 export type Capability = { id: string; version: number; provider?: string; resourceType?: string };
 
 export interface PluginIntegrations {
-    discoverReferences(signal?: AbortSignal): Promise<ReferenceProvider[]>;
+    discoverReferences(signal?: AbortSignal): Promise<ReferenceProviderInfo[]>;
+    resolveResources(refs: readonly ResourceRef[], signal?: AbortSignal): Promise<ResourceDescriptor[]>;
     available(capability: Capability, operation: string, signal?: AbortSignal): Promise<boolean>;
     call<T>(capability: Capability, operation: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<T>;
     open(capability: Capability, operation: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<boolean>;
@@ -23,15 +24,27 @@ export function pluginIntegrations(
             const result = await request<unknown>("integration.discover", { id: "milo.resource.references", version: 1 }, signal);
             signal?.throwIfAborted();
             if (!Array.isArray(result)) throw Error("Invalid reference providers");
-            const providers = new Map<string, ReferenceProvider>();
+            const providers = new Map<string, ReferenceProviderInfo>();
             for (const item of result) {
                 if (!item || typeof item !== "object") continue;
-                const { owner, type } = item;
-                if (!validResourceRef({ owner, type, id: "x" })) continue;
-                const provider = { owner, type };
+                const provider = parseReferenceProviderInfo(item);
+                if (!provider) continue;
                 providers.set(referenceProviderKey(provider), provider);
             }
             return [...providers.values()];
+        },
+        async resolveResources(refs, signal) {
+            signal?.throwIfAborted();
+            if (!refs.length || refs.length > maxResourceResolveBatch || !refs.every(validResourceRef)) throw Error("Invalid resource batch");
+            const requested = refs.map(({ owner, type, id }) => ({ owner, type, id }));
+            const raw = await request<unknown>("integration.resolve", { refs: requested }, signal);
+            signal?.throwIfAborted();
+            if (!Array.isArray(raw) || raw.length !== requested.length) throw Error("Invalid resource descriptors");
+            return requested.map((ref, index) => {
+                const descriptor = parseResourceDescriptor(raw[index], ref);
+                if (!descriptor) throw Error("Invalid resource descriptor");
+                return descriptor;
+            });
         },
         available: (capability, operation, signal) =>
             request("integration.available", { ...selector(capability), operation }, signal),
@@ -46,6 +59,35 @@ export function pluginIntegrations(
 
 /** Peer reference providers are selected by resource identity, never by a domain capability name. */
 export type ReferenceProvider = Pick<ResourceRef, "owner" | "type">;
+export type ReferenceProviderInfo = ReferenceProvider & {
+    operations: readonly ("search" | "open" | "resolve")[];
+    presentation?: { title: { en: string; ru: string }; icon?: string };
+};
+
+const resourceIcons = new Set(["box", "file", "search", "terminal", "mail", "users", "folder", "tasks", "contact", "building", "table"]);
+function presentationTitle(value: unknown): value is string {
+    return typeof value === "string" && !!value.trim() && !/[\p{Cc}\p{Cs}]/u.test(value) && new TextEncoder().encode(value).length <= 160;
+}
+export function parseReferenceProviderInfo(value: unknown): ReferenceProviderInfo | undefined {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return;
+    const item = value as Record<string, unknown>;
+    const ref = { owner: item.owner, type: item.type, id: "x" };
+    if (!validResourceRef(ref) || !Array.isArray(item.operations) ||
+        !item.operations.includes("search") || !item.operations.includes("open") ||
+        item.operations.some(op => op !== "search" && op !== "open" && op !== "resolve") ||
+        new Set(item.operations).size !== item.operations.length) return;
+    const provider: ReferenceProviderInfo = { owner: ref.owner, type: ref.type, operations: [...item.operations] };
+    const presentation = item.presentation;
+    if (presentation && typeof presentation === "object" && "title" in presentation) {
+        const title = presentation.title;
+        if (title && typeof title === "object" && "en" in title && "ru" in title &&
+            presentationTitle(title.en) && presentationTitle(title.ru)) {
+            const icon = "icon" in presentation && typeof presentation.icon === "string" && resourceIcons.has(presentation.icon) ? presentation.icon : undefined;
+            provider.presentation = { title: { en: title.en, ru: title.ru }, ...(icon ? { icon } : {}) };
+        }
+    }
+    return provider;
+}
 export type ReferenceProviderKey = `${string}/${string}`;
 
 export function referenceProviderKey(provider: ReferenceProvider): ReferenceProviderKey {
@@ -57,7 +99,7 @@ export function parseReferenceProvider(key: string): ReferenceProvider | undefin
     return ref && { owner: ref.owner, type: ref.type };
 }
 
-export async function discoverResourceReferences(api: PluginIntegrations | undefined, signal?: AbortSignal): Promise<ReferenceProvider[]> {
+export async function discoverResourceReferences(api: PluginIntegrations | undefined, signal?: AbortSignal): Promise<ReferenceProviderInfo[]> {
     if (!api) throw Error("Provider discovery unavailable");
     return api.discoverReferences(signal);
 }

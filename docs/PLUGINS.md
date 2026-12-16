@@ -257,6 +257,18 @@ provider snapshot. Resource identity is always `milo://<owner>/<type>/<id>`;
 labels and navigation actions are not identity. Rebuild the host and all
 affected plugins together.
 
+### Resource type presentation
+
+A resource reference provider can declare `presentation` with a literal
+`title`, optional `titleKey` in its existing locale dictionaries and optional
+`icon` token (standard contribution icons or `table`). Titles are bounded
+plain text (160 UTF-8 bytes). The host resolves English/Russian labels with
+English fallback and returns them with owner/type and supported operations
+in discovery. These are public presentation hints, never authorization.
+The picker uses the caller's current locale and a fixed icon mapping; unknown
+or missing presentation falls back to the owner/type key and link icon.
+No peer manifest access or new storage is required.
+
 ## File export
 
 A Linux package with a resource editor can grant `file.save` and declare

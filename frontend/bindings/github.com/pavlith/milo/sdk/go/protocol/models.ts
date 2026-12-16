@@ -33,7 +33,14 @@ export interface CapabilityProvider {
     "id": string;
     "version": number;
     "resourceType"?: string;
+    "presentation"?: ResourceTypePresentation | null;
     "operations": CapabilityOperation[] | null;
+}
+
+export interface ResourceTypePresentation {
+    "title": string;
+    "titleKey"?: string;
+    "icon"?: string;
 }
 
 export interface CapabilityUse {
