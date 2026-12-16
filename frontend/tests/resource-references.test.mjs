@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pluginIntegrations, discoverResourceReferences, referenceProviderKey, parseReferenceProvider, referenceMatches, searchResourceReferences, openResourceReference } from "../../sdk/typescript/integrations.ts";
+import { pluginIntegrations, discoverResourceReferences, referenceProviderKey, parseReferenceProvider, parseReferenceProviderInfo, referenceMatches, searchResourceReferences, openResourceReference } from "../../sdk/typescript/integrations.ts";
 
 test("reference directory produces canonical bounded matches without trusting provider identity", () => {
     const matches = referenceMatches("pavlith.mail", "message", [
