@@ -1,12 +1,13 @@
 <script lang="ts">
     import { onMount } from "svelte";
+    import type { SettingsPageProps } from "@milo-platform/workbench/contributions";
     import { Button } from "@milo-platform/ui/button";
     import { Select } from "@milo-platform/ui/select";
     import { t } from "$lib/i18n";
     import { provider, accounts, models, apiConfigured, providerBusy, agentRunning, providerLoaded, providerNotice,
         refreshProviders, chooseProvider, chooseAccount, chooseModel, signIn, signOut, cancelSignIn } from "./providers";
 
-    let { compact = false, locked = false }: { compact?: boolean; locked?: boolean } = $props();
+    let { compact = false, locked = false }: SettingsPageProps & { compact?: boolean; locked?: boolean } = $props();
     let selected = $derived($accounts.find((item) => item.clientId === $provider.account));
     let disabled = $derived(locked || $providerBusy || $agentRunning);
 
