@@ -187,20 +187,42 @@ func (d *desktopDrive) startOperation(ctx context.Context, op fileOperation) (st
 		return "", local.Invalid()
 	}
 	resource := op.Parent
-	if op.Operation == "mkdir" && len(op.Entries) == 0 {
+	switch op.Operation {
+	case "mkdir":
+		if len(op.Entries) != 0 || op.Parent == "" || op.Name == "" {
+			return "", local.Invalid()
+		}
 		op.Entries = []Ref{{}}
-	} else if len(op.Entries) != 0 && op.Operation != "mkdir" {
+	case "rename", "move", "copy", "trash", "restore", "publish", "unpublish":
+		if len(op.Entries) == 0 {
+			return "", local.Invalid()
+		}
 		resource = op.Entries[0].ID
-		if op.Parent != "" && cloudResource(op.Parent) != cloudResource(resource) {
+		if resource == "" || resource == "root" || resource == "trash" ||
+			resource == cloudRoot || resource == cloudTrash || resource == cloudShared || resource == cloudRecent {
 			return "", local.Invalid()
 		}
 		for _, ref := range op.Entries {
-			if cloudResource(ref.ID) != cloudResource(resource) {
+			if ref.ID == "" || cloudResource(ref.ID) != cloudResource(resource) {
 				return "", local.Invalid()
 			}
 		}
-	} else {
-		return "", local.Invalid()
+		switch op.Operation {
+		case "move", "copy":
+			if op.Parent == "" || cloudResource(op.Parent) != cloudResource(resource) {
+				return "", local.Invalid()
+			}
+		case "rename":
+			if op.Name == "" {
+				return "", local.Invalid()
+			}
+		case "publish", "unpublish":
+			if !cloudResource(resource) {
+				return "", errUnsupported
+			}
+		}
+	default:
+		return "", errUnsupported
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
