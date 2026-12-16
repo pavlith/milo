@@ -57,11 +57,10 @@
         return actions.status(id, owner) !== "enabled";
     };
 
-    // The paths follow the dividers and rounded corners of the Lucide panel icons.
-    const paneFills: Record<ResizableRegion, string> = {
-        primary: "M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4Z",
-        panel: "M3 15h18v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
-        secondary: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4Z",
+    const paneGlyphs: Record<ResizableRegion, { divider: string; fill: string }> = {
+        primary: { divider: "M10.5 3v18", fill: "M10.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5.5Z" },
+        panel: { divider: "M3 15.5h18", fill: "M3 15.5h18V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" },
+        secondary: { divider: "M13.5 3v18", fill: "M13.5 3H19a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5.5Z" },
     };
 
     const tooltip = Tooltip.createTether<string>();
@@ -98,7 +97,7 @@
     disabled = false,
     destructive = false,
     accessibleLabel = label,
-    paneFill?: string
+    pane?: ResizableRegion
 )}
     <Tooltip.Trigger tether={tooltip} payload={label}>
         {#snippet child({ props })}
@@ -111,18 +110,22 @@
                 aria-pressed={pressed}
                 {disabled}
                 class={[
-                    !paneFill && "aria-pressed:bg-selection aria-pressed:text-selection-foreground",
+                    pane ? "text-muted-foreground hover:text-foreground" : "aria-pressed:bg-selection aria-pressed:text-selection-foreground",
                     Icon ? "size-7" : "h-7 w-auto px-2",
                     destructive && "hover:bg-destructive hover:text-destructive-foreground",
                 ]}
                 onclick={run}
             >
-                {#if Icon}
-                    <Icon class="size-toolbar-icon" aria-hidden="true">
-                        {#if pressed && paneFill}
-                            <path d={paneFill} fill="currentColor" stroke="none" />
-                        {/if}
-                    </Icon>
+                {#if pane}
+                    {@const glyph = paneGlyphs[pane]}
+                    <svg class="size-toolbar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="1.5" aria-hidden="true">
+                        {#if pressed}<path d={glyph.fill} fill="currentColor" stroke="none" />{/if}
+                        <rect x="3" y="3" width="18" height="18" rx="2" />
+                        <path d={glyph.divider} />
+                    </svg>
+                {:else if Icon}
+                    <Icon class="size-toolbar-icon" aria-hidden="true" />
                 {:else}
                     <span>{label}</span>
                 {/if}
@@ -244,13 +247,13 @@
                             actionDisabled({ id }),
                             false,
                             label,
-                            paneFills[region]
+                            region
                         )}
                     {/each}
                 </Toolbar>
                 {#if customTitlebar}
                     {@const maximizeLabel = $t(maximized ? "workbench.window.restore" : "workbench.window.maximize")}
-                    <Toolbar variant="chrome" class="ms-1 border-s ps-1" style="--milo-toolbar-gap: 2px">
+                    <Toolbar variant="chrome" class="ms-2" style="--milo-toolbar-gap: 2px">
                         {@render control(
                             $t("workbench.window.minimize"),
                             Minus,
