@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { Button } from "@milo-platform/ui/button";
+    import ModalBody from "@milo-platform/ui/modal-body";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import type { Surface } from "@milo-platform/plugin-ui";
@@ -58,11 +59,13 @@
 </script>
 
 {#if loading}
-    <LoadingState class="plugin-page" message={t("loading")} />
+    <ModalBody><LoadingState message={t("loading")} /></ModalBody>
 {:else if failed}
-    <ErrorState class="plugin-page" message={t("failed")}>
-        {#snippet retry()}<Button variant="outline" onclick={load}>{t("retry")}</Button>{/snippet}
-    </ErrorState>
+    <ModalBody>
+        <ErrorState message={t("failed")}>
+            {#snippet retry()}<Button variant="outline" onclick={load}>{t("retry")}</Button>{/snippet}
+        </ErrorState>
+    </ModalBody>
 {:else if contact}
     <ContactForm modal initial={contact} initialOrganization={organization} {groups} {client} {t} {onStatus} saved={({ id, name }) => saved(id, name, false)} {cancel} />
 {:else if group}

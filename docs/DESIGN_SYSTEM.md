@@ -47,7 +47,9 @@ Use SidebarHeader for container and pane geometry. Put the title or disclosure a
 
 Use NavigationItem for a selected or expandable row in a Sidebar. Its section variant supplies disclosure typography and a caret. Nested rows use the shared indentation and reserve width for actions. Labels truncate at the available width and retain their full accessible name. Row actions are sibling buttons, with always, hover/focus or overflow policies. Use semantic selection and destructive colors. Use the same LoadingState, EmptyState and ErrorState as collections.
 
-Use DialogHeader and DialogTitle for the modal title and ModalForm for the scrollable body and DialogFooter. The footer keeps Cancel and Save or Create in view as the fields scroll. Disable submission for invalid or pending forms. Keep the form and its error visible after failure. Use the Workbench dialog lifecycle for an isolated plugin's dirty-close confirmation.
+Use `ui/modal-dialog` (inside Dialog.Root) for desktop settings and contributed editor dialogs. It provides the same ModalHeader, accessible title, compact close button, surface styling and viewport-bounded geometry. Use `sm` (28rem) for compact forms, `md` (42rem) for editors and `lg` (60rem) for settings. Keep the content height caller-owned: settings have a fixed viewport-capped height; contributed forms can report their intrinsic height. Pass `requestClose` for controlled contributions so header dismissal uses the Workbench lifecycle, including dirty-close confirmation and pending-save protection.
+
+Inside isolated plugin documents, use embedded ModalLayout without an additional Dialog.Root. ModalForm composes ModalBody and ModalFooter; the footer keeps Cancel and Save or Create in view as the fields scroll. Disable submission for invalid or pending forms. Keep the form and its error visible after failure. Use AlertDialog for host confirmations and the native ConfirmDialog for isolated local operations.
 
 ## Using the tokens
 
