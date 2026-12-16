@@ -27,6 +27,7 @@
         "./labels": "./src/internal/labels.ts",
         "./loading-state": "./src/feedback/loading-state/index.ts",
         "./modal-body": "./src/composites/modal-body.svelte",
+        "./modal-layout": "./src/composites/modal-layout.svelte",
         "./modal-header": "./src/composites/modal-header.svelte",
         "./menubar": "./src/components/menubar/index.ts",
         "./popover": "./src/components/popover/index.ts",
