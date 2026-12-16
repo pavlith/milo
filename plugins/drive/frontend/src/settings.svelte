@@ -32,7 +32,8 @@
     let auth = $state(false);
     let failure = $state("");
     let notice = $state<Key>();
-    const layoutID = $props.id() + "-layout";
+    const id = $props.id();
+    const layoutID = id + "-layout";
 
     async function refresh() {
         const [status, prefs] = await Promise.all([client.account(), client.preferences()]);
