@@ -64,7 +64,7 @@ function validCall(value: unknown): value is ToolCall {
     if (!value || typeof value !== "object") return false;
     const call = value as ToolCall;
     return typeof call.id === "string" && !!call.id && call.id.length <= 200 && call.type === "function" &&
-        !!call.function && ["search_workspace", "get_resource_context", "open_result", "run_action", "publish_plan"].includes(call.function.name) &&
+        !!call.function && ["search_workspace", "get_resource_context", "get_resource_content", "open_result", "run_action", "publish_plan"].includes(call.function.name) &&
         typeof call.function.arguments === "string" && call.function.arguments.length <= 8192 &&
         (call.function.name !== "publish_plan" || !!parsePlan(call.function.arguments));
 }

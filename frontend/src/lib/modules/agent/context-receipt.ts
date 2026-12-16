@@ -1,4 +1,4 @@
-import { parseResourceRef, resourceURI, type ResourceProjection, type ResourceRef } from "@milo-platform/plugin-ui/resource";
+import { parseResourceRef, resourceURI, validResourceRef, type ResourceProjection, type ResourceRef } from "@milo-platform/plugin-ui/resource";
 import { parseAIContext, type AIContextRequest, type AIContextResult } from "../knowledge/ai-context.ts";
 import { decodeReply, type Completion, type Message } from "./protocol.ts";
 
@@ -7,7 +7,7 @@ export type ContextReceipt = {
     callId: string; graph: AIContextResult; bytes: number; estimatedTokens: number;
     content?: { excerpts: ContentExcerpt[]; truncated: boolean; incomplete: boolean };
 };
-export type ContextSource = { address: string; resource: ResourceProjection; number: number };
+export type ContextSource = { address: string; resource: ResourceProjection; number: number; excerpt?: ContentExcerpt };
 export type CitationPart = { text: string; source?: ContextSource };
 
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -27,7 +27,7 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
     if (!seed || receipt.callId !== approval.callId || typeof receipt.json !== "string" ||
         receipt.bytes !== new TextEncoder().encode(receipt.json).length ||
         receipt.estimatedTokens !== Math.ceil((receipt.bytes as number) / 3) + 32 ||
-        (receipt.estimatedTokens as number) > 2048) throw Error("Invalid context receipt");
+        (receipt.bytes as number) > 6000 || (receipt.estimatedTokens as number) > 2048) throw Error("Invalid context receipt");
     const q: AIContextRequest = { version: 1, seed, depth: 2, direction: "both", maxNodes: 12, maxEdges: 24, maxBytes: 6000 };
     let graphRaw = receipt.json;
     let content: ContextReceipt["content"];
@@ -45,8 +45,8 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
         const seen = new Set<string>();
         for (const item of content.excerpts) {
             if (!object(item) || !exact(item, ["version", "ref", "revision", "supported", "text", "partial"]) ||
-                item.version !== 1 || item.supported !== true || !object(item.ref) || !exact(item.ref, ["owner", "type", "id"]) ||
-                typeof item.text !== "string" || new TextEncoder().encode(item.text).length > 1024 || /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/.test(item.text) ||
+                item.version !== 1 || item.supported !== true || !object(item.ref) || !exact(item.ref, ["owner", "type", "id"]) || !validResourceRef(item.ref) ||
+                typeof item.text !== "string" || new TextEncoder().encode(item.text).length > 1024 || /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/.test(item.text) || /\p{Cs}/u.test(item.text) ||
                 typeof item.partial !== "boolean" || typeof item.revision !== "string" || !item.revision) throw Error("Invalid content excerpt");
             const address = resourceURI(item.ref);
             const node = graph.nodes.find(n => resourceURI(n.resource.ref) === address);
@@ -69,7 +69,10 @@ export function turnSources(messages: readonly Message[], receipts: Readonly<Rec
         if (!receipt) continue;
         for (const { resource } of receipt.graph.nodes) {
             const address = resourceURI(resource.ref);
-            sources.set(address, { address, resource, number: sources.get(address)?.number ?? sources.size + 1 });
+            const previous = sources.get(address);
+            const excerpt = receipt.content?.excerpts.find(item => resourceURI(item.ref) === address) ??
+                (previous?.resource.revision === resource.revision ? previous.excerpt : undefined);
+            sources.set(address, { address, resource, number: previous?.number ?? sources.size + 1, ...(excerpt ? { excerpt } : {}) });
         }
     }
     return [...sources.values()];
@@ -80,9 +83,9 @@ export function citationParts(text: string, sources: readonly ContextSource[]): 
     const known = new Map(sources.map(source => [source.address, source]));
     const parts: CitationPart[] = [];
     let cursor = 0;
-    for (const match of text.matchAll(/\[\[source:(milo:\/\/[^\s\[\]]{1,420})\]\]/g)) {
-        const source = known.get(match[1]);
-        if (!source || match.index === undefined) continue;
+    for (const match of text.matchAll(/\[\[(source|content):(milo:\/\/[^\s\[\]]{1,420})\]\]/g)) {
+        const source = known.get(match[2]);
+        if (!source || (match[1] === "content" && !source.excerpt) || match.index === undefined) continue;
         if (match.index > cursor) parts.push({ text: text.slice(cursor, match.index) });
         parts.push({ text: "[" + source.number + "]", source });
         cursor = match.index + match[0].length;

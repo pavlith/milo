@@ -306,7 +306,7 @@
                                 <BubbleContent class="whitespace-pre-wrap">{message.content}</BubbleContent>
                             </Bubble>
                         {:else}
-                            <p class="whitespace-pre-wrap wrap-anywhere">{#each citationParts(message.content, turnSources(messages, receipts, index)) as part}{#if part.source}<button type="button" class="citation" disabled={active || sourceOpening} title={part.source.resource.title} onclick={() => void openSource(part.source!.address)}>{part.text}</button>{:else}{part.text}{/if}{/each}</p>
+                            <p class="whitespace-pre-wrap wrap-anywhere">{#each citationParts(message.content, turnSources(messages, receipts, index)) as part}{#if part.source}<button type="button" class="citation" disabled={active || sourceOpening} title={part.source.excerpt ? part.source.resource.title + " · " + part.source.excerpt.revision + "\n" + part.source.excerpt.text : part.source.resource.title} onclick={() => void openSource(part.source!.address)}>{part.text}</button>{:else}{part.text}{/if}{/each}</p>
                         {/if}
                     </MessageContent>
                 </ChatMessage>

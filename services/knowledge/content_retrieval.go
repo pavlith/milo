@@ -66,6 +66,7 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 			result.Incomplete = true
 		} else {
 			result.Truncated = result.Truncated || hits.Truncated
+			result.Incomplete = result.Incomplete || hits.Incomplete
 			for i, hit := range hits.Items {
 				if node, ok := approved[hit.Resource.Ref]; ok && node.Resource == hit.Resource {
 					rank[hit.Resource.Ref] = i+1
@@ -93,7 +94,7 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 	attempts := 0
 	for _, node := range nodes {
 		ref := node.Resource.Ref
-		if !allow(ref) { continue }
+		if !allow(ref) { result.Incomplete = true; continue }
 		if attempts == MaxContentContextSources {
 			result.Truncated = true
 			break
@@ -130,7 +131,10 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 		if !allow(c.Ref) || !c.ValidFor(grants[c.Ref].grant.request) {
 			return ContentContextAssembly{}, ErrAIContextAccess
 		}
+		live, err := s.Resolve(ctx, c.Ref)
+		if err != nil || live != approved[c.Ref].Resource { return ContentContextAssembly{}, ErrUnavailable }
 	}
+	if ctx.Err() != nil { return ContentContextAssembly{}, ctx.Err() }
 	data, ok := encode(result)
 	if !ok { return ContentContextAssembly{}, ErrAIContextBudget }
 	return ContentContextAssembly{Result:result,JSON:data,Bytes:len(data),EstimatedTokens:EstimateAIContextTokens(len(data))},nil

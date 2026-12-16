@@ -35,3 +35,27 @@ test("only same-turn delivered canonical references become clickable citations",
     assert.deepEqual(turnSources(messages, { 1: receipt }, 3), []);
     assert.deepEqual(citationParts(reply.content, []), [{ text: reply.content }]);
 });
+
+
+test("content receipts require explicit approval, exact revisions and bounded excerpts", () => {
+    const excerpt = { version: 1, ref, revision: "r1", supported: true, text: "Evidence", partial: false };
+    const approved = { ...request, resourceContext: { ...request.resourceContext, content: true } };
+    const contentRaw = (contents) => {
+        const json = JSON.stringify({ graph, contents, truncated: false, incomplete: false });
+        const bytes = new TextEncoder().encode(json).length;
+        return raw({ callId: "c", json, bytes, estimatedTokens: Math.ceil(bytes / 3) + 32 });
+    };
+    const good = contentRaw([excerpt]);
+    assert.throws(() => decodeCompletion(good, request));
+    assert.throws(() => decodeCompletion(raw(), approved));
+    const { receipt } = decodeCompletion(good, approved);
+    assert.deepEqual(receipt.content.excerpts, [excerpt]);
+    for (const bad of [[{ ...excerpt, revision: "wrong" }], [{ ...excerpt, ref: { ...ref, id: "secret" } }],
+        [excerpt, excerpt], [{ ...excerpt, text: "x".repeat(1025) }], [{ ...excerpt, text: "\u0000" }],
+        [{ ...excerpt, text: "\ud800" }]]) assert.throws(() => decodeCompletion(contentRaw(bad), approved));
+    const messages = [{ role: "user", content: "Q" }, reply];
+    const citation = "[[content:" + address + "]]";
+    assert.equal(citationParts(citation, turnSources(messages, { 1: receipt }, 1))[0].source.excerpt.text, "Evidence");
+    const metadata = decodeCompletion(raw(), request).receipt;
+    assert.equal(citationParts(citation, turnSources(messages, { 1: metadata }, 1))[0].source, undefined);
+});

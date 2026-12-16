@@ -149,3 +149,21 @@ test("context proposals use only live current-turn canonical search handles", as
     session.reset();
     assert.equal(session.proposal(call("get_resource_context", { handle: "r1" }), "ask", t, "en"), undefined);
 });
+
+
+test("content tool requires independent current-turn approval", async () => {
+    const actions = registry(), searches = new SearchRegistry();
+    searches.register({ id: "test.owner.search", owner: "test.owner", label: "Search", limit: 10, timeoutMS: 1000,
+        query: () => [{ id: "a", title: "A", resource: "milo://test.owner/task/a" }] });
+    const session = createToolSession(actions, searches), signal = new AbortController().signal;
+    const tool = call("get_resource_content", { handle: "r1" });
+    assert.equal(decodeReply(JSON.stringify({ role: "assistant", content: "", tool_calls: [tool] }), "ask").tool_calls[0].function.name, "get_resource_content");
+    assert.equal(session.proposal(tool, "ask", t, "en"), undefined);
+    await session.proposal(call("search_workspace", { query: "a" }), "ask", t, "en").run(signal);
+    const proposal = session.proposal(tool, "ask", t, "en");
+    assert.equal(proposal.contextApproval.content, true);
+    assert.equal((await proposal.run(signal)).status, "content_approved");
+    assert.equal((await proposal.run(signal)).ok, false);
+    session.reset();
+    assert.equal(session.proposal(tool, "ask", t, "en"), undefined);
+});

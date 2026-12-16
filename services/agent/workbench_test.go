@@ -28,9 +28,9 @@ func TestCompletionModes(t *testing.T) {
 		names string
 		reply string
 	}{
-		{"ask", "search_workspace,get_resource_context", `{"choices":[{"message":{"role":"assistant","content":"Hello"}}]}`},
-		{"plan", "search_workspace,get_resource_context,publish_plan", `{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call1","type":"function","function":{"name":"publish_plan","arguments":"{\"title\":\"Report\",\"summary\":\"\",\"steps\":[\"Find data\",\"Prepare report\"]}"}}]}}]}`},
-		{"agent", "search_workspace,get_resource_context,open_result,run_action", `{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call1","type":"function","function":{"name":"search_workspace","arguments":"{\"query\":\"report\"}"}}]}}]}`},
+		{"ask", "search_workspace,get_resource_content,get_resource_context", `{"choices":[{"message":{"role":"assistant","content":"Hello"}}]}`},
+		{"plan", "search_workspace,get_resource_content,get_resource_context,publish_plan", `{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call1","type":"function","function":{"name":"publish_plan","arguments":"{\"title\":\"Report\",\"summary\":\"\",\"steps\":[\"Find data\",\"Prepare report\"]}"}}]}}]}`},
+		{"agent", "search_workspace,get_resource_content,get_resource_context,open_result,run_action", `{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call1","type":"function","function":{"name":"search_workspace","arguments":"{\"query\":\"report\"}"}}]}}]}`},
 	} {
 		t.Run(tc.mode, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

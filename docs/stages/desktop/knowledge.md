@@ -760,3 +760,41 @@ Expansion is a bounded heuristic, not semantic ranking or a complete
 workspace scan; direct matches can fill the result budget. No dependencies
 or migrations. Backend/frontend regression tests added; binding regeneration,
 build and Linux acceptance pending.
+
+
+## LC11 — approved semantic content retrieval
+
+A separate host-only resource-content operation returns revision-pinned,
+bounded plain text. The one-use native ContentApproval does not extend
+metadata approval. Documents and blocks reuse owned-text extraction;
+Tasks export notes, Contacts job title and notes only, Mail stored plain
+text only. Mail migration three increments a content revision on subject
+or body changes and requeues metadata. No automatic caching of task notes,
+contact private fields or mail bodies in the shared FTS index. Drive,
+collection/view and record body retrieval remain unsupported here.
+
+Ask, Plan and Agent can request get_resource_content using a current-turn
+search handle. A distinct confirmation explicitly authorizes sending
+content within the listed canonical scope. The native host first obtains
+a bounded verified graph, then ranks only separately approved graph nodes
+using existing FTS5 and directed graph search ordering, depth and stable
+URI. The seed has priority. Search snippets are not sent as source text.
+At most four provider reads, 1024 UTF-8 bytes per excerpt, 6000 escaped
+JSON bytes and 2048 estimated tokens apply to the combined context.
+Unsupported, missing, stale or omitted sources may make the result
+incomplete. The provider-owned body is read live, not from FTS.
+The ranking is lexical/structural, not embedding similarity or a
+complete search of private bodies.
+
+The native receipt contains the exact serialized context, separated
+from conversation history; the inspector shows excerpts, revisions,
+partial markers and live navigation. Metadata citations use
+[[source:milo://owner/type/id]]; text citations use
+[[content:milo://owner/type/id]] and are active only with a corresponding
+same-turn delivered excerpt. Neither proves a model claim is correct.
+Historical excerpts and current live resources can differ. The current
+frontend is the trusted approval controller, and the grant is kept alive
+through model egress. This is not a cross-provider atomic snapshot.
+User replies may repeat disclosed information in conversation history.
+No new dependencies, vector store, or Wails RPC. CI and desktop
+acceptance must be verified before treating the stage as released.
