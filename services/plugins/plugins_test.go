@@ -136,6 +136,45 @@ func TestMovableViewPlacement(t *testing.T) {
 	}
 }
 
+func TestNavigationViewValidatesOwnedEditorActions(t *testing.T) {
+	m := basicManifest()
+	m.Permissions = []string{"action.register"}
+	activity := protocol.Entry{ID: fixture + ".activity", Title: "Activity"}
+	editor := protocol.Entry{ID: fixture + ".editor", Title: "Editor"}
+	open := protocol.Entry{ID: fixture + ".open", Title: "Open"}
+	m.Contributes.Activities = []protocol.Entry{activity}
+	m.Contributes.Editors = []protocol.Editor{{Entry: editor, Resource: true}}
+	m.Contributes.Actions = []protocol.Action{{Entry: open, Editor: editor.ID, AcceptsArguments: true}}
+	view := protocol.View{
+		Entry:    protocol.Entry{ID: fixture + ".sidebar", Title: "Sidebar"},
+		Activity: activity.ID, Region: "primary",
+		Navigation: &protocol.ViewNavigation{Action: open.ID, Resource: "root"},
+	}
+	m.Contributes.Views = []protocol.View{view}
+	if err := validateManifest(m, "linux-amd64"); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, modify := range map[string]func(*protocol.View){
+		"foreign action":           func(view *protocol.View) { view.Navigation.Action = "other.owner.open" },
+		"missing resource":         func(view *protocol.View) { view.Navigation.Resource = "" },
+		"resource over byte limit": func(view *protocol.View) { view.Navigation.Resource = strings.Repeat("ё", 257) },
+		"movable action row":       func(view *protocol.View) { view.Movable = true },
+		"secondary":                func(view *protocol.View) { view.Region = "secondary"; view.Activity = "" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			candidate := view
+			nav := *view.Navigation
+			candidate.Navigation = &nav
+			modify(&candidate)
+			m.Contributes.Views[0] = candidate
+			if err := validateManifest(m, "linux-amd64"); err == nil {
+				t.Fatal("invalid navigation accepted")
+			}
+		})
+	}
+}
+
 func TestSettingsPageValidation(t *testing.T) {
 	m := basicManifest()
 	page := protocol.Entry{ID: fixture + ".settings", Title: "Settings", Icon: "mail"}

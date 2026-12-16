@@ -12,7 +12,7 @@
     import * as Sidebar from "@milo-platform/ui/sidebar";
     import { ResizableHandle, ResizablePane, ResizablePaneGroup } from "@milo-platform/ui/resizable";
     import type { EditorManager } from "@milo-platform/workbench/editors/manager";
-    import type { EditorChoice, EditorWorkspace } from "@milo-platform/workbench/editors/model";
+    import { activeTab, type EditorChoice, type EditorWorkspace } from "@milo-platform/workbench/editors/model";
     import { useActions } from "@milo-platform/workbench/actions/context";
     import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
     const { translate: t } = useWorkbenchPresentation();
@@ -60,6 +60,7 @@
     const firstWithViews = $derived(activities.find(({ id }) => sidebars.primary.has(id)));
     const primaryViews = $derived(activity ? sidebars.primary.get(activity.id) ?? [] : []);
     const secondaryViews = $derived(sidebars.secondary);
+    const selectedTab = $derived(activeTab(editor.groups.find(({ id }) => id === editor.focusedGroupId)));
 
     function locationFor(id: string): SidebarLocation | undefined {
         if (sidebars.primary.has(id)) return "primary";
@@ -270,6 +271,7 @@
                 <SidebarPart
                     container={{ id: activity.id, location: "primary", title: activity.title, views: primaryViews }}
                     open={primaryOpen}
+                    activeTab={selectedTab}
                     state={viewState}
                     moves={sidebars.moves}
                     updateState={updateViewState}

@@ -180,6 +180,20 @@ export function connectPlugins(
             for (const entry of c.views ?? []) {
                 const icon = nativeCommandIcon(entry.icon ?? "");
                 if (entry.region === "primary" && entry.activity) {
+                    if (entry.navigation) {
+                        const { action } = entry.navigation;
+                        const resource = entry.navigation.resource || undefined;
+                        const editor = c.actions?.find(({ id }) => id === action)?.editor;
+                        if (!editor) throw new Error("Missing navigation editor action");
+                        add("view", {
+                            ...metadata(entry), kind: "navigation", activity: entry.activity,
+                            action: { id: action, args: resource ? { resource } : undefined },
+                        }, {
+                            icon,
+                            isActive: (tab) => tab?.ownerId === owner && tab.editorTypeId === editor && tab.resource === resource,
+                        });
+                        continue;
+                    }
                     const { refresh, attach } = createViewRefresh();
                     viewRefreshers.set(entry.id, refresh.run);
                     add("view", { ...metadata(entry), kind: "custom", region: "primary", activity: entry.activity, movable: entry.movable }, {

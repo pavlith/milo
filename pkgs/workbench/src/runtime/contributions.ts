@@ -50,7 +50,7 @@ export interface NavigationView extends ViewEntry {
     activity: string;
     action: ViewAction;
     region?: never;
-    isActive?: () => boolean;
+    isActive?: (tab?: EditorTab) => boolean;
 }
 
 type ViewPlacement =

@@ -75,9 +75,15 @@ type SearchProvider struct {
 
 type View struct {
 	Entry
-	Region   string `json:"region"`
-	Activity string `json:"activity,omitempty"`
-	Movable  bool   `json:"movable,omitempty"`
+	Region     string          `json:"region"`
+	Activity   string          `json:"activity,omitempty"`
+	Movable    bool            `json:"movable,omitempty"`
+	Navigation *ViewNavigation `json:"navigation,omitempty"`
+}
+
+type ViewNavigation struct {
+	Action   string `json:"action"`
+	Resource string `json:"resource,omitempty"`
 }
 
 type Editor struct {

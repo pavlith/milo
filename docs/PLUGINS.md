@@ -51,6 +51,12 @@ All contribution IDs are unique within the manifest and start with the plugin ID
 
 Editors are singletons by default. To open individual resources, declare an editor with `"resource": true` and an owned action with `"editor"` set to that editor ID and `"acceptsArguments": true`. Invoke the action with `bridge.invoke({ id, args: { resource } })` and the `action.invoke` grant. The action requires exactly one nonempty opaque string, up to 512 UTF-8 bytes. The renderer receives it as `surface.resource` on Linux and `tab.resource` in the trusted Android component. The Workbench uses the editor type and resource to focus an existing tab in the current group or open a new one. The plugin interprets the reference and checks it against its own data. Keep credentials and message bodies out of resource references.
 
+### Sidebar navigation contributions
+
+A primary view entry can include `navigation` with an `action` ID and an optional `resource` string. Milo renders the entry as a standard navigation item and selects it when the focused editor tab matches the action’s editor and resource. Reference an editor action declared by the same plugin. Resource editor actions require a nonempty resource of at most 512 UTF-8 bytes. Singleton editor actions omit `resource`. Navigation items belong to their activity and use the manifest order.
+
+Drive declares two navigation entries for its root and trash. Both reference the same owned editor action, with `root` and `trash` as their respective resources. The Workbench dispatches the action with the plugin owner and checks the requested editor through the existing runtime path. The resulting editor still runs in the isolated plugin surface. Packages with `navigation` require a Core that supports the field.
+
 ### Menu contributions
 
 Menus can contribute sections, groups, submenus, items and separators. A child can attach to `milo.workbench.file`, `milo.workbench.edit`, `milo.workbench.view`, `milo.workbench.help` or an eligible earlier item in its own manifest. Menu items and header actions reference an action declared by the same plugin. The Workbench may place header actions in its overflow menu to fit the window. An action can open an owned editor with an `editor` reference or be handled in Go. Set `acceptsArguments` for resource editor actions and backend actions that take string arguments. Search providers require a backend. Search results and notification buttons can reference the plugin's own actions. [Contribution Registry](WORKBENCH.md#contribution-registry)

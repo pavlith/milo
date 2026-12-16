@@ -155,4 +155,10 @@ export interface View {
     "region": string;
     "activity"?: string;
     "movable"?: boolean;
+    "navigation"?: ViewNavigation | null;
+}
+
+export interface ViewNavigation {
+    "action": string;
+    "resource"?: string;
 }

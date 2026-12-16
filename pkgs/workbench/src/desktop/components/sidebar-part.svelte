@@ -6,6 +6,7 @@
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { useActions } from "../../runtime/actions/context.ts";
     import { paneAction } from "../../runtime/actions/ids.ts";
+    import type { EditorTab } from "../../runtime/editors/model.ts";
     import type { ComponentView, NavigationView, ViewContainer } from "../../runtime/contributions.ts";
     import { useWorkbenchPresentation } from "../../shared/components/context.ts";
     import ShellAction from "../../shared/components/shell-action.svelte";
@@ -13,10 +14,11 @@
     import { reorderSidebarView, toggleViewState, type SidebarLocation, type ViewState } from "./sidebar-views.ts";
     import ViewPane from "./view-pane.svelte";
 
-    let { container, open, state, moves, relocate, updateState }: {
+    let { container, open, state, moves, relocate, updateState, activeTab }: {
         container: ViewContainer;
         open: boolean;
         state: ViewState;
+        activeTab?: EditorTab;
         moves: ReadonlyMap<string, SidebarLocation>;
         relocate: (id: string) => void;
         updateState: (state: ViewState) => void;
@@ -94,7 +96,7 @@
                 <Sidebar.GroupContent>
                     <Sidebar.Menu>
                         {#each navigation as item (item.id)}
-                            {@const isActive = item.isActive?.() ?? false}
+                            {@const isActive = item.isActive?.(activeTab) ?? false}
                             <Sidebar.MenuItem>
                                 <Sidebar.NavigationItem label={$t(item.title)} selected={isActive} disabled={actionDisabled(item)} onclick={() => void actions.invoke(item.action, item.owner)}>
                                     {#snippet icon()}{#if item.icon}<item.icon class="size-toolbar-icon" aria-hidden="true" />{/if}{/snippet}

@@ -18,5 +18,6 @@ export type {
     Manifest,
     Menu,
     SearchProvider,
-    View
+    View,
+    ViewNavigation
 } from "./models.js";

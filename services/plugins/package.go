@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/pavlith/milo/sdk/go/protocol"
+	"github.com/pavlith/milo/services/action"
 )
 
 const (
@@ -196,7 +197,7 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 		}
 		editors[item.ID] = item
 	}
-	actions := make(map[string]bool)
+	actions := make(map[string]protocol.Action)
 	for _, item := range c.Actions {
 		if err := check(item.Entry, true); err != nil {
 			return err
@@ -207,7 +208,7 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 			(item.EditorPlacement != "" && (item.EditorPlacement != "beside" || !editor.Resource)) {
 			return fmt.Errorf("action requires a grant and a backend or owned editor: %s", item.ID)
 		}
-		actions[item.ID] = true
+		actions[item.ID] = item
 	}
 	for _, item := range c.Views {
 		if err := check(item.Entry, true); err != nil {
@@ -216,6 +217,17 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 		if (item.Region != "primary" || !activities[item.Activity]) &&
 			(item.Region != "secondary" || item.Activity != "" || item.Movable) {
 			return fmt.Errorf("invalid view placement: %s", item.ID)
+		}
+		if nav := item.Navigation; nav != nil {
+			definition := actions[nav.Action]
+			var args map[string]string
+			if nav.Resource != "" {
+				args = map[string]string{"resource": nav.Resource}
+			}
+			if item.Region != "primary" || item.Movable || definition.Editor == "" ||
+				!action.ValidArguments(args) || !validEditorArguments(definition.AcceptsArguments, args) {
+				return fmt.Errorf("invalid navigation action or resource: %s", item.ID)
+			}
 		}
 	}
 	if !frontend && len(c.Editors)+len(c.Views)+len(c.Panels)+len(c.StatusItems)+len(c.SettingsPages) > 0 {
@@ -232,7 +244,7 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 		if err := check(item.Entry, true); err != nil {
 			return err
 		}
-		if !actions[item.Action] {
+		if actions[item.Action].ID == "" {
 			return fmt.Errorf("invalid header action reference: %s", item.Action)
 		}
 	}
@@ -261,7 +273,7 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 		case "group", "submenu", "separator", "item":
 			parent := parents[item.Parent]
 			if !slices.Contains([]string{"section", "group", "submenu"}, parent) ||
-				(item.Kind == "item" && !actions[item.Action]) || (item.Kind != "item" && item.Action != "") {
+				(item.Kind == "item" && actions[item.Action].ID == "") || (item.Kind != "item" && item.Action != "") {
 				return fmt.Errorf("invalid menu parent or action: %s", item.ID)
 			}
 		default:

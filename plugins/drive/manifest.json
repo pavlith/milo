@@ -34,11 +34,20 @@
         ],
         "views": [
             {
-                "id": "pavlith.drive.sidebar",
-                "title": "Drive",
-                "titleKey": "title",
+                "id": "pavlith.drive.home",
+                "title": "My Drive",
+                "titleKey": "home",
                 "region": "primary",
-                "activity": "pavlith.drive.activity"
+                "activity": "pavlith.drive.activity",
+                "navigation": { "action": "pavlith.drive.open", "resource": "root" }
+            },
+            {
+                "id": "pavlith.drive.trash-view",
+                "title": "Trash",
+                "titleKey": "trash",
+                "region": "primary",
+                "activity": "pavlith.drive.activity",
+                "navigation": { "action": "pavlith.drive.open", "resource": "trash" }
             }
         ],
         "editors": [
