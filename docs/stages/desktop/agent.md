@@ -169,3 +169,16 @@ local receipt. Reusing the same fragment marker for different delivered
 revisions or text leaves the marker inert. Later metadata leaves the earlier
 fragment receipt available. Resource and fragment details come from the
 receipt, and the current source opens through its owner. [Release consolidation](lc13.md)
+
+
+## AI Audio — bounded speech transport
+
+The desktop registers a separate `services/audio` Wails service. Its two optional capabilities are recorded speech transcription (editable text only) and explicit text synthesis (MP3). Audio never invokes agent tools or submits chat prompts. No recordings or speech files are persisted by this service.
+
+Configure independently of the text provider:
+- `MILO_AUDIO_BASE_URL`: OpenAI-compatible base URL (default https://api.openai.com/v1).
+- `MILO_AUDIO_API_KEY`: required for non-loopback hosts; never reuse ChatGPT account tokens.
+- `MILO_AUDIO_TRANSCRIPTION_MODEL`: explicitly opt in to transcription (for OpenAI, gpt-transcribe).
+- `MILO_AUDIO_SPEECH_MODEL` and `MILO_AUDIO_VOICE`: opt in to a provider-supported /audio/speech model and voice. No deprecated OpenAI TTS model is selected by default.
+
+The service enforces HTTPS except loopback HTTP, no redirects, bounded requests/responses, cancellation and at most two concurrent requests. It does not silently switch providers. Live microphone capture, playback, device settings, native WebView permission handling and realtime voice sessions are separate UI/transport work; the current RPC supports completed recordings only. An API account is separate from ChatGPT subscription usage.
