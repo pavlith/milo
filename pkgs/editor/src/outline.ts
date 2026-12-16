@@ -4,7 +4,7 @@ import { Selection } from "@tiptap/pm/state";
 import { validBlockID } from "./blocks.ts";
 import { TableOfContents } from "./extensions.ts";
 
-export type OutlineHeading = { id: string; level: 1 | 2 | 3; title: string };
+export type OutlineHeading = { id: string | null; pos: number; level: 1 | 2 | 3; title: string };
 export type OutlineLabels = { title: string; empty: string; untitled: string };
 const maxOutlineHeadings = 128;
 
@@ -13,14 +13,14 @@ const maxOutlineHeadings = 128;
 export function documentOutline(doc: PMNode, limit = maxOutlineHeadings): OutlineHeading[] {
     const entries: OutlineHeading[] = [];
     const bounded = Number.isSafeInteger(limit) ? Math.min(maxOutlineHeadings, Math.max(0, limit)) : 0;
-    doc.descendants(node => {
+    doc.descendants((node, pos) => {
         if (entries.length >= bounded) return false;
         if (node.type.name !== "heading") return true;
         const id: unknown = node.attrs.blockId;
         const level: unknown = node.attrs.level;
-        if (validBlockID(id) && (level === 1 || level === 2 || level === 3)) {
+        if (level === 1 || level === 2 || level === 3) {
             const title = node.textBetween(0, node.content.size, " ", " ").replace(/\s+/gu, " ").trim().slice(0, 160);
-            entries.push({ id, level, title });
+            entries.push({ id: validBlockID(id) ? id : null, pos, level, title });
         }
         return false;
     });
@@ -39,6 +39,20 @@ export function navigateToHeading(editor: Pick<Editor, "state" | "view">, id: st
         return position === undefined;
     });
     if (position === undefined) return false;
+    return navigateToPosition(editor, position);
+}
+
+/** Draft headings have no persisted Block ID yet. Their position is usable only
+ * while the live document still contains the exact expected heading. */
+export function navigateToOutlineHeading(editor: Pick<Editor, "state" | "view">, item: OutlineHeading): boolean {
+    if (item.id) return navigateToHeading(editor, item.id);
+    const node = editor.state.doc.nodeAt(item.pos);
+    if (!node || node.type.name !== "heading" || node.attrs.blockId != null || node.attrs.level !== item.level ||
+        node.textBetween(0, node.content.size, " ", " ").replace(/\s+/gu, " ").trim().slice(0, 160) !== item.title) return false;
+    return navigateToPosition(editor, item.pos);
+}
+
+function navigateToPosition(editor: Pick<Editor, "state" | "view">, position: number): boolean {
     const resolved = editor.state.doc.resolve(position + 1);
     // Expand enclosing toggle blocks so nested headings become visible.
     for (let depth = 1; depth < resolved.depth; depth++) {
@@ -82,11 +96,11 @@ export function hostedTableOfContents(labels: () => OutlineLabels) {
                         const button = document.createElement("button");
                         button.type = "button";
                         button.textContent = entry.title || words.untitled;
-                        button.dataset.blockId = entry.id;
+                        if (entry.id) button.dataset.blockId = entry.id;
                         button.addEventListener("click", event => {
                             event.preventDefault();
                             event.stopPropagation();
-                            navigateToHeading(editor, entry.id);
+                            navigateToOutlineHeading(editor, entry);
                         });
                         item.append(button);
                         list.append(item);

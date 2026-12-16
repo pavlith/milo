@@ -7,7 +7,7 @@ import { history, undo, redo } from "@tiptap/pm/history";
 import { editorKit, checkedContent } from "../src/schema.ts";
 import { blockAction, moveBlocks, selectedBlocks, setBlockBackground, setAttachmentLayout, updateBookmark, turnBlocksInto } from "../src/block-actions.ts";
 import { serializeBlocks, deserializeBlocks, pasteBlocks } from "../src/block-clipboard.ts";
-import { documentOutline, navigateToHeading } from "@milo-platform/editor/outline";
+import { documentOutline, navigateToHeading, navigateToOutlineHeading } from "@milo-platform/editor/outline";
 import { BlockIdentity } from "../src/extensions.ts";
 import { assignBlockIDs, blockIDs } from "../src/blocks.ts";
 
@@ -454,7 +454,7 @@ test("table of contents is an addressable atom without copied heading snapshots"
     checkedContent({version:1,content:state.doc.toJSON()});
     const items = documentOutline(state.doc);
     assert.deepEqual(items.map(item => [item.id, item.level, item.title]),
-        [[third, 1, "Overview"], [second, 2, "Nested"]]);
+        [[third, 1, "Overview"], [second, 2, "Nested"], [null, 3, "Draft"]]);
     assert.deepEqual(documentOutline(state.doc, 1).map(item=>item.id),[third]);
     let focused = false;
     const editor = { get state(){return state;},view:{
@@ -466,6 +466,10 @@ test("table of contents is an addressable atom without copied heading snapshots"
     assert.equal(state.selection.$from.parent.attrs.blockId, second);
     assert.equal(focused,true);
     assert.equal(navigateToHeading(editor, "f".repeat(32)),false);
+    assert.equal(navigateToOutlineHeading(editor, items[2]), true);
+    assert.equal(state.selection.$from.parent.attrs.blockId, null);
+    const wrongDraft = { ...items[2], title: "Not the current draft" };
+    assert.equal(navigateToOutlineHeading(editor, wrongDraft), false);
     state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 0)));
     const clipboard = serializeBlocks(state);
     assert.equal(typeof clipboard,"string");
