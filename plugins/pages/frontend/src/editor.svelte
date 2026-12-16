@@ -27,7 +27,7 @@
     let t = $derived(translator(locale));
     let labels = $derived({
         editor: t("editor"), toolbar: t("toolbar"), bold: t("bold"), italic: t("italic"), heading: t("heading"),
-        bullets: t("bullets"), ordered: t("ordered"), quote: t("quote"), code: t("code"), table: t("table"),
+        bullets: t("bullets"), ordered: t("ordered"), quote: t("quote"), callout: t("callout"), divider: t("divider"), code: t("code"), table: t("table"),
         addRow: t("addRow"), deleteTable: t("deleteTable"), undo: t("undo"), redo: t("redo"), invalid: t("invalid"),
         reference: t("reference"), referenceAddress: t("referenceAddress"), referenceLabel: t("referenceLabel"),
         insertReference: t("insertReference"), paragraph: t("paragraph"), heading1: t("heading1"), heading2: t("heading2"),

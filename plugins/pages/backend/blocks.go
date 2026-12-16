@@ -29,6 +29,18 @@ CREATE INDEX document_blocks_collection ON document_blocks(collection_id,id)
  WHERE active=1 AND kind='collectionEmbed';
 `
 
+// Keep the table and its record foreign keys in place when extending the
+// projection. Go's addressableBlock allowlist owns the editor node types.
+const blockKindSchema = `
+DROP INDEX document_blocks_collection;
+ALTER TABLE document_blocks RENAME COLUMN kind TO previous_kind;
+ALTER TABLE document_blocks ADD COLUMN kind TEXT NOT NULL DEFAULT 'paragraph' CHECK(length(kind) BETWEEN 1 AND 96);
+UPDATE document_blocks SET kind=previous_kind;
+ALTER TABLE document_blocks DROP COLUMN previous_kind;
+CREATE INDEX document_blocks_collection ON document_blocks(collection_id,id)
+ WHERE active=1 AND kind='collectionEmbed';
+`
+
 type blockEntry struct {
 	id, kind             string
 	position             int
@@ -36,7 +48,12 @@ type blockEntry struct {
 }
 
 func addressableBlock(kind string) bool {
-	return kind == "paragraph" || kind == "heading" || kind == "codeBlock" || kind == "collectionEmbed"
+	switch kind {
+	case "paragraph", "heading", "codeBlock", "collectionEmbed", "horizontalRule", "callout":
+		return true
+	default:
+		return false
+	}
 }
 
 // Walk only actual editor nodes, never arbitrary extension attributes.

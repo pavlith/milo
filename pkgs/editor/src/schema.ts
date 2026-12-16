@@ -5,7 +5,7 @@ import { Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import { columnResizing } from "@tiptap/pm/tables";
 import { blockIDs } from "@milo-platform/editor/blocks";
-import { BlockIdentity, ResourceReference, CollectionEmbed, TextColor, Highlight, BlockBackground, validEditorColor, validReference, validCollectionEmbed } from "./extensions.ts";
+import { BlockIdentity, ResourceReference, CollectionEmbed, Callout, TextColor, Highlight, BlockBackground, validEditorColor, validReference, validCollectionEmbed } from "./extensions.ts";
 import { parseDocument, serializeDocument, type Node, type RichDocument, type Attributes } from "@milo-platform/editor/document";
 
 const cellMinWidth = 64;
@@ -27,7 +27,7 @@ export function editorKit(collectionEmbed = CollectionEmbed, resourceReference =
             listKeymap: false,
         }),
         ResizableTable,
-        TableRow, TableHeader, TableCell, BlockIdentity, BlockBackground, TextColor, Highlight, resourceReference, collectionEmbed,
+        TableRow, TableHeader, TableCell, BlockIdentity, Callout, BlockBackground, TextColor, Highlight, resourceReference, collectionEmbed,
     ];
 }
 
@@ -46,6 +46,8 @@ function inspect(node: Node, schema: Schema) {
     const attrs = node.attrs ?? {};
     if (attrs.background != null && !validEditorColor(attrs.background)) invalid();
     if (node.type === "resourceReference" && !validReference(attrs.uri, attrs.label)) invalid();
+    if ((node.type === "callout" || node.type === "horizontalRule") && node.marks !== undefined) invalid();
+    if (node.type === "horizontalRule" && node.content !== undefined) invalid();
     if (node.type === "collectionEmbed" &&
         (!validCollectionEmbed(attrs.collectionId, attrs.viewId) || node.content !== undefined || node.marks !== undefined)) invalid();
     // Prevent arbitrary CSS/DOM values in table widths and numeric attributes.

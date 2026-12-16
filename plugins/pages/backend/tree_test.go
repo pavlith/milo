@@ -13,7 +13,7 @@ import (
 func TestPageTreeMigrationAndNestedPages(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	// Construct an actual v1 release profile, then exercise the v2 migration.
+	// Construct an actual v1 release profile, then exercise migrations through the current schema.
 	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema)
 	must(t, err)
 	old := &Store{DB: db}
@@ -26,7 +26,7 @@ func TestPageTreeMigrationAndNestedPages(t *testing.T) {
 	defer func() { _ = s.Close() }()
 	var version int
 	must(t, s.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
-	if version != 2 { t.Fatalf("schema version: %d", version) }
+	if version != 3 { t.Fatalf("schema version: %d", version) }
 	root, err := s.ListTree(ctx, TreeListRequest{})
 	must(t, err)
 	if len(root.Items) != 1 || root.Items[0].ID != original { t.Fatalf("migrated root: %+v", root) }

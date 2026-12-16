@@ -72,3 +72,9 @@ SQLite tests cover stale revisions, a retry, oversized-destination rollback, ret
 Pages exposes a themed palette in the shared formatting controls. Text color and highlight format a text range. Background applies to selected top-level paragraphs, headings and code blocks. The editor and backend accept the same palette values. The shared renderer uses theme tokens and stored values survive readonly rendering, duplication, clipboard transfers and conversions between paragraphs and headings.
 
 Go and editor tests cover palette validation, persistent IDs, mark preservation and clearing a background. EN/RU checks passed, and the Linux package assembled and passed package validation. Chromium exercised applying all three styles through the floating palette.
+
+### P01c.3 — Addressable callouts and dividers
+
+Slash commands insert Callout and Divider. A callout wraps editable blocks and has its own persistent address. A divider inserted at a saved paragraph keeps the paragraph's identity and receives its own address on save. Both types use existing block commands, cross-page transfer and resource projection.
+
+Schema v3 updates the block-kind column in place. The migration preserves block IDs, record foreign keys and collection embed indexing. Go validates callout children and divider shape alongside the editor schema. SQLite tests opened a v2 profile with a record bound to a block and verified referential integrity and new kinds after the upgrade. Editor tests cover insertion, identity preservation, duplication and invalid children. Workbench and Pages Svelte checks, EN/RU checks and the Linux package passed. Chromium exercised both slash commands in packaged Pages.

@@ -1,4 +1,4 @@
-import { filterSlash, matchSlash, moveSlash, slashCommands, slashGroups, insertCollectionAtParagraph } from "../src/slash-commands.ts";
+import { executeSlash, filterSlash, matchSlash, moveSlash, slashCommands, slashGroups, insertCollectionAtParagraph } from "../src/slash-commands.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getSchema } from "@tiptap/core";
@@ -232,4 +232,39 @@ test("color formatting preserves block identity and validates the stored palette
     const invalid = heading.doc.toJSON();
     invalid.content[0].content[0].marks[0].attrs = {color: "url(https://example.test/)"};
     assert.throws(() => checkedContent({version: 1, content: invalid}));
+});
+
+test("divider insertion keeps a persisted paragraph and allocates an address for the divider", () => {
+    const node = paragraph(first, "/divider");
+    const doc = schema.nodes.doc.create(null, [node]);
+    let state = EditorState.create({schema, doc, selection: TextSelection.create(doc, node.nodeSize - 1)});
+    const editor = {
+        isEditable: true,
+        get state() { return state; },
+        commands: { command(fn) {
+            const tr = state.tr;
+            const accepted = fn({tr, dispatch: () => {}});
+            if (accepted) state = state.apply(tr);
+            return accepted;
+        } },
+    };
+    assert.equal(executeSlash(editor, matchSlash(state), "divider"), true);
+    assert.equal(state.doc.lastChild.type.name, "horizontalRule");
+    assert.deepEqual(ids(state), [first]);
+    const saved = assignBlockIDs({version: 1, content: state.doc.toJSON()}, () => second);
+    assert.deepEqual([...blockIDs(saved)], [first, second]);
+    checkedContent(saved);
+});
+
+test("callout and nested paragraph identities survive movement and clear together on duplicate", () => {
+    const callout = schema.nodes.callout.create({blockId: first}, paragraph(second, "note"));
+    const state = stateFor(callout, paragraph(third, "after"));
+    const moved = state.apply(blockAction(state, "moveBlockDown"));
+    assert.deepEqual(ids(moved), [third, first, second]);
+    const copy = moved.apply(blockAction(moved, "duplicateBlock"));
+    assert.deepEqual(ids(copy), [third, first, second]);
+    assert.equal(copy.doc.lastChild.type.name, "callout");
+    assert.equal(copy.doc.lastChild.textContent, "note");
+    checkedContent({version: 1, content: copy.doc.toJSON()});
+    assert.throws(() => checkedContent({version: 1, content: {type: "doc", content: [{type: "callout", content: [{type: "text", text: "Loose text"}]}]}}));
 });

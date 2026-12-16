@@ -68,6 +68,8 @@
     "heading": "Heading",
     "bullets": "Bulleted list",
     "ordered": "Numbered list",
+    "callout": "Callout",
+    "divider": "Divider",
     "quote": "Quote",
     "code": "Code block",
     "table": "Table",

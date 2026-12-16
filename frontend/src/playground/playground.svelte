@@ -32,7 +32,7 @@
     const columns = [{ value: "todo" as const, label: "To do" }, { value: "done" as const, label: "Done" }];
     const tableColumns = [{ id: "title", title: "Title" }, { id: "status", title: "Status" }];
     let richDocument = $state.raw(emptyDocument());
-    const editorLabels = { editor: "Rich text", toolbar: "Text formatting", bold: "Bold", italic: "Italic", heading: "Heading", bullets: "Bullets", ordered: "Numbered list", quote: "Quote", code: "Code", table: "Table", addRow: "Add row", deleteTable: "Delete table", undo: "Undo", redo: "Redo", invalid: "Unsupported or oversized document", reference: "Reference", referenceAddress: "Resource address", referenceLabel: "Display label", insertReference: "Insert reference", paragraph: "Text", heading1: "Heading 1", heading2: "Heading 2", heading3: "Heading 3", slashMenu: "Insert block", slashEmpty: "No matching commands", cancel: "Cancel" };
+    const editorLabels = { editor: "Rich text", toolbar: "Text formatting", bold: "Bold", italic: "Italic", heading: "Heading", bullets: "Bullets", ordered: "Numbered list", quote: "Quote", callout: "Callout", divider: "Divider", code: "Code", table: "Table", addRow: "Add row", deleteTable: "Delete table", undo: "Undo", redo: "Redo", invalid: "Unsupported or oversized document", reference: "Reference", referenceAddress: "Resource address", referenceLabel: "Display label", insertReference: "Insert reference", paragraph: "Text", heading1: "Heading 1", heading2: "Heading 2", heading3: "Heading 3", slashMenu: "Insert block", slashEmpty: "No matching commands", cancel: "Cancel" };
     let dark = $state(false);
     let density = $state<Density>("compact");
     let width = $state("auto");

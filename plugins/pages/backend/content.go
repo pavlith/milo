@@ -149,6 +149,15 @@ func validEditorColor(value any) bool {
 	return ok && (color == "blue" || color == "green" || color == "amber" || color == "red")
 }
 
+func validWorkspaceBlock(kind string) bool {
+	switch kind {
+	case "paragraph", "heading", "blockquote", "bulletList", "orderedList", "codeBlock", "horizontalRule", "table", "collectionEmbed", "callout":
+		return true
+	default:
+		return false
+	}
+}
+
 func validateNode(value any, root bool, ids map[string]bool) error {
 	node, ok := value.(map[string]any)
 	if !ok || !only(node, "type", "attrs", "content", "marks", "text") {
@@ -176,6 +185,31 @@ func validateNode(value any, root bool, ids map[string]bool) error {
 	}
 	if (kind == "tableCell" || kind == "tableHeader") && !validTableCell(attrs) {
 		return local.Invalid()
+	}
+	if kind == "horizontalRule" || kind == "callout" {
+		if !only(attrs, "blockId") {
+			return local.Invalid()
+		}
+		if _, marked := node["marks"]; marked {
+			return local.Invalid()
+		}
+		raw, hasContent := node["content"]
+		if kind == "horizontalRule" && hasContent {
+			return local.Invalid()
+		}
+		if kind == "callout" {
+			children, ok := raw.([]any)
+			if !ok || len(children) == 0 {
+				return local.Invalid()
+			}
+			for _, child := range children {
+				block, _ := child.(map[string]any)
+				childKind, _ := block["type"].(string)
+				if !validWorkspaceBlock(childKind) {
+					return local.Invalid()
+				}
+			}
+		}
 	}
 	if kind == "collectionEmbed" {
 		collectionID, ok := attrs["collectionId"].(string)

@@ -119,3 +119,13 @@ export const BlockBackground = Extension.create({
         } }];
     },
 });
+
+export const Callout = Node.create({
+    name: "callout",
+    group: "block",
+    content: "block+",
+    marks: "",
+    defining: true,
+    parseHTML() { return [{ tag: "aside[data-milo-callout]" }]; },
+    renderHTML() { return ["aside", { "data-milo-callout": "" }, 0]; },
+});

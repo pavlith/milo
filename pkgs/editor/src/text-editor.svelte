@@ -15,9 +15,9 @@
 -->
 <!-- Modified for Milo: local kit, JSON ownership, abort-bound lifecycle and toolbar. -->
 <script lang="ts">
-    import { Braces, Database, Heading1, Heading2, Heading3, Link, List, ListOrdered, Pilcrow, Quote, Table } from "@lucide/svelte";
+    import { Braces, Database, Heading1, Heading2, Heading3, Link, List, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
     import { Editor } from "@tiptap/core";
-    import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+    import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
     import { onMount, untrack, type Snippet } from "svelte";
     import type { EditorState, Transaction } from "@tiptap/pm/state";
     import { Button } from "@milo-platform/ui/button";
@@ -52,7 +52,7 @@
         mountCollectionEmbed?: CollectionEmbedMount;
         mountResourceReference?: ResourceReferenceMount;
         collectionPicker?: Snippet<[(collectionId: string, viewId: string | null) => boolean, () => void]>;
-        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string };
+        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string };
     }
 
     let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker }: Props = $props();
@@ -68,7 +68,7 @@
     let dragging: EditorState | undefined;
     const dragType = "application/x-milo-editor-blocks";
     const commandIcons = { paragraph: Pilcrow, heading1: Heading1, heading2: Heading2, heading3: Heading3,
-        bullets: List, ordered: ListOrdered, quote: Quote, code: Braces, table: Table, reference: Link, collection: Database };
+        bullets: List, ordered: ListOrdered, quote: Quote, callout: NotebookText, divider: Minus, code: Braces, table: Table, reference: Link, collection: Database };
     const menuActions = ["duplicateBlock", "moveBlockUp", "moveBlockDown", "deleteBlock"] as const;
     let blockRange = $derived.by(() => {
         void transaction;
@@ -297,22 +297,26 @@
         let position: number | undefined, atom = false;
         editor.state.doc.descendants((node, pos) => {
             if (isAddressableBlock(node.type.name) && node.attrs.blockId === id) {
-                atom = node.type.name === "collectionEmbed";
+                atom = node.isAtom;
                 position = atom ? pos : pos + 1;
             }
             return position === undefined;
         });
         if (position === undefined) return false;
-        return atom ? editor.chain().setNodeSelection(position).focus().scrollIntoView().run()
-            : editor.commands.focus(position, { scrollIntoView: true });
+        const target = position;
+        return atom ? editor.chain().setNodeSelection(target).focus().scrollIntoView().run()
+            : editor.commands.command(({ tr }) => {
+                tr.setSelection(Selection.near(tr.doc.resolve(target))).scrollIntoView();
+                return true;
+            }) && editor.commands.focus();
     }
     export function selectedBlockID(): string | undefined {
         const selection = editor?.state.selection;
         if (!selection) return;
-        if (selection instanceof NodeSelection && selection.node.type.name === "collectionEmbed" && validBlockID(selection.node.attrs.blockId)) return selection.node.attrs.blockId as string;
+        if (selection instanceof NodeSelection && isAddressableBlock(selection.node.type.name) && validBlockID(selection.node.attrs.blockId)) return selection.node.attrs.blockId as string;
         for (let depth = selection.$from.depth; depth >= 0; depth--) {
             const node = selection.$from.node(depth);
-            if (node.isTextblock && validBlockID(node.attrs.blockId)) return node.attrs.blockId as string;
+            if (isAddressableBlock(node.type.name) && validBlockID(node.attrs.blockId)) return node.attrs.blockId as string;
         }
     }
     export function setContent(newContent: RichDocument): void { content = newContent; }
@@ -689,6 +693,9 @@
     .editor-surface :global(ul) { list-style: disc; padding-inline-start: 1.5rem; }
     .editor-surface :global(ol) { list-style: decimal; padding-inline-start: 1.5rem; }
     .editor-surface :global(blockquote) { border-inline-start: 3px solid var(--border); padding-inline-start: .75rem; }
+    .editor-surface :global([data-milo-callout]) { margin-block: .5rem; border-inline-start: 3px solid var(--status-info); border-radius: var(--radius); background: var(--muted); padding: .5rem .75rem; }
+    .editor-surface :global(hr) { border: 0; border-top: 1px solid var(--border); margin-block: 1rem; }
+    .editor-surface :global(hr.ProseMirror-selectednode) { border-color: var(--ring); }
     .editor-surface :global(pre) { background: var(--muted); padding: .75rem; white-space: pre-wrap; }
     .editor-surface :global(.tableWrapper) { overflow-x: auto; }
     .editor-surface :global(.milo-rich-content[contenteditable="true"].resize-cursor) { cursor: col-resize; }
