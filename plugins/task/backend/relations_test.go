@@ -99,7 +99,7 @@ func TestCanonicalResourceLinksReopen(t *testing.T) {
 	}
 	var version int
 	must(t, s.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
-	if version != 9 {
+	if version != 10 {
 		t.Fatal(version)
 	}
 	var oldColumns int
