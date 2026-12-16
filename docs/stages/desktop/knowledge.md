@@ -59,11 +59,33 @@ indexes and AI disclosure scopes remain separate stages.
 Verification: unit and Desktop lifecycle tests added. SDK, Go, Linux CI and
 native acceptance remain pending.
 
+## K03a — directed relations and backlinks
+
+The second SQLite migration creates a directed, typed relation index with
+composite foreign keys to both resource projections. The source owner can
+publish or remove its own outgoing edges. Link is idempotent, requires both
+projections and rejects self-links; Unlink is idempotent. Explicit removal of
+either projection cascades to its incident edges atomically. Provider shutdown
+does not delete persisted projections or edges. Existing domain-owned links
+remain authoritative in their own stores.
+
+Trusted native consumers can request outgoing or incoming index candidates
+with bounded keyset pagination (up to 100 edges per page). This is not a
+permission or live-object lookup: the consumer must separately authorize the
+seed and every endpoint, and resolve live data before any disclosure.
+No graph results, titles or relationship metadata are exposed to plugins or
+model providers in K03a. Cross-provider adapter registration, reconciliation,
+authorization and plugin UI integration belong to K03b.
+
+Verification: unit tests cover owner boundaries, missing endpoints, duplicate
+links, self-links, backwards lookup, page limits, cascading deletion, K02
+migration and persistence. Go/CI execution remains pending.
+
 ## Subsequent increments (proposed)
 
 | Stage | Scope |
 | --- | --- |
-| K03 | Cross-resource relations and backlinks; project existing plugin-owned links without duplicating authority |
+| K03b | Authorized plugin adapters and reconciliation; project existing domain-owned links without duplicating authority |
 | E01 | Shared editor package using selected Huly/Tiptap patterns, after dependency and license review |
 | D01–D04 | Documents plugin, durable block identity, typed collections and embedded views using existing View components |
 | K04–K06 | Local graph view, full-text and optional vector indexing with explicit source scopes and deletion |

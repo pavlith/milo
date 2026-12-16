@@ -4,6 +4,8 @@
 
 ## Active work
 
+- K03a adds directed relations, reverse lookup, bounded cursor pagination and cascading projection deletion to Knowledge. Plugin adapters and reconciliation remain K03b; verification pending. [Knowledge foundation](stages/desktop/knowledge.md#k03a--directed-relations-and-backlinks)
+
 - K02 adds the Desktop Knowledge module, private SQLite projections and trusted owner-scoped provider leases. Plugin bridge, indexing, relations and AI access remain later work. Verification pending. [Knowledge foundation](stages/desktop/knowledge.md#k02--native-storage-and-provider-leases)
 
 - K01 adds a stable owner/type/id resource identity to both SDKs without changing API v1 or plugin storage. Contract verification pending. [Knowledge foundation](stages/desktop/knowledge.md)

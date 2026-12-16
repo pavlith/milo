@@ -24,7 +24,7 @@ CREATE TABLE resources (
 type store struct{ db *sql.DB }
 
 func openStore(ctx context.Context, dir string) (*store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "knowledge.sqlite", []string{schema})
+	db, err := local.OpenSQLite(ctx, dir, "knowledge.sqlite", []string{schema, relationSchema})
 	if err != nil {
 		return nil, err
 	}
