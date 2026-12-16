@@ -61,7 +61,7 @@ func TestDriveKnowledgeContent(t *testing.T) {
 	file, err := readContent(request)
 	must(t, err)
 	want := "body: unsupported\nname: Notes.txt\nkind: file\nsize: 12 bytes\nMIME: text/plain"
-	if !file.Supported || !file.Partial || file.Text != want {
+	if !file.Supported || file.FragmentID != "entry-metadata" || !file.Partial || file.Text != want {
 		t.Fatalf("unexpected file projection: %+v", file)
 	}
 	must(t, store.Move(ctx, Location{Ref: Ref{ID: fileID, Revision: 1}, Parent: folderID, Name: "Moved.txt"}))
@@ -78,7 +78,7 @@ func TestDriveKnowledgeContent(t *testing.T) {
 	folderRequest.Revision = "1"
 	folder, err := readContent(folderRequest)
 	must(t, err)
-	if !folder.Supported || folder.Partial || folder.Text != "name: Проекты\nkind: folder" {
+	if !folder.Supported || folder.FragmentID != "entry-metadata" || folder.Partial || folder.Text != "name: Проекты\nkind: folder" {
 		t.Fatalf("unexpected folder projection: %+v", folder)
 	}
 	folderRequest.MaxBytes = len("name: П") + 1

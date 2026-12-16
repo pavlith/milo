@@ -32,7 +32,7 @@ func knowledgeContent(s *Store, ctx context.Context, input json.RawMessage) (pro
 	if isFile {
 		text = fmt.Sprintf("body: unsupported\n%s\nsize: %d bytes\nMIME: %s", text, entry.Size, entry.MIME)
 	}
-	result, ok := protocol.BoundResourceContent(request, text, isFile)
+	result, ok := protocol.BoundResourceFragment(request, "entry-metadata", text, isFile)
 	if !ok {
 		return protocol.IntegrationResult{}, local.Invalid()
 	}
