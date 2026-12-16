@@ -2,11 +2,14 @@
     import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { ErrorState } from "@milo-platform/ui/error-state";
+    import { EntityActionMenu } from "@milo-platform/ui/action-menu";
+    import FileOperation from "../../shared/file-operation.svelte";
+    import { entryActions, errorLabel, resourceKey } from "../../shared/desktop-presentation";
     import { createTableColumns, DataTable, TableText, TableToolbar, type ColumnStorage, type TableColumn } from "@milo-platform/view/table";
     import { DateValue, EntityLabel, EntityLink } from "@milo-platform/view/presentation";
     import { paged } from "@milo-platform/view/pagination";
     import { sizeLabel, type Entry } from "../../shared/client";
-    import { desktopClient, cloudRoot, cloudTrash, type Bridge } from "../../shared/desktop-client";
+    import { desktopClient, cloudRoot, cloudTrash, cloudShared, cloudRecent, type Bridge, type Preferences } from "../../shared/desktop-client";
     import { translator, type Locale } from "../../shared/i18n";
     import FileIcon from "@lucide/svelte/icons/file";
     import FolderIcon from "@lucide/svelte/icons/folder";
@@ -18,7 +21,10 @@
     let t = $derived(translator(locale));
     let sortKey = $state("name");
     let foldersFirst = $state(true);
-    let error = $state(false);
+    let error = $state("");
+    let operations: FileOperation;
+    let prefs = $state.raw<Preferences>();
+    const writable = $derived(resource !== cloudTrash && resource !== cloudShared && resource !== cloudRecent);
     const tableId = "drive.cloud";
     const schema = $derived<TableColumn[]>([
         { id: "name", title: t("name"), sortable: true, hideable: false },
@@ -40,8 +46,8 @@
     });
     $effect(() => {
         const id = resource;
-        if (id === cloudRoot) client.title(t("yandex"), "folder");
-        else if (id === cloudTrash) client.title(t("trash"), "folder");
+        const key = resourceKey(id);
+        if (key) client.title(t(key), "folder");
         else {
             const scope = new AbortController();
             void client.entry(id, scope.signal).then(entry => {
@@ -51,13 +57,33 @@
         }
     });
     async function open(entry: Entry) {
-        error = false;
+        if (entry.trashed) return;
+        error = "";
         try {
             if (entry.kind === "folder") await client.open(entry.id);
             else await client.beginTransfer("download", entry.id);
-        } catch { error = true; }
+        } catch (cause) { error = errorLabel(cause, t); }
     }
-    onMount(() => bridge.onDataChanged(() => { void entries.refresh(); }));
+    function actions(entry: Entry) {
+        return entryActions(entry, t, op => operations.show(op, [entry]),
+            entry.kind === "folder" ? () => void open(entry) : undefined,
+            entry.kind === "file" ? () => void open(entry) : undefined);
+    }
+    async function upload() {
+        error = "";
+        try { await client.beginTransfer("uploadFiles", resource); }
+        catch (cause) { error = errorLabel(cause, t); }
+    }
+    onMount(() => {
+        const scope = new AbortController();
+        const loadPrefs = () => void client.preferences(scope.signal).then(value => {
+            if (!scope.signal.aborted) prefs = value;
+        }).catch(() => {});
+        loadPrefs();
+        const release = bridge.onDataChanged(() => { void entries.refresh(); loadPrefs(); });
+        const refresh = bridge.onRefresh(() => { void entries.refresh(); });
+        return () => { scope.abort(); release(); refresh(); };
+    });
     function refresh() { void entries.refresh(); }
 </script>
 
@@ -65,14 +91,24 @@
     <TableToolbar label={t("view")} actions={refreshAction}
         columns={{ columns, title: t("columns"), resetLabel: t("resetColumns"),
             moveLabel: (title) => t("moveColumn") + " · " + title, hint: t("moveColumnHint") }} />
-    {#if error}<ErrorState message={t("actionFailed")} />{/if}
+    {#if writable}
+        <div class="plugin-row">
+            <Button variant="outline" onclick={() => operations.show("mkdir", [], resource)}>{t("newFolder")}</Button>
+            <Button variant="outline" onclick={upload}>{t("uploadFiles")}</Button>
+        </div>
+    {/if}
+    {#if error}<ErrorState message={error} />{/if}
     <DataTable {tableId} items={entries.items} columns={columns.visible} keyOf={(entry) => entry.id}
         minWidth="32rem" aria-label={t("title")} sort={selectedSort} sortBy={columns.sortBy}
         page={{ page: entries, loading: t("loading"), failed: t("failed"), empty: t("empty"),
             retry: retryEntries, feedbackAfter: true,
-            next: entries.next ? { label: t("more"), load: entries.more } : undefined }}>
+            next: entries.next ? { label: t("more"), load: entries.more } : undefined }}
+        actions={{ label: t("actions"), render: rowActions }}>
         {#snippet cell(entry, column)}
             {#if column.id === "name"}
+                {#if entry.trashed}
+                    <EntityLabel name={entry.name} />
+                {:else}
                 <EntityLink onclick={() => open(entry)}>
                     <EntityLabel name={entry.name}>
                         {#snippet icon()}
@@ -81,6 +117,7 @@
                         {/snippet}
                     </EntityLabel>
                 </EntityLink>
+                {/if}
             {:else if column.id === "size"}
                 <TableText value={entry.kind === "file" ? sizeLabel(entry.size, locale) : undefined} />
             {:else if column.id === "type"}
@@ -93,5 +130,7 @@
         {/snippet}
     </DataTable>
 </section>
+<FileOperation bind:this={operations} {bridge} {client} {t} confirmTrash={prefs?.confirmTrash} />
+{#snippet rowActions(entry: Entry)}<EntityActionMenu label={t("actions") + " · " + entry.name} actions={actions(entry)} />{/snippet}
 {#snippet refreshAction()}<Button variant="ghost" onclick={refresh}>{t("refresh")}</Button>{/snippet}
 {#snippet retryEntries()}<Button variant="outline" onclick={entries.retry}>{t("retry")}</Button>{/snippet}
