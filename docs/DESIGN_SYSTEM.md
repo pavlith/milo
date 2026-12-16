@@ -23,7 +23,7 @@ Keep primitives in `pkgs/ui/src/components/<name>/`, compositions in `src/compos
 | Native fields | Input, Textarea and Select share border, background, font, focus-visible and invalid states. Use native names, labels, disabled state and value binding. Checkbox preserves native checked and indeterminate state. Give touch checkboxes an associated label that covers the row or provides an adequate tap area. |
 | SearchInput | Supply the localized field and clear labels. The field accepts native search attributes and handlers. The caller owns query scheduling. |
 
-The SDK Button adapter retains the outline default and its v1 props. The UI Button defaults to primary. See the [package entrypoints](PACKAGES.md).
+The canonical UI Button defaults to primary. Specify `variant="outline"` for secondary actions. See the [package entrypoints](PACKAGES.md).
 
 ## Shared compositions and views
 
@@ -93,7 +93,7 @@ Use 0, 80, 120 and 150 ms for instant, fast, normal and slow motion. The shared 
 
 Load the theme and `ui/controls.css` once per document. Control recipes live in the CSS components layer, so layout utilities and domain styles can refine their geometry. Load `ui/workspace.css` for shared plugin page layout, `ui/settings.css` for settings layout and `ui/tailwind.css` for Workbench menu, overlay and scrollbar utilities. The Workbench imports shared styles centrally. Standalone plugins import the styles their documents use. Shared plugin styles contain domain-specific rules and travel with the same components to Android.
 
-SDK v1 retains its public UI and CSS paths, appearance and locale listeners, and original color tuple. Its compatibility styles supply tokens in the low-priority `milo-ui-defaults` layer. The host resolves light, dark or system appearance. The SDK and host validate the same appearance color allowlist. The shared SDK surface defaults to compact when the host omits density. Android trusts the bundled adapters and provides appearance through the common document. [Plugin contract](PLUGINS.md)
+The SDK owns the bridge, appearance and locale listeners, and color tuple. Controls and styles are imported directly from `@milo-platform/ui` and `@milo-platform/theme`; there are no duplicate SDK control or stylesheet entrypoints. The host resolves light, dark or system appearance. The SDK and host validate the same appearance color allowlist. The shared SDK surface defaults to compact when the host omits density. Android trusts the bundled adapters and provides appearance through the common document. [Plugin contract](PLUGINS.md)
 
 UI01–UI02 baseline on `8a1f1f2` measured 87 Workbench assets, 1,175,449 bytes raw and 365,459 bytes gzip. See the [roadmap](ROADMAP.md) for UI03 verification and the UI04–UI08 scope.
 

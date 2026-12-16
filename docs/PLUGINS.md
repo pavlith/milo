@@ -324,7 +324,7 @@ The Go SDK also accepts `protocol.MessageRef{Key: "greeting", Args: []string{"Mi
 
 ### Consistent settings layout
 
-The optional shared stylesheet `sdk/typescript/settings.css` provides semantic, responsive settings content, group, heading, row, copy, action and select classes. Bundle it into the plugin frontend; do not rely on host DOM or stylesheet inheritance. Use the existing color tokens, plugin-owned translations and platform-appropriate controls. Keep the page title in the host, organize plugin content into groups, and retain touch-sized controls in bundled Android settings. The Mail plugin demonstrates the shared layout. Active desktop plugins with registered settings pages expose shortcuts in Settings → Plugins.
+The shared stylesheet `@milo-platform/ui/settings.css` provides semantic, responsive settings content, group, heading, row, copy, action and select classes. Bundle it into the plugin frontend; do not rely on host DOM or stylesheet inheritance. Use the existing color tokens, plugin-owned translations and platform-appropriate controls. Keep the page title in the host, organize plugin content into groups, and retain touch-sized controls in bundled Android settings. The Mail plugin demonstrates the shared layout. Active desktop plugins with registered settings pages expose shortcuts in Settings → Plugins.
 
 An entry in `contributes.settingsPages` can declare `settingsSections` with a stable section `id`, fallback `title` and optional localized `titleKey`. The desktop host indexes these labels for Settings search and passes the selected ID as `bridge.surface.section`, like `bridge.openSettings(pageID, sectionID)`. The plugin owns the destination and focuses its matching group. Pages without section metadata still appear as whole pages in search.
 
@@ -344,7 +344,7 @@ The optional second argument to `bridge.setResourceTitle(title, icon)` changes t
 
 ### Portable UI primitives
 
-Plugins can use Button, SearchInput, Segmented and Avatar through `@milo-platform/plugin-ui/ui/*`. Import `@milo-platform/plugin-ui/ui/styles.css` into the bundle. It includes theme defaults, and `@milo-platform/theme/plugin.css` provides the full isolated document base. Labels come from the plugin. Give icon-only buttons accessible names and localized hints.
+Plugins import Button, SearchInput, Segmented and Avatar as named exports from `@milo-platform/ui/button`, `@milo-platform/ui/search-input`, `@milo-platform/ui/segmented` and `@milo-platform/ui/avatar`. Bundle `@milo-platform/theme/plugin.css` and `@milo-platform/ui/controls.css`, adding `@milo-platform/ui/workspace.css` or `@milo-platform/ui/settings.css` when needed. For Tailwind-based surfaces also include `@milo-platform/ui/tailwind.css`. The SDK Surface remains the host connection and appearance boundary. Labels come from the plugin. Give icon-only buttons accessible names and localized hints.
 
 The existing `onAppearance` listener reports the resolved light or dark theme, locale, allowlisted colors and optional `density`. Supported values are `compact`, `comfortable` and `touch`. The shared SDK Surface applies the allowlisted colors and density to the plugin document and defaults to compact with older API v1 hosts. [Appearance and density](DESIGN_SYSTEM.md#styles-and-plugin-compatibility)
 

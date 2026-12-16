@@ -424,9 +424,6 @@ importers:
       '@milo-platform/theme':
         specifier: workspace:*
         version: link:../../pkgs/theme
-      '@milo-platform/ui':
-        specifier: workspace:*
-        version: link:../../pkgs/ui
       '@milo-platform/view':
         specifier: workspace:*
         version: link:../../pkgs/view

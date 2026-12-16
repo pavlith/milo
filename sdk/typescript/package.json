@@ -9,14 +9,7 @@
         "./resource": "./resource.ts",
         "./workspace": "./workspace.ts",
         "./view": "./view.ts",
-        "./settings.css": "./settings.css",
-        "./ui/avatar.svelte": "./ui/avatar.svelte",
-        "./ui/button.svelte": "./ui/button.svelte",
-        "./ui/search-input.svelte": "./ui/search-input.svelte",
-        "./ui/segmented.svelte": "./ui/segmented.svelte",
-        "./ui/styles.css": "./ui/styles.css",
-        "./ui/surface.svelte": "./ui/surface.svelte",
-        "./ui/workspace.css": "./ui/workspace.css"
+        "./ui/surface.svelte": "./ui/surface.svelte"
     },
     "imports": {
         "#i18n": "./i18n.ts",
@@ -30,7 +23,6 @@
         "typescript": "6.0.3"
     },
     "dependencies": {
-        "@milo-platform/ui": "workspace:*",
         "@milo-platform/view": "workspace:*",
         "@milo-platform/theme": "workspace:*"
     }

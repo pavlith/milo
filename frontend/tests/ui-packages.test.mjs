@@ -8,21 +8,28 @@ const root = new URL("../../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const exportedSource = (specifier) => readFileSync(new URL(import.meta.resolve(specifier)), "utf8");
 
-test("SDK v1 entrypoints delegate to shared controls and keep low-priority defaults", () => {
+test("SDK exposes bridge contracts without duplicating canonical UI and CSS", () => {
     assert.equal(apiVersion, "1");
-    for (const component of ["button", "avatar", "search-input", "segmented"]) {
-        const adapter = exportedSource("@milo-platform/plugin-ui/ui/" + component + ".svelte");
-        assert.ok(adapter.includes('from "@milo-platform/ui/' + component + '"'));
-    }
-    assert.match(exportedSource("@milo-platform/plugin-ui/ui/button.svelte"), /variant = "outline"/);
     assert.match(exportedSource("@milo-platform/plugin-ui/ui/surface.svelte"), /onAppearance/);
-    const styles = exportedSource("@milo-platform/plugin-ui/ui/styles.css");
-    assert.match(styles, /@milo-platform\/theme\/tokens\.css" layer\(milo-ui-defaults\)/);
-    assert.match(styles, /@milo-platform\/ui\/controls\.css/);
-    const workspace = exportedSource("@milo-platform/plugin-ui/ui/workspace.css");
-    assert.match(workspace, /@import "\.\/styles\.css";/);
-    assert.match(workspace, /@milo-platform\/ui\/workspace\.css/);
-    assert.match(exportedSource("@milo-platform/plugin-ui/settings.css"), /@milo-platform\/ui\/settings\.css/);
+    const manifest = JSON.parse(read("sdk/typescript/package.json"));
+    assert.deepEqual(Object.keys(manifest.exports).sort(), [
+        ".", "./i18n", "./integrations", "./resource", "./ui/surface.svelte", "./view", "./workspace",
+    ]);
+    assert.ok(!Object.hasOwn(manifest.dependencies, "@milo-platform/ui"));
+    for (const component of ["button", "avatar", "search-input", "segmented"]) {
+        assert.ok(exportedSource("@milo-platform/ui/" + component).trim());
+        assert.throws(() => import.meta.resolve("@milo-platform/plugin-ui/ui/" + component + ".svelte"), {
+            code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
+        });
+    }
+    for (const path of ["ui/styles.css", "ui/workspace.css", "settings.css"]) {
+        assert.throws(() => import.meta.resolve("@milo-platform/plugin-ui/" + path), {
+            code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
+        });
+    }
+    for (const path of ["controls.css", "workspace.css", "settings.css"]) {
+        assert.ok(exportedSource("@milo-platform/ui/" + path).trim());
+    }
 });
 
 function cssWithRelativeImports(url) {
