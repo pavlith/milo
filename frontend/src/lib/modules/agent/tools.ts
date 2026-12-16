@@ -3,7 +3,7 @@ import {
     titleOf, validArguments, validID, type Action, type ActionRegistry, type Reference, type Translate,
 } from "@milo-platform/workbench/actions/registry";
 import type { SearchRegistry, Result } from "@milo-platform/workbench/search/registry";
-import { agentOwner, maxSearchResults, type ActionInfo, type ToolCall } from "./protocol.ts";
+import { agentOwner, allowsTool, maxSearchResults, type ActionInfo, type Mode, type ToolCall } from "./protocol.ts";
 
 export type SearchHit = { result: Result; title: string };
 export type ToolResult = { ok: boolean; status: string; results?: { handle: string; title: string; owner: string; canOpen: boolean }[]; incomplete?: boolean };
@@ -77,7 +77,8 @@ export function createToolSession(actions: ActionRegistry, searches: SearchRegis
     let nextHandle = 0;
     return {
         reset() { results.clear(); nextHandle = 0; },
-        proposal(call: ToolCall, t: Translate, locale: string): Proposal | undefined {
+        proposal(call: ToolCall, mode: Mode, t: Translate, locale: string): Proposal | undefined {
+            if (!allowsTool(mode, call.function.name)) return;
             let input: unknown;
             try { input = JSON.parse(call.function.arguments); } catch { return; }
             if (!record(input)) return;
@@ -94,7 +95,7 @@ export function createToolSession(actions: ActionRegistry, searches: SearchRegis
                                 const handle = "r" + ++nextHandle;
                                 const title = (locale === "ru" ? result.titleRU || result.title : result.title).slice(0, 160);
                                 results.set(handle, { result, title });
-                                const canOpen = !!result.action && actions.status(result.action, result.owner) === "enabled";
+                                const canOpen = mode === "agent" && !!result.action && actions.status(result.action, result.owner) === "enabled";
                                 return { handle, title, owner: result.owner, canOpen };
                             });
                             return { ok: true, status: "searched", results: found, incomplete };

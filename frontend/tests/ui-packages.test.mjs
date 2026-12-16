@@ -191,3 +191,17 @@ test("AI Elements are shared presentation components with explicit execution cal
     }
     assert.ok(read("pkgs/ui/licenses/shadcn-svelte-ai.md").includes("MIT License"));
 });
+
+test("Plan uses the shared Trace pattern and only prepares an Agent draft", () => {
+    const source = read("pkgs/ui/src/composites/ai/plan.svelte");
+    assert.ok(exportedSource("@milo-platform/ui/ai").includes('Plan } from "./plan.svelte"'));
+    assert.ok(source.includes("<TraceCollapsible"));
+    assert.ok(source.includes('status="pending"'));
+    assert.ok(source.includes("onclick={onContinue}"));
+    assert.ok(!source.includes("agentAPI") && !source.includes("createToolSession"));
+    const assistant = read("frontend/src/lib/modules/agent/assistant.svelte");
+    for (const mode of ["ask", "plan", "agent"]) assert.ok(assistant.includes('<option value="' + mode + '">'));
+    const draft = assistant.slice(assistant.indexOf("function continuePlan("), assistant.indexOf("function newChat("));
+    assert.ok(draft.includes('mode = "agent"') && draft.includes("prompt ="));
+    assert.ok(!draft.includes("submit()") && !draft.includes("advance(") && !draft.includes(".run("));
+});

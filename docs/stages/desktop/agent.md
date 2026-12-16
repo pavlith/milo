@@ -1,14 +1,21 @@
-# Desktop AI assistant — AI01 / AI02
+# Desktop AI assistant — AI01 / AI02 / AI03
 
 ## Scope
 
-AI01 adds an optional trusted AI Assistant view in the Secondary Sidebar, with a Header action and Command Center action. Chat mode answers questions without tools; Agent mode can request workspace search, open a registered result or invoke an explicitly delegated action. Each tool step requires an explicit user click. The first domain mutation is My Tasks' insert-only Create task tool. This is the initial VS Code-style interaction, not unrestricted computer control.
+AI01 adds an optional trusted AI Assistant view in the Secondary Sidebar, with a Header action and Command Center action. AI01 initially offered Chat and Agent; AI03 adds Ask and Plan as described below. Each workspace search or action requires an explicit user click. The first domain mutation is My Tasks' insert-only Create task tool. This is the initial VS Code-style interaction, not unrestricted computer control.
 
 ## AI02 — shared AI Elements
 
 The UI package adopts shadcn-svelte's MIT Message, Bubble and Trace primitives from revision `78a393c93e3cdff2c8ea3a3b0d243092031c09e0`, using Milo utility imports, palette and density. Chat, PromptInput, Confirmation and ToolTrace are compositions adapted from the upstream AI Elements patterns. PromptInput uses the existing Milo Input Group with the upstream textarea adapter, moves mode selection to the composer and supports Enter to send / Shift+Enter for a newline (IME-safe). Chat retains scroll position when the user reads older messages and provides a jump-to-latest button. ToolTrace groups approved/rejected/completed operations and exact arguments with their result in a collapsible row. Pending approval remains a separate visible card.
 
-The full upstream Message Scroller requires an additional primitive package, so AI02 uses a local native-scroll adaptation, not the upstream scroller implementation. The model transport, tool approval callbacks, plain-text rendering, in-memory history and Chat/Agent semantics remain unchanged. Markdown, streaming, provider selector, attachments and Ask/Plan/Agent are later increments. No new runtime dependencies or lockfile changes. Upstream license: `pkgs/ui/licenses/shadcn-svelte-ai.md`. Reference: https://shadcn-svelte.com/docs/ai-elements.
+The full upstream Message Scroller requires an additional primitive package, so AI02 uses a local native-scroll adaptation, not the upstream scroller implementation. At AI02 the model transport, approval callbacks, plain-text rendering and in-memory history were unchanged. AI03 adds Ask/Plan/Agent. Markdown, streaming, provider selector and attachments remain later increments. No new runtime dependencies or lockfile changes. Upstream license: `pkgs/ui/licenses/shadcn-svelte-ai.md`. Reference: https://shadcn-svelte.com/docs/ai-elements.
+
+## AI03 — Ask / Plan / Agent
+
+- Ask answers questions and can request approved read-only workspace searches; it cannot navigate or invoke actions. Plan has the same search capability and additionally publishes a structured proposal of one to eight steps. It can see the available action catalog for planning, but cannot execute it. Agent can request search, open a registered result and invoke explicitly delegated actions.
+- The Go transport validates the mode, exposes only the matching tools, rejects out-of-mode model calls (including unlisted action IDs) and checks tool history in the current turn. The Workbench checks the mode again when constructing a proposal and when approving it. Existing live registry and plugin authorization remain the actual execution boundary; the transport does not execute tools and is not a standalone permissions service.
+- The Plan card follows the upstream Trace composition. All steps are proposed, never marked completed by the model. Publishing is a local presentation operation and terminates that turn; it has no workspace effect. "Prepare in Agent" changes mode and fills an editable draft, without sending it or executing anything. Sending the draft starts a new turn, and every search or action still requires confirmation. Previous plans and tool results stay in the in-memory conversation.
+- Go and frontend tests cover mode allowlists, malformed plan payloads, current-turn restrictions and action proposals. The UI contract test checks the draft-only handoff. No new dependencies or binding signature changes. Provider integration and UI acceptance remain pending.
 
 ## Configure and run
 

@@ -4,6 +4,8 @@
 
 ## Active work
 
+- AI03 introduces Ask / Plan / Agent with a mode-specific Go tool allowlist, structured read-only plan cards and an editable handoff draft. Tool permissions and confirmations remain enforced. Verification pending. [AI assistant](stages/desktop/agent.md#ai03--ask--plan--agent)
+
 - AI02 integrates upstream shadcn-svelte Message, Bubble and Trace primitives and adapted Chat, Prompt Input, Confirmation and Tool patterns in the shared UI package. No runtime or dependency migration. New frontend/CI and visual acceptance pending. [AI assistant](stages/desktop/agent.md#ai02--shared-ai-elements)
 
 - AI01 adds the optional Desktop AI Assistant, Chat/Agent modes, approved workspace search and registered action execution, and an insert-only My Tasks tool. Implementation in progress; provider, build and native acceptance pending. [AI assistant](stages/desktop/agent.md)

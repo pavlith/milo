@@ -14,3 +14,4 @@ export { default as TraceIcon } from "./trace-icon.svelte";
 export { default as TraceCollapsible } from "./trace-collapsible.svelte";
 export { default as TraceCollapsibleTrigger } from "./trace-collapsible-trigger.svelte";
 export { default as TraceCollapsibleContent } from "./trace-collapsible-content.svelte";
+export { default as Plan } from "./plan.svelte";

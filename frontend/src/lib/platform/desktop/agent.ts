@@ -7,6 +7,6 @@ export const agentAPI = {
         const payload = JSON.stringify(request);
         if (new TextEncoder().encode(payload).length > maxRequestBytes) throw new Error("Agent history too large");
         signal.throwIfAborted();
-        return decodeReply(await Complete(payload).cancelOn(signal));
+        return decodeReply(await Complete(payload).cancelOn(signal), request.mode);
     },
 };

@@ -2,7 +2,7 @@
     import { onMount, onDestroy, tick } from "svelte";
     import { Bot, Plus } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
-    import { Chat, Message as ChatMessage, MessageContent, Bubble, BubbleContent, PromptInput, Confirmation, ToolTrace } from "@milo-platform/ui/ai";
+    import { Chat, Message as ChatMessage, MessageContent, Bubble, BubbleContent, PromptInput, Confirmation, ToolTrace, Plan as PlanCard } from "@milo-platform/ui/ai";
     import { Select } from "@milo-platform/ui/select";
     import { PanelFeedback } from "@milo-platform/ui/panel";
     import { Toolbar } from "@milo-platform/ui/toolbar";
@@ -10,16 +10,17 @@
     import { language, t } from "$lib/i18n";
     import { useAgentRegistry } from "./contributions";
     import { availableActions, createToolSession, type Proposal, type ToolResult } from "./tools";
-    import { maxMessages, maxToolSteps, toolResult, type Message, type ToolCall } from "./protocol";
+    import { allowsTool, parsePlan, maxMessages, maxToolSteps, toolResult, type Message, type ToolCall, type Mode, type Plan } from "./protocol";
 
     const registry = useAgentRegistry();
     const tools = createToolSession(registry.actions, registry.searches);
     let configured = $state<boolean>();
-    let mode = $state<"chat" | "agent">("chat");
+    let mode = $state<Mode>("ask");
     let prompt = $state("");
     let messages = $state.raw<Message[]>([]);
     let audit = $state.raw<Record<number, { title: string; detail: string }>>({});
     let outcomes = $state.raw<Record<number, ToolResult>>({});
+    let plans = $state.raw<Record<number, Plan>>({});
     let active = $state(false);
     let busy = $state(false);
     let pending = $state.raw<{ call: ToolCall; proposal: Proposal }>();
@@ -85,13 +86,25 @@
         try {
             const reply = await agentAPI.complete({
                 messages,
-                agent: mode === "agent",
-                actions: mode === "agent" ? availableActions(registry.actions, $t) : [],
+                mode,
+                actions: mode !== "ask" ? availableActions(registry.actions, $t) : [],
             }, run.signal);
             if (controller !== run) return;
             append(reply);
             const call = reply.tool_calls?.[0];
             if (!call) { finish(); return; }
+            if (call.function.name === "publish_plan") {
+                const plan = mode === "plan" ? parsePlan(call.function.arguments) : undefined;
+                if (plan) {
+                    plans = { ...plans, [messages.length - 1]: plan };
+                    append(toolResult(call, { ok: true, status: "plan_proposed", executed: false }));
+                } else {
+                    appendResult(call, { ok: false, status: "unavailable" });
+                    failure = "agent.unavailable";
+                }
+                finish();
+                return;
+            }
             if (++steps > maxToolSteps) {
                 appendResult(call, { ok: false, status: "step_limit" });
                 feedback = "agent.limit";
@@ -100,7 +113,7 @@
             }
             let proposal: Proposal | undefined;
             try {
-                proposal = mode === "agent" ? tools.proposal(call, $t, $language) : undefined;
+                proposal = tools.proposal(call, mode, $t, $language);
             } catch {
                 // A stale or invalid registered action is not an executable proposal.
             }
@@ -141,7 +154,8 @@
     async function approve() {
         const proposal = pending;
         const run = controller;
-        if (!proposal || !run || busy || mode !== "agent") return;
+        if (!proposal || !run || busy || !allowsTool(mode, proposal.call.function.name)) return;
+        if (mode !== "agent" && proposal.proposal.kind !== "search") return;
         busy = true;
         failure = "";
         try {
@@ -180,12 +194,20 @@
         finish();
     }
 
+    function continuePlan(plan: Plan) {
+        if (active) return;
+        mode = "agent";
+        // Draft only. Sending is a separate user action; no tool is invoked here.
+        prompt = [$t("agent.executePlan"), plan.title, ...plan.steps.map((step, index) => (index + 1) + ". " + step)].join("\n");
+    }
+
     function newChat() {
         if (active) return;
         messages = [];
         following = true;
         audit = {};
         outcomes = {};
+        plans = {};
         tools.reset();
         failure = "";
         feedback = "";
@@ -226,6 +248,12 @@
                         {/if}
                     </MessageContent>
                 </ChatMessage>
+            {/if}
+            {#if plans[index]}
+                {@const plan = plans[index]}
+                <PlanCard title={plan.title} summary={plan.summary} steps={plan.steps} label={$t("agent.plan")}
+                    statusLabel={$t("agent.planProposed")} continueLabel={$t("agent.continuePlan")}
+                    disabled={active} onContinue={() => continuePlan(plan)} />
             {/if}
             {#if message.tool_calls?.length && audit[index] && message.tool_calls[0] !== pending?.call}
                 {@const outcome = outcomes[index + 1]}
@@ -269,11 +297,13 @@
         disabled={!configured} {active} {submit} {stop}>
         {#snippet controls()}
             <Select bind:value={mode} aria-label={$t("agent.mode")} disabled={active} class="min-w-0 text-xs">
-                <option value="chat">{$t("agent.chat")}</option>
+                <option value="ask">{$t("agent.ask")}</option>
+                <option value="plan">{$t("agent.plan")}</option>
                 <option value="agent">{$t("agent.agent")}</option>
             </Select>
         {/snippet}
     </PromptInput>
+    <p class="mode-hint">{$t("agent.modeHint." + mode)}</p>
 </div>
 
 <style>
@@ -285,4 +315,5 @@
     .welcome { display: grid; gap: var(--milo-space-4); justify-items: start; color: var(--muted-foreground); }
     .search-results { list-style: disc; padding-inline-start: var(--milo-space-8); }
     .search-results span { overflow-wrap: anywhere; }
+    .mode-hint { padding: 0 var(--milo-space-4) var(--milo-space-3); color: var(--muted-foreground); font-size: var(--milo-text-caption); }
 </style>

@@ -45,7 +45,7 @@ Current consumers include the four first-party plugin lists, Mail and Contacts b
 
 ### AI Elements
 
-Use `@milo-platform/ui/ai` for shared Chat, Message/Bubble, PromptInput, Confirmation and ToolTrace compositions. The upstream shadcn-svelte primitives are MIT-licensed and adapted to Milo theme tokens; application code supplies text, state and callbacks. Keep tool execution, approvals, model configuration and persistence outside the UI package. See [AI assistant](stages/desktop/agent.md#ai02--shared-ai-elements).
+Use `@milo-platform/ui/ai` for shared Chat, Message/Bubble, PromptInput, Confirmation, ToolTrace and Plan compositions. Plan cards render proposed steps; preparing an Agent draft never starts execution. The upstream shadcn-svelte primitives are MIT-licensed and adapted to Milo theme tokens; application code supplies text, state and callbacks. Keep tool execution, approvals, model configuration and persistence outside the UI package. See [AI assistant](stages/desktop/agent.md#ai02--shared-ai-elements).
 
 ### Bottom panel composition
 
