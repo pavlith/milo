@@ -18,25 +18,24 @@ export type ChatSnapshot = {
 };
 
 export function createChatHistory() {
-    const entries = writable<readonly { id: string; title: string; snapshot: ChatSnapshot }[]>([]);
+    const entries = writable<readonly { id: string; title: string; updatedAt: number; snapshot: ChatSnapshot }[]>([]);
     const current = writable<string | undefined>();
-    const request = writable<string | undefined>();
     function save(id: string, snapshot: ChatSnapshot) {
         const first = snapshot.messages.find(({ role }) => role === "user")?.content;
         const title = (first || snapshot.prompt).trim().replace(/\s+/g, " ").slice(0, 120);
         entries.update(items => {
             if (!title) return items.filter(item => item.id !== id);
-            const next = { id, title, snapshot };
+            const previous = items.find(item => item.id === id);
+            // Navigating away without editing must not reorder recent conversations.
+            if (previous && JSON.stringify(previous.snapshot) === JSON.stringify(snapshot)) return items;
+            const next = { id, title, updatedAt: Date.now(), snapshot };
             return [next, ...items.filter(item => item.id !== id)];
         });
     }
     return {
         entries: readonly(entries),
         current: readonly(current),
-        requests: readonly(request),
         setCurrent: (id: string) => current.set(id),
-        select: (id: string) => request.set(id),
-        acknowledge: () => request.set(undefined),
         read: (id: string) => get(entries).find(item => item.id === id)?.snapshot,
         save,
     };
