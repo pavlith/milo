@@ -106,9 +106,11 @@ test("Contacts open action uses a resource modal on desktop and preserves the bu
     assert.match(detail, /<ContactCard modal\b/);
 });
 
-test("desktop settings has no search or plugin management navigation item", () => {
+test("desktop settings search excludes the separate plugin management surface", () => {
     const settings = read("frontend/src/lib/modules/settings/settings-dialog.svelte");
-    assert.doesNotMatch(settings, /SearchInput|settingsSearchTerms|pageResults/);
+    assert.match(settings, /\{#if managing\}[\s\S]*?<Management \/>[\s\S]*?\{:else\}[\s\S]*?<SearchInput\b/);
+    assert.match(settings, /filterSettings\(all, query, \$t\)/);
+    assert.match(settings, /filterSettingsPages\(\$pages, query, \$t\)/);
     assert.match(settings, /categories = \$derived\(desktopSettingsCategories\(\[\.\.\.grouped\.keys\(\)\]\)\)/);
     assert.match(settings, /\{#if managing\}[\s\S]*?<Management \/>[\s\S]*?\{:else\}[\s\S]*?<nav/);
     assert.match(read("frontend/src/lib/modules/plugins/controller.ts"), /run: \(\) => navigation\.openCategory\("plugins"\)/);
@@ -116,7 +118,9 @@ test("desktop settings has no search or plugin management navigation item", () =
 
 test("Drive uses shared settings controls and modal shell", () => {
     const settings = read("plugins/drive/frontend/src/settings.svelte");
-    assert.match(settings, /<SettingsRow>[\s\S]*?<Select\b/);
+    assert.match(settings, /<SettingsChoice label=\{t\("defaultView"\)\}/);
+    const choice = read("pkgs/ui/src/composites/settings/settings-choice.svelte");
+    assert.match(choice, /<SettingsRow>[\s\S]*?<Select\b/);
     assert.doesNotMatch(settings, /<select\b/);
     assert.match(settings, /<ArrowUp\b/);
     assert.match(settings, /<ArrowDown\b/);
