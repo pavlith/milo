@@ -5,8 +5,11 @@ import (
 	"encoding/base64"
 	"errors"
 	"io"
+	"mime"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/pavlith/milo/sdk/go/local"
 )
@@ -38,6 +41,7 @@ type fileProvider interface {
 	entry(context.Context, string) (Entry, error)
 	apply(context.Context, fileOperation, Ref) (*Entry, error)
 	downloadEntry(context.Context, Entry) (io.ReadCloser, error)
+	uploadEntry(context.Context, string, string, io.Reader, int64) error
 }
 
 type streamProvider interface {
@@ -201,6 +205,45 @@ func (y *yandexProvider) downloadEntry(ctx context.Context, entry Entry) (io.Rea
 		return nil, errUnsupported
 	}
 	return y.download(ctx, entry.ID)
+}
+
+func (p localProvider) uploadEntry(ctx context.Context, parent, name string, source io.Reader, size int64) error {
+	if size < 0 || size > MaxFileBytes {
+		return failure("tooLarge")
+	}
+	if parent == "root" {
+		parent = ""
+	}
+	id := randomID()
+	media := mime.TypeByExtension(filepath.Ext(name))
+	if err := p.store.BeginUpload(ctx, Upload{ID: id, Entry: randomID(), Parent: parent, Name: name, MIME: media, Size: int(size)}); err != nil {
+		return localConflict(err)
+	}
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		_ = p.store.CancelUpload(cleanup, EntryID{ID: id})
+	}()
+	var buffer [ChunkBytes]byte
+	for offset := 0; offset < int(size); {
+		count, err := io.ReadFull(source, buffer[:min(ChunkBytes, int(size)-offset)])
+		if err != nil {
+			return err
+		}
+		if err := p.store.WriteBlock(ctx, UploadBlock{ID: id, Offset: offset, Data: base64.StdEncoding.EncodeToString(buffer[:count])}); err != nil {
+			return err
+		}
+		offset += count
+	}
+	return localConflict(p.store.FinishUpload(ctx, EntryID{ID: id}))
+}
+
+func (y *yandexProvider) uploadEntry(ctx context.Context, parent, name string, input io.Reader, size int64) error {
+	target, err := y.destination(ctx, parent, name)
+	if err != nil {
+		return err
+	}
+	return y.upload(ctx, target, input, size)
 }
 
 var _ fileProvider = localProvider{}
