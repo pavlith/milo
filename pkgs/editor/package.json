@@ -9,7 +9,8 @@
         "./blocks": "./src/blocks.ts",
         "./rich-text": "./src/index.ts",
         "./schema": "./src/schema.ts",
-        "./slash-commands": "./src/slash-commands.ts"
+        "./slash-commands": "./src/slash-commands.ts",
+        "./outline": "./src/outline.ts"
     },
     "dependencies": {
         "@lucide/svelte": "catalog:",

@@ -54,7 +54,7 @@ export function matchSlash(state: Pick<EditorState, "selection">): SlashMatch | 
     return { from, to, query: match[1], key: from + ":" + to + ":" + text };
 }
 
-export function filterSlash(query: string, labels: Record<Exclude<SlashCommandID, "collection" | "attachment" | "image" | "file" | "bookmark">, string> & { collection?: string; attachment?: string; image?: string; file?: string; bookmark?: string }): SlashCommandID[] {
+export function filterSlash(query: string, labels: Record<Exclude<SlashCommandID, "collection" | "attachment" | "image" | "file" | "bookmark" | "toc">, string> & { toc?: string; collection?: string; attachment?: string; image?: string; file?: string; bookmark?: string }): SlashCommandID[] {
     const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
     return slashCommands.filter(item => {
         const haystack = (item.keywords + " " + (labels[item.id] ?? "")).toLocaleLowerCase();

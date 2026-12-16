@@ -7,7 +7,7 @@ import { history, undo, redo } from "@tiptap/pm/history";
 import { editorKit, checkedContent } from "../src/schema.ts";
 import { blockAction, moveBlocks, selectedBlocks, setBlockBackground, setAttachmentLayout, updateBookmark, turnBlocksInto } from "../src/block-actions.ts";
 import { serializeBlocks, deserializeBlocks, pasteBlocks } from "../src/block-clipboard.ts";
-import { documentOutline, navigateToHeading } from "../src/outline.ts";
+import { documentOutline, navigateToHeading } from "@milo-platform/editor/outline";
 import { BlockIdentity } from "../src/extensions.ts";
 import { assignBlockIDs, blockIDs } from "../src/blocks.ts";
 
