@@ -47,8 +47,15 @@
             });
         };
         const resize = new ResizeObserver(measure);
-        resize.observe(root);
-        const mutation = new MutationObserver(measure);
+        const observeParts = () => {
+            resize.observe(root);
+            const body = root.querySelector<HTMLElement>('[data-slot="modal-body"]');
+            const footer = root.querySelector<HTMLElement>('[data-slot="modal-footer"]');
+            if (body) for (const child of body.children) resize.observe(child);
+            if (footer) resize.observe(footer);
+        };
+        observeParts();
+        const mutation = new MutationObserver(() => { observeParts(); measure(); });
         mutation.observe(root, { childList: true, subtree: true, characterData: true });
         measure();
         return () => {
