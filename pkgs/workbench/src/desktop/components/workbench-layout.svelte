@@ -2,8 +2,8 @@
     import type { Activity, View } from "../../runtime/contributions.ts";
     import SidebarPart from "./sidebar-part.svelte";
     import {
-        activitySecondaryView, defaultViewState, isSecondaryViewExpanded, loadViewState, moveSidebarView, saveViewState, sidebarLayout,
-        toggleViewState,
+        activitySecondaryView, defaultViewState, loadViewState, moveSidebarView, saveViewState, secondaryPresentation,
+        selectSecondaryView, sidebarLayout,
         sidebarViewMenuSelector, type SidebarLocation,
     } from "./sidebar-views.ts";
     import { tick } from "svelte";
@@ -62,6 +62,7 @@
     const firstWithViews = $derived(activities.find(({ id }) => sidebars.primary.has(id)));
     const primaryViews = $derived(activity ? sidebars.primary.get(activity.id) ?? [] : []);
     const secondaryViews = $derived(sidebars.secondary);
+    const secondaryContent = $derived(secondaryPresentation(activities, secondaryViews, viewState));
 
     function locationFor(entry: Activity): SidebarLocation | undefined {
         if (entry.secondaryView) return activitySecondaryView(entry, secondaryViews) ? "secondary" : undefined;
@@ -72,7 +73,7 @@
     function isActivitySelected(entry: Activity) {
         if (!entry.secondaryView) return activity?.id === entry.id;
         const view = activitySecondaryView(entry, secondaryViews);
-        return !!view && secondaryOpen && isSecondaryViewExpanded(view.id, secondaryViews, viewState);
+        return !!view && secondaryOpen && secondaryContent.standalone?.id === view.id;
     }
 
     async function relocate(id: string) {
@@ -83,7 +84,8 @@
         if (target === "primary") {
             saveSelection(activities.find(({ id }) => id === view.activity));
         }
-        setOpen(target, true);
+        if (target === "secondary") revealSecondaryView(id);
+        else setOpen(target, true);
         await tick();
         const region = document.getElementById(target);
         const menu = region?.querySelector<HTMLElement>(sidebarViewMenuSelector(id));
@@ -158,17 +160,16 @@
         if (selected.secondaryView) {
             const view = activitySecondaryView(selected, secondaryViews);
             if (!view) return;
-            if (!isActivitySelected(selected)) {
-                revealSecondaryView(view.id);
-            } else if (secondaryViews.some(peer => peer.id !== view.id && isSecondaryViewExpanded(peer.id, secondaryViews, viewState))) {
-                updateViewState(toggleViewState(viewState, view.id));
-            } else {
-                setOpen("secondary", false);
-            }
+            if (isActivitySelected(selected)) setOpen("secondary", false);
+            else revealSecondaryView(view.id);
             return;
         }
         const location = locationFor(selected);
         const open = location && activityClickOpens(activity?.id === selected.id, isOpen(location));
+        if (location === "secondary" && open) {
+            revealActivity(selected.id);
+            return;
+        }
         saveSelection(selected);
         if (location) setOpen(location, !!open);
     }
@@ -184,7 +185,10 @@
         const location = locationFor(entry);
         if (!location) return;
         saveSelection(entry);
-        setOpen(location, true);
+        if (location === "secondary") {
+            const view = secondaryViews.find(view => view.activity === entry.id);
+            if (view) revealSecondaryView(view.id);
+        } else setOpen(location, true);
     }
 
     export function canToggle(region: ResizableRegion) {
@@ -195,7 +199,9 @@
     }
 
     function revealSecondaryView(id: string) {
-        if (viewState.collapsed.has(id)) updateViewState(toggleViewState(viewState, id));
+        if (viewState.collapsed.has(id) || viewState.secondaryTarget !== id) {
+            updateViewState(selectSecondaryView(viewState, id));
+        }
         setOpen("secondary", true);
     }
 
@@ -389,6 +395,8 @@
                     {#if secondaryViews.length}
                         <SidebarPart
                             container={{ id: "milo.workbench.secondary", location: "secondary", title: "workbench.secondary", views: secondaryViews }}
+                            visibleViews={secondaryContent.visible}
+                            switchView={revealSecondaryView}
                             open={secondaryOpen}
                             state={viewState}
                             moves={sidebars.moves}

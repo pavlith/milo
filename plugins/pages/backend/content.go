@@ -151,7 +151,7 @@ func validEditorColor(value any) bool {
 
 func validWorkspaceBlock(kind string) bool {
 	switch kind {
-	case "paragraph", "heading", "blockquote", "bulletList", "orderedList", "codeBlock", "horizontalRule", "table", "collectionEmbed", "callout", "taskList", "columnLayout":
+	case "paragraph", "heading", "blockquote", "bulletList", "orderedList", "codeBlock", "horizontalRule", "table", "collectionEmbed", "callout", "taskList", "columnLayout", "details":
 		return true
 	default:
 		return false
@@ -191,6 +191,36 @@ func validTaskContent(kind string, node, attrs map[string]any) bool {
 	return true
 }
 
+func validDetailsNode(kind, parent string, node, attrs map[string]any) bool {
+	if _, marked := node["marks"]; marked {
+		return false
+	}
+	children, _ := node["content"].([]any)
+	switch kind {
+	case "details":
+		if !only(attrs, "blockId") || len(children) != 2 {
+			return false
+		}
+		summary, _ := children[0].(map[string]any)
+		body, _ := children[1].(map[string]any)
+		return summary["type"] == "detailsSummary" && body["type"] == "detailsContent"
+	case "detailsSummary", "detailsContent":
+		if parent != "details" || len(attrs) != 0 || (kind == "detailsContent" && len(children) == 0) {
+			return false
+		}
+		for _, child := range children {
+			block, _ := child.(map[string]any)
+			childKind, _ := block["type"].(string)
+			if kind == "detailsSummary" && childKind != "text" || kind == "detailsContent" && !validWorkspaceBlock(childKind) {
+				return false
+			}
+		}
+		return true
+	default:
+		return false
+	}
+}
+
 func validateNode(value any, parent string, ids map[string]bool) error {
 	root := parent == ""
 	node, ok := value.(map[string]any)
@@ -221,6 +251,9 @@ func validateNode(value any, parent string, ids map[string]bool) error {
 		return local.Invalid()
 	}
 	if (kind == "taskItem" || kind == "taskList") && !validTaskContent(kind, node, attrs) {
+		return local.Invalid()
+	}
+	if (kind == "details" || kind == "detailsSummary" || kind == "detailsContent") && !validDetailsNode(kind, parent, node, attrs) {
 		return local.Invalid()
 	}
 	if kind == "columnLayout" || kind == "column" {

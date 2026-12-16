@@ -115,3 +115,30 @@ func TestNestedColumnsValidateAndAllocate(t *testing.T) {
 		}
 	}
 }
+
+func TestToggleBlocksValidateAndExtractTheirContents(t *testing.T) {
+	id := strings.Repeat("a", 32)
+	detail := `{"type":"details","attrs":{"blockId":"` + id + `"},"content":[{"type":"detailsSummary","content":[{"type":"text","text":"Summary"}]},{"type":"detailsContent","content":[{"type":"paragraph","content":[{"type":"text","text":"Folded text"}]}]}]}`
+	body := func(block string) json.RawMessage {
+		return json.RawMessage(`{"version":1,"content":{"type":"doc","content":[` + block + `]}}`)
+	}
+	prepared, entries, err := prepareBlocks(body(detail), true)
+	must(t, err)
+	if len(entries) != 2 || entries[0].id != id || entries[0].kind != "details" {
+		t.Fatalf("toggle block missing stable addresses: %+v", entries)
+	}
+	text, _, err := extractOwnedText(prepared, id, true, 256)
+	must(t, err)
+	if !strings.Contains(text, "Summary") || !strings.Contains(text, "Folded text") {
+		t.Fatalf("toggle content was not projected: %q", text)
+	}
+	for _, invalid := range []string{
+		strings.Replace(detail, `"blockId":`, `"open":true,"blockId":`, 1),
+		strings.Replace(detail, `"detailsSummary"`, `"paragraph"`, 1),
+		`{"type":"detailsContent","content":[{"type":"paragraph"}]}`,
+	} {
+		if ValidateContent(body(invalid)) == nil {
+			t.Errorf("invalid toggle accepted: %s", invalid)
+		}
+	}
+}

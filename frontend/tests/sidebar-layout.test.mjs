@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-    activitySecondaryView, defaultViewState, isSecondaryViewExpanded, loadViewState, moveSidebarView,
-    reorderSidebarView, saveViewState, sidebarLayout, toggleViewState,
+    activitySecondaryView, defaultViewState, loadViewState, moveSidebarView,
+    reorderSidebarView, saveViewState, secondaryPresentation, selectSecondaryView, sidebarLayout, toggleViewState,
 } from "@milo-platform/workbench/components/sidebar-views";
 
 import { selectedActivity } from "@milo-platform/workbench/components/layout-visibility";
@@ -48,16 +48,30 @@ test("saved placement is applied only to a currently authorized view and support
 
 test("linked secondary activity follows its own view and leaves primary selection independent", () => {
     const linked = { id: owner + ".secondary", owner, secondaryView: inspector.id };
-    const state = defaultViewState();
-    const moved = moveSidebarView(toggleViewState(state, inspector.id), b.id, "secondary");
-    assert.equal(activitySecondaryView(linked, layout(state).secondary), inspector);
+    assert.equal(activitySecondaryView(linked, layout(defaultViewState()).secondary), inspector);
     assert.equal(activitySecondaryView(linked, [{ ...inspector, owner: "fixture.foreign" }]), undefined);
     assert.equal(activitySecondaryView(linked, []), undefined);
     assert.equal(selectedActivity([linked, activity], linked), undefined);
     assert.equal(selectedActivity([linked, activity], activity), activity);
-    assert.equal(isSecondaryViewExpanded(inspector.id, layout(moved).secondary, moved), false);
-    assert.equal(isSecondaryViewExpanded(inspector.id, [inspector], moved), true);
-    assert.equal(isSecondaryViewExpanded(inspector.id, [], moved), false);
+});
+
+test("the linked secondary view keeps its standalone presentation when another view arrives", () => {
+    const linked = { id: owner + ".secondary", owner, secondaryView: inspector.id };
+    const activities = [linked, activity];
+    const state = moveSidebarView(toggleViewState(defaultViewState(), inspector.id), b.id, "secondary");
+    const initial = secondaryPresentation(activities, [inspector], state);
+    const peers = layout(state).secondary;
+    const loaded = secondaryPresentation(activities, peers, state);
+    assert.equal(initial.standalone, inspector);
+    assert.equal(loaded.standalone, inspector);
+    assert.deepEqual(loaded.visible, [inspector]);
+
+    const other = selectSecondaryView(state, b.id);
+    assert.deepEqual(secondaryPresentation(activities, [inspector], other).visible, [inspector]);
+    assert.deepEqual(secondaryPresentation(activities, peers, other).visible, [b]);
+    const restored = selectSecondaryView(other, inspector.id);
+    assert.deepEqual(secondaryPresentation(activities, peers, restored).visible, [inspector]);
+    assert.deepEqual(restored.secondary, state.secondary);
 });
 
 test("visibility receives the effective location and blocks contextual move targets", () => {
@@ -77,7 +91,7 @@ test("view layout migrates existing collapse preferences, validates entries, and
     };
     const legacy = loadViewState(storage);
     assert.deepEqual([...legacy.collapsed], [a.id]);
-    const state = moveSidebarView(toggleViewState({ ...legacy, order: [b.id, a.id] }, b.id), b.id, "secondary");
+    const state = selectSecondaryView(moveSidebarView(toggleViewState({ ...legacy, order: [b.id, a.id] }, b.id), b.id, "secondary"), b.id);
     saveViewState(storage, state);
     assert.equal(values.has("milo.workbench.collapsedViews"), false);
     assert.deepEqual(loadViewState(storage), state);

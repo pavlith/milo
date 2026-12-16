@@ -6,7 +6,7 @@
     import { useActions } from "../../runtime/actions/context.ts";
     import { paneAction } from "../../runtime/actions/ids.ts";
     import type { EditorTab } from "../../runtime/editors/model.ts";
-    import type { ComponentView, NavigationView, ViewContainer } from "../../runtime/contributions.ts";
+    import type { ComponentView, NavigationView, ViewContainer, ViewDescriptor } from "../../runtime/contributions.ts";
     import { useWorkbenchPresentation } from "../../shared/components/context.ts";
     import ShellAction from "../../shared/components/shell-action.svelte";
     import ViewRefreshButton from "../../shared/components/view-refresh-button.svelte";
@@ -15,11 +15,13 @@
     import SidebarActions from "./sidebar-actions.svelte";
     import ViewPane from "./view-pane.svelte";
 
-    let { container, open, state, moves, relocate, updateState, activeTab }: {
+    let { container, open, state, moves, relocate, updateState, activeTab, visibleViews, switchView }: {
         container: ViewContainer;
         open: boolean;
         state: ViewState;
         activeTab?: EditorTab;
+        visibleViews?: readonly ViewDescriptor[];
+        switchView?: (id: string) => void;
         moves: ReadonlyMap<string, SidebarLocation>;
         relocate: (id: string) => void;
         updateState: (state: ViewState) => void;
@@ -27,9 +29,12 @@
 
     const { translate: t } = useWorkbenchPresentation();
     const registry = useActions();
-    const navigation = $derived(container.views.filter((view): view is NavigationView => view.kind === "navigation"));
+    const shownViews = $derived(visibleViews ?? container.views);
+    const navigation = $derived(shownViews.filter((view): view is NavigationView => view.kind === "navigation"));
     const panes = $derived(container.views.filter((view): view is ComponentView => view.kind === "custom"));
-    const single = $derived(!navigation.length && panes.length === 1 ? panes[0] : undefined);
+    const visiblePanes = $derived(shownViews.filter((view): view is ComponentView => view.kind === "custom"));
+    const single = $derived(!navigation.length && visiblePanes.length === 1 ? visiblePanes[0] : undefined);
+    const otherViews = $derived(switchView ? container.views.filter(view => !shownViews.includes(view)) : []);
     const title = $derived($t(container.location === "secondary" && single ? single.title : container.title));
     const titleId = $derived(container.location + "-title");
     let pendingMove: string | undefined;
@@ -67,10 +72,10 @@
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" onCloseAutoFocus={finishMove}>
                 {#if before || after}
-                    <DropdownMenuItem disabled={!before} onSelect={() => updateState(reorderSidebarView(state, container.views, view.id, -1))}>
+                    <DropdownMenuItem disabled={!before} onSelect={() => updateState(reorderSidebarView(state, shownViews, view.id, -1))}>
                         {$t("workbench.view.moveUp")}
                     </DropdownMenuItem>
-                    <DropdownMenuItem disabled={!after} onSelect={() => updateState(reorderSidebarView(state, container.views, view.id, 1))}>
+                    <DropdownMenuItem disabled={!after} onSelect={() => updateState(reorderSidebarView(state, shownViews, view.id, 1))}>
                         {$t("workbench.view.moveDown")}
                     </DropdownMenuItem>
                 {/if}
@@ -95,6 +100,23 @@
                 ...(container.owner ? [{ owner: container.owner, actions: container.actions }] : []),
                 ...(single ? [single] : []),
             ]} />
+            {#if otherViews.length}
+                <DropdownMenu>
+                    <DropdownMenuTrigger>
+                        {#snippet child({ props })}
+                            <Button {...props} size="icon-xs" variant="ghost"
+                                aria-label={$t("workbench.secondary")} title={$t("workbench.secondary")}>
+                                <Ellipsis />
+                            </Button>
+                        {/snippet}
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        {#each otherViews as view (view.id)}
+                            <DropdownMenuItem onSelect={() => switchView?.(view.id)}>{$t(view.title)}</DropdownMenuItem>
+                        {/each}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            {/if}
             {#if container.location === "secondary" && !(single?.region === "secondary" && single.hideContainerClose)}
                 <ShellAction label={$t("workbench.layout.close", title)} onclick={() => void registry.invoke({ id: paneAction(container.location) })}>
                     <X />
@@ -118,11 +140,13 @@
                 </Sidebar.Menu>
             </Sidebar.PrimarySidebar>
         {/if}
-        {#each panes as view, index (view.id)}
-            <ViewPane {view} hasHeader={!single} expanded={!!single || !state.collapsed.has(view.id)} {open}
+        {#each panes as view (view.id)}
+            {@const index = visiblePanes.indexOf(view)}
+            <ViewPane {view} hasHeader={!single} hidden={index < 0}
+                expanded={index >= 0 && (!!single || !state.collapsed.has(view.id))} {open}
                 toggle={() => updateState(toggleViewState(state, view.id))}>
                 {#snippet actions()}
-                    {@render viewActions(view, index > 0, index < panes.length - 1)}
+                    {@render viewActions(view, index > 0, index < visiblePanes.length - 1)}
                     <SidebarActions title={$t(view.title)} items={[view]} />
                 {/snippet}
             </ViewPane>

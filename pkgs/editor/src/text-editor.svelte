@@ -15,7 +15,7 @@
 -->
 <!-- Modified for Milo: local kit, JSON ownership, abort-bound lifecycle and toolbar. -->
 <script lang="ts">
-    import { Braces, Columns2, Database, Heading1, Heading2, Heading3, Link, List, ListChecks, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
+    import { Braces, ChevronRight, Columns2, Database, Heading1, Heading2, Heading3, Link, List, ListChecks, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
     import { Editor } from "@tiptap/core";
     import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
     import { onMount, untrack, type Snippet } from "svelte";
@@ -52,7 +52,7 @@
         mountCollectionEmbed?: CollectionEmbedMount;
         mountResourceReference?: ResourceReferenceMount;
         collectionPicker?: Snippet<[(collectionId: string, viewId: string | null) => boolean, () => void]>;
-        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string };
+        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string };
     }
 
     let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker }: Props = $props();
@@ -69,7 +69,7 @@
     let dragging: EditorState | undefined;
     const dragType = "application/x-milo-editor-blocks";
     const commandIcons = { paragraph: Pilcrow, heading1: Heading1, heading2: Heading2, heading3: Heading3,
-        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, collection: Database };
+        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, toggle: ChevronRight, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, collection: Database };
     const menuActions = ["duplicateBlock", "moveBlockUp", "moveBlockDown", "deleteBlock"] as const;
     let blockRange = $derived.by(() => {
         void transaction;
@@ -312,6 +312,12 @@
         });
         if (position === undefined) return false;
         const target = position;
+        const node = editor.view.domAtPos(target).node;
+        let parent = node instanceof Element ? node : node.parentElement;
+        while (parent && editor.view.dom.contains(parent)) {
+            if (parent instanceof HTMLDetailsElement) parent.open = true;
+            parent = parent.parentElement;
+        }
         return atom ? editor.chain().setNodeSelection(target).focus().scrollIntoView().run()
             : editor.commands.command(({ tr }) => {
                 tr.setSelection(Selection.near(tr.doc.resolve(target))).scrollIntoView();
@@ -414,7 +420,10 @@
                 // extension data is rejected, not silently stripped.
                 const mount = untrack(() => mountCollectionEmbed);
                 const mountReference = untrack(() => mountResourceReference);
-                const extensions = [...editorKit(mount ? hostedCollectionEmbed(mount) : undefined, mountReference ? hostedResourceReference(mountReference) : undefined, () => labels.taskItem), boundedTransactions(() => { failed = true; })];
+                const extensions = [...editorKit(mount ? hostedCollectionEmbed(mount) : undefined, mountReference ? hostedResourceReference(mountReference) : undefined, {
+                    taskLabel: () => labels.taskItem,
+                    toggleLabel: () => labels.toggle,
+                }), boundedTransactions(() => { failed = true; })];
                 if (untrack(() => blockLabels)) extensions.push(BlockClipboard);
                 const json = checkedContent(document);
                 instance?.destroy();
@@ -704,6 +713,9 @@
     .editor-surface :global(li[data-type="taskItem"][data-checked="true"] > div > p:first-child) { text-decoration: line-through; color: var(--muted-foreground); }
     .editor-surface :global(ol) { list-style: decimal; padding-inline-start: 1.5rem; }
     .editor-surface :global(blockquote) { border-inline-start: 3px solid var(--border); padding-inline-start: .75rem; }
+    .editor-surface :global(details[data-type="details"]) { margin-block: .35rem; }
+    .editor-surface :global(details[data-type="details"] > summary) { cursor: pointer; }
+    .editor-surface :global(details[data-type="details"] > [data-type="detailsContent"]) { padding-inline-start: var(--milo-space-4); }
     .editor-surface :global([data-milo-columns]) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--milo-space-3); margin-block: .5rem; }
     .editor-surface :global([data-milo-column]) { min-width: 0; }
     .editor-surface :global([contenteditable="true"] [data-milo-column]) { border-inline-start: 1px solid var(--border); padding-inline-start: var(--milo-space-2); }

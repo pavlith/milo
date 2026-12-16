@@ -311,3 +311,16 @@ test("slash commands can insert a nested column layout and enter its first colum
     assert.equal(state.selection.$from.depth, 5);
     checkedContent({version: 1, content: state.doc.toJSON()});
 });
+
+test("toggle block has a stable address and retains the addresses of its content", () => {
+    const title = schema.nodes.detailsSummary.create(null, schema.text("Summary"));
+    const body = schema.nodes.detailsContent.create(null, paragraph(second, "Body"));
+    const toggle = schema.nodes.details.create({blockId: first}, [title, body]);
+    const state = stateFor(toggle, paragraph(third, "After"));
+    const moved = state.apply(blockAction(state, "moveBlockDown"));
+    assert.deepEqual(ids(moved), [third, first, second]);
+    const document = { version: 1, content: moved.doc.toJSON() };
+    checkedContent(document);
+    document.content.content[1].attrs = { blockId: first, open: true };
+    assert.throws(() => checkedContent(document));
+});

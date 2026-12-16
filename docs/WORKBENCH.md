@@ -108,6 +108,8 @@ Container and view actions reference the shared ActionRegistry. A container can 
 
 Header controls reserve their width. Refresh is revealed on header hover or keyboard focus within the header and stays visible while its handler is running. It ignores repeat activation until the handler settles. The plus button runs a sole Create action directly or opens a menu in declared order. The menu restores focus to the trigger when dismissed.
 
+An Activity Bar entry linked to a secondary view opens that view on its own in the Secondary Sidebar. The AI Assistant keeps its own header when another view becomes available. The header's overflow menu can switch to those views. The Workbench remembers the last secondary view selection and keeps mounted views alive when they are hidden.
+
 External UI runs in the isolated plugin iframe. The host adapts its validated manifest entry into a custom view and chooses the container. Typed data renderers such as list, table, tree and board are available inside that surface. [Plugin UI](PLUGINS.md#standard-collection-ui)
 
 ## Unified Header

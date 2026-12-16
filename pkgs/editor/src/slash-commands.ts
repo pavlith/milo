@@ -16,6 +16,7 @@ export const slashCommands = [
     { id: "taskList", group: "structure", keywords: "task checklist checkbox to do" },
     { id: "ordered", group: "structure", keywords: "numbered ordered list" },
     { id: "quote", group: "structure", keywords: "quote blockquote" },
+    { id: "toggle", group: "structure", keywords: "toggle details disclosure collapse expand" },
     { id: "callout", group: "structure", keywords: "callout note aside" },
     { id: "divider", group: "structure", keywords: "divider separator horizontal rule" },
     { id: "columns", group: "structure", keywords: "columns layout split" },
@@ -31,7 +32,7 @@ export interface SlashMatch { from: number; to: number; query: string; key: stri
 export function allowsSlashParagraph(selection: Selection): boolean {
     const { $from } = selection;
     if (!selection.empty || $from.parent.type.name !== "paragraph") return false;
-    return $from.depth === 1 || ["column", "callout"].includes($from.node(-1).type.name);
+    return $from.depth === 1 || ["column", "callout", "detailsContent"].includes($from.node(-1).type.name);
 }
 
 // Offsets are ProseMirror positions. The query fills a paragraph in a
@@ -69,7 +70,7 @@ function begin(chain: ChainedCommands, match: SlashMatch): ChainedCommands {
         .deleteRange({ from: match.from, to: match.to });
 }
 
-function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection" | "divider" | "columns">, blockId: unknown) {
+function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection" | "divider" | "columns" | "toggle">, blockId: unknown) {
     const commands = begin(chain, match);
     // Keep an existing text-block ID on text-type changes. A table insertion
     // replaces the draft paragraph; document-level deletion policy is D02.
@@ -94,6 +95,7 @@ export function executeSlash(editor: Editor, match: SlashMatch, id: Exclude<Slas
     if (!current(editor, match)) return false;
     if (id === "divider") return insertBlockAtParagraph(editor, "horizontalRule", match);
     if (id === "columns") return insertBlockAtParagraph(editor, "columnLayout", match);
+    if (id === "toggle") return insertBlockAtParagraph(editor, "details", match);
     const blockId = editor.state.selection.$from.parent.attrs.blockId ?? null;
     // Do not silently discard a persistent text block ID to create a table.
     if (id === "table" && blockId !== null) return false;
@@ -115,7 +117,7 @@ export function insertCollectionAtParagraph(editor: Editor, collectionId: string
     return insertBlockAtParagraph(editor, "collectionEmbed", match, { collectionId, viewId });
 }
 
-function insertBlockAtParagraph(editor: Editor, type: "collectionEmbed" | "horizontalRule" | "columnLayout", match?: SlashMatch, attrs?: Attrs): boolean {
+function insertBlockAtParagraph(editor: Editor, type: "collectionEmbed" | "horizontalRule" | "columnLayout" | "details", match?: SlashMatch, attrs?: Attrs): boolean {
     if (!editor.isEditable || (match && !current(editor, match))) return false;
     const { selection } = editor.state;
     const { $from } = selection;
@@ -135,7 +137,7 @@ function insertBlockAtParagraph(editor: Editor, type: "collectionEmbed" | "horiz
                 insertion = tr.mapping.map(to);
                 tr.insert(insertion, node);
             }
-            if (type === "columnLayout") tr.setSelection(Selection.near(tr.doc.resolve(insertion + 1)));
+            if (type === "columnLayout" || type === "details") tr.setSelection(Selection.near(tr.doc.resolve(insertion + 1)));
             tr.scrollIntoView();
         }
         return true;

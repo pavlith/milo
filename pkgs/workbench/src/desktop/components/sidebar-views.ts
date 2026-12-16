@@ -9,6 +9,7 @@ export interface ViewState {
     collapsed: ReadonlySet<string>;
     order: readonly string[];
     secondary: ReadonlySet<string>;
+    secondaryTarget?: string;
 }
 
 const storageKey = "milo.workbench.viewLayout";
@@ -36,6 +37,8 @@ export function loadViewState(storage: PreferenceStorage): ViewState {
                 collapsed: new Set(viewIDs("collapsed" in data ? data.collapsed : undefined)),
                 order: viewIDs("order" in data ? data.order : undefined),
                 secondary: new Set(viewIDs("secondary" in data ? data.secondary : undefined)),
+                secondaryTarget: "secondaryTarget" in data && typeof data.secondaryTarget === "string" &&
+                    validID(data.secondaryTarget) ? data.secondaryTarget : undefined,
             };
         }
     } catch {
@@ -47,12 +50,13 @@ export function loadViewState(storage: PreferenceStorage): ViewState {
 export function saveViewState(storage: PreferenceStorage, state: ViewState) {
     try {
         storage.removeItem(legacyCollapseKey);
-        if (state.collapsed.size || state.order.length || state.secondary.size) {
+        if (state.collapsed.size || state.order.length || state.secondary.size || state.secondaryTarget) {
             storage.setItem(storageKey, JSON.stringify({
                 version: 1,
                 collapsed: [...state.collapsed],
                 order: state.order,
                 secondary: [...state.secondary],
+                secondaryTarget: state.secondaryTarget,
             }));
         } else {
             storage.removeItem(storageKey);
@@ -102,8 +106,23 @@ export function activitySecondaryView(activity: Activity, views: readonly ViewDe
     return views.find(({ id, owner }) => id === activity.secondaryView && owner === activity.owner);
 }
 
-export function isSecondaryViewExpanded(id: string, views: readonly ViewDescriptor[], state: ViewState) {
-    return views.some(view => view.id === id) && (views.length === 1 || !state.collapsed.has(id));
+export function secondaryPresentation(
+    activities: readonly Activity[], views: readonly ViewDescriptor[], state: ViewState
+) {
+    const linked = new Set(activities.flatMap(activity => {
+        const view = activitySecondaryView(activity, views);
+        return view ? [view.id] : [];
+    }));
+    const regular = views.filter(view => !linked.has(view.id));
+    const target = views.find(view => view.id === state.secondaryTarget) ?? views.find(view => linked.has(view.id));
+    const standalone = target && linked.has(target.id) ? target : undefined;
+    return { standalone, visible: standalone ? [standalone] : regular };
+}
+
+export function selectSecondaryView(state: ViewState, id: string): ViewState {
+    const collapsed = new Set(state.collapsed);
+    collapsed.delete(id);
+    return { ...state, collapsed, secondaryTarget: id };
 }
 
 export function toggleViewState(state: ViewState, id: string): ViewState {

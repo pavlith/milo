@@ -1,4 +1,5 @@
 import { Extension, Mark, Node } from "@tiptap/core";
+import { Selection } from "@tiptap/pm/state";
 import { addressableBlockTypes, validBlockID } from "@milo-platform/editor/blocks";
 import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
 
@@ -147,4 +148,66 @@ export const Column = Node.create({
     isolating: true,
     parseHTML() { return [{ tag: "div[data-milo-column]" }]; },
     renderHTML() { return ["div", { "data-milo-column": "" }, 0]; },
+});
+
+export const Details = Node.create({
+    name: "details",
+    group: "block",
+    content: "detailsSummary detailsContent",
+    marks: "",
+    isolating: true,
+    parseHTML() { return [{ tag: "details" }]; },
+    renderHTML() { return ["details", { "data-type": "details" }, 0]; },
+    addNodeView() {
+        return ({ editor }) => {
+            const dom = document.createElement("details");
+            dom.dataset.type = "details";
+            const preventTitleClick = (event: MouseEvent) => {
+                const target = event.target;
+                if (editor.isEditable && target instanceof Element && target.closest("details") === dom &&
+                    target.closest("[data-details-label]")) event.preventDefault();
+            };
+            dom.addEventListener("click", preventTitleClick);
+            return {
+                dom, contentDOM: dom,
+                update: node => node.type === this.type,
+                ignoreMutation: mutation => mutation.type === "attributes" && mutation.target === dom && mutation.attributeName === "open",
+                destroy: () => dom.removeEventListener("click", preventTitleClick),
+            };
+        };
+    },
+    addKeyboardShortcuts() {
+        return {
+            Enter: () => {
+                const { selection } = this.editor.state;
+                if (!selection.empty || selection.$from.parent.type.name !== "detailsSummary") return false;
+                const details = this.editor.view.nodeDOM(selection.$from.before(-1));
+                if (details instanceof HTMLDetailsElement) details.open = true;
+                return this.editor.commands.command(({ tr }) => {
+                    tr.setSelection(Selection.near(tr.doc.resolve(selection.$from.after() + 1))).scrollIntoView();
+                    return true;
+                });
+            },
+        };
+    },
+});
+
+export const DetailsSummary = Node.create<{ label?: () => string }>({
+    name: "detailsSummary",
+    content: "text*",
+    parseHTML() {
+        return [{ tag: "summary", contentElement: node => node.querySelector("[data-details-label]") ?? node }];
+    },
+    renderHTML({ node }) {
+        const attrs = node.textContent ? {} : { "aria-label": this.options.label?.() ?? "Toggle block" };
+        return ["summary", attrs, ["span", { "data-details-label": "" }, 0]];
+    },
+});
+
+export const DetailsContent = Node.create({
+    name: "detailsContent",
+    content: "block+",
+    marks: "",
+    parseHTML() { return [{ tag: 'div[data-type="detailsContent"]' }]; },
+    renderHTML() { return ["div", { "data-type": "detailsContent" }, 0]; },
 });

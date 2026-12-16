@@ -7,11 +7,12 @@
     import ContributionContent from "../../shared/components/contribution-content.svelte";
     import type { ComponentView } from "../../runtime/contributions.ts";
 
-    let { view, hasHeader, expanded, open, toggle, actions }: {
+    let { view, hasHeader, expanded, open, hidden, toggle, actions }: {
         view: ComponentView;
         hasHeader: boolean;
         expanded: boolean;
         open: boolean;
+        hidden?: boolean;
         toggle: () => void;
         actions: Snippet;
     } = $props();
@@ -25,7 +26,7 @@
     });
 </script>
 
-<section aria-label={$t(view.title)} class={["min-w-0", fill && expanded && "flex min-h-0 flex-1 flex-col"]}>
+<section {hidden} aria-label={$t(view.title)} class={["min-w-0", fill && expanded && "flex min-h-0 flex-1 flex-col"]}>
     {#if hasHeader}
         <SidebarHeader nested divider="start" {actions}>
             {#snippet heading()}

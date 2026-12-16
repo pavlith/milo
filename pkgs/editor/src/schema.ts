@@ -6,7 +6,7 @@ import { Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import { columnResizing } from "@tiptap/pm/tables";
 import { blockIDs } from "@milo-platform/editor/blocks";
-import { BlockIdentity, ResourceReference, CollectionEmbed, Callout, Column, ColumnLayout, TextColor, Highlight, BlockBackground, validEditorColor, validReference, validCollectionEmbed } from "./extensions.ts";
+import { BlockIdentity, ResourceReference, CollectionEmbed, Callout, Column, ColumnLayout, Details, DetailsContent, DetailsSummary, TextColor, Highlight, BlockBackground, validEditorColor, validReference, validCollectionEmbed } from "./extensions.ts";
 import { parseDocument, serializeDocument, type Node, type RichDocument, type Attributes } from "@milo-platform/editor/document";
 
 const cellMinWidth = 64;
@@ -18,7 +18,7 @@ const ResizableTable = Table.extend({
     },
 }).configure({ cellMinWidth, resizable: false });
 
-export function editorKit(collectionEmbed = CollectionEmbed, resourceReference = ResourceReference, taskLabel = () => "Task") {
+export function editorKit(collectionEmbed = CollectionEmbed, resourceReference = ResourceReference, ui?: { taskLabel: () => string; toggleLabel: () => string }) {
     return [
         StarterKit.configure({
             heading: { levels: [1, 2, 3] },
@@ -31,8 +31,9 @@ export function editorKit(collectionEmbed = CollectionEmbed, resourceReference =
         TaskItem.configure({
             nested: true,
             HTMLAttributes: { "data-type": "taskItem" },
-            a11y: { checkboxLabel: node => node.firstChild?.textContent.trim() || taskLabel() },
+            a11y: { checkboxLabel: node => node.firstChild?.textContent.trim() || ui?.taskLabel() || "Task" },
         }),
+        Details, DetailsSummary.configure({ label: ui?.toggleLabel }), DetailsContent,
         TableRow, TableHeader, TableCell, BlockIdentity, Callout, ColumnLayout, Column, BlockBackground, TextColor, Highlight, resourceReference, collectionEmbed,
     ];
 }
@@ -52,7 +53,7 @@ function inspect(node: Node, schema: Schema) {
     const attrs = node.attrs ?? {};
     if (attrs.background != null && !validEditorColor(attrs.background)) invalid();
     if (node.type === "resourceReference" && !validReference(attrs.uri, attrs.label)) invalid();
-    if (["callout", "horizontalRule", "columnLayout", "column"].includes(node.type) && node.marks !== undefined) invalid();
+    if (["callout", "horizontalRule", "columnLayout", "column", "details", "detailsSummary", "detailsContent"].includes(node.type) && node.marks !== undefined) invalid();
     if (node.type === "horizontalRule" && node.content !== undefined) invalid();
     if (node.type === "collectionEmbed" &&
         (!validCollectionEmbed(attrs.collectionId, attrs.viewId) || node.content !== undefined || node.marks !== undefined)) invalid();
