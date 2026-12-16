@@ -15,7 +15,7 @@ func TestEmbedLocationLifecycle(t *testing.T) {
 	collection, other, view, doc, first, second := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32), strings.Repeat("d", 32), strings.Repeat("e", 32), strings.Repeat("f", 32)
 	must(t, s.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: collection}, Title: "Projects"}))
 	must(t, s.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: other}, Title: "Other"}))
-	must(t, s.SaveView(ctx, ViewSaveRequest{ViewReadRequest: ViewReadRequest{Ref: Ref{ID: collection, Revision: 1}, ViewID: view}, Title: "Active", Config: CollectionViewConfig{Version: 1}}))
+	must(t, s.SaveView(ctx, ViewSaveRequest{ViewReadRequest: ViewReadRequest{Ref: Ref{ID: collection, Revision: 1}, ViewID: view}, Title: "Active", Config: CollectionViewConfig{Version: 1, Layout: "table"}}))
 	embed := func(block, target, view string) string {
 		return fmt.Sprintf(`{"type":"collectionEmbed","attrs":{"blockId":%q,"collectionId":%q,"viewId":%s}}`, block, target, view)
 	}

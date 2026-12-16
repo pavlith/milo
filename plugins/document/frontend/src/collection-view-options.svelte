@@ -10,7 +10,7 @@
     } = $props();
     let t = $derived(translator(locale));
     const initial = untrack(() => config.query);
-    let layout = $state<CollectionLayout>(untrack(() => config.layout ?? "table"));
+    let layout = $state<CollectionLayout>(untrack(() => config.layout));
     let layoutLabels = $derived({table:t("viewTable"),board:t("viewBoard"),list:t("viewList"),grid:t("viewGrid")});
     let ordered = $state(untrack(() => [...config.columns, ...collection.properties.map(p => p.id).filter(id => !config.columns.includes(id))]));
     let hidden = $state(untrack(() => [...config.hidden]));
@@ -59,7 +59,7 @@
         layout = "table"; filter = ""; operator = "eq"; value = ""; first = ""; second = ""; third = ""; group = "";
         firstDirection = "ascending"; secondDirection = "ascending"; thirdDirection = "ascending"; invalid = false;
         ordered = collection.properties.map(p => p.id); hidden = [];
-        onApply({version:1,query:{sort:[],group:""},columns:[],hidden:[]});
+        onApply({version:1,layout:"table",query:{sort:[],group:""},columns:[],hidden:[]});
     }
 </script>
 <details>

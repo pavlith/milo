@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { uniqueProviderKeys, uniqueResourceItems, selectionKey, toggleResourceSelection } from "../../pkgs/view/src/resources/selection.ts";
+import { uniqueProviderKeys, selectionKey, toggleResourceSelection } from "../../pkgs/view/src/resources/selection.ts";
 
 test("resource selection is scoped by provider, unique and bounded", () => {
     const a = { provider: "example.alpha/record", item: { id: "1", label: "A" } };
@@ -11,7 +11,6 @@ test("resource selection is scoped by provider, unique and bounded", () => {
     assert.deepEqual(toggleResourceSelection([a], b, 1), [a]);
     assert.deepEqual(toggleResourceSelection([a, b], a, 2), [b]);
     assert.deepEqual(uniqueProviderKeys([a.provider, b.provider, a.provider]), [a.provider, b.provider]);
-    assert.deepEqual(uniqueResourceItems([{ id: "1", label: "A" }, { id: "1", label: "B" }]), [{ id: "1", label: "B" }]);
 });
 
 test("Documents and Tasks use the same resource picker without domain dependencies", () => {
@@ -25,6 +24,11 @@ test("Documents and Tasks use the same resource picker without domain dependenci
     }
     const picker = read("pkgs/view/src/resources/resource-picker.svelte");
     assert.doesNotMatch(picker, /@milo-platform\/plugin-ui|pavlith\./);
-    assert.match(picker, /request\.signal\.aborted \|\| lookup !== request/);
-    assert.match(picker, /request\.abort\(\); lookup\?\.abort\(\)/);
+    assert.match(picker, /const results = paged/);
+    assert.match(picker, /request\.abort\(\); results\.invalidate\(\)/);
+    for (const picker of ["collection-picker", "relation-picker"]) {
+        const source = read("plugins/document/frontend/src/" + picker + ".svelte");
+        assert.match(source, /<ResourcePicker\b/);
+        assert.match(source, /cursor: string, signal: AbortSignal/);
+    }
 });

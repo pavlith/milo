@@ -531,8 +531,6 @@
     .draft { display: grid; gap: var(--milo-space-2); border: var(--milo-border-width) solid var(--border); padding: var(--milo-space-3); }
     label { display: grid; gap: var(--milo-space-1); }
     select, textarea, input { border: var(--milo-border-width) solid var(--border); background: var(--background); color: var(--foreground); padding: var(--milo-space-2); min-width: 0; }
-    .record-card { display: grid; gap: var(--milo-space-1); min-width: 0; padding: var(--milo-space-2); overflow-wrap: anywhere; }
-    .record-title { font-weight: 600; }
     .record-property { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--milo-space-1); }
     .record-property > span { color: var(--muted-foreground); }
     .property, .controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--milo-space-2); }

@@ -1,9 +1,8 @@
 <script lang="ts">
-    import { onMount, untrack } from "svelte";
+    import { untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
-    import { Input } from "@milo-platform/ui/input";
+    import { ResourcePicker, type ResourcePickerSelection } from "@milo-platform/view/resources";
     import type { CollectionClient } from "./collections";
-    import type { Summary } from "./client";
     import { translator, type Locale } from "./i18n";
 
     let { client, locale, target, exclude = "", single, selected, disabled, onChange, onOpen }: {
@@ -12,94 +11,61 @@
         onChange: (ids: string[]) => void; onOpen?: (id: string) => void;
     } = $props();
     let t = $derived(translator(locale));
-    let search = $state("");
-    let applied = "";
-    let items = $state.raw<Summary[]>([]);
-    let titles = $state.raw<Record<string,string>>({});
-    let next = $state("");
-    let busy = $state(false);
-    let failed = $state(false);
-    let scope: AbortController | undefined;
-    let metadataScope: AbortController | undefined;
-    let revision = 0;
-    async function load(more = false) {
-        scope?.abort();
-        const request = new AbortController();
-        scope = request;
-        if (!more) { applied = search.trim(); items = []; next = ""; }
-        busy = true; failed = false;
-        try {
-            let page;
-            if (target) {
-                const collection = await client.get(target,request.signal);
-                if (!collection) throw Error("Missing target collection");
-                if (more && revision !== collection.revision) {
-                    items = []; next = ""; more = false;
-                }
-                revision = collection.revision;
-                page = await client.records(collection,applied,more ? next : "",request.signal);
-            } else page = await client.list(applied,more ? next : "",request.signal);
-            if (request.signal.aborted) return;
-            const unique = new Map((more ? items : []).map(item => [item.id,item]));
-            const labels = {...titles};
-            for (const item of page.items) {
-                if (item.id !== exclude) unique.set(item.id,item);
-                labels[item.id] = item.title;
-            }
-            items = [...unique.values()]; titles = labels; next = page.next;
-        } catch { if (!request.signal.aborted) failed = true; }
-        finally { if (scope === request) busy = false; }
+    let titles = $state.raw<Record<string, string>>({});
+    const provider = "document-target";
+
+    async function load(_provider: typeof provider, query: string, cursor: string, signal: AbortSignal) {
+        const collectionID = target;
+        if (!collectionID) {
+            const page = await client.list(query, cursor, signal);
+            return { items: page.items.map(item => ({ id: item.id, label: item.title })), next: page.next };
+        }
+        const collection = await client.get(collectionID, signal);
+        const separator = cursor.indexOf(":");
+        if (!collection || (cursor && cursor.slice(0, separator) !== String(collection.revision))) {
+            throw Error("Collection revision changed");
+        }
+        const page = await client.records(collection, query, cursor.slice(separator + 1), signal);
+        return {
+            items: page.items.filter(item => item.id !== exclude).map(item => ({ id: item.id, label: item.title })),
+            next: page.next ? collection.revision + ":" + page.next : "",
+        };
     }
-    function choose(item: Summary) {
-        if (disabled) return;
-        titles = {...titles,[item.id]:item.title};
-        if (selected.includes(item.id)) onChange(selected.filter(id => id !== item.id));
-        else if (single) onChange([item.id]);
-        else if (selected.length < 32) onChange([...selected,item.id]);
+
+    function change(values: ResourcePickerSelection<typeof provider>[]) {
+        titles = { ...titles, ...Object.fromEntries(values.map(({ item }) => [item.id, item.label])) };
+        onChange(values.map(({ item }) => item.id));
     }
-    onMount(() => {
-        void load();
+
+    $effect(() => {
+        const source = client, collectionID = target;
+        const missing = selected.filter(id => !untrack(() => titles[id]));
         const request = new AbortController();
-        metadataScope = request;
-        const initial = untrack(() => [...selected]);
-        void (async () => {
-            for (const id of initial) {
-                try {
-                    const item = target ? await client.record(id,request.signal) : await client.get(id,request.signal);
-                    if (request.signal.aborted) return;
-                    if (item) titles = {...titles,[id]:item.title};
-                } catch { if (request.signal.aborted) return; }
+        void Promise.all(missing.map(async id => {
+            try {
+                const item = collectionID ? await source.record(id, request.signal) : await source.get(id, request.signal);
+                if (!request.signal.aborted && item?.id === id) titles = { ...titles, [id]: item.title };
+            } catch {
+                // A missing label still allows the user to remove the selection.
             }
-        })();
-        return () => { scope?.abort(); metadataScope?.abort(); };
+        }));
+        return () => request.abort();
     });
 </script>
-<section class="picker" aria-label={target ? t("relationPick") : t("relationTarget")} aria-busy={busy}>
-    <strong>{t("relationSelected")}</strong>
-    {#if !selected.length}<p>{t("relationNone")}</p>{/if}
-    {#each selected as id (id)}
-        <div class="line">
-            <span>{titles[id] ?? id}</span>
-            {#if onOpen}<Button size="sm" variant="ghost" {disabled} onclick={() => onOpen?.(id)}>{t("relationOpen")}</Button>{/if}
-            <Button size="sm" variant="ghost" {disabled} onclick={() => onChange(selected.filter(value => value !== id))}>{t("remove")}</Button>
-        </div>
-    {/each}
-    <div class="line">
-        <Input aria-label={target ? t("relationRecordSearch") : t("collectionSearch")} bind:value={search} maxlength={192} {disabled} />
-        <Button size="sm" disabled={disabled || busy} onclick={() => load()}>{t("find")}</Button>
-    </div>
-    {#if busy}<p role="status">{t("loading")}</p>{/if}
-    {#if failed}<p role="alert">{t("collectionFailed")}</p>{/if}
-    {#each items as item (item.id)}
-        <div class="line">
-            <span>{item.title}</span>
-            <Button size="sm" variant="outline" disabled={disabled || (!single && selected.length >= 32 && !selected.includes(item.id))} onclick={() => choose(item)}>{selected.includes(item.id) ? t("remove") : t("relationChoose")}</Button>
-        </div>
-    {/each}
-    {#if next}<Button size="sm" variant="outline" disabled={disabled || busy} onclick={() => load(true)}>{t("more")}</Button>{/if}
-</section>
-<style>
-    .picker { display: grid; gap: var(--milo-space-2); min-width: 0; }
-    .line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--milo-space-2); }
-    .line > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-</style>
+
+{#key target}
+    <ResourcePicker local={[provider]} browse {load} {locale} {disabled}
+        labels={{ type: target ? t("relationPick") : t("relationTarget"),
+            search: target ? t("relationRecordSearch") : t("collectionSearch"),
+            find: t("find"), loading: t("loading"), failed: t("collectionFailed"), empty: t("collectionEmpty"),
+            noProviders: t("collectionEmpty"), retry: t("retry"), cancel: t("cancel"), more: t("more"),
+            selected: t("relationSelected"), remove: t("remove") }}
+        selection={{ selected: selected.map((id): ResourcePickerSelection<typeof provider> => ({ provider, item: { id, label: titles[id] ?? id } })),
+            limit: single ? 1 : 32, replace: single, change }}>
+        {#snippet selectedAction(value)}
+            {#if onOpen}
+                <Button size="sm" variant="ghost" {disabled} onclick={() => onOpen?.(value.item.id)}>{t("relationOpen")}</Button>
+            {/if}
+        {/snippet}
+    </ResourcePicker>
+{/key}

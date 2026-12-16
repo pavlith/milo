@@ -1,5 +1,5 @@
 <script lang="ts" generics="K extends string">
-    import { untrack } from "svelte";
+    import { untrack, type Snippet } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
     import { ErrorState } from "@milo-platform/ui/error-state";
@@ -11,23 +11,28 @@
     import ListItem from "../collections/list/list-item.svelte";
     import { resourceIcon } from "./icons";
     import type { ResourcePickerProvider, ResourcePickerItem, ResourcePickerLabels, ResourcePickerSelection } from "./types";
-    import { uniqueProviderKeys, uniqueResourceItems, selectionKey, toggleResourceSelection } from "./selection";
+    import { uniqueProviderKeys, selectionKey, toggleResourceSelection } from "./selection";
+    import { paged } from "../state/paged.svelte";
+    import type { Page } from "../state/pagination";
 
     let { discover, local = [], defaultProvider, labelFor, locale = "en", load, labels, disabled = false, onPick, onCancel,
-        multiple }: {
-        discover: (signal: AbortSignal) => Promise<readonly ResourcePickerProvider<K>[]>;
+        browse = false, selection, selectedAction }: {
+        discover?: (signal: AbortSignal) => Promise<readonly ResourcePickerProvider<K>[]>;
         local?: readonly K[];
         defaultProvider?: K;
         labelFor?: (key: K) => string;
         locale?: string;
-        load: (provider: K, search: string, signal: AbortSignal) => Promise<readonly ResourcePickerItem[]>;
+        load: (provider: K, search: string, cursor: string, signal: AbortSignal) => Promise<Page<ResourcePickerItem, string>>;
         labels: ResourcePickerLabels;
         disabled?: boolean;
         onPick?: (value: ResourcePickerSelection<K>) => void;
         onCancel?: () => void;
-        multiple?: {
+        browse?: boolean;
+        selectedAction?: Snippet<[ResourcePickerSelection<K>]>;
+        selection?: {
             selected: readonly ResourcePickerSelection<K>[];
             limit: number;
+            replace?: boolean;
             change: (selected: ResourcePickerSelection<K>[]) => void;
         };
     } = $props();
@@ -35,40 +40,36 @@
     let providers = $state.raw<readonly ResourcePickerProvider<K>[]>([]);
     let provider = $state<K | undefined>(undefined);
     let query = $state("");
-    let items = $state.raw<ResourcePickerItem[]>([]);
     let discovery = $state<"loading" | "ready" | "failed">("loading");
-    let phase = $state<"idle" | "loading" | "ready" | "failed">("idle");
     let revision = $state(0);
-    let lookup: AbortController | undefined;
     const options = $derived(uniqueProviderKeys([...local, ...providers.map(item => item.value)]).map(value => {
         const metadata = providers.find(item => item.value === value);
         const title = metadata?.title;
         return { value, label: title ? (locale === "ru" ? title.ru : title.en) : labelFor?.(value) ?? value };
     }));
     const ProviderIcon = $derived(resourceIcon(providers.find(item => item.value === provider)?.icon));
-    const selectedKeys = $derived(new Set(multiple?.selected.map(selectionKey) ?? []));
-    const validSearch = $derived(!!query.trim() && new TextEncoder().encode(query.trim()).length <= 192);
+    const selectedKeys = $derived(new Set(selection?.selected.map(selectionKey) ?? []));
+    const validSearch = $derived((browse || !!query.trim()) && new TextEncoder().encode(query.trim()).length <= 192);
 
-    function resetSearch() {
-        lookup?.abort();
-        lookup = undefined;
-        items = [];
-        phase = "idle";
-    }
+    const results = paged(async (cursor: string, signal) => {
+        if (!provider) throw Error("Missing resource provider");
+        const page = await load(provider, query.trim(), cursor, signal);
+        return { items: page.items.filter(item => item.id), next: page.next };
+    }, "", item => item.id);
 
     $effect(() => {
         revision;
         const fetch = discover;
         const request = new AbortController();
         untrack(() => {
-            resetSearch();
+            results.invalidate(true);
             providers = [];
             provider = defaultProvider && local.includes(defaultProvider) ? defaultProvider : local[0];
             discovery = "loading";
         });
         void (async () => {
             try {
-                const found = await fetch(request.signal);
+                const found = fetch ? await fetch(request.signal) : [];
                 if (request.signal.aborted) return;
                 providers = found;
                 const keys = uniqueProviderKeys([...local, ...providers.map(item => item.value)]);
@@ -80,39 +81,33 @@
                 if (!request.signal.aborted) discovery = "failed";
             }
         })();
-        return () => { request.abort(); lookup?.abort(); };
+        return () => { request.abort(); results.invalidate(); };
     });
 
-    async function find() {
-        const chosen = provider;
-        const term = query.trim();
-        if (!chosen || disabled || discovery === "loading" || !validSearch) return;
-        resetSearch();
-        const request = new AbortController();
-        lookup = request;
-        phase = "loading";
-        try {
-            const found = await load(chosen, term, request.signal);
-            if (request.signal.aborted || lookup !== request) return;
-            items = uniqueResourceItems(found);
-            phase = "ready";
-        } catch {
-            if (!request.signal.aborted && lookup === request) phase = "failed";
-        }
+    $effect(() => {
+        if (browse && provider && discovery === "ready") untrack(find);
+    });
+
+    function find() {
+        if (!provider || disabled || discovery === "loading" || !validSearch) return;
+        results.invalidate(true);
+        void results.refresh();
     }
 
     function choose(item: ResourcePickerItem) {
-        if (!provider || disabled || phase !== "ready") return;
+        if (!provider || disabled || !results.loaded || results.loading) return;
         const value = { provider, item };
-        if (multiple) multiple.change(toggleResourceSelection(multiple.selected, value, multiple.limit));
-        else onPick?.(value);
+        if (selection) {
+            const previous = selection.replace && !selectedKeys.has(selectionKey(value)) ? [] : selection.selected;
+            selection.change(toggleResourceSelection(previous, value, selection.limit));
+        } else onPick?.(value);
     }
 </script>
 
-<section class="resource-picker" aria-label={labels.type} aria-busy={discovery === "loading" || phase === "loading"}>
-    {#if options.length && provider}
+<section class="resource-picker" aria-label={labels.type} aria-busy={discovery === "loading" || results.loading}>
+    {#if options.length > 1 && provider}
         <ValueSelector label={labels.type} value={provider} {options} disabled={disabled || discovery === "loading"}
-            change={value => { provider = value; resetSearch(); }} />
+            change={value => { provider = value; results.invalidate(true); }} />
     {/if}
     {#if discovery === "loading"}
         <LoadingState message={labels.loading} />
@@ -126,24 +121,24 @@
     {#if provider && discovery !== "loading"}
         <form class="search" onsubmit={event => { event.preventDefault(); void find(); }}>
             <Input type="text" value={query} maxlength={192} aria-label={labels.search} placeholder={labels.search}
-                {disabled} oninput={event => { query = event.currentTarget.value; resetSearch(); }} />
-            <Button type="submit" variant="outline" size="sm" disabled={disabled || !validSearch || phase === "loading"}>{labels.find}</Button>
+                {disabled} oninput={event => { query = event.currentTarget.value; results.invalidate(true); }} />
+            <Button type="submit" variant="outline" size="sm" disabled={disabled || !validSearch || results.loading}>{labels.find}</Button>
         </form>
-        {#if phase === "loading"}
+        {#if results.loading && !results.loaded}
             <LoadingState message={labels.loading} />
-        {:else if phase === "failed"}
+        {:else if results.failed}
             <ErrorState message={labels.failed}>
-                {#snippet retry()}<Button variant="outline" size="sm" {disabled} onclick={find}>{labels.retry}</Button>{/snippet}
+                {#snippet retry()}<Button variant="outline" size="sm" {disabled} onclick={() => void results.retry()}>{labels.retry}</Button>{/snippet}
             </ErrorState>
-        {:else if phase === "ready" && !items.length}
+        {:else if results.loaded && !results.items.length}
             <NoResultsState message={labels.empty} />
-        {:else if items.length}
-            <ListView {items} keyOf={item => item.id} aria-label={labels.search}>
+        {:else if results.items.length}
+            <ListView items={results.items} keyOf={item => item.id} aria-label={labels.search}>
                 {#snippet row(item)}
                     {@const checked = provider ? selectedKeys.has(selectionKey({ provider, item })) : false}
                     <ListItem interactive selected={checked}>
-                        <Button variant="ghost" class="resource-result" aria-pressed={multiple ? checked : undefined}
-                            disabled={disabled || !!(multiple && !checked && multiple.selected.length >= multiple.limit)}
+                        <Button variant="ghost" class="resource-result" aria-pressed={selection ? checked : undefined}
+                            disabled={disabled || results.loading || !!(selection && !selection.replace && !checked && selection.selected.length >= selection.limit)}
                             onclick={() => choose(item)}>
                             {#if checked}<CheckIcon aria-hidden="true" />{:else}<ProviderIcon aria-hidden="true" />{/if}
                             <span class="result-text">{item.label}{#if item.detail}<small>{item.detail}</small>{/if}</span>
@@ -153,13 +148,16 @@
             </ListView>
         {/if}
     {/if}
-    {#if multiple?.selected.length}
+    {#if results.next && labels.more && !results.failed}
+        <Button size="sm" variant="outline" disabled={disabled || results.loading} onclick={() => void results.more()}>{labels.more}</Button>
+    {/if}
+    {#if selection?.selected.length}
         <ul class="selected" aria-label={labels.selected ?? labels.type}>
-            {#each multiple.selected as value (selectionKey(value))}
+            {#each selection.selected as value (selectionKey(value))}
                 <li><Button variant="outline" size="sm" {disabled} aria-label={(labels.remove ?? labels.cancel) + " · " + value.item.label}
-                    onclick={() => { if (multiple) multiple.change(multiple.selected.filter(item => selectionKey(item) !== selectionKey(value))); }}>
+                    onclick={() => { if (selection) selection.change(selection.selected.filter(item => selectionKey(item) !== selectionKey(value))); }}>
                     {value.item.label} · ×
-                </Button></li>
+                </Button>{#if selectedAction}{@render selectedAction(value)}{/if}</li>
             {/each}
         </ul>
     {/if}

@@ -1,6 +1,8 @@
 <script lang="ts">
     import { Button } from "@milo-platform/ui/button";
-    import { Input } from "@milo-platform/ui/input";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { ResourcePicker, type ResourcePickerSelection } from "@milo-platform/view/resources";
     import { validBlockID } from "@milo-platform/editor/blocks";
     import type { CollectionClient, Collection, SavedView } from "./collections";
     import type { Summary } from "./client";
@@ -11,11 +13,6 @@
         choose: (collectionId: string, viewId: string | null) => boolean; cancel: () => void;
     } = $props();
     let t = $derived(translator(locale));
-    let search = $state("");
-    let term = $state("");
-    let page = $state("");
-    let next = $state("");
-    let results = $state.raw<Summary[]>([]);
     let selected = $state("");
     let collection = $state.raw<Collection>();
     let views = $state.raw<Summary[]>([]);
@@ -23,24 +20,31 @@
     let busy = $state(true);
     let failed = $state(false);
     let insertFailed = $state(false);
-    let retry = $state(0);
+    let reload = $state(0);
+    const provider = "collection";
+
+    async function load(_provider: typeof provider, query: string, cursor: string, signal: AbortSignal) {
+        const page = await client.list(query, cursor, signal);
+        return { items: page.items.filter(item => validBlockID(item.id))
+            .map(item => ({ id: item.id, label: item.title })), next: page.next };
+    }
+
+    function pick({ item }: ResourcePickerSelection<typeof provider>) {
+        selected = item.id;
+    }
+
     $effect(() => {
-        void retry;
+        void reload;
+        const source = client, id = selected;
+        if (!id) return;
         const request = new AbortController();
-        const source = client, id = selected, query = term, after = page;
         busy = true; failed = false; collection = undefined; views = []; view = ""; insertFailed = false;
-        if (!id) { results = []; next = ""; }
         void (async () => {
             try {
-                if (id) {
-                    const item = await source.get(id, request.signal);
-                    if (!item || item.id !== id) throw Error("Collection unavailable");
-                    const available = await source.views(item, request.signal);
-                    if (!request.signal.aborted) { collection = item; views = available.filter(v => validBlockID(v.id)); }
-                } else {
-                    const result = await source.list(query, after, request.signal);
-                    if (!request.signal.aborted) { results = result.items.filter(v => validBlockID(v.id)); next = result.next; }
-                }
+                const item = await source.get(id, request.signal);
+                if (!item || item.id !== id) throw Error("Collection unavailable");
+                const available = await source.views(item, request.signal);
+                if (!request.signal.aborted) { collection = item; views = available.filter(v => validBlockID(v.id)); }
             } catch { if (!request.signal.aborted) failed = true; }
             finally { if (!request.signal.aborted) busy = false; }
         })();
@@ -66,23 +70,15 @@
         } catch { if (!request.signal.aborted) failed = true; }
         finally { if (!request.signal.aborted) busy = false; }
     }
-    function find() {
-        if (busy || new TextEncoder().encode(search.trim()).length > 192) return;
-        term = search.trim(); page = ""; retry++;
-    }
 </script>
 
-<section class="picker" aria-label={t("embedChoose")} aria-busy={busy}>
-    {#if !selected}
-        <label>{t("collectionSearch")}<Input bind:value={search} maxlength={192} disabled={busy} /></label>
-        <Button size="sm" disabled={busy} onclick={find}>{t("find")}</Button>
-        {#each results as item (item.id)}
-            <Button size="sm" variant="outline" disabled={busy} onclick={() => { selected = item.id; }}>{item.title}</Button>
-        {/each}
-        {#if !busy && !failed && !results.length}<p role="status">{t("collectionEmpty")}</p>{/if}
-        {#if page}<Button size="sm" variant="ghost" disabled={busy} onclick={() => { page = ""; }}>{t("viewReset")}</Button>{/if}
-        {#if next}<Button size="sm" variant="outline" disabled={busy} onclick={() => { page = next; }}>{t("nextPage")}</Button>{/if}
-    {:else}
+{#if !selected}
+    <ResourcePicker local={[provider]} browse {load} {locale} onPick={pick} onCancel={cancel}
+        labels={{ type: t("embedChoose"), search: t("collectionSearch"), find: t("find"), loading: t("loading"),
+            failed: t("collectionFailed"), empty: t("collectionEmpty"), noProviders: t("collectionEmpty"),
+            more: t("nextPage"), retry: t("retry"), cancel: t("cancel") }} />
+{:else}
+    <section class="picker" aria-label={t("embedChooseView")} aria-busy={busy}>
         <strong>{collection?.title ?? t("embedChooseView")}</strong>
         <label>{t("embedChooseView")}
             <select bind:value={view} disabled={busy || failed || !collection}>
@@ -92,15 +88,18 @@
         </label>
         <Button size="sm" disabled={busy || failed || !collection} onclick={insert}>{t("embedInsert")}</Button>
         <Button size="sm" variant="outline" disabled={busy} onclick={() => { selected = ""; }}>{t("embedChoose")}</Button>
-    {/if}
-    {#if busy}<p role="status">{t("loading")}</p>{/if}
-    {#if failed}<p role="alert">{t("collectionFailed")}</p><Button size="sm" variant="outline" disabled={busy} onclick={() => retry++}>{t("retry")}</Button>{/if}
-    {#if insertFailed}<p role="alert">{t("embedInsertFailed")}</p>{/if}
-    <Button size="sm" variant="ghost" onclick={cancel}>{t("cancel")}</Button>
-</section>
+        {#if busy}<LoadingState message={t("loading")} />{/if}
+        {#if failed}
+            <ErrorState message={t("collectionFailed")}>
+                {#snippet retry()}<Button size="sm" variant="outline" disabled={busy} onclick={() => reload++}>{t("retry")}</Button>{/snippet}
+            </ErrorState>
+        {/if}
+        {#if insertFailed}<ErrorState message={t("embedInsertFailed")} />{/if}
+        <Button size="sm" variant="ghost" onclick={cancel}>{t("cancel")}</Button>
+    </section>
+{/if}
 <style>
     .picker { display: grid; gap: var(--milo-space-2); padding: var(--milo-space-2); border-top: 1px solid var(--border); max-height: 22rem; overflow: auto; }
     label { display: grid; gap: var(--milo-space-1); }
     select { background: var(--background); color: var(--foreground); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--milo-space-2); }
-    [role="alert"] { color: var(--destructive); }
 </style>

@@ -15,7 +15,3 @@ export function toggleResourceSelection<K extends string>(
     if (selected.some(item => selectionKey(item) === key)) return selected.filter(item => selectionKey(item) !== key);
     return selected.length < limit ? [...selected, value] : [...selected];
 }
-
-export function uniqueResourceItems<T extends { id: string }>(items: readonly T[]): T[] {
-    return [...new Map(items.filter(item => item.id).map(item => [item.id, item])).values()];
-}

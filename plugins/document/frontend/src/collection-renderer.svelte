@@ -21,7 +21,7 @@
         rowActions?: Snippet<[CollectionRow]>;
     } = $props();
     let t = $derived(translator(locale));
-    let layout = $derived(config.layout ?? "table");
+    let layout = $derived(config.layout);
     let field = $derived(config.query.group);
     let properties = $derived(visibleProperties(collection.properties, config));
     let groups = $derived(field ? [...groupBy(rows, row => field === "title" ? row.title : row.values[field] ?? null)] : []);

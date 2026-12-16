@@ -1,6 +1,8 @@
 <script lang="ts">
     import { onMount, onDestroy, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
     import { Graph, type GraphCanvasState } from "@milo-platform/view/graph";
     import { useActions } from "@milo-platform/workbench/actions/context";
     import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
@@ -323,9 +325,9 @@
     </div>
     {#if !global && settingsPending}<p class="hint" role="status">{$t("knowledge.graphApplySettings")}</p>{/if}
     <p class="hint">{$t(global ? "knowledge.globalScope" : "knowledge.graphScope")}</p>
-    {#if busy}<p role="status">{$t("pane.loading")}</p>{/if}
-    {#if failed}<p role="alert">{$t("knowledge.unavailable")}</p>{/if}
-    {#if openFailed}<p role="alert">{$t("knowledge.openFailed")}</p>{/if}
+    {#if busy}<LoadingState message={$t("pane.loading")} />{/if}
+    {#if failed}<ErrorState message={$t("knowledge.unavailable")} />{/if}
+    {#if openFailed}<ErrorState message={$t("knowledge.openFailed")} />{/if}
     {#if graph}
         <p class="hint">{visibleIDs.size}/{nodes.length} {$t("knowledge.graphNodes")} · {edges.length}/{graph.edges.length} {$t("knowledge.graphEdges")} · {$t("knowledge.filterLoadedLimits")}: {global ? maxGlobalPageNodes : maxLocalNodes}/{global ? maxGlobalPageEdges : maxLocalEdges}{#if !global} · {expansions.size}/{maxExpansions} {$t("knowledge.graphExpansions")}{/if}</p>
         {#if global && !nodes.length}<p role="status" class="hint">{$t("knowledge.globalEmpty")}</p>{/if}
@@ -370,18 +372,18 @@
                             <Button size="sm" variant="outline" disabled={busy || opening || settingsPending || expansionLimit || selectedPresentation?.status !== "available"} onclick={() => void expandSelected()}>{$t("knowledge.graphExpand")}</Button>
                         {/if}
                     </div>
-                    {#if opening}<p role="status">{$t("pane.loading")}</p>{/if}
+                    {#if opening}<LoadingState message={$t("pane.loading")} />{/if}
                     <p class="hint">{$t("knowledge.graphNeighborScope")}</p>
                     {#snippet links(title: string, items: typeof neighbors.incoming, direction: "incoming" | "outgoing")}
                         <section class="relations">
                             <h4>{title} ({items.length})</h4>
                             {#if !items.length}<p class="hint">{$t("knowledge.graphNoNeighbors")}</p>{/if}
                             {#each items as item (JSON.stringify([item.id, item.kind]))}
-                                <button type="button" class="neighbor" disabled={busy || opening} onclick={() => select(item.id)}>
+                                <Button variant="outline" class="h-auto w-full flex-col items-start gap-1 whitespace-normal text-start wrap-anywhere" disabled={busy || opening} onclick={() => select(item.id)}>
                                     <span>{nodes.find(node => node.id === item.id)?.label ?? item.title}</span><small class="hint" title={item.kind}>{relationLabel(relationPresentation,
                                         direction === "incoming" ? parseResourceRef(item.id)?.owner ?? "" : selected?.ref.owner ?? "",
                                         item.kind, direction, $language)}</small>
-                                </button>
+                                </Button>
                             {/each}
                         </section>
                     {/snippet}
@@ -406,7 +408,4 @@
     .canvas { flex: 1 1 420px; min-width: 0; }
     aside { flex: 1 1 230px; max-width: 340px; min-width: 0; display: grid; gap: var(--milo-space-2); padding: var(--milo-space-3); border: 1px solid var(--border); border-radius: var(--radius); overflow-wrap: anywhere; }
     .relations { display: grid; gap: var(--milo-space-1); border-top: 1px solid var(--border); padding-top: var(--milo-space-2); }
-    .neighbor { display: grid; gap: var(--milo-space-1); text-align: start; border: 1px solid var(--border); padding: var(--milo-space-2); border-radius: var(--radius); overflow-wrap: anywhere; }
-    .neighbor:hover { background: var(--accent); }
-    .neighbor:focus-visible { outline: 2px solid var(--ring); }
 </style>

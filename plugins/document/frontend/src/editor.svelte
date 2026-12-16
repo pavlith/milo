@@ -75,12 +75,13 @@
         }));
     }
 
-    async function searchPicker(key: ReferenceProviderKey, search: string, signal: AbortSignal) {
+    async function searchPicker(key: ReferenceProviderKey, search: string, _cursor: string, signal: AbortSignal) {
         const provider = parseReferenceProvider(key);
         if (!provider) throw Error("Invalid provider");
-        return (await client.findReferences(provider, search, signal)).map(match => ({
+        const items = (await client.findReferences(provider, search, signal)).map(match => ({
             id: match.uri, label: match.label, detail: match.uri,
         }));
+        return { items, next: "" };
     }
 
     function togglePicker() {

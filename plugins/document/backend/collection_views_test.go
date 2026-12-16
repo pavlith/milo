@@ -20,7 +20,7 @@ func TestSavedViewLifecycle(t *testing.T) {
 	ref := Ref{ID: id, Revision: 1}
 	must(t, s.SaveProperty(ctx, PropertySaveRequest{Ref: ref, PropertyID: property, Name: "Done", Kind: "checkbox", Create: true}))
 	ref.Revision++
-	cfg := CollectionViewConfig{Version: 1, Query: RecordViewSpec{Filter: &ViewFilter{Field: property, Operator: "eq", Value: json.RawMessage("false")}, Sort: []ViewSort{{Field: "title", Direction: "ascending"}}, Group: property}, Columns: []string{property}, Hidden: []string{property}}
+	cfg := CollectionViewConfig{Version: 1, Layout: "table", Query: RecordViewSpec{Filter: &ViewFilter{Field: property, Operator: "eq", Value: json.RawMessage("false")}, Sort: []ViewSort{{Field: "title", Direction: "ascending"}}, Group: property}, Columns: []string{property}, Hidden: []string{property}}
 	req := ViewSaveRequest{ViewReadRequest: ViewReadRequest{Ref: ref, ViewID: viewID}, Title: "Active", Config: cfg}
 	must(t, s.SaveView(ctx, req))
 	ref.Revision++
@@ -46,7 +46,7 @@ func TestSavedViewLifecycle(t *testing.T) {
 	must(t, s.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: other}, Title: "Other"}))
 	foreign := req
 	foreign.Ref = Ref{ID: other, Revision: 1}
-	foreign.Config = CollectionViewConfig{Version: 1}
+	foreign.Config = CollectionViewConfig{Version: 1, Layout: "table"}
 	if err := s.SaveView(ctx, foreign); err == nil {
 		t.Fatal("cross-collection update accepted")
 	}
@@ -84,7 +84,7 @@ func TestSavedViewLifecycle(t *testing.T) {
 		t.Fatal("deleted property silently broadened view")
 	}
 	req.Ref = ref
-	req.Config = CollectionViewConfig{Version: 1}
+	req.Config = CollectionViewConfig{Version: 1, Layout: "table"}
 	req.Title = "Repaired"
 	must(t, s.SaveView(ctx, req))
 	ref.Revision++

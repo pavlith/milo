@@ -72,6 +72,7 @@
     "knowledge.address": "Resource address",
     "knowledge.inspect": "Inspect",
     "knowledge.refreshLinks": "Refresh links",
+    "knowledge.relationsRefreshed": "Outgoing relations refreshed in the index.",
     "knowledge.localScope": "Refresh links reads direct linked resources from active local providers and updates the local index. No data is sent to AI.",
     "knowledge.unavailable": "Could not read the resource or its links. Check the address and active providers, then try again.",
     "knowledge.revision": "Revision",

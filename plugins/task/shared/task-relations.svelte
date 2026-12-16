@@ -35,10 +35,10 @@
 
     function pickerLabel(kind: RelationKind) { return isTaskRelation(kind) ? t(kind) : kind; }
 
-    async function searchPicker(kind: RelationKind, term: string, signal: AbortSignal) {
+    async function searchPicker(kind: RelationKind, term: string, _cursor: string, signal: AbortSignal) {
         const items = await client.relationTargets(kind, term, signal);
-        return items.filter(item => !isTaskRelation(kind) || item.id !== taskId)
-            .map(item => ({ id: item.id, label: item.name || item.id }));
+        return { items: items.filter(item => !isTaskRelation(kind) || item.id !== taskId)
+            .map(item => ({ id: item.id, label: item.name || item.id })), next: "" };
     }
 
     function chooseTarget({ provider, item }: ResourcePickerSelection<RelationKind>) {

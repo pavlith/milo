@@ -12,6 +12,7 @@ export type ResourcePickerLabels = {
     noProviders: string;
     retry: string;
     cancel: string;
+    more?: string;
     selected?: string;
     remove?: string;
 };

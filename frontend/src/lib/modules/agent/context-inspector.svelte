@@ -106,14 +106,14 @@
 </section>
 
 <style>
-    .context { border: 1px solid var(--border); border-radius: .5rem; padding: .5rem; display: grid; gap: .4rem; overflow-wrap: anywhere; }
-    dl { display: grid; grid-template-columns: 1fr auto; gap: .25rem .5rem; }
+    .context { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--milo-space-2); display: grid; gap: var(--milo-space-2); overflow-wrap: anywhere; }
+    dl { display: grid; grid-template-columns: 1fr auto; gap: var(--milo-space-1) var(--milo-space-2); }
     dd { margin: 0; }
     h4 { font-weight: 600; }
-    ul { display: grid; gap: .3rem; }
-    li { display: grid; gap: .15rem; }
-    .source, .passage { border-top: 1px solid var(--border); padding-top: .35rem; }
-    .passage { padding: .35rem; border-radius: .25rem; }
+    ul { display: grid; gap: var(--milo-space-2); }
+    li { display: grid; gap: var(--milo-space-1); }
+    .source, .passage { border-top: 1px solid var(--border); padding-top: var(--milo-space-2); }
+    .passage { padding: var(--milo-space-2); border-radius: var(--radius); }
     .passage.selected, .passage:focus-visible { outline: 2px solid var(--ring); }
     small, .hint, dt { color: var(--muted-foreground); }
 </style>

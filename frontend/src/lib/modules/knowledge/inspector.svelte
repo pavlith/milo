@@ -3,6 +3,11 @@
     import { nativePlugins } from "$lib/platform/plugins";
     import { readRelationTypes, relationLabel, type RelationCatalog } from "./relation-presentation";
     import { Button } from "@milo-platform/ui/button";
+    import { Input } from "@milo-platform/ui/input";
+    import { Checkbox } from "@milo-platform/ui/checkbox";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { NoResultsState } from "@milo-platform/ui/empty-state";
     import { language, t } from "$lib/i18n";
     import { List, Query } from "../../../../bindings/github.com/pavlith/milo/services/search/workbench";
     import { resourceAddress } from "./discovery";
@@ -203,23 +208,23 @@
     <p class="hint">{$t("knowledge.description")}</p>
     <section>
         <label for="knowledge-search">{$t("knowledge.search")}</label>
-        <input id="knowledge-search" bind:value={search} disabled={searching || busy} maxlength="192" />
-        <label><input type="checkbox" bind:checked={includeRelated} disabled={searching || busy} /> {$t("knowledge.includeRelated")}</label>
+        <Input id="knowledge-search" bind:value={search} disabled={searching || busy} maxlength={192} />
+        <label class="include-related"><Checkbox bind:checked={includeRelated} disabled={searching || busy} /> {$t("knowledge.includeRelated")}</label>
         <p class="hint">{$t("knowledge.graphSearchScope")}</p>
         <div class="buttons">
             <Button size="sm" disabled={searching || busy || !search.trim()} onclick={() => void discover()}>{$t("knowledge.find")}</Button>
             {#if searching}<Button size="sm" variant="ghost" onclick={cancelSearch}>{$t("system.cancel")}</Button>{/if}
         </div>
-        {#if searched && !matches.length}<p class="hint">{$t("knowledge.noMatches")}</p>{/if}
+        {#if searched && !matches.length}<NoResultsState message={$t("knowledge.noMatches")} />{/if}
         {#if searchIncomplete}<p class="hint">{$t("knowledge.partialSearch")}</p>{/if}
         {#each matches as match (match.address)}
-            <button type="button" class="edge" disabled={busy || searching} onclick={() => { address = match.address; void inspect(false); }}>
+            <Button variant="outline" class="h-auto w-full flex-col items-start gap-1 whitespace-normal text-start wrap-anywhere" disabled={busy || searching} onclick={() => { address = match.address; void inspect(false); }}>
                 <span>{match.title}</span><span class="hint">{match.owner}</span>{#if match.snippet}<span class="hint">{match.snippet}</span>{/if}
-            </button>
+            </Button>
         {/each}
     </section>
     <label for="knowledge-address">{$t("knowledge.address")}</label>
-    <input id="knowledge-address" bind:value={address} disabled={busy || searching} placeholder="milo://owner/type/id" maxlength="419" />
+    <Input id="knowledge-address" bind:value={address} disabled={busy || searching} placeholder="milo://owner/type/id" maxlength={419} />
     <div class="buttons">
         <Button size="sm" variant="outline" disabled={busy || searching || !address.trim()} onclick={() => void inspect(false)}>{$t("knowledge.inspect")}</Button>
         <Button size="sm" disabled={busy || searching || !address.trim()} onclick={() => void inspect(true)}>{$t("knowledge.refreshLinks")}</Button>
@@ -228,9 +233,9 @@
     </div>
     <Button size="sm" variant="outline" disabled={busy || searching || navigating} onclick={() => void navigateGraph()}>{$t("knowledge.globalGraph")}</Button>
     <p class="hint">{$t("knowledge.localScope")}</p>
-    {#if busy}<p role="status">{$t("pane.loading")}</p>{/if}
-    {#if failed}<p role="alert">{$t("knowledge.unavailable")}</p>{/if}
-    {#if navigationFailed}<p role="alert">{$t("knowledge.openFailed")}</p>{/if}
+    {#if busy}<LoadingState message={$t("pane.loading")} />{/if}
+    {#if failed}<ErrorState message={$t("knowledge.unavailable")} />{/if}
+    {#if navigationFailed}<ErrorState message={$t("knowledge.openFailed")} />{/if}
     {#if result}
         <section>
             <h3>{result.resource.title}</h3>
@@ -240,7 +245,7 @@
             <p class="hint">{$t("knowledge.indexScope")}</p>
             {#if indexStatus}<p role="status" class="hint">{$t(indexStatus === "indexed" ? "knowledge.indexed" : indexStatus === "unsupported" ? "knowledge.indexUnsupported" : "knowledge.indexFailed")}</p>{/if}
         </section>
-        {#if result.relationsLoaded}<p class="hint" role="status">{$language === "ru" ? "Исходящие связи обновлены в индексе." : "Outgoing relations refreshed in the index."}</p>{/if}
+        {#if result.relationsLoaded}<p class="hint" role="status">{$t("knowledge.relationsRefreshed")}</p>{/if}
         <ResourceRelations address={uri(result.resource.ref)} revision={result.resource.revision} options={relations} locale={$language} disabled={busy || searching} />
     {/if}
 </div>
@@ -248,12 +253,9 @@
 <style>
     .knowledge-inspector { display: grid; align-content: start; gap: var(--milo-space-3); padding: var(--milo-space-4); overflow: auto; min-width: 0; height: 100%; }
     .hint { color: var(--muted-foreground); font-size: var(--milo-text-caption); }
+    .include-related { display: flex; align-items: center; gap: var(--milo-space-2); }
     .address { overflow-wrap: anywhere; }
     .buttons { display: flex; flex-wrap: wrap; gap: var(--milo-space-2); }
-    input { width: 100%; min-width: 0; border: 1px solid var(--border); background: var(--background); color: var(--foreground); padding: var(--milo-space-2); border-radius: var(--radius); }
     section { display: grid; gap: var(--milo-space-2); border-top: 1px solid var(--border); padding-top: var(--milo-space-3); min-width: 0; }
     h3 { font-weight: 600; overflow-wrap: anywhere; }
-    .edge { display: grid; text-align: start; gap: var(--milo-space-1); border: 1px solid var(--border); padding: var(--milo-space-2); border-radius: var(--radius); min-width: 0; overflow-wrap: anywhere; }
-    .edge:hover { background: var(--accent); }
-    .edge:focus-visible { outline: 2px solid var(--ring); }
 </style>
