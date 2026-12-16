@@ -15,7 +15,7 @@
 -->
 <!-- Modified for Milo: local kit, JSON ownership, abort-bound lifecycle and toolbar. -->
 <script lang="ts">
-    import { Braces, ChevronRight, Columns2, Database, Heading1, Heading2, Heading3, Link, List, ListChecks, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
+    import { Braces, ChevronRight, Columns2, Database, Paperclip, Heading1, Heading2, Heading3, Link, List, ListChecks, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
     import { Editor } from "@tiptap/core";
     import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
     import { onMount, untrack, type Snippet } from "svelte";
@@ -29,7 +29,7 @@
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
     import { hostedResourceReference, type ResourceReferenceMount } from "./reference-node-view.ts";
     import { isAddressableBlock, validBlockID } from "@milo-platform/editor/blocks";
-    import { matchSlash, filterSlash, moveSlash, allowsSlashParagraph, slashCommands, slashGroups, executeSlash, executeSlashReference, insertCollectionAtParagraph, type SlashMatch, type SlashCommandID, type SlashGroup } from "./slash-commands.ts";
+    import { matchSlash, filterSlash, moveSlash, allowsSlashParagraph, slashCommands, slashGroups, executeSlash, executeSlashReference, insertCollectionAtParagraph, insertResourceAttachmentAtParagraph, type SlashMatch, type SlashCommandID, type SlashGroup } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { connectEditor, type EditorHandle } from "./adapter";
     import { emptyDocument, parseDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
@@ -52,10 +52,11 @@
         mountCollectionEmbed?: CollectionEmbedMount;
         mountResourceReference?: ResourceReferenceMount;
         collectionPicker?: Snippet<[(collectionId: string, viewId: string | null) => boolean, () => void]>;
-        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string };
+        attachmentPicker?: Snippet<[(uri: string, label: string) => boolean, () => void]>;
+        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string; attachment?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker, attachmentPicker }: Props = $props();
     let element: HTMLElement;
     let body: HTMLDivElement;
     let slashMenuElement = $state<HTMLDivElement>();
@@ -69,7 +70,7 @@
     let dragging: EditorState | undefined;
     const dragType = "application/x-milo-editor-blocks";
     const commandIcons = { paragraph: Pilcrow, heading1: Heading1, heading2: Heading2, heading3: Heading3,
-        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, toggle: ChevronRight, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, collection: Database };
+        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, toggle: ChevronRight, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, attachment: Paperclip, collection: Database };
     const menuActions = ["duplicateBlock", "moveBlockUp", "moveBlockDown", "deleteBlock"] as const;
     let blockRange = $derived.by(() => {
         void transaction;
@@ -214,21 +215,23 @@
     let dismissed = $state("");
     let slashIndex = $state(0);
     let pendingReference = $state.raw<SlashMatch>();
-    let pendingCollection = $state.raw<{ instance: Editor; state: EditorState; match?: SlashMatch }>();
+    type PickerKind = "collection" | "attachment";
+    let pendingPicker = $state.raw<{ kind: PickerKind; instance: Editor; state: EditorState; match?: SlashMatch }>();
     let slash = $derived.by(() => {
         void transaction;
-        return editable && focused && !showReference && !pendingCollection && editor ? matchSlash(editor.state) : undefined;
+        return editable && focused && !showReference && !pendingPicker && editor ? matchSlash(editor.state) : undefined;
     });
     let slashOptions = $derived(slash && slash.key !== dismissed ? filterSlash(slash.query, labels).filter(id =>
         (id !== "table" || editor?.state.selection.$from.parent.attrs.blockId == null) &&
-        (id !== "collection" || !!collectionPicker && !!labels.collection)) : []);
+        (id !== "collection" || !!collectionPicker && !!labels.collection) &&
+        (id !== "attachment" || !!attachmentPicker && !!labels.attachment)) : []);
     let slashOpen = $derived(!!slash && slash.key !== dismissed);
     let selectionIndex = $derived(Math.min(slashIndex, Math.max(0, slashOptions.length - 1)));
     let groupedCommands = $derived(slashGroups.map(group => ({
         group,
         commands: slashCommands.filter(item => item.group === group && slashOptions.includes(item.id)),
     })).filter(group => group.commands.length));
-    let showFormatting = $derived(editable && (editingBodyFocused || colorMenu) && !!formatPosition && !slashOpen && !blockMenu && !showReference && !pendingCollection);
+    let showFormatting = $derived(editable && (editingBodyFocused || colorMenu) && !!formatPosition && !slashOpen && !blockMenu && !showReference && !pendingPicker);
 
     $effect(() => {
         void selectionIndex;
@@ -249,7 +252,7 @@
     function chooseSlash(id: SlashCommandID) {
         if (!editor || !slash || slash.key === dismissed || !slashOptions.includes(id)) return;
         const match = slash;
-        if (id === "collection") { openCollectionPicker(match); return; }
+        if (id === "collection" || id === "attachment") { openPicker(id, match); return; }
         if (id === "reference") {
             pendingReference = match;
             showReference = true;
@@ -284,8 +287,10 @@
     function selectedReference(): string | undefined {
         void transaction;
         const selection = editor?.state.selection;
-        if (!(selection instanceof NodeSelection) || selection.node.type.name !== "resourceReference") return;
-        const { uri, label } = selection.node.attrs;
+        if (!(selection instanceof NodeSelection)) return;
+        const node = selection.node.type.name === "resourceAttachment" ? selection.node.firstChild : selection.node;
+        if (node?.type.name !== "resourceReference") return;
+        const { uri, label } = node.attrs;
         if (validReference(uri, label)) return uri as string;
     }
     function openSelectedReference() {
@@ -354,32 +359,40 @@
         }).run();
     }
 
-    function canPickCollection() {
+    function canPickBlock() {
         void transaction;
         const selection = editor?.state.selection;
         return !!editor?.isEditable && !!selection && allowsSlashParagraph(selection);
     }
-    function openCollectionPicker(match?: SlashMatch) {
-        if (!editor || !collectionPicker || !canPickCollection()) return;
+    function openPicker(kind: PickerKind, match?: SlashMatch) {
+        if (!editor || pendingPicker || !canPickBlock() ||
+            (kind === "collection" ? !collectionPicker : !attachmentPicker)) return;
         showReference = false;
         pendingReference = undefined;
-        pendingCollection = { instance: editor, state: editor.state, match };
+        pendingPicker = { kind, instance: editor, state: editor.state, match };
     }
-    function cancelCollectionPicker() {
-        if (pendingCollection?.match) dismissed = pendingCollection.match.key;
-        pendingCollection = undefined;
+    function cancelPicker() {
+        if (pendingPicker?.match) dismissed = pendingPicker.match.key;
+        pendingPicker = undefined;
         editor?.commands.focus();
     }
-    function chooseCollection(collectionId: string, viewId: string | null): boolean {
-        const pending = pendingCollection;
-        if (!pending || !editor || pending.instance !== editor || pending.state.doc !== editor.state.doc ||
+    function finishPicker(kind: PickerKind, insert: (instance: Editor, match?: SlashMatch) => boolean): boolean {
+        const pending = pendingPicker;
+        if (!pending || pending.kind !== kind || !editor || !editor.isEditable ||
+            pending.instance !== editor || pending.state.doc !== editor.state.doc ||
             !pending.state.selection.eq(editor.state.selection)) return false;
-        const inserted = insertCollectionAtParagraph(editor, collectionId, viewId, pending.match);
+        const inserted = insert(editor, pending.match);
         if (inserted) {
-            pendingCollection = undefined;
+            pendingPicker = undefined;
             editor.commands.focus();
         }
         return inserted;
+    }
+    function chooseCollection(collectionId: string, viewId: string | null): boolean {
+        return finishPicker("collection", (instance, match) => insertCollectionAtParagraph(instance, collectionId, viewId, match));
+    }
+    function chooseAttachment(uri: string, label: string): boolean {
+        return finishPicker("attachment", (instance, match) => insertResourceAttachmentAtParagraph(instance, uri, label, match));
     }
 
     function cancelReference() {
@@ -430,7 +443,7 @@
                 blockMenu = false;
                 colorMenu = false;
                 endBlockDrag();
-                pendingCollection = undefined;
+                pendingPicker = undefined;
                 pendingReference = undefined;
                 showReference = false;
                 dismissed = "";
@@ -520,7 +533,7 @@
             blockMenu = false;
             colorMenu = false;
             endBlockDrag();
-            pendingCollection = undefined;
+            pendingPicker = undefined;
             pendingReference = undefined;
             showReference = false;
         }
@@ -592,10 +605,16 @@
                     <Button size="sm" variant="ghost" onclick={() => editor?.chain().focus().deleteTable().run()}>{labels.deleteTable}</Button>
                 {/if}
             {/if}
-            <Button size="sm" variant="ghost" disabled={!editor || !!pendingCollection} aria-expanded={showReference} onclick={() => { if (showReference) cancelReference(); else { pendingReference = undefined; showReference = true; } }}>{labels.reference}</Button>
+            <Button size="sm" variant="ghost" disabled={!editor || !!pendingPicker} aria-expanded={showReference} onclick={() => { if (showReference) cancelReference(); else { pendingReference = undefined; showReference = true; } }}>{labels.reference}</Button>
             {#if collectionPicker && labels.collection}
-                <Button size="sm" variant="ghost" disabled={!canPickCollection() || showReference} aria-expanded={!!pendingCollection}
-                    onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => pendingCollection ? cancelCollectionPicker() : openCollectionPicker()}>{labels.collection}</Button>
+                <Button size="sm" variant="ghost" disabled={!canPickBlock() || showReference || pendingPicker?.kind === "attachment"}
+                    aria-expanded={pendingPicker?.kind === "collection"}
+                    onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => pendingPicker ? cancelPicker() : openPicker("collection")}>{labels.collection}</Button>
+            {/if}
+            {#if attachmentPicker && labels.attachment}
+                <Button size="sm" variant="ghost" disabled={!canPickBlock() || showReference || pendingPicker?.kind === "collection"}
+                    aria-expanded={pendingPicker?.kind === "attachment"}
+                    onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => pendingPicker ? cancelPicker() : openPicker("attachment")}>{labels.attachment}</Button>
             {/if}
             {#if onOpenReference && openReferenceLabel}
                 <Button size="sm" variant="ghost" disabled={!selectedReference()} onclick={openSelectedReference}>{openReferenceLabel}</Button>
@@ -603,8 +622,10 @@
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().undo().run()}>{labels.undo}</Button>
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().redo().run()}>{labels.redo}</Button>
         </Toolbar>
-        {#if pendingCollection && collectionPicker}
-            {@render collectionPicker(chooseCollection, cancelCollectionPicker)}
+        {#if pendingPicker?.kind === "collection" && collectionPicker}
+            {@render collectionPicker(chooseCollection, cancelPicker)}
+        {:else if pendingPicker?.kind === "attachment" && attachmentPicker}
+            {@render attachmentPicker(chooseAttachment, cancelPicker)}
         {/if}
         {#if showReference}
             <div class="reference-fields">
@@ -749,6 +770,8 @@
     .reference-fields { display: grid; gap: var(--milo-space-2); padding: var(--milo-space-2); border-top: 1px solid var(--border); }
     .reference-fields label { display: grid; gap: var(--milo-space-1); }
     .editor-surface :global(.milo-resource-reference) { background: var(--muted); color: var(--foreground); border: 1px solid var(--border); border-radius: var(--radius); padding-inline: .25em; }
+    .editor-surface :global([data-milo-attachment]) { margin-block: .5rem; border: 1px solid var(--border); border-radius: var(--radius); padding: var(--milo-space-3); background: var(--muted); min-width: 0; }
+    .editor-surface :global([data-milo-attachment].ProseMirror-selectednode) { outline: 2px solid var(--ring); outline-offset: 2px; }
     .editor-surface :global(.milo-collection-node) { margin-block: .5rem; min-width: 0; max-width: 100%; }
     .editor-surface :global(.milo-collection-node.ProseMirror-selectednode) { outline: 2px solid var(--ring); outline-offset: 2px; }
     .error { color: var(--destructive); padding: .5rem; }

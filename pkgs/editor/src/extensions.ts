@@ -52,6 +52,21 @@ export const ResourceReference = Node.create({
     },
 });
 
+// The block reuses the inline reference atom and its host-owned live preview.
+// It is not a file store, does not fetch bytes, and never imports IDs from HTML.
+export const ResourceAttachment = Node.create({
+    name: "resourceAttachment",
+    group: "block",
+    content: "resourceReference",
+    atom: true,
+    selectable: true,
+    isolating: true,
+    marks: "",
+    parseHTML() { return []; },
+    renderHTML() { return ["div", { "data-milo-attachment": "", contenteditable: "false" }, 0]; },
+    renderText({ node }) { return node.firstChild?.attrs.label as string ?? ""; },
+});
+
 // Embedded collections reference the domain store; they never contain records
 // or view configuration. The host resolves these IDs, not the editor.
 export function validCollectionEmbed(collectionId: unknown, viewId: unknown): boolean {

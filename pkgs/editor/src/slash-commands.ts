@@ -1,7 +1,7 @@
 import type { ChainedCommands, Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
-import type { Attrs } from "@tiptap/pm/model";
-import { Selection, type EditorState } from "@tiptap/pm/state";
+import type { Attrs, Node as PMNode } from "@tiptap/pm/model";
+import { NodeSelection, Selection, type EditorState } from "@tiptap/pm/state";
 import { validReference, validCollectionEmbed } from "./extensions.ts";
 
 export const slashGroups = ["text", "structure", "resources"] as const;
@@ -23,6 +23,7 @@ export const slashCommands = [
     { id: "code", group: "structure", keywords: "code block" },
     { id: "table", group: "structure", keywords: "table rows columns" },
     { id: "reference", group: "resources", keywords: "reference link resource" },
+    { id: "attachment", group: "resources", keywords: "attachment attach file resource card файл вложение" },
     { id: "collection", group: "resources", keywords: "collection embed database коллекция коллекцию база данных" },
 ] as const;
 
@@ -49,7 +50,7 @@ export function matchSlash(state: Pick<EditorState, "selection">): SlashMatch | 
     return { from, to, query: match[1], key: from + ":" + to + ":" + text };
 }
 
-export function filterSlash(query: string, labels: Record<Exclude<SlashCommandID, "collection">, string> & { collection?: string }): SlashCommandID[] {
+export function filterSlash(query: string, labels: Record<Exclude<SlashCommandID, "collection" | "attachment">, string> & { collection?: string; attachment?: string }): SlashCommandID[] {
     const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
     return slashCommands.filter(item => {
         const haystack = (item.keywords + " " + (labels[item.id] ?? "")).toLocaleLowerCase();
@@ -70,7 +71,7 @@ function begin(chain: ChainedCommands, match: SlashMatch): ChainedCommands {
         .deleteRange({ from: match.from, to: match.to });
 }
 
-function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection" | "divider" | "columns" | "toggle">, blockId: unknown) {
+function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection" | "attachment" | "divider" | "columns" | "toggle">, blockId: unknown) {
     const commands = begin(chain, match);
     // Keep an existing text-block ID on text-type changes. A table insertion
     // replaces the draft paragraph; document-level deletion policy is D02.
@@ -91,7 +92,7 @@ function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<Sla
 
 // Recheck the live selection rather than executing an old UI range. Dry-run
 // the chain first; actual deletion and formatting share one transaction.
-export function executeSlash(editor: Editor, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection">): boolean {
+export function executeSlash(editor: Editor, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection" | "attachment">): boolean {
     if (!current(editor, match)) return false;
     if (id === "divider") return insertBlockAtParagraph(editor, "horizontalRule", match);
     if (id === "columns") return insertBlockAtParagraph(editor, "columnLayout", match);
@@ -117,12 +118,18 @@ export function insertCollectionAtParagraph(editor: Editor, collectionId: string
     return insertBlockAtParagraph(editor, "collectionEmbed", match, { collectionId, viewId });
 }
 
-function insertBlockAtParagraph(editor: Editor, type: "collectionEmbed" | "horizontalRule" | "columnLayout" | "details", match?: SlashMatch, attrs?: Attrs): boolean {
+export function insertResourceAttachmentAtParagraph(editor: Editor, uri: string, label: string, match?: SlashMatch): boolean {
+    if (!validReference(uri, label)) return false;
+    const reference = editor.state.schema.nodes.resourceReference.create({ uri, label });
+    return insertBlockAtParagraph(editor, "resourceAttachment", match, undefined, reference);
+}
+
+function insertBlockAtParagraph(editor: Editor, type: "collectionEmbed" | "horizontalRule" | "columnLayout" | "details" | "resourceAttachment", match?: SlashMatch, attrs?: Attrs, content?: PMNode): boolean {
     if (!editor.isEditable || (match && !current(editor, match))) return false;
     const { selection } = editor.state;
     const { $from } = selection;
     if (!allowsSlashParagraph(selection)) return false;
-    const node = editor.state.schema.nodes[type].createAndFill(attrs);
+    const node = editor.state.schema.nodes[type].createAndFill(attrs, content);
     if (!node) return false;
     const from = $from.before(), to = $from.after();
     const before = editor.state.doc;
@@ -138,6 +145,7 @@ function insertBlockAtParagraph(editor: Editor, type: "collectionEmbed" | "horiz
                 tr.insert(insertion, node);
             }
             if (type === "columnLayout" || type === "details") tr.setSelection(Selection.near(tr.doc.resolve(insertion + 1)));
+            if (type === "resourceAttachment") tr.setSelection(NodeSelection.create(tr.doc, insertion));
             tr.scrollIntoView();
         }
         return true;

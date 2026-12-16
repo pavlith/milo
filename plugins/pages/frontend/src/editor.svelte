@@ -31,7 +31,7 @@
         addRow: t("addRow"), deleteTable: t("deleteTable"), undo: t("undo"), redo: t("redo"), invalid: t("invalid"),
         reference: t("reference"), referenceAddress: t("referenceAddress"), referenceLabel: t("referenceLabel"),
         insertReference: t("insertReference"), paragraph: t("paragraph"), heading1: t("heading1"), heading2: t("heading2"),
-        heading3: t("heading3"), collection: t("embedInsert"), slashMenu: t("slashMenu"), slashEmpty: t("slashEmpty"), cancel: t("cancel"),
+        heading3: t("heading3"), collection: t("embedInsert"), attachment: t("editorAttachment"), slashMenu: t("slashMenu"), slashEmpty: t("slashEmpty"), cancel: t("cancel"),
     });
     let colorLabels = $derived({
         colors: t("editorColors"), textColor: t("editorTextColor"), highlight: t("editorHighlight"), background: t("editorBackground"),
@@ -370,6 +370,14 @@
             moveToPage={{ label: t("moveBlockToPage"), enabled: canMoveBlock, run: selectMoveTarget }} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
             {#snippet collectionPicker(choose, cancel)}
                 <CollectionPicker client={collections} {locale} {choose} {cancel} />
+            {/snippet}
+            {#snippet attachmentPicker(choose, cancel)}
+                <ResourcePicker discover={discoverPicker} load={searchPicker} {locale}
+                    labels={{ type: t("editorAttachment"), search: t("resourceSearch"), find: t("find"), loading: t("resourceLoading"),
+                        failed: t("referenceFailed"), empty: t("noReferences"), noProviders: t("noResourceProviders"),
+                        retry: t("retry"), cancel: t("cancel") }}
+                    disabled={busy || referenceBusy} onPick={({ item }) => { referenceFailed = !choose(item.id, item.label); }}
+                    onCancel={cancel} />
             {/snippet}
         </TextEditor>
     {:else if status === "failed"}

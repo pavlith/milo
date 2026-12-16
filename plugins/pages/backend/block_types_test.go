@@ -142,3 +142,40 @@ func TestToggleBlocksValidateAndExtractTheirContents(t *testing.T) {
 		}
 	}
 }
+
+func TestResourceAttachmentValidationAndRelations(t *testing.T) {
+	ctx := t.Context()
+	s, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer s.Close()
+	doc := protocol.ResourceRef{Owner: ID, Type: "document", ID: strings.Repeat("a", 32)}
+	block := protocol.ResourceRef{Owner: ID, Type: "block", ID: strings.Repeat("b", 32)}
+	target := protocol.ResourceRef{Owner: "pavlith.drive", Type: "entry", ID: strings.Repeat("c", 32)}
+	atom := fmt.Sprintf(`{"type":"resourceReference","attrs":{"uri":%q,"label":"private label"}}`, target.URI())
+	attachment := func(children string) string {
+		return fmt.Sprintf(`{"type":"resourceAttachment","attrs":{"blockId":%q},"content":[%s]}`, block.ID, children)
+	}
+	body := func(node string) json.RawMessage {
+		return json.RawMessage(`{"version":1,"content":{"type":"doc","content":[` + node + `]}}`)
+	}
+	raw := body(attachment(atom))
+	must(t, ValidateContent(raw))
+	must(t, s.Save(ctx, SaveRequest{Ref: Ref{ID: doc.ID}, Title: "Attachments", Content: raw}))
+	got := readDocumentRelations(t, s, block).Edges
+	want := []protocol.ResourceEdge{{Target: target, Kind: "references"}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("attachment relations: %+v, want %+v", got, want)
+	}
+	for _, invalid := range []string{
+		attachment(""),
+		attachment(atom + "," + atom),
+		attachment(`{"type":"paragraph"}`),
+		attachment(strings.Replace(atom, `"attrs":`, `"marks":[],"attrs":`, 1)),
+		attachment(strings.Replace(atom, `"label":`, `"payload":"bytes","label":`, 1)),
+		attachment(strings.Replace(atom, target.URI(), "https://example.test/image.png", 1)),
+	} {
+		if ValidateContent(body(invalid)) == nil {
+			t.Errorf("invalid attachment accepted: %s", invalid)
+		}
+	}
+}

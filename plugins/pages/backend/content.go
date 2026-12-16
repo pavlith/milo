@@ -151,7 +151,7 @@ func validEditorColor(value any) bool {
 
 func validWorkspaceBlock(kind string) bool {
 	switch kind {
-	case "paragraph", "heading", "blockquote", "bulletList", "orderedList", "codeBlock", "horizontalRule", "table", "collectionEmbed", "callout", "taskList", "columnLayout", "details":
+	case "paragraph", "heading", "blockquote", "bulletList", "orderedList", "codeBlock", "horizontalRule", "table", "collectionEmbed", "callout", "taskList", "columnLayout", "details", "resourceAttachment":
 		return true
 	default:
 		return false
@@ -189,6 +189,31 @@ func validTaskContent(kind string, node, attrs map[string]any) bool {
 		}
 	}
 	return true
+}
+
+// Attachments contain exactly one existing reference atom. They must not
+// introduce a second resource address, executable content or file payload.
+func validResourceAttachment(node, attrs map[string]any) bool {
+	if !only(attrs, "blockId") {
+		return false
+	}
+	if _, marked := node["marks"]; marked {
+		return false
+	}
+	children, ok := node["content"].([]any)
+	if !ok || len(children) != 1 {
+		return false
+	}
+	child, ok := children[0].(map[string]any)
+	if !ok || child["type"] != "resourceReference" {
+		return false
+	}
+	childAttrs, ok := attributes(child)
+	if !ok || !only(childAttrs, "uri", "label") {
+		return false
+	}
+	_, marked := child["marks"]
+	return !marked
 }
 
 func validDetailsNode(kind, parent string, node, attrs map[string]any) bool {
@@ -251,6 +276,9 @@ func validateNode(value any, parent string, ids map[string]bool) error {
 		return local.Invalid()
 	}
 	if (kind == "taskItem" || kind == "taskList") && !validTaskContent(kind, node, attrs) {
+		return local.Invalid()
+	}
+	if kind == "resourceAttachment" && !validResourceAttachment(node, attrs) {
 		return local.Invalid()
 	}
 	if (kind == "details" || kind == "detailsSummary" || kind == "detailsContent") && !validDetailsNode(kind, parent, node, attrs) {

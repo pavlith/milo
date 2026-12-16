@@ -90,3 +90,13 @@ The frozen pnpm lockfile install, Pages Go and editor tests, EN/RU checks, Workb
 The Columns slash command inserts two editable columns and places the caret in the first. Slash commands work inside columns and callouts, including for nested column layouts. A layout and its columns have stable addresses. The renderer stacks columns in narrow panes. Both schemas validate column membership and allow two to four columns per layout. The insertion command creates a two-column layout.
 
 Go and editor tests cover nested layouts, cursor placement, identity allocation and invalid membership. Pages Svelte checks, EN/RU checks and package assembly passed. Chromium exercised inserting a layout and then typing a slash command inside it to create a nested layout.
+
+### P01c.6 — Toggle blocks (verification pending)
+
+The shared editor provides addressable details blocks with a summary and nested body. Open/closed state is presentation-only. The implementation and validation tests are in dev; browser acceptance and successful CI are still required.
+
+### P01c.8–P01c.9a — Resource attachment foundation (verification pending)
+
+A block-level attachment wraps the existing resource reference atom. The slash command and toolbar use the host's discovered ResourcePicker; live resolution, preview and opening stay in ResourceLink. The block has its own persistent address, and existing Graph projection records a reference edge to the original resource. The editor and Go reject malformed attachment content. No binary data or arbitrary URL is stored.
+
+Drive currently exposes both files and folders as entry resources. File-only discovery, safe image byte delivery, MIME verification and inline image rendering remain separate follow-up work. The attachment foundation must pass the editor, Go, localization, package and native interaction checks before it is considered complete.

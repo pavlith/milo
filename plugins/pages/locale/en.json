@@ -72,6 +72,7 @@
     "editorTaskItem": "Task",
     "editorColumns": "Columns",
     "editorToggle": "Toggle block",
+    "editorAttachment": "Resource attachment",
     "callout": "Callout",
     "divider": "Divider",
     "quote": "Quote",

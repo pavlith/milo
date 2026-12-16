@@ -1,4 +1,4 @@
-import { executeSlash, filterSlash, matchSlash, moveSlash, slashCommands, slashGroups, insertCollectionAtParagraph } from "../src/slash-commands.ts";
+import { executeSlash, filterSlash, matchSlash, moveSlash, slashCommands, slashGroups, insertCollectionAtParagraph, insertResourceAttachmentAtParagraph } from "../src/slash-commands.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getSchema } from "@tiptap/core";
@@ -323,4 +323,38 @@ test("toggle block has a stable address and retains the addresses of its content
     checkedContent(document);
     document.content.content[1].attrs = { blockId: first, open: true };
     assert.throws(() => checkedContent(document));
+});
+
+test("attachment insertion preserves an existing paragraph ID and reuses the canonical reference", () => {
+    const text = "/attachment";
+    const doc = stateFor(paragraph(first, text)).doc;
+    let state = EditorState.create({ schema, doc, selection: TextSelection.create(doc, 1 + text.length) });
+    const editor = {
+        isEditable: true,
+        get state() { return state; },
+        commands: { command(fn) {
+            const tr = state.tr;
+            const result = fn({ tr, dispatch: () => {} });
+            if (result) state = state.apply(tr);
+            return result;
+        } },
+    };
+    const uri = "milo://pavlith.drive/entry/" + third;
+    assert.equal(insertResourceAttachmentAtParagraph(editor, "https://example.test/file", "File", matchSlash(state)), false);
+    assert.equal(insertResourceAttachmentAtParagraph(editor, uri, "File", matchSlash(state)), true);
+    assert.equal(state.doc.firstChild.attrs.blockId, first);
+    assert.equal(state.doc.firstChild.textContent, "");
+    assert.equal(state.doc.lastChild.type.name, "resourceAttachment");
+    assert.equal(state.doc.lastChild.firstChild.attrs.uri, uri);
+    assert.ok(state.selection instanceof NodeSelection);
+    const saved = assignBlockIDs({ version: 1, content: state.doc.toJSON() }, () => second);
+    assert.deepEqual([...blockIDs(saved)], [first, second]);
+    checkedContent(saved);
+    const selected = EditorState.create({ schema, doc: schema.nodeFromJSON(saved.content),
+        selection: NodeSelection.create(schema.nodeFromJSON(saved.content), state.doc.firstChild.nodeSize) });
+    const copied = deserializeBlocks(serializeBlocks(selected), schema).firstChild;
+    assert.equal(copied.attrs.blockId, null);
+    assert.equal(copied.firstChild.attrs.uri, uri);
+    saved.content.content[1].content = [];
+    assert.throws(() => checkedContent(saved));
 });
