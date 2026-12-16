@@ -182,6 +182,16 @@ func (d *desktopDrive) provider(ctx context.Context, resource string) (fileProvi
 	return localProvider{d.store}, nil
 }
 
+// mutableResource excludes virtual roots and special cloud collections.
+func mutableResource(id string) bool {
+	switch id {
+	case "", "root", "trash", cloudRoot, cloudTrash, cloudShared, cloudRecent:
+		return false
+	default:
+		return true
+	}
+}
+
 func (d *desktopDrive) startOperation(ctx context.Context, op fileOperation) (string, error) {
 	if len(op.Entries) > pageSize || !local.TextOK(op.Name, 240) {
 		return "", local.Invalid()
@@ -198,12 +208,11 @@ func (d *desktopDrive) startOperation(ctx context.Context, op fileOperation) (st
 			return "", local.Invalid()
 		}
 		resource = op.Entries[0].ID
-		if resource == "" || resource == "root" || resource == "trash" ||
-			resource == cloudRoot || resource == cloudTrash || resource == cloudShared || resource == cloudRecent {
+		if !mutableResource(resource) {
 			return "", local.Invalid()
 		}
 		for _, ref := range op.Entries {
-			if ref.ID == "" || cloudResource(ref.ID) != cloudResource(resource) {
+			if !mutableResource(ref.ID) || cloudResource(ref.ID) != cloudResource(resource) {
 				return "", local.Invalid()
 			}
 		}
