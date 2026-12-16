@@ -24,11 +24,10 @@ func BundledManifest() protocol.Manifest {
 	manifest.Contributes.Panels = nil
 	manifest.Contributes.SettingsPages = nil
 	manifest.Contributes.Actions = slices.DeleteFunc(manifest.Contributes.Actions, func(action protocol.Action) bool {
-		return action.ID == "pavlith.drive.upload-dialog"
+		return action.Dialog != ""
 	})
-	manifest.Contributes.Dialogs = slices.DeleteFunc(manifest.Contributes.Dialogs, func(dialog protocol.Dialog) bool {
-		return dialog.ID == "pavlith.drive.upload-picker"
-	})
+	// Mobile owns its dialogs; desktop dialog actions have no backend handler.
+	manifest.Contributes.Dialogs = nil
 	// Bundled navigation is provided by the mobile surface, not desktop views.
 	manifest.Contributes.SidebarActions = nil
 	return manifest
