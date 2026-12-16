@@ -34,7 +34,8 @@
             const trimmed = value.trim();
             const normalized = kind === "phone" ? trimmed.replace(/[^0-9]/g, "") : trimmed.toLowerCase();
             const key = kind + ":" + normalized;
-            if (!normalized || !textOK(trimmed, 192) || used.has(key) || (kind === "email" && !email.test(trimmed))) return false;
+            if (!trimmed) return true; // An untouched optional row is not a validation error.
+            if (!textOK(trimmed, 192) || used.has(key) || (kind === "email" && !email.test(trimmed))) return false;
             used.add(key);
             return true;
         });
@@ -46,6 +47,7 @@
         event.preventDefault();
         if (disabled) return;
         const snapshot = $state.snapshot(draft);
+        snapshot.channels = snapshot.channels.filter(({ value }) => value.trim().length > 0);
         const image = snapshot.avatar ?? "";
         busy = true;
         onStatus(dirty, true);
@@ -76,7 +78,6 @@
     <ContactFields bind:contact={draft} {initialOrganization} {groups} {client} {t} {busy}
         focusName={modal} onImagePending={(value) => { readingImage = value; }} />
     {#if !validText}<ErrorState message={t("invalidFields")} />{/if}
-    {#if !validChannels}<ErrorState message={t("invalidChannel")} />{/if}
     {#if failed}<ErrorState message={t("saveFailed")} />{/if}
 {/snippet}
 
