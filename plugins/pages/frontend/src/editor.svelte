@@ -301,6 +301,14 @@
         });
         return () => { void unmount(component); };
     }
+    function mountResourceAttachment(element: HTMLElement, uri: string, label: string) {
+        const component = mount(ResourceLink, {
+            target: element, context: embedContext,
+            props: { address: uri, label, subscribe: client.subscribeResource, preview: client.previewResource,
+                media: client.readResourceMedia, open: () => void openReference(uri), get locale() { return locale; } },
+        });
+        return () => { void unmount(component); };
+    }
     function mountCollectionEmbed(element: HTMLElement, target: { collectionId: string; viewId: string | null }) {
         let dirtyEmbed = false, disposed = false;
         function setDirty(value: boolean) {
@@ -366,7 +374,7 @@
                     retry: t("retry"), cancel: t("cancel") }}
                 disabled={!canMoveBlock} onPick={moveToTarget} onCancel={() => { movePicker = undefined; }} />
         {/if}
-        <TextEditor {mountCollectionEmbed} {mountResourceReference} bind:this={textEditor} bind:content editable={!busy && !embedDrafts} {labels} {blockLabels} {tableLabels} {slashLabels} {colorLabels}
+        <TextEditor {mountCollectionEmbed} {mountResourceReference} {mountResourceAttachment} bind:this={textEditor} bind:content editable={!busy && !embedDrafts} {labels} {blockLabels} {tableLabels} {slashLabels} {colorLabels}
             moveToPage={{ label: t("moveBlockToPage"), enabled: canMoveBlock, run: selectMoveTarget }} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
             {#snippet collectionPicker(choose, cancel)}
                 <CollectionPicker client={collections} {locale} {choose} {cancel} />

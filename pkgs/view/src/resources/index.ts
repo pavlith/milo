@@ -6,3 +6,5 @@ export type { PreviewField, PreviewLoader } from "./preview-types";
 export { default as ResourceRelations } from "./resource-relations.svelte";
 export { default as ResourceRelationList } from "./resource-relation-list.svelte";
 export type { RelationDirection, RelationRow, RelationRequest, RelationResult, RelationLoader, RelationOptions } from "./relation-types";
+export { default as ResourceMediaPreview } from "./resource-media-preview.svelte";
+export type { MediaLoader } from "./media-preview.ts";

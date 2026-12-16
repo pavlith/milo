@@ -18,7 +18,7 @@ const ResizableTable = Table.extend({
     },
 }).configure({ cellMinWidth, resizable: false });
 
-export function editorKit(collectionEmbed = CollectionEmbed, resourceReference = ResourceReference, ui?: { taskLabel: () => string; toggleLabel: () => string }) {
+export function editorKit(collectionEmbed = CollectionEmbed, resourceReference = ResourceReference, ui?: { taskLabel: () => string; toggleLabel: () => string }, resourceAttachment = ResourceAttachment) {
     return [
         StarterKit.configure({
             heading: { levels: [1, 2, 3] },
@@ -34,7 +34,7 @@ export function editorKit(collectionEmbed = CollectionEmbed, resourceReference =
             a11y: { checkboxLabel: node => node.firstChild?.textContent.trim() || ui?.taskLabel() || "Task" },
         }),
         Details, DetailsSummary.configure({ label: ui?.toggleLabel }), DetailsContent,
-        TableRow, TableHeader, TableCell, BlockIdentity, Callout, ColumnLayout, Column, BlockBackground, TextColor, Highlight, resourceReference, ResourceAttachment, collectionEmbed,
+        TableRow, TableHeader, TableCell, BlockIdentity, Callout, ColumnLayout, Column, BlockBackground, TextColor, Highlight, resourceReference, resourceAttachment, collectionEmbed,
     ];
 }
 

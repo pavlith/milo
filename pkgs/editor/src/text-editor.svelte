@@ -27,7 +27,7 @@
     import { Input } from "@milo-platform/ui/input";
     import { backgroundBlockTypes, editorColors, validReference, validCollectionEmbed, type EditorColor } from "./extensions.ts";
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
-    import { hostedResourceReference, type ResourceReferenceMount } from "./reference-node-view.ts";
+    import { hostedResourceReference, hostedResourceAttachment, type ResourceReferenceMount } from "./reference-node-view.ts";
     import { isAddressableBlock, validBlockID } from "@milo-platform/editor/blocks";
     import { matchSlash, filterSlash, moveSlash, allowsSlashParagraph, slashCommands, slashGroups, executeSlash, executeSlashReference, insertCollectionAtParagraph, insertResourceAttachmentAtParagraph, type SlashMatch, type SlashCommandID, type SlashGroup } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
@@ -51,12 +51,13 @@
         onReady?: () => void;
         mountCollectionEmbed?: CollectionEmbedMount;
         mountResourceReference?: ResourceReferenceMount;
+        mountResourceAttachment?: ResourceReferenceMount;
         collectionPicker?: Snippet<[(collectionId: string, viewId: string | null) => boolean, () => void]>;
         attachmentPicker?: Snippet<[(uri: string, label: string) => boolean, () => void]>;
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string; attachment?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker, attachmentPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, collectionPicker, attachmentPicker }: Props = $props();
     let element: HTMLElement;
     let body: HTMLDivElement;
     let slashMenuElement = $state<HTMLDivElement>();
@@ -433,10 +434,11 @@
                 // extension data is rejected, not silently stripped.
                 const mount = untrack(() => mountCollectionEmbed);
                 const mountReference = untrack(() => mountResourceReference);
+                const mountAttachment = untrack(() => mountResourceAttachment);
                 const extensions = [...editorKit(mount ? hostedCollectionEmbed(mount) : undefined, mountReference ? hostedResourceReference(mountReference) : undefined, {
                     taskLabel: () => labels.taskItem,
                     toggleLabel: () => labels.toggle,
-                }), boundedTransactions(() => { failed = true; })];
+                }, mountAttachment ? hostedResourceAttachment(mountAttachment) : undefined), boundedTransactions(() => { failed = true; })];
                 if (untrack(() => blockLabels)) extensions.push(BlockClipboard);
                 const json = checkedContent(document);
                 instance?.destroy();

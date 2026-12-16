@@ -106,3 +106,9 @@ Drive currently exposes both files and folders as entry resources. File-only dis
 The optional UI-only media-read operation extends resource references. The provider and consumer must opt in via existing manifests and grants. The host checks returned identity, revision, raster MIME, byte bounds, canonical base64 and initial signature. The SDK reads bounded chunks and rejects changed identity, MIME, length or revision. Drive implements local, current-version media through its existing version store and ancestor visibility checks; it does not expose file paths, SVG, remote URLs, arbitrary file contents or older revisions. The limit is 1 MiB per image and 40 KiB per chunk.
 
 Inline rendering, cloud files, file-only selection and browser/native acceptance remain pending. No new storage or dependencies.
+
+### P01c.8–P01c.9c — Inline raster preview (verification pending)
+
+Resource attachments mount the shared ResourceLink with an optional media loader. The same persistent attachment JSON and reference edge are used; no media bytes or browser URL enter the document. The shared preview loads near the viewport, limits active transfers to two, checks the current live revision, cancels obsolete loads and clears images when the target becomes unavailable. The isolated frame keeps its existing data-only image CSP. Non-image or unsupported resources retain the ordinary openable resource card. The same host-provided view works in editable and readonly mode.
+
+This increment covers existing local Drive raster files within the transport limit. Dedicated image-only selection, cloud media, new file import, captions, sizing controls and native browser acceptance remain pending.
