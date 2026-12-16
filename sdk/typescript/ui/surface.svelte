@@ -18,6 +18,7 @@
     // the intrinsic form height, including the footer.
     $effect(() => {
         if (!bridge || bridge.surface.kind !== "dialog") return;
+        const connected = bridge;
         const root = document.body;
         let frame = 0;
         let previous = 0;
@@ -30,7 +31,7 @@
                 const preferred = Math.ceil(body.scrollHeight + footer.getBoundingClientRect().height);
                 if (preferred >= 80 && preferred !== previous) {
                     previous = preferred;
-                    bridge.setDialogHeight(preferred);
+                    connected.setDialogHeight(preferred);
                 }
             });
         };
