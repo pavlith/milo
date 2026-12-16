@@ -644,3 +644,26 @@ Knowledge schema, dependencies, AI content grants or cross-provider
 automatic relation refresh. Large document/collection edits may enqueue
 many resources, and repeated per-block parsing is bounded but not yet
 batched. Added regression tests; CI/runtime validation pending.
+
+## LC10f.3 — approved bounded graph traversal
+
+TraverseAIContext consumes one traversal claim per acquired policy handle
+and adapts the exact approved request to the existing read-only Graph
+engine. Each seed and neighbor must pass both the explicit approval scope
+and a mandatory trusted host authorization callback before resolution;
+the owning domain retains its live authorization. Outgoing reads and
+verified indexed backlinks reuse the same graph traversal and budgets.
+Unapproved endpoints are omitted without resolving their metadata. No
+full-text search, content handler or index refresh is called.
+
+Before returning a local candidate result, the adapter validates graph
+shape, rechecks every included endpoint's approval and host policy, and
+resolves every projection again to reject missing, changed or unavailable
+metadata. Cancellation, revoked approval or a changed included projection
+fails closed without returning a partial candidate. This is not a
+transactional snapshot of cross-provider relationships; edges are verified
+during traversal, not atomically at final disclosure. No model transport
+or RPC is registered. Candidate JSON can exceed the requested byte budget
+until the later context assembly stage; the guarded encoder remains
+mandatory and rejects oversized output. Final recipient binding and
+egress checks still belong to agent integration.

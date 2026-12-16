@@ -44,6 +44,7 @@ type aiContextGrant struct {
 	ctx context.Context
 	cancel context.CancelFunc
 	used atomic.Bool
+	traversed atomic.Bool
 }
 
 // AIContextPolicy is an ephemeral, single-operation approval. A copied
