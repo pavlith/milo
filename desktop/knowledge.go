@@ -42,3 +42,26 @@ func (h *Host) KnowledgeInspect(ctx context.Context, uri string, includeRelation
 	raw, err := json.Marshal(result)
 	return string(raw), err
 }
+
+// KnowledgeBacklinks verifies indexed incoming links for an explicitly
+// selected local resource. It is not a complete scan of plugin databases.
+func (h *Host) KnowledgeBacklinks(ctx context.Context, uri string, after int64) (string, error) {
+	if h.knowledge == nil || h.stopping.Load() {
+		return "", knowledge.ErrUnavailable
+	}
+	ref, err := protocol.ParseResourceRef(uri)
+	if err != nil || after < 0 {
+		return "", knowledge.ErrInvalid
+	}
+	result, err := h.knowledge.Backlinks(ctx, ref, after, func(candidate protocol.ResourceRef) bool {
+		return candidate.Valid()
+	})
+	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			return "", context.Canceled
+		}
+		return "", knowledge.ErrUnavailable
+	}
+	raw, err := json.Marshal(result)
+	return string(raw), err
+}

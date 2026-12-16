@@ -6,6 +6,14 @@
 import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
 /**
+ * KnowledgeBacklinks verifies indexed incoming links for an explicitly
+ * selected local resource. It is not a complete scan of plugin databases.
+ */
+export function KnowledgeBacklinks(uri: string, after: number): $CancellablePromise<string> {
+    return $Call.ByID(1116221445, uri, after);
+}
+
+/**
  * KnowledgeInspect is a trusted Workbench-only operation. The local user
  * selects a canonical resource and optionally authorizes reading its direct
  * outgoing domain links. No plugin RPC or agent action delegates to this.

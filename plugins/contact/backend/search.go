@@ -24,7 +24,11 @@ func contactSearch(s *Store, ctx context.Context, req protocol.Query) ([]protoco
 }
 
 func result(id, name, description, action, resource string) protocol.Result {
-	return protocol.Result{ID: id, Title: name, Description: description,
+	ref := ""
+	if action == "open" {
+		ref = (protocol.ResourceRef{Owner: ID, Type: "contact", ID: resource}).URI()
+	}
+	return protocol.Result{ID: id, Title: name, Description: description, Resource: ref,
 		Action: &protocol.Reference{ID: ID + "." + action, Args: map[string]string{"resource": resource}}}
 }
 

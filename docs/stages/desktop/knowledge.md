@@ -160,11 +160,33 @@ The committed Wails binding uses the existing method-ID convention; the
 repository generator must verify its exact output. Added inspection tests;
 Linux build, frontend check and native acceptance remain pending.
 
+## K03c.2 — resource discovery and verified backlinks
+
+The inspector uses the existing native Search service. Tasks, contact
+entries and local Drive entries publish canonical resource addresses in the
+existing result resource field; group routes and cloud entries are not
+converted into Knowledge references. Discovery only accepts addresses whose
+owner matches the provider. Clicking a result resolves its actual resource
+via the existing inspector. Mail retains direct URI and task-link discovery
+rather than expanding the agent-visible search catalog.
+
+An explicit Verify backlinks command scans up to eight indexed incoming
+candidates per page. It rechecks the selected target, authorizes each source,
+and validates its live outgoing snapshot before returning a live source
+title. Stale edges are omitted. Unavailable sources produce an incomplete
+indicator. The operation does not mutate the index, expose unrelated targets
+or add agent tools. Results are not a complete reverse search of domain
+stores. Native acceptance and generator verification remain pending.
+
+Added discovery and backlink tests; no new dependencies. Rebuild updated
+plugin packages. Alias reconciliation, Mail-only discovery, complete reverse
+discovery and mutation-driven indexing remain follow-ups.
+
 ## Subsequent increments (proposed)
 
 | Stage | Scope |
 | --- | --- |
-| K03c.2 | Resource discovery, live backlink verification, alias reconciliation and indexing lifecycle |
+| K03c.3 | Mail-only discovery, alias reconciliation and indexing lifecycle |
 | E01 | Shared editor package using selected Huly/Tiptap patterns, after dependency and license review |
 | D01–D04 | Documents plugin, durable block identity, typed collections and embedded views using existing View components |
 | K04–K06 | Local graph view, full-text and optional vector indexing with explicit source scopes and deletion |

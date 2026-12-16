@@ -4,6 +4,8 @@
 
 ## Active work
 
+- K03c.2 adds search-based resource selection and live verification of indexed backlinks in the Knowledge inspector. Verification pending. [Knowledge foundation](stages/desktop/knowledge.md#k03c2--resource-discovery-and-verified-backlinks)
+
 - K03c.1 adds a trusted Desktop Knowledge inspector with explicit resource selection, local live outgoing snapshots and refresh of indexed links. Backlink verification and discovery remain follow-ups; verification pending. [Knowledge foundation](stages/desktop/knowledge.md#k03c1--desktop-resource-inspector)
 
 - K03b.2 adds on-demand outgoing task relation snapshots, Contacts/Mail/local Drive resource providers and bounded native reconciliation. No automatic index scan or UI/AI disclosure; verification pending. [Knowledge foundation](stages/desktop/knowledge.md#k03b2--domain-relation-snapshots)

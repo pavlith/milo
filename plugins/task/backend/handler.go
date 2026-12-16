@@ -79,6 +79,7 @@ func Handler() milo.Handler {
 				results := make([]protocol.Result, 0, min(query.Limit, len(page.Items)))
 				for _, item := range page.Items[:cap(results)] {
 					results = append(results, protocol.Result{ID: item.ID, Title: item.Title, Description: item.Project,
+						Resource: (protocol.ResourceRef{Owner: ID, Type: "task", ID: item.ID}).URI(),
 						Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": item.ID}}})
 				}
 				return results, nil

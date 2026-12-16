@@ -1,8 +1,10 @@
 <script lang="ts">
     import { onDestroy } from "svelte";
     import { Button } from "@milo-platform/ui/button";
-    import { t } from "$lib/i18n";
-    import { KnowledgeInspect } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
+    import { language, t } from "$lib/i18n";
+    import { List, Query } from "../../../../bindings/github.com/pavlith/milo/services/search/workbench";
+    import { resourceAddress } from "./discovery";
+    import { KnowledgeBacklinks, KnowledgeInspect } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
 
     type ResourceRef = { owner: string; type: string; id: string };
     type Resource = { ref: ResourceRef; title: string; revision: string };
@@ -12,6 +14,16 @@
         relationsLoaded: boolean;
         outgoing: { kind: string; resource: Resource }[];
     };
+    type Neighbor = Inspection["outgoing"][number];
+    type BacklinkPage = { items: Neighbor[]; next: number; incomplete: boolean };
+    type Match = { address: string; title: string; owner: string };
+    let search = $state("");
+    let matches = $state.raw<Match[]>([]);
+    let searched = $state(false);
+    let searchIncomplete = $state(false);
+    let searching = $state(false);
+    let searchController: AbortController | undefined;
+    let backlinks = $state.raw<BacklinkPage>();
     let address = $state("");
     let result = $state.raw<Inspection>();
     let busy = $state(false);
@@ -28,6 +40,7 @@
         const request = new AbortController();
         controller = request;
         result = undefined;
+        backlinks = undefined;
         failed = false;
         busy = true;
         try {
@@ -43,6 +56,82 @@
         }
     }
 
+    async function discover() {
+        const query = search.trim();
+        if (!query || searching || busy) return;
+        const request = new AbortController();
+        searchController = request;
+        searching = true;
+        searched = false;
+        searchIncomplete = false;
+        matches = [];
+        try {
+            const providers = (await List().cancelOn(request.signal)) ?? [];
+            const selected = providers.slice(0, 16);
+            const found = new Map<string, Match>();
+            let incomplete = providers.length > selected.length;
+            // Keep at most four native search calls in flight.
+            for (let i = 0; i < selected.length; i += 4) {
+                request.signal.throwIfAborted();
+                const replies = await Promise.allSettled(selected.slice(i, i + 4).map((provider) =>
+                    Query(provider.id, query, 16).cancelOn(request.signal)));
+                for (const reply of replies) {
+                    if (reply.status === "rejected") { incomplete = true; continue; }
+                    for (const item of reply.value ?? []) {
+                        const ref = resourceAddress(item);
+                        if (!ref || found.has(ref)) continue;
+                        found.set(ref, { address: ref, title: $language === "ru" ? item.titleRU || item.title : item.title, owner: item.owner });
+                    }
+                }
+            }
+            if (!request.signal.aborted) {
+                matches = [...found.values()].slice(0, 32);
+                searchIncomplete = incomplete || found.size > 32;
+                searched = true;
+            }
+        } catch {
+            if (!request.signal.aborted) { searched = true; searchIncomplete = true; }
+        } finally {
+            if (searchController === request) {
+                searchController = undefined;
+                searching = false;
+            }
+        }
+    }
+
+    async function loadBacklinks(more = false) {
+        if (!result || busy || searching) return;
+        const selected = uri(result.resource.ref);
+        const previous = more ? backlinks : undefined;
+        const request = new AbortController();
+        controller = request;
+        busy = true;
+        failed = false;
+        backlinks = undefined;
+        try {
+            const data = await KnowledgeBacklinks(selected, previous?.next ?? 0).cancelOn(request.signal);
+            if (!request.signal.aborted) {
+                const page = JSON.parse(data) as BacklinkPage;
+                const unique = new Map<string, Neighbor>();
+                for (const edge of [...(previous?.items ?? []), ...page.items]) unique.set(edge.kind + ":" + uri(edge.resource.ref), edge);
+                backlinks = { ...page, items: [...unique.values()], incomplete: page.incomplete || !!previous?.incomplete };
+            }
+        } catch {
+            if (!request.signal.aborted) failed = true;
+        } finally {
+            if (controller === request) {
+                controller = undefined;
+                busy = false;
+            }
+        }
+    }
+
+    function cancelSearch() {
+        searchController?.abort();
+        searchController = undefined;
+        searching = false;
+    }
+
     function cancel() {
         controller?.abort();
         controller = undefined;
@@ -50,16 +139,31 @@
         result = undefined;
     }
 
-    onDestroy(cancel);
+    onDestroy(() => { cancelSearch(); cancel(); });
 </script>
 
 <div class="knowledge-inspector">
     <p class="hint">{$t("knowledge.description")}</p>
+    <section>
+        <label for="knowledge-search">{$t("knowledge.search")}</label>
+        <input id="knowledge-search" bind:value={search} disabled={searching || busy} maxlength="192" />
+        <div class="buttons">
+            <Button size="sm" disabled={searching || busy || !search.trim()} onclick={() => void discover()}>{$t("knowledge.find")}</Button>
+            {#if searching}<Button size="sm" variant="ghost" onclick={cancelSearch}>{$t("system.cancel")}</Button>{/if}
+        </div>
+        {#if searched && !matches.length}<p class="hint">{$t("knowledge.noMatches")}</p>{/if}
+        {#if searchIncomplete}<p class="hint">{$t("knowledge.partialSearch")}</p>{/if}
+        {#each matches as match (match.address)}
+            <button type="button" class="edge" disabled={busy || searching} onclick={() => { address = match.address; void inspect(false); }}>
+                <span>{match.title}</span><span class="hint">{match.owner}</span>
+            </button>
+        {/each}
+    </section>
     <label for="knowledge-address">{$t("knowledge.address")}</label>
-    <input id="knowledge-address" bind:value={address} disabled={busy} placeholder="milo://owner/type/id" maxlength="419" />
+    <input id="knowledge-address" bind:value={address} disabled={busy || searching} placeholder="milo://owner/type/id" maxlength="419" />
     <div class="buttons">
-        <Button size="sm" variant="outline" disabled={busy || !address.trim()} onclick={() => void inspect(false)}>{$t("knowledge.inspect")}</Button>
-        <Button size="sm" disabled={busy || !address.trim()} onclick={() => void inspect(true)}>{$t("knowledge.refreshLinks")}</Button>
+        <Button size="sm" variant="outline" disabled={busy || searching || !address.trim()} onclick={() => void inspect(false)}>{$t("knowledge.inspect")}</Button>
+        <Button size="sm" disabled={busy || searching || !address.trim()} onclick={() => void inspect(true)}>{$t("knowledge.refreshLinks")}</Button>
         {#if busy}<Button size="sm" variant="ghost" onclick={cancel}>{$t("system.cancel")}</Button>{/if}
     </div>
     <p class="hint">{$t("knowledge.localScope")}</p>
@@ -81,12 +185,30 @@
                 <p class="hint">{$t("knowledge.empty")}</p>
             {:else}
                 {#each result.outgoing as edge (edge.kind + ":" + uri(edge.resource.ref))}
-                    <button class="edge" type="button" onclick={() => { address = uri(edge.resource.ref); void inspect(false); }}>
+                    <button class="edge" type="button" disabled={busy || searching} onclick={() => { address = uri(edge.resource.ref); void inspect(false); }}>
                         <span class="hint">{edge.kind}</span>
                         <span>{edge.resource.title}</span>
                         <span class="hint address">{uri(edge.resource.ref)}</span>
                     </button>
                 {/each}
+            {/if}
+        </section>
+        <section>
+            <h3>{$t("knowledge.backlinks")}</h3>
+            <p class="hint">{$t("knowledge.backlinkScope")}</p>
+            <Button size="sm" variant="outline" disabled={busy || searching} onclick={() => void loadBacklinks()}>{$t("knowledge.verifyBacklinks")}</Button>
+            {#if backlinks}
+                {#if backlinks.incomplete}<p class="hint">{$t("knowledge.partialBacklinks")}</p>{/if}
+                {#if !backlinks.items.length}<p class="hint">{$t("knowledge.noBacklinks")}</p>{/if}
+                {#each backlinks.items as edge (edge.kind + ":" + uri(edge.resource.ref))}
+                    <button class="edge" type="button" disabled={busy || searching} onclick={() => { address = uri(edge.resource.ref); void inspect(false); }}>
+                        <span class="hint">{edge.kind}</span><span>{edge.resource.title}</span>
+                        <span class="hint address">{uri(edge.resource.ref)}</span>
+                    </button>
+                {/each}
+                {#if backlinks.next && backlinks.items.length < 64}
+                    <Button size="sm" variant="outline" disabled={busy || searching} onclick={() => void loadBacklinks(true)}>{$t("knowledge.moreBacklinks")}</Button>
+                {/if}
             {/if}
         </section>
     {/if}
