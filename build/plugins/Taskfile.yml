@@ -30,14 +30,8 @@ tasks:
     cmds:
       - go build -trimpath -o "dist/backend/linux-amd64/{{.PLUGIN}}" "./cmd/{{.PLUGIN}}"
 
-  deps:
-    desc: Install the pinned workspace dependencies
-    cmds:
-      - pnpm install --frozen-lockfile
-
   frontend:
     desc: Build the isolated frontend HTML
-    deps: [deps]
     dir: frontend
     cmds:
       - pnpm build
@@ -50,9 +44,9 @@ tasks:
     desc: Assemble an installable local directory
     deps: [build]
     cmds:
-      - node ../../build/plugins/package.mjs
+      - node ../../build/plugins/package.mjs {{default "" .PLUGIN_PACKAGE_ARGS}}
 
   verify-package:
     desc: Verify the package layout and limits
     cmds:
-      - node ../../build/plugins/package.mjs --verify
+      - node ../../build/plugins/package.mjs --verify {{default "" .PLUGIN_PACKAGE_ARGS}}

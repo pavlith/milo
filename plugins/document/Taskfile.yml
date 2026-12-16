@@ -4,23 +4,7 @@ includes:
   plugin:
     taskfile: ../../build/plugins/Taskfile.yml
     dir: .
+    flatten: true
     vars:
       PLUGIN: document
-
-tasks:
-  check:
-    cmds:
-      - task: plugin:check
-  test:
-    cmds:
-      - task: plugin:test
-  build:
-    cmds:
-      - task: plugin:build
-  package:
-    deps: [build]
-    cmds:
-      - node ../../build/plugins/package.mjs --editor-source
-  verify-package:
-    cmds:
-      - node ../../build/plugins/package.mjs --verify --editor-source
+      PLUGIN_PACKAGE_ARGS: --editor-source

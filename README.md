@@ -19,7 +19,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261123
 
 ## Develop and build
 
-Run from the repository root. `task deps` installs the Workbench, shared packages, TypeScript SDK, four first-party plugins using the root `pnpm-lock.yaml`. `Taskfile.yml` is the development entry point. Wails uses Wake and the declarative build in `wails.yaml`. The Taskfile sets `WAILS_EXP_USE_WAKE=1` for build and development tasks.
+Run from the repository root. `task deps` installs the Workbench, shared packages, TypeScript SDK, all five first-party plugins using the root `pnpm-lock.yaml`. `Taskfile.yml` is the development entry point. Wails uses Wake and the declarative build in `wails.yaml`. The Taskfile sets `WAILS_EXP_USE_WAKE=1` for build and development tasks. Run `task deps` after a fresh checkout or lockfile change before standalone plugin builds and checks. `task plugins:package` builds all five plugins using existing workspace dependencies; `task dev:x11` and `task linux:verify` prepare dependencies automatically.
 
 Use `task ai:context` for a compact repository map and `task ai:check` to verify the affected subsystems. [Codex workflow](docs/DEVELOPMENT.md)
 
@@ -102,7 +102,7 @@ Successful builds retain versioned packages, checksums and separate per-platform
 
 ## Experimental Android support
 
-[Android CI](https://github.com/pavlith/milo/actions/workflows/ci-android.yml) builds an Android App Bundle with Wake and converts it to an experimental arm64 APK using Google Bundletool, independently of Linux CI on pushes and pull requests to dev/main. Successful runs retain `milo-android-arm64-debug` (APK and SHA-256) and `milo-build-report-android-arm64` (inspection reports) for 14 days. The APK uses test signing, is not a Play Store release, and was smoke-tested on a phone for M01.
+[Android CI](https://github.com/pavlith/milo/actions/workflows/ci-android.yml) builds an Android App Bundle with Wake and converts it to an experimental arm64 APK using Google Bundletool, on manual dispatch only. Successful runs retain `milo-android-arm64-debug` (APK and SHA-256) and `milo-build-report-android-arm64` (inspection reports) for 14 days. The APK uses test signing, is not a Play Store release, and was smoke-tested on a phone for M01.
 
 The Android APK opens the Mobile Workbench with Home, Search, Settings and
 full-screen resources. Runtime diagnostics is available from the Workbench.

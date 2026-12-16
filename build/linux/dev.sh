@@ -18,9 +18,11 @@ MILO_DEV_PLUGIN_PACKAGES=$(mktemp -d)
 export MILO_DEV_PLUGIN_PACKAGES
 trap 'rm -rf -- "$MILO_DEV_PLUGIN_PACKAGES"' EXIT
 
+pnpm install --frozen-lockfile
+task plugins:package
+
 for taskfile in plugins/*/Taskfile.yml; do
     plugin=${taskfile%/Taskfile.yml}
-    task --dir "$plugin" package
     cp -R -- "$plugin/dist/package" "$MILO_DEV_PLUGIN_PACKAGES/${plugin##*/}"
 done
 

@@ -333,12 +333,21 @@ tasks:
       - task: document:verify
 
   verify:
-    desc: Verify the host, Workbench and SDKs, then build
+    desc: Install dependencies, verify host, Workbench, SDKs and plugins, then build
     cmds:
       - task: deps
       - task: bindings
       - task: verify:checks
       - task: build
+
+  plugins:package:
+    desc: Build all first-party Linux plugin packages with existing workspace dependencies
+    cmds:
+      - task: mail:package
+      - task: contact:package
+      - task: drive:package
+      - task: task:package
+      - task: document:package
 
   linux:build:
     desc: Build the Linux production binary
@@ -354,11 +363,7 @@ tasks:
     desc: Verify Core and SDKs, build Linux, and check binding drift
     cmds:
       - task: verify
-      - task: mail:package
-      - task: contact:package
-      - task: drive:package
-      - task: task:package
-      - task: document:package
+      - task: plugins:package
       - git diff --exit-code -- frontend/bindings
       - test -z "$(git ls-files --others --exclude-standard -- frontend/bindings)"
 
