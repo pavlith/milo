@@ -2,7 +2,7 @@
     import { onDestroy, onMount, tick } from "svelte";
     import { get } from "svelte/store";
     import { chatHistory, type ChatSnapshot } from "./chat-history";
-    import { Bot, Plus } from "@lucide/svelte";
+    import { Bot, History, Settings, SquarePen } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Checkbox } from "@milo-platform/ui/checkbox";
     import { Chat, Message as ChatMessage, MessageContent, Bubble, BubbleContent, PromptInput, Confirmation, ToolTrace, Plan as PlanCard } from "@milo-platform/ui/ai";
@@ -10,7 +10,6 @@
     import { PanelFeedback } from "@milo-platform/ui/panel";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { agentAPI } from "$lib/platform/desktop/agent";
-    import ProviderSettings from "./provider-settings.svelte";
     import ContextInspector from "./context-inspector.svelte";
     import { citationParts, turnSources, type ContextReceipt } from "./context-receipt";
     import { contextBudget } from "./context-budget";
@@ -20,14 +19,18 @@
     import { graphNavigation, openGraphID } from "../knowledge/navigation";
     import { openResourceReference, resolveResources } from "@milo-platform/plugin-ui/integrations";
     import { parseResourceRef, resourceURI } from "@milo-platform/plugin-ui/resource";
-    import { provider, accounts, models, apiConfigured, providerBusy, agentRunning, sameProvider } from "./providers";
+    import { provider, accounts, models, apiConfigured, providerBusy, agentRunning, sameProvider, providerLoaded, refreshProviders, chooseModel } from "./providers";
     import type { ProviderSelection } from "./protocol";
     import { language, t } from "$lib/i18n";
-    import { useAgentRegistry } from "./contributions";
+    import { agentSettingsID, useAgentRegistry } from "./contributions";
     import { availableActions, createToolSession, modelMetadataProvider, type Proposal, type ToolResult } from "./tools";
     import { allowsTool, parsePlan, maxMessages, maxSearchResults, maxToolSteps, toolResult, type Message, type ToolCall, type Mode, type Plan, type ResourceContextApproval } from "./protocol";
 
     const registry = useAgentRegistry();
+    const { entries, current } = chatHistory;
+    let showAll = $state(false);
+    let historyVisible = $state(true);
+    let visibleChats = $derived(showAll ? $entries : $entries.slice(0, 3));
     const resourceAPI = knowledgeResources(registry.actions);
     const tools = createToolSession(registry.actions, registry.searches, async (query, signal, selection) => {
         const metadata = await searchKnowledgeTitles(query, maxSearchResults, signal);
@@ -131,14 +134,12 @@
         chatId = id;
         restore(chatHistory.read(id));
         chatHistory.setCurrent(id);
+        showAll = false;
+        historyVisible = true;
     }
 
     restore(chatHistory.read(chatId));
-    onMount(() => chatHistory.requests.subscribe(id => {
-        if (!id) return;
-        chatHistory.acknowledge();
-        switchChat(id);
-    }));
+    onMount(() => { if (!$providerLoaded) void refreshProviders(); });
 
     onDestroy(() => {
         if (active) stop();
@@ -374,13 +375,42 @@
 
 <div class="agent-view">
     <Toolbar class="agent-toolbar" aria-label={$t("agent.title")}>
-        <span class="toolbar-title"><Bot aria-hidden="true" />{$t("agent.title")}</span>
+        <span class="toolbar-title">{$t("agent.chatHistory")}</span>
+        <Button size="icon-xs" variant="ghost" title={$t("agent.chatHistory")} aria-label={$t("agent.chatHistory")}
+            aria-expanded={historyVisible} onclick={() => { historyVisible = !historyVisible; }}>
+            <History aria-hidden="true" />
+        </Button>
+        <Button size="icon-xs" variant="ghost" title={$t("agent.settings")} aria-label={$t("agent.settings")}
+            onclick={() => void registry.actions.invoke({ id: agentSettingsID }, "milo.agent")}>
+            <Settings aria-hidden="true" />
+        </Button>
         <Button size="icon-xs" variant="ghost" title={$t("agent.new")} aria-label={$t("agent.new")} disabled={active} onclick={newChat}>
-            <Plus aria-hidden="true" />
+            <SquarePen aria-hidden="true" />
         </Button>
     </Toolbar>
-
-    <ProviderSettings compact locked={active} />
+    {#if historyVisible}
+        <div class="recent-chats scrollbar-thin">
+            {#each visibleChats as item (item.id)}
+                <Button size="sm" variant="ghost" class={["w-full justify-start", $current === item.id && "bg-selection text-selection-foreground"]}
+                    title={item.title} aria-current={$current === item.id ? "true" : undefined}
+                    disabled={active && $current !== item.id} onclick={() => switchChat(item.id)}>
+                    <span class="min-w-0 flex-1 truncate text-start">{item.title}</span>
+                    <time datetime={new Date(item.updatedAt).toISOString()} class="shrink-0 text-xs text-muted-foreground">
+                        {new Intl.DateTimeFormat($language, { hour: "numeric", minute: "2-digit" }).format(item.updatedAt)}
+                    </time>
+                </Button>
+            {/each}
+            {#if !$entries.length}
+                <p class="notice px-2">{$t("agent.noChats")}</p>
+            {:else if $entries.length > 3}
+                <Button variant="ghost" size="xs" class="justify-start text-muted-foreground"
+                    onclick={() => { showAll = !showAll; }}>
+                    {$t(showAll ? "agent.showRecent" : "agent.showAllChats", $entries.length)}
+                </Button>
+            {/if}
+        </div>
+    {/if}
+    <div class="transcript" class:empty={!messages.length && configured && !active && !failure}>
     <Chat bind:viewport={list} bind:following label={$t("agent.title")} latestLabel={$t("agent.latest")}>
         <p class="notice">{$t("agent.privacy")}</p>
         {#if $providerBusy}
@@ -389,6 +419,7 @@
             <PanelFeedback kind="empty" message={$t("agent.newChatForProvider")} />
         {:else if !configured}
             <PanelFeedback kind="empty" message={$t("agent.chooseConnection")} />
+            <Button size="sm" variant="outline" onclick={() => void registry.actions.invoke({ id: agentSettingsID }, "milo.agent")}>{$t("agent.settings")}</Button>
         {:else if !messages.length}
             <div class="welcome">
                 <Bot aria-hidden="true" />
@@ -509,6 +540,7 @@
         {#if failure}<PanelFeedback kind="error" message={$t(failure)} />{/if}
         {#if sourceError}<PanelFeedback kind="error" message={$t("knowledge.openFailed")} />{/if}
     </Chat>
+    </div>
 
     <PromptInput bind:value={prompt} label={$t("agent.prompt")} sendLabel={$t("agent.send")} stopLabel={$t("agent.stop")}
         disabled={!configured} {active} {submit} {stop}>
@@ -518,19 +550,29 @@
                 <option value="plan">{$t("agent.plan")}</option>
                 <option value="agent">{$t("agent.agent")}</option>
             </Select>
+            {#if $provider.provider === "chatgpt" && $models.length}
+                <Select value={$provider.model ?? ""} aria-label={$t("agent.model")} disabled={active || $providerBusy}
+                    class="min-w-0 max-w-full text-xs" onchange={(event) => chooseModel(event.currentTarget.value)}>
+                    {#each $models as model (model.slug)}<option value={model.slug}>{model.display_name}</option>{/each}
+                </Select>
+            {/if}
         {/snippet}
     </PromptInput>
     <p class="mode-hint">{$t("agent.modeHint." + mode)}</p>
 </div>
 
 <style>
-    .agent-view { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 14rem; height: min(68dvh, 42rem); color: var(--foreground); font-size: var(--milo-font-size); }
+    .agent-view { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; flex: 1 1 0; overflow: hidden; color: var(--foreground); font-size: var(--milo-font-size); }
     .agent-view :global(.agent-toolbar) { flex: none; padding: var(--milo-space-4); border-block-end: var(--milo-border-width) solid var(--border); }
     .toolbar-title { display: flex; align-items: center; gap: var(--milo-space-3); min-width: 0; flex: 1; font-weight: 600; }
-    .toolbar-title :global(svg) { flex: none; width: var(--milo-icon-size); height: var(--milo-icon-size); }
+    .recent-chats { display: flex; flex-direction: column; flex: none; max-height: 32%; overflow: auto; padding: var(--milo-space-2); }
+    .transcript { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+    .transcript.empty :global([data-slot="message-scroller-content"]) { min-height: 100%; }
+    .transcript.empty .welcome { flex: 1; align-content: center; justify-items: center; text-align: center; }
     .citation { color: var(--primary); text-decoration: underline; cursor: pointer; }
     .citation:disabled { cursor: default; opacity: .7; }
     .notice { color: var(--muted-foreground); font-size: var(--milo-text-caption); }
+    .welcome :global(svg) { width: 3rem; height: 3rem; opacity: .5; }
     .welcome { display: grid; gap: var(--milo-space-4); justify-items: start; color: var(--muted-foreground); }
     .search-results { list-style: disc; padding-inline-start: var(--milo-space-8); }
     .search-results span { overflow-wrap: anywhere; }
