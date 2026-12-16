@@ -104,6 +104,7 @@
     "editorBookmarkFetch": "Получить метаданные",
     "editorBookmarkFetching": "Загрузка…",
     "editorBookmarkFetchFailed": "Метаданные недоступны. Используйте публичный HTTPS-адрес без перенаправлений или введите данные вручную.",
+    "editorBookmarkSiteName": "Название сайта",
     "callout": "Выносная заметка",
     "divider": "Разделитель",
     "quote": "Цитата",

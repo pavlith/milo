@@ -129,7 +129,7 @@ export function insertResourceAttachmentAtParagraph(editor: Editor, uri: string,
 
 export function insertBookmarkAtParagraph(editor: Editor, data: BookmarkData, match?: SlashMatch): boolean {
     if (!validBookmark(data)) return false;
-    return insertBlockAtParagraph(editor, "bookmark", match, { url: data.url, title: data.title, description: data.description });
+    return insertBlockAtParagraph(editor, "bookmark", match, { url: data.url, title: data.title, description: data.description, siteName: data.siteName ?? "" });
 }
 
 function insertBlockAtParagraph(editor: Editor, type: "collectionEmbed" | "horizontalRule" | "columnLayout" | "details" | "resourceAttachment" | "bookmark", match?: SlashMatch, attrs?: Attrs, content?: PMNode): boolean {

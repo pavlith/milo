@@ -104,6 +104,7 @@
     "editorBookmarkFetch": "Fetch metadata",
     "editorBookmarkFetching": "Fetching…",
     "editorBookmarkFetchFailed": "Metadata unavailable. Use a public HTTPS URL without redirects, or enter details manually.",
+    "editorBookmarkSiteName": "Site name",
     "callout": "Callout",
     "divider": "Divider",
     "quote": "Quote",

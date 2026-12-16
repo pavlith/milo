@@ -20,9 +20,9 @@ func TestLinkMetadataTargetPolicy(t *testing.T) {
 }
 
 func TestLinkMetadataPlainHeadOnly(t *testing.T) {
-	raw := `<!DOCTYPE html><html><head><title>Fallback &amp; title</title><meta name="description" content="First description"><meta property="og:title" content="Open Graph"><meta property="og:description" content="Text &amp; more"></head><body><meta property="og:title" content="Ignored"></body></html>`
+	raw := `<!DOCTYPE html><html><head><title>Fallback &amp; title</title><meta name="description" content="First description"><meta property="og:title" content="Open Graph"><meta property="og:description" content="Text &amp; more"><meta property="og:site_name" content="Example site"></head><body><meta property="og:title" content="Ignored"></body></html>`
 	got, err := readLinkMetadata(strings.NewReader(raw))
-	if err != nil || got.Title != "Open Graph" || got.Description != "Text & more" { t.Fatalf("metadata: %+v %v", got, err) }
+	if err != nil || got.Title != "Open Graph" || got.Description != "Text & more" || got.SiteName != "Example site" { t.Fatalf("metadata: %+v %v", got, err) }
 	got, err = readLinkMetadata(strings.NewReader("<head><title>Title</title></head>"))
 	if err != nil || got.Title != "Title" { t.Fatalf("fallback: %+v %v", got, err) }
 	if _, err := readLinkMetadata(strings.NewReader("<head>" + strings.Repeat("x", maxMetadataHTML) + "</head>")); err == nil { t.Fatal("unbounded head accepted") }

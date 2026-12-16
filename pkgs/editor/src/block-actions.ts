@@ -131,9 +131,10 @@ export function setAttachmentLayout(state: EditorState, changes: Partial<Attachm
 export function updateBookmark(state: EditorState, data: BookmarkData): Transaction | undefined {
     const { selection } = state;
     if (!(selection instanceof NodeSelection) || selection.node.type.name !== "bookmark" || !validBookmark(data)) return;
-    if (["url", "title", "description"].every(key => selection.node.attrs[key] === data[key as keyof BookmarkData])) return;
+    const next = { url: data.url, title: data.title, description: data.description, siteName: data.siteName ?? "" };
+    if (Object.entries(next).every(([key, value]) => selection.node.attrs[key] === value)) return;
     const tr = closeHistory(state.tr).setNodeMarkup(selection.from, undefined, {
-        ...selection.node.attrs, url: data.url, title: data.title, description: data.description,
+        ...selection.node.attrs, ...next,
     });
     tr.setSelection(NodeSelection.create(tr.doc, selection.from));
     return tr;

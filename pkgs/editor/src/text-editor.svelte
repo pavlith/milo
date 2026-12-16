@@ -53,9 +53,9 @@
         mountResourceReference?: ResourceReferenceMount;
         mountResourceAttachment?: ResourceReferenceMount;
         attachmentLabels?: Record<"width" | "align" | "left" | "center" | "right" | "caption", string>;
-        bookmarkLabels?: Record<"url" | "title" | "description" | "save" | "copy" | "copied" | "copyFailed", string> & { open?: string; openFailed?: string; fetch?: string; fetching?: string; fetchFailed?: string };
+        bookmarkLabels?: Record<"url" | "title" | "description" | "save" | "copy" | "copied" | "copyFailed", string> & { open?: string; openFailed?: string; fetch?: string; fetching?: string; fetchFailed?: string; siteName?: string };
         onOpenExternal?: (url: string, signal: AbortSignal) => Promise<boolean>;
-        onFetchBookmarkMetadata?: (url: string, signal: AbortSignal) => Promise<{ title: string; description: string } | null>;
+        onFetchBookmarkMetadata?: (url: string, signal: AbortSignal) => Promise<{ title: string; description: string; siteName: string } | null>;
         collectionPicker?: Snippet<[(collectionId: string, viewId: string | null) => boolean, () => void]>;
         attachmentPicker?: Snippet<[(uri: string, label: string) => boolean, () => void, "attachment" | "image" | "file", File | undefined]>;
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string; attachment?: string; image?: string; file?: string; bookmark?: string; transferSingle?: string; transferPosition?: string };
@@ -230,7 +230,7 @@
     type PickerKind = "collection" | "attachment" | "image" | "file" | "bookmark";
     let pendingPicker = $state.raw<{ kind: PickerKind; instance: Editor; state: EditorState; match?: SlashMatch; file?: File }>();
     let transferError = $state<"transferSingle" | "transferPosition">();
-    let bookmarkDraft = $state<BookmarkData>({ url: "", title: "", description: "" });
+    let bookmarkDraft = $state<BookmarkData>({ url: "", title: "", description: "", siteName: "" });
     let bookmarkEdit = $state.raw<{ instance: Editor; state: EditorState }>();
     let metadataRequest: AbortController | undefined;
     let metadataBusy = $state(false);
@@ -250,8 +250,8 @@
     });
     async function fetchBookmarkMetadata() {
         const load = onFetchBookmarkMetadata;
-        const { url, title, description } = bookmarkDraft;
-        if (!load || metadataBusy || !editable || !url.startsWith("https://") || !validBookmark({url, title, description})) return;
+        const { url, title, description, siteName } = bookmarkDraft;
+        if (!load || metadataBusy || !editable || !url.startsWith("https://") || !validBookmark({url, title, description, siteName})) return;
         const request = new AbortController();
         metadataRequest = request;
         metadataBusy = true;
@@ -260,10 +260,11 @@
             const result = await load(url, request.signal);
             if (request.signal.aborted || metadataRequest !== request || bookmarkDraft.url !== url) return;
             if (!result) return;
-            if (!validBookmark({ url, title: result.title, description: result.description })) throw Error("Invalid metadata");
+            if (!validBookmark({ url, title: result.title, description: result.description, siteName: result.siteName })) throw Error("Invalid metadata");
             // Do not overwrite text entered while the request was in progress.
             if (bookmarkDraft.title === title && result.title) bookmarkDraft.title = result.title;
             if (bookmarkDraft.description === description && result.description) bookmarkDraft.description = result.description;
+            if (bookmarkDraft.siteName === siteName && result.siteName) bookmarkDraft.siteName = result.siteName;
         } catch { if (!request.signal.aborted && metadataRequest === request) metadataFailed = true; }
         finally { if (metadataRequest === request) { metadataRequest = undefined; metadataBusy = false; } }
     }
@@ -357,7 +358,7 @@
     });
     function editBookmark() {
         if (!editor?.isEditable || !selectedBookmark || pendingPicker) return;
-        bookmarkDraft = { url: selectedBookmark.url, title: selectedBookmark.title, description: selectedBookmark.description };
+        bookmarkDraft = { url: selectedBookmark.url, title: selectedBookmark.title, description: selectedBookmark.description, siteName: selectedBookmark.siteName ?? "" };
         bookmarkEdit = { instance: editor, state: editor.state };
     }
     function closeBookmark() {
@@ -468,7 +469,7 @@
         pendingReference = undefined;
         transferError = undefined;
         bookmarkEdit = undefined;
-        if (kind === "bookmark") bookmarkDraft = { url: "", title: "", description: "" };
+        if (kind === "bookmark") bookmarkDraft = { url: "", title: "", description: "", siteName: "" };
         pendingPicker = { kind, instance: editor, state: editor.state, match, file };
     }
     function captureFileTransfer(event: ClipboardEvent | DragEvent, transfer: DataTransfer | null) {
@@ -789,6 +790,7 @@
                     </Button>
                     {#if metadataFailed}<small role="alert">{bookmarkLabels.fetchFailed}</small>{/if}
                 {/if}
+                {#if bookmarkLabels.siteName}<label>{bookmarkLabels.siteName}<Input bind:value={bookmarkDraft.siteName} maxlength={128} /></label>{/if}
                 <label>{bookmarkLabels.title}<Input bind:value={bookmarkDraft.title} maxlength={256} /></label>
                 <label>{bookmarkLabels.description}<Input bind:value={bookmarkDraft.description} maxlength={1024} /></label>
                 <Button size="sm" disabled={!validBookmark(bookmarkDraft)} onclick={saveBookmark}>{bookmarkLabels.save}</Button>
@@ -894,6 +896,7 @@
     .block-actions { position: absolute; inset-inline-start: var(--milo-space-1); display: flex; z-index: 1; }
     .block-actions :global(.block-handle) { cursor: grab; }
     .editor-surface :global(.milo-bookmark) { display: grid; gap: var(--milo-space-1); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--milo-space-3); overflow-wrap: anywhere; }
+    .editor-surface :global(.milo-bookmark-site) { color: var(--muted-foreground); font-size: .75em; font-weight: 500; }
     .editor-surface :global(.milo-bookmark-address) { color: var(--muted-foreground); font-size: .875em; }
     .editor-surface :global(.milo-bookmark-actions) { display: flex; flex-wrap: wrap; gap: var(--milo-space-2); }
     .editor-surface :global(.milo-bookmark-copy) { justify-self: start; color: var(--foreground); padding: var(--milo-space-1) var(--milo-space-2); border: 1px solid var(--border); border-radius: var(--radius); }

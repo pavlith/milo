@@ -87,6 +87,8 @@ export function hostedBookmark(labels: () => BookmarkViewLabels, open?: (url: st
                 const dom = document.createElement("div");
                 dom.className = "milo-bookmark";
                 dom.contentEditable = "false";
+                const site = document.createElement("span");
+                site.className = "milo-bookmark-site";
                 const title = document.createElement("strong");
                 const description = document.createElement("span");
                 const address = document.createElement("span");
@@ -109,6 +111,9 @@ export function hostedBookmark(labels: () => BookmarkViewLabels, open?: (url: st
                     launch.textContent = labels().open ?? "Open in browser";
                     const data = current.attrs;
                     if (!validBookmark(data)) throw Error("Invalid bookmark");
+                    // The actual host is always visible alongside untrusted site metadata.
+                    const host = new URL(data.url).host;
+                    site.textContent = data.siteName ? `${data.siteName} · ${host}` : host;
                     title.textContent = data.title || data.url;
                     description.textContent = data.description;
                     description.hidden = !data.description;
@@ -142,7 +147,7 @@ export function hostedBookmark(labels: () => BookmarkViewLabels, open?: (url: st
                 launch.addEventListener("click", launchBrowser);
                 actions.append(button);
                 if (open) actions.append(launch);
-                dom.append(title, description, address, actions);
+                dom.append(site, title, description, address, actions);
                 render();
                 return {
                     dom,

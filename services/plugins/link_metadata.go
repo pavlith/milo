@@ -26,6 +26,7 @@ var metadataDenied = errors.New("metadata target unavailable")
 type linkMetadata struct {
 	Title string `json:"title"`
 	Description string `json:"description"`
+	SiteName string `json:"siteName"`
 }
 
 // Initial contract: public DNS names, HTTPS and the default TLS port.
@@ -148,7 +149,7 @@ func readLinkMetadata(input io.Reader) (linkMetadata, error) {
 	decoder.Strict = false
 	decoder.AutoClose = xml.HTMLAutoClose
 	decoder.Entity = xml.HTMLEntity
-	var title, description, ogTitle, ogDescription string
+	var title, description, ogTitle, ogDescription, siteName string
 	var head, inTitle bool
 	var ignored string
 	for {
@@ -166,7 +167,7 @@ func readLinkMetadata(input io.Reader) (linkMetadata, error) {
 				head = true
 			}
 			if name == "body" {
-				return finishLinkMetadata(title, description, ogTitle, ogDescription)
+				return finishLinkMetadata(title, description, ogTitle, ogDescription, siteName)
 			}
 			if !head {
 				continue
@@ -191,6 +192,7 @@ func readLinkMetadata(input io.Reader) (linkMetadata, error) {
 				if key == "description" && description == "" { description = value }
 				if property == "og:title" && ogTitle == "" { ogTitle = value }
 				if property == "og:description" && ogDescription == "" { ogDescription = value }
+				if property == "og:site_name" && siteName == "" { siteName = value }
 			}
 		case xml.EndElement:
 			name := strings.ToLower(t.Name.Local)
@@ -200,7 +202,7 @@ func readLinkMetadata(input io.Reader) (linkMetadata, error) {
 			}
 			if name == "title" { inTitle = false }
 			if name == "head" && head {
-				return finishLinkMetadata(title, description, ogTitle, ogDescription)
+				return finishLinkMetadata(title, description, ogTitle, ogDescription, siteName)
 			}
 		case xml.CharData:
 			if head && inTitle && ignored == "" && len(title) < 4096 {
@@ -210,11 +212,11 @@ func readLinkMetadata(input io.Reader) (linkMetadata, error) {
 	}
 }
 
-func finishLinkMetadata(title, description, ogTitle, ogDescription string) (linkMetadata, error) {
+func finishLinkMetadata(title, description, ogTitle, ogDescription, siteName string) (linkMetadata, error) {
 	if ogTitle != "" { title = ogTitle }
 	if ogDescription != "" { description = ogDescription }
-	value := linkMetadata{Title: boundedMetadataText(title, 256), Description: boundedMetadataText(description, 1024)}
-	if value.Title == "" && value.Description == "" { return linkMetadata{}, metadataDenied }
+	value := linkMetadata{Title: boundedMetadataText(title, 256), Description: boundedMetadataText(description, 1024), SiteName: boundedMetadataText(siteName, 128)}
+	if value.Title == "" && value.Description == "" && value.SiteName == "" { return linkMetadata{}, metadataDenied }
 	return value, nil
 }
 

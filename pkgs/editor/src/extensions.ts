@@ -249,9 +249,9 @@ export const DetailsContent = Node.create({
     renderHTML() { return ["div", { "data-type": "detailsContent" }, 0]; },
 });
 
-export type BookmarkData = { url: string; title: string; description: string };
+export type BookmarkData = { url: string; title: string; description: string; siteName?: string };
 export function validBookmark(attrs: Record<string, unknown>): boolean {
-    const { url, title, description } = attrs;
+    const { url, title, description, siteName } = attrs;
     if (typeof url !== "string" || url.length > 2048 ||
         /[^\x21-\x7e]/.test(url) || /[\\<>"]/.test(url) || url.includes(String.fromCharCode(96)) ||
         /%(?![0-9a-fA-F]{2})/.test(url)) return false;
@@ -260,7 +260,8 @@ export function validBookmark(attrs: Record<string, unknown>): boolean {
         !match[1].split(".").every(part => /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/.test(part)) ||
         (match[2] !== undefined && (+match[2] < 1 || +match[2] > 65535))) return false;
     return typeof title === "string" && title.length <= 256 && !/[\p{Cc}\p{Cs}]/u.test(title) &&
-        typeof description === "string" && description.length <= 1024 && !/[\p{Cc}\p{Cs}]/u.test(description);
+        typeof description === "string" && description.length <= 1024 && !/[\p{Cc}\p{Cs}]/u.test(description) &&
+        (siteName === undefined || typeof siteName === "string" && siteName.length <= 128 && !/[\p{Cc}\p{Cs}]/u.test(siteName));
 }
 
 export const Bookmark = Node.create({
@@ -274,15 +275,16 @@ export const Bookmark = Node.create({
             url: { default: "", rendered: false },
             title: { default: "", rendered: false },
             description: { default: "", rendered: false },
+            siteName: { default: "", rendered: false },
         };
     },
     // Never import arbitrary HTML links or emit executable anchors.
     parseHTML() { return []; },
     renderHTML({ node }) {
         return ["div", { "data-milo-bookmark": "" },
-            [node.attrs.title, node.attrs.description, node.attrs.url].filter(Boolean).join(" · ")];
+            [node.attrs.title, node.attrs.description, node.attrs.siteName, node.attrs.url].filter(Boolean).join(" · ")];
     },
     renderText({ node }) {
-        return [node.attrs.title, node.attrs.description, node.attrs.url].filter(Boolean).join("\n");
+        return [node.attrs.title, node.attrs.description, node.attrs.siteName, node.attrs.url].filter(Boolean).join("\n");
     },
 });

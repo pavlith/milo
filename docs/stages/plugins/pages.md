@@ -154,3 +154,7 @@ The bookmark card optionally exposes Open in browser through the shared editor c
 ### P01c.10b.2a — Confirmed link metadata (verification pending)
 
 Bookmarks offer an explicit Fetch metadata action. The existing native confirmation infrastructure mediates the new UI-only link.metadata permission. Public IPv4 HTTPS, DNS pinning, verified TLS, no redirect/proxy, bounded response and cancellation provide a deliberately narrow initial network contract. Title/description (including Open Graph text) populate a draft, never silently save or overwrite newly typed values. The dependency-free head parser is conservative; unsupported pages retain manual input. Favicon, site name, redirects, IPv6, non-UTF-8 pages, cache and native acceptance remain pending.
+
+### P01c.10b.2b — Bounded metadata cache and site presentation (verification pending)
+
+Metadata now includes bounded Open Graph site name. Bookmark JSON accepts optional siteName, preserving prior pages, history and block identity. The card displays site text and actual URL host using plain text only. Successful metadata is cached after confirmation, scoped to the current activation, with a ten-minute TTL and a global 64-entry bound. Query/fragment URLs, failures and cancelled requests are not cached. No persistent cache, favicon or image request, new dependencies or migration. Native acceptance remains pending.

@@ -1,7 +1,7 @@
 import type { PluginIntegrations } from "#integrations";
 import { BridgeError, type ActionReference } from "@milo-platform/plugin-ui";
 
-export type LinkMetadata = { title: string; description: string };
+export type LinkMetadata = { title: string; description: string; siteName: string };
 
 export type OwnedTransport = {
     integrations?: PluginIntegrations;

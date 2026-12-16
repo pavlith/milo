@@ -178,7 +178,7 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 		defer cancel()
 		stop := context.AfterFunc(a.ctx, cancel)
 		defer stop()
-		metadata, err := fetchLinkMetadata(ctx, req.URL)
+		metadata, err := cachedLinkMetadata(ctx, a.Session, req.URL)
 		if ctx.Err() != nil {
 			return nil, &protocol.Error{Code: protocol.Cancelled, Message: "request cancelled"}
 		}

@@ -429,3 +429,18 @@ test("bookmark insertion retains a saved paragraph identity", () => {
     assert.equal(state.doc.lastChild.type.name, "bookmark");
     assert.ok(state.selection instanceof NodeSelection);
 });
+
+test("bookmark site name is bounded, optional and preserved on edit", () => {
+    const attrs = { url: "https://example.com", title: "Title", description: "", siteName: "Example" };
+    const node = schema.nodes.bookmark.create({blockId:first, ...attrs});
+    let state = stateFor(node);
+    state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc,0)));
+    checkedContent({version:1,content:state.doc.toJSON()});
+    const tr = updateBookmark(state, {...attrs,siteName:"New site"});
+    assert.ok(tr);
+    state = state.apply(tr);
+    assert.deepEqual(ids(state),[first]);
+    assert.equal(state.doc.firstChild.attrs.siteName,"New site");
+    assert.equal(updateBookmark(state,{...attrs,siteName:"x".repeat(129)}),undefined);
+    assert.equal(updateBookmark(state,{...attrs,siteName:null}),undefined);
+});

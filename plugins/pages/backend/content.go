@@ -235,7 +235,7 @@ var bookmarkURL = regexp.MustCompile("^https?://([a-zA-Z0-9.-]+)(:([0-9]{1,5}))?
 var bookmarkHostLabel = regexp.MustCompile("^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$")
 
 func validBookmark(node, attrs map[string]any) bool {
-	if !only(attrs, "blockId", "url", "title", "description") {
+	if !only(attrs, "blockId", "url", "title", "description", "siteName") {
 		return false
 	}
 	if _, ok := node["marks"]; ok {
@@ -278,7 +278,10 @@ func validBookmark(node, attrs map[string]any) bool {
 			return false
 		}
 	}
-	for key, limit := range map[string]int{"title": 256, "description": 1024} {
+	for key, limit := range map[string]int{"title": 256, "description": 1024, "siteName": 128} {
+		if _, present := attrs[key]; key == "siteName" && !present {
+			continue
+		}
 		value, ok := attrs[key].(string)
 		if !ok || !utf8.ValidString(value) || len(utf16.Encode([]rune(value))) > limit || strings.IndexFunc(value, unicode.IsControl) >= 0 {
 			return false
