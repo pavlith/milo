@@ -1,10 +1,10 @@
 {
     "id": "pavlith.document",
-    "name": "Documents",
+    "name": "Pages",
     "nameKey": "title",
     "version": "0.1.0",
     "apiVersion": "1",
-    "description": "Create and edit local knowledge documents.",
+    "description": "Create and organize knowledge pages, blocks, and collections.",
     "descriptionKey": "description",
     "entrypoints": {
         "backend": {
@@ -28,7 +28,7 @@
         "activities": [
             {
                 "id": "pavlith.document.activity",
-                "title": "Documents",
+                "title": "Pages",
                 "titleKey": "title",
                 "icon": "file"
             }
@@ -36,7 +36,7 @@
         "views": [
             {
                 "id": "pavlith.document.sidebar",
-                "title": "Documents",
+                "title": "Pages",
                 "titleKey": "title",
                 "region": "primary",
                 "activity": "pavlith.document.activity",
@@ -46,7 +46,7 @@
         "editors": [
             {
                 "id": "pavlith.document.editor",
-                "title": "Documents",
+                "title": "Pages",
                 "titleKey": "title",
                 "resource": true,
                 "icon": "file"
@@ -69,31 +69,31 @@
             },
             {
                 "id": "pavlith.document.write-begin",
-                "title": "Save document",
+                "title": "Save page",
                 "titleKey": "save",
                 "acceptsArguments": true
             },
             {
                 "id": "pavlith.document.write-chunk",
-                "title": "Save document",
+                "title": "Save page",
                 "titleKey": "save",
                 "acceptsArguments": true
             },
             {
                 "id": "pavlith.document.write-commit",
-                "title": "Save document",
+                "title": "Save page",
                 "titleKey": "save",
                 "acceptsArguments": true
             },
             {
                 "id": "pavlith.document.write-cancel",
-                "title": "Save document",
+                "title": "Save page",
                 "titleKey": "save",
                 "acceptsArguments": true
             },
             {
                 "id": "pavlith.document.delete",
-                "title": "Delete document",
+                "title": "Delete page",
                 "titleKey": "remove",
                 "acceptsArguments": true
             },
@@ -186,7 +186,7 @@
         "sidebarActions": [
             {
                 "id": "pavlith.document.sidebar-new",
-                "title": "New document",
+                "title": "New page",
                 "titleKey": "new",
                 "target": "pavlith.document.sidebar",
                 "action": "pavlith.document.open",
@@ -210,7 +210,7 @@
         "searchProviders": [
             {
                 "id": "pavlith.document.search",
-                "title": "Documents",
+                "title": "Pages",
                 "titleKey": "title",
                 "scope": "pavlith.document.directory"
             },
@@ -244,7 +244,7 @@
                     }
                 ],
                 "presentation": {
-                    "title": "Document",
+                    "title": "Page",
                     "titleKey": "pickDocument",
                     "icon": "file"
                 }
