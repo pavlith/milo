@@ -253,7 +253,7 @@ export type BookmarkData = { url: string; title: string; description: string };
 export function validBookmark(attrs: Record<string, unknown>): boolean {
     const { url, title, description } = attrs;
     if (typeof url !== "string" || url.length > 2048 ||
-        !/^[\x21-\x7e]+$/.test(url) || /[\\<>"]/.test(url) || url.includes(String.fromCharCode(96)) ||
+        /[^\x21-\x7e]/.test(url) || /[\\<>"]/.test(url) || url.includes(String.fromCharCode(96)) ||
         /%(?![0-9a-fA-F]{2})/.test(url)) return false;
     const match = /^https?:\/\/([a-zA-Z0-9.-]+)(?::([0-9]{1,5}))?(?:[/?#].*)?$/.exec(url);
     if (!match || match[1].length > 253 ||

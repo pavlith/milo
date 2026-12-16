@@ -20,7 +20,7 @@ async function verify(directory) {
         const info = await lstat(join(directory, file));
         if (!info.isFile() || !info.size) throw new Error("Missing, empty or non-regular plugin package file: " + file);
         if (file === manifest.binary && (info.mode & 0o111) === 0) throw new Error("Plugin backend is not executable");
-        if (file === manifest.html && info.size > maxFrontendBytes) throw new Error("Plugin HTML exceeds the host limit of 1 MiB");
+        if (file === manifest.html && info.size > maxFrontendBytes) throw new Error(`Plugin HTML exceeds the host limit of ${maxFrontendBytes / (1024 * 1024)} MiB`);
     }
     const build = execFileSync("go", ["version", "-m", join(directory, manifest.binary)], { encoding: "utf8" });
     const settings = new Set(build.split("\n").filter(line => line.startsWith("\tbuild\t")).map(line => line.slice(7)));

@@ -41,7 +41,7 @@ Desktop supplies a per-plugin snapshot through `bridge.columnStorage` on connect
 
 ## API version 1 package
 
-A package is an unpacked directory with a UTF-8 `manifest.json` and one or both entrypoints. The host stages a copy on the same filesystem and atomically installs it. It rejects symlinks, special files, traversal, unsupported platforms, invalid API or version values, conflicting IDs, unknown permissions and invalid contribution targets. Package files are limited to 64 MiB total and 512 entries. The manifest is limited to 64 KiB and the frontend HTML to 1 MiB.
+A package is an unpacked directory with a UTF-8 `manifest.json` and one or both entrypoints. The host stages a copy on the same filesystem and atomically installs it. It rejects symlinks, special files, traversal, unsupported platforms, invalid API or version values, conflicting IDs, unknown permissions and invalid contribution targets. Package files are limited to 64 MiB total and 512 entries. The manifest is limited to 64 KiB and the frontend HTML to 2 MiB. The frontend limit covers the complete isolated HTML (bundled JavaScript and CSS), not document content, uploaded files or RPC payloads; those retain their independent limits.
 
 ```json
 {

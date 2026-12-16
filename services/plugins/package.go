@@ -19,7 +19,7 @@ import (
 
 const (
 	maxManifest = 64 << 10
-	maxFrontend = 1 << 20
+	maxFrontend = 2 << 20 // Keep in sync with build/plugins/manifest.mjs.
 	maxPackage  = 64 << 20
 	maxFiles    = 512
 )

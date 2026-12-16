@@ -14,7 +14,7 @@ const document = "<head><title>" + title + "</title><style>" +
     '</style></head><body><main id="milo-plugin"></main><script>' +
     js.replaceAll(/<\/script/gi, "<\\/script") +
     "</script></body>";
-if (Buffer.byteLength(document) > maxFrontendBytes) throw new Error("Plugin HTML exceeds the host limit of 1 MiB");
+if (Buffer.byteLength(document) > maxFrontendBytes) throw new Error(`Plugin HTML exceeds the host limit of ${maxFrontendBytes / (1024 * 1024)} MiB`);
 
 await mkdir("dist", { recursive: true });
 await Promise.all([

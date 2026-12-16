@@ -38,3 +38,27 @@ func TestPackageDiagnostics(t *testing.T) {
 	}
 	check("select the built package directory containing manifest.json")
 }
+
+func TestFrontendPackageSizeLimit(t *testing.T) {
+	dir := writeFixture(t, basicManifest())
+	path := filepath.Join(dir, "ui.html")
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	for _, size := range []int{(1 << 20) + 1, maxFrontend, maxFrontend + 1} {
+		if err := os.Truncate(path, int64(size)); err != nil {
+			t.Fatal(err)
+		}
+		_, packageErr := readPackage(dir, "linux-amd64")
+		data, readErr := readBounded(root, "ui.html", maxFrontend)
+		if size <= maxFrontend {
+			if packageErr != nil || readErr != nil || len(data) != size {
+				t.Fatalf("valid frontend size %d rejected: %v / %v", size, packageErr, readErr)
+			}
+		} else if packageErr == nil || readErr == nil {
+			t.Fatal("oversized frontend accepted")
+		}
+	}
+}

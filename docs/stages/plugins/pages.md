@@ -142,3 +142,7 @@ Direct pointer handles on images and native acceptance remain pending.
 The shared editor provides an addressable bookmark atom with HTTP(S) URL, user-entered title and description. Slash insertion and editing preserve the original paragraph and bookmark IDs, support history and internal clipboard copying, and use text-only rendering with an explicit copy-link action. Frontend and Go validate bounded ASCII URLs with DNS-style host labels, no credentials, safe ports and percent encoding, and bounded plain-text metadata. Knowledge search and owned content project only user-entered title/description, not the URL or remote content. No network request, navigation or new permission is introduced.
 
 Native browser opening and remote metadata retrieval require a separate authorized host contract and remain pending. No new dependencies or migration.
+
+### Packaging limit correction
+
+CI for fc58d0f passed Pages type checking, Go tests, 29 editor/collection tests and the Wails build, then failed because the assembled Pages HTML exceeded the 1 MiB frontend package limit (approximately 1.07 MB of JS and CSS before HTML framing). The host and package tools now enforce a matching, bounded 2 MiB HTML budget. Package total, entry count, manifest, content, RPC and file transfer limits and sandbox policy remain unchanged. Boundary and parity tests cover the corrected contract.

@@ -17,4 +17,6 @@ export async function readPackageManifest(directory) {
     return { name: manifest.name, asset: basename(binary), binary, html, locales };
 }
 
-export const maxFrontendBytes = 1024 * 1024;
+// The isolated, self-contained frontend includes its editor and styles.
+// Keep in sync with services/plugins/package.go.
+export const maxFrontendBytes = 2 * 1024 * 1024;

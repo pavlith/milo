@@ -407,7 +407,7 @@ test("bookmarks keep their identity on edit and do not accept executable URLs", 
     const copy = deserializeBlocks(serializeBlocks(state), schema).firstChild;
     assert.equal(copy.attrs.blockId, null);
     assert.equal(copy.attrs.url, attrs.url);
-    for (const url of ["javascript:alert(1)", "file:///tmp/a", "https://user@example.com", "https://example.com:0", "https://example.com/%zz"]) {
+    for (const url of ["javascript:alert(1)", "file:///tmp/a", "https://user@example.com", "https://example.com:0", "https://example.com/%zz", "https://example.com\n"]) {
         assert.equal(updateBookmark(state, { ...attrs, url }), undefined);
         const invalid = structuredClone(state.doc.toJSON());
         invalid.content[0].attrs.url = url;
