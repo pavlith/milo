@@ -21,6 +21,8 @@ func BundledManifest() protocol.Manifest {
 	manifest.Entrypoints = protocol.EntryPoints{}
 	manifest.Contributes.Activities = nil
 	manifest.Contributes.Views = nil
+	// No desktop view remains to own sidebar actions.
+	manifest.Contributes.SidebarActions = nil
 	manifest.Contributes.Editors = slices.DeleteFunc(manifest.Contributes.Editors, func(item protocol.Editor) bool {
 		return item.ID == manifest.ID+".browser"
 	})

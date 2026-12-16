@@ -82,3 +82,10 @@ E01a contract tests cover transport round trips, malformed data and limits,
 snapshot isolation, cancellation and late asynchronous mounts. Workspace
 lockfile adds only an empty importer. Full pnpm/CI and native acceptance
 remain pending; no usable Huly editor is shipped yet.
+
+Linux CI run 49790056590 for E01a passed frontend type checking, editor
+contract tests and Go Knowledge tests. It failed three bundled plugin host
+tests because the bundled manifests retained sidebar actions targeting
+removed Desktop views. The follow-up clears those Desktop-only actions in
+Mail, Drive and Tasks, like Contacts, without relaxing host validation or
+changing mobile UI code. The follow-up and E01b.1 still require CI confirmation.

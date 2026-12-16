@@ -29,7 +29,7 @@ func BundledManifest() protocol.Manifest {
 	manifest.Contributes.Dialogs = slices.DeleteFunc(manifest.Contributes.Dialogs, func(dialog protocol.Dialog) bool {
 		return dialog.ID == "pavlith.drive.upload-picker"
 	})
-	manifest.Contributes.SidebarActions = manifest.Contributes.SidebarActions[:1]
-	manifest.Contributes.SidebarActions[0].Target = "pavlith.drive.activity"
+	// Bundled navigation is provided by the mobile surface, not desktop views.
+	manifest.Contributes.SidebarActions = nil
 	return manifest
 }

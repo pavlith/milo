@@ -22,6 +22,8 @@ func BundledManifest() protocol.Manifest {
 	manifest.Entrypoints = protocol.EntryPoints{}
 	manifest.Contributes.Activities = nil
 	manifest.Contributes.Views = nil
+	// No desktop view remains to own sidebar actions.
+	manifest.Contributes.SidebarActions = nil
 	manifest.Contributes.StatusItems = nil
 	// Android selects folders inside the primary Mail destination.
 	inbox := manifest.ID + ".inbox"
