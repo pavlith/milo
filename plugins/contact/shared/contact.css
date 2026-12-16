@@ -218,6 +218,21 @@
     gap: var(--milo-space-2);
     inline-size: 100%;
 }
+/* Native select and text input must use the same control box in channel rows. */
+.contact-channel-item :is(select[data-slot="select"], input[data-slot="input"]) {
+    box-sizing: border-box;
+    block-size: var(--milo-control);
+    min-block-size: var(--milo-control);
+    padding-block: 0;
+    font: inherit;
+    line-height: normal;
+    vertical-align: middle;
+}
+.contact-channel-item > button {
+    block-size: var(--milo-control);
+    min-block-size: var(--milo-control);
+    align-self: start;
+}
 .contact-channel-value { min-inline-size: 0; }
 .contact-channel-error { margin: var(--milo-space-1) 0 0; color: var(--destructive); font-size: var(--milo-text-caption); }
 .contact-add-channel { justify-self: start; }
