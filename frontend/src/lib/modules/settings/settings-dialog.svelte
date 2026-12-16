@@ -71,6 +71,9 @@
     let categories = $derived(desktopSettingsCategories([...grouped.keys()]));
     let managing = $derived($selectedCategory === "plugins");
     let page = $derived($pages.find(({ id }) => id === $selectedCategory));
+    const corePageIDs = ["milo.agent.providers", "milo.audio.settings", "milo.graph.preferences"];
+    const corePages = $derived(corePageIDs.flatMap(id => $pages.filter(item => item.id === id)));
+    const pluginPages = $derived($pages.filter(item => !corePageIDs.includes(item.id)));
     let previousPage: string | undefined;
     $effect(() => {
         if (previousPage === $selectedCategory && !page) {
@@ -162,6 +165,24 @@
     </SettingsRow>
 {/snippet}
 
+{#snippet pageButton(item: SettingsPage)}
+    {@const Icon = item.icon ?? Puzzle}
+    <Button
+        variant="ghost"
+        size="xs"
+        class={[
+            "max-w-full justify-start",
+            !searching && page?.id === item.id && "bg-selection text-selection-foreground",
+        ]}
+        aria-current={!searching && page?.id === item.id ? "page" : undefined}
+        title={$t(item.title)}
+        onclick={() => navigate(item.id)}
+    >
+        <Icon />
+        <span class="truncate">{$t(item.title)}</span>
+    </Button>
+{/snippet}
+
 <Dialog.Root bind:open={$settingsOpen}>
     <ModalDialog
         size="lg"
@@ -202,26 +223,15 @@
                         <span class="truncate">{categoryLabel(item)}</span>
                     </Button>
                 {/each}
-                {#if $pages.length}
+                {#each corePages as item (item.id)}
+                    {@render pageButton(item)}
+                {/each}
+                {#if pluginPages.length}
                     <span class="text-muted-foreground shrink-0 self-center px-2 pt-3 pb-1 text-xs font-medium @xl/settings:self-start">
                         {$t("settings.pluginPages")}
                     </span>
-                    {#each $pages as item (item.id)}
-                        {@const Icon = item.icon ?? Puzzle}
-                        <Button
-                            variant="ghost"
-                            size="xs"
-                            class={[
-                                "max-w-full justify-start",
-                                !searching && page?.id === item.id && "bg-selection text-selection-foreground",
-                            ]}
-                            aria-current={!searching && page?.id === item.id ? "page" : undefined}
-                            title={$t(item.title)}
-                            onclick={() => navigate(item.id)}
-                        >
-                            <Icon />
-                            <span class="truncate">{$t(item.title)}</span>
-                        </Button>
+                    {#each pluginPages as item (item.id)}
+                        {@render pageButton(item)}
                     {/each}
                 {/if}
             </nav>
