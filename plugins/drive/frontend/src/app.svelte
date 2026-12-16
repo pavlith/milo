@@ -1,22 +1,29 @@
 <script lang="ts">
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
+    import { NavigationItem } from "@milo-platform/ui/sidebar/navigation";
+    import type { connect, ActiveResource } from "@milo-platform/plugin-ui";
     import Surface from "@milo-platform/plugin-ui/ui/surface.svelte";
-    import { Button } from "@milo-platform/ui/button";
     import Browser from "../../shared/browser.svelte";
     import { driveClient, owner } from "../../shared/client";
     import { translator } from "../../shared/i18n";
+
+    let resources = $state.raw<readonly ActiveResource[]>([]);
+    function onConnected(bridge: Awaited<ReturnType<typeof connect>>) {
+        if (bridge.surface.kind === "view") bridge.onResources((items) => { resources = items; });
+    }
 </script>
 
-<Surface>
+<Surface {onConnected}>
     {#snippet children(bridge, locale)}
         {@const client = driveClient(bridge, (id, version, signal) => bridge.saveFile(owner + ".version-file", id, { version }, signal))}
         {@const t = translator(locale)}
         {#if bridge.surface.kind === "view"}
-            <div class="plugin-page plugin-tabs">
-                <Button variant="ghost" onclick={() => client.open("root")}>{t("home")}</Button>
-                <Button variant="ghost" onclick={() => client.open("trash")}>{t("trash")}</Button>
-            </div>
+            {@const active = resources.find(({ id }) => id === owner + ".browser")?.resource}
+            <nav class="plugin-page plugin-stack" aria-label={t("title")}>
+                <NavigationItem label={t("home")} selected={active === "root"} onclick={() => client.open("root")} />
+                <NavigationItem label={t("trash")} selected={active === "trash"} onclick={() => client.open("trash")} />
+            </nav>
         {:else}
             <Browser {client} {locale} resource={bridge.surface.resource} onTitle={bridge.setResourceTitle} />
         {/if}
