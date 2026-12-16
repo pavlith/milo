@@ -194,5 +194,8 @@
     "rollupMax": "MAX",
     "rollupCountTrue": "COUNT TRUE",
     "rollupPercentTrue": "PERCENT TRUE",
-    "rollupCountUnique": "COUNT UNIQUE"
+    "rollupCountUnique": "COUNT UNIQUE",
+    "embedPreview": "Collection preview",
+    "embedViewMissing": "Saved view is unavailable",
+    "embedMore": "More records are available in the collection"
 }

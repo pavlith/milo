@@ -35,7 +35,7 @@ const CompatibleTableHeader = TableHeader.extend({
     },
 });
 
-export function editorKit() {
+export function editorKit(collectionEmbed = CollectionEmbed) {
     return [
         StarterKit.configure({
             heading: { levels: [1, 2, 3] },
@@ -47,7 +47,7 @@ export function editorKit() {
         }),
         CompatibleOrderedList,
         Table.configure({ resizable: false }),
-        TableRow, CompatibleTableHeader, CompatibleTableCell, BlockIdentity, ResourceReference, CollectionEmbed,
+        TableRow, CompatibleTableHeader, CompatibleTableCell, BlockIdentity, ResourceReference, collectionEmbed,
     ];
 }
 

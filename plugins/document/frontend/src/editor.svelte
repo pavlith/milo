@@ -1,5 +1,7 @@
 <script lang="ts">
-    import { onMount, untrack } from "svelte";
+    import { onMount, untrack, mount, unmount, getAllContexts } from "svelte";
+    import EmbeddedCollection from "./embedded-collection.svelte";
+    import type { CollectionClient } from "./collections";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
     import { Toolbar } from "@milo-platform/ui/toolbar";
@@ -13,8 +15,8 @@
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource, onResourceAnchor, onDirty, onTitle, onChanged, onCanonicalize, onClose }: {
-        client: DocumentClient; locale: Locale; resource: string;
+    let { client, collections, locale, resource, onResourceAnchor, onDirty, onTitle, onChanged, onCanonicalize, onClose }: {
+        client: DocumentClient; collections: CollectionClient; locale: Locale; resource: string;
         onResourceAnchor: (listener: (value: string, acknowledge: () => void) => void) => () => void;
         onDirty: (value: boolean) => void; onTitle: (value: {en: string; ru: string}) => void;
         onChanged: () => void; onCanonicalize: (id: string) => Promise<boolean>; onClose: (resource: string) => Promise<boolean>;
@@ -229,6 +231,16 @@
         } catch { if (alive) { status = "deleteFailed"; blocked = true; } }
         finally { if (alive) busy = false; }
     }
+    const embedContext = getAllContexts();
+    function mountCollectionEmbed(element: HTMLElement, target: { collectionId: string; viewId: string | null }) {
+        const component = mount(EmbeddedCollection, {
+            target: element,
+            context: embedContext,
+            props: { client: collections, locale, ...target },
+        });
+        return () => { void unmount(component); };
+    }
+
     onMount(() => {
         const stopAnchor = onResourceAnchor((value, acknowledge) => { pendingAnchor = { value, acknowledge }; });
         void untrack(load);
@@ -279,7 +291,7 @@
             </div>
         {/if}
         {#if referenceFailed}<p role="alert">{t("referenceFailed")}</p>{/if}
-        <TextEditor bind:this={textEditor} bind:content editable={!busy} {labels} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")} />
+        <TextEditor {mountCollectionEmbed} bind:this={textEditor} bind:content editable={!busy} {labels} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")} />
     {:else if status === "failed"}
         <Button size="sm" onclick={load}>{t("retry")}</Button>
     {/if}

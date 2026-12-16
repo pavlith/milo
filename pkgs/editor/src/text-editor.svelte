@@ -21,6 +21,7 @@
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
     import { validReference, validCollectionEmbed } from "./extensions.ts";
+    import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
     import { validBlockID } from "@milo-platform/editor/blocks";
     import { matchSlash, filterSlash, moveSlash, executeSlash, executeSlashReference, type SlashMatch, type SlashCommandID } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
@@ -34,10 +35,11 @@
         onOpenReference?: (uri: string) => void;
         openReferenceLabel?: string;
         onReady?: () => void;
+        mountCollectionEmbed?: CollectionEmbedMount;
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string>;
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, onReady }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, onReady, mountCollectionEmbed }: Props = $props();
     let element: HTMLElement;
     let editor = $state.raw<Editor>();
     let handle = $state.raw<EditorHandle>();
@@ -191,7 +193,8 @@
             function mountDocument(document: RichDocument) {
                 // Validate before destroying the current editor. Unknown
                 // extension data is rejected, not silently stripped.
-                const extensions = [...editorKit(), boundedTransactions(() => { failed = true; })];
+                const mount = untrack(() => mountCollectionEmbed);
+                const extensions = [...editorKit(mount ? hostedCollectionEmbed(mount) : undefined), boundedTransactions(() => { failed = true; })];
                 const json = checkedContent(document);
                 instance?.destroy();
                 pendingReference = undefined;
@@ -359,5 +362,7 @@
     .reference-fields { display: grid; gap: var(--milo-space-2); padding: var(--milo-space-2); border-top: 1px solid var(--border); }
     .reference-fields label { display: grid; gap: var(--milo-space-1); }
     .editor-surface :global(.milo-resource-reference) { background: var(--muted); color: var(--foreground); border: 1px solid var(--border); border-radius: var(--radius); padding-inline: .25em; }
+    .editor-surface :global(.milo-collection-node) { margin-block: .5rem; min-width: 0; max-width: 100%; }
+    .editor-surface :global(.milo-collection-node.ProseMirror-selectednode) { outline: 2px solid var(--ring); outline-offset: 2px; }
     .error { color: var(--destructive); padding: .5rem; }
 </style>

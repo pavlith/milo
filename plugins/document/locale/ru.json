@@ -194,5 +194,8 @@
     "rollupMax": "MAX",
     "rollupCountTrue": "COUNT TRUE",
     "rollupPercentTrue": "PERCENT TRUE",
-    "rollupCountUnique": "COUNT UNIQUE"
+    "rollupCountUnique": "COUNT UNIQUE",
+    "embedPreview": "Предпросмотр коллекции",
+    "embedViewMissing": "Сохранённое представление недоступно",
+    "embedMore": "Другие записи доступны в коллекции"
 }
