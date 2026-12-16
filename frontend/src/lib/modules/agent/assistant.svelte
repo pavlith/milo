@@ -1,14 +1,14 @@
 <script lang="ts">
     import { onDestroy, onMount, tick } from "svelte";
     import { get } from "svelte/store";
-    import { chatHistory, type ChatSnapshot } from "./chat-history";
-    import { Bot, History, Settings, SquarePen } from "@lucide/svelte";
+    import { chatHistory, historyVisible, type ChatSnapshot } from "./chat-history";
+    import { Bot, MessageSquare, Settings, SquarePen } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Checkbox } from "@milo-platform/ui/checkbox";
-    import { Chat, Message as ChatMessage, MessageContent, Bubble, BubbleContent, PromptInput, Confirmation, ToolTrace, Plan as PlanCard } from "@milo-platform/ui/ai";
+    import { Chat, Message as ChatMessage, MessageContent, Bubble, BubbleContent, PromptInput, AccessSwitcher, Confirmation, ToolTrace, Plan as PlanCard } from "@milo-platform/ui/ai";
     import { Select } from "@milo-platform/ui/select";
     import { PanelFeedback } from "@milo-platform/ui/panel";
-    import { Toolbar } from "@milo-platform/ui/toolbar";
+    import { NavigationItem, PrimarySidebar, SidebarMenu, SidebarFeedback } from "@milo-platform/ui/sidebar/navigation";
     import { agentAPI } from "$lib/platform/desktop/agent";
     import ContextInspector from "./context-inspector.svelte";
     import { citationParts, turnSources, type ContextReceipt } from "./context-receipt";
@@ -37,7 +37,6 @@
         return hours < 24 ? relativeTime.format(-hours, "hour") : relativeTime.format(-Math.floor(hours / 24), "day");
     }
     let showAll = $state(false);
-    let historyVisible = $state(true);
     let visibleChats = $derived(showAll ? $entries : $entries.slice(0, 3));
     const resourceAPI = knowledgeResources(registry.actions);
     const tools = createToolSession(registry.actions, registry.searches, async (query, signal, selection) => {
@@ -142,7 +141,7 @@
         chatId = id;
         restore(chatHistory.read(id));
         chatHistory.setCurrent(id);
-        historyVisible = true;
+        historyVisible.set(true);
     }
 
     restore(chatHistory.read(chatId));
@@ -385,53 +384,44 @@
 </script>
 
 <div class="agent-view">
-    <Toolbar class="agent-toolbar" aria-label={$t("agent.title")}>
-        <span class="toolbar-title">{$t("agent.chatHistory")}</span>
-        <Button size="icon-xs" variant="ghost" title={$t("agent.chatHistory")} aria-label={$t("agent.chatHistory")}
-            aria-expanded={historyVisible} onclick={() => { historyVisible = !historyVisible; }}>
-            <History aria-hidden="true" />
-        </Button>
-        <Button size="icon-xs" variant="ghost" title={$t("agent.settings")} aria-label={$t("agent.settings")}
-            onclick={() => void registry.actions.invoke({ id: agentSettingsID }, "milo.agent")}>
-            <Settings aria-hidden="true" />
-        </Button>
-        <Button size="icon-xs" variant="ghost" title={$t("agent.new")} aria-label={$t("agent.new")} disabled={active} onclick={newChat}>
-            <SquarePen aria-hidden="true" />
-        </Button>
-    </Toolbar>
-    {#if historyVisible}
-        <div class="recent-chats scrollbar-thin">
-            {#each visibleChats as item (item.id)}
-                <Button size="sm" variant="ghost" class={["w-full justify-start", $current === item.id && "bg-selection text-selection-foreground"]}
-                    title={item.title} aria-current={$current === item.id ? "true" : undefined}
-                    disabled={active && $current !== item.id} onclick={() => switchChat(item.id)}>
-                    <span class="min-w-0 flex-1 truncate text-start">{item.title}</span>
-                    <time datetime={new Date(item.updatedAt).toISOString()} class="shrink-0 text-xs text-muted-foreground">
-                        {chatAge(item.updatedAt, now)}
-                    </time>
-                </Button>
-            {/each}
-            {#if !$entries.length}
-                <p class="notice px-2">{$t("agent.noChats")}</p>
-            {:else if $entries.length > 3}
-                <Button variant="ghost" size="xs" class="justify-start text-muted-foreground"
-                    onclick={() => { showAll = !showAll; }}>
-                    {$t(showAll ? "agent.showRecent" : "agent.showAllChats", $entries.length)}
-                </Button>
+    <PrimarySidebar class="recent-chats" aria-label={$t("agent.chatHistory")}>
+        <SidebarMenu>
+            <li>
+                <NavigationItem label={$t("agent.new")} disabled={active} onclick={newChat}>
+                    {#snippet icon()}<SquarePen aria-hidden="true" />{/snippet}
+                </NavigationItem>
+            </li>
+            {#if $historyVisible}
+                {#each visibleChats as item (item.id)}
+                    <li>
+                        <NavigationItem label={item.title} selected={$current === item.id}
+                            disabled={active && $current !== item.id} onclick={() => switchChat(item.id)}>
+                            {#snippet icon()}<MessageSquare aria-hidden="true" />{/snippet}
+                            {#snippet badge()}
+                                <time datetime={new Date(item.updatedAt).toISOString()}>{chatAge(item.updatedAt, now)}</time>
+                            {/snippet}
+                        </NavigationItem>
+                    </li>
+                {/each}
+                {#if $entries.length > 3}
+                    <li>
+                        <NavigationItem label={$t(showAll ? "agent.showRecent" : "agent.showAllChats", $entries.length)}
+                            onclick={() => { showAll = !showAll; }} />
+                    </li>
+                {/if}
             {/if}
-        </div>
-    {/if}
+        </SidebarMenu>
+        {#if $historyVisible && !$entries.length}
+            <SidebarFeedback state="empty" message={$t("agent.noChats")} />
+        {/if}
+    </PrimarySidebar>
     <div class="transcript" class:empty={!messages.length && configured && !active && !failure}>
     <Chat bind:viewport={list} bind:following label={$t("agent.title")} latestLabel={$t("agent.latest")}>
-        <p class="notice">{$t("agent.privacy")}</p>
         {#if $providerBusy}
             <PanelFeedback kind="loading" message={$t("agent.connecting")} />
         {:else if providerChanged}
             <PanelFeedback kind="empty" message={$t("agent.newChatForProvider")} />
-        {:else if !configured}
-            <PanelFeedback kind="empty" message={$t("agent.chooseConnection")} />
-            <Button size="sm" variant="outline" onclick={() => void registry.actions.invoke({ id: agentSettingsID }, "milo.agent")}>{$t("agent.settings")}</Button>
-        {:else if !messages.length}
+        {:else if configured && !messages.length}
             <div class="welcome">
                 <Bot aria-hidden="true" />
                 <p>{$t("agent.welcome")}</p>
@@ -556,27 +546,32 @@
     <PromptInput bind:value={prompt} label={$t("agent.prompt")} sendLabel={$t("agent.send")} stopLabel={$t("agent.stop")}
         disabled={!configured} {active} {submit} {stop}>
         {#snippet controls()}
-            <Select bind:value={mode} aria-label={$t("agent.mode")} disabled={active} class="min-w-0 text-xs">
-                <option value="ask">{$t("agent.ask")}</option>
-                <option value="plan">{$t("agent.plan")}</option>
-                <option value="agent">{$t("agent.agent")}</option>
-            </Select>
+            {#if !configured && !providerChanged && !$providerBusy}
+                <Button size="icon-sm" variant="ghost" title={$t("agent.settings")} aria-label={$t("agent.settings")}
+                    onclick={() => void registry.actions.invoke({ id: agentSettingsID }, "milo.agent")}>
+                    <Settings aria-hidden="true" />
+                </Button>
+            {/if}
+            <AccessSwitcher bind:value={mode} label={$t("agent.mode")} disabled={active}
+                options={[
+                    { value: "ask", label: $t("agent.ask"), description: $t("agent.modeHint.ask") },
+                    { value: "plan", label: $t("agent.plan"), description: $t("agent.modeHint.plan") },
+                    { value: "agent", label: $t("agent.agent"), description: $t("agent.modeHint.agent") },
+                ]} />
             {#if $provider.provider === "chatgpt" && $models.length}
                 <Select value={$provider.model ?? ""} aria-label={$t("agent.model")} disabled={active || $providerBusy}
-                    class="min-w-0 max-w-full text-xs" onchange={(event) => chooseModel(event.currentTarget.value)}>
+                    class="model-switcher min-w-0 max-w-full text-xs" onchange={(event) => chooseModel(event.currentTarget.value)}>
                     {#each $models as model (model.slug)}<option value={model.slug}>{model.display_name}</option>{/each}
                 </Select>
             {/if}
         {/snippet}
     </PromptInput>
-    <p class="mode-hint">{$t("agent.modeHint." + mode)}</p>
 </div>
 
 <style>
     .agent-view { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; flex: 1 1 0; overflow: hidden; color: var(--foreground); font-size: var(--milo-font-size); }
-    .agent-view :global(.agent-toolbar) { flex: none; padding: var(--milo-space-4); border-block-end: var(--milo-border-width) solid var(--border); }
-    .toolbar-title { display: flex; align-items: center; gap: var(--milo-space-3); min-width: 0; flex: 1; font-weight: 600; }
-    .recent-chats { display: flex; flex-direction: column; flex: none; max-height: 32%; overflow: auto; padding: var(--milo-space-2); }
+    .agent-view :global(.recent-chats) { flex: none; max-height: 32%; overflow: auto; }
+    .agent-view :global(.model-switcher) { flex: 0 1 auto; max-inline-size: 45%; border-radius: 999px; }
     .transcript { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
     .transcript.empty :global([data-slot="message-scroller-content"]) { min-height: 100%; }
     .transcript.empty .welcome { flex: 1; align-content: center; justify-items: center; text-align: center; }
@@ -587,5 +582,4 @@
     .welcome { display: grid; gap: var(--milo-space-4); justify-items: start; color: var(--muted-foreground); }
     .search-results { list-style: disc; padding-inline-start: var(--milo-space-8); }
     .search-results span { overflow-wrap: anywhere; }
-    .mode-hint { padding: 0 var(--milo-space-4) var(--milo-space-3); color: var(--muted-foreground); font-size: var(--milo-text-caption); }
 </style>

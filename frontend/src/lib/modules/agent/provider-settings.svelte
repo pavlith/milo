@@ -58,6 +58,7 @@
     {:else if !$apiConfigured}
         <p class="notice">{$t("agent.unconfigured")}</p>
     {/if}
+    {#if !compact}<p class="notice">{$t("agent.privacy")}</p>{/if}
     {#if $providerNotice}<p class="notice" role="status">{$t($providerNotice)}</p>{/if}
 </div>
 

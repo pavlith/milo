@@ -15,3 +15,4 @@ export { default as TraceCollapsible } from "./trace-collapsible.svelte";
 export { default as TraceCollapsibleTrigger } from "./trace-collapsible-trigger.svelte";
 export { default as TraceCollapsibleContent } from "./trace-collapsible-content.svelte";
 export { default as Plan } from "./plan.svelte";
+export { default as AccessSwitcher } from "./access-switcher.svelte";

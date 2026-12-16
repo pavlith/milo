@@ -44,3 +44,6 @@ export function createChatHistory() {
 // Conversation data stays in memory; no credentials, approvals, or messages
 // are written to preferences or a persistent browser store.
 export const chatHistory = createChatHistory();
+
+// The Workbench header and mounted assistant share this presentation state.
+export const historyVisible = writable(true);

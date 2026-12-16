@@ -1,4 +1,5 @@
-import { Bot } from "@lucide/svelte";
+import { Bot, History, Settings } from "@lucide/svelte";
+import { historyVisible } from "./chat-history";
 import { createContext } from "svelte";
 import type { ContributionRegistry } from "@milo-platform/workbench/contributions";
 
@@ -6,6 +7,7 @@ export const agentViewID = "milo.agent.view";
 export const agentActivityID = "milo.agent.activity";
 export const agentOpenID = "milo.agent.open";
 export const agentSettingsID = "milo.agent.settings";
+const agentHistoryID = "milo.agent.history";
 export const agentSettingsPageID = "milo.agent.providers";
 export const [useAgentRegistry, provideAgentRegistry] = createContext<ContributionRegistry>();
 
@@ -16,7 +18,10 @@ export function registerAgent(registry: ContributionRegistry, open: () => void, 
             load: () => import("./provider-settings.svelte"),
         });
         add("activity", { id: agentActivityID, title: "agent.title", order: 80, action: { id: agentOpenID } }, { icon: Bot });
-        add("view", { id: agentViewID, title: "agent.title", kind: "custom", region: "secondary", order: -100, fill: true }, {
+        add("view", { id: agentViewID, title: "agent.title", kind: "custom", region: "secondary", order: -100, fill: true, actions: [
+            { id: agentHistoryID, action: { id: agentHistoryID }, placement: "header", order: 10 },
+            { id: agentSettingsID, action: { id: agentSettingsID }, placement: "header", order: 20 },
+        ] }, {
             icon: Bot,
             load: () => import("./assistant.svelte"),
         });
@@ -25,8 +30,13 @@ export function registerAgent(registry: ContributionRegistry, open: () => void, 
             available: ({ layer }) => layer !== "modal",
             run: open,
         });
+        add("action", { id: agentHistoryID, title: "agent.chatHistory", listed: false }, {
+            icon: History,
+            available: ({ layer }) => layer !== "modal",
+            run: () => historyVisible.update(value => !value),
+        });
         add("action", { id: agentSettingsID, title: "agent.settings" }, {
-            icon: Bot,
+            icon: Settings,
             available: ({ layer }) => layer !== "modal",
             run: openSettings,
         });

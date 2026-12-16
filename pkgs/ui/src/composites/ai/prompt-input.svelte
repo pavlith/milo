@@ -19,7 +19,7 @@
 
 <form bind:this={form} onsubmit={send} class="composer" data-slot="prompt-input">
     <InputGroup.Root class="min-w-0">
-        <InputGroup.Textarea bind:value aria-label={label} placeholder={label} maxlength={4000} rows={3}
+        <InputGroup.Textarea bind:value aria-label={label} placeholder={label} maxlength={4000} rows={1}
             disabled={disabled || active}
             onkeydown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey && !event.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey) {
@@ -31,11 +31,11 @@
             {@render controls?.()}
             <div class="ml-auto">
                 {#if active}
-                    <Button size="icon-xs" variant="outline" aria-label={stopLabel} title={stopLabel} onclick={stop}>
+                    <Button size="icon-sm" class="rounded-full" variant="outline" aria-label={stopLabel} title={stopLabel} onclick={stop}>
                         <Square aria-hidden="true" />
                     </Button>
                 {:else}
-                    <Button type="submit" size="icon-xs" aria-label={sendLabel} title={sendLabel} disabled={disabled || !value.trim()}>
+                    <Button type="submit" size="icon-sm" class="rounded-full" aria-label={sendLabel} title={sendLabel} disabled={disabled || !value.trim()}>
                         <ArrowUp aria-hidden="true" />
                     </Button>
                 {/if}
@@ -45,5 +45,14 @@
 </form>
 
 <style>
-    .composer { flex: none; padding: var(--milo-space-4); border-block-start: var(--milo-border-width) solid var(--border); }
+    .composer { flex: none; padding: var(--milo-space-4); }
+    .composer :global([data-slot="input-group"]) {
+        border-radius: calc(var(--milo-radius-control) * 2);
+    }
+    .composer :global(textarea[data-slot="input-group-control"]) {
+        field-sizing: content;
+        min-block-size: var(--milo-control);
+        max-block-size: 9rem;
+        overflow-y: auto;
+    }
 </style>
