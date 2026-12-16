@@ -158,7 +158,7 @@
         <Toolbar aria-label={t("actions")} {busy}>
             <Button variant="outline" disabled={busy} onclick={() => { name = ""; form = "folder"; }}>{t("newFolder")}</Button>
             <FormField label={t("upload")} disabled={busy}>
-                {#snippet children(control)}<input {...control} type="file" multiple onchange={(event) => {
+                {#snippet children(control)}<Input {...control} type="file" multiple onchange={(event) => {
                     void importFiles(event.currentTarget.files);
                     event.currentTarget.value = "";
                 }} />{/snippet}
