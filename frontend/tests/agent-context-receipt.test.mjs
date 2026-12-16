@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { validResourceContent, validResourceContentRequest } from "@milo-platform/plugin-ui/resource";
 import { decodeCompletion, citationParts, turnSources } from "../src/lib/modules/agent/context-receipt.ts";
 
 const ref = { owner: "example.notes", type: "block", id: "a" };
 const address = "milo://example.notes/block/a";
 const graph = { version: 1, seed: ref, nodes: [{ resource: { ref, title: "A", revision: "r1" }, depth: 0 }],
-    edges: [], truncated: false, incomplete: true, incomingIndexed: true };
+    edges: [], truncated: false, incomplete: true, incomingIndexed: false };
 const json = JSON.stringify(graph), bytes = new TextEncoder().encode(json).length;
 const reply = { role: "assistant", content: "See [[source:" + address + "]]" };
 const context = { callId: "c", json, bytes, estimatedTokens: Math.ceil(bytes / 3) + 32 };
@@ -38,7 +40,7 @@ test("only same-turn delivered canonical references become clickable citations",
 
 
 test("content receipts require explicit approval, exact revisions and bounded excerpts", () => {
-    const excerpt = { version: 1, ref, revision: "r1", supported: true, text: "Evidence", partial: false };
+    const excerpt = { version: 1, ref, revision: "r1", supported: true, fragmentId: "body", kind: "text", text: "Evidence", partial: false };
     const approved = { ...request, resourceContext: { ...request.resourceContext, content: true } };
     const contentRaw = (contents) => {
         const json = JSON.stringify({ graph, contents, truncated: false, incomplete: false });
@@ -52,10 +54,36 @@ test("content receipts require explicit approval, exact revisions and bounded ex
     assert.deepEqual(receipt.content.excerpts, [excerpt]);
     for (const bad of [[{ ...excerpt, revision: "wrong" }], [{ ...excerpt, ref: { ...ref, id: "secret" } }],
         [excerpt, excerpt], [{ ...excerpt, text: "x".repeat(1025) }], [{ ...excerpt, text: "\u0000" }],
-        [{ ...excerpt, text: "\ud800" }]]) assert.throws(() => decodeCompletion(contentRaw(bad), approved));
+        [{ ...excerpt, text: "\ud800" }], [{ ...excerpt, text: "界".repeat(342) }], [{ ...excerpt, fragmentId: "forged#id" }], [{ ...excerpt, kind: "binary" }]]) assert.throws(() => decodeCompletion(contentRaw(bad), approved));
     const messages = [{ role: "user", content: "Q" }, reply];
-    const citation = "[[content:" + address + "]]";
+    const citation = "[[fragment:" + address + "#body]]";
     assert.equal(citationParts(citation, turnSources(messages, { 1: receipt }, 1))[0].source.excerpt.text, "Evidence");
+    const forged = "[[fragment:" + address + "#other]]";
+    assert.deepEqual(citationParts(forged, turnSources(messages, { 1: receipt }, 1)), [{ text: forged }]);
     const metadata = decodeCompletion(raw(), request).receipt;
     assert.equal(citationParts(citation, turnSources(messages, { 1: metadata }, 1))[0].source, undefined);
+});
+
+test("relation receipts require an independent opt-in", () => {
+    const target = { owner: "example.tasks", type: "task", id: "b" };
+    const scope = [...request.resourceContext.scope, { handle: "r2", address: "milo://example.tasks/task/b" }];
+    const json = JSON.stringify({ ...graph, incomingIndexed: true,
+        nodes: [...graph.nodes, { resource: { ref: target, title: "B", revision: "r2" }, depth: 1 }],
+        edges: [{ source: ref, target, kind: "references" }] });
+    const bytes = new TextEncoder().encode(json).length;
+    const value = raw({ callId: "c", json, bytes, estimatedTokens: Math.ceil(bytes / 3) + 32 });
+    assert.throws(() => decodeCompletion(value, { ...request, resourceContext: { ...request.resourceContext, scope } }));
+    const { receipt } = decodeCompletion(value, { ...request, resourceContext: { ...request.resourceContext, scope, relations: true } });
+    assert.equal(receipt.graph.edges.length, 1);
+});
+
+test("TypeScript and Go resource content contracts share wire fixtures", () => {
+    const { request, available, unavailable } = JSON.parse(readFileSync(
+        new URL("../../sdk/go/protocol/testdata/resource-content-wire.json", import.meta.url), "utf8"));
+    assert.equal(validResourceContentRequest(request), true);
+    assert.equal(validResourceContent(available, request), true);
+    assert.equal(validResourceContent(unavailable, request), true);
+    assert.equal(validResourceContent({ ...available, text: "界界" }, request), false);
+    assert.equal(validResourceContent({ ...available, revision: "r2" }, request), false);
+    assert.equal(validResourceContent({ ...unavailable, kind: "text" }, request), false);
 });

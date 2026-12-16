@@ -39,7 +39,8 @@ export type Message = {
 export type ActionInfo = { id: string; title: string; description?: string };
 export type ProviderSelection = { provider: "api" | "chatgpt"; account?: string; model?: string };
 export type ResourceContextApproval = {
-    callId: string; handle: string; content?: true; scope: readonly { handle: string; address: string }[];
+    callId: string; handle: string; content?: true; relations?: boolean; approvalId?: string; approvedAt?: number; recipient?: ProviderSelection;
+    scope: readonly { handle: string; address: string }[];
 };
 export type Completion = { messages: readonly Message[]; mode: Mode; actions?: readonly ActionInfo[];
     resourceContext?: ResourceContextApproval } & ProviderSelection;

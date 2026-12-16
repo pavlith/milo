@@ -94,6 +94,35 @@ export function parseResourceDescriptor(value: unknown, expected?: ResourceRef):
     }
 }
 
+/** Host-only, revision-bound disclosure contract. Search results confer no access. */
+export type ResourceContentRequest = { version: 1; ref: ResourceRef; revision: string; maxBytes: number };
+export type ResourceContent = { version: 1; ref: ResourceRef; revision: string } & (
+    { supported: true; fragmentId: string; kind: "text"; text: string; partial: boolean } |
+    { supported: false; fragmentId?: never; kind?: never; text: ""; partial: false }
+);
+
+export const maxResourceContentBytes = 8192;
+const fragmentIdPattern = /^[a-z0-9][a-z0-9_-]*$/;
+
+export function validResourceContentRequest(value: unknown): value is ResourceContentRequest {
+    return object(value) && onlyKeys(value, ["version", "ref", "revision", "maxBytes"]) &&
+        value.version === 1 && projectionRef(value.ref) &&
+        projectionText(value.revision, maxResourceRevisionBytes) && /[^\p{White_Space}]/u.test(value.revision) &&
+        typeof value.maxBytes === "number" && Number.isInteger(value.maxBytes) &&
+        value.maxBytes > 0 && value.maxBytes <= maxResourceContentBytes;
+}
+
+export function validResourceContent(value: unknown, request: ResourceContentRequest): value is ResourceContent {
+    if (!validResourceContentRequest(request) || !object(value) ||
+        !onlyKeys(value, ["version", "ref", "revision", "supported", "fragmentId", "kind", "text", "partial"]) ||
+        value.version !== request.version || !projectionRef(value.ref) || !sameRef(value.ref, request.ref) ||
+        value.revision !== request.revision || !projectionText(value.text, request.maxBytes)) return false;
+    return value.supported === true
+        ? matches(value.fragmentId, fragmentIdPattern, 64) && value.kind === "text" && typeof value.partial === "boolean"
+        : value.supported === false && !Object.hasOwn(value, "fragmentId") && !Object.hasOwn(value, "kind") &&
+          value.text === "" && value.partial === false;
+}
+
 /** Directed, source-owner-published edge. Its identity is (source, target, kind).
  * Kind semantics belong to the source owner. No access is granted by an edge. */
 export interface ResourceRelation {

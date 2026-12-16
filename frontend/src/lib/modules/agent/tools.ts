@@ -1,13 +1,16 @@
-import { get } from "svelte/store";
 import {
     titleOf, validArguments, validID, type Action, type ActionRegistry, type Reference, type Translate,
 } from "@milo-platform/workbench/actions/registry";
 import type { SearchRegistry, Result } from "@milo-platform/workbench/search/registry";
 import { agentOwner, allowsTool, maxSearchResults, type ActionInfo, type Mode, type ToolCall, type ResourceContextApproval } from "./protocol.ts";
 
+import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
 import { resourceAddress } from "../knowledge/discovery.ts";
 
 export type SearchHit = { result: Result; title: string; address?: string; registration?: ReturnType<SearchRegistry["lookup"]> };
+export type SearchSelection = ReadonlyMap<string, string>;
+type Search = (query: string, signal: AbortSignal, selection?: SearchSelection) => Promise<{ hits: Result[]; incomplete: boolean }>;
+export const modelMetadataProvider = "milo.knowledge.search";
 export type ToolResult = { ok: boolean; status: string; results?: { handle: string; title: string; owner: string; canOpen: boolean; canContext?: boolean }[]; incomplete?: boolean };
 export type Proposal = {
     kind: "search" | "context" | "action" | "open";
@@ -15,7 +18,7 @@ export type Proposal = {
     detail: string;
     shareSearch?: boolean;
     contextApproval?: ResourceContextApproval;
-    run: (signal: AbortSignal) => Promise<ToolResult>;
+    run: (signal: AbortSignal, selection?: SearchSelection) => Promise<ToolResult>;
 };
 
 export function availableActions(actions: ActionRegistry, t: Translate): ActionInfo[] {
@@ -35,28 +38,6 @@ const encoder = new TextEncoder();
 const bounded = (value: unknown, limit: number): value is string =>
     typeof value === "string" && !!value.trim() && encoder.encode(value).length <= limit;
 
-function queryWorkspace(searches: SearchRegistry, query: string, signal: AbortSignal) {
-    signal.throwIfAborted();
-    return new Promise<{ hits: Result[]; incomplete: boolean }>((resolve, reject) => {
-        let session: ReturnType<SearchRegistry["session"]>;
-        const finish = () => {
-            signal.removeEventListener("abort", cancel);
-            session.cancel();
-        };
-        const cancel = () => {
-            finish();
-            reject(signal.reason);
-        };
-        session = searches.session((groups) => {
-            if (groups.some((group) => group.pending)) return;
-            finish();
-            resolve({ hits: groups.flatMap((group) => group.results).slice(0, maxSearchResults), incomplete: groups.some((group) => !!group.error) });
-        });
-        signal.addEventListener("abort", cancel, { once: true });
-        session.query(query, get(searches));
-    });
-}
-
 function actionProposal(
     actions: ActionRegistry, action: Readonly<Action>, ref: Reference, owner: string,
     title: string, kind: "action" | "open"
@@ -75,7 +56,7 @@ function actionProposal(
     };
 }
 
-export function createToolSession(actions: ActionRegistry, searches: SearchRegistry) {
+export function createToolSession(actions: ActionRegistry, searches: SearchRegistry, search: Search) {
     const results = new Map<string, SearchHit>();
     let nextHandle = 0;
     let generation = 0;
@@ -94,14 +75,15 @@ export function createToolSession(actions: ActionRegistry, searches: SearchRegis
                     const turn = generation;
                     return {
                         kind: "search", title: t("agent.search"), detail: query, shareSearch: true,
-                        async run(signal) {
-                            const { hits, incomplete } = await queryWorkspace(searches, query, signal);
+                        async run(signal, selection) {
+                            const { hits, incomplete } = await search(query, signal, selection);
                             signal.throwIfAborted();
                             if (generation !== turn) return { ok: false, status: "unavailable" };
                             const found = hits.map((result) => {
                                 const handle = "r" + ++nextHandle;
                                 const title = (locale === "ru" ? result.titleRU || result.title : result.title).slice(0, 160);
-                                const address = resourceAddress(result);
+                                const address = result.provider === modelMetadataProvider && result.resource && parseResourceRef(result.resource)
+                                    ? result.resource : resourceAddress(result);
                                 const registration = searches.lookup(result.provider);
                                 results.set(handle, { result, title, address, registration });
                                 const canOpen = mode === "agent" && !!result.action && actions.status(result.action, result.owner) === "enabled";

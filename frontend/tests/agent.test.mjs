@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ActionRegistry } from "@milo-platform/workbench/actions/registry";
+import { get } from "svelte/store";
 import { SearchRegistry } from "@milo-platform/workbench/search/registry";
 import { availableActions, createToolSession } from "../src/lib/modules/agent/tools.ts";
 import { followStream } from "../src/lib/modules/agent/stream.ts";
@@ -10,13 +11,24 @@ const t = (value) => typeof value === "string" ? value : value.en;
 const call = (name, args) => ({ id: "call", type: "function", function: { name, arguments: JSON.stringify(args) } });
 const registry = () => new ActionRegistry(() => ({ layer: "workbench", flags: ["workbench"] }), () => {});
 
+function queryWorkspace(searches, query) {
+    return new Promise(resolve => {
+        const session = searches.session(groups => {
+            if (groups.some(group => group.pending)) return;
+            session.cancel();
+            resolve({ hits: groups.flatMap(group => group.results), incomplete: false });
+        });
+        session.query(query, get(searches));
+    });
+}
+
 test("agent sees only explicit delegations and does not execute proposals", async () => {
     const actions = registry();
     let ran = 0;
     actions.register({ id: "test.owner.create", owner: "test.owner", title: "Create", delegates: ["milo.agent"],
         validate: (args) => typeof args.title === "string", run: () => { ran++; } });
     actions.register({ id: "test.owner.delete", owner: "test.owner", title: "Delete", delegates: ["*"], run: () => { ran++; } });
-    const session = createToolSession(actions, new SearchRegistry());
+    const session = createToolSession(actions, new SearchRegistry(), async () => ({ hits: [], incomplete: false }));
     assert.deepEqual(availableActions(actions, t).map(({ id }) => id), ["test.owner.create"]);
     assert.equal(session.proposal(call("run_action", { id: "test.owner.delete", args: {} }), "agent", t, "en"), undefined);
     const proposal = session.proposal(call("run_action", { id: "test.owner.create", args: { title: "One" } }), "agent", t, "en");
@@ -37,7 +49,7 @@ test("search only exposes titles and opaque result handles after approval", asyn
     actions.register({ id: "test.owner.open", owner: "test.owner", title: "Open", validate: (args) => args.resource === "private", run: () => { opened++; } });
     searches.register({ id: "test.owner.search", owner: "test.owner", label: "Search", limit: 10, timeoutMS: 1000,
         query: () => { searched++; return [{ id: "item", title: "Report", description: "private body", action: { id: "test.owner.open", args: { resource: "private" } } }]; } });
-    const session = createToolSession(actions, searches);
+    const session = createToolSession(actions, searches, (query, signal) => queryWorkspace(searches, query, signal));
     assert.equal(session.proposal(call("open_result", { handle: "r1" }), "agent", t, "en"), undefined);
     const search = session.proposal(call("search_workspace", { query: "report" }), "agent", t, "en");
     assert.ok(search?.shareSearch);
@@ -63,7 +75,7 @@ test("model replies cannot impersonate the user or propose unsupported tools", (
 test("Ask and Plan cannot propose mutations or navigation", () => {
     const actions = registry();
     actions.register({ id: "test.owner.create", owner: "test.owner", title: "Create", delegates: ["milo.agent"], run: () => { throw Error("not allowed"); } });
-    const session = createToolSession(actions, new SearchRegistry());
+    const session = createToolSession(actions, new SearchRegistry(), async () => ({ hits: [], incomplete: false }));
     for (const mode of ["ask", "plan"]) {
         assert.equal(session.proposal(call("run_action", { id: "test.owner.create", args: {} }), mode, t, "en"), undefined);
         assert.equal(session.proposal(call("open_result", { handle: "r1" }), mode, t, "en"), undefined);
@@ -129,7 +141,7 @@ test("context proposals use only live current-turn canonical search handles", as
         query: () => [{ id: "a", title: "A", resource: "milo://test.owner/task/a" },
             { id: "b", title: "B", resource: "milo://test.owner/task/b" },
             { id: "foreign", title: "Foreign", resource: "milo://other.owner/task/x" }] });
-    const session = createToolSession(actions, searches);
+    const session = createToolSession(actions, searches, (query, signal) => queryWorkspace(searches, query, signal));
     const signal = new AbortController().signal;
     assert.equal(session.proposal(call("get_resource_context", { handle: "r1" }), "ask", t, "en"), undefined);
     const result = await session.proposal(call("search_workspace", { query: "a" }), "ask", t, "en").run(signal);
@@ -155,7 +167,7 @@ test("content tool requires independent current-turn approval", async () => {
     const actions = registry(), searches = new SearchRegistry();
     searches.register({ id: "test.owner.search", owner: "test.owner", label: "Search", limit: 10, timeoutMS: 1000,
         query: () => [{ id: "a", title: "A", resource: "milo://test.owner/task/a" }] });
-    const session = createToolSession(actions, searches), signal = new AbortController().signal;
+    const session = createToolSession(actions, searches, (query, signal) => queryWorkspace(searches, query, signal)), signal = new AbortController().signal;
     const tool = call("get_resource_content", { handle: "r1" });
     assert.equal(decodeReply(JSON.stringify({ role: "assistant", content: "", tool_calls: [tool] }), "ask").tool_calls[0].function.name, "get_resource_content");
     assert.equal(session.proposal(tool, "ask", t, "en"), undefined);

@@ -1,0 +1,5 @@
+{
+  "request": {"version":1,"ref":{"owner":"example.docs","type":"block","id":"a:1"},"revision":"r1","maxBytes":4},
+  "available": {"version":1,"ref":{"owner":"example.docs","type":"block","id":"a:1"},"revision":"r1","supported":true,"fragmentId":"heading-1","kind":"text","text":"界\t","partial":true},
+  "unavailable": {"version":1,"ref":{"owner":"example.docs","type":"block","id":"a:1"},"revision":"r1","supported":false,"text":"","partial":false}
+}

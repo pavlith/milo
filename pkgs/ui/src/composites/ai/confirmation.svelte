@@ -1,10 +1,11 @@
 <!-- Adapted from the shadcn-svelte AI Elements Confirmation (Item + Button) pattern. -->
 <script lang="ts">
+    import type { Snippet } from "svelte";
     import { ShieldCheck } from "@lucide/svelte";
     import Button from "../../components/button/button.svelte";
 
-    let { label, title, detail, description, approveLabel, rejectLabel, busy = false, approve, reject }: {
-        label: string; title: string; detail: string; description?: string;
+    let { label, title, detail, description, permissions, approveLabel, rejectLabel, busy = false, approve, reject }: {
+        label: string; title: string; detail: string; description?: string; permissions?: Snippet;
         approveLabel: string; rejectLabel: string; busy?: boolean; approve: () => void; reject: () => void;
     } = $props();
 </script>
@@ -14,6 +15,7 @@
     <p>{title}</p>
     <pre>{detail}</pre>
     {#if description}<p class="description">{description}</p>{/if}
+    {@render permissions?.()}
     <div class="actions">
         <Button size="xs" variant="outline" disabled={busy} onclick={reject}>{rejectLabel}</Button>
         <Button size="xs" disabled={busy} onclick={approve}>{approveLabel}</Button>

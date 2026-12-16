@@ -3,7 +3,9 @@ package knowledge
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/pavlith/milo/sdk/go/protocol"
@@ -14,17 +16,17 @@ const searchCandidateLimit = 100
 
 // SearchHit carries live metadata and canonical provenance, not cached content.
 type SearchHit struct {
-	Resource Resource `json:"resource"`
-	Match string `json:"match"`
-	Snippet string `json:"snippet,omitempty"`
-	Partial bool `json:"partial,omitempty"`
-	Via *SearchProvenance `json:"via,omitempty"`
+	Resource Resource          `json:"resource"`
+	Match    string            `json:"match"`
+	Snippet  string            `json:"snippet,omitempty"`
+	Partial  bool              `json:"partial,omitempty"`
+	Via      *SearchProvenance `json:"via,omitempty"`
 }
 
 type SearchResult struct {
-	Items []SearchHit `json:"items"`
-	Incomplete bool `json:"incomplete"`
-	Truncated bool `json:"truncated"`
+	Items      []SearchHit `json:"items"`
+	Incomplete bool        `json:"incomplete"`
+	Truncated  bool        `json:"truncated"`
 }
 
 // SearchTitles is the initial indexed discovery contract. It searches only
@@ -60,7 +62,7 @@ func (s *Service) SearchTitles(parent context.Context, query string, limit int, 
 			result.Incomplete = true
 			continue
 		}
-		if !strings.Contains(strings.ToLower(resource.Title), strings.ToLower(query)) {
+		if !titleMatches(resource.Title, query) {
 			continue
 		}
 		if len(result.Items) == limit {
@@ -75,6 +77,24 @@ func (s *Service) SearchTitles(parent context.Context, query string, limit int, 
 	return result, nil
 }
 
+func titleMatches(title, query string) bool {
+	title, query = strings.ToLower(title), strings.ToLower(query)
+	if strings.Contains(title, query) {
+		return true
+	}
+	if !strings.ContainsFunc(query, unicode.IsLetter) {
+		return false
+	}
+	words := searchWords(query)
+	titleWords := searchWords(title)
+	for _, word := range words {
+		if !slices.Contains(titleWords, word) {
+			return false
+		}
+	}
+	return len(words) != 0
+}
+
 func (s *Service) titleCandidates(parent context.Context, query string) ([]protocol.ResourceRef, error) {
 	ctx, cancel := context.WithTimeout(parent, operationTimeout)
 	defer cancel()
@@ -85,13 +105,20 @@ func (s *Service) titleCandidates(parent context.Context, query string) ([]proto
 	}
 	stop := context.AfterFunc(s.ctx, cancel)
 	defer stop()
-	// SQLite lower() is ASCII-only. Scan a bounded result set using a
-	// registered Unicode-aware expression in the next FTS stage; for now
-	// use literal case-sensitive matching plus ASCII case folding.
-	rows, err := s.store.db.QueryContext(ctx, `SELECT owner,type,id FROM resources
-WHERE instr(lower(title),lower(?))>0
-ORDER BY CASE WHEN lower(title)=lower(?) THEN 0 WHEN instr(lower(title),lower(?))=1 THEN 1 ELSE 2 END,
-owner,type,id LIMIT ?`, query, query, query, searchCandidateLimit+1)
+	// Title-only term matching uses Unicode61. Order without FTS document
+	// length or body statistics, which can reflect private content.
+	querySQL := `SELECT owner,type,id FROM resources WHERE instr(lower(title),lower(?))>0`
+	args := []any{query}
+	if expression := fullTextQuery(query); expression != "" && strings.ContainsFunc(query, unicode.IsLetter) {
+		querySQL += ` OR (owner,type,id) IN (
+ SELECT d.owner,d.type,d.id FROM search_fts JOIN search_documents d ON d.rowid=search_fts.rowid
+ WHERE search_fts MATCH ?)`
+		args = append(args, "title : ("+expression+")")
+	}
+	querySQL += ` ORDER BY CASE WHEN lower(title)=lower(?) THEN 0 WHEN instr(lower(title),lower(?))=1 THEN 1 ELSE 2 END,
+ owner,type,id LIMIT ?`
+	args = append(args, query, query, searchCandidateLimit+1)
+	rows, err := s.store.db.QueryContext(ctx, querySQL, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +126,7 @@ owner,type,id LIMIT ?`, query, query, query, searchCandidateLimit+1)
 	refs := []protocol.ResourceRef{}
 	for rows.Next() {
 		var ref protocol.ResourceRef
-		if err := rows.Scan(&ref.Owner,&ref.Type,&ref.ID); err != nil {
+		if err := rows.Scan(&ref.Owner, &ref.Type, &ref.ID); err != nil {
 			return nil, err
 		}
 		refs = append(refs, ref)

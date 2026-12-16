@@ -2,6 +2,7 @@
     import { onDestroy, tick } from "svelte";
     import { Bot, Plus } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
+    import { Checkbox } from "@milo-platform/ui/checkbox";
     import { Chat, Message as ChatMessage, MessageContent, Bubble, BubbleContent, PromptInput, Confirmation, ToolTrace, Plan as PlanCard } from "@milo-platform/ui/ai";
     import { Select } from "@milo-platform/ui/select";
     import { PanelFeedback } from "@milo-platform/ui/panel";
@@ -11,19 +12,38 @@
     import ContextInspector from "./context-inspector.svelte";
     import { citationParts, turnSources, type ContextReceipt } from "./context-receipt";
     import { knowledgeResources } from "../knowledge/resources";
-    import { graphNavigation } from "../knowledge/navigation";
-    import { openResourceReference } from "@milo-platform/plugin-ui/integrations";
-    import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
+    import { searchKnowledge, searchKnowledgeTitles } from "../knowledge/search";
+    import { knowledgeSearchItems, type KnowledgeHit } from "../knowledge/search-data";
+    import { graphNavigation, openGraphID } from "../knowledge/navigation";
+    import { openResourceReference, resolveResources } from "@milo-platform/plugin-ui/integrations";
+    import { parseResourceRef, resourceURI } from "@milo-platform/plugin-ui/resource";
     import { provider, accounts, models, apiConfigured, providerBusy, agentRunning, sameProvider } from "./providers";
     import type { ProviderSelection } from "./protocol";
     import { language, t } from "$lib/i18n";
     import { useAgentRegistry } from "./contributions";
-    import { availableActions, createToolSession, type Proposal, type ToolResult } from "./tools";
-    import { allowsTool, parsePlan, maxMessages, maxToolSteps, toolResult, type Message, type ToolCall, type Mode, type Plan, type ResourceContextApproval } from "./protocol";
+    import { availableActions, createToolSession, modelMetadataProvider, type Proposal, type ToolResult } from "./tools";
+    import { allowsTool, parsePlan, maxMessages, maxSearchResults, maxToolSteps, toolResult, type Message, type ToolCall, type Mode, type Plan, type ResourceContextApproval } from "./protocol";
 
     const registry = useAgentRegistry();
-    const tools = createToolSession(registry.actions, registry.searches);
     const resourceAPI = knowledgeResources(registry.actions);
+    const tools = createToolSession(registry.actions, registry.searches, async (query, signal, selection) => {
+        const metadata = await searchKnowledgeTitles(query, maxSearchResults, signal);
+        const selected: KnowledgeHit[] = [];
+        if (selection?.size) {
+            const refs = [...selection.keys()].map(parseResourceRef).filter(ref => ref !== undefined);
+            for (const result of await resolveResources(resourceAPI, refs, signal)) {
+                if (result.status === "available" && selection.get(resourceURI(result.ref)) === result.resource.revision) {
+                    selected.push({ resource: result.resource, match: "content" });
+                }
+            }
+        }
+        const seen = new Set(selected.map(hit => resourceURI(hit.resource.ref)));
+        const items = [...selected, ...metadata.items.filter(hit => !seen.has(resourceURI(hit.resource.ref)))].slice(0, maxSearchResults);
+        const hits = knowledgeSearchItems({ ...metadata, items }, openGraphID).map(item => ({
+            ...item, owner: parseResourceRef(item.resource)!.owner, provider: modelMetadataProvider,
+        }));
+        return { hits, incomplete: metadata.incomplete || selected.length !== (selection?.size ?? 0) };
+    });
     const graphRoute = graphNavigation(registry.actions);
     let navigation: AbortController | undefined;
     let sourceError = $state(false);
@@ -57,6 +77,11 @@
     let interrupted = $state.raw<Record<number, string>>({});
     let active = $state(false);
     let busy = $state(false);
+    let shareRelations = $state(false);
+    let searchReview = $state.raw<KnowledgeHit[]>();
+    let selectedSearchMatches = $state.raw<ReadonlyMap<string, string>>(new Map());
+    let reviewingSearch = $state(false);
+    let searchReviewError = $state(false);
     let pending = $state.raw<{ call: ToolCall; proposal: Proposal }>();
     let feedback = $state("");
     let failure = $state("");
@@ -173,6 +198,11 @@
                 return;
             }
             audit = { ...audit, [messages.length - 1]: { title: proposal.title, detail: proposal.detail } };
+            shareRelations = false;
+            searchReview = undefined;
+            selectedSearchMatches = new Map();
+            reviewingSearch = false;
+            searchReviewError = false;
             pending = { call, proposal };
             busy = false;
             scrollToLatest();
@@ -203,16 +233,44 @@
         void advance(run);
     }
 
+    async function reviewSearch() {
+        const proposal = pending;
+        const run = controller;
+        if (proposal?.proposal.kind !== "search" || !run || reviewingSearch) return;
+        reviewingSearch = true;
+        searchReviewError = false;
+        try {
+            const result = await searchKnowledge(proposal.proposal.detail, maxSearchResults, run.signal);
+            if (pending === proposal) searchReview = result.items.filter(item => item.match === "content");
+        } catch {
+            if (pending === proposal && !run.signal.aborted) searchReviewError = true;
+        } finally {
+            if (pending === proposal) reviewingSearch = false;
+        }
+    }
+
+    function chooseSearchMatch(hit: KnowledgeHit, checked: boolean) {
+        const address = resourceURI(hit.resource.ref);
+        const selected = new Map(selectedSearchMatches);
+        if (checked) selected.set(address, hit.resource.revision);
+        else selected.delete(address);
+        selectedSearchMatches = selected;
+    }
+
     async function approve() {
         const proposal = pending;
         const run = controller;
         if (!proposal || !run || busy || !allowsTool(mode, proposal.call.function.name)) return;
         if (mode !== "agent" && proposal.proposal.kind !== "search" && proposal.proposal.kind !== "context") return;
         if (!conversationProvider || !sameProvider(conversationProvider, $provider)) { reject(); return; }
+        const approval = proposal.proposal.contextApproval;
+        const recipient = conversationProvider.provider === "api" ? { provider: "api" as const } : conversationProvider;
+        const relations = shareRelations;
+        const selection = selectedSearchMatches;
         busy = true;
         failure = "";
         try {
-            const result = await proposal.proposal.run(run.signal);
+            const result = await proposal.proposal.run(run.signal, selection);
             if (controller !== run) return;
             pending = undefined;
             appendResult(proposal.call, result);
@@ -222,7 +280,7 @@
                 return;
             }
             feedback = proposal.proposal.kind === "search" ? "agent.searchDone" : proposal.proposal.kind === "context" ? "agent.contextApproved" : "agent.success";
-            await advance(run, proposal.proposal.contextApproval);
+            await advance(run, approval && { ...approval, relations, approvalId: crypto.randomUUID(), approvedAt: Date.now(), recipient });
         } catch {
             if (controller !== run) return;
             pending = undefined;
@@ -367,7 +425,36 @@
                 approveLabel={$t("agent.approve")}
                 rejectLabel={$t("agent.reject")}
                 {busy} {approve} {reject}
-            />
+            >
+                {#snippet permissions()}
+                    {#if pending?.proposal.kind === "context"}
+                        <label class="flex items-center gap-2 text-sm">
+                            <Checkbox bind:checked={shareRelations} disabled={busy} />
+                            {$t("agent.shareRelations")}
+                        </label>
+                    {:else if pending?.proposal.kind === "search"}
+                        {#if searchReview === undefined}
+                            <Button size="xs" variant="outline" disabled={busy || reviewingSearch} onclick={() => void reviewSearch()}>
+                                {$t(reviewingSearch ? "agent.thinking" : "agent.reviewContentSearch")}
+                            </Button>
+                            {#if searchReviewError}<PanelFeedback kind="error" message={$t("agent.contentSearchFailed")} />{/if}
+                        {:else if searchReview.length}
+                            <fieldset class="grid gap-2">
+                                <legend class="text-sm">{$t("agent.chooseContentMatches")}</legend>
+                                {#each searchReview as hit (resourceURI(hit.resource.ref))}
+                                    <label class="flex items-center gap-2 text-sm">
+                                        <Checkbox disabled={busy} checked={selectedSearchMatches.has(resourceURI(hit.resource.ref))}
+                                            onchange={(event) => chooseSearchMatch(hit, event.currentTarget.checked)} />
+                                        <span class="min-w-0 wrap-anywhere">{hit.resource.title} · {resourceURI(hit.resource.ref)}</span>
+                                    </label>
+                                {/each}
+                            </fieldset>
+                        {:else}
+                            <p class="text-sm">{$t("agent.noContentMatches")}</p>
+                        {/if}
+                    {/if}
+                {/snippet}
+            </Confirmation>
         {/if}
         {#if busy && !streamText}<PanelFeedback kind="loading" message={$t("agent.thinking")} />{/if}
         {#if feedback}<p class="notice" role="status">{$t(feedback)}</p>{/if}

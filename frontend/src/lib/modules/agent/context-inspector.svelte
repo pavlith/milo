@@ -35,6 +35,7 @@
                 <li>
                     <ResourceLink label={node.resource.title} {address} {disabled} locale={$language} open={() => open(address)} />
                     <small>{address} · {$t("knowledge.revision")}: {node.resource.revision || "—"}</small>
+                    <small>{node.depth === 0 ? $t("agent.contextSeed") : $t("agent.contextDistance") + " " + node.depth}</small>
                 </li>
             {/each}
         </ul>
@@ -47,18 +48,20 @@
                     {@const address = resourceURI(excerpt.ref)}
                     <li>
                         <ResourceLink label={names.get(address) || address} {address} {disabled} locale={$language} open={() => open(address)} />
-                        <small>{$t("knowledge.revision")}: {excerpt.revision}{excerpt.partial ? " · " + $t("agent.contentPartial") : ""}</small>
+                        <small>{address}#{excerpt.fragmentId} · {$t("knowledge.revision")}: {excerpt.revision}{excerpt.partial ? " · " + $t("agent.contentPartial") : ""}</small>
                         <p class="whitespace-pre-wrap wrap-anywhere">{excerpt.text}</p>
                     </li>
                 {/each}
             </ul>
         {/if}
-        <h4>{$t("agent.contextRelations")}</h4>
-        <ul>
-            {#each receipt.graph.edges as edge (JSON.stringify(edge))}
-                <li>{names.get(resourceURI(edge.source))} → {edge.kind} → {names.get(resourceURI(edge.target))}</li>
-            {/each}
-        </ul>
+        {#if receipt.graph.edges.length}
+            <h4>{$t("agent.contextRelations")}</h4>
+            <ul>
+                {#each receipt.graph.edges as edge (JSON.stringify(edge))}
+                    <li>{names.get(resourceURI(edge.source))} → {edge.kind} → {names.get(resourceURI(edge.target))}</li>
+                {/each}
+            </ul>
+        {/if}
         <Button size="sm" variant="outline" {disabled} onclick={() => graph(resourceURI(receipt.graph.seed))}>
             {$t("agent.contextLiveGraph")}
         </Button>

@@ -38,26 +38,6 @@ export interface CapabilityProvider {
     "operations": CapabilityOperation[] | null;
 }
 
-export interface ResourceTypePresentation {
-    "title": string;
-    "titleKey"?: string;
-    "icon"?: string;
-}
-
-export interface ResourceRelationType {
-    "kind": string;
-    "family"?: boolean;
-    "presentation": RelationTypePresentation;
-}
-
-export interface RelationTypePresentation {
-    "title": string;
-    "titleKey"?: string;
-    "inverseTitle": string;
-    "inverseTitleKey"?: string;
-    "icon"?: string;
-}
-
 export interface CapabilityUse {
     "id": string;
     "version": number;
@@ -177,6 +157,34 @@ export interface Menu {
     "kind": string;
     "parent"?: string;
     "action"?: string;
+}
+
+export interface RelationTypePresentation {
+    "title": string;
+    "titleKey"?: string;
+    "inverseTitle": string;
+    "inverseTitleKey"?: string;
+    "icon"?: string;
+}
+
+/**
+ * ResourceRelationType describes public source-owner predicate metadata.
+ * A family describes kinds starting with Kind+"-" (with a nonempty suffix).
+ * It does not change relation identity, direction or authorization.
+ */
+export interface ResourceRelationType {
+    "kind": string;
+    "family"?: boolean;
+    "presentation": RelationTypePresentation;
+}
+
+/**
+ * ResourceTypePresentation is public type metadata, not object metadata.
+ */
+export interface ResourceTypePresentation {
+    "title": string;
+    "titleKey"?: string;
+    "icon"?: string;
 }
 
 export interface SearchProvider {

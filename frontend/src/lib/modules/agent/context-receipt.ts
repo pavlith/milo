@@ -1,8 +1,8 @@
-import { parseResourceRef, resourceURI, validResourceRef, type ResourceProjection, type ResourceRef } from "@milo-platform/plugin-ui/resource";
+import { parseResourceRef, resourceURI, validResourceContent, type ResourceProjection, type ResourceContent } from "@milo-platform/plugin-ui/resource";
 import { parseAIContext, type AIContextRequest, type AIContextResult } from "../knowledge/ai-context.ts";
 import { decodeReply, type Completion, type Message } from "./protocol.ts";
 
-export type ContentExcerpt = { version: 1; ref: ResourceRef; revision: string; supported: true; text: string; partial: boolean };
+export type ContentExcerpt = Extract<ResourceContent, { supported: true }>;
 export type ContextReceipt = {
     callId: string; graph: AIContextResult; bytes: number; estimatedTokens: number;
     content?: { excerpts: ContentExcerpt[]; truncated: boolean; incomplete: boolean };
@@ -28,7 +28,7 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
         receipt.bytes !== new TextEncoder().encode(receipt.json).length ||
         receipt.estimatedTokens !== Math.ceil((receipt.bytes as number) / 3) + 32 ||
         (receipt.bytes as number) > 6000 || (receipt.estimatedTokens as number) > 2048) throw Error("Invalid context receipt");
-    const q: AIContextRequest = { version: 1, seed, depth: 2, direction: "both", maxNodes: 12, maxEdges: 24, maxBytes: 6000 };
+    const q: AIContextRequest = { version: 1, seed, depth: approval.relations ? 2 : 0, direction: approval.relations ? "both" : "outgoing", maxNodes: 12, maxEdges: 24, maxBytes: 6000 };
     let graphRaw = receipt.json;
     let content: ContextReceipt["content"];
     if (approval.content) {
@@ -44,13 +44,12 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
     if (content) {
         const seen = new Set<string>();
         for (const item of content.excerpts) {
-            if (!object(item) || !exact(item, ["version", "ref", "revision", "supported", "text", "partial"]) ||
-                item.version !== 1 || item.supported !== true || !object(item.ref) || !exact(item.ref, ["owner", "type", "id"]) || !validResourceRef(item.ref) ||
-                typeof item.text !== "string" || new TextEncoder().encode(item.text).length > 1024 || /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/.test(item.text) || /\p{Cs}/u.test(item.text) ||
-                typeof item.partial !== "boolean" || typeof item.revision !== "string" || !item.revision) throw Error("Invalid content excerpt");
+            const node = graph.nodes.find(n => resourceURI(n.resource.ref) === resourceURI(item?.ref));
+            if (!node || !validResourceContent(item, {
+                version: 1, ref: node.resource.ref, revision: node.resource.revision, maxBytes: 1024,
+            }) || !item.supported) throw Error("Invalid content excerpt");
             const address = resourceURI(item.ref);
-            const node = graph.nodes.find(n => resourceURI(n.resource.ref) === address);
-            if (!node || node.resource.revision !== item.revision || seen.has(address)) throw Error("Invalid content source");
+            if (seen.has(address)) throw Error("Invalid content source");
             seen.add(address);
         }
     }
@@ -81,10 +80,12 @@ export function turnSources(messages: readonly Message[], receipts: Readonly<Rec
 /** Unknown or malformed model references remain inert, ordinary text. */
 export function citationParts(text: string, sources: readonly ContextSource[]): CitationPart[] {
     const known = new Map(sources.map(source => [source.address, source]));
+    const fragments = new Map(sources.filter(source => source.excerpt)
+        .map(source => [source.address + "#" + source.excerpt!.fragmentId, source]));
     const parts: CitationPart[] = [];
     let cursor = 0;
-    for (const match of text.matchAll(/\[\[(source|content):(milo:\/\/[^\s\[\]]{1,420})\]\]/g)) {
-        const source = known.get(match[2]);
+    for (const match of text.matchAll(/\[\[(source|content|fragment):(milo:\/\/[^\s\[\]]{1,485})\]\]/g)) {
+        const source = match[1] === "fragment" ? fragments.get(match[2]) : known.get(match[2]);
         if (!source || (match[1] === "content" && !source.excerpt) || match.index === undefined) continue;
         if (match.index > cursor) parts.push({ text: text.slice(cursor, match.index) });
         parts.push({ text: "[" + source.number + "]", source });

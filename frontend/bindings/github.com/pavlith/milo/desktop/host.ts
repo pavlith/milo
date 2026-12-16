@@ -30,12 +30,41 @@ export function KnowledgeGraph(uri: string, depth: number, direction: string, ma
 }
 
 /**
+ * KnowledgeGraphSearch is an explicit Workbench-only one-hop expansion of
+ * verified text matches. It does not grant agent access or write the index.
+ */
+export function KnowledgeGraphSearch(query: string, limit: number): $CancellablePromise<string> {
+    return $Call.ByID(381051845, query, limit);
+}
+
+/**
+ * KnowledgeIndexContent explicitly refreshes selected provider-approved text.
+ */
+export function KnowledgeIndexContent(uri: string): $CancellablePromise<boolean> {
+    return $Call.ByID(22792198, uri);
+}
+
+/**
  * KnowledgeInspect is a trusted Workbench-only operation. The local user
  * selects a canonical resource and optionally authorizes reading its direct
  * outgoing domain links. No plugin RPC or agent action delegates to this.
  */
 export function KnowledgeInspect(uri: string, includeRelations: boolean): $CancellablePromise<string> {
     return $Call.ByID(836099813, uri, includeRelations);
+}
+
+/**
+ * KnowledgeSearch searches the local, revision-verified full-text index.
+ */
+export function KnowledgeSearch(query: string, limit: number): $CancellablePromise<string> {
+    return $Call.ByID(1703802003, query, limit);
+}
+
+/**
+ * KnowledgeSearchTitles discovers live metadata for Agent search without consulting bodies.
+ */
+export function KnowledgeSearchTitles(query: string, limit: number): $CancellablePromise<string> {
+    return $Call.ByID(52646992, query, limit);
 }
 
 /**
@@ -50,16 +79,4 @@ export function ResolveWindowClose(request: number, approved: boolean): $Cancell
  */
 export function WorkbenchReady(): $CancellablePromise<void> {
     return $Call.ByID(1329033693);
-}
-
-export function KnowledgeSearch(query: string, limit: number): $CancellablePromise<string> {
-    return $Call.ByID(1703802003, query, limit);
-}
-
-export function KnowledgeIndexContent(uri: string): $CancellablePromise<boolean> {
-    return $Call.ByID(22792198, uri);
-}
-
-export function KnowledgeGraphSearch(query: string, limit: number): $CancellablePromise<string> {
-    return $Call.ByID(381051845, query, limit);
 }
