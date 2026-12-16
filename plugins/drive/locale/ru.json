@@ -86,6 +86,7 @@
     "privateFile": "Личный",
     "publicFile": "По ссылке",
     "type": "Тип",
+    "selectedItems": "Выбрано",
     "selectAll": "Выбрать загруженные элементы",
     "selectItem": "Выбрать элемент",
     "clearSelection": "Снять выделение",

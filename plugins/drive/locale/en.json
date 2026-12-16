@@ -86,6 +86,7 @@
     "privateFile": "Private",
     "publicFile": "Public link",
     "type": "Type",
+    "selectedItems": "Selected",
     "selectAll": "Select loaded items",
     "selectItem": "Select item",
     "clearSelection": "Clear selection",
