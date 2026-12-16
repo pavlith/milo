@@ -4,9 +4,8 @@
     import type { ActiveResource, connect } from "@milo-platform/plugin-ui";
     import Surface from "@milo-platform/plugin-ui/ui/surface.svelte";
     import Inspector from "./inspector.svelte";
-    import Browser from "../../shared/browser.svelte";
-    import CloudBrowser from "./cloud-browser.svelte";
-    import { desktopClient, isCloud } from "../../shared/desktop-client";
+    import DesktopBrowser from "./desktop-browser.svelte";
+    import { desktopClient } from "../../shared/desktop-client";
     import Sidebar from "./sidebar.svelte";
     import Settings from "./settings.svelte";
     import Transfers from "./transfers.svelte";
@@ -31,11 +30,8 @@
             <Settings {bridge} client={desktop} {locale} />
         {:else if bridge.surface.id === owner + ".transfers"}
             <Transfers client={desktop} {locale} />
-        {:else if bridge.surface.kind === "editor" && isCloud(bridge.surface.resource ?? "")}
-            <CloudBrowser {bridge} {locale} resource={bridge.surface.resource ?? "yandex"} columnStorage={bridge.columnStorage} />
         {:else if bridge.surface.kind === "editor"}
-            {@const client = driveClient(bridge, (id, version, signal) => bridge.saveFile(owner + ".version-file", id, { version }, signal))}
-            <Browser {client} {locale} resource={bridge.surface.resource} onTitle={bridge.setResourceTitle} onDataChanged={bridge.onDataChanged} columnStorage={bridge.columnStorage} />
+            <DesktopBrowser {bridge} client={desktop} {locale} resource={bridge.surface.resource ?? "root"} />
         {:else if bridge.surface.kind === "dialog" && bridge.surface.id === owner + ".upload-picker"}
             <UploadDialog {bridge} client={desktop} {locale} />
         {:else if bridge.surface.kind === "dialog" && bridge.surface.id === owner + ".new-folder-dialog"}

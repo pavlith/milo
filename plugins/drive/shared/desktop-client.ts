@@ -13,7 +13,7 @@ export type Account = { status: "disconnected" | "connected" | "authorization" |
 export type Operation = "mkdir" | "rename" | "move" | "copy" | "trash" | "restore" | "publish" | "unpublish";
 export type Transfer = { id: string; name: string; direction: "uploadFiles" | "download" | "pdf";
     state: "queued" | "running" | "completed" | "cancelled" | "failed"; done: number; total: number; error?: string };
-export type DesktopList = { resource: string; after?: string; sort?: string; folders?: boolean; mixed?: boolean };
+export type DesktopList = { resource: string; after?: string; sort?: string; folders?: boolean; mixed?: boolean; search?: string; global?: boolean };
 export type Preview = { mime: string; data: string; next: number; size: number; ticket?: string };
 
 export const cloudRoot = "yandex";

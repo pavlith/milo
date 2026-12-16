@@ -3,13 +3,19 @@
     import { Button } from "@milo-platform/ui/button";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { EntityActionMenu } from "@milo-platform/ui/action-menu";
+    import { SearchInput } from "@milo-platform/ui/search-input";
+    import { FilterButton } from "@milo-platform/view/filters";
+    import { ListView, ListItem } from "@milo-platform/view/list";
+    import { CollectionView } from "@milo-platform/plugin-ui/view";
+    import { ViewSelector } from "@milo-platform/view/layout";
+    import { Breadcrumbs } from "@milo-platform/ui/breadcrumbs";
     import FileOperation from "../../shared/file-operation.svelte";
     import { entryActions, errorLabel, resourceKey } from "../../shared/desktop-presentation";
     import { createTableColumns, DataTable, TableText, TableToolbar, type ColumnStorage, type TableColumn } from "@milo-platform/view/table";
     import { DateValue, EntityLabel, EntityLink } from "@milo-platform/view/presentation";
     import { paged } from "@milo-platform/view/pagination";
-    import { sizeLabel, type Entry } from "../../shared/client";
-    import { desktopClient, cloudRoot, cloudTrash, cloudShared, cloudRecent, type Bridge, type Preferences } from "../../shared/desktop-client";
+    import { sizeLabel, type Entry, type PathItem } from "../../shared/client";
+    import { desktopClient, cloudTrash, cloudShared, cloudRecent, isCloud, rootFor, type Bridge, type Preferences } from "../../shared/desktop-client";
     import { translator, type Locale } from "../../shared/i18n";
     import FileIcon from "@lucide/svelte/icons/file";
     import FolderIcon from "@lucide/svelte/icons/folder";
@@ -21,26 +27,38 @@
     let t = $derived(translator(locale));
     let sortKey = $state("name");
     let foldersFirst = $state(true);
+    let search = $state("");
+    let global = $state(false);
+    let layout = $state<"list" | "table">("table");
+    let path = $state.raw<PathItem[]>([]);
+    const cloud = $derived(isCloud(resource));
+    const trash = $derived(resource === "trash" || resource === cloudTrash);
     let error = $state("");
     let operations: FileOperation;
     let prefs = $state.raw<Preferences>();
-    const writable = $derived(resource !== cloudTrash && resource !== cloudShared && resource !== cloudRecent);
-    const tableId = "drive.cloud";
+    const writable = $derived(!trash && resource !== cloudShared && resource !== cloudRecent);
+    const tableId = $derived(cloud ? "drive.cloud" : "drive.local");
     const schema = $derived<TableColumn[]>([
         { id: "name", title: t("name"), sortable: true, hideable: false },
         { id: "size", title: t("size"), sortable: true, align: "end" },
-        { id: "type", title: t("type") },
+        { id: "type", title: t("type"), sortable: !cloud },
         { id: "created", title: t("created"), sortable: true },
         { id: "updated", title: t("updated"), sortable: true },
     ]);
     const columns = $derived(createTableColumns(tableId, () => schema, columnStorage));
     const selectedSort = $derived(columns.sort);
-    const serverSort = $derived(selectedSort ? (selectedSort.direction === "descending" ? "-" : "") + selectedSort.column : sortKey);
+    const serverSort = $derived(selectedSort && !(cloud && selectedSort.column === "type") ? (selectedSort.direction === "descending" ? "-" : "") + selectedSort.column : sortKey);
     const dateFormat = $derived(new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }));
-    const entries = paged(async (after, signal) =>
-        client.list({ resource, after, sort: serverSort, mixed: !foldersFirst }, signal), "", (entry: Entry) => entry.id);
+    const entries = paged(async (after, signal) => {
+        const result = await client.list({ resource, after, sort: serverSort, mixed: !foldersFirst,
+            search: cloud ? undefined : search, global: !cloud && global && !trash }, signal);
+        if (!after && !signal.aborted) path = result.path;
+        return result;
+    }, "", (entry: Entry) => entry.id);
+    const rows = $derived(cloud && search.trim() ? entries.items.filter(entry =>
+        entry.name.toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale))) : entries.items);
     $effect(() => {
-        resource; serverSort; foldersFirst;
+        resource; serverSort; foldersFirst; if (!cloud) { search; global; }
         untrack(() => { entries.invalidate(true); void entries.refresh(); });
         return () => entries.invalidate();
     });
@@ -60,14 +78,18 @@
         if (entry.trashed) return;
         error = "";
         try {
-            if (entry.kind === "folder") await client.open(entry.id);
-            else await client.beginTransfer("download", entry.id);
+            await client.open(entry.id);
         } catch (cause) { error = errorLabel(cause, t); }
     }
     function actions(entry: Entry) {
         return entryActions(entry, t, op => operations.show(op, [entry]),
-            entry.kind === "folder" ? () => void open(entry) : undefined,
-            entry.kind === "file" ? () => void open(entry) : undefined);
+            () => void open(entry),
+            entry.kind === "file" ? () => void download(entry) : undefined);
+    }
+    async function download(entry: Entry) {
+        error = "";
+        try { await client.beginTransfer("download", entry.id); }
+        catch (cause) { error = errorLabel(cause, t); }
     }
     async function upload() {
         error = "";
@@ -77,7 +99,11 @@
     onMount(() => {
         const scope = new AbortController();
         const loadPrefs = () => void client.preferences(scope.signal).then(value => {
-            if (!scope.signal.aborted) prefs = value;
+            if (!scope.signal.aborted) {
+                if (!prefs) layout = value.layout === "list" ? "list" : "table";
+                prefs = value;
+                foldersFirst = value.foldersFirst;
+            }
         }).catch(() => {});
         loadPrefs();
         const release = bridge.onDataChanged(() => { void entries.refresh(); loadPrefs(); });
@@ -88,9 +114,16 @@
 </script>
 
 <section class="plugin-page plugin-stack" aria-label={t("title")}>
-    <TableToolbar label={t("view")} actions={refreshAction}
-        columns={{ columns, title: t("columns"), resetLabel: t("resetColumns"),
-            moveLabel: (title) => t("moveColumn") + " · " + title, hint: t("moveColumnHint") }} />
+    <Breadcrumbs label={t("title")} collapseAfter={4} collapsedLabel={t("showPath")} items={[
+        { id: rootFor(resource), label: t(cloud ? "yandex" : "localFiles"), current: resource === rootFor(resource),
+            navigate: () => { void client.open(rootFor(resource)); } },
+        ...(!trash ? path.map(item => ({ id: item.id, label: item.name, current: item.id === resource,
+            navigate: () => { void client.open(item.id); } })) : []),
+        ...(resourceKey(resource) && resource !== rootFor(resource) ? [{ id: resource, label: t(resourceKey(resource)!), current: true }] : []),
+    ]} />
+    <TableToolbar label={t("view")} actions={refreshAction} filters={searchControl} view={viewControl}
+        columns={layout === "table" ? { columns, title: t("columns"), resetLabel: t("resetColumns"),
+            moveLabel: (title) => t("moveColumn") + " · " + title, hint: t("moveColumnHint") } : undefined} />
     {#if writable}
         <div class="plugin-row">
             <Button variant="outline" onclick={() => operations.show("mkdir", [], resource)}>{t("newFolder")}</Button>
@@ -98,7 +131,8 @@
         </div>
     {/if}
     {#if error}<ErrorState message={error} />{/if}
-    <DataTable {tableId} items={entries.items} columns={columns.visible} keyOf={(entry) => entry.id}
+    {#if layout === "table"}
+    <DataTable {tableId} items={rows} columns={columns.visible} keyOf={(entry) => entry.id}
         minWidth="32rem" aria-label={t("title")} sort={selectedSort} sortBy={columns.sortBy}
         page={{ page: entries, loading: t("loading"), failed: t("failed"), empty: t("empty"),
             retry: retryEntries, feedbackAfter: true,
@@ -106,18 +140,7 @@
         actions={{ label: t("actions"), render: rowActions }}>
         {#snippet cell(entry, column)}
             {#if column.id === "name"}
-                {#if entry.trashed}
-                    <EntityLabel name={entry.name} />
-                {:else}
-                <EntityLink onclick={() => open(entry)}>
-                    <EntityLabel name={entry.name}>
-                        {#snippet icon()}
-                            {#if entry.kind === "folder"}<FolderIcon aria-hidden="true" />
-                            {:else}<FileIcon aria-hidden="true" />{/if}
-                        {/snippet}
-                    </EntityLabel>
-                </EntityLink>
-                {/if}
+                {@render nameCell(entry)}
             {:else if column.id === "size"}
                 <TableText value={entry.kind === "file" ? sizeLabel(entry.size, locale) : undefined} />
             {:else if column.id === "type"}
@@ -129,8 +152,42 @@
             {/if}
         {/snippet}
     </DataTable>
+    {:else}
+        <CollectionView page={entries} loading={t("loading")} failed={t("failed")} empty={t("empty")}
+            searching={!!search.trim()} noResults={t("noResults")} retry={retryEntries}
+            next={entries.next ? { label: t("more"), load: entries.more } : undefined}>
+            <ListView items={rows} keyOf={entry => entry.id}>
+                {#snippet row(entry)}
+                    <ListItem class="plugin-list-row">
+                        {@render nameCell(entry)}
+                        {#if entry.kind === "file"}<small>{sizeLabel(entry.size, locale)}</small>{/if}
+                        {@render rowActions(entry)}
+                    </ListItem>
+                {/snippet}
+            </ListView>
+        </CollectionView>
+    {/if}
 </section>
 <FileOperation bind:this={operations} {bridge} {client} {t} confirmTrash={prefs?.confirmTrash} />
 {#snippet rowActions(entry: Entry)}<EntityActionMenu label={t("actions") + " · " + entry.name} actions={actions(entry)} />{/snippet}
 {#snippet refreshAction()}<Button variant="ghost" onclick={refresh}>{t("refresh")}</Button>{/snippet}
 {#snippet retryEntries()}<Button variant="outline" onclick={entries.retry}>{t("retry")}</Button>{/snippet}
+
+{#snippet nameCell(entry: Entry)}
+    {#if entry.trashed}
+                    <EntityLabel name={entry.name} />
+                {:else}
+                <EntityLink onclick={() => open(entry)}>
+                    <EntityLabel name={entry.name}>
+                        {#snippet icon()}
+                            {#if entry.kind === "folder"}<FolderIcon aria-hidden="true" />
+                            {:else}<FileIcon aria-hidden="true" />{/if}
+                        {/snippet}
+                    </EntityLabel>
+                </EntityLink>
+                {/if}
+{/snippet}
+{#snippet searchControl()}<SearchInput value={search} label={t("filterInView")} clearLabel={t("clear")} maxlength={192} change={value => { search = value; }} />
+    {#if !cloud && !trash}<FilterButton label={t("searchAll")} active={global} onclick={() => { global = !global; }} />{/if}
+{/snippet}
+{#snippet viewControl()}<ViewSelector label={t("view")} value={layout} list={t("list")} table={t("table")} change={value => { layout = value; }} />{/snippet}

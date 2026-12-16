@@ -27,6 +27,8 @@ type browseRequest struct {
 	Sort     string `json:"sort"`
 	Folders  bool   `json:"folders"`
 	Mixed    bool   `json:"mixed"`
+	Search   string `json:"search"`
+	Global   bool   `json:"global"`
 }
 
 type fileOperation struct {
@@ -124,7 +126,7 @@ func (p localProvider) list(ctx context.Context, req browseRequest) (Directory, 
 		parent = ""
 	}
 	return p.store.List(ctx, ListRequest{Parent: parent, Trash: req.Resource == "trash", After: req.After,
-		Desktop: true, Sort: req.Sort, Folders: req.Folders, Mixed: req.Mixed})
+		Desktop: true, Sort: req.Sort, Folders: req.Folders, Mixed: req.Mixed, Search: req.Search, Global: req.Global})
 }
 
 func (p localProvider) entry(ctx context.Context, id string) (Entry, error) {

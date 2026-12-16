@@ -65,36 +65,48 @@ func (d *desktopDrive) preview(ctx context.Context, req desktopRequest) (preview
 	case <-ctx.Done():
 		return previewReply{}, ctx.Err()
 	}
-	y, err := d.cloud(ctx)
+	provider, err := d.provider(ctx, req.Resource)
 	if err != nil {
 		return previewReply{}, err
 	}
-	path, err := y.resolve(ctx, req.Resource)
+	entry, err := provider.entry(ctx, req.Resource)
 	if err != nil {
 		return previewReply{}, err
 	}
-	meta, err := y.metadata(ctx, path)
-	if err != nil {
-		return previewReply{}, err
-	}
-	media, _, _ := mime.ParseMediaType(meta.MIME)
-	if meta.Type != "file" || (!imageMedia(media) && !textMedia(media)) {
+	media, _, _ := mime.ParseMediaType(entry.MIME)
+	if entry.Kind != "file" || entry.Trashed || (!imageMedia(media) && !textMedia(media)) {
 		return previewReply{}, errUnsupported
 	}
 	p := previewCache{resource: req.Resource, thumbnail: req.Thumbnail, media: media, ticket: randomID(),
 		expires: time.Now().Add(2 * time.Minute)}
 	var input io.ReadCloser
-	if req.Thumbnail && imageMedia(media) && meta.Preview != "" {
-		resp, err := y.signed(ctx, http.MethodGet, meta.Preview, nil, 0)
-		if err != nil {
-			return previewReply{}, err
-		}
-		input = resp.Body
-	} else {
-		if req.Thumbnail || meta.Size > previewLimit {
+	if req.Thumbnail {
+		if !imageMedia(media) {
 			return previewReply{}, errUnsupported
 		}
-		input, err = y.download(ctx, req.Resource)
+		if y, ok := provider.(*yandexProvider); ok {
+			value, err := y.resolve(ctx, req.Resource)
+			if err != nil {
+				return previewReply{}, err
+			}
+			meta, err := y.metadata(ctx, value)
+			if err != nil {
+				return previewReply{}, err
+			}
+			if meta.Preview != "" {
+				resp, err := y.signed(ctx, http.MethodGet, meta.Preview, nil, 0)
+				if err != nil {
+					return previewReply{}, err
+				}
+				input = resp.Body
+			}
+		}
+	}
+	if input == nil {
+		if entry.Size > previewLimit {
+			return previewReply{}, errUnsupported
+		}
+		input, err = provider.downloadEntry(ctx, entry)
 		if err != nil {
 			return previewReply{}, err
 		}
@@ -146,11 +158,11 @@ func (d *desktopDrive) clearCache() error {
 }
 
 func (d *desktopDrive) openPDF(ctx context.Context, resource string) error {
-	y, err := d.cloud(ctx)
+	provider, err := d.provider(ctx, resource)
 	if err != nil {
 		return err
 	}
-	entry, err := y.entry(ctx, resource)
+	entry, err := provider.entry(ctx, resource)
 	if err != nil {
 		return err
 	}
