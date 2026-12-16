@@ -65,3 +65,35 @@ func (h *Host) KnowledgeBacklinks(ctx context.Context, uri string, after int64) 
 	raw, err := json.Marshal(result)
 	return string(raw), err
 }
+
+// KnowledgeGraph is a bounded local-user Workbench query, not a plugin or
+// agent RPC. All endpoints are resolved by their live owning providers.
+func (h *Host) KnowledgeGraph(ctx context.Context, uri string, depth int, direction string, maxNodes, maxEdges int) (string, error) {
+	if h.knowledge == nil || h.stopping.Load() {
+		return "", knowledge.ErrUnavailable
+	}
+	ref, err := protocol.ParseResourceRef(uri)
+	if err != nil {
+		return "", knowledge.ErrInvalid
+	}
+	result, err := h.knowledge.Graph(ctx, knowledge.GraphRequest{
+		Seed: ref, Depth: depth, Direction: knowledge.Direction(direction),
+		MaxNodes: maxNodes, MaxEdges: maxEdges,
+	}, func(candidate protocol.ResourceRef) bool {
+		return candidate.Valid()
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, knowledge.ErrNotFound):
+			return "", knowledge.ErrNotFound
+		case errors.Is(err, knowledge.ErrInvalid):
+			return "", knowledge.ErrInvalid
+		case errors.Is(err, context.Canceled):
+			return "", context.Canceled
+		default:
+			return "", knowledge.ErrUnavailable
+		}
+	}
+	raw, err := json.Marshal(result)
+	return string(raw), err
+}

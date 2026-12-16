@@ -291,3 +291,28 @@ invalid projections, extra fields and byte limits. No new resolver endpoint,
 permissions, schema, cache or provider metadata fields are introduced here.
 LC09b will connect the contract to authorized live resolution; LC09c will add
 manifest-owned presentation metadata. Runtime verification remains pending.
+
+
+## K04a — bounded local graph query
+
+The native Knowledge service exposes a read-only breadth-first neighborhood
+query starting at an explicitly selected canonical resource. Direction is
+outgoing, incoming or both; depth is 0–4, nodes 1–128 and edges 1–256.
+Nodes are deduplicated by ResourceRef, with minimum discovered hop distance;
+edges retain their original source, target and predicate, even when followed
+backwards. Outgoing candidates are sorted by canonical URI and predicate.
+Cycles terminate. Every endpoint is authorized and resolved live, never
+substituted with a cached title. Failed or denied branches are omitted and
+flagged incomplete; missing targets are omitted. Caller cancellation aborts
+the result. The internal 20-second deadline, 512 candidate budget and four
+incoming index pages per expanded node bound traversal, with truncation
+reported separately from incomplete branches. Depth is an intentional
+neighborhood boundary, not truncation. No relation index mutation occurs.
+
+Incoming edges are verified index candidates only; the graph is not a full
+reverse domain scan or a global transaction. The native Desktop
+KnowledgeGraph facade is local Workbench-only, sanitizes errors, and does
+not add plugin or AI access. The Wails binding ID follows the existing
+method hash convention; generator and runtime verification remain pending.
+Added traversal and backlink regression tests. No dependencies or migrations.
+K04b will consume this API in the interactive Svelte graph.

@@ -14,6 +14,14 @@ export function KnowledgeBacklinks(uri: string, after: number): $CancellableProm
 }
 
 /**
+ * KnowledgeGraph is a bounded local-user Workbench query, not a plugin or
+ * agent RPC. All endpoints are resolved by their live owning providers.
+ */
+export function KnowledgeGraph(uri: string, depth: number, direction: string, maxNodes: number, maxEdges: number): $CancellablePromise<string> {
+    return $Call.ByID(115610521, uri, depth, direction, maxNodes, maxEdges);
+}
+
+/**
  * KnowledgeInspect is a trusted Workbench-only operation. The local user
  * selects a canonical resource and optionally authorizes reading its direct
  * outgoing domain links. No plugin RPC or agent action delegates to this.
