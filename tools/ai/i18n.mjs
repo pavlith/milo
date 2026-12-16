@@ -215,8 +215,12 @@ try {
         for (const plugin of pluginDirectories) {
             const dir = join(root, plugin);
             const translations = checkManifest(dir, true);
-            for (const folder of ["frontend/src", "mobile", "shared"])
-                references(join(dir, folder), translations, new Set(["t"]));
+            for (const folder of ["frontend/src", "mobile", "shared"]) {
+                const source = join(dir, folder);
+                // Desktop-only plugins do not need mobile or shared sources.
+                if (folder !== "frontend/src" && !existsSync(source)) continue;
+                references(source, translations, new Set(["t"]));
+            }
         }
     } else {
         throw new Error("Usage: node tools/ai/i18n.mjs [--package DIRECTORY]");
