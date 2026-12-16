@@ -90,7 +90,7 @@
         {:else if tasks.items.length}
             <ListView items={tasks.items} keyOf={(task) => task.id} aria-label={t("title")}>
                 {#snippet row(task)}
-                    <ListItem class="plugin-list-row">{@render item(task)}</ListItem>
+                    <ListItem class="plugin-list-row" interactive>{@render item(task)}</ListItem>
                 {/snippet}
             </ListView>
         {/if}

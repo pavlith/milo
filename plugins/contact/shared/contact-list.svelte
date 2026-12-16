@@ -573,7 +573,7 @@
     </div>
 {/snippet}
 {#snippet listRow(item: Summary)}
-    <ListItem class="contact-directory-row" selected={selection.includes(item.id)}>
+    <ListItem class="contact-directory-row" interactive selected={selection.includes(item.id)}>
         {#snippet leading()}{#if selectMode}{@render selectItem(item)}{/if}{/snippet}
         {@render openItem(item)}
         {#snippet secondary()}{#if !mobile && item.email}<span class="contact-secondary">{item.email}</span>{/if}{/snippet}

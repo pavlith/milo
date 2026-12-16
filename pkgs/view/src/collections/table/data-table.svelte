@@ -124,14 +124,16 @@
     .scroll:focus-visible { outline: var(--milo-focus-width) solid var(--ring); outline-offset: -2px; }
     .data-table { width: 100%; border-collapse: separate; border-spacing: 0; }
     th, td { padding: var(--milo-space-2) var(--milo-space-3); border-block-end: var(--milo-border-width) solid var(--border); text-align: start; overflow-wrap: anywhere; }
-    td { block-size: var(--milo-row); box-sizing: border-box; }
+    td { block-size: var(--milo-row); box-sizing: border-box; transition: background-color var(--milo-motion-fast); }
+    thead th { color: var(--muted-foreground); background: var(--muted); font-weight: 600; }
+    tbody tr:not([data-selected]):is(:hover, :focus-within) td { background: color-mix(in srgb, var(--accent) 72%, var(--background)); }
     th :global(button), td :global(button) { max-inline-size: 100%; white-space: normal; text-align: start; }
     .control { width: 1%; white-space: nowrap; overflow-wrap: normal; text-align: center; padding-inline: var(--milo-space-2); }
     .selection-col { width: 2rem; }
     .actions-col { width: 2.75rem; }
     th { overflow-wrap: normal; }
     .control :global(button) { white-space: nowrap; }
-    .sticky th { position: sticky; inset-block-start: 0; z-index: 1; background: var(--background); }
+    .sticky th { position: sticky; inset-block-start: 0; z-index: 1; background: var(--muted); }
     th :global(.sort-button) { justify-content: flex-start; min-inline-size: 0; padding-inline: var(--milo-space-2); }
     .sort-title { min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .sort-indicator { flex: none; font-size: var(--milo-font-size); }

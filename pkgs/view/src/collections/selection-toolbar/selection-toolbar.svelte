@@ -25,10 +25,14 @@
     let unavailable = $derived(blocked || !count);
 </script>
 
-<Toolbar aria-label={label} {busy}>
+<Toolbar aria-label={label} {busy} class="view-selection-toolbar">
     <span role="status">{selectedLabel(count)}{#if limit !== undefined} / {limit}{/if}</span>
     <Button {variant} disabled={blocked || !pageAvailable} onclick={selectPage}>{selectLabel}</Button>
     <Button {variant} disabled={unavailable} onclick={clear}>{clearLabel}</Button>
     {@render actions(unavailable)}
     {@render custom?.(unavailable)}
 </Toolbar>
+
+<style>
+    :global(.view-selection-toolbar) { padding: var(--milo-space-3); border-radius: var(--milo-radius-control); background: var(--muted); }
+</style>

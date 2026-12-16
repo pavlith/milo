@@ -34,4 +34,6 @@
         inline-size: .35rem; block-size: .35rem; border-radius: var(--milo-radius-pill); background: currentColor; }
     :global(.directory-filter-popover) { box-sizing: border-box; inline-size: min(18rem, calc(100vw - 1rem));
         max-block-size: var(--bits-popover-content-available-height, 70vh); overflow: auto; }
+    :global(.directory-filter-popover) :global(label > span) { color: var(--muted-foreground); }
+    :global(.directory-filter-popover) :global(select), :global(.directory-filter-popover) :global(.milo-ui-segmented) { inline-size: 100%; }
 </style>

@@ -173,3 +173,18 @@ test("Mail and Tasks use shared directory controls without replacing their domai
     assert.match(tasks, /<Board columns=/);
     assert.match(tasks, /query.status = sectionStatus/);
 });
+
+test("directory rows and selection surfaces share visual states", () => {
+    const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
+    const list = read("pkgs/view/src/collections/list/list-item.svelte");
+    assert.match(list, /interactive && "interactive"/);
+    assert.match(list, /:is\(:hover, :focus-within\)/);
+    assert.match(list, /var\(--milo-disabled-opacity\)/);
+    for (const path of ["plugins/contact/shared/contact-list.svelte", "plugins/drive/frontend/src/cloud-browser.svelte", "plugins/mail/shared/inbox.svelte", "plugins/task/shared/task-list.svelte"]) {
+        assert.match(read(path), /<ListItem[^>]+interactive/);
+    }
+    assert.match(read("pkgs/view/src/collections/selection-toolbar/selection-toolbar.svelte"), /class="view-selection-toolbar"/);
+    for (const plugin of ["drive", "mail", "task"]) {
+        assert.match(read("plugins/" + plugin + "/frontend/src/inspector.svelte"), /<PropertySection title=\{t\("details"\)\}/);
+    }
+});

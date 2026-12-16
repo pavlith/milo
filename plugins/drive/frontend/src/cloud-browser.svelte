@@ -363,7 +363,7 @@
             {:else}
             <ListView items={rows} keyOf={entry => entry.id}>
                 {#snippet row(entry)}
-                    <ListItem class="plugin-list-row" selected={selected.includes(entry.id)}>
+                    <ListItem class="plugin-list-row" interactive selected={selected.includes(entry.id)}>
                         {#snippet leading()}{#if selectMode}{@render selectionCell(entry)}{/if}{/snippet}
                         {@render nameCell(entry)}
                         {#snippet secondary()}
@@ -447,8 +447,7 @@
     :global(.drive-empty) { padding: var(--milo-space-6); }
     .drive-directory.drop-target { outline-offset: -2px; }
     .drive-filter-scope { display: flex; align-items: center; gap: var(--milo-space-3); min-block-size: var(--milo-control); }
-    .drive-selection { padding: var(--milo-space-3); border-radius: var(--milo-radius-control); background: var(--muted); }
     .drive-tile-preview { display: block; inline-size: 100%; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
     .drive-tile-preview:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-    .drop-target { outline: 2px solid var(--ring); outline-offset: 2px; }
+    .drop-target { outline: var(--milo-focus-width) solid var(--ring); outline-offset: 2px; }
 </style>

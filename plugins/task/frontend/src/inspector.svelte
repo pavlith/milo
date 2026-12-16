@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { connect } from "@milo-platform/plugin-ui";
     import { ContentHeader } from "@milo-platform/ui/section";
-    import { AttributePresenter, DateValue, EntityBadge, EntityDetails, EntityLink, PropertyList } from "@milo-platform/view/presentation";
+    import { AttributePresenter, DateValue, EntityBadge, EntityDetails, EntityLink, PropertyList, PropertySection } from "@milo-platform/view/presentation";
     import { taskClient, taskResource } from "../../shared/client";
     import { translator, type Locale } from "../../shared/i18n";
 
@@ -28,6 +28,7 @@
         <ContentHeader label={task.title} title={task.title}>
             {#snippet summary()}<EntityBadge label={t(task.status)} />{/snippet}
         </ContentHeader>
+        <PropertySection title={t("details")}>
         <PropertyList stacked>
             <AttributePresenter label={t("priority")} text={t(task.priority)} />
             {#if task.project}<AttributePresenter label={t("project")} text={task.project} />{/if}
@@ -46,5 +47,6 @@
             {/if}
             {#if task.notes}<AttributePresenter label={t("notes")} text={task.notes} />{/if}
         </PropertyList>
+        </PropertySection>
     {/snippet}
 </EntityDetails>

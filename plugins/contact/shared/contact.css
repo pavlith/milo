@@ -30,23 +30,6 @@
 }
 .contact-toolbar-mobile .contact-search { flex: 1 0 100%; max-inline-size: none; }
 .contact-menu, .contact-popover { animation: none; }
-.contact-filter-trigger { position: relative; }
-.contact-filter-trigger[data-active] { background: var(--selection); color: var(--selection-foreground); }
-.contact-filter-dot {
-    position: absolute;
-    inset-block-start: var(--milo-space-1);
-    inset-inline-end: var(--milo-space-1);
-    inline-size: .35rem;
-    block-size: .35rem;
-    border-radius: var(--milo-radius-pill);
-    background: currentColor;
-}
-.contact-popover[data-slot="popover-content"] {
-    box-sizing: border-box;
-    inline-size: min(18rem, calc(100vw - 1rem));
-    max-block-size: var(--bits-popover-content-available-height, 70vh);
-    overflow: auto;
-}
 .contact-popover label > span { display: block; color: var(--muted-foreground); }
 .contact-popover :is(select, .milo-ui-segmented) { inline-size: 100%; }
 .contact-popover [data-slot="button"] { justify-content: flex-start; text-align: start; white-space: normal; }
@@ -71,11 +54,6 @@
     border: var(--milo-border-width) solid var(--border);
 }
 .contact-popover .contact-search { flex: none; width: 100%; max-inline-size: none; }
-.contact-selection {
-    padding: var(--milo-space-3);
-    border-radius: var(--milo-radius-control);
-    background: var(--muted);
-}
 .contact-empty {
     justify-self: center;
     padding: clamp(2rem, 11cqi, 6rem) var(--milo-space-4);
@@ -84,7 +62,6 @@
 .contact-empty svg { inline-size: 1.4rem; block-size: 1.4rem; }
 .contact-status { color: var(--muted-foreground); }
 .contact-directory-row { padding-inline: var(--milo-space-2); border-radius: var(--milo-radius-control); }
-.contact-directory-row:hover:not([data-selected]) { background: var(--accent); color: var(--accent-foreground); }
 .contact-row-actions { justify-content: flex-end; }
 .contact-star { flex: none; inline-size: var(--milo-icon-size); block-size: var(--milo-icon-size); color: var(--primary); }
 .contact-open {
@@ -132,10 +109,6 @@
 .contact-table tr > td {
     padding-block: var(--milo-space-1);
     border-block-end-color: color-mix(in srgb, var(--border) 68%, transparent);
-    transition: background-color var(--milo-motion-fast);
-}
-.contact-table tbody tr:not([data-selected]):is(:hover, :focus-within) td {
-    background: color-mix(in srgb, var(--accent) 72%, var(--background));
 }
 .contact-table .contact-open {
     display: grid;

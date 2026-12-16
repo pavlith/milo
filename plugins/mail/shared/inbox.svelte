@@ -306,7 +306,7 @@
                     {@const active = selectedMessage
                         ? selectedMessage === JSON.stringify([message.FolderID, message.ID])
                         : selected === message.ID}
-                    <ListItem class="mail-message-item">
+                    <ListItem class="mail-message-item" interactive selected={active || checked.includes(message.ID)}>
                         <div class="mail-message-line">
                             {#if selectionMode}
                                 <label class="mail-message-check">
