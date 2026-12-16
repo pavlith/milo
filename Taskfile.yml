@@ -303,11 +303,15 @@ tasks:
       - task --dir plugins/task android-check ARCH={{.ARCH}}
 
   document:verify:
-    desc: Check and test the independent Documents backend
-    dir: plugins/document
+    desc: Check and test the independent Documents plugin
     cmds:
-      - go vet ./...
-      - go test ./...
+      - task --dir plugins/document check
+      - task --dir plugins/document test
+
+  document:package:
+    desc: Build the standalone Linux Documents plugin package
+    cmds:
+      - task --dir plugins/document package
 
   verify:checks:
     desc: Run host, Workbench and SDK checks and tests with existing dependencies
@@ -348,6 +352,7 @@ tasks:
       - task: contact:package
       - task: drive:package
       - task: task:package
+      - task: document:package
       - git diff --exit-code -- frontend/bindings
       - test -z "$(git ls-files --others --exclude-standard -- frontend/bindings)"
 

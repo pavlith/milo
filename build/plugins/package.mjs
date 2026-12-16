@@ -7,10 +7,15 @@ const root = resolve(import.meta.dirname, "../..");
 const output = resolve("dist/package");
 const manifest = await readPackageManifest(".");
 const binary = join("dist/backend/linux-amd64", manifest.asset);
+const editorSource = process.argv.includes("--editor-source");
+const editorFiles = ["LICENSE", "NOTICE.md", "package.json", "src/index.ts", "src/schema.ts",
+    "src/extensions.ts", "src/slash-commands.ts", "src/text-editor.svelte"];
+const editorSourcePath = file => join("licenses/editor-huly/source", file);
 
 async function verify(directory) {
     for (const file of ["manifest.json", manifest.binary, manifest.html, ...manifest.locales, "LICENSE",
-        "licenses/frontend.md", "licenses/tailwindcss.txt", "licenses/go/LICENSE"]) {
+        "licenses/frontend.md", "licenses/tailwindcss.txt", "licenses/go/LICENSE",
+        ...(editorSource ? editorFiles.map(editorSourcePath) : [])]) {
         const info = await lstat(join(directory, file));
         if (!info.isFile() || !info.size) throw new Error("Missing, empty or non-regular plugin package file: " + file);
         if (file === manifest.binary && (info.mode & 0o111) === 0) throw new Error("Plugin backend is not executable");
@@ -56,6 +61,7 @@ async function assemble() {
             copy("frontend/dist/frontend-licenses.md", "licenses/frontend.md"),
             copy("frontend/node_modules/tailwindcss/LICENSE", "licenses/tailwindcss.txt"),
             copy(join(root, "LICENSE"), "LICENSE"),
+            ...(editorSource ? editorFiles.map(file => copy(join(root, "pkgs/editor-huly", file), editorSourcePath(file))) : []),
         ]);
         await chmod(join(next, manifest.binary), 0o755);
         execFileSync("bash", [join(root, "build/go-licenses.sh"), binary, join(next, "licenses/go")], { stdio: "inherit" });

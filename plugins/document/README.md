@@ -1,14 +1,10 @@
 # Documents (development)
 
-D01a–D01b.1 are the independent Go backend of the future Linux Documents plugin.
-It owns documents.sqlite and has no dependency on the desktop host or any
-other plugin. It is not installable yet; no manifest, frontend or runtime
-registration is included in this stage. The SDK subprocess entry point
-and chunked read/write handlers are ready for the next increment.
+Documents is an independent Linux plugin that owns documents.sqlite and
+uses the shared Huly editor. Build with `task document:package` and install
+`plugins/document/dist/package` in the Desktop plugin manager. Run
+`task document:verify` to check and test it.
 
-Run `task document:verify` from the repository root, or
-`go vet ./... && go test ./...` in this directory.
-
-See [Documents stage](../../docs/stages/desktop/documents.md) for the store
-contract and the planned bounded IPC, Huly editor surface and Knowledge
-provider registration.
+D01b.2 adds the first user-facing implementation. Build, isolated-frame
+editing and native acceptance are not yet confirmed. See the
+[Documents stage](../../docs/stages/desktop/documents.md) for limitations.

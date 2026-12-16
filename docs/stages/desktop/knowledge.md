@@ -194,7 +194,7 @@ discovery and mutation-driven indexing remain follow-ups.
 | E01b.3 | Browser acceptance, floating toolbar and distribution readiness before production integration |
 | D01a | Independent Documents store and metadata lookup (see [Documents stage](documents.md)) |
 | D01b.1 | Bounded document transport and SDK subprocess handlers |
-| D01b.2 | Linux manifest and Huly Workbench editor, packaging and acceptance |
+| D01b.2 | Linux manifest and Huly Workbench editor; native acceptance pending |
 | D02–D04 | Durable block identity, typed collections and embedded views using existing View components |
 | K04–K06 | Local graph view, full-text and optional vector indexing with explicit source scopes and deletion |
 | AI06+ | Opt-in persistent chat and memory, bounded knowledge retrieval with provenance and existing approval flow |

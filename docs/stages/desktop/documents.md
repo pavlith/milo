@@ -70,6 +70,32 @@ No document body is sent to search, Knowledge or AI. Added transfer tests
 cover multilingual byte boundaries, retry, conflict, expiration, checksum
 and lifecycle. Full CI remains pending.
 
+## D01b.2 — installable Linux Documents surface
+
+The standalone manifest declares a primary Documents activity/sidebar,
+resource editor, title search and host-only Knowledge resolve capability.
+There is no agent mutation tool or Android composition. The frontend
+uses the shared navigation, toolbar, confirmation dialog and Huly
+editor. A new draft is saved explicitly; the editor reports dirty/busy
+state to the Workbench. A failed or ambiguous save retains the local
+draft and blocks additional saves until the user explicitly reloads.
+Unsupported stored schema is not silently rewritten.
+
+The client reads revision-checked byte chunks and writes bounded base64
+actions with SHA-256. It requires Web Crypto in the isolated frontend
+and fails closed if unavailable. Browser/opaque-frame compatibility,
+close lifecycle, real IPC transfer and conflict UX require acceptance.
+The build keeps the 1 MiB HTML cap. The Documents packaging task includes
+the modified Huly source and license/notice using an explicit packager
+option; license review remains necessary before release.
+
+Build with `task document:package`, then install the resulting
+`plugins/document/dist/package` directory in the Desktop plugin manager.
+The root Linux verification task now builds this package. The backend
+and manifest expose only title metadata to search and Knowledge. D02
+block allocation, graph projection, folders and collections are not
+included. No production installation or browser acceptance is claimed.
+
 ## Verification
 
 D01a adds store, persistence, stale revision, tombstone, pagination,
