@@ -1,0 +1,228 @@
+{
+  "valid": [
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "target": {
+        "owner": "example.tasks",
+        "type": "task",
+        "id": "b"
+      },
+      "kind": "references"
+    },
+    {
+      "source": {
+        "owner": "example.tasks",
+        "type": "task",
+        "id": "b"
+      },
+      "target": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "kind": "references"
+    },
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "target": {
+        "owner": "example.tasks",
+        "type": "task",
+        "id": "b"
+      },
+      "kind": "related"
+    },
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "target": {
+        "owner": "example.tasks",
+        "type": "task",
+        "id": "b"
+      },
+      "kind": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "target": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "b"
+      },
+      "kind": "contains"
+    }
+  ],
+  "invalid": [
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "target": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "kind": "references"
+    },
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "target": {
+        "owner": "example.tasks",
+        "type": "task",
+        "id": "b"
+      },
+      "kind": ""
+    },
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "target": {
+        "owner": "example.tasks",
+        "type": "task",
+        "id": "b"
+      },
+      "kind": "Related"
+    },
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "target": {
+        "owner": "example.tasks",
+        "type": "task",
+        "id": "b"
+      },
+      "kind": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "target": {
+        "owner": "example.tasks",
+        "type": "task",
+        "id": "b"
+      },
+      "kind": "related\n"
+    },
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "target": {
+        "owner": "example.tasks",
+        "type": "task",
+        "id": "b"
+      },
+      "kind": "related_to"
+    },
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "target": {
+        "owner": "example.tasks",
+        "type": "task",
+        "id": "b"
+      },
+      "kind": "-related"
+    },
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a/b"
+      },
+      "target": {
+        "owner": "example.tasks",
+        "type": "task",
+        "id": "b"
+      },
+      "kind": "references"
+    },
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "target": {
+        "owner": "foreign",
+        "type": "task",
+        "id": "b"
+      },
+      "kind": "references"
+    },
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "target": {
+        "owner": "example.tasks",
+        "type": "task",
+        "id": "b"
+      },
+      "kind": "references",
+      "action": "open"
+    },
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a",
+        "title": "Private"
+      },
+      "target": {
+        "owner": "example.tasks",
+        "type": "task",
+        "id": "b"
+      },
+      "kind": "references"
+    },
+    {
+      "source": {
+        "owner": "example.notes",
+        "type": "document",
+        "id": "a"
+      },
+      "target": {
+        "owner": "example.tasks",
+        "type": "task",
+        "id": "b"
+      }
+    }
+  ]
+}

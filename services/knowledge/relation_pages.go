@@ -25,7 +25,7 @@ func (o *Owner) readRelations(ctx context.Context, resource Resource) (protocol.
 		if err != nil {
 			return protocol.ResourceRelations{}, err
 		}
-		if snapshot.Source != ref || snapshot.Edges == nil || len(snapshot.Edges) > protocol.MaxResourceEdges {
+		if !snapshot.ValidFor(ref) {
 			return protocol.ResourceRelations{}, ErrInvalid
 		}
 		return snapshot, nil
@@ -50,27 +50,18 @@ func (o *Owner) readRelations(ctx context.Context, resource Resource) (protocol.
 		if err != nil {
 			return protocol.ResourceRelations{}, err
 		}
-		if page.Source != ref || page.Revision != resource.Revision || page.Offset != offset ||
-			page.Edges == nil || len(page.Edges) > protocol.MaxResourceEdges ||
-			offset+len(page.Edges) > protocol.MaxPagedResourceEdges {
+		if !page.ValidFor(req) {
 			return protocol.ResourceRelations{}, ErrInvalid
 		}
 		for _, edge := range page.Edges {
-			if seen[edge] || !(Relation{Source: ref, Target: edge.Target, Kind: edge.Kind}).valid() {
+			if seen[edge] {
 				return protocol.ResourceRelations{}, ErrInvalid
 			}
 			seen[edge] = true
 			result.Edges = append(result.Edges, edge)
 		}
 		if page.Next == 0 {
-			if offset > 0 && len(page.Edges) == 0 {
-				return protocol.ResourceRelations{}, ErrInvalid
-			}
 			return result, nil
-		}
-		if len(page.Edges) != protocol.MaxResourceEdges || page.Next != offset+len(page.Edges) ||
-			page.Next >= protocol.MaxPagedResourceEdges {
-			return protocol.ResourceRelations{}, ErrInvalid
 		}
 		offset = page.Next
 	}

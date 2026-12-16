@@ -2,26 +2,14 @@ package knowledge
 
 import (
 	"context"
-	"regexp"
 
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
 const MaxRelationPage = 100
 
-// Relation describes a directed, source-owner-published edge. Kind is a
-// provider-defined predicate, not a permission or an executable action.
-type Relation struct {
-	Source protocol.ResourceRef `json:"source"`
-	Target protocol.ResourceRef `json:"target"`
-	Kind   string               `json:"kind"`
-}
-
-var relationKind = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
-
-func (r Relation) valid() bool {
-	return r.Source.Valid() && r.Target.Valid() && r.Source != r.Target && relationKind.MatchString(r.Kind)
-}
+// Relation uses the SDK's canonical edge identity without a second model.
+type Relation = protocol.ResourceRelation
 
 // Link publishes an edge between two existing resource projections.
 // Only the source owner may publish its outgoing edges. It must have
@@ -30,7 +18,7 @@ func (o *Owner) Link(ctx context.Context, relation Relation) error {
 	if err := o.check(relation.Source); err != nil {
 		return err
 	}
-	if !relation.valid() {
+	if !relation.Valid() {
 		return ErrInvalid
 	}
 	return o.withStore(ctx, func(ctx context.Context, db *store) error {
@@ -43,7 +31,7 @@ func (o *Owner) Unlink(ctx context.Context, relation Relation) error {
 	if err := o.check(relation.Source); err != nil {
 		return err
 	}
-	if !relation.valid() {
+	if !relation.Valid() {
 		return ErrInvalid
 	}
 	return o.withStore(ctx, func(ctx context.Context, db *store) error {

@@ -354,3 +354,24 @@ endpoint. Live subscriptions are scoped to the mounted graph. No plugin or
 AI API, type-specific navigation table, dependencies or migrations are added.
 English and Russian UI labels and a directional neighbor regression test are
 included. Frontend checks, native build and browser acceptance pending.
+
+## LC10a — universal relation identity
+
+The existing Knowledge index, provider snapshots, graph and SDK share the
+canonical directed ResourceRelation {source, target, kind} contract. The
+identity is the triple of complete resource references and predicate, with
+predicate semantics owned by the source provider. Reversing the endpoints
+or changing the kind creates a different relation. Self-links, invalid
+identities, noncanonical predicates and duplicate snapshot edges are rejected.
+
+Provider wire formats and SQLite schema are unchanged. Compact ResourceEdge
+values expand using the verified snapshot source. Revision-bound pages must
+match the request and advance exactly; the service still rejects duplicates
+across pages and rechecks the revision before index replacement. The SDK
+contract is syntax only and does not authorize either endpoint. Existing
+host-only Knowledge boundaries, provider opt-ins and live backlink checks
+remain unchanged. No new peer or agent capability is introduced.
+
+Shared Go/TypeScript fixtures verify direction, predicate length, source
+binding and malformed values. Plugin-owned relation presentation metadata
+and new authorized UI queries belong to later LC10 stages.

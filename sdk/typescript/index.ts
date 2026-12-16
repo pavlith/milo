@@ -8,6 +8,7 @@ import type { OwnedTransport } from "./workspace";
 export * from "#i18n";
 export { type ResourceRef, type ResourceProjection, type ResourceDescriptor, type ResourceStatus,
     validResourceRef, resourceURI, parseResourceRef, validResourceProjection, parseResourceDescriptor } from "./resource.ts";
+export { type ResourceRelation, validRelationKind, validResourceRelation, resourceRelationKey, maxRelationKindLength } from "./resource.ts";
 export { colorTokens } from "@milo-platform/theme/appearance";
 export type { Density } from "@milo-platform/theme/appearance";
 

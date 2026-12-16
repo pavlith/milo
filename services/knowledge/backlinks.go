@@ -99,8 +99,8 @@ func (s *Service) verifyBacklink(parent context.Context, edge Relation) (Resourc
 	found := false
 	seen := make(map[Relation]bool, len(snapshot.Edges))
 	for _, item := range snapshot.Edges {
-		r := Relation{Source: snapshot.Source, Target: item.Target, Kind: item.Kind}
-		if !r.valid() || seen[r] {
+		r := item.Relation(snapshot.Source)
+		if !r.Valid() || seen[r] {
 			return Resource{}, false, ErrInvalid
 		}
 		seen[r] = true

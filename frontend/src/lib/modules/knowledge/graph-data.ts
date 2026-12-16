@@ -1,11 +1,11 @@
-import { resourceURI, validResourceRef, validResourceProjection, type ResourceProjection, type ResourceRef } from "@milo-platform/plugin-ui/resource";
+import { resourceURI, validResourceRef, validResourceProjection, validResourceRelation, resourceRelationKey, type ResourceRelation, type ResourceProjection, type ResourceRef } from "@milo-platform/plugin-ui/resource";
 import type { LiveResourcePresentation } from "@milo-platform/plugin-ui/integrations";
 import type { GraphNode, GraphEdge } from "@milo-platform/view/graph";
 
 export type KnowledgeGraphResult = {
     seed: ResourceRef;
     nodes: { resource: ResourceProjection; depth: number }[];
-    edges: { source: ResourceRef; target: ResourceRef; kind: string }[];
+    edges: ResourceRelation[];
     truncated: boolean;
     incomplete: boolean;
     incomingIndexed: boolean;
@@ -33,11 +33,10 @@ export function parseGraph(value: unknown, seed: string): KnowledgeGraphResult {
     if (!ids.has(seed)) throw Error("Missing graph seed");
     const keys = new Set<string>();
     for (const edge of value.edges) {
-        if (!object(edge) || !validResourceRef(edge.source) || !validResourceRef(edge.target) ||
-            typeof edge.kind !== "string" || !/^[a-z][a-z0-9-]{0,63}$/.test(edge.kind)) throw Error("Invalid graph edge");
+        if (!validResourceRelation(edge)) throw Error("Invalid graph edge");
         const source = resourceURI(edge.source), target = resourceURI(edge.target);
-        const key = JSON.stringify([source, target, edge.kind]);
-        if (source === target || !ids.has(source) || !ids.has(target) || keys.has(key)) throw Error("Invalid graph endpoints");
+        const key = resourceRelationKey(edge);
+        if (!ids.has(source) || !ids.has(target) || keys.has(key)) throw Error("Invalid graph endpoints");
         keys.add(key);
     }
     return value as unknown as KnowledgeGraphResult;

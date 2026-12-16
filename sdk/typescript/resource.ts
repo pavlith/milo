@@ -93,3 +93,31 @@ export function parseResourceDescriptor(value: unknown, expected?: ResourceRef):
         return { ref, status: value.status };
     }
 }
+
+/** Directed, source-owner-published edge. Its identity is (source, target, kind).
+ * Kind semantics belong to the source owner. No access is granted by an edge. */
+export interface ResourceRelation {
+    source: ResourceRef;
+    target: ResourceRef;
+    kind: string;
+}
+
+export const maxRelationKindLength = 64;
+const relationKindPattern = /^[a-z][a-z0-9-]*$/;
+
+export function validRelationKind(value: unknown): value is string {
+    return matches(value, relationKindPattern, maxRelationKindLength);
+}
+
+/** Strict wire validation only; optional expected source binds the complete identity. */
+export function validResourceRelation(value: unknown, source?: ResourceRef): value is ResourceRelation {
+    return object(value) && onlyKeys(value, ["source", "target", "kind"]) &&
+        projectionRef(value.source) && projectionRef(value.target) && validRelationKind(value.kind) &&
+        !sameRef(value.source, value.target) &&
+        (source === undefined || (validResourceRef(source) && sameRef(value.source, source)));
+}
+
+/** Collision-free stable key. Never infer reverse edges or collapse different predicates. */
+export function resourceRelationKey(relation: ResourceRelation): string {
+    return validResourceRelation(relation) ? JSON.stringify([resourceURI(relation.source), resourceURI(relation.target), relation.kind]) : "";
+}

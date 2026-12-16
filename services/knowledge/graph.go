@@ -217,8 +217,8 @@ func (s *Service) graphOutgoing(parent context.Context, resource Resource) ([]Re
 	edges := make([]Relation, 0, len(snapshot.Edges))
 	seen := map[Relation]bool{}
 	for _, item := range snapshot.Edges {
-		edge := Relation{Source: resource.Ref, Target: item.Target, Kind: item.Kind}
-		if !edge.valid() || seen[edge] {
+		edge := item.Relation(resource.Ref)
+		if !edge.Valid() || seen[edge] {
 			return nil, ErrInvalid
 		}
 		seen[edge] = true

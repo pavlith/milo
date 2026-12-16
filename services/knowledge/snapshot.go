@@ -85,8 +85,8 @@ func (s *Service) inspect(parent context.Context, ref protocol.ResourceRef, incl
 	edges := make([]Relation, 0, len(snapshot.Edges))
 	seen := make(map[Relation]bool, len(snapshot.Edges))
 	for _, edge := range snapshot.Edges {
-		r := Relation{Source: ref, Target: edge.Target, Kind: edge.Kind}
-		if !r.valid() || seen[r] {
+		r := edge.Relation(ref)
+		if !r.Valid() || seen[r] {
 			return Inspection{}, ErrInvalid
 		}
 		seen[r] = true
