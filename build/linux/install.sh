@@ -51,10 +51,17 @@ quote_exec() {
     printf '"'
 }
 exec_path=$(quote_exec "$binary")
+# GLib checks the executable in Exec even without TryExec. Keep the dev
+# desktop entry discoverable while task clean or Wake removes bin/milo.
+if [[ $mode == --dev ]]; then
+    exec_path="/usr/bin/env $exec_path"
+fi
 
+icons_changed=false
 install_resource() {
     if ! cmp -s -- "$1" "$2"; then
         install -Dm644 -- "$1" "$2"
+        icons_changed=true
     fi
 }
 
@@ -62,8 +69,28 @@ if [[ $mode == --install ]]; then
     [[ -x $script_dir/milo ]] || { echo "Missing release executable: $script_dir/milo" >&2; exit 1; }
     install -Dm755 -- "$script_dir/milo" "$binary"
 fi
-install_resource "$svg" "$data_home/icons/hicolor/scalable/apps/$app_id.svg"
-install_resource "$png" "$data_home/icons/hicolor/256x256/apps/$app_id.png"
+theme_dir=$data_home/icons/hicolor
+install_resource "$svg" "$theme_dir/scalable/apps/$app_id.svg"
+install_resource "$png" "$theme_dir/256x256/apps/$app_id.png"
+if [[ $icons_changed == true ]]; then
+    # Notify icon-theme consumers even when the changed file is nested.
+    touch -- "$theme_dir"
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -f -t "$theme_dir" >/dev/null 2>&1 || true
+    fi
+fi
+
+# Use an installed absolute icon in the development launcher so GNOME
+# does not depend on a freshly rebuilt icon-theme cache.
+icon_value=$app_id
+if [[ $mode == --dev ]]; then
+    icon_value=$theme_dir/scalable/apps/$app_id.svg
+    if [[ $icon_value == *[[:cntrl:]]* ]]; then
+        echo "Milo icon path contains unsupported control characters" >&2
+        exit 1
+    fi
+    icon_value=${icon_value//\\/\\\\}
+fi
 
 # Development registration must not replace an installed or customized launcher.
 if [[ $mode == --dev && -e $desktop ]] && ! grep -Fxq 'X-Milo-Development=true' "$desktop"; then
@@ -79,6 +106,7 @@ trap 'rm -f -- "$staging"' EXIT
 while IFS= read -r line || [[ -n $line ]]; do
     case "$line" in
         Exec=*) printf 'Exec=%s\n' "$exec_path" ;;
+        Icon=*) printf 'Icon=%s\n' "$icon_value" ;;
         TryExec=*) ;; # Do not hide the dev launcher before the binary is built.
         *) printf '%s\n' "$line" ;;
     esac
