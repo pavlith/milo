@@ -1,23 +1,35 @@
 <script lang="ts">
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
-    import { validCellValue, type Collection, type RecordView, type ViewOperator, type ViewSort, type CellValue, type PropertyKind } from "./collections";
+    import { validCellValue, type Collection, type CollectionViewConfig, type ViewOperator, type ViewSort, type CellValue, type PropertyKind } from "./collections";
     import { translator, type Locale } from "./i18n";
     import { untrack } from "svelte";
-    let { collection, locale, disabled, view, onApply }: {
-        collection: Collection; locale: Locale; disabled: boolean; view?: RecordView;
-        onApply: (value: RecordView | undefined) => void;
+    let { collection, locale, disabled, config, onApply }: {
+        collection: Collection; locale: Locale; disabled: boolean; config: CollectionViewConfig;
+        onApply: (value: CollectionViewConfig) => void;
     } = $props();
     let t = $derived(translator(locale));
-    const initial = untrack(() => view);
+    const initial = untrack(() => config.query);
+    let ordered = $state(untrack(() => [...config.columns, ...collection.properties.map(p => p.id).filter(id => !config.columns.includes(id))]));
+    let hidden = $state(untrack(() => [...config.hidden]));
+    let columnIds = $derived([...ordered.filter(id => collection.properties.some(p => p.id === id)), ...collection.properties.map(p => p.id).filter(id => !ordered.includes(id))]);
+    function move(id: string, delta: number) {
+        const ids = [...columnIds], index = ids.indexOf(id), target = index + delta;
+        if (target < 0 || target >= ids.length) return;
+        [ids[index], ids[target]] = [ids[target], ids[index]];
+        ordered = ids;
+    }
+    function toggle(id: string) { hidden = hidden.includes(id) ? hidden.filter(value => value !== id) : [...hidden,id]; }
     let fields = $derived([{id:"title",name:t("recordTitle"),kind:"text" as PropertyKind},...collection.properties]);
     let filter = $state(initial?.filter?.field ?? "");
     let operator = $state<ViewOperator>(initial?.filter?.operator ?? "eq");
     let value = $state(initial?.filter?.value == null ? "" : String(initial.filter.value));
     let first = $state(initial?.sort[0]?.field ?? "");
     let second = $state(initial?.sort[1]?.field ?? "");
+    let third = $state(initial?.sort[2]?.field ?? "");
     let firstDirection = $state<ViewSort["direction"]>(initial?.sort[0]?.direction ?? "ascending");
     let secondDirection = $state<ViewSort["direction"]>(initial?.sort[1]?.direction ?? "ascending");
+    let thirdDirection = $state<ViewSort["direction"]>(initial?.sort[2]?.direction ?? "ascending");
     let group = $state(initial?.group ?? "");
     let invalid = $state(false);
     let kind = $derived(fields.find(field => field.id === filter)?.kind ?? "text");
@@ -26,7 +38,8 @@
     let operatorLabels = $derived({eq:t("viewEq"),neq:t("viewNeq"),lt:t("viewLt"),gt:t("viewGt"),contains:t("viewContains"),empty:t("viewEmpty"),"not-empty":t("viewNotEmpty")});
     function apply() {
         invalid = false;
-        if (first && second === first) { invalid = true; return; }
+        const keys = [first,second,third].filter(Boolean);
+        if (new Set(keys).size !== keys.length) { invalid = true; return; }
         let typed: CellValue = null;
         if (filter && operator !== "empty" && operator !== "not-empty") {
             if (kind === "number") typed = value.trim() ? Number(value) : null;
@@ -37,12 +50,14 @@
         const sort: ViewSort[] = [];
         if (first) sort.push({field:first,direction:firstDirection});
         if (second) sort.push({field:second,direction:secondDirection});
-        onApply(filter || sort.length || group ? {filter:filter ? {field:filter,operator,value:typed} : undefined,sort,group} : undefined);
+        if (third) sort.push({field:third,direction:thirdDirection});
+        onApply({version:1,query:{filter:filter ? {field:filter,operator,value:typed} : undefined,sort,group},columns:[...columnIds],hidden:hidden.filter(id => columnIds.includes(id))});
     }
     function reset() {
-        filter = ""; operator = "eq"; value = ""; first = ""; second = ""; group = "";
-        firstDirection = "ascending"; secondDirection = "ascending"; invalid = false;
-        onApply(undefined);
+        filter = ""; operator = "eq"; value = ""; first = ""; second = ""; third = ""; group = "";
+        firstDirection = "ascending"; secondDirection = "ascending"; thirdDirection = "ascending"; invalid = false;
+        ordered = collection.properties.map(p => p.id); hidden = [];
+        onApply({version:1,query:{sort:[],group:""},columns:[],hidden:[]});
     }
 </script>
 <details>
@@ -94,12 +109,33 @@
                 <option value="ascending">{t("viewAsc")}</option><option value="descending">{t("viewDesc")}</option>
             </select>
         </label>
+        <label>{t("viewSort3")}
+            <select bind:value={third} {disabled}>
+                <option value="">{t("viewNone")}</option>
+                {#each fields as field (field.id)}<option value={field.id}>{field.name}</option>{/each}
+            </select>
+        </label>
+        <label>{t("viewSort3")}
+            <select bind:value={thirdDirection} disabled={disabled || !third}>
+                <option value="ascending">{t("viewAsc")}</option><option value="descending">{t("viewDesc")}</option>
+            </select>
+        </label>
         <label>{t("viewGroup")}
             <select bind:value={group} {disabled}>
                 <option value="">{t("viewNone")}</option>
                 {#each fields as field (field.id)}<option value={field.id}>{field.name}</option>{/each}
             </select>
         </label>
+        <fieldset class="column-options" {disabled}>
+            <legend>{t("viewColumns")}</legend>
+            {#each columnIds as id, index (id)}
+                <div class="controls">
+                    <label class="visibility"><input type="checkbox" checked={!hidden.includes(id)} onchange={() => toggle(id)} />{collection.properties.find(p => p.id === id)?.name}</label>
+                    <Button size="sm" variant="ghost" disabled={disabled || index === 0} onclick={() => move(id,-1)} aria-label={t("viewUp")}>{t("viewUp")}</Button>
+                    <Button size="sm" variant="ghost" disabled={disabled || index === columnIds.length-1} onclick={() => move(id,1)} aria-label={t("viewDown")}>{t("viewDown")}</Button>
+                </div>
+            {/each}
+        </fieldset>
         <div class="controls">
             <Button size="sm" {disabled} onclick={apply}>{t("viewApply")}</Button>
             <Button size="sm" variant="outline" {disabled} onclick={reset}>{t("viewReset")}</Button>
@@ -111,5 +147,7 @@
     .options { display: flex; flex-wrap: wrap; align-items: end; gap: var(--milo-space-2); padding: var(--milo-space-2); }
     label { display: grid; gap: var(--milo-space-1); min-width: 0; }
     select, input { border: var(--milo-border-width) solid var(--border); background: var(--background); color: var(--foreground); padding: var(--milo-space-2); }
-    .controls { display: flex; gap: var(--milo-space-2); }
+    .controls { display: flex; align-items: center; gap: var(--milo-space-2); }
+    .column-options { flex-basis: 100%; }
+    .visibility { display: flex; align-items: center; gap: var(--milo-space-2); flex: 1; }
 </style>

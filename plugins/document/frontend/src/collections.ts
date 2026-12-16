@@ -11,6 +11,8 @@ export type CollectionRecord = Summary & { collectionId: string; collectionRevis
 export type ViewOperator = "eq" | "neq" | "lt" | "gt" | "contains" | "empty" | "not-empty";
 export type ViewSort = { field: string; direction: "ascending" | "descending" };
 export type RecordView = { filter?: { field: string; operator: ViewOperator; value: CellValue }; sort: ViewSort[]; group: string };
+export type CollectionViewConfig = { version: 1; query: RecordView; columns: string[]; hidden: string[] };
+export type SavedView = Summary & { config: CollectionViewConfig; valid: boolean };
 export type RecordPage = { items: CollectionRecord[]; next: string };
 export type CellPage = { items: CellChange[]; next: string };
 export type RecordWrite = { id: string; revision: number; title: string; blockId: string };
@@ -33,6 +35,11 @@ export function collectionClient(transport: OwnedTransport) {
             query<RecordPage>("record-list", { id, revision, search, after }, signal),
         viewRecords: ({ id, revision }: Ref, view: RecordView, after = "", signal?: AbortSignal) =>
             query<RecordPage>("record-view", { id, revision, view, after }, signal),
+        views: ({ id, revision }: Ref, signal?: AbortSignal) => query<Summary[]>("view-list", { id, revision }, signal),
+        getView: ({ id, revision }: Ref, viewId: string, signal?: AbortSignal) => query<SavedView | null>("view-get", { id, revision, viewId }, signal),
+        saveView: ({ id, revision }: Ref, view: Ref, title: string, config: CollectionViewConfig) =>
+            mutate("view-save", { id, revision, viewId: view.id, viewRevision: view.revision, title, config }),
+        removeView: ({ id, revision }: Ref, view: Ref) => mutate("view-delete", { id, revision, viewId: view.id, viewRevision: view.revision }),
         record: (id: string, signal?: AbortSignal) => query<CollectionRecord | null>("record-get", { id }, signal),
         cells: ({ id, revision }: Ref, recordId: string, after = "", signal?: AbortSignal) =>
             query<CellPage>("record-cells", { id, revision, recordId, after }, signal),

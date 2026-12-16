@@ -393,3 +393,28 @@ silently reinterpreting it.
 This stage does not persist named views, change column order/visibility,
 or add board/list/grid layouts. Those are D03e.2 and later. No migration
 or dependencies are added. Go tests and frontend acceptance must run in CI.
+
+## D03e.2 — persistent named views
+
+Migration 5 adds collection_views, independent of record and cell storage.
+Each saved view has an immutable ID, collection ownership, unique live
+case-insensitive name, revision, timestamps and versioned configuration.
+The configuration holds the existing typed query, property column order,
+and hidden property IDs; the title column is always first and visible.
+New properties not listed in a view append in schema order. Up to 24 active
+views per collection are allowed. List returns metadata only; get reads
+one config and reports whether it still matches the live schema.
+
+View save/delete uses collection and view revision CAS in one transaction.
+Deletion retains a tombstone; collection deletion clears view data in the
+same transaction as records and cells. Deleted properties invalidate saved
+views without changing their stored query or silently widening their results.
+The editor offers explicit repair or delete; a broken view displays no rows.
+Changes to the active settings are temporary until Save or Save as new.
+No new graph resource type is created; views do not duplicate records or edges.
+
+The editor supports switching, naming, updating, deleting views and adjusting
+three sort keys, grouping and column visibility/order. The default all-records
+view is implicit, not a stored row. The selected view is not persisted as
+a startup preference. Board/List/Grid and compound filters remain follow-up.
+CI, isolated-frame build and restart acceptance must still be confirmed.

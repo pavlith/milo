@@ -8,8 +8,8 @@
     import { DataTable, type TableColumn } from "@milo-platform/view/table";
     import { resourceID, validResourceID } from "@milo-platform/plugin-ui/workspace";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
-    import { owner, type DocumentClient } from "./client";
-    import { propertyKinds, validCellValue, type Collection, type CollectionClient, type CollectionProperty, type PropertyKind, type CellValue, type RecordWrite, type RecordView } from "./collections";
+    import { owner, type DocumentClient, type Summary } from "./client";
+    import { propertyKinds, validCellValue, type Collection, type CollectionClient, type CollectionProperty, type PropertyKind, type CellValue, type RecordWrite, type CollectionViewConfig } from "./collections";
     import { readCollectionPage, type CollectionRow } from "./collection-page";
     import { translator, type Locale } from "./i18n";
 
@@ -25,7 +25,15 @@
     let currentResource = initial;
     let collection = $state.raw<Collection>();
     let rows = $state.raw<CollectionRow[]>([]);
-    let view = $state.raw<RecordView>();
+    const defaultConfig = (): CollectionViewConfig => ({version:1,query:{sort:[],group:""},columns:[],hidden:[]});
+    let config = $state.raw<CollectionViewConfig>(defaultConfig());
+    let view = $derived(config.query.filter || config.query.sort.length || config.query.group ? config.query : undefined);
+    let savedViews = $state.raw<Summary[]>([]);
+    let selectedView = $state("");
+    let baseView = $state.raw<Summary>();
+    let viewModified = $state(false);
+    let viewBroken = $state(false);
+    let viewNotice = $state(false);
     let viewReset = $state(false);
     let viewVersion = $state(0);
     let groups = $derived(view?.group ? [...groupBy(rows, row => view!.group === "title" ? row.title : row.values[view!.group] ?? null)] : []);
@@ -44,11 +52,17 @@
         | { mode: "property"; id: string; name: string; kind: PropertyKind; create: boolean }
         | { mode: "record"; record: RecordWrite }
         | { mode: "cell"; row: CollectionRow; property: CollectionProperty; value: string }
-        | { mode: "delete"; target: "collection" | "record" | "property"; row?: CollectionRow; property?: CollectionProperty };
+        | { mode: "view"; item: { id: string; revision: number }; title: string; config: CollectionViewConfig }
+        | { mode: "delete"; target: "collection" | "record" | "property" | "view"; row?: CollectionRow; property?: CollectionProperty; saved?: Summary };
     let draft = $state<Draft>();
     let kindLabels = $derived({text:t("cellText"), number:t("cellNumber"), checkbox:t("cellCheckbox"), date:t("cellDate"), reference:t("cellReference")});
+    let orderedProperties = $derived.by(() => {
+        const properties = collection?.properties ?? [];
+        const ids = [...config.columns, ...properties.map(p => p.id).filter(id => !config.columns.includes(id))];
+        return ids.flatMap(id => { const p = properties.find(p => p.id === id); return p && !config.hidden.includes(id) ? [p] : []; });
+    });
     let columns = $derived<TableColumn[]>([{id:"title",title:t("recordTitle"),width:"16rem"},
-        ...(collection?.properties ?? []).map(property => ({id:property.id,title:property.name,width:"12rem"}))]);
+        ...orderedProperties.map(property => ({id:property.id,title:property.name,width:"12rem"}))]);
     let locked = $derived(busy || blocked || !!draft || failed || missing || canonicalFailed);
     $effect(() => onDirty(!!draft));
 
@@ -63,9 +77,19 @@
             if (!canonicalFailed) currentResource = id;
         } catch { canonicalFailed = true; }
     }
-    function applyView(value: RecordView | undefined) {
+    function applyView(value: CollectionViewConfig) {
         if (busy || blocked || draft) return;
-        view = value; viewReset = false; void load("");
+        config = value; viewModified = true; viewBroken = false; viewReset = false; viewNotice = false; void load("");
+    }
+    function chooseView(value: string) {
+        if (busy || blocked || draft) return;
+        selectedView = value; baseView = undefined; viewModified = false; viewBroken = false; viewReset = false; viewNotice = false;
+        config = defaultConfig(); viewVersion++; void load("");
+    }
+    function saveView(asNew: boolean) {
+        if (locked || viewBroken) return;
+        const current = asNew ? undefined : baseView;
+        start({mode:"view",item:current ? {id:current.id,revision:current.revision} : {id:resourceID(),revision:0},title:current?.title ?? "",config:structuredClone(config)});
     }
     async function load(after = "", discard = false) {
         if (!validResourceID(id)) { missing = true; busy = false; return; }
@@ -73,7 +97,7 @@
         const request = new AbortController();
         scope = request;
         busy = true; failed = false; missing = false; invalid = false;
-        if (discard) { draft = undefined; blocked = false; }
+        if (discard) { draft = undefined; blocked = false; viewModified = false; viewBroken = false; viewReset = false; viewNotice = false; config = defaultConfig(); viewVersion++; }
         try {
             const item = await client.get(id, request.signal);
             if (!alive || request.signal.aborted) return;
@@ -83,10 +107,30 @@
                 else missing = true;
                 return;
             }
-            // A deleted property invalidates its view; never silently reinterpret it.
+            const available = await client.views(item, request.signal);
+            if (!alive || request.signal.aborted) return;
+            savedViews = available;
+            const active = available.find(saved => saved.id === selectedView);
+            if (selectedView && !active) {
+                selectedView = ""; baseView = undefined; viewModified = false; viewBroken = false; viewNotice = true;
+                config = defaultConfig(); viewVersion++; after = "";
+            } else if (active && !viewModified && (!baseView || baseView.revision !== active.revision || discard)) {
+                const saved = await client.getView(item, active.id, request.signal);
+                if (!alive || request.signal.aborted) return;
+                if (!saved || saved.revision !== active.revision) throw Error("View changed");
+                baseView = active;
+                config = saved.valid ? saved.config : defaultConfig();
+                viewBroken = !saved.valid; viewVersion++; after = "";
+            }
             const fields = new Set(["title", ...item.properties.map(property => property.id)]);
-            if (view && [view.filter?.field, ...view.sort.map(sort => sort.field), view.group].some(field => field && !fields.has(field))) {
-                view = undefined; viewReset = true; viewVersion++; after = "";
+            if ([config.query.filter?.field, ...config.query.sort.map(sort => sort.field), config.query.group, ...config.columns, ...config.hidden].some(field => field && !fields.has(field))) {
+                config = defaultConfig(); viewVersion++; after = "";
+                if (selectedView) viewBroken = true;
+                else viewReset = true;
+            }
+            if (viewBroken) {
+                collection = item; rows = []; next = ""; cursor = "";
+                onTitle({en:item.title,ru:item.title}); await canonicalize(); return;
             }
             // A page cursor belongs to a particular collection revision and view.
             const effective = collection?.revision === item.revision ? after : "";
@@ -121,15 +165,24 @@
             blockId = parsed?.owner === owner && parsed.type === "block" ? parsed.id : raw;
             if (!change.record.title.trim() || (blockId && !validResourceID(blockId))) { invalid = true; return; }
         }
-        if ((change.mode === "collection" && !change.title.trim()) || (change.mode === "property" && !change.name.trim())) { invalid = true; return; }
+        if (((change.mode === "collection" || change.mode === "view") && !change.title.trim()) || (change.mode === "property" && !change.name.trim())) { invalid = true; return; }
         if (!item && change.mode !== "collection") return;
         busy = true; invalid = false;
         try {
             if (change.mode === "collection") await client.save({id,revision:item?.revision ?? 0},change.title.trim());
             else if (item) {
-                if (change.mode === "property") await client.saveProperty(item,change,change.create);
+                if (change.mode === "view") {
+                    await client.saveView(item,change.item,change.title.trim(),change.config);
+                    if (!alive) return;
+                    selectedView = change.item.id; baseView = undefined; viewModified = false; viewBroken = false;
+                } else if (change.mode === "property") await client.saveProperty(item,change,change.create);
                 else if (change.mode === "record") await client.saveRecord(item,{...change.record,blockId,title:change.record.title.trim()});
                 else if (change.mode === "cell") await client.saveRecord(item,change.row,[{propertyId:change.property.id,value:cell}]);
+                else if (change.target === "view" && change.saved) {
+                    await client.removeView(item,change.saved);
+                    if (!alive) return;
+                    selectedView = ""; baseView = undefined; viewModified = false; viewBroken = false; config = defaultConfig(); viewVersion++;
+                }
                 else if (change.target === "record" && change.row) await client.removeRecord(item,change.row);
                 else if (change.target === "property" && change.property) await client.removeProperty(item,change.property.id);
                 else if (change.target === "collection") {
@@ -181,8 +234,24 @@
     {#if collection}
         <h2>{collection.title}</h2>
         <p class="address">milo://{owner}/collection/{collection.id}</p>
+        <div class="controls">
+            <label>{t("viewSaved")}
+                <select value={selectedView} disabled={busy || blocked || !!draft} onchange={(event) => chooseView(event.currentTarget.value)}>
+                    <option value="">{t("viewDefault")}</option>
+                    {#each savedViews as saved (saved.id)}<option value={saved.id}>{saved.title}</option>{/each}
+                </select>
+            </label>
+            {#if selectedView && baseView}
+                <Button size="sm" disabled={locked || viewBroken} onclick={() => saveView(false)}>{t("viewSave")}</Button>
+                <Button size="sm" variant="outline" disabled={locked} onclick={() => start({mode:"delete",target:"view",saved:baseView})}>{t("viewDelete")}</Button>
+            {/if}
+            <Button size="sm" variant="outline" disabled={locked || viewBroken || savedViews.length >= 24} onclick={() => saveView(true)}>{t("viewSaveAs")}</Button>
+        </div>
+        {#if viewModified}<p role="status">{t("viewTemporary")}</p>{/if}
+        {#if viewBroken}<p role="alert">{t("viewBroken")}</p>{/if}
+        {#if viewNotice}<p role="status">{t("viewRemoved")}</p>{/if}
         {#key viewVersion}
-            <ViewOptions {collection} {locale} {view} disabled={locked && !failed || busy || blocked || !!draft} onApply={applyView} />
+            <ViewOptions {collection} {locale} {config} disabled={locked && !failed || busy || blocked || !!draft} onApply={applyView} />
         {/key}
         {#if viewReset}<p role="status">{t("viewResetSchema")}</p>{/if}
         <details>
@@ -200,6 +269,8 @@
         <section class="draft" aria-label={t("edit")}>
             {#if draft.mode === "collection"}
                 <label>{t("collectionTitle")}<Input bind:value={draft.title} disabled={busy || blocked} maxlength={220} /></label>
+            {:else if draft.mode === "view"}
+                <label>{t("viewTitle")}<Input bind:value={draft.title} disabled={busy || blocked} maxlength={220} /></label>
             {:else if draft.mode === "property"}
                 <label>{t("propertyName")}<Input bind:value={draft.name} disabled={busy || blocked} maxlength={120} /></label>
                 <label>{t("propertyKind")}
@@ -229,16 +300,16 @@
                 </label>
                 <Button size="sm" variant="outline" disabled={busy || blocked} onclick={() => save(true)}>{t("clear")}</Button>
             {:else}
-                <p>{t("confirmRemove")}: {draft.row?.title ?? draft.property?.name ?? collection?.title}</p>
+                <p>{t("confirmRemove")}: {draft.row?.title ?? draft.property?.name ?? draft.saved?.title ?? collection?.title}</p>
             {/if}
             {#if invalid}<p role="alert">{t("collectionInvalid")}</p>{/if}
             <div class="controls">
-                <Button size="sm" disabled={busy || blocked || failed || missing} onclick={() => save()}>{draft.mode === "delete" ? t("confirmRemove") : draft.mode === "collection" ? t("collectionSave") : draft.mode === "property" ? t("propertySave") : t("recordSave")}</Button>
+                <Button size="sm" disabled={busy || blocked || failed || missing} onclick={() => save()}>{draft.mode === "delete" ? t("confirmRemove") : draft.mode === "collection" ? t("collectionSave") : draft.mode === "property" ? t("propertySave") : draft.mode === "view" ? t("viewSave") : t("recordSave")}</Button>
                 <Button size="sm" variant="outline" disabled={busy || blocked || !collection} onclick={() => { draft = undefined; invalid = false; }}>{t("cancel")}</Button>
             </div>
         </section>
     {/if}
-    {#if collection && !failed && !missing}
+    {#if collection && !failed && !missing && !viewBroken}
         {#if view?.group}
             <p role="status">{t("viewPageGroup")}</p>
             {#each groups as [key, items] (key)}

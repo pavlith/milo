@@ -139,6 +139,18 @@
                 "titleKey": "collectionOpen",
                 "acceptsArguments": true,
                 "editor": "pavlith.document.collection-editor"
+            },
+            {
+                "id": "pavlith.document.view-save",
+                "title": "Save view",
+                "titleKey": "viewSave",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.view-delete",
+                "title": "Delete view",
+                "titleKey": "viewDelete",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [
