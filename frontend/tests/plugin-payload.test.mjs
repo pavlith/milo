@@ -210,3 +210,37 @@ test("trusted integration routing rejects stale sessions and passes only dispatc
     assert.deepEqual(await resolveIntegration(server, { value: { route: reply.route } }, signal, invoke), { value: { route: reply.route } });
     assert.deepEqual(calls, [[action, target]]);
 });
+
+test("column storage uses the plugin snapshot and sends only per-table changes", async t => {
+    const state = { version: 1, order: ["phone", "name"], hidden: ["phone"] };
+    let remote;
+    globalThis.document = { querySelector: () => ({ content: "nonce" }) };
+    globalThis.window = {
+        parent: {
+            postMessage(request, origin, [port]) {
+                remote = port;
+                port.postMessage({
+                    type: "milo.connected", version: "1",
+                    surface: { kind: "editor", id: "example.owner.editor", theme: "light", locale: "en" },
+                    tableColumns: new Map([["people", state]]),
+                });
+            },
+        },
+    };
+    t.after(() => {
+        remote?.close();
+        delete globalThis.window;
+        delete globalThis.document;
+    });
+    const bridge = await connect();
+    t.after(bridge.close);
+    const { columnStorage } = bridge;
+    assert.deepEqual(columnStorage.read("people"), state);
+    assert.equal(columnStorage.read("companies"), undefined);
+    for (const value of [{ ...state, hidden: [] }, null]) {
+        const sent = once(remote, "message");
+        columnStorage.write("people", value);
+        assert.deepEqual(await sent, [{ type: "milo.table.columns", tableId: "people", value }]);
+        assert.deepEqual(columnStorage.read("people"), value ?? undefined);
+    }
+});

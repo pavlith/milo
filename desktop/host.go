@@ -12,10 +12,11 @@ import (
 )
 
 type Host struct {
-	modules  *lifecycle.Manager
-	logger   *slog.Logger
-	window   *application.WebviewWindow
-	stopping atomic.Bool
+	developmentPluginPackages string
+	modules                   *lifecycle.Manager
+	logger                    *slog.Logger
+	window                    *application.WebviewWindow
+	stopping                  atomic.Bool
 
 	closeMu        sync.Mutex
 	workbenchReady bool

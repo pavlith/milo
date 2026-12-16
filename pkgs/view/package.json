@@ -6,6 +6,7 @@
     "license": "MIT",
     "exports": {
         "./board": "./src/collections/board/index.ts",
+        "./column-storage": "./src/collections/table/column-storage.ts",
         "./dates": "./src/utils/dates.ts",
         "./filtering": "./src/filters/filtering.ts",
         "./filters": "./src/filters/index.ts",
@@ -23,6 +24,7 @@
         "./tree": "./src/collections/tree/index.ts"
     },
     "dependencies": {
+        "@lucide/svelte": "^1.80.0",
         "@milo-platform/ui": "workspace:*"
     },
     "peerDependencies": {

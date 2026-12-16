@@ -122,7 +122,7 @@
 }
 .contact-table th.contact-table-name[aria-sort] .sort-button { color: var(--foreground); }
 .contact-table th.actions-control {
-    width: calc(2 * var(--milo-control) + var(--milo-space-6) + var(--milo-space-3) + var(--milo-space-2));
+    width: calc(3 * var(--milo-control) + var(--milo-space-6) + var(--milo-space-3) + 2 * var(--milo-space-2));
 }
 .contact-table th.selection-control { width: calc(var(--milo-control) + var(--milo-space-3)); font-size: 0; }
 .contact-table td.selection-control { text-align: center; }
@@ -333,8 +333,13 @@
 .contact-group-row > button:first-child { flex: 1; }
 .contact-load-more { justify-self: start; }
 
+@container (max-width: 48rem) {
+    .contact-table :is(.contact-work, col[data-column-id="organization"], col[data-column-id="jobTitle"]) { display: none; }
+    .contact-compact-details:has(.contact-compact-organization, .contact-compact-jobTitle) { display: grid; }
+    .contact-compact-details > :is(.contact-compact-organization, .contact-compact-jobTitle) { display: block; }
+}
 @container (max-width: 34rem) {
-    .contact-table :is(.contact-phone, col:nth-last-child(2)) { display: none; }
+    .contact-table :is(.contact-phone, col[data-column-id="phone"]) { display: none; }
     .contact-table th.contact-table-name { width: 52%; }
     .contact-compact-details:has(.contact-compact-phone) { display: grid; }
     .contact-compact-details > .contact-compact-phone { display: block; }
@@ -344,9 +349,9 @@
 @container (max-width: 25rem) {
     .contact-create .contact-create-label { display: none; }
     .contact-create[data-slot="button"] { inline-size: var(--milo-control); padding-inline: 0; }
-    .contact-table :is(.contact-email, col:nth-last-child(3)) { display: none; }
+    .contact-table :is(.contact-email, col[data-column-id="email"]) { display: none; }
     .contact-table th.contact-table-name { width: auto; }
-    .contact-compact-details { display: grid; }
+    .contact-compact-details:has(.contact-compact-email) { display: grid; }
     .contact-compact-details > .contact-compact-email { display: block; }
     .contact-directory-table .contact-table tr > :first-child { padding-inline-start: var(--milo-space-3); }
     .contact-directory-table .contact-table tr > :last-child { padding-inline-end: var(--milo-space-3); }

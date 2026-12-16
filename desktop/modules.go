@@ -19,6 +19,11 @@ func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]appli
 	h.logger = builtin.Logger.For("app")
 	pluginHost := plugins.New(paths.Data, builtin.PluginServices(),
 		func() { h.dispatchModuleEvent(plugins.ChangedEvent, true) })
+	if h.developmentPluginPackages != "" {
+		if err := pluginHost.UseDevelopmentPackages(h.developmentPluginPackages); err != nil {
+			return nil, err
+		}
+	}
 	if err := h.modules.Register(pluginHost.Definition()); err != nil {
 		return nil, err
 	}

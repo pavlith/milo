@@ -140,6 +140,9 @@ importers:
 
   pkgs/view:
     dependencies:
+      '@lucide/svelte':
+        specifier: ^1.80.0
+        version: 1.80.0(svelte@5.59.1(@typescript-eslint/types@8.58.1))
       '@milo-platform/ui':
         specifier: workspace:*
         version: link:../ui

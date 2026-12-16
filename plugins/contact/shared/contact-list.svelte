@@ -15,7 +15,7 @@
     import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@milo-platform/ui/context-menu";
     import * as Popover from "@milo-platform/ui/popover";
     import { Segmented } from "@milo-platform/ui/segmented";
-    import { DataTable, type TableSort } from "@milo-platform/view/table";
+    import { ColumnManager, createTableColumns, DataTable, type ColumnStorage, type TableColumn, type TableSort } from "@milo-platform/view/table";
     import { FilterButton, ValueSelector } from "@milo-platform/view/filters";
     import { GroupedList, ListView, ListItem } from "@milo-platform/view/list";
     import { EmptyState } from "@milo-platform/ui/empty-state";
@@ -39,12 +39,12 @@
     import { viewFor, type BatchOperation, type ContactClient, type Group, type Summary, type View } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource = "all", mobile = false, onGroupTitle, onReturn, onGroupRemoved, onContactsRemoved, onDataChanged, presentation }: {
+    let { client, locale, resource = "all", mobile = false, onGroupTitle, onReturn, onGroupRemoved, onContactsRemoved, onDataChanged, presentation, columnStorage }: {
         client: ContactClient; locale: Locale; resource?: string; mobile?: boolean; onGroupTitle?: (name: string) => void;
         onReturn?: (refresh: () => void) => () => void;
         onGroupRemoved?: (id: string) => Promise<boolean>;
         onContactsRemoved?: (ids: string[]) => Promise<void>;
-        onDataChanged?: (refresh: () => void) => () => void; presentation?: PresentationState;
+        onDataChanged?: (refresh: () => void) => () => void; presentation?: PresentationState; columnStorage?: ColumnStorage;
     } = $props();
     const restored = untrack(() => directoryState(resource, mobile, presentation?.initial));
     let t = $derived(translator(locale));
@@ -108,11 +108,22 @@
     let optionsTrigger = $state<HTMLButtonElement | null>(null);
     let tableSort = $derived<TableSort | undefined>(view.sort === "updated" ? undefined
         : { column: "name", direction: view.sort === "reverse" ? "descending" : "ascending" });
-    let columns = $derived([
-        { id: "name", title: t(scope.kind === "organization" ? "orgName" : "name"), cellClass: "contact-table-name", sortable: true },
+    const tableId = $derived("contacts." + (section === "persons" ? "people" : section));
+    const schema = $derived<TableColumn[]>([
+        { id: "name", title: t(scope.kind === "organization" ? "orgName" : "name"), cellClass: "contact-table-name",
+            sortable: true, hideable: false },
         { id: "email", title: t("email"), cellClass: "contact-email" },
         { id: "phone", title: t("phone"), cellClass: "contact-phone" },
+        ...(scope.kind === "organization" ? [] : [
+            { id: "organization", title: t("organization"), cellClass: "contact-work", defaultVisible: false },
+            { id: "jobTitle", title: t("jobTitle"), cellClass: "contact-work", defaultVisible: false },
+        ]),
     ]);
+    const columns = $derived(createTableColumns(tableId, () => schema, columnStorage));
+
+    function cellText(item: Summary, id: string) {
+        return id === "email" || id === "phone" || id === "organization" || id === "jobTitle" ? item[id] : "";
+    }
 
     $effect(() => {
         void loadGroups();
@@ -360,7 +371,7 @@
             next={list.next ? { label: t("more"), load: list.more, class: "contact-load-more" } : undefined}>
             {#snippet retry()}<Button variant="outline" onclick={list.retry}>{t("retry")}</Button>{/snippet}
             {#if desktopTable}
-                <DataTable items={list.items} {columns} keyOf={(item) => item.id} minWidth="0" class="contact-table" aria-label={t("contacts")}
+                <DataTable items={list.items} columns={columns.visible} keyOf={(item) => item.id} minWidth="0" class="contact-table" aria-label={t("contacts")}
                     scroll={false} sticky aria-busy={list.loading}
                     sort={tableSort} sortBy={({ direction }) => { view.sort = direction === "ascending" ? "name" : "reverse"; }}
                     selected={(item) => selection.includes(item.id)}
@@ -369,7 +380,7 @@
                     {#snippet cell(item, column)}
                         {#if column.id === "name"}{@render openItem(item)}
                         {:else}
-                            {@const value = column.id === "email" ? item.email : item.phone}
+                            {@const value = cellText(item, column.id)}
                             <span class={["contact-cell-text", !value && "contact-cell-empty"]} title={value || undefined}
                                 aria-label={value ? undefined : t("none")}>{value || "—"}</span>
                         {/if}
@@ -445,6 +456,10 @@
                 </Popover.Content>
             </Popover.Root>
         {/if}
+        {#if desktopTable}
+            <ColumnManager {columns} title={t("columns")} resetLabel={t("resetColumns")}
+                moveLabel={(title) => t("moveColumn", title)} hint={t("moveColumnHint")} />
+        {/if}
         <Popover.Root bind:open={optionsOpen}>
             <Popover.Trigger bind:ref={optionsTrigger} class={buttonVariants({ variant: "ghost", size: "icon" })} aria-label={t("options")} title={t("options")}>
                 <SettingsIcon aria-hidden="true" />
@@ -500,11 +515,13 @@
 {#snippet openItem(item: Summary)}
     {#snippet rowButton()}
         <button class="ui-focus contact-open" type="button" title={mobile ? undefined : item.name} onclick={() => launch(() => client.open(item.id))}>
-            <ContactPresenter value={item} secondary={mobile ? item.email || item.phone : undefined} />
-            {#if desktopTable && (item.email || item.phone)}
+            <ContactPresenter value={item} showDetails={!desktopTable} secondary={mobile ? item.email || item.phone : undefined} />
+            {#if desktopTable}
                 <span class="contact-compact-details">
-                    {#if item.email}<span class="contact-compact-email" title={item.email}>{item.email}</span>{/if}
-                    {#if item.phone}<span class="contact-compact-phone" title={item.phone}>{item.phone}</span>{/if}
+                    {#each columns.visible as column (column.id)}
+                        {@const value = cellText(item, column.id)}
+                        {#if value}<span class={"contact-compact-" + column.id} title={value}>{value}</span>{/if}
+                    {/each}
                 </span>
             {/if}
         </button>

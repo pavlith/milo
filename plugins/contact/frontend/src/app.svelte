@@ -57,7 +57,7 @@
                 presentation={{ initial: bridge.surfaceState, save: bridge.setSurfaceState }}
                 active={resources.find((item) => item.id === "pavlith.contact.browser")?.resource} />
         {:else if bridge.surface.id === "pavlith.contact.browser"}
-            <ContactList {client} {locale} resource={bridge.surface.resource}
+            <ContactList {client} {locale} resource={bridge.surface.resource} columnStorage={bridge.columnStorage}
                 presentation={{ initial: bridge.surfaceState, save: bridge.setSurfaceState }}
                 onGroupRemoved={(id) => bridge.closeResource("pavlith.contact.browser", "group:" + id, "all")}
                 onContactsRemoved={async (ids) => {

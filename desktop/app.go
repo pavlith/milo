@@ -20,14 +20,14 @@ const (
 //go:embed icon.png
 var appIcon []byte
 
-func Run(assets fs.FS) error {
+func Run(assets fs.FS, developmentPluginPackages string) error {
 	application.RegisterEvent[int](closeRequestedEvent)
 	paths, err := core.UserPaths()
 	if err != nil {
 		return err
 	}
 	console := slog.Default()
-	host := &Host{}
+	host := &Host{developmentPluginPackages: developmentPluginPackages}
 	services, err := host.configureModules(paths, console)
 	if err != nil {
 		return err

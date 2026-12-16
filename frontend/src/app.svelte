@@ -245,7 +245,7 @@
             toast.error($t("workbench.command.catalogError"));
         }, nativeCommandIcon);
         lifetime.add(disconnect);
-        const disconnectPlugins = connectPlugins(contributions, manager, systemContributions.navigation, (owner) => {
+        const disconnectPlugins = connectPlugins(contributions, manager, systemContributions.navigation, platform.preferences, (owner) => {
             layout?.forgetActivity(owner);
             if (panelPreference?.owner === owner) setPanelPreference();
         }, (id) => layout?.revealActivity(id));

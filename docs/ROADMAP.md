@@ -4,6 +4,8 @@
 
 ## Active work
 
+On Linux amd64, `task dev:x11` builds and activates the workspace plugins. A native X11 run under Xvfb confirmed startup of Contacts, Drive, Mail and My Tasks. The plugin host test covers precedence over an installed copy and isolation from other installed plugins.
+
 - UI01–UI02 implemented the shared UI inventory, tokens, density and plugin appearance contract. `task ai:check`, the Workbench and Mail frontend builds, and a Chromium smoke for density, focus, appearance and reduced motion passed. Native platform acceptance belongs to UI08. [Design system](DESIGN_SYSTEM.md)
 - Desktop 10.3.6 covers final cleanup, measurements and native X11/Wayland regression. Implemented increments with pending checks are listed below.
 - Linux Desktop is the active target. Android development and parity work are frozen. Android CI remains available through manual dispatch. [Android foundation](MOBILE.md)
@@ -11,6 +13,8 @@
 - Mail 11.2 verifies IMAP account setup and manual Inbox sync on Linux. Stage 11.3 extends folder browsing and adds local search. [Mail stages](stages/plugins/mail.md)
 
 ## Shared UI
+
+[DataTable column management](PLUGINS.md#configurable-table-columns) is available in Contacts on Linux. People, organizations, all contacts, favorites and each group have independent layouts. The shared checks, Workbench build and Contacts package validation passed. Chromium covered English and Russian, both themes, selection, sorting and query counts. A Linux production build under Xvfb verified dragging, keyboard movement, reset and restoration after a full restart. Screen reader acceptance remains pending.
 
 UI04 composites and collection improvements are implemented. UI04.1 consolidates editor and picker feedback, pagination retry, native confirmation and addresses frontend diagnostics from `1192b62`. Linux amd64 and Android arm64 CI passed on `4d8cdc5`; native interaction acceptance remains pending. UI04.2 adopts FormField in Mail connection forms, Contacts and My Tasks editors, SettingsGroup/SettingsRow in Mail settings, and removes duplicated form styling. Linux amd64 and Android arm64 CI passed on `7c7987b`. UI04.3 adds pagination and focus regressions, composite export/consumer checks and design-system documentation. Linux and Android CI passed on the later `7b57936` revision; native/browser interaction checks remain pending.
 

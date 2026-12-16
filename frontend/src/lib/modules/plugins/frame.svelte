@@ -19,6 +19,7 @@
         attachRefresh,
         refreshView,
         surfaceState,
+        columnPreferences,
         setResourceTitle,
         setResourceDirty,
         dialog,
@@ -35,6 +36,7 @@
         subscribeResources?: (publish: (resources: readonly ActiveResource[]) => void) => () => void;
         attachRefresh?: (handler: () => void | Promise<void>) => () => void;
         refreshView?: (id: string) => void;
+        columnPreferences: ReturnType<typeof import("./column-preferences").pluginColumnPreferences>;
         surfaceState?: { read: () => string | undefined; write: (value: string) => void };
         setResourceDirty?: (value: unknown) => boolean;
         setResourceTitle?: (value: unknown, icon?: unknown) => boolean;
@@ -181,6 +183,10 @@
                     if (surface.kind === "editor") setResourceTitle?.(data.title, data.icon);
                     return;
                 }
+                if (data?.type === "milo.table.columns") {
+                    columnPreferences.write(data.tableId, data.value);
+                    return;
+                }
                 if (data?.type === "milo.surface.state") {
                     if (typeof data.value === "string" && data.value.length <= 2048)
                         surfaceState?.write(data.value);
@@ -270,6 +276,7 @@
                 appearance: value,
                 resources,
                 surfaceState: surfaceState?.read(),
+                tableColumns: columnPreferences.snapshot(),
             });
         };
         const loaded = () => {

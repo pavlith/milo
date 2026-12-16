@@ -9,5 +9,5 @@ import (
 )
 
 func runMilo(assets fs.FS) error {
-	return desktop.Run(assets)
+	return desktop.Run(assets, developmentPluginPackages())
 }

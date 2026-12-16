@@ -6,6 +6,10 @@
         cellClass?: string;
         align?: "start" | "center" | "end";
         sortable?: boolean;
+        defaultVisible?: boolean;
+        hideable?: boolean;
+        reorderable?: boolean;
+        previousIds?: readonly string[];
     }
 
     export interface TableSort {
@@ -46,7 +50,7 @@
         <colgroup>
             {#if selection}<col />{/if}
             {#each columns as column (column.id)}
-                <col style:width={column.width} />
+                <col data-column-id={column.id} style:width={column.width} />
             {/each}
             {#if actions}<col />{/if}
         </colgroup>

@@ -89,14 +89,14 @@ tasks:
       - bash build/linux/dev.sh
 
   dev:x11:
-    desc: Start Wails development mode using X11
+    desc: Build and activate workspace plugins in Wails development mode using X11
     deps: [icon:install]
     platforms: [linux]
     env:
       WAILS_EXP_USE_WAKE: '1'
       GDK_BACKEND: x11
     cmds:
-      - bash build/linux/dev.sh
+      - bash build/linux/dev.sh --plugins
 
   dev:wayland:
     desc: Start Wails development mode using Wayland

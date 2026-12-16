@@ -1,3 +1,4 @@
+import type { ColumnStorage, ColumnState } from "@milo-platform/view/column-storage";
 import { normalizeLocale, type Locale } from "#i18n";
 import { collectAppearanceColors, normalizeDensity, type AppearanceColors, type Density } from "@milo-platform/theme/appearance";
 
@@ -78,6 +79,8 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     /** In-memory presentation state for this view or tab, up to 2,048 characters. */
     surfaceState: string | undefined;
     setSurfaceState: (value: string) => void;
+    /** Profile-backed table layouts scoped to this plugin. */
+    columnStorage: ColumnStorage;
     /** Update the current resource tab title and optional icon; no other tab can be addressed. */
     setResourceDirty: (dirty: boolean) => void;
     setResourceTitle: (title: { en: string; ru?: string }, icon?: ResourceIcon) => void;
@@ -192,6 +195,8 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                 resources = event.data.resources ?? [];
                 dialog = event.data.surface.kind === "dialog";
                 if (dialog) window.addEventListener("keydown", dialogKey);
+                const layouts: Map<string, ColumnState> = event.data.tableColumns instanceof Map
+                    ? event.data.tableColumns : new Map();
                 resolve({
                     surface: { ...event.data.surface, locale: appearance.locale },
                     onAppearance,
@@ -243,6 +248,14 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                     surfaceState: typeof event.data.surfaceState === "string" ? event.data.surfaceState : undefined,
                     refreshView(id) {
                         if (!closed) port.postMessage({ type: "milo.view.refresh", id });
+                    },
+                    columnStorage: {
+                        read: (tableId) => layouts.get(tableId),
+                        write(tableId, value) {
+                            if (value) layouts.set(tableId, value);
+                            else layouts.delete(tableId);
+                            surfaceMessage("milo.table.columns", { tableId, value });
+                        },
                     },
                     setSurfaceState(value) {
                         if (!closed && value.length <= 2048)

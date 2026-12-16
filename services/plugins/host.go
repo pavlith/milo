@@ -68,12 +68,13 @@ type session struct {
 }
 
 type Host struct {
-	packages string
-	data     string
-	services Services
-	changed  func()
-	platform string
-	bundles  map[string]Bundle
+	packages            string
+	data                string
+	services            Services
+	changed             func()
+	platform            string
+	bundles             map[string]Bundle
+	developmentPackages map[string]string
 
 	mu       sync.Mutex
 	ctx      context.Context
@@ -95,9 +96,9 @@ func (h *Host) Definition() lifecycle.Definition {
 				return err
 			}
 			h.mu.Lock()
-			defer h.mu.Unlock()
 			h.ctx = ctx
-			return nil
+			h.mu.Unlock()
+			return h.activateDevelopmentPackages(ctx)
 		},
 		Stop: h.stop,
 	}
@@ -122,6 +123,13 @@ func (h *Host) load(id string) (protocol.Manifest, string, error) {
 	}
 	if !identifier.MatchString(id) || len(id) > 90 {
 		return protocol.Manifest{}, "", errors.New("invalid plugin ID")
+	}
+	if dir, ok := h.developmentPackages[id]; ok {
+		m, err := readPackage(dir, h.platform)
+		if err == nil && m.ID != id {
+			err = errors.New("development package identity changed")
+		}
+		return m, dir, err
 	}
 	base := filepath.Join(h.packages, id)
 	versions, err := os.ReadDir(base)
@@ -154,10 +162,14 @@ func (h *Host) list() ([]Package, error) {
 			return nil, err
 		}
 		for _, dir := range dirs {
-			if dir.IsDir() && identifier.MatchString(dir.Name()) {
+			if dir.IsDir() && identifier.MatchString(dir.Name()) && h.developmentPackages[dir.Name()] == "" {
 				ids = append(ids, dir.Name())
 			}
 		}
+		for id := range h.developmentPackages {
+			ids = append(ids, id)
+		}
+		slices.Sort(ids)
 	}
 	result := make([]Package, 0, len(ids))
 	for _, id := range ids {
@@ -198,6 +210,9 @@ func (h *Host) install(source string) error {
 	if err != nil {
 		return err
 	}
+	if h.developmentPackages[m.ID] != "" {
+		return errors.New("plugin is supplied by the development launcher")
+	}
 	if err := os.MkdirAll(h.packages, 0700); err != nil {
 		return err
 	}
@@ -233,6 +248,9 @@ func (h *Host) uninstall(id string) error {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.developmentPackages[id] != "" {
+		return errors.New("plugin is supplied by the development launcher")
+	}
 	if !identifier.MatchString(id) || len(id) > 90 || h.sessions[id] != nil {
 		return errors.New("plugin must be installed and disabled")
 	}

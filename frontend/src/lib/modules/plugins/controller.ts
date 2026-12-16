@@ -1,3 +1,5 @@
+import type { PreferenceStorage } from "$lib/platform/types";
+import { pluginColumnPreferences } from "./column-preferences";
 import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
 import type { ContributionRegistry, DialogProps, PanelProps, RegisterContribution, SettingsPageProps, SidebarAction } from "@milo-platform/workbench/contributions";
 import type { EditorManager } from "@milo-platform/workbench/editors/manager";
@@ -76,6 +78,7 @@ export function connectPlugins(
     registry: ContributionRegistry,
     manager: EditorManager,
     navigation: SettingsNavigation,
+    preferences: PreferenceStorage,
     onUninstall: (owner: string) => void,
     revealActivity: (id: string) => void
 ) {
@@ -89,6 +92,7 @@ export function connectPlugins(
 
     function apply({ manifest, session, dictionaries }: Activation): Installed {
         const owner = manifest.id;
+        const columnPreferences = pluginColumnPreferences(preferences, owner);
         const c = manifest.contributes;
         const titleOf = ({ title, titleKey }: Entry) => pluginText(dictionaries, titleKey, title);
         const metadata = (entry: Entry) => ({ id: entry.id, title: titleOf(entry), order: entry.order });
@@ -168,6 +172,7 @@ export function connectPlugins(
                         }
                     },
                     surfaceState,
+                    columnPreferences,
                     setResourceDirty: kind === "editor" && tab?.resource && tab.ownerId === owner && tab.editorTypeId === entry.id
                         ? (value) => manager.setResourceDirty(tab, value) : undefined,
                     setResourceTitle: kind === "editor" && tab?.resource && tab.ownerId === owner && tab.editorTypeId === entry.id

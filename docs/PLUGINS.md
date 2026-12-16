@@ -12,6 +12,31 @@ Import `CollectionView` from `@milo-platform/plugin-ui/view` when building a Sve
 
 Declare host sidebar placement through the validated v1 manifest. Set `movable: true` on a primary view to let users move it to Secondary and return it to its owning activity. My Tasks opts in. A package that uses this field requires a Core that recognizes it. The SDK component runs inside the existing isolated surface and has no access to the host contribution registry or action authorization. [Workbench view containers](WORKBENCH.md#view-containers)
 
+### Configurable table columns
+
+Use `@milo-platform/view/table` for both the table and its column manager. Pass the plugin translator, row renderer and bridge from the surrounding surface. Place the manager in a toolbar or the table’s `actions.header` snippet. Include the shared Popover and Tooltip sources in the plugin’s Tailwind scan.
+
+```svelte
+<script lang="ts">
+    import { ColumnManager, createTableColumns, DataTable } from "@milo-platform/view/table";
+
+    // Inside a component with bridge, t, items and cell supplied by the plugin.
+    const columns = createTableColumns("directory.people", () => [
+        { id: "name", title: t("name"), hideable: false },
+        { id: "email", title: t("email") },
+        { id: "phone", title: t("phone"), defaultVisible: false },
+    ], bridge.columnStorage);
+</script>
+
+<ColumnManager {columns} title={t("columns")} resetLabel={t("resetColumns")}
+    moveLabel={(title) => t("moveColumn", title)} hint={t("moveColumnHint")} />
+<DataTable {items} columns={columns.visible} keyOf={(item) => item.id} {cell} />
+```
+
+Choose a unique, stable table ID per directory. Translate only titles and controls. Keep column IDs unique and list former IDs in `previousIds` when an ID changes. New movable fields follow the saved order, removed fields are ignored and `reorderable: false` reserves a field’s schema position. At least one data column stays visible. Selection and action cells stay outside the managed columns. The caller retains sorting, row keys and selection. Users can drag a handle or focus it and press ↑ or ↓.
+
+Desktop supplies a per-plugin snapshot through `bridge.columnStorage` on connection. The host saves committed changes in the local profile, with a 128-character table ID limit and 65,536 characters of JSON per plugin. Reset removes only that table’s entry. The versioned payload contains column IDs in order and the hidden subset. Keep row values and translations out of IDs. Already open frames keep their own layout until reconnected. Older hosts and unavailable storage allow session-only changes. Other consumers can pass a synchronous `ColumnStorage` adapter or omit it for in-memory use.
+
 ## API version 1 package
 
 A package is an unpacked directory with a UTF-8 `manifest.json` and one or both entrypoints. The host stages a copy on the same filesystem and atomically installs it. It rejects symlinks, special files, traversal, unsupported platforms, invalid API or version values, conflicting IDs, unknown permissions and invalid contribution targets. Package files are limited to 64 MiB total and 512 entries. The manifest is limited to 64 KiB and the frontend HTML to 1 MiB.
