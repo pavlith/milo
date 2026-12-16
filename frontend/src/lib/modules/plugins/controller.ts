@@ -145,6 +145,7 @@ export function connectPlugins(
                             : undefined,
                     documentSource,
                     dialog: dialogProps?.(props),
+                    onDialogHeight: kind === "dialog" ? (height) => dialogProps?.(props).setHeight(height) : undefined,
                     subscribeData: (listener) => {
                         dataListeners.add(listener);
                         return () => { dataListeners.delete(listener); };
