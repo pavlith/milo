@@ -15,6 +15,7 @@
         drive: { icon: FileText, title: "A-very-long-document-filename-without-spaces.pdf", status: "File", label: "Type", value: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
         task: { icon: ListTodo, title: "Review shared sidebar geometry", status: "In progress", label: "Priority", value: "Normal" },
     };
+    const resourceID = $props.id();
     let resource = $state("task");
     let opened = $state(false);
     async function load(id: string) {
@@ -24,8 +25,8 @@
     }
 </script>
 
-<label class="grid gap-1" for="inspector-sample-resource">Inspector resource
-    <Select id="inspector-sample-resource" value={resource} onchange={(event) => { resource = event.currentTarget.value; opened = false; }}>
+<label class="grid gap-1" for={resourceID}>Inspector resource
+    <Select id={resourceID} value={resource} onchange={(event) => { resource = event.currentTarget.value; opened = false; }}>
         <option value="mail">Mail</option>
         <option value="contact">Contacts</option>
         <option value="drive">Drive</option>
