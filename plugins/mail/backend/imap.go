@@ -19,8 +19,8 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
+	"github.com/emersion/go-message"
 	_ "github.com/emersion/go-message/charset"
-	"github.com/emersion/go-message/mail"
 )
 
 const (
@@ -149,6 +149,7 @@ func fetchMailbox(ctx context.Context, config IMAPConfig, password string, roots
 	section := &imap.FetchItemBodySection{Peek: true, Partial: &imap.SectionPartial{Size: maxMessageBytes}}
 	fetch := client.Fetch(sequence, &imap.FetchOptions{
 		UID: true, Flags: true, Envelope: true, InternalDate: true, BodySection: []*imap.FetchItemBodySection{section},
+		BodyStructure: &imap.FetchItemBodyStructure{Extended: true},
 	})
 	defer fetch.Close()
 	seen := make(map[uint32]bool, count)
@@ -185,7 +186,10 @@ func readIMAPMessage(data *imapclient.FetchMessageData) Message {
 				if len(item.Envelope.From) != 0 {
 					message.From = mailHeader(item.Envelope.From[0].Addr())
 				}
+				message.knowledgeRecipients = knowledgeRecipients(item.Envelope)
 			}
+		case imapclient.FetchItemDataBodyStructure:
+			message.knowledgeAttachments = knowledgeAttachments(item.BodyStructure)
 		case imapclient.FetchItemDataBodySection:
 			if item.Literal != nil {
 				message.TextBody = plaintextPreview(io.LimitReader(item.Literal, maxMessageBytes))
@@ -206,29 +210,38 @@ func mailHeader(value string) string {
 }
 
 func plaintextPreview(input io.Reader) string {
-	reader, err := mail.CreateReader(input)
-	if reader == nil {
-		// A malformed or truncated header does not invalidate IMAP metadata.
-		return ""
-	}
-	defer reader.Close()
+	entity, err := message.Read(input)
 	if err != nil {
 		return ""
 	}
+	text, _ := readPlaintextEntity(entity, 16)
+	return text
+}
+
+func readPlaintextEntity(entity *message.Entity, depth int) (string, bool) {
+	mediaType, typeParams, err := entity.Header.ContentType()
+	disposition, dispositionParams, dispositionErr := entity.Header.ContentDisposition()
+	if depth == 0 || err != nil || (dispositionErr != nil && entity.Header.Has("Content-Disposition")) ||
+		strings.EqualFold(disposition, "attachment") || typeParams["name"] != "" || dispositionParams["filename"] != "" {
+		return "", false
+	}
+	if mediaType == "text/plain" {
+		// The raw prefix can end in the middle of a MIME part or encoding unit.
+		text, _ := io.ReadAll(io.LimitReader(entity.Body, maxTextBytes))
+		return boundedUTF8(string(text), maxTextBytes), true
+	}
+	parts := entity.MultipartReader()
+	if parts == nil {
+		return "", false
+	}
+	defer parts.Close()
 	for {
-		part, err := reader.NextPart()
+		part, err := parts.NextPart()
 		if err != nil {
-			return ""
+			return "", false
 		}
-		header, ok := part.Header.(*mail.InlineHeader)
-		if !ok {
-			continue
-		}
-		mediaType, _, err := header.ContentType()
-		if err == nil && mediaType == "text/plain" {
-			// The raw prefix can end in the middle of a MIME part or encoding unit.
-			text, _ := io.ReadAll(io.LimitReader(part.Body, maxTextBytes))
-			return boundedUTF8(string(text), maxTextBytes)
+		if text, found := readPlaintextEntity(part, depth-1); found {
+			return text, true
 		}
 	}
 }
@@ -292,11 +305,13 @@ func (s *Store) saveMailbox(ctx context.Context, accountID, name string, snapsho
 	}
 	uids := make([]uint32, 0, len(snapshot.messages))
 	for _, message := range snapshot.messages {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO messages (folder_id, uid, subject, sender, received_at, unread, flagged, text_body)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO messages (folder_id, uid, subject, sender, received_at, unread, flagged, text_body, knowledge_recipients, knowledge_attachments)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(folder_id, uid) DO UPDATE SET subject=excluded.subject, sender=excluded.sender,
-				received_at=excluded.received_at, unread=excluded.unread, flagged=excluded.flagged, text_body=excluded.text_body`,
-			folderID, message.UID, message.Subject, message.From, message.ReceivedAt, message.Unread, message.Flagged, message.TextBody); err != nil {
+				received_at=excluded.received_at, unread=excluded.unread, flagged=excluded.flagged, text_body=excluded.text_body,
+				knowledge_recipients=excluded.knowledge_recipients, knowledge_attachments=excluded.knowledge_attachments`,
+			folderID, message.UID, message.Subject, message.From, message.ReceivedAt, message.Unread, message.Flagged, message.TextBody,
+			message.knowledgeRecipients, message.knowledgeAttachments); err != nil {
 			return err
 		}
 		uids = append(uids, message.UID)

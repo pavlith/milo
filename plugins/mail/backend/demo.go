@@ -45,8 +45,8 @@ func (s *Store) SeedDemo(ctx context.Context) error {
 		{"milo-demo-inbox", "Your first inbox", "demo@example.invalid", "Open messages and browse folders to try the local Mail plugin.", 2, 0, 1796302800},
 		{"milo-demo-sent", "Example sent message", "demo@example.invalid", "A sample sent message. Nothing was transmitted.", 1, 0, 1796306400},
 	} {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO messages(folder_id,uid,subject,sender,received_at,unread,text_body)
-			VALUES (?,?,?,?,?,?,?)`, m.folder, m.uid, m.subject, m.sender, m.received, m.unread, m.body); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO messages(folder_id,uid,subject,sender,received_at,unread,text_body,knowledge_attachments)
+			VALUES (?,?,?,?,?,?,?,'attachments: none')`, m.folder, m.uid, m.subject, m.sender, m.received, m.unread, m.body); err != nil {
 			return err
 		}
 	}

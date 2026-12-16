@@ -86,7 +86,7 @@ func TestStoreRejectsPreReleaseSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	var version int
-	if err := store.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 2 {
+	if err := store.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 4 {
 		t.Fatalf("initial schema version: %d, %v", version, err)
 	}
 	if _, err := store.db.ExecContext(ctx, "PRAGMA user_version = 6"); err != nil {

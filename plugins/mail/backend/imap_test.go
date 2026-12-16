@@ -109,6 +109,11 @@ func TestIMAPInboxSync(t *testing.T) {
 	if err != nil || message.TextBody != "A plaintext fixture.\r\n" || !message.Unread {
 		t.Fatalf("unexpected message: %+v, %v", message, err)
 	}
+	var recipients, attachments string
+	if err := store.db.QueryRowContext(ctx, "SELECT knowledge_recipients,knowledge_attachments FROM messages WHERE id=?", first.ID).
+		Scan(&recipients, &attachments); err != nil || recipients != "to: reader@example.invalid\ncc: copy@example.invalid" || attachments != "attachments: none" {
+		t.Fatalf("unexpected knowledge headers: %q, %q, %v", recipients, attachments, err)
+	}
 	// Exercise actual verified flag writes, then re-sync from the server.
 	if err := store.setUnread(ctx, first.FolderID, []int64{first.ID}, false, credentials, roots); err != nil {
 		t.Fatal(err)
@@ -302,6 +307,11 @@ func TestIMAPPlaintextPreview(t *testing.T) {
 			"--example\r\nContent-Type: text/plain; charset=iso-8859-1\r\n" +
 			"Content-Transfer-Encoding: quoted-printable\r\n\r\nCaf=E9\r\n--example--\r\n", "Café"},
 		{"HTML only", "Content-Type: text/html\r\n\r\n<p>HTML</p>", ""},
+		{"named text attachment", "Content-Type: text/plain; name=notes.txt\r\nContent-Disposition: inline\r\n\r\nAttachment data", ""},
+		{"attached multipart", "Content-Type: multipart/mixed; boundary=example\r\n\r\n" +
+			"--example\r\nContent-Type: multipart/mixed; boundary=attached\r\nContent-Disposition: attachment\r\n\r\n" +
+			"--attached\r\nContent-Type: text/plain\r\n\r\nAttachment data\r\n--attached--\r\n" +
+			"--example\r\nContent-Type: text/plain\r\n\r\nMessage body\r\n--example--\r\n", "Message body"},
 		{"text limit", "\r\nx" + strings.Repeat("é", maxTextBytes/2), "x" + strings.Repeat("é", maxTextBytes/2-1)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -351,7 +361,7 @@ func (l fixtureLiteral) Size() int64 { return l.Reader.Size() }
 
 func appendFixture(t *testing.T, user *imapmemserver.User, subject string) {
 	t.Helper()
-	payload := "From: sender@example.invalid\r\nSubject: " + subject + "\r\n" +
+	payload := "From: sender@example.invalid\r\nTo: reader@example.invalid\r\nCc: copy@example.invalid\r\nBcc: private@example.invalid\r\nSubject: " + subject + "\r\n" +
 		"Content-Type: text/plain; charset=utf-8\r\n\r\nA plaintext fixture.\r\n"
 	if _, err := user.Append(inboxName, fixtureLiteral{strings.NewReader(payload)}, &imap.AppendOptions{Time: time.Now()}); err != nil {
 		t.Fatal(err)
