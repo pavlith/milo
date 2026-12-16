@@ -2,7 +2,7 @@ import {
     titleOf, validArguments, validID, type Action, type ActionRegistry, type Reference, type Translate,
 } from "@milo-platform/workbench/actions/registry";
 import type { SearchRegistry, Result } from "@milo-platform/workbench/search/registry";
-import { agentOwner, allowsTool, maxSearchResults, type ActionInfo, type Mode, type ToolCall, type ResourceContextApproval } from "./protocol.ts";
+import { agentOwner, allowsTool, maxSearchResults, type ActionInfo, type Mode, type ToolCall, type ResourceContextSelection } from "./protocol.ts";
 
 import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
 import { resourceAddress } from "../knowledge/discovery.ts";
@@ -17,7 +17,7 @@ export type Proposal = {
     title: string;
     detail: string;
     shareSearch?: boolean;
-    contextApproval?: ResourceContextApproval;
+    contextApproval?: ResourceContextSelection;
     run: (signal: AbortSignal, selection?: SearchSelection) => Promise<ToolResult>;
 };
 

@@ -484,6 +484,7 @@
     "agent.resourceContent": "Read resource content",
     "agent.shareRelations": "Include verified relations between the listed resources (up to 24 edges, depth 2)",
     "agent.shareContent": "Send live metadata and up to four plain-text fragments (up to 1024 bytes each) from the listed resources to the selected model provider. Fragments may include private notes or mail text. Total context is limited to 6000 JSON bytes and is sent once. Model replies remain in chat history.",
+    "agent.contentDependencies": "Sources used to compute this fragment",
     "agent.contentExcerpts": "Supplied content excerpts",
     "agent.contentPartial": "Partial excerpt"
 }

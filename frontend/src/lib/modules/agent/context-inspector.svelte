@@ -50,6 +50,19 @@
                         <ResourceLink label={names.get(address) || address} {address} {disabled} locale={$language} open={() => open(address)} />
                         <small>{address}#{excerpt.fragmentId} · {$t("knowledge.revision")}: {excerpt.revision}{excerpt.partial ? " · " + $t("agent.contentPartial") : ""}</small>
                         <p class="whitespace-pre-wrap wrap-anywhere">{excerpt.text}</p>
+                        {#if excerpt.dependencies?.length}
+                            <small>{$t("agent.contentDependencies")}</small>
+                            <ul>
+                                {#each excerpt.dependencies as dependency (resourceURI(dependency.ref))}
+                                    {@const dependencyAddress = resourceURI(dependency.ref)}
+                                    <li>
+                                        <ResourceLink label={names.get(dependencyAddress) || dependencyAddress} address={dependencyAddress}
+                                            {disabled} locale={$language} open={() => open(dependencyAddress)} />
+                                        <small>{dependencyAddress} · {$t("knowledge.revision")}: {dependency.revision}</small>
+                                    </li>
+                                {/each}
+                            </ul>
+                        {/if}
                     </li>
                 {/each}
             </ul>

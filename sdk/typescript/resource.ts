@@ -95,32 +95,55 @@ export function parseResourceDescriptor(value: unknown, expected?: ResourceRef):
 }
 
 /** Host-only, revision-bound disclosure contract. Search results confer no access. */
-export type ResourceContentRequest = { version: 1; ref: ResourceRef; revision: string; maxBytes: number };
+export type ResourceContentDependency = { ref: ResourceRef; revision: string };
+export type ResourceContentRequest = { version: 1; ref: ResourceRef; revision: string; maxBytes: number; dependencies?: ResourceContentDependency[] };
 export type ResourceContent = { version: 1; ref: ResourceRef; revision: string } & (
-    { supported: true; fragmentId: string; kind: "text"; text: string; partial: boolean } |
-    { supported: false; fragmentId?: never; kind?: never; text: ""; partial: false }
+    { supported: true; fragmentId: string; kind: "text"; text: string; partial: boolean; dependencies?: ResourceContentDependency[] } |
+    { supported: false; fragmentId?: never; kind?: never; text: ""; partial: false; dependencies?: never }
 );
 
 export const maxResourceContentBytes = 8192;
+export const maxResourceContentDependencies = 8;
 const fragmentIdPattern = /^[a-z0-9][a-z0-9_-]*$/;
 
+function validContentRevision(value: unknown): value is string {
+    return projectionText(value, maxResourceRevisionBytes) && /[^\p{White_Space}]/u.test(value);
+}
+
+function validContentDependencies(value: unknown, source: ResourceRef): value is ResourceContentDependency[] | undefined {
+    if (value === undefined) return true;
+    if (!Array.isArray(value) || value.length > maxResourceContentDependencies) return false;
+    const seen = new Set([resourceURI(source)]);
+    for (const dependency of value) {
+        if (!object(dependency) || !onlyKeys(dependency, ["ref", "revision"]) || !projectionRef(dependency.ref) ||
+            dependency.ref.owner !== source.owner || !validContentRevision(dependency.revision)) return false;
+        const address = resourceURI(dependency.ref);
+        if (seen.has(address)) return false;
+        seen.add(address);
+    }
+    return true;
+}
+
 export function validResourceContentRequest(value: unknown): value is ResourceContentRequest {
-    return object(value) && onlyKeys(value, ["version", "ref", "revision", "maxBytes"]) &&
-        value.version === 1 && projectionRef(value.ref) &&
-        projectionText(value.revision, maxResourceRevisionBytes) && /[^\p{White_Space}]/u.test(value.revision) &&
+    return object(value) && onlyKeys(value, ["version", "ref", "revision", "maxBytes", "dependencies"]) &&
+        value.version === 1 && projectionRef(value.ref) && validContentRevision(value.revision) &&
         typeof value.maxBytes === "number" && Number.isInteger(value.maxBytes) &&
-        value.maxBytes > 0 && value.maxBytes <= maxResourceContentBytes;
+        value.maxBytes > 0 && value.maxBytes <= maxResourceContentBytes && validContentDependencies(value.dependencies, value.ref);
 }
 
 export function validResourceContent(value: unknown, request: ResourceContentRequest): value is ResourceContent {
     if (!validResourceContentRequest(request) || !object(value) ||
-        !onlyKeys(value, ["version", "ref", "revision", "supported", "fragmentId", "kind", "text", "partial"]) ||
+        !onlyKeys(value, ["version", "ref", "revision", "supported", "fragmentId", "kind", "text", "partial", "dependencies"]) ||
         value.version !== request.version || !projectionRef(value.ref) || !sameRef(value.ref, request.ref) ||
         value.revision !== request.revision || !projectionText(value.text, request.maxBytes)) return false;
-    return value.supported === true
-        ? matches(value.fragmentId, fragmentIdPattern, 64) && value.kind === "text" && typeof value.partial === "boolean"
-        : value.supported === false && !Object.hasOwn(value, "fragmentId") && !Object.hasOwn(value, "kind") &&
-          value.text === "" && value.partial === false;
+    if (value.supported === false) {
+        return !Object.hasOwn(value, "fragmentId") && !Object.hasOwn(value, "kind") && !Object.hasOwn(value, "dependencies") &&
+            value.text === "" && value.partial === false;
+    }
+    return value.supported === true && matches(value.fragmentId, fragmentIdPattern, 64) &&
+        value.kind === "text" && typeof value.partial === "boolean" && validContentDependencies(value.dependencies, value.ref) &&
+        (value.dependencies?.every(dependency => request.dependencies?.some(pinned =>
+            sameRef(dependency.ref, pinned.ref) && dependency.revision === pinned.revision)) ?? true);
 }
 
 /** Directed, source-owner-published edge. Its identity is (source, target, kind).

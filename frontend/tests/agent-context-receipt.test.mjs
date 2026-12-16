@@ -11,7 +11,8 @@ const graph = { version: 1, seed: ref, nodes: [{ resource: { ref, title: "A", re
 const json = JSON.stringify(graph), bytes = new TextEncoder().encode(json).length;
 const reply = { role: "assistant", content: "See [[source:" + address + "]]" };
 const context = { callId: "c", json, bytes, estimatedTokens: Math.ceil(bytes / 3) + 32 };
-const request = { mode: "ask", provider: "api", messages: [], resourceContext: { callId: "c", handle: "r1", scope: [{ handle: "r1", address }] } };
+const request = { mode: "ask", provider: "api", messages: [], resourceContext: { callId: "c", handle: "r1", relations: false, approvalId: "9f1f9096-fb8f-4650-ae26-b64cd1625ec9",
+    approvedAt: 123, recipient: { provider: "api" }, scope: [{ handle: "r1", address }] } };
 const raw = (value = context) => JSON.stringify({ reply, context: value });
 
 test("native receipt is validated against exact approval and budget and separated from model history", () => {
@@ -86,4 +87,27 @@ test("TypeScript and Go resource content contracts share wire fixtures", () => {
     assert.equal(validResourceContent({ ...available, text: "界界" }, request), false);
     assert.equal(validResourceContent({ ...available, revision: "r2" }, request), false);
     assert.equal(validResourceContent({ ...unavailable, kind: "text" }, request), false);
+});
+
+test("computed fragments must bind exactly to approved outgoing source revisions", () => {
+    const target = { ...ref, id: "dependency" };
+    const scope = [...request.resourceContext.scope, { handle: "r2", address: "milo://example.notes/block/dependency" }];
+    const approved = { ...request, resourceContext: { ...request.resourceContext, content: true, relations: true, scope } };
+    const receiptGraph = { ...graph, incomingIndexed: true,
+        nodes: [...graph.nodes, { resource: { ref: target, title: "B", revision: "r2" }, depth: 1 }],
+        edges: [{ source: ref, target, kind: "references" }] };
+    const excerpt = { version: 1, ref, revision: "r1", supported: true, fragmentId: "body", kind: "text",
+        text: "Sum = 12", partial: false, dependencies: [{ ref: target, revision: "r2" }] };
+    const envelope = (fragment, graph = receiptGraph) => {
+        const json = JSON.stringify({ graph, contents: [fragment], truncated: false, incomplete: false });
+        const bytes = new TextEncoder().encode(json).length;
+        return raw({ callId: "c", json, bytes, estimatedTokens: Math.ceil(bytes / 3) + 32 });
+    };
+    assert.deepEqual(decodeCompletion(envelope(excerpt), approved).receipt.content.excerpts, [excerpt]);
+    for (const dependencies of [[{ ref: target, revision: "old" }], [{ ref, revision: "r1" }],
+        [{ ref: { ...target, id: "foreign" }, revision: "r2" }], [...excerpt.dependencies, ...excerpt.dependencies]]) {
+        assert.throws(() => decodeCompletion(envelope({ ...excerpt, dependencies }), approved));
+    }
+    const withoutRelations = { ...approved, resourceContext: { ...approved.resourceContext, relations: false } };
+    assert.throws(() => decodeCompletion(envelope(excerpt, graph), withoutRelations));
 });

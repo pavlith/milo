@@ -1,4 +1,4 @@
-import { parseResourceRef, resourceURI, validResourceContent, type ResourceProjection, type ResourceContent } from "@milo-platform/plugin-ui/resource";
+import { parseResourceRef, resourceURI, validResourceContent, maxResourceContentDependencies, type ResourceProjection, type ResourceContent } from "@milo-platform/plugin-ui/resource";
 import { parseAIContext, type AIContextRequest, type AIContextResult } from "../knowledge/ai-context.ts";
 import { decodeReply, type Completion, type Message } from "./protocol.ts";
 
@@ -42,14 +42,22 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
     const allowed = new Set(approval.scope.map(item => item.address));
     if (!graph || graph.nodes.some(node => !allowed.has(resourceURI(node.resource.ref)))) throw Error("Invalid context sources");
     if (content) {
+        const nodes = new Map(graph.nodes.map(({ resource }) => [resourceURI(resource.ref), resource]));
         const seen = new Set<string>();
         for (const item of content.excerpts) {
-            const node = graph.nodes.find(n => resourceURI(n.resource.ref) === resourceURI(item?.ref));
-            if (!node || !validResourceContent(item, {
-                version: 1, ref: node.resource.ref, revision: node.resource.revision, maxBytes: 1024,
+            const address = resourceURI(item?.ref);
+            const resource = nodes.get(address);
+            if (!resource || seen.has(address)) throw Error("Invalid content source");
+            const outgoing = new Set(graph.edges
+                .filter(edge => resourceURI(edge.source) === address && edge.target.owner === resource.ref.owner)
+                .map(edge => resourceURI(edge.target)));
+            const dependencies = [...outgoing].sort().flatMap(target => {
+                const dependency = nodes.get(target);
+                return dependency?.revision ? [{ ref: dependency.ref, revision: dependency.revision }] : [];
+            }).slice(0, maxResourceContentDependencies);
+            if (!validResourceContent(item, {
+                version: 1, ref: resource.ref, revision: resource.revision, maxBytes: 1024, dependencies,
             }) || !item.supported) throw Error("Invalid content excerpt");
-            const address = resourceURI(item.ref);
-            if (seen.has(address)) throw Error("Invalid content source");
             seen.add(address);
         }
     }
@@ -84,9 +92,9 @@ export function citationParts(text: string, sources: readonly ContextSource[]): 
         .map(source => [source.address + "#" + source.excerpt!.fragmentId, source]));
     const parts: CitationPart[] = [];
     let cursor = 0;
-    for (const match of text.matchAll(/\[\[(source|content|fragment):(milo:\/\/[^\s\[\]]{1,485})\]\]/g)) {
+    for (const match of text.matchAll(/\[\[(source|fragment):(milo:\/\/[^\s\[\]]{1,485})\]\]/g)) {
         const source = match[1] === "fragment" ? fragments.get(match[2]) : known.get(match[2]);
-        if (!source || (match[1] === "content" && !source.excerpt) || match.index === undefined) continue;
+        if (!source || match.index === undefined) continue;
         if (match.index > cursor) parts.push({ text: text.slice(cursor, match.index) });
         parts.push({ text: "[" + source.number + "]", source });
         cursor = match.index + match[0].length;
