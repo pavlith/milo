@@ -2,6 +2,7 @@ package backend
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"io"
 	"strconv"
@@ -36,6 +37,7 @@ type fileProvider interface {
 	list(context.Context, browseRequest) (Directory, error)
 	entry(context.Context, string) (Entry, error)
 	apply(context.Context, fileOperation, Ref) (*Entry, error)
+	downloadEntry(context.Context, Entry) (io.ReadCloser, error)
 }
 
 type streamProvider interface {
@@ -142,6 +144,66 @@ func (p localProvider) entry(ctx context.Context, id string) (Entry, error) {
 	}
 	return entry, nil
 }
+
+// downloadEntry pins the local version selected by the caller.
+func (p localProvider) downloadEntry(ctx context.Context, entry Entry) (io.ReadCloser, error) {
+	if entry.Kind != "file" || entry.Trashed || entry.Size < 0 || entry.Version < 1 {
+		return nil, errUnsupported
+	}
+	request := ReadRequest{ID: entry.ID, Version: entry.Version}
+	info, err := p.store.FileInfo(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	if info.Size != entry.Size {
+		return nil, failure("fileChanged")
+	}
+	return io.NopCloser(&localDownloadReader{ctx: ctx, store: p.store, request: request, size: info.Size}), nil
+}
+
+type localDownloadReader struct {
+	ctx     context.Context
+	store   *Store
+	request ReadRequest
+	size    int
+	pending []byte
+}
+
+func (r *localDownloadReader) Read(buffer []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	if len(buffer) == 0 {
+		return 0, nil
+	}
+	if len(r.pending) == 0 {
+		if r.request.Offset == r.size {
+			return 0, io.EOF
+		}
+		block, err := r.store.Read(r.ctx, r.request)
+		if err != nil {
+			return 0, err
+		}
+		data, err := base64.StdEncoding.DecodeString(block.Data)
+		if err != nil || len(data) == 0 || block.Next != r.request.Offset+len(data) || block.Next > r.size {
+			return 0, failure("fileChanged")
+		}
+		r.request.Offset = block.Next
+		r.pending = data
+	}
+	n := copy(buffer, r.pending)
+	r.pending = r.pending[n:]
+	return n, nil
+}
+
+func (y *yandexProvider) downloadEntry(ctx context.Context, entry Entry) (io.ReadCloser, error) {
+	if entry.Kind != "file" || entry.Trashed {
+		return nil, errUnsupported
+	}
+	return y.download(ctx, entry.ID)
+}
+
+var _ fileProvider = localProvider{}
 
 func (p localProvider) apply(ctx context.Context, op fileOperation, ref Ref) (*Entry, error) {
 	parent := op.Parent
