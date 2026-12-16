@@ -818,3 +818,29 @@ Mail can supply only the locally cached preview and attachment metadata. Existin
 normal sync before Knowledge can disclose body text. Drive supports local
 entries and has no trusted file-text extraction path. Contact organizations
 that are separate resources require their own exact scope.
+
+
+## LC13a — resource content consolidation (partial)
+
+The Go SDK now validates the first passage and each additional leaf against
+the same revision-bound request without allocating a flattened assembly
+slice. The TypeScript SDK represents additional passages as supported leaf
+fragments, not recursive resource responses, and validates single and
+multiple passages through the same entry point.
+
+The shared resource-content wire fixture covers an exact aggregate UTF-8
+byte limit and rejects duplicate fragment IDs, overflow, stale revisions,
+different identities, nesting, unapproved dependency revisions, unsupported
+children, excess fragment counts and unavailable responses with content.
+
+The current wire format still uses the first passage plus `additional`.
+The atomic migration to a `fragments` array across both SDKs, the Knowledge
+service, Agent and all first-party providers remains open. This increment
+does not change database schemas, approval scopes, public dependencies or
+the protocol version.
+
+Verification: the changed Go wire test passed in an isolated standard-library
+package using the exact committed source and fixture. The committed
+TypeScript resource module passed standalone strict type checking, and the
+shared fixture assertions passed with Node. Full repository checks, bindings
+and Linux production builds are not covered by these isolated checks.
