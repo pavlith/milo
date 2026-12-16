@@ -21,10 +21,11 @@ func DesktopHandler() milo.Handler {
 func handler(open func(context.Context, string) (*Store, error), desktop bool) milo.Handler {
 	operations := local.Operations[*Store]{
 		Integrations: map[string]func(*Store, context.Context, json.RawMessage) (protocol.IntegrationResult, error){
-			"reference-search": searchReferences,
-			"reference-open": openReference,
-			"knowledge-resolve": resolveKnowledge,
-			"knowledge-index-changes": knowledgeIndexChanges,
+			"reference-search":           searchReferences,
+			"reference-open":             openReference,
+			"knowledge-resolve":          resolveKnowledge,
+			"knowledge-index-changes":    knowledgeIndexChanges,
+			"knowledge-resource-content": knowledgeContent,
 		},
 		Actions: map[string]func(*Store, context.Context, map[string]string) error{
 			"folder":        local.ActionJSON((*Store).Folder),
@@ -59,7 +60,7 @@ func handler(open func(context.Context, string) (*Store, error), desktop bool) m
 				for _, item := range page.Items[:cap(results)] {
 					results = append(results, protocol.Result{ID: item.ID, Title: item.Name,
 						Resource: (protocol.ResourceRef{Owner: ID, Type: "entry", ID: item.ID}).URI(),
-						Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": item.ID}}})
+						Action:   &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": item.ID}}})
 				}
 				if s.desktop != nil && len(results) < query.Limit && strings.TrimSpace(query.Query) != "" {
 					results = append(results, s.desktop.searchCloud(ctx, query.Query, query.Limit-len(results))...)

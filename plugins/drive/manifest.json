@@ -236,6 +236,10 @@
                     {
                         "name": "index-changes",
                         "handler": "pavlith.drive.knowledge-index-changes"
+                    },
+                    {
+                        "name": "resource-content",
+                        "handler": "pavlith.drive.knowledge-resource-content"
                     }
                 ]
             },
