@@ -7,13 +7,13 @@
     import { sizeLabel, type Entry } from "../../shared/client";
     import { cloudRoot, type DesktopClient } from "../../shared/desktop-client";
     import { errorLabel } from "../../shared/desktop-presentation";
+    import { isPreviewImage, readPreview, previewImageURL } from "./preview";
     import { translator, type Locale } from "../../shared/i18n";
 
     let { client, locale, entry }: { client: DesktopClient; locale: Locale; entry: Entry } = $props();
     let t = $derived(translator(locale));
-    const images = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"];
     let canPreview = $derived(entry.size <= 1024 * 1024 &&
-        (images.includes(entry.mime) || entry.mime.startsWith("text/") || ["application/json", "application/xml"].includes(entry.mime)));
+        (isPreviewImage(entry.mime) || entry.mime.startsWith("text/") || ["application/json", "application/xml"].includes(entry.mime)));
     let busy = $state(false);
     let failed = $state("");
     let image = $state("");
@@ -38,29 +38,9 @@
     }
     async function preview() {
         await run(async signal => {
-            const id = entry.id;
-            const first = await client.preview(id, false, "", 0, signal);
-            if (!Number.isSafeInteger(first.size) || first.size < 0 || first.size > 1024 * 1024) throw new Error("Invalid preview size");
-            const bytes = new Uint8Array(first.size);
-            let block = first;
-            let offset = 0;
-            while (true) {
-                signal.throwIfAborted();
-                const data = atob(block.data);
-                if (block.size !== first.size || block.mime !== first.mime || block.ticket !== first.ticket ||
-                    block.next !== offset + data.length || block.next > bytes.length ||
-                    (data.length === 0 && offset !== bytes.length)) throw new Error("Invalid preview block");
-                for (let i = 0; i < data.length; i++) bytes[offset + i] = data.charCodeAt(i);
-                offset = block.next;
-                if (offset === bytes.length) break;
-                if (!first.ticket) throw new Error("Missing preview ticket");
-                block = await client.preview(id, false, first.ticket, offset, signal);
-            }
-            signal.throwIfAborted();
-            if (images.includes(first.mime)) {
-                let binary = "";
-                for (let start = 0; start < bytes.length; start += 4096) binary += String.fromCharCode(...bytes.subarray(start, start + 4096));
-                image = "data:" + first.mime + ";base64," + btoa(binary);
+            const { mime, bytes } = await readPreview(client, entry.id, false, signal);
+            if (isPreviewImage(mime)) {
+                image = previewImageURL(mime, bytes);
                 content = undefined;
             } else {
                 content = new TextDecoder().decode(bytes);

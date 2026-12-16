@@ -4,10 +4,10 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { EntityActionMenu } from "@milo-platform/ui/action-menu";
     import { SearchInput } from "@milo-platform/ui/search-input";
-    import { FilterButton } from "@milo-platform/view/filters";
+    import { FilterButton, ValueSelector } from "@milo-platform/view/filters";
     import { ListView, ListItem } from "@milo-platform/view/list";
     import { CollectionView } from "@milo-platform/plugin-ui/view";
-    import { ViewSelector } from "@milo-platform/view/layout";
+    import Thumbnail from "./thumbnail.svelte";
     import { Breadcrumbs } from "@milo-platform/ui/breadcrumbs";
     import FileOperation from "../../shared/file-operation.svelte";
     import { entryActions, errorLabel, resourceKey } from "../../shared/desktop-presentation";
@@ -15,7 +15,7 @@
     import { DateValue, EntityLabel, EntityLink } from "@milo-platform/view/presentation";
     import { paged } from "@milo-platform/view/pagination";
     import { sizeLabel, type Entry, type PathItem } from "../../shared/client";
-    import { desktopClient, cloudTrash, cloudShared, cloudRecent, isCloud, rootFor, type Bridge, type Preferences } from "../../shared/desktop-client";
+    import { desktopClient, cloudTrash, cloudShared, cloudRecent, isCloud, rootFor, type Bridge, type Preferences, type Layout } from "../../shared/desktop-client";
     import { translator, type Locale } from "../../shared/i18n";
     import FileIcon from "@lucide/svelte/icons/file";
     import FolderIcon from "@lucide/svelte/icons/folder";
@@ -29,7 +29,8 @@
     let foldersFirst = $state(true);
     let search = $state("");
     let global = $state(false);
-    let layout = $state<"list" | "table">("table");
+    let layout = $state<Layout>("table");
+    const layouts: readonly Layout[] = ["table", "list", "grid"];
     let path = $state.raw<PathItem[]>([]);
     const cloud = $derived(isCloud(resource));
     const trash = $derived(resource === "trash" || resource === cloudTrash);
@@ -101,7 +102,7 @@
         const scope = new AbortController();
         const loadPrefs = () => void client.preferences(scope.signal).then(value => {
             if (!scope.signal.aborted) {
-                if (!prefs) layout = value.layout === "list" ? "list" : "table";
+                if (!prefs || prefs.layout !== value.layout) layout = value.layout;
                 prefs = value;
                 foldersFirst = value.foldersFirst;
             }
@@ -112,6 +113,9 @@
         return () => { scope.abort(); release(); refresh(); };
     });
     function refresh() { void entries.refresh(); }
+    function changeLayout(value: Layout) {
+        layout = value;
+    }
 </script>
 
 <section class="plugin-page plugin-stack" aria-label={t("title")}>
@@ -158,6 +162,27 @@
         <CollectionView page={entries} loading={t("loading")} failed={t("failed")} empty={t("empty")}
             searching={!!search.trim()} noResults={t(cloudSearch && entries.next ? "searchMoreHint" : "noResults")} retry={retryEntries}
             next={entries.next ? { label: t(cloudSearch ? "continueSearch" : "more"), load: entries.more } : undefined}>
+            {#if layout === "grid"}
+                <div class="drive-grid">
+                    {#each rows as entry (entry.id)}
+                        <article class="drive-tile">
+                            {#if entry.trashed}
+                                <Thumbnail {client} {entry} enabled={false} />
+                            {:else}
+                                <button type="button" class="drive-tile-preview" aria-label={t("open") + " · " + entry.name}
+                                    onclick={() => open(entry)}>
+                                    <Thumbnail {client} {entry} enabled={prefs?.images ?? true} />
+                                </button>
+                            {/if}
+                            <div class="drive-tile-info">
+                                <div class="drive-tile-name">{@render nameCell(entry)}</div>
+                                {@render rowActions(entry)}
+                            </div>
+                            <small>{entry.kind === "folder" ? t("folder") : sizeLabel(entry.size, locale)}</small>
+                        </article>
+                    {/each}
+                </div>
+            {:else}
             <ListView items={rows} keyOf={entry => entry.id}>
                 {#snippet row(entry)}
                     <ListItem class="plugin-list-row">
@@ -167,6 +192,7 @@
                     </ListItem>
                 {/snippet}
             </ListView>
+            {/if}
         </CollectionView>
     {/if}
 </section>
@@ -192,4 +218,16 @@
 {#snippet searchControl()}<SearchInput value={search} label={t(cloud && global && writable ? "searchAll" : cloud ? "filterLoaded" : "filterInView")} clearLabel={t("clear")} maxlength={192} change={value => { search = value; }} />
     {#if writable}<FilterButton label={t("searchAll")} active={global} onclick={() => { global = !global; }} />{/if}
 {/snippet}
-{#snippet viewControl()}<ViewSelector label={t("view")} value={layout} list={t("list")} table={t("table")} change={value => { layout = value; }} />{/snippet}
+{#snippet viewControl()}<ValueSelector label={t("view")} value={layout}
+    options={layouts.map(value => ({ value, label: t(value) }))} change={changeLayout} />{/snippet}
+
+<style>
+    .drive-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: var(--milo-space-3); }
+    .drive-tile { min-inline-size: 0; display: grid; gap: var(--milo-space-1); padding: var(--milo-space-2);
+        border: 1px solid var(--milo-border, currentColor); border-radius: 0.5rem; }
+    .drive-tile-preview { display: block; inline-size: 100%; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+    .drive-tile-preview:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+    .drive-tile-info { display: flex; align-items: center; justify-content: space-between; gap: var(--milo-space-1); min-inline-size: 0; }
+    .drive-tile-name { min-inline-size: 0; overflow-wrap: anywhere; }
+    .drive-tile small { overflow-wrap: anywhere; }
+</style>

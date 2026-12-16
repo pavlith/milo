@@ -45,7 +45,7 @@ func (d *desktopDrive) preview(ctx context.Context, req desktopRequest) (preview
 	account := d.accountContext
 	for _, item := range d.previews {
 		if item.resource == req.Resource && item.thumbnail == req.Thumbnail && item.expires.After(time.Now()) &&
-			(req.Ticket == item.ticket || (req.Ticket == "" && req.Thumbnail && req.Offset == 0)) {
+			req.Ticket != "" && req.Ticket == item.ticket {
 			d.mu.Unlock()
 			return item.block(req.Offset)
 		}
