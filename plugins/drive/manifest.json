@@ -206,6 +206,16 @@
     "capabilities": {
         "provides": [
             {
+                "id": "milo.knowledge.resource",
+                "version": 1,
+                "operations": [
+                    {
+                        "name": "resolve",
+                        "handler": "pavlith.drive.knowledge-resolve"
+                    }
+                ]
+            },
+            {
                 "id": "drive.references",
                 "version": 1,
                 "operations": [

@@ -8,59 +8,109 @@ import (
 	"github.com/pavlith/milo/services/knowledge"
 )
 
+func validKnowledgeProvider(provider protocol.CapabilityProvider) bool {
+	if provider.Version != 1 || len(provider.Operations) < 1 || len(provider.Operations) > 2 {
+		return false
+	}
+	resolve, relations := false, false
+	for _, op := range provider.Operations {
+		if op.Action != "" {
+			return false
+		}
+		switch op.Name {
+		case "resolve":
+			if resolve {
+				return false
+			}
+			resolve = true
+		case "relations":
+			if relations {
+				return false
+			}
+			relations = true
+		default:
+			return false
+		}
+	}
+	return resolve
+}
+
 // registerKnowledge binds the declared provider to the actual activation.
-// No owner identity, handler ID or authorization comes from a model or UI.
 func (h *Host) registerKnowledge(a *session) error {
 	if h.services.Knowledge == nil || a.backend == nil || !a.grant(integrationProvide) || a.Manifest.Capabilities == nil {
 		return nil
 	}
 	for _, provider := range a.Manifest.Capabilities.Provides {
-		if provider.ID != protocol.KnowledgeCapabilityID || provider.Version != 1 {
+		if provider.ID != protocol.KnowledgeCapabilityID {
 			continue
 		}
-		if len(provider.Operations) != 1 || provider.Operations[0].Name != "resolve" ||
-			provider.Operations[0].Action != "" || !owns(a.Manifest.ID, provider.Operations[0].Handler) {
+		if !validKnowledgeProvider(provider) {
 			return knowledge.ErrInvalid
 		}
-		handler := provider.Operations[0].Handler
-		_, err := h.services.Knowledge.AttachOwner(&a.scope, a.Manifest.ID,
+		var resolveHandler, relationHandler string
+		for _, op := range provider.Operations {
+			if !owns(a.Manifest.ID, op.Handler) {
+				return knowledge.ErrInvalid
+			}
+			if op.Name == "resolve" {
+				resolveHandler = op.Handler
+			} else {
+				relationHandler = op.Handler
+			}
+		}
+		var snapshot knowledge.RelationResolver
+		if relationHandler != "" {
+			snapshot = func(ctx context.Context, ref protocol.ResourceRef) (protocol.ResourceRelations, error) {
+				var result protocol.ResourceRelations
+				err := callKnowledge(ctx, a, relationHandler, ref, &result)
+				return result, err
+			}
+		}
+		_, err := h.services.Knowledge.AttachProvider(&a.scope, a.Manifest.ID,
 			func(ctx context.Context, ref protocol.ResourceRef) (knowledge.Resource, error) {
-				return resolveKnowledge(ctx, a, handler, ref)
-			})
+				return resolveKnowledge(ctx, a, resolveHandler, ref)
+			}, snapshot)
 		return err
 	}
 	return nil
 }
 
-func resolveKnowledge(ctx context.Context, a *session, handler string, ref protocol.ResourceRef) (knowledge.Resource, error) {
+func callKnowledge(ctx context.Context, a *session, handler string, ref protocol.ResourceRef, output any) error {
 	if !a.ready.Load() || a.ctx.Err() != nil || !a.backend.available() || ref.Owner != a.Manifest.ID {
-		return knowledge.Resource{}, knowledge.ErrUnavailable
+		return knowledge.ErrUnavailable
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stop := context.AfterFunc(a.ctx, cancel)
 	defer stop()
 	if a.ctx.Err() != nil {
-		return knowledge.Resource{}, knowledge.ErrUnavailable
+		return knowledge.ErrUnavailable
 	}
 	input, err := json.Marshal(ref)
 	if err != nil {
-		return knowledge.Resource{}, err
+		return err
 	}
 	reply, err := a.backend.integration(ctx, protocol.DataRequest{ID: handler, Input: input})
 	if ctx.Err() != nil {
-		return knowledge.Resource{}, ctx.Err()
+		return ctx.Err()
 	}
 	if !a.ready.Load() || a.ctx.Err() != nil {
-		return knowledge.Resource{}, knowledge.ErrUnavailable
+		return knowledge.ErrUnavailable
 	}
 	if err != nil {
-		return knowledge.Resource{}, err
+		return err
 	}
-	var result protocol.ResourceLookup
 	if reply.Action != nil || len(reply.Value) > protocol.MaxDataReply ||
-		protocol.Decode(reply.Value, &result) != nil {
-		return knowledge.Resource{}, knowledge.ErrInvalid
+		protocol.Decode(reply.Value, output) != nil {
+		return knowledge.ErrInvalid
+	}
+	return nil
+}
+
+func resolveKnowledge(ctx context.Context, a *session, handler string, ref protocol.ResourceRef) (knowledge.Resource, error) {
+	var result protocol.ResourceLookup
+	if err := callKnowledge(ctx, a, handler, ref, &result); err != nil {
+		return knowledge.Resource{}, err
 	}
 	switch result.Status {
 	case "missing":

@@ -17,11 +17,18 @@ type Owner struct {
 	cancel  context.CancelFunc
 	resolve Resolver
 	refresh chan struct{}
+	relations RelationResolver
+	snapshotGate chan struct{}
 }
 
 // AttachOwner is for trusted composition code only. The caller must bind the
 // owner to an authenticated module or plugin activation, never request JSON.
 func (s *Service) AttachOwner(scope *lifecycle.Scope, id string, resolve Resolver) (*Owner, error) {
+	return s.AttachProvider(scope, id, resolve, nil)
+}
+
+// AttachProvider adds an optional complete outgoing relation reader.
+func (s *Service) AttachProvider(scope *lifecycle.Scope, id string, resolve Resolver, relations RelationResolver) (*Owner, error) {
 	if scope == nil || resolve == nil || !(protocol.ResourceRef{Owner: id, Type: "resource", ID: "1"}).Valid() {
 		return nil, ErrInvalid
 	}
@@ -31,7 +38,7 @@ func (s *Service) AttachOwner(scope *lifecycle.Scope, id string, resolve Resolve
 		return nil, ErrUnavailable
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
-	owner := &Owner{service: s, id: id, ctx: ctx, cancel: cancel, resolve: resolve, refresh: make(chan struct{}, 1)}
+	owner := &Owner{service: s, id: id, ctx: ctx, cancel: cancel, resolve: resolve, refresh: make(chan struct{}, 1), relations: relations, snapshotGate: make(chan struct{}, 1)}
 	if err := scope.Add(func(context.Context) error {
 		s.mu.Lock()
 		defer s.mu.Unlock()

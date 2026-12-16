@@ -16,3 +16,18 @@ type ResourceLookup struct {
 	Status   string              `json:"status"`
 	Resource *ResourceProjection `json:"resource,omitempty"`
 }
+
+// ResourceEdge is a domain-owned outgoing edge from a snapshot's source.
+type ResourceEdge struct {
+	Target ResourceRef `json:"target"`
+	Kind   string      `json:"kind"`
+}
+
+const MaxResourceEdges = 64
+
+// ResourceRelations is a complete outgoing snapshot, not a partial page.
+// Edges must be a non-null array; an empty array explicitly removes old edges.
+type ResourceRelations struct {
+	Source ResourceRef    `json:"source"`
+	Edges  []ResourceEdge `json:"edges"`
+}

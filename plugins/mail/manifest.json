@@ -215,6 +215,16 @@
     "capabilities": {
         "provides": [
             {
+                "id": "milo.knowledge.resource",
+                "version": 1,
+                "operations": [
+                    {
+                        "name": "resolve",
+                        "handler": "pavlith.mail.knowledge-resolve"
+                    }
+                ]
+            },
+            {
                 "id": "mail.compose",
                 "version": 1,
                 "operations": [

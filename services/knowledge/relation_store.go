@@ -45,7 +45,7 @@ func (s *store) link(ctx context.Context, relation Relation) error {
 			}
 		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO relations(source_owner,source_type,source_id,target_owner,target_type,target_id,kind)
- VALUES(?,?,?,?,?,?,?) ON CONFLICT(source_owner,source_type,source_id,target_owner,target_type,target_id,kind) DO NOTHING`, relationArgs(relation)...)
+ VALUES(?,?,?,?,?,?,?) ON CONFLICT(source_owner,source_type,source_id,target_owner,target_type,target_id,kind) DO UPDATE SET projected=0`, relationArgs(relation)...)
 		return err
 	})
 }

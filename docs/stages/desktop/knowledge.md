@@ -107,11 +107,42 @@ Verification: host lifecycle, capability validation, task projection and
 refresh/reconciliation tests added; SDK, Go, Linux CI and native acceptance
 remain pending.
 
+## K03b.2 — domain relation snapshots
+
+The host-only capability now optionally declares a second read-only operation,
+relations, returning a complete outgoing snapshot (maximum 64 edges).
+Existing resolve-only providers remain valid on the new host. Rebuild the
+Task plugin and host together: older hosts reject the expanded declaration.
+Task snapshots read task_relations and task_links without changing either
+table; symmetric related edges keep their canonical direction. Linked titles
+are not exported. Incoming backlinks are derived from indexed outgoing edges,
+so completeness requires refreshing the relevant source tasks.
+
+Contacts (contact, person or organization), Mail (message, local numeric ID)
+and Drive (entry, visible local file or folder) opt in to minimal lookups.
+Mail exports a bounded normalized subject, not a body, and has no revision
+token. Contact merge aliases remain unavailable pending canonical alias
+reconciliation. Cloud Drive objects are not included.
+
+Trusted native RefreshRelations requires explicit authorization of the seed
+and every endpoint, fetches the source snapshot and refreshes each target.
+An authoritative missing target is omitted, while a denial, malformed snapshot
+or transient error prevents replacement. Previously refreshed metadata or
+authoritative deletions may already have been committed. The final replacement
+of outgoing projected edges is transactional and preserves explicit native
+Link edges and unchanged edge sequence numbers. No plugin or model can call
+these APIs. Cross-provider reads are not a distributed transaction; the index
+is still a candidate cache, not an authorization or live-data guarantee.
+
+Verification: reconciliation and task snapshot tests added; full Go, provider
+transport and Linux acceptance remain pending. No background scan, graph UI
+or automatic mutation-triggered refresh has been added.
+
 ## Subsequent increments (proposed)
 
 | Stage | Scope |
 | --- | --- |
-| K03b.2 | Live relation snapshots, additional plugin providers and cross-plugin reference reconciliation without duplicating domain authority |
+| K03c | Authorized user-facing refresh and graph reads, alias reconciliation and indexing lifecycle |
 | E01 | Shared editor package using selected Huly/Tiptap patterns, after dependency and license review |
 | D01–D04 | Documents plugin, durable block identity, typed collections and embedded views using existing View components |
 | K04–K06 | Local graph view, full-text and optional vector indexing with explicit source scopes and deletion |

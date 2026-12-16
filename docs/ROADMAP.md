@@ -4,6 +4,8 @@
 
 ## Active work
 
+- K03b.2 adds on-demand outgoing task relation snapshots, Contacts/Mail/local Drive resource providers and bounded native reconciliation. No automatic index scan or UI/AI disclosure; verification pending. [Knowledge foundation](stages/desktop/knowledge.md#k03b2--domain-relation-snapshots)
+
 - K03b.1 connects Knowledge provider leases to the Desktop plugin host and adds a host-only resource lookup in My Tasks. Trusted callers can refresh one projection and reconcile authoritative deletion; relation snapshots, cross-plugin links and UI remain later work. Verification pending. [Knowledge foundation](stages/desktop/knowledge.md#k03b1--host-provider-adapter)
 
 - K03a adds directed relations, reverse lookup, bounded cursor pagination and cascading projection deletion to Knowledge. Plugin adapters and reconciliation remain K03b; verification pending. [Knowledge foundation](stages/desktop/knowledge.md#k03a--directed-relations-and-backlinks)

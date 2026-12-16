@@ -16,6 +16,7 @@ func contactIntegrations() map[string]func(*Store, context.Context, json.RawMess
 		"recipient-add":    addRecipient,
 		"directory-search": searchDirectory,
 		"directory-open":   openDirectoryContact,
+		"knowledge-resolve": resolveKnowledge,
 	}
 }
 

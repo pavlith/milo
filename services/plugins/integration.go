@@ -35,7 +35,7 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 	}
 	provided := make(map[protocol.Capability]bool)
 	for _, provider := range caps.Provides {
-		if provider.ID == protocol.KnowledgeCapabilityID && (provider.Version != 1 || len(provider.Operations) != 1 || provider.Operations[0].Name != "resolve" || provider.Operations[0].Action != "") {
+		if provider.ID == protocol.KnowledgeCapabilityID && !validKnowledgeProvider(provider) {
 			return errors.New("invalid host knowledge provider")
 		}
 		if !validCapability(provider.Capability) || provided[provider.Capability] ||
