@@ -270,3 +270,24 @@ loads a revision-checked row and its cells in the existing collection editor
 without replacing the current view or draft. No schema or dependency changes.
 Go and frontend regression tests are included; build and native acceptance
 remain pending. Dynamic provider discovery is LC08c.3.
+
+## LC09a — shared resource metadata contract
+
+ResourceProjection (ref, title, opaque revision) is the common provider and
+Knowledge service metadata shape. The Go protocol validates it at the provider
+boundary and the Knowledge store reuses the same validation. TypeScript exports
+the same shape and canonical URI helpers; the Workbench no longer maintains a
+second reference parser.
+
+ResourceDescriptor wraps a requested ref and the result of a live lookup:
+available contains a matching ResourceProjection; missing and unavailable
+contain no resource metadata. Missing is authoritative absence, not denial,
+provider shutdown or transport failure. A descriptor grants no access. The
+existing provider ResourceLookup wire contract (found/missing) is unchanged.
+Title and revision limits are 512 and 128 UTF-8 bytes; empty revision is valid.
+
+The shared Go/TypeScript fixtures cover all three states, mismatched identities,
+invalid projections, extra fields and byte limits. No new resolver endpoint,
+permissions, schema, cache or provider metadata fields are introduced here.
+LC09b will connect the contract to authorized live resolution; LC09c will add
+manifest-owned presentation metadata. Runtime verification remains pending.

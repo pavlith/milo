@@ -128,15 +128,11 @@ func resolveKnowledge(ctx context.Context, a *session, handler string, ref proto
 	if err := callKnowledge(ctx, a, handler, ref, &result); err != nil {
 		return knowledge.Resource{}, err
 	}
-	switch result.Status {
-	case "missing":
-		if result.Resource == nil {
-			return knowledge.Resource{}, knowledge.ErrNotFound
-		}
-	case "found":
-		if result.Resource != nil && result.Resource.Ref == ref {
-			return knowledge.Resource{Ref: ref, Title: result.Resource.Title, Revision: result.Resource.Revision}, nil
-		}
+	if !result.ValidFor(ref) {
+		return knowledge.Resource{}, knowledge.ErrInvalid
 	}
-	return knowledge.Resource{}, knowledge.ErrInvalid
+	if result.Status == "missing" {
+		return knowledge.Resource{}, knowledge.ErrNotFound
+	}
+	return knowledge.Resource(*result.Resource), nil
 }

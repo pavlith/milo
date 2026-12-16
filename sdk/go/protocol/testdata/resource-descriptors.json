@@ -1,0 +1,253 @@
+{
+  "valid": [
+    {
+      "ref": {
+        "owner": "example.notes",
+        "type": "block",
+        "id": "abc"
+      },
+      "status": "available",
+      "resource": {
+        "ref": {
+          "owner": "example.notes",
+          "type": "block",
+          "id": "abc"
+        },
+        "title": "Заметка",
+        "revision": "opaque:1"
+      }
+    },
+    {
+      "ref": {
+        "owner": "example.mail",
+        "type": "message",
+        "id": "42"
+      },
+      "status": "available",
+      "resource": {
+        "ref": {
+          "owner": "example.mail",
+          "type": "message",
+          "id": "42"
+        },
+        "title": "Subject",
+        "revision": ""
+      }
+    },
+    {
+      "ref": {
+        "owner": "example.notes",
+        "type": "block",
+        "id": "abc"
+      },
+      "status": "missing"
+    },
+    {
+      "ref": {
+        "owner": "example.notes",
+        "type": "block",
+        "id": "abc"
+      },
+      "status": "unavailable"
+    }
+  ],
+  "invalid": [
+    {
+      "ref": {
+        "owner": "example.notes",
+        "type": "block",
+        "id": "abc"
+      },
+      "status": "found",
+      "resource": {
+        "ref": {
+          "owner": "example.notes",
+          "type": "block",
+          "id": "abc"
+        },
+        "title": "Заметка",
+        "revision": "opaque:1"
+      }
+    },
+    {
+      "ref": {
+        "owner": "example.notes",
+        "type": "block",
+        "id": "abc"
+      },
+      "status": "available"
+    },
+    {
+      "ref": {
+        "owner": "example.notes",
+        "type": "block",
+        "id": "abc"
+      },
+      "status": "missing",
+      "resource": {
+        "ref": {
+          "owner": "example.notes",
+          "type": "block",
+          "id": "abc"
+        },
+        "title": "Заметка",
+        "revision": "opaque:1"
+      }
+    },
+    {
+      "ref": {
+        "owner": "example.notes",
+        "type": "block",
+        "id": "abc"
+      },
+      "status": "unavailable",
+      "resource": {
+        "ref": {
+          "owner": "example.notes",
+          "type": "block",
+          "id": "abc"
+        },
+        "title": "Заметка",
+        "revision": "opaque:1"
+      }
+    },
+    {
+      "ref": {
+        "owner": "example.notes",
+        "type": "block",
+        "id": "abc"
+      },
+      "status": "available",
+      "resource": {
+        "ref": {
+          "owner": "example.mail",
+          "type": "message",
+          "id": "42"
+        },
+        "title": "Subject",
+        "revision": ""
+      }
+    },
+    {
+      "ref": {
+        "owner": "example.notes",
+        "type": "block",
+        "id": "abc"
+      },
+      "status": "available",
+      "resource": {
+        "ref": {
+          "owner": "example.notes",
+          "type": "block",
+          "id": "abc"
+        },
+        "title": " \t\n",
+        "revision": "opaque:1"
+      }
+    },
+    {
+      "ref": {
+        "owner": "example.notes",
+        "type": "block",
+        "id": "abc"
+      },
+      "status": "available",
+      "resource": {
+        "ref": {
+          "owner": "example.notes",
+          "type": "block",
+          "id": "abc"
+        },
+        "title": "title\u0000",
+        "revision": "opaque:1"
+      }
+    },
+    {
+      "ref": {
+        "owner": "example.notes",
+        "type": "block",
+        "id": "abc"
+      },
+      "status": "available",
+      "resource": {
+        "ref": {
+          "owner": "example.notes",
+          "type": "block",
+          "id": "abc"
+        },
+        "title": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя",
+        "revision": "opaque:1"
+      }
+    },
+    {
+      "ref": {
+        "owner": "example.notes",
+        "type": "block",
+        "id": "abc"
+      },
+      "status": "available",
+      "resource": {
+        "ref": {
+          "owner": "example.notes",
+          "type": "block",
+          "id": "abc"
+        },
+        "title": "Заметка",
+        "revision": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя"
+      }
+    },
+    {
+      "ref": {
+        "owner": "example.notes",
+        "type": "block",
+        "id": "bad/id"
+      },
+      "status": "available",
+      "resource": {
+        "ref": {
+          "owner": "example.notes",
+          "type": "block",
+          "id": "abc"
+        },
+        "title": "Заметка",
+        "revision": "opaque:1"
+      }
+    },
+    {
+      "ref": {
+        "owner": "example.notes",
+        "type": "block",
+        "id": "abc"
+      },
+      "status": "available",
+      "resource": {
+        "ref": {
+          "owner": "example.notes",
+          "type": "block",
+          "id": "abc"
+        },
+        "title": "Заметка",
+        "revision": "opaque:1",
+        "description": "Not part of projection"
+      }
+    },
+    {
+      "ref": {
+        "owner": "example.notes",
+        "type": "block",
+        "id": "abc"
+      },
+      "status": "available",
+      "resource": {
+        "ref": {
+          "owner": "example.notes",
+          "type": "block",
+          "id": "abc"
+        },
+        "title": "Заметка",
+        "revision": "opaque:1"
+      },
+      "icon": "unknown"
+    }
+  ]
+}

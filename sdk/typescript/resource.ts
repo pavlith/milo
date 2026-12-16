@@ -37,3 +37,59 @@ export function parseResourceRef(uri: string): ResourceRef | undefined {
     const ref = { owner: parts[0], type: parts[1], id: parts[2] };
     return validResourceRef(ref) ? ref : undefined;
 }
+
+/** Minimal live metadata, shared with the host-only Knowledge projection. */
+export interface ResourceProjection {
+    ref: ResourceRef;
+    title: string;
+    revision: string;
+}
+
+export type ResourceStatus = "available" | "missing" | "unavailable";
+export type ResourceDescriptor =
+    | { ref: ResourceRef; status: "available"; resource: ResourceProjection }
+    | { ref: ResourceRef; status: "missing" | "unavailable"; resource?: never };
+
+export const maxResourceTitleBytes = 512;
+export const maxResourceRevisionBytes = 128;
+
+function projectionText(value: unknown, limit: number): value is string {
+    return typeof value === "string" && !/\p{Cs}/u.test(value) &&
+        !/\p{Cc}/u.test(value.replace(/[\n\t]/g, "")) && new TextEncoder().encode(value).length <= limit;
+}
+
+function object(value: unknown): value is Record<string, unknown> {
+    return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function onlyKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+    return Object.keys(value).every(key => keys.includes(key));
+}
+
+function sameRef(a: ResourceRef, b: ResourceRef): boolean {
+    return a.owner === b.owner && a.type === b.type && a.id === b.id;
+}
+
+function projectionRef(value: unknown): value is ResourceRef {
+    return object(value) && onlyKeys(value, ["owner", "type", "id"]) && validResourceRef(value);
+}
+
+export function validResourceProjection(value: unknown): value is ResourceProjection {
+    return object(value) && onlyKeys(value, ["ref", "title", "revision"]) && projectionRef(value.ref) &&
+        projectionText(value.title, maxResourceTitleBytes) && /[^\p{White_Space}]/u.test(value.title) &&
+        projectionText(value.revision, maxResourceRevisionBytes);
+}
+
+/** Parse a live metadata result without trusting cached labels or foreign identities. */
+export function parseResourceDescriptor(value: unknown, expected?: ResourceRef): ResourceDescriptor | undefined {
+    if (!object(value) || !onlyKeys(value, ["ref", "status", "resource"]) || !projectionRef(value.ref) ||
+        (expected !== undefined && (!validResourceRef(expected) || !sameRef(value.ref, expected)))) return;
+    const { owner, type, id } = value.ref;
+    const ref = { owner, type, id };
+    if (value.status === "available" && validResourceProjection(value.resource) && sameRef(ref, value.resource.ref)) {
+        return { ref, status: "available", resource: { ref: { ...ref }, title: value.resource.title, revision: value.resource.revision } };
+    }
+    if ((value.status === "missing" || value.status === "unavailable") && value.resource == null) {
+        return { ref, status: value.status };
+    }
+}

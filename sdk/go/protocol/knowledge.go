@@ -4,17 +4,26 @@ package protocol
 // capability. Providers opt in through their manifest, version 1, resolve.
 const KnowledgeCapabilityID = "milo.knowledge.resource"
 
-type ResourceProjection struct {
-	Ref      ResourceRef `json:"ref"`
-	Title    string      `json:"title"`
-	Revision string      `json:"revision"`
-}
-
 // ResourceLookup explicitly distinguishes a deleted/nonexistent resource
 // from a failed, denied or cancelled lookup. Missing must be authoritative.
 type ResourceLookup struct {
 	Status   string              `json:"status"`
 	Resource *ResourceProjection `json:"resource,omitempty"`
+}
+
+// ValidFor validates a provider reply against the requested identity.
+func (r ResourceLookup) ValidFor(ref ResourceRef) bool {
+	if !ref.Valid() {
+		return false
+	}
+	switch r.Status {
+	case "found":
+		return r.Resource != nil && r.Resource.Ref == ref && r.Resource.Valid()
+	case "missing":
+		return r.Resource == nil
+	default:
+		return false
+	}
 }
 
 // ResourceEdge is a domain-owned outgoing edge from a snapshot's source.

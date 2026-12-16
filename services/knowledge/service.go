@@ -6,12 +6,10 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/pavlith/milo/core/lifecycle"
-	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
@@ -27,15 +25,10 @@ var (
 
 // Resource is a minimal, rebuildable projection, not a domain record.
 // Revision is an opaque provider token, not a globally ordered counter.
-type Resource struct {
-	Ref      protocol.ResourceRef `json:"ref"`
-	Title    string `json:"title"`
-	Revision string `json:"revision"`
-}
+type Resource protocol.ResourceProjection
 
 func (r Resource) valid() bool {
-	return r.Ref.Valid() && strings.TrimSpace(r.Title) != "" &&
-		local.TextOK(r.Title, 512) && local.TextOK(r.Revision, 128)
+	return protocol.ResourceProjection(r).Valid()
 }
 
 // Resolver must check live existence and authorization in the owning domain.

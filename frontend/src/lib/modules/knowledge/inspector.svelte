@@ -6,8 +6,7 @@
     import { resourceAddress } from "./discovery";
     import { KnowledgeBacklinks, KnowledgeInspect } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
 
-    type ResourceRef = { owner: string; type: string; id: string };
-    type Resource = { ref: ResourceRef; title: string; revision: string };
+    import { resourceURI, type ResourceProjection as Resource } from "@milo-platform/plugin-ui/resource";
     type Inspection = {
         resource: Resource;
         relationsSupported: boolean;
@@ -30,9 +29,7 @@
     let failed = $state(false);
     let controller: AbortController | undefined;
 
-    function uri(ref: ResourceRef) {
-        return `milo://${ref.owner}/${ref.type}/${ref.id}`;
-    }
+    const uri = resourceURI;
 
     async function inspect(includeRelations: boolean) {
         const selected = address.trim();
