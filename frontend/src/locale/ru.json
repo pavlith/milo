@@ -404,6 +404,8 @@
     "agent.new": "Новый чат",
     "agent.chatHistory": "Чаты",
     "agent.noChats": "Пока нет диалогов.",
+    "agent.showAllChats": "Все чаты ({0})",
+    "agent.showRecent": "Недавние чаты",
     "agent.sessionHistory": "Чаты хранятся только в текущем сеансе приложения.",
     "agent.settings": "Настройки AI-ассистента",
     "agent.stop": "Остановить",
