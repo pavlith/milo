@@ -61,6 +61,8 @@ type Task struct {
 	Updated   int64  `json:"updated"`
 	LabelIDs  []string `json:"labelIds"`
 	ChildCount int `json:"childCount"`
+	// ProjectSelection is write-only. Nil retains legacy name-based editing.
+	ProjectSelection *string `json:"projectSelection,omitempty"`
 }
 
 const taskRows = " FROM tasks LEFT JOIN projects p ON p.id=tasks.project_id"
@@ -112,16 +114,23 @@ func (s *Store) Save(ctx context.Context, task Task) error {
 			return err
 		}
 		var projectID string
-		if task.Revision == 0 && task.ProjectID != "" {
-			// Quick creation uses the stable project identity, never an old name.
-			if !local.ValidID(task.ProjectID) {
-				return local.Invalid()
+		if task.ProjectSelection != nil || (task.Revision == 0 && task.ProjectID != "") {
+			// An explicit selection can assign or clear a project without
+			// resurrecting a renamed/deleted project from an old draft.
+			id := task.ProjectID
+			if task.ProjectSelection != nil {
+				id = *task.ProjectSelection
 			}
-			if err := tx.QueryRowContext(ctx, "SELECT id FROM projects WHERE id=?", task.ProjectID).Scan(&projectID); err != nil {
-				if errors.Is(err, sql.ErrNoRows) {
-					return local.Unavailable()
+			if id != "" {
+				if !local.ValidID(id) {
+					return local.Invalid()
 				}
-				return err
+				if err := tx.QueryRowContext(ctx, "SELECT id FROM projects WHERE id=?", id).Scan(&projectID); err != nil {
+					if errors.Is(err, sql.ErrNoRows) {
+						return local.Unavailable()
+					}
+					return err
+				}
 			}
 		} else {
 			// Existing name-based editor updates stay backward compatible.

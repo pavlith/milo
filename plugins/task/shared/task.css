@@ -1,1 +1,50 @@
 .task-editor :is(input[type="text"], textarea) { width: min(100%, 42rem); }
+
+/* Document layout lives inside the editor surface, never in another sidebar. */
+.task-editor .task-document-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    align-items: start;
+    gap: var(--milo-space-6, 24px);
+}
+.task-editor .task-document-body,
+.task-editor .task-document-properties,
+.task-editor .task-label-picker {
+    display: grid;
+    align-content: start;
+    gap: var(--milo-space-3);
+    min-inline-size: 0;
+}
+.task-editor .task-document-properties {
+    padding: var(--milo-space-3);
+    border: var(--milo-border-width) solid var(--border);
+    border-radius: var(--milo-radius-surface);
+}
+.task-editor .task-document-summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--milo-space-2);
+}
+.task-editor .task-document-title {
+    inline-size: 100%;
+    font-size: var(--milo-text-title);
+    font-weight: 600;
+}
+.task-editor .task-document-notes {
+    inline-size: 100%;
+    resize: vertical;
+    min-block-size: 10rem;
+}
+.task-editor .task-label-options {
+    display: grid;
+    gap: var(--milo-space-1);
+    max-block-size: 12rem;
+    overflow: auto;
+}
+.task-editor .task-label-option {
+    display: flex;
+    align-items: center;
+    gap: var(--milo-space-2);
+    min-block-size: var(--milo-row);
+}

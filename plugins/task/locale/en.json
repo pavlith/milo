@@ -140,5 +140,14 @@
     "expandSubtasks": "Expand subtasks",
     "collapseSubtasks": "Collapse subtasks",
     "loadedTasks": "Loaded tasks",
-    "columnNotLoaded": "More tasks are available. Load more to see them."
+    "columnNotLoaded": "More tasks are available. Load more to see them.",
+    "taskContent": "Task content",
+    "properties": "Properties",
+    "updated": "Updated",
+    "unsavedChanges": "Unsaved changes",
+    "searchLabels": "Find labels",
+    "noLabels": "No labels yet. Manage labels in Settings.",
+    "taskConflict": "This task changed or was deleted in another view. Your draft is preserved. Discard changes to load the latest version.",
+    "taskRefreshFailed": "Could not check the latest task data. Retry before continuing.",
+    "savedSnapshot": "Saved task · unsaved editor changes are not shown here."
 }

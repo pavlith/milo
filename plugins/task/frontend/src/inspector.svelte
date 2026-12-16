@@ -1,6 +1,7 @@
 <script lang="ts">
     import LabelChips from "../../shared/label-chips.svelte";
     import type { connect } from "@milo-platform/plugin-ui";
+    import { Button } from "@milo-platform/ui/button";
     import { ContentHeader } from "@milo-platform/ui/section";
     import { AttributePresenter, DateValue, EntityBadge, EntityDetails, EntityLink, PropertyList, PropertySection } from "@milo-platform/view/presentation";
     import { taskClient, taskResource, statusLabel } from "../../shared/client";
@@ -12,6 +13,12 @@
     const client = $derived(taskClient(bridge));
     const t = $derived(translator(locale));
     const formatter = $derived(new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }));
+
+    async function open(id: string) {
+        try { await client.open(id); }
+        catch { void bridge.notify({ severity: "error", title: t("actionFailed") }).catch(() => {}); }
+    }
+    const updatedFormatter = $derived(new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }));
 
     async function load(resource: string, signal: AbortSignal) {
         const id = taskResource(resource)?.id;
@@ -28,21 +35,23 @@
     {#snippet children({ task, parent, definitions, labels })}
         <ContentHeader label={task.title} title={task.title}>
             {#snippet summary()}<EntityBadge label={statusLabel(task.status, definitions, t)} />{/snippet}
+            {#snippet actions()}<Button variant="outline" size="sm" onclick={() => open(task.id)}>{t("open")}</Button>{/snippet}
         </ContentHeader>
-        <PropertySection title={t("details")}>
+        <small class="saved-caption">{t("savedSnapshot")}</small>
+        <PropertySection title={t("properties")}>
         <PropertyList stacked>
+            <AttributePresenter label={t("status")} text={statusLabel(task.status, definitions, t)} />
             <AttributePresenter label={t("priority")} text={t(task.priority)} />
-            {#if task.project}<AttributePresenter label={t("project")} text={task.project} />{/if}
+            <AttributePresenter label={t("project")} text={task.project || t("noProject")} />
             {#if task.due}
                 <AttributePresenter label={t("due")}>
                     {#snippet value()}<DateValue value={task.due} {formatter} />{/snippet}
                 </AttributePresenter>
-            {/if}
+            {:else}<AttributePresenter label={t("due")} text={t("noDue")} />{/if}
             {#if parent}
                 <AttributePresenter label={t("parent")}>
                     {#snippet value()}
-                        <EntityLink onclick={() => void client.open(parent.id).catch(() =>
-                            bridge.notify({ severity: "error", title: t("actionFailed") }).catch(() => {}))}>{parent.title}</EntityLink>
+                        <EntityLink onclick={() => open(parent.id)}>{parent.title}</EntityLink>
                     {/snippet}
                 </AttributePresenter>
             {/if}
@@ -51,8 +60,19 @@
                     {#snippet value()}<LabelChips labels={labels.filter(label => task.labelIds.includes(label.id))} />{/snippet}
                 </AttributePresenter>
             {/if}
-            {#if task.notes}<AttributePresenter label={t("notes")} text={task.notes} />{/if}
+            <AttributePresenter label={t("subtasks")} text={task.childCount ?? 0} />
+            {#if task.updated}<AttributePresenter label={t("updated")} text={updatedFormatter.format(new Date(task.updated))} />{/if}
         </PropertyList>
         </PropertySection>
+        {#if task.notes}
+            <PropertySection title={t("notes")}>
+                <p class="task-notes-preview">{task.notes}</p>
+            </PropertySection>
+        {/if}
     {/snippet}
 </EntityDetails>
+
+<style>
+    .saved-caption { color: var(--muted-foreground); }
+    .task-notes-preview { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+</style>

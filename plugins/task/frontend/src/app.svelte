@@ -24,7 +24,7 @@
         {#if bridge.surface.kind === "settings"}
             <Preferences {client} {locale} onChanged={bridge.dataChanged} />
         {:else if bridge.surface.id === "pavlith.task.inspector"}
-            <Inspector {bridge} {locale} resource={resources[0]?.resource} />
+            <Inspector {bridge} {locale} resource={resources[0]?.id === "pavlith.task.editor" ? resources[0].resource : undefined} />
         {:else if bridge.surface.kind === "view"}
             {@const active = resources.find(({ id }) => id === "pavlith.task.browser")?.resource}
             <Sidebar {client} {locale} {active} initialState={bridge.surfaceState} saveState={bridge.setSurfaceState} onDataChanged={bridge.onDataChanged} onRefresh={bridge.onRefresh} />
@@ -33,9 +33,11 @@
                 <TaskList {client} {locale} resource={bridge.surface.resource} onTitle={bridge.setResourceTitle} onDataChanged={bridge.onDataChanged} onChanged={bridge.dataChanged} />
             {/key}
         {:else if bridge.surface.resource}
-            <TaskEditor {client} {locale} resource={bridge.surface.resource}
-                onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle} onDataChanged={bridge.dataChanged}
+            {#key bridge.surface.resource}
+                <TaskEditor {client} {locale} resource={bridge.surface.resource}
+                onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle} onDataChanged={bridge.dataChanged} onExternalChange={bridge.onDataChanged} onRefresh={bridge.onRefresh}
                 notify={(ok) => { void bridge.notify({ severity: ok ? "success" : "error", title: t(ok ? "saved" : "actionFailed") }).catch(() => {}); }} />
+            {/key}
         {/if}
     {/snippet}
     {#snippet loading()}<LoadingState class="plugin-page" message={translator("en")("loading")} />{/snippet}

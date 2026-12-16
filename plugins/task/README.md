@@ -121,3 +121,19 @@ not implied totals. Collapsing a group clears selection. Bulk edits resolve only
 same server predicates as List, before cursor pagination; an unloaded column
 with matching tasks is distinguished from an empty one. The board still uses
 global page loading, not independent column cursors. No schema change.
+
+## Task document and Inspector
+
+The desktop editor separates title/notes from a responsive properties section
+inside the document surface. Status, priority, project, date and searchable
+label choices are edited in the same draft and saved together. The explicit
+write-only projectSelection field supports stable project IDs (including an
+empty string to clear the project). Omitted projectSelection preserves the
+legacy name-based editor behavior; the new-task projectId path is unchanged.
+The editor subscribes to data changes and host refresh. Clean drafts reload;
+dirty drafts are preserved and revision conflicts block saving until discard.
+A once-saved new-task editor does not recreate a deleted task on refresh.
+The existing Secondary Sidebar Inspector displays only saved values, including
+parent, child count, updated time, labels and notes. There is no second editable
+sidebar or competing save path. No migration or SDK change; mobile retains
+the existing form presentation.

@@ -33,7 +33,7 @@ export function statusResource(value: string) {
     return builtinStatus(value) || validResourceID(value) ? value : "";
 }
 export type Task = Ref & {
-    // New tasks may specify a stable projectId; existing editor updates save by name.
+    // Project identity from the store; explicit projectSelection is a write-only override.
     projectId?: string;
     labelIds: string[];
     childCount?: number;
@@ -113,7 +113,7 @@ export function taskClient(transport: OwnedTransport) {
         },
         saveView: (view: SavedView, name: string, config: ViewConfig) => mutate("view-save", { ...ref(view), name, config }),
         deleteView: (view: Ref) => mutate("view-delete", ref(view)),
-        save: (task: Task) => mutate("save", task),
+        save: (task: Task, projectSelection?: string) => mutate("save", { ...task, ...(projectSelection !== undefined ? { projectSelection } : {}) }),
         status: (task: Ref, status: Status) => mutate("status", { ...ref(task), status }),
         move: (task: Ref, status: string, placement: "before" | "after" | "end", anchor?: Ref) =>
             mutate("move", { ...ref(task), status, placement, anchor: anchor ? ref(anchor) : undefined }),
