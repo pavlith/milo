@@ -181,6 +181,30 @@
                 "title": "Delete rollup",
                 "titleKey": "rollupDelete",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.tree-create",
+                "title": "Create page or folder",
+                "titleKey": "treeCreate",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.tree-rename",
+                "title": "Rename folder",
+                "titleKey": "rename",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.tree-move",
+                "title": "Move page or folder",
+                "titleKey": "treeMove",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.tree-delete-folder",
+                "title": "Delete empty folder",
+                "titleKey": "treeDeleteFolder",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [
