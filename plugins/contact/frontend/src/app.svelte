@@ -1,5 +1,8 @@
 <script lang="ts">
     import { LoadingState } from "@milo-platform/ui/loading-state";
+    import ModalHeader from "@milo-platform/ui/modal-header";
+    import { Button } from "@milo-platform/ui/button";
+    import { X } from "@lucide/svelte";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import type { ActiveResource, connect } from "@milo-platform/plugin-ui";
     import Surface from "@milo-platform/plugin-ui/ui/surface.svelte";
@@ -35,13 +38,27 @@
     {#snippet children(bridge, locale)}
         {@const client = contactClient(bridge, bridge.dataChanged)}
         {#if bridge.surface.kind === "dialog"}
-            <div class="contact-dialog milo-form h-dvh bg-popover text-popover-foreground">
+            <div class="contact-dialog milo-form flex h-dvh min-h-0 flex-col overflow-hidden bg-popover text-popover-foreground">
+                <ModalHeader>
+                    {#snippet title()}
+                        {locale === "ru"
+                            ? (bridge.surface.id.includes("group") ? (bridge.surface.resource ? "Изменить группу" : "Новая группа") : bridge.surface.id.includes("organization") ? (bridge.surface.resource ? "Изменить организацию" : "Новая организация") : (bridge.surface.resource ? "Изменить контакт" : "Новый контакт"))
+                            : (bridge.surface.id.includes("group") ? (bridge.surface.resource ? "Edit group" : "New group") : bridge.surface.id.includes("organization") ? (bridge.surface.resource ? "Edit organization" : "New organization") : (bridge.surface.resource ? "Edit contact" : "New contact"))}
+                    {/snippet}
+                    {#snippet actions()}
+                        <Button variant="ghost" size="icon-xs" aria-label={locale === "ru" ? "Закрыть" : "Close"} title={locale === "ru" ? "Закрыть" : "Close"} onclick={bridge.requestDialogClose}>
+                            <X />
+                        </Button>
+                    {/snippet}
+                </ModalHeader>
+                <div class="min-h-0 flex-1">
                 <EditorDialog {client} {locale} surface={bridge.surface} onStatus={bridge.setDialogStatus}
                     saved={(id, name, group) => {
                         bridge.updateResourceTitles(group ? "pavlith.contact.browser" : "pavlith.contact.editor",
                             group ? "group:" + id : id, contactTitle(name), group ? sectionIcons.groups : undefined);
                         bridge.completeDialog();
                     }} cancel={bridge.requestDialogClose} />
+                </div>
             </div>
         {:else if bridge.surface.kind === "view"}
             <Sidebar onGroupRemoved={(id) => bridge.closeResource("pavlith.contact.browser", "group:" + id, "all")} {client} {locale} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
