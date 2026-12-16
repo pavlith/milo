@@ -12,7 +12,11 @@ mapfile -t modules < <(awk '$1 == "dep" && $2 != "github.com/pavlith/milo/sdk/go
 if (( ${#modules[@]} )); then
     dependency_dirs=$(go list -m -f '{{printf "%s\t%s" .Path .Dir}}' "${modules[@]}")
     while IFS=$'\t' read -r module dir; do
-        install -Dm644 "$dir/LICENSE" "$output/$module/LICENSE"
+        license=$dir/LICENSE
+        if [[ ! -f $license && -f $dir/LICENSE.txt ]]; then
+            license=$dir/LICENSE.txt
+        fi
+        install -Dm644 "$license" "$output/$module/LICENSE"
         for extra in NOTICE PATENTS; do
             if [[ -f $dir/$extra ]]; then
                 install -Dm644 "$dir/$extra" "$output/$module/$extra"
