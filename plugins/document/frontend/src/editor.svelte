@@ -103,6 +103,7 @@
             await client.remove(ref);
             if (!alive) return;
             ref = undefined;
+            busy = false;
             onDirty(false);
             onChanged();
             if (!await onClose()) status = "missing";
@@ -134,9 +135,9 @@
     {/if}
     {#if status && status !== "saved"}<p role="alert">{t(status)}</p>{/if}
     <ConfirmDialog bind:this={confirmDelete} title={t("remove")} description={t("deleteConfirm")}
-        confirmLabel={t("remove")} cancelLabel={t("cancel")} destructive onConfirm={remove} />
+        confirmLabel={t("remove")} cancelLabel={t("cancel")} errorMessage={t("deleteFailed")} destructive confirm={remove} />
     <ConfirmDialog bind:this={confirmReload} title={t("reload")} description={t("reloadConfirm")}
-        confirmLabel={t("reload")} cancelLabel={t("cancel")} onConfirm={load} />
+        confirmLabel={t("reload")} cancelLabel={t("cancel")} errorMessage={t("failed")} confirm={load} />
 </div>
 
 <style>

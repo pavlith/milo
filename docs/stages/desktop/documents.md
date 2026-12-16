@@ -82,8 +82,10 @@ draft and blocks additional saves until the user explicitly reloads.
 Unsupported stored schema is not silently rewritten.
 
 The client reads revision-checked byte chunks and writes bounded base64
-actions with SHA-256. It requires Web Crypto in the isolated frontend
-and fails closed if unavailable. Browser/opaque-frame compatibility,
+actions with SHA-256. It prefers Web Crypto and has a bounded local
+SHA-256 fallback for opaque frames without SubtleCrypto. The fallback is
+tested against Node's SHA-256 across padding and UTF-8 boundaries.
+Browser/opaque-frame compatibility,
 close lifecycle, real IPC transfer and conflict UX require acceptance.
 The build keeps the 1 MiB HTML cap. The Documents packaging task includes
 the modified Huly source and license/notice using an explicit packager

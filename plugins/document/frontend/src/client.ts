@@ -1,5 +1,6 @@
 import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
 import { parseDocument, serializeDocument, maxDocumentBytes, type RichDocument } from "@milo-platform/editor/document";
+import { checksum } from "./checksum";
 
 export const owner = "pavlith.document";
 export type Ref = { id: string; revision: number };
@@ -53,10 +54,7 @@ export function documentClient(transport: OwnedTransport) {
         },
         async save(ref: Ref, title: string, content: RichDocument, signal?: AbortSignal): Promise<void> {
             const bytes = new TextEncoder().encode(serializeDocument(content));
-            // Opaque sandbox frames need a secure context for SubtleCrypto.
-            // Never omit the checksum or fall back to an unchecked write.
-            if (!crypto.subtle) throw new Error("SHA-256 unavailable");
-            const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
+            const sha256 = await checksum(bytes);
             const transfer = resourceID();
             signal?.throwIfAborted();
             try {
