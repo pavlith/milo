@@ -192,12 +192,13 @@
     <CollectionNavigation client={collections} {locale} active={activeCollection} {onDataChanged} {onRefresh} />
 </PrimarySidebar>
 
+{#snippet feedback()}
+    {#if formFailed}<InlineStatus tone="error" message={t("treeFailed")} />{/if}
+{/snippet}
+
 <Dialog.Root bind:open={formOpen}>
     <ModalDialog title={formTitle} closeLabel={t("cancel")} requestClose={() => { if (!busy) formOpen = false; }}
         onEscapeKeydown={event => { if (busy) event.preventDefault(); }} onInteractOutside={event => { if (busy) event.preventDefault(); }}>
-        {#snippet feedback()}
-            {#if formFailed}<InlineStatus tone="error" message={t("treeFailed")} />{/if}
-        {/snippet}
         <ModalForm feedback={formFailed ? feedback : undefined} submit={submit} cancel={() => { if (!busy) formOpen = false; }}
             saveLabel={formTitle} cancelLabel={t("cancel")} disabled={busy || (operation !== "delete" && !validTitle)} {busy}>
             <div class="p-3">
