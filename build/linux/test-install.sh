@@ -20,11 +20,34 @@ desktop=$XDG_DATA_HOME/applications/$app_id.desktop
 
 # Dev registration works before the binary exists and is repeatable.
 bash "$checkout/build/linux/install.sh" --dev
-grep -Fxq "Exec=\"$tmp/dev checkout %%/bin/milo\"" "$desktop"
-grep -Fxq "Icon=$app_id" "$desktop"
+grep -Fxq "Exec=/usr/bin/env \"$tmp/dev checkout %%/bin/milo\"" "$desktop"
+grep -Fxq "Icon=$XDG_DATA_HOME/icons/hicolor/scalable/apps/$app_id.svg" "$desktop"
 grep -Fxq "StartupWMClass=$app_id" "$desktop"
 grep -Fxq 'X-Milo-Development=true' "$desktop"
 ! grep -q '^TryExec=' "$desktop"
+# GLib must recognize the launcher even when the binary has not been built.
+[[ ! -e "$checkout/bin/milo" ]]
+if command -v python3 >/dev/null 2>&1; then
+    python3 - "$desktop" <<'PY'
+import ctypes
+import os
+import sys
+
+try:
+    gio = ctypes.CDLL("libgio-2.0.so.0")
+except OSError:
+    print("Skipping GLib desktop discovery check (GIO unavailable)")
+    sys.exit(0)
+
+load = gio.g_desktop_app_info_new_from_filename
+load.argtypes = [ctypes.c_char_p]
+load.restype = ctypes.c_void_p
+app = load(os.fsencode(sys.argv[1]))
+assert app, "GLib rejected the development launcher before the binary exists"
+gio.g_object_unref.argtypes = [ctypes.c_void_p]
+gio.g_object_unref(app)
+PY
+fi
 svg=$XDG_DATA_HOME/icons/hicolor/scalable/apps/$app_id.svg
 png=$XDG_DATA_HOME/icons/hicolor/256x256/apps/$app_id.png
 cmp "$root/desktop/icon.svg" "$svg"
@@ -38,6 +61,7 @@ bash "$package/install.sh"
 [[ -x $HOME/.local/bin/milo ]]
 cmp "$package/milo" "$HOME/.local/bin/milo"
 grep -Fxq "Exec=\"$HOME/.local/bin/milo\"" "$desktop"
+grep -Fxq "Icon=$app_id" "$desktop"
 ! grep -q '^X-Milo-Development=' "$desktop"
 cp "$desktop" "$tmp/installed.desktop"
 bash "$checkout/build/linux/install.sh" --dev
