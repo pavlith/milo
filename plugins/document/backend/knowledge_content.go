@@ -20,12 +20,13 @@ func (s *Store) KnowledgeContent(ctx context.Context, input json.RawMessage) (pr
 	}
 	var text string
 	var partial bool
+	var dependencies []protocol.ResourceContentDependency
 	var err error
 	switch req.Ref.Type {
 	case "document", "block":
 		text, partial, err = s.ownedDocumentText(ctx, req.Ref, req.Revision, true, req.MaxBytes)
 	case "record":
-		text, partial, err = s.ownedRecordContent(ctx, req)
+		text, partial, dependencies, err = s.ownedRecordContent(ctx, req)
 	case "collection":
 		text, partial, err = s.ownedCollectionContent(ctx, req)
 	case "view":
@@ -37,39 +38,40 @@ func (s *Store) KnowledgeContent(ctx context.Context, input json.RawMessage) (pr
 		return protocol.IntegrationResult{}, err
 	}
 	result, ok := protocol.BoundResourceContent(req, text, partial)
-	if !ok {
+	result.Dependencies = dependencies
+	if !ok || !result.ValidFor(req) {
 		return protocol.IntegrationResult{}, local.Invalid()
 	}
 	value, err := json.Marshal(result)
 	return protocol.IntegrationResult{Value: value}, err
 }
 
-func (s *Store) ownedRecordContent(ctx context.Context, req protocol.ResourceContentRequest) (string, bool, error) {
+func (s *Store) ownedRecordContent(ctx context.Context, req protocol.ResourceContentRequest) (string, bool, []protocol.ResourceContentDependency, error) {
 	tx, err := s.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		return "", false, err
+		return "", false, nil, err
 	}
 	defer tx.Rollback()
 	var title, collectionID string
 	var revision int
 	var hasExternalValues bool
 	err = tx.QueryRowContext(ctx, `SELECT r.title,c.id,c.revision,
- r.block_id IS NOT NULL OR EXISTS (SELECT 1 FROM collection_rollups d WHERE d.collection_id=c.id AND d.deleted=0)
+ r.block_id IS NOT NULL
  OR EXISTS (SELECT 1 FROM collection_record_links l WHERE l.collection_id=c.id AND l.record_id=r.id)
  FROM collection_records r JOIN collections c ON c.id=r.collection_id
  WHERE r.id=? AND r.deleted=0 AND c.deleted=0`, req.Ref.ID).Scan(&title, &collectionID, &revision, &hasExternalValues)
 	if err != nil {
-		return "", false, err
+		return "", false, nil, err
 	}
 	if strconv.Itoa(revision) != req.Revision {
-		return "", false, local.Unavailable()
+		return "", false, nil, local.Unavailable()
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT p.name,p.kind,v.value FROM collection_cells v JOIN collection_properties p
  ON p.id=v.property_id AND p.collection_id=v.collection_id
  WHERE v.collection_id=? AND v.record_id=? AND p.deleted=0 ORDER BY p.position,p.id LIMIT ?`,
 		collectionID, req.Ref.ID, maxCollectionProperties)
 	if err != nil {
-		return "", false, err
+		return "", false, nil, err
 	}
 	defer rows.Close()
 	out := projectionText{preserveLines: true, maxBytes: req.MaxBytes}
@@ -77,7 +79,7 @@ func (s *Store) ownedRecordContent(ctx context.Context, req protocol.ResourceCon
 	for rows.Next() {
 		var name, kind, raw string
 		if err := rows.Scan(&name, &kind, &raw); err != nil {
-			return "", false, err
+			return "", false, nil, err
 		}
 		if kind == "reference" {
 			hasExternalValues = true
@@ -85,16 +87,26 @@ func (s *Store) ownedRecordContent(ctx context.Context, req protocol.ResourceCon
 		}
 		value, err := NormalizeCellValue(kind, json.RawMessage(raw))
 		if err != nil {
-			return "", false, err
+			return "", false, nil, err
 		}
 		out.append(fmt.Sprintf("\n%s (%s): %s", name, kind, value))
 		if out.partial {
 			text, _ := out.result()
-			return text, true, nil
+			return text, true, nil, nil
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return "", false, nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return "", false, nil, err
+	}
+	dependencies, incomplete, err := appendApprovedRollups(ctx, tx, collectionID, req, &out)
+	if err != nil {
+		return "", false, nil, err
+	}
 	text, partial := out.result()
-	return text, partial || hasExternalValues, rows.Err()
+	return text, partial || incomplete || hasExternalValues, dependencies, nil
 }
 
 func (s *Store) ownedCollectionContent(ctx context.Context, req protocol.ResourceContentRequest) (string, bool, error) {
