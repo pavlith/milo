@@ -1,5 +1,6 @@
 <script lang="ts">
     import { SettingsRow } from "@milo-platform/ui/settings";
+    import ModalHeader from "@milo-platform/ui/modal-header";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { EmptyState } from "@milo-platform/ui/empty-state";
@@ -112,10 +113,10 @@
         class="@container/settings flex h-[min(40rem,calc(100dvh-2rem))] max-w-[min(60rem,calc(100vw-2rem))] flex-col gap-0 overflow-hidden rounded-lg p-0 sm:max-w-[min(60rem,calc(100vw-2rem))]"
     >
         <Dialog.Description class="sr-only">{$t("settings.description")}</Dialog.Description>
-        <header class="flex h-11 shrink-0 items-center justify-between gap-2 border-b px-3">
-            <Dialog.Title class="text-sm font-semibold">{$t("tab.settings")}</Dialog.Title>
-            <Dialog.Close label={$t("workbench.layout.close", $t("tab.settings"))} />
-        </header>
+        <ModalHeader>
+            {#snippet title()}<Dialog.Title class="text-sm font-semibold">{$t("tab.settings")}</Dialog.Title>{/snippet}
+            {#snippet actions()}<Dialog.Close label={$t("workbench.layout.close", $t("tab.settings"))} />{/snippet}
+        </ModalHeader>
         <div class="flex min-h-0 flex-1 flex-col @xl/settings:flex-row">
             <nav
                 use:horizontalScroll
