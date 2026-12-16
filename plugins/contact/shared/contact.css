@@ -209,7 +209,7 @@
 .contact-channels { display: grid; justify-items: start; gap: var(--milo-space-2); }
 .contact-group-fields { display: flex; flex-wrap: wrap; gap: var(--milo-space-3); }
 .contact-editor legend { margin-block-end: var(--milo-space-2); }
-.contact-channel-field.milo-toolbar {
+.contact-channel-field {
     display: grid;
     grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr) auto;
     gap: var(--milo-space-2);
