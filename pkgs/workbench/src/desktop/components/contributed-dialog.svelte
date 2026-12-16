@@ -2,6 +2,7 @@
     import { onDestroy } from "svelte";
     import * as AlertDialog from "@milo-platform/ui/alert-dialog";
     import * as Dialog from "@milo-platform/ui/dialog";
+    import ModalHeader from "@milo-platform/ui/modal-header";
     import { Button } from "@milo-platform/ui/button";
     import { dialogFocus } from "@milo-platform/ui/dialog-focus";
     import type { ContributedDialog } from "../../runtime/shared/contributed-dialog.ts";
@@ -24,13 +25,14 @@
 </script>
 
 <Dialog.Root open onOpenChange={(open) => { if (!open) void dialog.requestClose(); }}>
-    <Dialog.Content bind:ref={content} class={["flex flex-col gap-0 overflow-hidden p-0", !dialog.entry.compact && "sm:max-w-2xl"]}
+    <Dialog.Content bind:ref={content} showCloseButton={false} class={["flex flex-col gap-0 overflow-hidden p-0", !dialog.entry.compact && "sm:max-w-2xl"]}
         aria-describedby={undefined} onCloseAutoFocus={(event) => event.preventDefault()}
         onEscapeKeydown={dismiss} onInteractOutside={(event) => event.preventDefault()}>
-        <Dialog.Header class="border-b px-5 py-4 pe-12">
-            <Dialog.Title tabindex={-1}>{$t(dialog.entry.title)}</Dialog.Title>
-        </Dialog.Header>
-        <div class={["flex min-h-0 flex-col", dialog.entry.compact ? "h-[min(13rem,65dvh)]" : "h-[min(37rem,75dvh)]"]}>
+        <ModalHeader>
+            {#snippet title()}<Dialog.Title tabindex={-1} class="text-sm font-semibold">{$t(dialog.entry.title)}</Dialog.Title>{/snippet}
+            {#snippet actions()}<Dialog.Close label={$t("workbench.layout.close", $t(dialog.entry.title))} />{/snippet}
+        </ModalHeader>
+        <div class={["flex min-h-0 flex-col", dialog.entry.compact ? "h-[min(10rem,65dvh)]" : "h-[min(37rem,75dvh)]"]}>
             <ContributionContent entry={dialog.entry} props={dialog.props} />
         </div>
 
