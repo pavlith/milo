@@ -6,6 +6,7 @@ import { pluginIntegrations, type PluginIntegrations } from "#integrations";
 import type { OwnedTransport } from "./workspace";
 
 export * from "#i18n";
+export { type ResourceRef, validResourceRef, resourceURI, parseResourceRef } from "./resource.ts";
 export { colorTokens } from "@milo-platform/theme/appearance";
 export type { Density } from "@milo-platform/theme/appearance";
 

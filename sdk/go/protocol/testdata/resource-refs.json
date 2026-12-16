@@ -1,0 +1,48 @@
+{
+    "valid": [
+        {
+            "owner": "example.notes",
+            "type": "block",
+            "id": "0123456789abcdef",
+            "uri": "milo://example.notes/block/0123456789abcdef"
+        },
+        {
+            "owner": "example.directory",
+            "type": "person",
+            "id": "123e4567-e89b-12d3-a456-426614174000",
+            "uri": "milo://example.directory/person/123e4567-e89b-12d3-a456-426614174000"
+        },
+        {
+            "owner": "example.messages",
+            "type": "message",
+            "id": "456",
+            "uri": "milo://example.messages/message/456"
+        },
+        {
+            "owner": "milo.agent",
+            "type": "conversation",
+            "id": "A-1:part_2.~3",
+            "uri": "milo://milo.agent/conversation/A-1:part_2.~3"
+        }
+    ],
+    "invalid": [
+        "",
+        "https://example.notes/block/abc",
+        "milo://Example.notes/block/abc",
+        "milo://example/block/abc",
+        "milo://example.notes/Block/abc",
+        "milo://example.notes/block/",
+        "milo://example.notes/block/..",
+        "milo://example.notes/block/a/b",
+        "milo://example.notes/block/a%2Fb",
+        "milo://example.notes/block/a?b",
+        "milo://example.notes/block/a#b",
+        "milo://example.notes/block/a\n",
+        "milo://example.notes/block/ü",
+        "milo://example.notes/block/a b",
+        "milo://example.notes:80/block/abc",
+        "milo://example.notes/block/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "milo://example.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/block/a",
+        "milo://example.notes/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/a"
+    ]
+}

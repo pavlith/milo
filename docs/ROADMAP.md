@@ -4,6 +4,8 @@
 
 ## Active work
 
+- K01 adds a stable owner/type/id resource identity to both SDKs without changing API v1 or plugin storage. Contract verification pending. [Knowledge foundation](stages/desktop/knowledge.md)
+
 - AI05 introduces a native Sign in with ChatGPT provider, separate accounts, model catalog and public Responses API streaming alongside the existing API provider. Linux live OAuth and inference acceptance pending. [AI assistant](stages/desktop/agent.md#ai05--chatgpt-plan-provider-initial-linux-implementation)
 
 - AI04 adds bounded provider SSE streaming, cumulative Wails IPC snapshots, partial-response display and cancellation. Tool proposals still require a complete validated reply. Verification pending. [AI assistant](stages/desktop/agent.md#ai04--streaming-through-wails)
