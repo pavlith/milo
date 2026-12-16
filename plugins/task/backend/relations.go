@@ -19,30 +19,16 @@ CREATE TABLE task_relations(
  UNIQUE(source,target,kind)
 );
 CREATE INDEX task_relations_target ON task_relations(target,kind);
-CREATE TABLE task_links(
- id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
- kind TEXT NOT NULL CHECK(kind IN ('contact','mail','drive')),
- target TEXT NOT NULL, title TEXT NOT NULL,
- UNIQUE(task_id,kind,target)
-);
 `
 
-// Convert existing pre-release links atomically. Only canonical URI storage is
-// used by the live API; the old provider-specific kinds are not accepted.
+// Version 9 creates the canonical table directly on first-release profiles.
+// A pre-release v8 table is deliberately not converted; CREATE fails atomically.
 const resourceLinksSchema = `
-CREATE TABLE task_links_next(
+CREATE TABLE task_links(
  id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
  target_uri TEXT NOT NULL CHECK(length(target_uri) BETWEEN 12 AND 419 AND substr(target_uri,1,7)='milo://'),
  title TEXT NOT NULL, UNIQUE(task_id,target_uri)
 );
-INSERT INTO task_links_next(id,task_id,target_uri,title)
- SELECT id,task_id,CASE kind
-  WHEN 'contact' THEN 'milo://pavlith.contact/contact/' || target
-  WHEN 'mail' THEN 'milo://pavlith.mail/message/' || target
-  WHEN 'drive' THEN 'milo://pavlith.drive/entry/' || target
- END,title FROM task_links;
-DROP TABLE task_links;
-ALTER TABLE task_links_next RENAME TO task_links;
 `
 
 const maxRelations = protocol.MaxResourceEdges

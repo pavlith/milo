@@ -269,11 +269,11 @@
                 "operations": [
                     {
                         "name": "search",
-                        "handler": "pavlith.contact.directory-search"
+                        "handler": "pavlith.contact.reference-search"
                     },
                     {
                         "name": "open",
-                        "handler": "pavlith.contact.directory-open",
+                        "handler": "pavlith.contact.reference-open",
                         "action": "pavlith.contact.open"
                     }
                 ]
@@ -285,21 +285,6 @@
                     {
                         "name": "resolve",
                         "handler": "pavlith.contact.knowledge-resolve"
-                    }
-                ]
-            },
-            {
-                "id": "contacts.directory",
-                "version": 1,
-                "operations": [
-                    {
-                        "name": "search",
-                        "handler": "pavlith.contact.directory-search"
-                    },
-                    {
-                        "name": "open",
-                        "handler": "pavlith.contact.directory-open",
-                        "action": "pavlith.contact.open"
                     }
                 ]
             },

@@ -77,42 +77,68 @@ func TestTaskRelations(t *testing.T) {
 	}
 }
 
-func TestResourceLinksMigration(t *testing.T) {
+func TestCanonicalResourceLinksReopen(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", []string{schema, preferencesSchema, domainSchema, labelSchema, orderSchema, viewsSchema, scopeSchema, relationsSchema})
+	s, err := Open(ctx, dir)
 	must(t, err)
-	s := &Store{db}
 	id := fmt.Sprintf("%032x", 1)
 	must(t, s.Save(ctx, Task{Ref: Ref{ID: id}, Title: "Task", Status: "todo", Priority: "normal"}))
-	fixtures := []struct{ kind, target, uri string }{
-		{"contact", "12345678-1234-1234-1234-123456789abc", "milo://pavlith.contact/contact/12345678-1234-1234-1234-123456789abc"},
-		{"mail", "42", "milo://pavlith.mail/message/42"},
-		{"drive", id, "milo://pavlith.drive/entry/" + id},
-	}
-	for i, f := range fixtures {
-		_, err := db.ExecContext(ctx, "INSERT INTO task_links(id,task_id,kind,target,title) VALUES(?,?,?,?,?)", fmt.Sprintf("%032x", i+2), id, f.kind, f.target, f.kind)
-		must(t, err)
-	}
-	must(t, db.Close())
+	target := "milo://example.custom/record/r1"
+	must(t, s.AddRelation(ctx, RelationChange{TaskID: id, Relation: Relation{
+		ID: fmt.Sprintf("%032x", 2), Kind: "references", Target: target, Title: "Record",
+	}}))
+	must(t, s.Close())
 	s, err = Open(ctx, dir)
 	must(t, err)
 	defer s.Close()
 	items, err := s.Relations(ctx, id)
 	must(t, err)
-	if len(items) != len(fixtures) {
-		t.Fatal(items)
-	}
-	for i, f := range fixtures {
-		var uri, title string
-		must(t, s.QueryRowContext(ctx, "SELECT target_uri,title FROM task_links WHERE id=? AND task_id=?", fmt.Sprintf("%032x", i+2), id).Scan(&uri, &title))
-		if uri != f.uri || title != f.kind {
-			t.Fatalf("migration: %q %q", uri, title)
-		}
+	if len(items) != 1 || items[0].Target != target || items[0].Kind != "references" {
+		t.Fatalf("canonical references: %+v", items)
 	}
 	var version int
 	must(t, s.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
 	if version != 9 {
 		t.Fatal(version)
+	}
+	var oldColumns int
+	must(t, s.QueryRowContext(ctx, "SELECT count(*) FROM pragma_table_info('task_links') WHERE name IN ('kind','target')").Scan(&oldColumns))
+	if oldColumns != 0 {
+		t.Fatal("legacy columns exist in fresh schema")
+	}
+}
+
+func TestPreReleaseResourceLinksRejectedWithoutDataLoss(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	const oldLinks = `
+CREATE TABLE task_links(
+ id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+ kind TEXT NOT NULL, target TEXT NOT NULL, title TEXT NOT NULL
+);
+`
+	migrations := []string{schema, preferencesSchema, domainSchema, labelSchema, orderSchema, viewsSchema, scopeSchema, relationsSchema + oldLinks}
+	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", migrations)
+	must(t, err)
+	id := fmt.Sprintf("%032x", 1)
+	s := &Store{db}
+	must(t, s.Save(ctx, Task{Ref: Ref{ID: id}, Title: "Task", Status: "todo", Priority: "normal"}))
+	_, err = db.ExecContext(ctx, "INSERT INTO task_links(id,task_id,kind,target,title) VALUES(?,?,?,?,?)", fmt.Sprintf("%032x", 2), id, "mail", "42", "Subject")
+	must(t, err)
+	must(t, db.Close())
+	if store, err := Open(ctx, dir); err == nil {
+		store.Close()
+		t.Fatal("pre-release link schema accepted")
+	}
+	db, err = local.OpenSQLite(ctx, dir, "tasks.sqlite", migrations)
+	must(t, err)
+	defer db.Close()
+	var version int
+	must(t, db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
+	var target string
+	must(t, db.QueryRowContext(ctx, "SELECT target FROM task_links WHERE task_id=?", id).Scan(&target))
+	if version != 8 || target != "42" {
+		t.Fatalf("pre-release data changed: version=%d target=%q", version, target)
 	}
 }

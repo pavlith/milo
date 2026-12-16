@@ -14,41 +14,51 @@ func contactIntegrations() map[string]func(*Store, context.Context, json.RawMess
 		"recipient-find":   emailRecipients(false),
 		"recipient-open":   emailRecipients(true),
 		"recipient-add":    addRecipient,
-		"directory-search": searchDirectory,
-		"directory-open":   openDirectoryContact,
+		"reference-search": searchReferences,
+		"reference-open":   openReference,
 		"knowledge-resolve": resolveKnowledge,
 	}
 }
 
-type directoryEntry struct {
+type referenceMatch struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	Kind string `json:"kind"`
 }
 
-func searchDirectory(s *Store, ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
+func searchReferences(s *Store, ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
 	var req struct {
 		Search string `json:"search"`
-		Kind   string `json:"kind"`
 	}
-	if protocol.Decode(input, &req) != nil || !textOK(req.Search, 192) ||
-		(req.Kind != "" && req.Kind != Person && req.Kind != Organization) {
+	if protocol.Decode(input, &req) != nil || !textOK(req.Search, 192) {
 		return protocol.IntegrationResult{}, invalid()
 	}
-	search := strings.ToLower(strings.TrimSpace(req.Search))
+	search := strings.TrimSpace(req.Search)
 	if search == "" {
 		return protocol.IntegrationResult{}, invalid()
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id,name,kind FROM contacts
- WHERE instr(name_key,?)>0 AND (?='' OR kind=?) ORDER BY name_key,id LIMIT ?`, search, req.Kind, req.Kind, pageSize)
+	id := search
+	if strings.HasPrefix(search, "milo://") {
+		ref, err := protocol.ParseResourceRef(search)
+		if err != nil || ref.Owner != ID || ref.Type != "contact" {
+			return protocol.IntegrationResult{Value: json.RawMessage("[]")}, nil
+		}
+		id = ref.ID
+	}
+	var exact string
+	if validID(id) {
+		exact = id
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id,name FROM contacts
+ WHERE instr(name_key,?)>0 OR (?<>'' AND id=coalesce((SELECT contact FROM contact_aliases WHERE old_id=?),?))
+ ORDER BY name_key,id LIMIT ?`, strings.ToLower(search), exact, exact, exact, pageSize)
 	if err != nil {
 		return protocol.IntegrationResult{}, err
 	}
 	defer rows.Close()
-	items := []directoryEntry{}
+	items := []referenceMatch{}
 	for rows.Next() {
-		var entry directoryEntry
-		if err := rows.Scan(&entry.ID, &entry.Name, &entry.Kind); err != nil {
+		var entry referenceMatch
+		if err := rows.Scan(&entry.ID, &entry.Name); err != nil {
 			return protocol.IntegrationResult{}, err
 		}
 		items = append(items, entry)
@@ -60,7 +70,7 @@ func searchDirectory(s *Store, ctx context.Context, input json.RawMessage) (prot
 	return protocol.IntegrationResult{Value: value}, err
 }
 
-func openDirectoryContact(s *Store, ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
+func openReference(s *Store, ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
 	var req reference
 	if protocol.Decode(input, &req) != nil {
 		return protocol.IntegrationResult{}, invalid()

@@ -8,7 +8,7 @@ The Huly reference was reviewed at [a1dd19d](https://github.com/hcengineering/pl
 | Workbench and navigation | Existing owner-scoped activity, action, search and editor registries handle Contacts on both platforms. Desktop opens restorable resource tabs, including named group tabs. Android uses a primary destination and full-screen detail/editor routes. |
 | Views and options | ViewSelector, ViewOptions, FilterBar, FilterButton and ValueSelector compose list/table choice, filters and order. Go applies contact filters ahead of cursor pagination. |
 | Presentation | GroupedList, ObjectSearchBox, MasterDetail and attribute presenters/editors accept caller-provided data or snippets. Contacts reuses ObjectPresenter, bounded selection, keyed lists, DataTable and page state. |
-| Contacts resources | The directory, typed person and organization fields, cards, avatar, channels and duplicate comparison live in Contacts. The local picker and bounded multi-selection cover the contact selection patterns. Other plugins can use the directory capability to build their own pickers. Mail uses the separate recipient capability. |
+| Contacts resources | The directory, typed person and organization fields, cards, avatar, channels and duplicate comparison live in Contacts. The local picker and bounded multi-selection cover the contact selection patterns. Other plugins use the shared resource reference capability and reusable ResourcePicker. Mail uses the separate recipient capability. |
 | Deferred concepts | Live collaborative documents, arbitrary model-defined attributes and user-directory synchronization are outside this local address book. Upcoming domains can add packages when they have real consumers. |
 
 ## Storage and behavior
@@ -27,7 +27,7 @@ Contact and organization cards stay in the Editor Area. Edit opens the same moda
 
 Android keeps its section picker, filter, touch list and full-screen editor workflow. The duplicate comparison shows the values that will remain and identifies fields filled from the duplicate.
 
-Mail 0.1.2 and Contacts 0.1.2 use the versioned recipient and draft contracts when both activations are ready. Open or add a sender from the message toolbar. The composer searches Contacts as you type and can add several recipients together. **Write email** in Contacts creates an unsent draft in the first configured Mail account. You can change the account in the composer. Contacts 0.1.2 adds name search and editor routing through the directory capability. [Plugin contracts](../../PLUGINS.md#contacts-capabilities)
+Mail 0.1.2 and Contacts 0.1.2 use the versioned recipient and draft contracts when both activations are ready. Open or add a sender from the message toolbar. The composer searches Contacts as you type and can add several recipients together. **Write email** in Contacts creates an unsent draft in the first configured Mail account. You can change the account in the composer. Contacts now exposes name, ID and URI lookup and editor routing through the shared resource reference capability. [Plugin contracts](../../PLUGINS.md#contacts-capabilities)
 
 ## Verification
 

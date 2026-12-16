@@ -230,8 +230,19 @@ owns domain-specific validation and existence checks. The SDK
 `searchResourceReferences(api, {owner,type}, search, signal?)` and
 `openResourceReference(api, ref, signal?)` use the canonical ResourceRef contract.
 No peer access to Knowledge projections or arbitrary actions is introduced.
-Provider enumeration and the common picker are separate follow-ups. Rebuild the
-host and all affected plugins together.
+UI consumers declaring both operations can call
+`discoverResourceReferences(bridge.integrations, signal?)`. The host returns a
+sorted snapshot of ready providers as `{owner,type}`, including the consumer's
+own types when declared. Self-owned search/open stays on the owner-scoped API;
+peer operations still require the regular authorization checks. Discovery never
+returns handlers, session tokens or resource data.
+
+Use `ResourcePicker` and `ResourceLink` from `@milo-platform/view/resources`.
+Supply caller-owned discovery, search, labels and selection callbacks; the
+shared UI has no SDK or domain dependency. Reopening the picker refreshes the
+provider snapshot. Resource identity is always `milo://<owner>/<type>/<id>`;
+labels and navigation actions are not identity. Rebuild the host and all
+affected plugins together.
 
 ## File export
 
@@ -262,25 +273,18 @@ so handle unavailable calls.
 
 | Capability (v1) | Operation | Input | Result |
 | --- | --- | --- | --- |
-| `contacts.directory` | `search` | `{search, kind?}` with nonempty name text. Kind is `person` or `organization` | Up to 24 `{id, name, kind}` entries ordered by name. Includes contacts without email. |
-| `contacts.directory` | `open` | `{id}` | Opens the Contacts resource in the Workbench. IDs follow merges to the surviving contact. |
 | `contacts.recipients` | `search` | `{search}` with name or email terms | Up to 16 `{id, name, email}` entries with distinct addresses. |
 | `contacts.recipients` | `find` | `{email}` | Up to 16 matching contacts for an exact address. |
 | `contacts.recipients` | `open` | `{email}` | Opens an existing match. |
 | `contacts.recipients` | `add` | `{email, name?}` | Finds or creates the sender and opens the resource. |
 | `mail.compose` | `draft` | `{email}` | Creates and opens an unsent draft when Mail has a configured account. |
 
-Use the directory from a Workbench plugin with the generic TypeScript bridge.
-
-```ts
-const directory = { id: "contacts.directory", version: 1 };
-type Entry = { id: string; name: string; kind: "person" | "organization" };
-
-if (await bridge.integrations.available(directory, "search")) {
-    const matches = await bridge.integrations.call<Entry[]>(directory, "search", { search }, signal);
-    // Present matches in the caller's picker and pass the selected ID to "open" if declared.
-}
-```
+General contact lookup uses the shared resource reference capability with
+owner `pavlith.contact` and type `contact`. It returns only IDs and names,
+includes contacts without email, and supports name, ID and canonical URI
+lookup. Opening a merged ID follows its surviving contact. Recipient and draft
+operations below are separate business contracts, not alternative resource
+directories.
 
 ### Mail and Contacts
 
@@ -291,7 +295,7 @@ its input validation, storage and editor actions.
 
 ## Initial release profiles
 
-The first public release uses the canonical `plugins` directory in the assigned data root. Pre-release `extensions` directories and retired first-party grants are not migrated or recognized. Use a fresh profile and current plugin builds. Milo does not rename, merge or delete old profiles automatically.
+The first public release uses the canonical `plugins` directory in the assigned data root. Pre-release `extensions` directories and retired first-party grants are not migrated or recognized. Use a fresh profile and current plugin builds. The Tasks schema creates canonical resource links directly; pre-release databases with the old provider-specific version-8 link table are not upgraded (activation fails without deleting the data). Existing canonical version-9 Tasks databases remain supported. Milo does not rename, merge or delete old profiles automatically.
 
 The runtime management action is `milo.plugins.manage`, the catalog event is `milo:plugins-changed`, and the SDK package is `@milo-platform/plugin-ui`. The canonical isolated UI stylesheet is `@milo-platform/ui/plugin.css`.
 

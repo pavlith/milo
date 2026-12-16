@@ -32,7 +32,7 @@ func TestContactMailCapabilities(t *testing.T) {
 	other := testBundle()
 	other.Manifest.Permissions = append(other.Manifest.Permissions, integrationCall)
 	other.Manifest.Capabilities = &protocol.Capabilities{Requires: []protocol.CapabilityUse{{
-		Capability: protocol.Capability{ID: "contacts.directory", Version: 1},
+		Capability: protocol.Capability{ID: protocol.ResourceReferencesCapabilityID, Version: 1},
 		Operations: []string{"search", "open"},
 	}}}
 	host, _ := testHost(t, func(dir string, services Services) *Host {
@@ -91,16 +91,28 @@ func TestContactMailCapabilities(t *testing.T) {
 		contactReply.Route.Action.ID != contactOwner+".open" || contactReply.Route.Action.Args["resource"] == "" {
 		t.Fatalf("contact route: %+v %v", contactReply.Route, err)
 	}
-	const searchDirectory = `{"id":"contacts.directory","version":1,"operation":"search","input":{"search":"Ева","kind":"person"}}`
+	const searchDirectory = `{"id":"milo.resource.references","version":1,"provider":"pavlith.contact","resourceType":"contact","operation":"search","input":{"search":"Ева"}}`
 	check(w.Call(t.Context(), mailOwner, mailSession, integrationCall, searchDirectory), protocol.PermissionDenied)
 	directory := w.Call(t.Context(), fixture, otherSession, integrationCall, searchDirectory)
 	check(directory, 0)
 	id := contactReply.Route.Action.Args["resource"]
-	if directory.JSON != `{"value":[{"id":"`+id+`","name":"Ева","kind":"person"}]}` {
+	if directory.JSON != `{"value":[{"id":"`+id+`","name":"Ева"}]}` {
 		t.Fatalf("directory projection: %s", directory.JSON)
 	}
+	for _, term := range []string{id, "milo://pavlith.contact/contact/" + id} {
+		input, err := json.Marshal(map[string]string{"search": term})
+		if err != nil {
+			t.Fatal(err)
+		}
+		match := w.Call(t.Context(), fixture, otherSession, integrationCall,
+			`{"id":"milo.resource.references","version":1,"provider":"pavlith.contact","resourceType":"contact","operation":"search","input":`+string(input)+`}`)
+		check(match, 0)
+		if match.JSON != directory.JSON {
+			t.Fatalf("exact reference lookup: %s", match.JSON)
+		}
+	}
 	openDirectory := w.Call(t.Context(), fixture, otherSession, integrationCall,
-		`{"id":"contacts.directory","version":1,"operation":"open","input":{"id":"`+id+`"}}`)
+		`{"id":"milo.resource.references","version":1,"provider":"pavlith.contact","resourceType":"contact","operation":"open","input":{"id":"`+id+`"}}`)
 	check(openDirectory, 0)
 	var opened integrationReply
 	if err := protocol.Decode([]byte(openDirectory.JSON), &opened); err != nil || opened.Route == nil ||

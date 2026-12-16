@@ -92,7 +92,7 @@ Providers own domain models and behavior. Mail, Contacts and Drive use the same
 host calls as any other package declaring those capabilities. The SDK and
 Workbench depend only on the generic contracts. [Plugin SDK and migrations](PLUGINS.md)
 
-Contacts owns its SQLite directory, editor forms, duplicate detection and merge rules. Its directory capability lets consumers find and open people and organizations with a minimal projection. A separate capability provides email recipients to Mail. [Contacts capability contracts](PLUGINS.md#contacts-capabilities)
+Contacts owns its SQLite directory, editor forms, duplicate detection and merge rules. The shared resource reference capability lets consumers discover, find and open people and organizations with a minimal projection. A separate capability provides email recipients to Mail. [Contacts capability contracts](PLUGINS.md#contacts-capabilities)
 
 `mobile/bundled/` composes trusted Go backends for the APK.
 `frontend/src/composition/android-plugins.ts` composes the plugin-owned Svelte

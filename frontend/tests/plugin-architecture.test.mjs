@@ -93,3 +93,25 @@ test("Android composes each plugin-owned lazy UI registration once", () => {
     assert.ok(ids.length > 0);
     assert.deepEqual(ids.sort(), bundled.sort());
 });
+
+test("peer resource lookup uses only the canonical capability and shared picker", () => {
+    const retired = /contacts\.directory|relationCapabilities|const referenceProviders\s*=|task_links_next/;
+    const violations = [];
+    for (const [owner, manifest] of manifests) {
+        for (const capability of [...(manifest.capabilities?.provides ?? []), ...(manifest.capabilities?.requires ?? [])]) {
+            if (retired.test(capability.id)) violations.push(owner + " declares " + capability.id);
+        }
+        for (const path of sources(owner)) {
+            if (path.endsWith("_test.go")) continue;
+            const source = readFileSync(resolve(root, path), "utf8");
+            if (retired.test(source)) violations.push(path);
+        }
+    }
+    assert.deepEqual(violations, []);
+    const desktop = readFileSync(resolve(root, "frontend/src/lib/modules/plugins/frame.svelte"), "utf8");
+    const mobile = readFileSync(resolve(root, "frontend/src/lib/workbench/mobile/plugin-client.ts"), "utf8");
+    const host = readFileSync(resolve(root, "services/plugins/services.go"), "utf8");
+    assert.match(desktop, /"integration\.discover"/);
+    assert.match(mobile, /pluginIntegrations\(/);
+    assert.match(host, /case integrationDiscover:/);
+});
