@@ -65,3 +65,30 @@ func TestResourceContentDependencySubset(t *testing.T) {
 		}
 	}
 }
+
+func TestResourceContentMultiplePassages(t *testing.T) {
+	q := ResourceContentRequest{Version: ResourceContentVersion, Ref: ResourceRef{Owner: "example.docs", Type: "document", ID: "a"}, Revision: "r1", MaxBytes: 8, MaxFragments: 2, Query: "Итог"}
+	first, _ := BoundResourceFragment(q, "block-a", "one", false)
+	second, _ := BoundResourceFragment(q, "block-b", "界", false)
+	position := 2
+	second.Position = &position
+	first.Additional = []ResourceContent{second}
+	if !first.ValidFor(q) || len(first.Passages()) != 2 || len(first.Passages()[0].Additional) != 0 {
+		t.Fatal("valid passages rejected")
+	}
+	for _, edit := range []func(*ResourceContent){
+		func(r *ResourceContent) { r.Additional[0].Revision = "old" },
+		func(r *ResourceContent) { r.Additional[0].FragmentID = r.FragmentID },
+		func(r *ResourceContent) { r.Additional[0].Text = "123456" },
+		func(r *ResourceContent) { r.Additional[0].Additional = []ResourceContent{second} },
+		func(r *ResourceContent) { r.Additional[0].Supported = false },
+		func(r *ResourceContent) { negative := -1; r.Additional[0].Position = &negative },
+	} {
+		bad := first
+		bad.Additional = append([]ResourceContent(nil), first.Additional...)
+		edit(&bad)
+		if bad.ValidFor(q) { t.Fatalf("invalid passages accepted: %+v", bad) }
+	}
+	q.MaxFragments = 1
+	if first.ValidFor(q) { t.Fatal("fragment count exceeded") }
+}

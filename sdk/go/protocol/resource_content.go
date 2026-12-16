@@ -14,6 +14,10 @@ const (
 	MaxResourceContentBytes        = 8192
 	MaxResourceContentDependencies = 8
 	ResourceContentTextKind        = "text"
+	MaxResourceContentFragments   = 4
+	MaxResourceContentQueryBytes  = 192
+	MaxResourceContentHeadingBytes = 256
+	MaxResourceContentPosition    = 1000000
 )
 
 var resourceFragmentID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
@@ -23,6 +27,10 @@ type ResourceContentRequest struct {
 	Ref      ResourceRef `json:"ref"`
 	Revision string      `json:"revision"`
 	MaxBytes int         `json:"maxBytes"`
+	// MaxFragments is the total number of passages allowed in this read.
+	// Zero requests a single passage. Query contains plain search terms, not FTS syntax.
+	MaxFragments int    `json:"maxFragments,omitempty"`
+	Query        string `json:"query,omitempty"`
 	// Dependencies lists exactly approved related revisions available for
 	// derived values. Absence grants access only to Ref's own fields.
 	Dependencies []ResourceContentDependency `json:"dependencies,omitempty"`
@@ -33,6 +41,8 @@ func (q ResourceContentRequest) Valid() bool {
 		strings.TrimSpace(q.Revision) != "" &&
 		validProjectionText(q.Revision, MaxResourceRevisionBytes) &&
 		q.MaxBytes > 0 && q.MaxBytes <= MaxResourceContentBytes &&
+		q.MaxFragments >= 0 && q.MaxFragments <= MaxResourceContentFragments &&
+		validProjectionText(q.Query, MaxResourceContentQueryBytes) &&
 		validResourceContentDependencies(q.Ref, q.Dependencies)
 }
 
@@ -70,16 +80,49 @@ type ResourceContent struct {
 	Kind       string `json:"kind,omitempty"`
 	Text       string `json:"text"`
 	Partial    bool   `json:"partial"`
+	// Position is a provider-owned structural ordinal, not a byte offset.
+	Position *int   `json:"position,omitempty"`
+	Heading  string `json:"heading,omitempty"`
+	// Additional contains other passages of this exact resource and revision.
+	// Children must be leaves; the aggregate text and count share the request budget.
+	Additional []ResourceContent `json:"additional,omitempty"`
 	// Dependencies records only revisions actually represented in Text.
 	Dependencies []ResourceContentDependency `json:"dependencies,omitempty"`
 }
 
 func (r ResourceContent) ValidFor(q ResourceContentRequest) bool {
-	if !q.Valid() || r.Version != q.Version || r.Ref != q.Ref || r.Revision != q.Revision {
+	if !q.Valid() {
+		return false
+	}
+	limit := max(1, q.MaxFragments)
+	if len(r.Additional) >= limit || (!r.Supported && len(r.Additional) != 0) {
+		return false
+	}
+	seen := map[string]bool{}
+	remaining := q.MaxBytes
+	for _, fragment := range r.Passages() {
+		if !fragment.validPassage(q) || fragment.Supported != r.Supported || seen[fragment.FragmentID] || len(fragment.Text) > remaining {
+			return false
+		}
+		seen[fragment.FragmentID] = true
+		remaining -= len(fragment.Text)
+	}
+	return true
+}
+
+// Passages returns a flat copy for assembly. Call only after ValidFor.
+func (r ResourceContent) Passages() []ResourceContent {
+	additional := r.Additional
+	r.Additional = nil
+	return append([]ResourceContent{r}, additional...)
+}
+
+func (r ResourceContent) validPassage(q ResourceContentRequest) bool {
+	if len(r.Additional) != 0 || r.Version != q.Version || r.Ref != q.Ref || r.Revision != q.Revision {
 		return false
 	}
 	if !r.Supported {
-		return r.Text == "" && !r.Partial && r.FragmentID == "" && r.Kind == "" && len(r.Dependencies) == 0
+		return r.Text == "" && !r.Partial && r.FragmentID == "" && r.Kind == "" && len(r.Dependencies) == 0 && r.Position == nil && r.Heading == ""
 	}
 	if !validResourceContentDependencies(r.Ref, r.Dependencies) {
 		return false
@@ -90,7 +133,9 @@ func (r ResourceContent) ValidFor(q ResourceContentRequest) bool {
 		}
 	}
 	return resourceFragmentID.MatchString(r.FragmentID) &&
-		r.Kind == ResourceContentTextKind && validProjectionText(r.Text, q.MaxBytes)
+		r.Kind == ResourceContentTextKind && validProjectionText(r.Text, q.MaxBytes) &&
+		(r.Position == nil || (*r.Position >= 0 && *r.Position <= MaxResourceContentPosition)) &&
+		validProjectionText(r.Heading, MaxResourceContentHeadingBytes)
 }
 
 // BoundResourceContent bounds provider-selected plain text at a UTF-8 rune

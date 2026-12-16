@@ -107,8 +107,10 @@ func (s *Service) ReadResourceContent(a *ContentApproval, q protocol.ResourceCon
 	if !result.ValidFor(q) {
 		return protocol.ResourceContent{}, ErrInvalid
 	}
-	if err := s.verifyContentDependencies(ctx, result.Dependencies, authorize); err != nil {
-		return protocol.ResourceContent{}, err
+	for _, fragment := range result.Passages() {
+		if err := s.verifyContentDependencies(ctx, fragment.Dependencies, authorize); err != nil {
+			return protocol.ResourceContent{}, err
+		}
 	}
 	if ctx.Err() != nil || !authorize(q.Ref) {
 		return protocol.ResourceContent{}, ErrAIContextAccess
@@ -133,7 +135,7 @@ func (s *Service) ReadResourceContent(a *ContentApproval, q protocol.ResourceCon
 
 func sameContentRequest(a, b protocol.ResourceContentRequest) bool {
 	return a.Version == b.Version && a.Ref == b.Ref && a.Revision == b.Revision &&
-		a.MaxBytes == b.MaxBytes && slices.Equal(a.Dependencies, b.Dependencies)
+		a.MaxBytes == b.MaxBytes && a.MaxFragments == b.MaxFragments && a.Query == b.Query && slices.Equal(a.Dependencies, b.Dependencies)
 }
 
 func (s *Service) verifyContentDependencies(ctx context.Context, dependencies []protocol.ResourceContentDependency, authorize func(protocol.ResourceRef) bool) error {

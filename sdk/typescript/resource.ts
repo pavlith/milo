@@ -96,14 +96,15 @@ export function parseResourceDescriptor(value: unknown, expected?: ResourceRef):
 
 /** Host-only, revision-bound disclosure contract. Search results confer no access. */
 export type ResourceContentDependency = { ref: ResourceRef; revision: string };
-export type ResourceContentRequest = { version: 1; ref: ResourceRef; revision: string; maxBytes: number; dependencies?: ResourceContentDependency[] };
+export type ResourceContentRequest = { version: 1; ref: ResourceRef; revision: string; maxBytes: number; maxFragments?: number; query?: string; dependencies?: ResourceContentDependency[] };
 export type ResourceContent = { version: 1; ref: ResourceRef; revision: string } & (
-    { supported: true; fragmentId: string; kind: "text"; text: string; partial: boolean; dependencies?: ResourceContentDependency[] } |
-    { supported: false; fragmentId?: never; kind?: never; text: ""; partial: false; dependencies?: never }
+    { supported: true; fragmentId: string; kind: "text"; text: string; partial: boolean; position?: number; heading?: string; additional?: ResourceContent[]; dependencies?: ResourceContentDependency[] } |
+    { supported: false; fragmentId?: never; kind?: never; text: ""; partial: false; position?: never; heading?: never; additional?: never; dependencies?: never }
 );
 
 export const maxResourceContentBytes = 8192;
 export const maxResourceContentDependencies = 8;
+export const maxResourceContentFragments = 4;
 const fragmentIdPattern = /^[a-z0-9][a-z0-9_-]*$/;
 
 function validContentRevision(value: unknown): value is string {
@@ -125,23 +126,42 @@ function validContentDependencies(value: unknown, source: ResourceRef): value is
 }
 
 export function validResourceContentRequest(value: unknown): value is ResourceContentRequest {
-    return object(value) && onlyKeys(value, ["version", "ref", "revision", "maxBytes", "dependencies"]) &&
+    return object(value) && onlyKeys(value, ["version", "ref", "revision", "maxBytes", "maxFragments", "query", "dependencies"]) &&
         value.version === 1 && projectionRef(value.ref) && validContentRevision(value.revision) &&
         typeof value.maxBytes === "number" && Number.isInteger(value.maxBytes) &&
-        value.maxBytes > 0 && value.maxBytes <= maxResourceContentBytes && validContentDependencies(value.dependencies, value.ref);
+        value.maxBytes > 0 && value.maxBytes <= maxResourceContentBytes &&
+        (value.maxFragments === undefined || (typeof value.maxFragments === "number" && Number.isInteger(value.maxFragments) && value.maxFragments >= 0 && value.maxFragments <= maxResourceContentFragments)) &&
+        (value.query === undefined || projectionText(value.query, 192)) && validContentDependencies(value.dependencies, value.ref);
 }
 
 export function validResourceContent(value: unknown, request: ResourceContentRequest): value is ResourceContent {
-    if (!validResourceContentRequest(request) || !object(value) ||
-        !onlyKeys(value, ["version", "ref", "revision", "supported", "fragmentId", "kind", "text", "partial", "dependencies"]) ||
+    if (!validResourceContentRequest(request) || !object(value)) return false;
+    if (value.additional === undefined) return validContentPassage(value, request);
+    if (value.supported !== true || !Array.isArray(value.additional) || value.additional.length >= Math.max(1, request.maxFragments ?? 0)) return false;
+    const { additional, ...first } = value;
+    const seen = new Set<string>();
+    let bytes = 0;
+    for (const fragment of [first, ...additional]) {
+        if (!validContentPassage(fragment, request) || !fragment.supported || seen.has(fragment.fragmentId)) return false;
+        seen.add(fragment.fragmentId);
+        bytes += new TextEncoder().encode(fragment.text).length;
+    }
+    return bytes <= request.maxBytes;
+}
+
+function validContentPassage(value: unknown, request: ResourceContentRequest): value is ResourceContent {
+    if (!object(value) ||
+        !onlyKeys(value, ["version", "ref", "revision", "supported", "fragmentId", "kind", "text", "partial", "position", "heading", "dependencies"]) ||
         value.version !== request.version || !projectionRef(value.ref) || !sameRef(value.ref, request.ref) ||
         value.revision !== request.revision || !projectionText(value.text, request.maxBytes)) return false;
     if (value.supported === false) {
-        return !Object.hasOwn(value, "fragmentId") && !Object.hasOwn(value, "kind") && !Object.hasOwn(value, "dependencies") &&
+        return !Object.hasOwn(value, "fragmentId") && !Object.hasOwn(value, "kind") && !Object.hasOwn(value, "dependencies") && !Object.hasOwn(value, "position") && !Object.hasOwn(value, "heading") &&
             value.text === "" && value.partial === false;
     }
     return value.supported === true && matches(value.fragmentId, fragmentIdPattern, 64) &&
-        value.kind === "text" && typeof value.partial === "boolean" && validContentDependencies(value.dependencies, value.ref) &&
+        value.kind === "text" && typeof value.partial === "boolean" &&
+        (value.position === undefined || (typeof value.position === "number" && Number.isInteger(value.position) && value.position >= 0 && value.position <= 1000000)) &&
+        (value.heading === undefined || projectionText(value.heading, 256)) && validContentDependencies(value.dependencies, value.ref) &&
         (value.dependencies?.every(dependency => request.dependencies?.some(pinned =>
             sameRef(dependency.ref, pinned.ref) && dependency.revision === pinned.revision)) ?? true);
 }
