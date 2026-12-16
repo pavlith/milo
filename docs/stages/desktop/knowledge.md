@@ -491,3 +491,24 @@ Index coverage remains dependent on existing publication/refresh mechanisms.
 Full workspace discovery, aggregated clusters and AI retrieval are not
 included. Backend and frontend regression tests added; binding generator,
 build, and Linux runtime acceptance pending.
+
+## LC10d — reusable resource relations UI
+
+View exports ResourceRelations and ResourceRelationList with a presentation-only
+loader, row label/icon callbacks and optional navigation. No SDK, domain or
+host dependencies enter View. The native adapter maps validated neighbor
+pages to rows. Incoming and outgoing loads are explicit, independent and
+bounded to 16 pages / 128 displayed rows per direction. Continuation uses the
+server snapshot; duplicate edge keys are merged without collapsing distinct
+predicates. Empty candidate pages can still continue. A failed continuation
+requires restart rather than mixing revisions. Identity/revision changes,
+disabling and unmounting cancel pending operations.
+
+Knowledge Inspector now uses the shared panel. The existing explicit refresh
+links action still reconciles the index; browsing relations is read-only.
+Graph ResourcePreview optionally exposes Properties / Relations; opening the
+relations section does not automatically request data. The canvas neighbor
+list still reflects the currently filtered graph, while the preview reads
+live neighbors independently of canvas filters. Peer-plugin previews remain
+unchanged unless their caller supplies an authorized loader. No new grants,
+provider handlers or storage changes.

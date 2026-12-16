@@ -8,7 +8,8 @@
     import { resourceAddress } from "./discovery";
     import { useActions } from "@milo-platform/workbench/actions/context";
     import { openGlobalGraphID, openGraphID } from "./contributions";
-    import { knowledgeRelations } from "./resources";
+    import { loadResourceRelations } from "./resources";
+    import { ResourceRelations, type RelationOptions } from "@milo-platform/view/resources";
     import { KnowledgeInspect } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
 
     import { parseResourceRef, resourceURI, type ResourceProjection as Resource } from "@milo-platform/plugin-ui/resource";
@@ -18,8 +19,6 @@
         relationsLoaded: boolean;
         outgoing: { kind: string; resource: Resource }[];
     };
-    type Neighbor = Inspection["outgoing"][number];
-    type BacklinkPage = { items: Neighbor[]; next: number; incomplete: boolean };
     type Match = { address: string; title: string; owner: string };
     let search = $state("");
     let matches = $state.raw<Match[]>([]);
@@ -27,7 +26,6 @@
     let searchIncomplete = $state(false);
     let searching = $state(false);
     let searchController: AbortController | undefined;
-    let backlinks = $state.raw<BacklinkPage>();
     let address = $state("");
     let result = $state.raw<Inspection>();
     let busy = $state(false);
@@ -35,12 +33,33 @@
     let controller: AbortController | undefined;
 
     let relationPresentation = $state.raw<RelationCatalog>(new Map());
+    let resourceIcons = $state.raw(new Map<string, string>());
+    const relations: RelationOptions = {
+        load: loadResourceRelations,
+        label: (item, direction, locale) => relationLabel(relationPresentation, item.sourceOwner, item.kind, direction, locale),
+        icon: item => resourceIcons.get(item.resourceType),
+        open: target => { address = target; void inspect(false); },
+        graph: async (target, signal) => {
+            if (!await actions.invoke({ id: openGraphID, args: { resource: target } }, "milo.knowledge", { signal })) throw Error("Graph unavailable");
+        },
+    };
     async function refreshPresentation(signal: AbortSignal) {
         try {
             const catalog = await nativePlugins.connect();
             signal.throwIfAborted();
             const packages = await catalog.List().cancelOn(signal);
-            if (!signal.aborted) relationPresentation = readRelationTypes(packages ?? []);
+            if (!signal.aborted) {
+                relationPresentation = readRelationTypes(packages ?? []);
+                const icons = new Map<string, string>();
+                for (const item of packages ?? []) {
+                    if (item.state !== "active") continue;
+                    for (const provider of item.manifest.capabilities?.provides ?? []) {
+                        if (provider.id === "milo.resource.references" && provider.resourceType && provider.presentation?.icon)
+                            icons.set(item.id + "/" + provider.resourceType, provider.presentation.icon);
+                    }
+                }
+                resourceIcons = icons;
+            }
         } catch { /* Optional metadata; retain canonical kinds on failure. */ }
     }
     const uri = resourceURI;
@@ -57,13 +76,12 @@
         const request = new AbortController();
         controller = request;
         result = undefined;
-        backlinks = undefined;
         failed = false;
         busy = true;
         try {
             const data = await KnowledgeInspect(selected, includeRelations).cancelOn(request.signal);
             if (!request.signal.aborted) result = JSON.parse(data) as Inspection;
-            if (includeRelations) await refreshPresentation(request.signal);
+            await refreshPresentation(request.signal);
         } catch {
             if (!request.signal.aborted) failed = true;
         } finally {
@@ -117,35 +135,6 @@
         }
     }
 
-    async function loadBacklinks(more = false) {
-        if (!result || busy || searching) return;
-        const selected = result.resource.ref;
-        const previous = more ? backlinks : undefined;
-        const request = new AbortController();
-        controller = request;
-        busy = true;
-        failed = false;
-        if (!more) backlinks = undefined;
-        try {
-            const response = await knowledgeRelations({ ref: selected, direction: "incoming", after: previous?.next ?? 0 }, request.signal);
-            if (!request.signal.aborted) {
-                const page: BacklinkPage = { items: response.items.map(item => ({ kind: item.relation.kind, resource: item.resource })),
-                    next: response.next, incomplete: response.incomplete };
-                const unique = new Map<string, Neighbor>();
-                for (const edge of [...(previous?.items ?? []), ...page.items]) unique.set(edge.kind + ":" + uri(edge.resource.ref), edge);
-                backlinks = { ...page, items: [...unique.values()], incomplete: page.incomplete || !!previous?.incomplete };
-            }
-            await refreshPresentation(request.signal);
-        } catch {
-            if (!request.signal.aborted) failed = true;
-        } finally {
-            if (controller === request) {
-                controller = undefined;
-                busy = false;
-            }
-        }
-    }
-
     function cancelSearch() {
         searchController?.abort();
         searchController = undefined;
@@ -164,7 +153,6 @@
 
 <div class="knowledge-inspector">
     <p class="hint">{$t("knowledge.description")}</p>
-    <Button size="sm" variant="outline" onclick={() => void actions.invoke({ id: openGlobalGraphID }, "milo.knowledge")}>{$t("knowledge.globalGraph")}</Button>
     <section>
         <label for="knowledge-search">{$t("knowledge.search")}</label>
         <input id="knowledge-search" bind:value={search} disabled={searching || busy} maxlength="192" />
@@ -188,6 +176,7 @@
         <Button size="sm" variant="outline" disabled={busy || searching || !parseResourceRef(address.trim())} onclick={loadGraph}>{$t("knowledge.graph")}</Button>
         {#if busy}<Button size="sm" variant="ghost" onclick={cancel}>{$t("system.cancel")}</Button>{/if}
     </div>
+    <Button size="sm" variant="outline" onclick={() => void actions.invoke({ id: openGlobalGraphID }, "milo.knowledge")}>{$t("knowledge.globalGraph")}</Button>
     <p class="hint">{$t("knowledge.localScope")}</p>
     {#if busy}<p role="status">{$t("pane.loading")}</p>{/if}
     {#if failed}<p role="alert">{$t("knowledge.unavailable")}</p>{/if}
@@ -197,42 +186,8 @@
             <p class="hint address">{uri(result.resource.ref)}</p>
             {#if result.resource.revision}<p class="hint">{$t("knowledge.revision")}: {result.resource.revision}</p>{/if}
         </section>
-        <section>
-            <h3>{$t("knowledge.outgoing")}</h3>
-            {#if !result.relationsSupported}
-                <p class="hint">{$t("knowledge.noProvider")}</p>
-            {:else if !result.relationsLoaded}
-                <p class="hint">{$t("knowledge.notLoaded")}</p>
-            {:else if result.outgoing.length === 0}
-                <p class="hint">{$t("knowledge.empty")}</p>
-            {:else}
-                {#each result.outgoing as edge (edge.kind + ":" + uri(edge.resource.ref))}
-                    <button class="edge" type="button" disabled={busy || searching} onclick={() => { address = uri(edge.resource.ref); void inspect(false); }}>
-                        <span class="hint" title={edge.kind}>{relationLabel(relationPresentation, result.resource.ref.owner, edge.kind, "outgoing", $language)}</span>
-                        <span>{edge.resource.title}</span>
-                        <span class="hint address">{uri(edge.resource.ref)}</span>
-                    </button>
-                {/each}
-            {/if}
-        </section>
-        <section>
-            <h3>{$t("knowledge.backlinks")}</h3>
-            <p class="hint">{$t("knowledge.backlinkScope")}</p>
-            <Button size="sm" variant="outline" disabled={busy || searching} onclick={() => void loadBacklinks()}>{$t("knowledge.verifyBacklinks")}</Button>
-            {#if backlinks}
-                {#if backlinks.incomplete}<p class="hint">{$t("knowledge.partialBacklinks")}</p>{/if}
-                {#if !backlinks.items.length}<p class="hint">{$t("knowledge.noBacklinks")}</p>{/if}
-                {#each backlinks.items as edge (edge.kind + ":" + uri(edge.resource.ref))}
-                    <button class="edge" type="button" disabled={busy || searching} onclick={() => { address = uri(edge.resource.ref); void inspect(false); }}>
-                        <span class="hint" title={edge.kind}>{relationLabel(relationPresentation, edge.resource.ref.owner, edge.kind, "incoming", $language)}</span><span>{edge.resource.title}</span>
-                        <span class="hint address">{uri(edge.resource.ref)}</span>
-                    </button>
-                {/each}
-                {#if backlinks.next && backlinks.items.length < 64}
-                    <Button size="sm" variant="outline" disabled={busy || searching} onclick={() => void loadBacklinks(true)}>{$t("knowledge.moreBacklinks")}</Button>
-                {/if}
-            {/if}
-        </section>
+        {#if result.relationsLoaded}<p class="hint" role="status">{$language === "ru" ? "Исходящие связи обновлены в индексе." : "Outgoing relations refreshed in the index."}</p>{/if}
+        <ResourceRelations address={uri(result.resource.ref)} revision={result.resource.revision} options={relations} locale={$language} disabled={busy || searching} />
     {/if}
 </div>
 

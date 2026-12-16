@@ -1,4 +1,4 @@
-import { resourceRelationsMethod, validResourceNeighborQuery, parseResourceNeighborPage, type ResourceNeighborQuery } from "@milo-platform/plugin-ui/resource";
+import { parseResourceRef, resourceURI, resourceRelationKey, resourceRelationsMethod, validResourceNeighborQuery, parseResourceNeighborPage, type ResourceNeighborQuery } from "@milo-platform/plugin-ui/resource";
 import { pluginIntegrations } from "@milo-platform/plugin-ui/integrations";
 import type { ActionRegistry } from "@milo-platform/workbench/actions/registry";
 import { nativePlugins } from "$lib/platform/plugins";
@@ -35,3 +35,19 @@ export async function knowledgeRelations(query: ResourceNeighborQuery, signal: A
     if (!page) throw Error("Invalid relation page");
     return page;
 }
+
+import type { RelationLoader } from "@milo-platform/view/resources";
+
+/** Bridge the validated SDK reply to the presentation-only View contract. */
+export const loadResourceRelations: RelationLoader = async ({ address, direction, after, snapshot }, signal) => {
+    const ref = parseResourceRef(address);
+    if (!ref) throw Error("Invalid resource address");
+    const page = await knowledgeRelations({ ref, direction, after, ...(snapshot ? { snapshot } : {}) }, signal);
+    return {
+        items: page.items.map(({ relation, resource }) => ({
+            key: resourceRelationKey(relation), address: resourceURI(resource.ref), title: resource.title,
+            kind: relation.kind, sourceOwner: relation.source.owner, resourceType: resource.ref.owner + "/" + resource.ref.type,
+        })),
+        next: page.next, snapshot: page.snapshot, indexed: page.indexed, supported: page.supported, incomplete: page.incomplete,
+    };
+};

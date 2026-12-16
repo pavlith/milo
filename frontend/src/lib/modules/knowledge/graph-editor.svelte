@@ -9,9 +9,9 @@
     import { language, t } from "$lib/i18n";
     import { nativePlugins } from "$lib/platform/plugins";
     import { pluginName, pluginText } from "../plugins/localization";
-    import { ResourcePreview } from "@milo-platform/view/resources";
+    import { ResourcePreview, type RelationOptions } from "@milo-platform/view/resources";
     import { liveResourceLinks, previewResource, openResourceReference, type LiveResourcePresentation } from "@milo-platform/plugin-ui/integrations";
-    import { knowledgeResources } from "./resources";
+    import { knowledgeResources, loadResourceRelations } from "./resources";
     import { KnowledgeGlobalGraph, KnowledgeGraph } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
     import { graphNodes, graphEdges, parseGraph, parseGlobalGraph, graphNeighbors, composeGraph, maxGlobalPageNodes, maxGlobalPageEdges, maxExpansions, maxLocalNodes, maxLocalEdges, type GraphDirection, type TypePresentation, type KnowledgeGraphResult } from "./graph-data";
     import GraphFilterMenu from "./graph-filter-menu.svelte";
@@ -36,6 +36,19 @@
     let presentation = $state.raw(session.presentation);
     let providers = $state.raw(session.providers);
     let relationPresentation = $state.raw(session.relationPresentation);
+    const relations: RelationOptions = {
+        load: loadResourceRelations,
+        label: (item, direction, locale) => relationLabel(relationPresentation, item.sourceOwner, item.kind, direction, locale),
+        icon: item => presentation.get(item.resourceType)?.icon,
+        open: async (address, signal) => {
+            const ref = parseResourceRef(address);
+            if (!ref) throw Error("Invalid resource address");
+            await openResourceReference(resourceAPI, ref, signal);
+        },
+        graph: async (address, signal) => {
+            if (!await actions.invoke({ id: openGraphID, args: { resource: address } }, "milo.knowledge", { signal })) throw Error("Graph unavailable");
+        },
+    };
     let filters = $state.raw(session.filters);
     let selectedNode = $state(session.selected);
     let depth = $state(session.depth);
@@ -322,7 +335,7 @@
                             <ResourcePreview address={selectedNode} title={selectedGraphNode.label}
                                 typeTitle={selectedGraphNode.detail} icon={selectedGraphNode.icon}
                                 status={selectedPresentation?.status} revision={selectedPresentation?.revision}
-                                locale={$language} load={preview} open={() => void openResource()} />
+                                locale={$language} load={preview} open={() => void openResource()} {relations} />
                         </div>
                     {/key}
                     <p class="hint">{selectedGraphNode.detail} · {selected.ref.owner}</p>

@@ -5,13 +5,17 @@
     import * as Popover from "@milo-platform/ui/popover";
     import { resourceIcon } from "./icons";
     import type { PreviewField, PreviewLoader } from "./preview-types";
+    import ResourceRelations from "./resource-relations.svelte";
+    import type { RelationOptions } from "./relation-types";
 
-    let { address, title, typeTitle, icon, status, revision, locale = "en", load, open }: {
+    let { address, title, typeTitle, icon, status, revision, locale = "en", load, open, relations }: {
         address: string; title: string; typeTitle?: string; icon?: string;
         status?: "available" | "missing" | "unavailable"; revision?: string;
-        locale?: "en" | "ru"; load?: PreviewLoader; open?: () => void;
+        locale?: "en" | "ru"; load?: PreviewLoader; open?: () => void; relations?: RelationOptions;
     } = $props();
     let shown = $state(false);
+    let section = $state<"properties" | "relations">("properties");
+    $effect(() => { void address; if (!shown || !relations || status !== "available") section = "properties"; });
     let fields = $state.raw<PreviewField[]>([]);
     let loading = $state(false), failed = $state(false), copied = $state(false);
     let retry = $state(0);
@@ -32,7 +36,7 @@
         const uri = address, loader = load;
         void revision; void retry;
         fields = []; failed = false; loading = false;
-        if (!shown || status !== "available" || !loader) return;
+        if (!shown || section !== "properties" || status !== "available" || !loader) return;
         const request = new AbortController();
         loading = true;
         void untrack(() => loader(uri, request.signal)).then(value => {
@@ -60,6 +64,15 @@
         <Popover.Title>{text.preview}</Popover.Title>
         <div class="heading"><Icon aria-hidden="true" /><strong>{title}</strong></div>
         {#if typeTitle}<small>{typeTitle}</small>{/if}
+        {#if relations && status === "available"}
+            <div class="actions" role="group" aria-label={locale === "ru" ? "Раздел предпросмотра" : "Preview section"}>
+                <Button size="xs" variant={section === "properties" ? "default" : "outline"} aria-pressed={section === "properties"} onclick={() => section = "properties"}>{locale === "ru" ? "Свойства" : "Properties"}</Button>
+                <Button size="xs" variant={section === "relations" ? "default" : "outline"} aria-pressed={section === "relations"} onclick={() => section = "relations"}>{locale === "ru" ? "Связи" : "Relations"}</Button>
+            </div>
+        {/if}
+        {#if shown && section === "relations" && relations && status === "available"}
+            <ResourceRelations {address} {revision} options={relations} {locale} />
+        {:else}
         {#if status === "missing" || status === "unavailable"}
             <p role="status">{status === "missing" ? text.missing : text.unavailable}</p>
         {:else if !status || loading}<p role="status">{text.loading}</p>{/if}
@@ -67,6 +80,7 @@
             <dl>{#each fields as field}<dt>{field.label[locale]}</dt><dd>{field.value}</dd>{/each}</dl>
         {/if}
         {#if failed}<p role="alert">{text.failed}</p><Button size="xs" variant="outline" onclick={() => retry++}>{text.retry}</Button>{/if}
+        {/if}
         <label>{text.address}<input value={address} readonly onfocus={(event) => event.currentTarget.select()} /></label>
         <div class="actions">
             {#if open}<Button size="sm" disabled={status !== "available"} onclick={() => { shown = false; open?.(); }}>{text.open}</Button>{/if}
