@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { graphLayout, edgeEndpoints, groupColor, nodeWidth, nodeHeight } from "../../pkgs/view/src/graph/layout.ts";
+import { graphLayout, extendGraphPositions, edgeEndpoints, groupColor, nodeWidth, nodeHeight } from "../../pkgs/view/src/graph/layout.ts";
 import { fitViewport, zoomAt, minZoom, maxZoom } from "../../pkgs/view/src/graph/viewport.ts";
 
 test("graph layers have stable positions, no overlap and opaque ids", () => {
@@ -37,4 +37,16 @@ test("zoom keeps the cursor fixed and obeys limits", () => {
     assert.equal(zoomAt(view,point,.0001).scale,minZoom);
     const fit = fitViewport(500,300,800,400);
     assert.ok(fit.scale*800 <= 500 && fit.scale*400 <= 300);
+});
+
+
+test("incremental layout retains dragged and existing positions, places new nodes and prunes removed ones", () => {
+    const nodes = [{id:"root",label:"Root",depth:0},{id:"b",label:"B",depth:1}];
+    const previous = {...graphLayout(nodes).positions, b:{x:240,y:24}, removed:{x:0,y:0}};
+    const next = extendGraphPositions([...nodes,{id:"c",label:"C",depth:1}],previous);
+    assert.deepEqual(next.root,previous.root);
+    assert.deepEqual(next.b,previous.b);
+    assert.ok(next.c.y >= next.b.y + nodeHeight || next.b.y >= next.c.y + nodeHeight);
+    assert.equal(Object.hasOwn(next,"removed"),false);
+    assert.deepEqual(extendGraphPositions(nodes,next).root,next.root);
 });

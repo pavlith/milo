@@ -76,3 +76,95 @@ export function graphNeighbors(graph: KnowledgeGraphResult, selected: string): {
     }
     return { incoming, outgoing };
 }
+
+
+export type GraphDirection = "both" | "incoming" | "outgoing";
+export const maxLocalNodes = 128;
+export const maxLocalEdges = 256;
+export const maxExpansions = 16;
+export type GraphExpansions = ReadonlyMap<string, KnowledgeGraphResult>;
+
+// Compose independent bounded one-hop snapshots. A collapsed expansion removes
+// only its contribution; shared nodes/edges survive through other reachable
+// expansions. Never mix conflicting revisions of the same resource.
+export function composeGraph(base: KnowledgeGraphResult, expansions: GraphExpansions): {
+    graph: KnowledgeGraphResult;
+    expansions: Map<string, KnowledgeGraphResult>;
+} {
+    const nodes = new Map(base.nodes.map(node => [resourceURI(node.resource.ref), { ...node }]));
+    const edgeKey = resourceRelationKey;
+    const edges = new Map(base.edges.map(edge => [edgeKey(edge), edge]));
+    let truncated = base.truncated, incomplete = base.incomplete, incomingIndexed = base.incomingIndexed;
+    const pending = new Map(expansions);
+    const applied = new Map<string, KnowledgeGraphResult>();
+    // A later expansion may keep an earlier anchor reachable after collapse.
+    for (let progress = true; pending.size && progress;) {
+        progress = false;
+        for (const [anchor, branch] of pending) {
+            const parent = nodes.get(anchor);
+            if (!parent) continue;
+            pending.delete(anchor);
+            progress = true;
+            if (applied.size >= maxExpansions) { truncated = true; continue; }
+            applied.set(anchor, branch);
+            const branchNodes = new Map(branch.nodes.map(node => [resourceURI(node.resource.ref), node]));
+            const root = branchNodes.get(anchor);
+            if (resourceURI(branch.seed) !== anchor || !root || root.depth !== 0 ||
+                root.resource.revision !== parent.resource.revision) {
+                incomplete = true;
+                continue;
+            }
+            truncated ||= branch.truncated;
+            incomplete ||= branch.incomplete;
+            incomingIndexed ||= branch.incomingIndexed;
+            for (const edge of branch.edges) {
+                const source = resourceURI(edge.source), target = resourceURI(edge.target);
+                if (source !== anchor && target !== anchor) { incomplete = true; continue; }
+                const id = source === anchor ? target : source;
+                const neighbor = branchNodes.get(id);
+                if (!neighbor || neighbor.depth !== 1 || id === anchor) { incomplete = true; continue; }
+                const existing = nodes.get(id);
+                if (existing && existing.resource.revision !== neighbor.resource.revision) {
+                    incomplete = true;
+                    continue;
+                }
+                const key = edgeKey(edge);
+                if (edges.has(key)) continue;
+                if (edges.size >= maxLocalEdges || (!existing && nodes.size >= maxLocalNodes)) {
+                    truncated = true;
+                    continue;
+                }
+                if (!existing) nodes.set(id, { resource: neighbor.resource, depth: parent.depth + 1 });
+                edges.set(key, edge);
+            }
+        }
+    }
+
+    // Display layers reflect minimum undirected hop distance from the original
+    // seed. Edge direction itself is never changed.
+    const adjacency = new Map<string, string[]>();
+    for (const edge of edges.values()) {
+        const a = resourceURI(edge.source), b = resourceURI(edge.target);
+        for (const [from, to] of [[a, b], [b, a]]) {
+            const list = adjacency.get(from) ?? [];
+            list.push(to);
+            adjacency.set(from, list);
+        }
+    }
+    const root = resourceURI(base.seed);
+    const distances = new Map([[root, 0]]);
+    const queue = [root];
+    for (let i = 0; i < queue.length; i++) {
+        const id = queue[i];
+        for (const neighbor of adjacency.get(id) ?? []) {
+            if (distances.has(neighbor)) continue;
+            distances.set(neighbor, distances.get(id)! + 1);
+            queue.push(neighbor);
+        }
+    }
+    return {
+        graph: { ...base, nodes: [...nodes].map(([id, node]) => ({ ...node, depth: distances.get(id) ?? node.depth })),
+            edges: [...edges.values()], truncated, incomplete, incomingIndexed },
+        expansions: applied,
+    };
+}

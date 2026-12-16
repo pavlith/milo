@@ -1,31 +1,37 @@
 <script lang="ts">
-    import { onMount } from "svelte";
+    import { onMount, onDestroy, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { resourceIcon } from "../resources/icons";
-    import { graphLayout, edgeEndpoints, groupColor, nodeWidth, nodeHeight } from "./layout";
+    import { extendGraphPositions, edgeEndpoints, groupColor, nodeWidth, nodeHeight } from "./layout";
     import { fitViewport, zoomAt, type GraphViewport } from "./viewport";
-    import type { GraphNode, GraphEdge, GraphLabels, GraphPoint } from "./types";
+    import type { GraphNode, GraphEdge, GraphLabels, GraphPoint, GraphCanvasState } from "./types";
 
-    let { nodes, edges, labels, selected = "", onSelect }: {
+    let { nodes, edges, labels, selected = "", onSelect, initialState, onStateChange }: {
         nodes: readonly GraphNode[];
         edges: readonly GraphEdge[];
         labels: GraphLabels;
         selected?: string;
         onSelect: (id: string) => void;
+        initialState?: GraphCanvasState;
+        onStateChange?: (state: GraphCanvasState) => void;
     } = $props();
 
     const graphID = $props.id();
     const arrow = graphID + "-arrow";
     let surface: HTMLDivElement;
-    let layout = $derived(graphLayout(nodes));
-    let overrides = $state.raw<Record<string, GraphPoint>>(Object.create(null));
-    let view = $state.raw<GraphViewport>({ x: 0, y: 0, scale: 1 });
+    const restored = untrack(() => initialState);
+    let positions = $state.raw(extendGraphPositions(untrack(() => nodes), restored?.positions ?? Object.create(null)));
+    let view = $state.raw<GraphViewport>(restored?.viewport ?? { x: 0, y: 0, scale: 1 });
+    $effect(() => {
+        const current = nodes;
+        positions = extendGraphPositions(current, untrack(() => positions));
+    });
     let moving = $state(false);
     let suppressClick = false;
     let gesture: { pointer: number; x: number; y: number; origin: GraphPoint; node?: string; target: HTMLElement; moved: boolean } | undefined;
 
     function point(id: string) {
-        return Object.hasOwn(overrides, id) ? overrides[id] : layout.positions[id];
+        return Object.hasOwn(positions, id) ? positions[id] : undefined;
     }
     let visibleEdges = $derived(edges.flatMap(edge => {
         const from = point(edge.source), to = point(edge.target);
@@ -34,12 +40,11 @@
 
     function fit() {
         if (!surface) return;
-        // Include dragged nodes in the fit, not only the original layout.
-        const points = nodes.map(node => point(node.id)).filter(Boolean);
-        const left = Math.min(0, ...points.map(p => p.x));
-        const top = Math.min(0, ...points.map(p => p.y));
-        const right = Math.max(layout.width, ...points.map(p => p.x + nodeWidth));
-        const bottom = Math.max(layout.height, ...points.map(p => p.y + nodeHeight));
+        const points = nodes.flatMap(node => { const p = point(node.id); return p ? [p] : []; });
+        const left = Math.min(0, ...points.map(p => p.x - 24));
+        const top = Math.min(0, ...points.map(p => p.y - 24));
+        const right = Math.max(1, ...points.map(p => p.x + nodeWidth + 24));
+        const bottom = Math.max(1, ...points.map(p => p.y + nodeHeight + 24));
         const next = fitViewport(surface.clientWidth, surface.clientHeight, right - left, bottom - top);
         view = { ...next, x: next.x - left * next.scale, y: next.y - top * next.scale };
     }
@@ -69,7 +74,7 @@
         g.moved = true;
         moving = true;
         if (g.node) {
-            overrides = { ...overrides, [g.node]: { x: g.origin.x + dx / view.scale, y: g.origin.y + dy / view.scale } };
+            positions = { ...positions, [g.node]: { x: g.origin.x + dx / view.scale, y: g.origin.y + dy / view.scale } };
         } else {
             view = { ...view, x: g.origin.x + dx, y: g.origin.y + dy };
         }
@@ -87,12 +92,19 @@
         suppressClick = false;
     }
     onMount(() => {
-        fit();
-        const observer = new ResizeObserver(fit);
+        // Fit only on the first measurable mount. Expansion and pane resizing
+        // must not steal the user's viewport; the Fit command remains explicit.
+        let fitted = !!restored;
+        const firstFit = () => {
+            if (!fitted && surface.clientWidth && surface.clientHeight) { fitted = true; fit(); }
+        };
+        firstFit();
+        const observer = new ResizeObserver(firstFit);
         observer.observe(surface);
         surface.addEventListener("wheel", wheel, { passive: false });
         return () => { observer.disconnect(); surface.removeEventListener("wheel", wheel); };
     });
+    onDestroy(() => onStateChange?.({ positions, viewport: view }));
 </script>
 
 <div class="graph">

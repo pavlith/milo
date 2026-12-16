@@ -375,3 +375,27 @@ remain unchanged. No new peer or agent capability is introduced.
 Shared Go/TypeScript fixtures verify direction, predicate length, source
 binding and malformed values. Plugin-owned relation presentation metadata
 and new authorized UI queries belong to later LC10 stages.
+
+
+## K04d — bounded local exploration
+
+The dedicated editor exposes depth 1–4 and incoming/outgoing/both direction.
+Refresh applies those settings to a new seed query and clears branch
+expansions only after success. Expand neighbors queries one hop from the
+selected node, using the applied direction and existing bounded native API.
+The client composes at most 16 active expansion snapshots, 128 visible nodes
+and 256 visible directed edges. Identity and predicate deduplication,
+revision-conflict rejection, truncation/incompleteness and reachability
+pruning are explicit. Collapse removes the selected expansion's contribution;
+shared nodes and edges retained by other reachable branches survive.
+Incoming discovery still uses verified index candidates, not a global scan.
+
+The generic graph reconciles new nodes against existing positions, retaining
+dragged positions and viewport through expansion/collapse and tab switches.
+Only initial mount auto-fits; Fit remains explicit. Back/Forward traverse
+selection history within the current graph; entries removed by collapse or
+refresh are pruned. These are transient editor-session states, not persisted
+workspace data. Live metadata subscriptions are reconciled by node identity
+instead of recreated for every expansion. No backend changes, migrations or
+dependencies. Added composition and incremental layout tests; frontend and
+Linux desktop runtime acceptance pending.

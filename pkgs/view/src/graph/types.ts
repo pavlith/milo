@@ -17,3 +17,10 @@ export type GraphLabels = {
     fit: string;
     pan: string;
 };
+
+
+// Optional in-memory state owned by the caller, independent of domain nodes.
+export type GraphCanvasState = {
+    positions: Readonly<Record<string, GraphPoint>>;
+    viewport: GraphPoint & { scale: number };
+};

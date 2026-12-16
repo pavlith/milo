@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount, onDestroy, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
-    import { Graph } from "@milo-platform/view/graph";
+    import { Graph, type GraphCanvasState } from "@milo-platform/view/graph";
     import { useActions } from "@milo-platform/workbench/actions/context";
     import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
     import { resourceURI } from "@milo-platform/plugin-ui/resource";
@@ -12,12 +12,12 @@
     import { liveResourceLinks, previewResource, openResourceReference, type LiveResourcePresentation } from "@milo-platform/plugin-ui/integrations";
     import { knowledgeResources } from "./resources";
     import { KnowledgeGraph } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
-    import { graphNodes, graphEdges, parseGraph, graphNeighbors, type TypePresentation } from "./graph-data";
+    import { graphNodes, graphEdges, parseGraph, graphNeighbors, composeGraph, maxExpansions, maxLocalNodes, maxLocalEdges, type GraphDirection, type TypePresentation, type KnowledgeGraphResult } from "./graph-data";
     import { openGraphID } from "./contributions";
     import { createGraphSession, type GraphSession } from "./graph-session";
 
     let { tab, context }: EditorRendererProps = $props();
-    const session = (context.session as GraphSession | undefined) ?? createGraphSession();
+    const session = untrack(() => (context.session as GraphSession | undefined) ?? createGraphSession());
     const actions = useActions();
     const resourceAPI = knowledgeResources(actions);
     const subscribe = liveResourceLinks(resourceAPI);
@@ -27,7 +27,17 @@
     let graph = $state.raw(session.graph);
     let presentation = $state.raw(session.presentation);
     let selectedNode = $state(session.selected);
-    let graphVersion = $state(0);
+    let depth = $state(session.depth);
+    let direction = $state<GraphDirection>(session.direction);
+    let appliedDepth = $state(session.depth);
+    let appliedDirection = $state<GraphDirection>(session.direction);
+    let settingsPending = $derived(depth !== appliedDepth || direction !== appliedDirection);
+    let expansions = $state.raw(session.expansions);
+    let back = $state.raw(session.back);
+    let forward = $state.raw(session.forward);
+    let expanded = $derived(expansions.has(selectedNode));
+    let expansionLimit = $derived(expansions.size >= maxExpansions || (graph?.nodes.length ?? 0) >= maxLocalNodes || (graph?.edges.length ?? 0) >= maxLocalEdges);
+    function saveCanvas(canvas: GraphCanvasState) { session.canvas = canvas; }
     let busy = $state(false), failed = $state(false), opening = $state(false), openFailed = $state(false);
     let controller: AbortController | undefined;
     let navigation: AbortController | undefined;
@@ -36,33 +46,103 @@
     let selected = $derived(graph?.nodes.find(node => resourceURI(node.resource.ref) === selectedNode)?.resource);
     let selectedGraphNode = $derived(nodes.find(node => node.id === selectedNode));
     let selectedPresentation = $derived(live.get(selectedNode));
+    const subscriptions = new Map<string, () => void>();
     $effect(() => {
-        const snapshot = graph;
-        live = new Map();
-        if (!snapshot) return;
-        const off = untrack(() => snapshot.nodes.map(({ resource }) => {
-            const id = resourceURI(resource.ref);
-            return subscribe(id, value => { live = new Map(live).set(id, value); });
-        }));
-        return () => { for (const stop of off) stop(); };
+        const ids = new Set(graph?.nodes.map(({ resource }) => resourceURI(resource.ref)) ?? []);
+        untrack(() => {
+            const next = new Map(live);
+            for (const [id, stop] of subscriptions) {
+                if (ids.has(id)) continue;
+                stop();
+                subscriptions.delete(id);
+                next.delete(id);
+            }
+            live = next;
+            for (const id of ids) {
+                if (subscriptions.has(id)) continue;
+                subscriptions.set(id, subscribe(id, value => { live = new Map(live).set(id, value); }));
+            }
+        });
     });
     let neighbors = $derived(graph ? graphNeighbors(graph, selectedNode) : { incoming: [], outgoing: [] });
 
-    function select(id: string) {
-        if (opening || !nodes.some(node => node.id === id)) return;
+    function select(id: string, record = true) {
+        if (busy || opening || id === selectedNode || !nodes.some(node => node.id === id)) return;
+        if (record) {
+            back = session.back = [...back, selectedNode].filter(Boolean).slice(-64);
+            forward = session.forward = [];
+        }
         selectedNode = session.selected = id;
         openFailed = false;
+    }
+
+    function navigate(previous: boolean) {
+        if (busy || opening) return;
+        const stack = previous ? back : forward;
+        const target = stack.at(-1);
+        if (!target) return;
+        if (previous) {
+            back = session.back = stack.slice(0, -1);
+            forward = session.forward = [...forward, selectedNode].slice(-64);
+        } else {
+            forward = session.forward = stack.slice(0, -1);
+            back = session.back = [...back, selectedNode].slice(-64);
+        }
+        select(target, false);
+    }
+
+    function commitGraph(base: KnowledgeGraphResult, branches: ReadonlyMap<string, KnowledgeGraphResult>) {
+        const next = composeGraph(base, branches);
+        session.base = base;
+        graph = session.graph = next.graph;
+        expansions = session.expansions = next.expansions;
+        const ids = new Set(next.graph.nodes.map(node => resourceURI(node.resource.ref)));
+        if (!ids.has(selectedNode)) selectedNode = session.selected = resourceURI(base.seed);
+        back = session.back = back.filter(id => ids.has(id));
+        forward = session.forward = forward.filter(id => ids.has(id));
+        while (back.at(-1) === selectedNode) back = session.back = back.slice(0, -1);
+        while (forward.at(-1) === selectedNode) forward = session.forward = forward.slice(0, -1);
+        openFailed = false;
+    }
+
+    async function expandSelected() {
+        if (!session.base || !selected || busy || opening || settingsPending || expanded || expansionLimit ||
+            selectedPresentation?.status !== "available") return;
+        const anchor = selectedNode;
+        const base = session.base;
+        const request = new AbortController();
+        controller = request;
+        busy = true;
+        failed = false;
+        try {
+            const data = await KnowledgeGraph(anchor, 1, appliedDirection, 64, 128).cancelOn(request.signal);
+            const branch = parseGraph(JSON.parse(data), anchor);
+            if (!request.signal.aborted) commitGraph(base, new Map(expansions).set(anchor, branch));
+        } catch {
+            if (!request.signal.aborted) failed = true;
+        } finally {
+            if (controller === request) { controller = undefined; busy = false; }
+        }
+    }
+
+    function collapseSelected() {
+        if (!session.base || busy || opening || !expanded) return;
+        const branches = new Map(expansions);
+        branches.delete(selectedNode);
+        commitGraph(session.base, branches);
+        failed = false;
     }
 
     async function loadGraph() {
         if (busy || opening || !seed) return;
         const request = new AbortController();
         const address = seed;
+        const requestedDepth = depth, requestedDirection = direction;
         controller = request;
         failed = false;
         busy = true;
         try {
-            const data = await KnowledgeGraph(address, 2, "both", 64, 128).cancelOn(request.signal);
+            const data = await KnowledgeGraph(address, requestedDepth, requestedDirection, 64, 128).cancelOn(request.signal);
             const next = parseGraph(JSON.parse(data), address);
             if (request.signal.aborted) return;
             const types = new Map<string, TypePresentation>();
@@ -79,10 +159,10 @@
                 }
             } catch { /* Optional presentation. */ }
             if (request.signal.aborted) return;
-            graph = session.graph = next;
             presentation = session.presentation = types;
-            selectedNode = session.selected = next.nodes.some(node => resourceURI(node.resource.ref) === selectedNode) ? selectedNode : address;
-            graphVersion++;
+            appliedDepth = session.depth = requestedDepth;
+            appliedDirection = session.direction = requestedDirection;
+            commitGraph(next, new Map());
         } catch {
             if (!request.signal.aborted) failed = true;
         } finally {
@@ -117,7 +197,7 @@
         busy = false;
     }
     onMount(() => { if (!graph) void loadGraph(); });
-    onDestroy(() => { cancel(); navigation?.abort(); });
+    onDestroy(() => { cancel(); navigation?.abort(); for (const stop of subscriptions.values()) stop(); subscriptions.clear(); });
 </script>
 
 <div class="graph-editor">
@@ -126,21 +206,37 @@
         <Button size="sm" variant="outline" disabled={busy || opening} onclick={() => void loadGraph()}>{$t("knowledge.graphRefresh")}</Button>
         {#if busy}<Button size="sm" variant="ghost" onclick={cancel}>{$t("system.cancel")}</Button>{/if}
     </header>
+    <div class="query-controls">
+        <Button size="sm" variant="outline" disabled={busy || opening || !back.length} onclick={() => navigate(true)}>{$t("knowledge.graphBack")}</Button>
+        <Button size="sm" variant="outline" disabled={busy || opening || !forward.length} onclick={() => navigate(false)}>{$t("knowledge.graphForward")}</Button>
+        <label>{$t("knowledge.graphDepth")}
+            <select bind:value={depth} disabled={busy || opening}>
+                {#each [1, 2, 3, 4] as hops}<option value={hops}>{hops}</option>{/each}
+            </select>
+        </label>
+        <label>{$t("knowledge.graphDirection")}
+            <select bind:value={direction} disabled={busy || opening}>
+                <option value="both">{$t("knowledge.graphBoth")}</option>
+                <option value="incoming">{$t("knowledge.incoming")}</option>
+                <option value="outgoing">{$t("knowledge.outgoing")}</option>
+            </select>
+        </label>
+    </div>
+    {#if settingsPending}<p class="hint" role="status">{$t("knowledge.graphApplySettings")}</p>{/if}
     <p class="hint">{$t("knowledge.graphScope")}</p>
     {#if busy}<p role="status">{$t("pane.loading")}</p>{/if}
     {#if failed}<p role="alert">{$t("knowledge.unavailable")}</p>{/if}
     {#if graph}
-        <p class="hint">{nodes.length} {$t("knowledge.graphNodes")} · {edges.length} {$t("knowledge.graphEdges")}</p>
+        <p class="hint">{nodes.length}/{maxLocalNodes} {$t("knowledge.graphNodes")} · {edges.length}/{maxLocalEdges} {$t("knowledge.graphEdges")} · {expansions.size}/{maxExpansions} {$t("knowledge.graphExpansions")}</p>
+        {#if expansionLimit}<p role="status" class="hint">{$t("knowledge.graphExpansionLimit")}</p>{/if}
         {#if graph.truncated}<p role="status" class="hint">{$t("knowledge.graphTruncated")}</p>{/if}
         {#if graph.incomplete}<p role="status" class="hint">{$t("knowledge.graphIncomplete")}</p>{/if}
         <div class="workspace">
             <section class="canvas" aria-label={$t("knowledge.graph")}>
-                {#key graphVersion}
-                    <Graph {nodes} {edges} selected={selectedNode} onSelect={select} labels={{
+                <Graph {nodes} {edges} selected={selectedNode} onSelect={select} initialState={session.canvas} onStateChange={saveCanvas} labels={{
                         canvas: $t("knowledge.graph"), zoomIn: $t("knowledge.zoomIn"), zoomOut: $t("knowledge.zoomOut"),
                         fit: $t("knowledge.fit"), pan: $t("knowledge.graphPan")
-                    }} />
-                {/key}
+                }} />
             </section>
             <aside aria-label={$t("knowledge.nodeInspector")}>
                 <h3>{$t("knowledge.nodeInspector")}</h3>
@@ -161,6 +257,11 @@
                     <div class="buttons">
                         <Button size="sm" disabled={busy || opening || selectedPresentation?.status !== "available"} onclick={() => void openResource()}>{$t("knowledge.openResource")}</Button>
                         <Button size="sm" variant="outline" disabled={busy || opening || selectedNode === seed || selectedPresentation?.status !== "available"} onclick={focusGraph}>{$t("knowledge.focusGraph")}</Button>
+                        {#if expanded}
+                            <Button size="sm" variant="outline" disabled={busy || opening} onclick={collapseSelected}>{$t("knowledge.graphCollapse")}</Button>
+                        {:else}
+                            <Button size="sm" variant="outline" disabled={busy || opening || settingsPending || expansionLimit || selectedPresentation?.status !== "available"} onclick={() => void expandSelected()}>{$t("knowledge.graphExpand")}</Button>
+                        {/if}
                     </div>
                     {#if opening}<p role="status">{$t("pane.loading")}</p>{/if}
                     {#if openFailed}<p role="alert">{$t("knowledge.openFailed")}</p>{/if}
@@ -170,7 +271,7 @@
                             <h4>{title} ({items.length})</h4>
                             {#if !items.length}<p class="hint">{$t("knowledge.graphNoNeighbors")}</p>{/if}
                             {#each items as item (JSON.stringify([item.id, item.kind]))}
-                                <button type="button" class="neighbor" disabled={opening} onclick={() => select(item.id)}>
+                                <button type="button" class="neighbor" disabled={busy || opening} onclick={() => select(item.id)}>
                                     <span>{nodes.find(node => node.id === item.id)?.label ?? item.title}</span><small class="hint">{item.kind}</small>
                                 </button>
                             {/each}
@@ -186,7 +287,9 @@
 
 <style>
     .graph-editor { height: 100%; min-width: 0; overflow: auto; display: grid; align-content: start; gap: var(--milo-space-2); padding: var(--milo-space-4); }
-    header, .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--milo-space-2); }
+    header, .buttons, .query-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--milo-space-2); }
+    .query-controls label { display: flex; align-items: center; gap: var(--milo-space-2); }
+    select { min-width: 0; max-width: 100%; padding: var(--milo-space-1) var(--milo-space-2); border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); color: var(--foreground); }
     header > div { flex: 1; min-width: 0; }
     h2, h3, h4 { font-weight: 600; }
     .hint { color: var(--muted-foreground); font-size: var(--milo-text-caption); }

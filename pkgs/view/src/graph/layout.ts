@@ -49,3 +49,34 @@ export function edgeEndpoints(source: GraphPoint, target: GraphPoint) {
     const inset = Math.min(scale, .45);
     return { start: { x: a.x + dx * inset, y: a.y + dy * inset }, end: { x: b.x - dx * inset, y: b.y - dy * inset } };
 }
+
+
+// Reconcile an incremental graph without moving any surviving node. Only
+// newly introduced nodes are placed, below occupied slots if necessary.
+export function extendGraphPositions(nodes: readonly GraphNode[], previous: Readonly<Record<string, GraphPoint>>) {
+    const initial = graphLayout(nodes).positions;
+    const positions: Record<string, GraphPoint> = Object.create(null);
+    const occupied: GraphPoint[] = [];
+    for (const id of Object.keys(initial)) {
+        if (!Object.hasOwn(previous, id)) continue;
+        const point = previous[id];
+        if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+        positions[id] = point;
+        occupied.push(point);
+    }
+    for (const id of Object.keys(initial)) {
+        if (Object.hasOwn(positions, id)) continue;
+        const point = { ...initial[id] };
+        // At most one occupied rectangle per iteration is passed vertically.
+        for (;;) {
+            const overlaps = occupied.filter(other => point.x < other.x + nodeWidth + rowGap &&
+                point.x + nodeWidth + rowGap > other.x && point.y < other.y + nodeHeight + rowGap &&
+                point.y + nodeHeight + rowGap > other.y);
+            if (!overlaps.length) break;
+            point.y = Math.max(...overlaps.map(other => other.y + nodeHeight + rowGap));
+        }
+        positions[id] = point;
+        occupied.push(point);
+    }
+    return positions;
+}
