@@ -23,3 +23,14 @@ export function boardGroups(rows: readonly CollectionRow[], field: string, prope
     }
     return [...groups].map(([key,value]) => ({key,value}));
 }
+
+/** A saved view owns order and visibility; both surfaces use the same projection. */
+export function visibleProperties(properties: readonly CollectionProperty[], config: Pick<import("./collections").CollectionViewConfig, "columns" | "hidden">): CollectionProperty[] {
+    const ids = [...new Set([...config.columns, ...properties.map(p => p.id)])];
+    const byId = new Map(properties.map(p => [p.id, p]));
+    const hidden = new Set(config.hidden);
+    return ids.flatMap(id => {
+        const property = byId.get(id);
+        return property && !hidden.has(id) ? [property] : [];
+    });
+}

@@ -3,16 +3,11 @@
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
     import { Toolbar } from "@milo-platform/ui/toolbar";
-    import { groupBy } from "@milo-platform/view/grouping";
     import RollupOptions from "./rollup-options.svelte";
     import RelationPicker from "./relation-picker.svelte";
     import Backlinks from "./record-backlinks.svelte";
     import ViewOptions from "./collection-view-options.svelte";
-    import { Board } from "@milo-platform/view/board";
-    import { ListView, ListItem } from "@milo-platform/view/list";
-    import { GridView, GridTile } from "@milo-platform/view/grid";
-    import { boardKey, boardGroups } from "./collection-layout";
-    import { DataTable, type TableColumn } from "@milo-platform/view/table";
+    import CollectionRenderer from "./collection-renderer.svelte";
     import { resourceID, validResourceID } from "@milo-platform/plugin-ui/workspace";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
     import { owner, type DocumentClient, type Summary } from "./client";
@@ -55,9 +50,6 @@
     let viewNotice = $state(false);
     let viewReset = $state(false);
     let viewVersion = $state(0);
-    let groups = $derived(view?.group ? [...groupBy(rows, row => view!.group === "title" ? row.title : row.values[view!.group] ?? null)] : []);
-    let layout = $derived(config.layout ?? "table");
-    let boardColumns = $derived(boardGroups(rows, config.query.group, collection?.properties ?? []).map(group => ({value:group.key,label:config.query.group ? label(group.value) : t("viewDefault")})));
     let cursor = $state("");
     let next = $state("");
     let busy = $state(true);
@@ -80,15 +72,6 @@
         | { mode: "delete"; target: "collection" | "record" | "property" | "view" | "relation" | "rollup"; rollup?: Rollup; relation?: CollectionRelation; row?: CollectionRow; property?: CollectionProperty; saved?: Summary };
     let draft = $state<Draft>();
     let kindLabels = $derived({text:t("cellText"), number:t("cellNumber"), checkbox:t("cellCheckbox"), date:t("cellDate"), reference:t("cellReference")});
-    let orderedProperties = $derived.by(() => {
-        const properties = collection?.properties ?? [];
-        const ids = [...config.columns, ...properties.map(p => p.id).filter(id => !config.columns.includes(id))];
-        return ids.flatMap(id => { const p = properties.find(p => p.id === id); return p && !config.hidden.includes(id) ? [p] : []; });
-    });
-    let columns = $derived<TableColumn[]>([{id:"title",title:t("recordTitle"),width:"16rem"},
-        ...orderedProperties.map(property => ({id:property.id,title:property.name,width:"12rem"})),
-        ...relations.map(relation => ({id:"relation:"+relation.id,title:relation.name,width:"12rem"})),
-        ...rollups.map(rollup => ({id:"rollup:"+rollup.id,title:rollup.name,width:"12rem"}))]);
     let locked = $derived(busy || blocked || !!draft || failed || missing || canonicalFailed);
     $effect(() => onDirty(!!draft));
     $effect(() => {
@@ -476,21 +459,8 @@
         </section>
     {/if}
     {#if collection && !failed && !missing && !viewBroken}
-        {#if layout === "board"}
-            <p role="status">{t("viewBoardPage")}</p>
-            <Board columns={boardColumns} items={rows} columnOf={(row) => boardKey(row,config.query.group)} keyOf={(row) => row.id}
-                label={collection.title} showCounts empty={t("viewNoResults")}>
-                {#snippet card(row)}{@render cardContent(row)}{/snippet}
-            </Board>
-        {:else if view?.group}
-            <p role="status">{t("viewPageGroup")}</p>
-            {#each groups as [key, items] (key)}
-                <h3>{label(key)}</h3>
-                {@render renderRows(items)}
-            {/each}
-        {:else}
-            {@render renderRows(rows)}
-        {/if}
+        <CollectionRenderer {collection} {rows} {config} {relations} {rollups} {counts} {computed} {locale}
+            renderTitle={editTitle} renderProperty={propertyValue} renderRelation={relationValue} {rowActions} />
         {#if !rows.length && !busy}<p role="status">{t(view ? "viewNoResults" : "recordEmpty")}</p>{/if}
         <div class="controls">
             <Button size="sm" variant="outline" disabled={locked || !cursor} onclick={() => load("")}>{t("previous")}</Button>
@@ -498,25 +468,6 @@
         </div>
     {/if}
 </div>
-{#snippet renderRows(items: CollectionRow[])}
-    {#if layout === "list"}
-        <ListView {items} keyOf={(row) => row.id} aria-label={collection?.title ?? t("collections")}>
-            {#snippet row(item)}
-                <ListItem separator>
-                    {@render cardContent(item)}
-                </ListItem>
-            {/snippet}
-        </ListView>
-    {:else if layout === "grid"}
-        <GridView {items} keyOf={(row) => row.id} minTileWidth="15rem" aria-label={collection?.title ?? t("collections")}>
-            {#snippet tile(item)}
-                <GridTile>{@render cardContent(item)}</GridTile>
-            {/snippet}
-        </GridView>
-    {:else}
-        {@render table(items)}
-    {/if}
-{/snippet}
 {#snippet editTitle(row: CollectionRow)}
     <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"record",record:{id:row.id,revision:row.revision,title:row.title,blockId:row.blockId}})}>{row.title}</Button>
 {/snippet}
@@ -525,42 +476,6 @@
 {/snippet}
 {#snippet relationValue(row: CollectionRow, relation: CollectionRelation, linked = false)}
     <Button size="sm" variant="ghost" disabled={locked} aria-label={row.title+" · "+relation.name+" · "+t("relationCount")} onclick={() => editLinks(row,relation)}>{(linked ? linkedCounts : counts)[row.id+":"+relation.id] ?? 0} · {t("relationCount")}</Button>
-{/snippet}
-{#snippet cardContent(row: CollectionRow)}
-    <div class="record-card">
-        <div class="record-title">{@render editTitle(row)}</div>
-        {#each orderedProperties as property (property.id)}
-            <div class="record-property"><span>{property.name}</span>{@render propertyValue(row,property)}</div>
-        {/each}
-        {#each relations as relation (relation.id)}
-            <div class="record-property"><span>{relation.name}</span>{@render relationValue(row,relation)}</div>
-        {/each}
-        {#each rollups as rollup (rollup.id)}
-            <div class="record-property"><span>{rollup.name}</span><span>{rollupText(row,rollup)}</span></div>
-        {/each}
-        <div class="controls">{@render rowActions(row)}</div>
-    </div>
-{/snippet}
-{#snippet table(items: CollectionRow[])}
-        <DataTable items={items} {columns} keyOf={(row) => row.id} aria-label={collection?.title ?? t("collections")} minWidth="32rem" sticky
-            actions={{label:t("actions"),render:rowActions}}>
-            {#snippet cell(row, column)}
-                {#if column.id === "title"}
-                    {@render editTitle(row)}
-                {:else if column.id.startsWith("rollup:")}
-                    {@const rollup = rollups.find(item => "rollup:"+item.id === column.id)}
-                    {#if rollup}<span>{rollupText(row,rollup)}</span>{/if}
-                {:else if column.id.startsWith("relation:")}
-                    {@const relation = relations.find(item => "relation:"+item.id === column.id)}
-                    {#if relation}{@render relationValue(row,relation)}{/if}
-                {:else}
-                    {@const property = collection?.properties.find(item => item.id === column.id)}
-                    {#if property}
-                        {@render propertyValue(row,property)}
-                    {/if}
-                {/if}
-            {/snippet}
-        </DataTable>
 {/snippet}
 {#snippet rowActions(row: CollectionRow)}
     {#if linkedRecordID !== row.id}<Button size="sm" variant="ghost" disabled={locked} onclick={() => { linkedRecordID = row.id; }}>{t("relationOpen")}</Button>{/if}

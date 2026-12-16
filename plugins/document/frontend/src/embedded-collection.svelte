@@ -1,7 +1,7 @@
 <script lang="ts">
     import { Button } from "@milo-platform/ui/button";
-    import { DataTable, type TableColumn } from "@milo-platform/view/table";
-    import type { CollectionClient, CellValue } from "./collections";
+    import CollectionRenderer from "./collection-renderer.svelte";
+    import type { CollectionClient } from "./collections";
     import { readEmbeddedCollection } from "./embedded-collection";
     import { translator, type Locale } from "./i18n";
 
@@ -28,17 +28,8 @@
         return () => request.abort();
     });
     let ready = $derived(snapshot?.status === "ready" ? snapshot : undefined);
-    let columns = $derived<TableColumn[]>(ready ? [
-        { id: "title", title: t("recordTitle"), width: "12rem" },
-        ...ready.properties.map(p => ({id:p.id,title:p.name,width:"10rem"})),
-        ...ready.relations.map(r => ({id:"relation:"+r.id,title:r.name,width:"8rem"})),
-        ...ready.rollups.definitions.map(r => ({id:"rollup:"+r.id,title:r.name,width:"8rem"})),
-    ] : []);
-    let counts = $derived(new Map(ready?.counts.map(c => [c.recordId+":"+c.relationId,c.count] as const) ?? []));
-    let computed = $derived(new Map(ready?.rollups.values.map(c => [c.recordId+":"+c.rollupId,c.value] as const) ?? []));
-    function label(value: CellValue | undefined) {
-        return value == null ? t("unset") : typeof value === "boolean" ? t(value ? "yes" : "no") : String(value);
-    }
+    let counts = $derived(Object.fromEntries(ready?.counts.map(c => [c.recordId+":"+c.relationId,c.count]) ?? []));
+    let computed = $derived(Object.fromEntries(ready?.rollups.values.map(c => [c.recordId+":"+c.rollupId,c.value]) ?? []));
     async function openCollection() {
         navigationFailed = false;
         try { await client.open(collectionId); } catch { navigationFailed = true; }
@@ -61,22 +52,11 @@
     {:else if snapshot?.status === "missing"}<p role="status">{t("collectionMissing")}</p>
     {:else if snapshot?.status === "viewMissing"}<p role="alert">{t("embedViewMissing")}</p>
     {:else if ready}
-        {#if ready.page.rows.length}
+        {#if ready.page.rows.length || ready.config.layout === "board"}
             <div class="preview">
-                <DataTable items={ready.page.rows} {columns} keyOf={row => row.id} aria-label={ready.collection.title}>
-                    {#snippet cell(row, column)}
-                        {#if column.id === "title"}{row.title}
-                        {:else if column.id.startsWith("relation:")}{counts.get(row.id+":"+column.id.slice(9)) ?? 0}
-                        {:else if column.id.startsWith("rollup:")}
-                            {@const id = column.id.slice(7)}
-                            {@const def = ready?.rollups.definitions.find(r => r.id === id)}
-                            {@const value = computed.get(row.id+":"+id)}
-                            {#if !def?.valid}{t("rollupInvalid")}
-                            {:else if value == null}{t("unset")}
-                            {:else}{new Intl.NumberFormat(locale === "ru" ? "ru-RU" : "en-US",{maximumFractionDigits:6}).format(value)}{def.operation === "percent_true" ? "%" : ""}{/if}
-                        {:else}{label(row.values[column.id])}{/if}
-                    {/snippet}
-                </DataTable>
+                <CollectionRenderer collection={ready.collection} rows={ready.page.rows} config={ready.config}
+                    relations={ready.relations} rollups={ready.rollups.definitions} {counts} {computed} {locale} compact />
+
             </div>
         {:else}<p role="status">{t("viewNoResults")}</p>{/if}
         {#if ready.page.next}<p>{t("embedMore")}</p>{/if}

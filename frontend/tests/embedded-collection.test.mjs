@@ -1,3 +1,4 @@
+import { visibleProperties } from "../../plugins/document/frontend/src/collection-layout.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readEmbeddedCollection } from "../../plugins/document/frontend/src/embedded-collection.ts";
@@ -53,4 +54,22 @@ test("aborted or changed collection snapshots never reach the renderer", async (
     let reads = 0;
     client.get = async () => ++reads === 3 ? {...collection,revision:2} : collection;
     await assert.rejects(readEmbeddedCollection(client,id,viewId,new AbortController().signal),/Collection changed/);
+});
+
+test("embedded snapshots preserve saved layout and grouping for shared renderer", async () => {
+    const {client} = fixture();
+    const result = await readEmbeddedCollection(client,id,viewId,new AbortController().signal);
+    assert.equal(result.status,"ready");
+    assert.equal(result.config.layout,"board");
+    assert.equal(result.config.query.group,config.query.group);
+});
+
+test("shared column projection respects order, hidden and removed properties", () => {
+    const properties = [
+        {id:"a",name:"A",kind:"text",position:0},
+        {id:"b",name:"B",kind:"number",position:1},
+        {id:"c",name:"C",kind:"checkbox",position:2},
+    ];
+    assert.deepEqual(visibleProperties(properties,{columns:["removed","c","c"],hidden:["b"]}).map(p=>p.id),["c","a"]);
+    assert.deepEqual(visibleProperties(properties,{columns:[],hidden:[]}),properties);
 });

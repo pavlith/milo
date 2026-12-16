@@ -1,5 +1,6 @@
 import type { CollectionClient, CollectionViewConfig } from "./collections";
 import { readCollectionPage } from "./collection-page.ts";
+import { visibleProperties } from "./collection-layout.ts";
 
 export async function readEmbeddedCollection(client: CollectionClient, collectionId: string, viewId: string | null, signal: AbortSignal) {
     signal.throwIfAborted();
@@ -21,10 +22,6 @@ export async function readEmbeddedCollection(client: CollectionClient, collectio
     const current = await client.get(collectionId, signal);
     signal.throwIfAborted();
     if (!current || current.id !== collectionId || current.revision !== collection.revision) throw Error("Collection changed");
-    const ids = [...config.columns, ...collection.properties.map(p => p.id).filter(id => !config.columns.includes(id))];
-    const properties = ids.flatMap(id => {
-        const property = collection.properties.find(p => p.id === id);
-        return property && !config.hidden.includes(id) ? [property] : [];
-    });
+    const properties = visibleProperties(collection.properties, config);
     return { status: "ready", collection, saved, config, properties, page, relations, counts, rollups } as const;
 }
