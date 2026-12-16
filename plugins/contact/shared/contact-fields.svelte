@@ -13,9 +13,9 @@
     import ContactPicker from "./contact-picker.svelte";
     import EditableAvatar from "./editable-avatar.svelte";
 
-    let { contact = $bindable(), initialOrganization, groups, client, t, busy, focusName, onImagePending }: {
+    let { contact = $bindable(), initialOrganization, groups, client, t, busy, focusName, showChannelErrors = false, onImagePending }: {
         contact: Contact; initialOrganization: string; groups: readonly Group[]; client: ContactClient;
-        t: Translate; busy: boolean; focusName: boolean; onImagePending: (busy: boolean) => void;
+        t: Translate; busy: boolean; focusName: boolean; showChannelErrors?: boolean; onImagePending: (busy: boolean) => void;
     } = $props();
     let organization = $state(untrack(() => initialOrganization));
     let nameInput: HTMLInputElement | null = $state(null);
@@ -62,7 +62,7 @@
             {#snippet children(field)}<Input {...field} bind:value={contact.jobTitle} maxlength={192} />{/snippet}
         </FormField>
     {/if}
-    <ChannelsEditor bind:channels={contact.channels} {t} />
+    <ChannelsEditor bind:channels={contact.channels} {t} showErrors={showChannelErrors} />
     <FormField label={t("address")}>
         {#snippet children(field)}<Textarea {...field} bind:value={contact.address} maxlength={480} rows={2}></Textarea>{/snippet}
     </FormField>
