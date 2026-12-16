@@ -36,35 +36,47 @@
     });
 </script>
 
-<div class="plugin-page plugin-stack" aria-label={t("transfers")}>
-    {#if failed}<ErrorState message={failed} />{/if}
-    {#if !jobs && !failed}<LoadingState message={t("loading")} />
-    {:else if jobs?.length === 0}<EmptyState message={t("empty")} />
+<div class="min-w-0 px-3 py-2 text-xs" aria-label={t("transfers")}>
+    {#if failed}<ErrorState class="pb-2" message={failed} />{/if}
+    {#if !jobs && !failed}
+        <LoadingState message={t("loading")} />
+    {:else if jobs?.length === 0}
+        <EmptyState class="text-muted-foreground" role="status" message={t("empty")} />
     {:else if jobs}
-        <ListView items={jobs} keyOf={(job) => job.id}>
+        <ListView items={jobs} keyOf={(job) => job.id} class="divide-y">
             {#snippet row(job)}
-                <ListItem class="plugin-list-row">
-                    <div class="job plugin-grow">
-                        <strong>{job.name}</strong>
-                        <small>{t(job.direction === "pdf" ? "preview" : job.direction)} · {t(job.state === "failed" ? "transferFailed" : job.state)}
-                            {#if job.total > 0} · {sizeLabel(job.done, locale)} / {sizeLabel(job.total, locale)}{/if}
-                        </small>
-                        {#if job.state === "running" && job.total > 0}
-                            <Progress max={job.total} value={Math.min(job.done, job.total)} aria-label={job.name} />
+                <ListItem class="flex flex-col gap-1.5 py-2">
+                    <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-medium wrap-anywhere">{job.name}</p>
+                            <div class="text-muted-foreground flex flex-wrap gap-x-2">
+                                <span>{t(job.direction === "pdf" ? "preview" : job.direction)}</span>
+                                <span>{t(job.state === "failed" ? "transferFailed" : job.state)}</span>
+                                {#if job.total > 0}
+                                    <span class="tabular-nums">{sizeLabel(job.done, locale)} / {sizeLabel(job.total, locale)}</span>
+                                {/if}
+                            </div>
+                            {#if job.error}
+                                <ErrorState class="mt-1 wrap-anywhere" message={errorLabel(new DriveError(job.error), t)} />
+                            {/if}
+                        </div>
+                        {#if job.state === "queued" || job.state === "running"}
+                            <Button size="xs" variant="outline" onclick={() => command(job, "cancel")}>{t("cancel")}</Button>
+                        {:else if job.state === "failed" && job.error !== "copyPartial" && job.direction !== "move"}
+                            <Button size="xs" variant="outline" onclick={() => command(job, "retry")}>{t("retry")}</Button>
                         {/if}
-                        {#if job.error}<span class="text-destructive">{errorLabel(new DriveError(job.error), t)}</span>{/if}
                     </div>
-                    {#if job.state === "queued" || job.state === "running"}
-                        <Button size="sm" variant="outline" onclick={() => command(job, "cancel")}>{t("cancel")}</Button>
-                    {:else if job.state === "failed" && job.error !== "copyPartial" && job.direction !== "move"}
-                        <Button size="sm" variant="outline" onclick={() => command(job, "retry")}>{t("retry")}</Button>
+                    {#if job.state === "running"}
+                        <Progress
+                            class="h-1"
+                            max={job.total > 0 ? job.total : 100}
+                            value={job.total > 0 ? Math.min(job.done, job.total) : undefined}
+                            indeterminate={job.total <= 0}
+                            aria-label={job.name}
+                        />
                     {/if}
                 </ListItem>
             {/snippet}
         </ListView>
     {/if}
 </div>
-
-<style>
-    .job { display: grid; gap: var(--milo-space-1); min-inline-size: 0; overflow-wrap: anywhere; }
-</style>
