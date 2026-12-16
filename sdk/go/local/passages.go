@@ -176,25 +176,21 @@ func RelevantTextWindow(value, query string, budget int) (string, bool) {
 	if len(value) <= budget { return value,false }
 	start := 0
 	words := SearchWords(query)
-	// Compare original rune windows with EqualFold to avoid byte offsets
-	// from a lower-cased copy whose UTF-8 length may differ.
+	// Lowercase only for matching, then map the chosen rune index back
+	// into the original UTF-8 bytes (case conversion can change byte length).
+	lower := strings.ToLower(value)
+	bestLower := len(lower)
+	for _, word := range words[:min(len(words),16)] {
+		if index := strings.Index(lower,strings.ToLower(word)); index >= 0 && index < bestLower {
+			bestLower = index
+		}
+	}
 	best := len(value)
-	for _, word := range words {
-		if word == "" { continue }
-		needle := []rune(word)
-		for offset := 0; offset < best; {
-			end := offset
-			for range needle {
-				if end >= len(value) { break }
-				_, size := utf8.DecodeRuneInString(value[end:])
-				end += size
-			}
-			if strings.EqualFold(value[offset:end], word) {
-				best = offset
-				break
-			}
-			_, size := utf8.DecodeRuneInString(value[offset:])
-			offset += size
+	if bestLower < len(lower) {
+		runes := utf8.RuneCountInString(lower[:bestLower])
+		for offset := range value {
+			if runes == 0 { best = offset; break }
+			runes--
 		}
 	}
 	if best < len(value) {

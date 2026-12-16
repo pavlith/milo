@@ -262,11 +262,12 @@ func (w *Workbench) prepareResourceContext(ctx context.Context, c *completion) (
 	data, bytes, tokens := assembly.JSON, assembly.Bytes, assembly.EstimatedTokens
 	status := "context_read"
 	if contentMode {
-		grants, err := access.NewGraphContentApprovals(assembly)
+		query := approvedSearchQuery(*c)
+		grants, err := access.NewGraphContentApprovals(assembly, query)
 		if err != nil {
 			return ctx, noop, errProvider
 		}
-		content, err := w.knowledge.AssembleContentContext(access, assembly, approvedSearchQuery(*c), grants, 2048)
+		content, err := w.knowledge.AssembleContentContext(access, assembly, query, grants, 2048)
 		if err != nil {
 			return ctx, noop, errProvider
 		}

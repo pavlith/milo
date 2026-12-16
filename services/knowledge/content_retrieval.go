@@ -12,6 +12,7 @@ import (
 const (
 	MaxContentContextSources = 4
 	MaxContentExcerptBytes   = 1024
+	MaxContentContextFragments = 8
 )
 
 // ContentContext is the exact one-shot native payload. Only separately
@@ -32,10 +33,11 @@ type ContentContextAssembly struct {
 
 // NewGraphContentApprovals binds exact revisions from the disclosed graph
 // after explicit approval of content for the requested resource scope.
-func (a *AIContextAccess) NewGraphContentApprovals(graph AIContextAssembly) (map[protocol.ResourceRef]*ContentApproval, error) {
+func (a *AIContextAccess) NewGraphContentApprovals(graph AIContextAssembly, query string) (map[protocol.ResourceRef]*ContentApproval, error) {
 	if _, err := a.Encode(graph.Result); err != nil {
 		return nil, err
 	}
+	query = strings.Join(searchWords(query), " ")
 	dependencies := scopedContentDependencies(graph.Result)
 	grants := make(map[protocol.ResourceRef]*ContentApproval)
 	for _, node := range graph.Result.Nodes {
@@ -45,7 +47,8 @@ func (a *AIContextAccess) NewGraphContentApprovals(graph AIContextAssembly) (map
 		}
 		request := protocol.ResourceContentRequest{
 			Version: protocol.ResourceContentVersion, Ref: resource.Ref, Revision: resource.Revision,
-			MaxBytes: MaxContentExcerptBytes, Dependencies: dependencies[resource.Ref],
+			MaxBytes: MaxContentExcerptBytes, MaxFragments: protocol.MaxResourceContentFragments,
+			Query: query, Dependencies: dependencies[resource.Ref],
 		}
 		grant, err := NewContentApproval(a.Context(), request, MaxAIContextLifetime)
 		if err != nil {
@@ -110,7 +113,8 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 		}
 		if g.grant == nil || g.Context().Err() != nil ||
 			g.grant.request.Ref != ref || g.grant.request.Revision != node.Resource.Revision ||
-			g.grant.request.MaxBytes > MaxContentExcerptBytes {
+			g.grant.request.MaxBytes > MaxContentExcerptBytes ||
+			(g.grant.request.MaxFragments > 0 && g.grant.request.Query != strings.Join(searchWords(query), " ")) {
 			return ContentContextAssembly{}, ErrAIContextAccess
 		}
 		for _, dependency := range g.grant.request.Dependencies {
@@ -152,7 +156,7 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 	related := make(map[protocol.ResourceRef]int)
 	for _, edge := range graph.Result.Edges {
 		if edge.Source == q.Seed {
-			related[edge.Target]++
+			related[edge.Target] += 2
 		}
 		if edge.Target == q.Seed {
 			related[edge.Source]++
@@ -218,7 +222,7 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 	if _, ok := encode(result); !ok {
 		return ContentContextAssembly{}, ErrAIContextBudget
 	}
-	excerpts := make([]protocol.ResourceContent, 0, MaxContentContextSources)
+	excerpts := make([]protocol.ResourceContent, 0, MaxContentContextSources*protocol.MaxResourceContentFragments)
 	attempts := 0
 	for _, node := range nodes {
 		ref := node.Resource.Ref
@@ -240,15 +244,18 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 			}
 			continue
 		}
-		if content.Text != "" {
-			excerpts = append(excerpts, content)
+		for _, fragment := range content.Passages() {
+			if fragment.Text != "" {
+				excerpts = append(excerpts, fragment)
+			}
 		}
 	}
 	queryTerms := make(map[string]bool)
 	for _, word := range searchWords(strings.ToLower(query)) {
 		queryTerms[word] = true
 	}
-	fragmentMatches := make(map[protocol.ResourceRef]int, len(excerpts))
+	type fragmentKey struct { ref protocol.ResourceRef; id string }
+	fragmentMatches := make(map[fragmentKey]int, len(excerpts))
 	for _, content := range excerpts {
 		matches := make(map[string]bool)
 		for _, word := range searchWords(strings.ToLower(content.Text)) {
@@ -256,19 +263,48 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 				matches[word] = true
 			}
 		}
-		fragmentMatches[content.Ref] = len(matches)
+		score := len(matches)
+		for _, word := range searchWords(strings.ToLower(content.Heading)) {
+			if queryTerms[word] { score++ }
+		}
+		fragmentMatches[fragmentKey{content.Ref,content.FragmentID}] = score
 	}
 	sort.SliceStable(excerpts, func(i, j int) bool {
-		x, y := excerpts[i].Ref, excerpts[j].Ref
-		if x == q.Seed || y == q.Seed {
-			return x == q.Seed
-		}
-		return fragmentMatches[x] > fragmentMatches[y]
+		x, y := excerpts[i], excerpts[j]
+		if (x.Ref == q.Seed) != (y.Ref == q.Seed) { return x.Ref == q.Seed }
+		return fragmentMatches[fragmentKey{x.Ref,x.FragmentID}] > fragmentMatches[fragmentKey{y.Ref,y.FragmentID}]
 	})
+	// Admit one passage per resource before a second passage from the same
+	// resource. Keep ranking deterministic and preserve the seed's priority.
+	var first, rest []protocol.ResourceContent
+	sources := map[protocol.ResourceRef]bool{}
+	for _, excerpt := range excerpts {
+		if sources[excerpt.Ref] { rest = append(rest,excerpt) } else {
+			first = append(first,excerpt)
+			sources[excerpt.Ref] = true
+		}
+	}
+	excerpts = append(first,rest...)
+	// The same persistent block can be disclosed as a document passage
+	// and as its independently approved resource. Only a verified contains
+	// edge in the supplied graph establishes this shared identity.
+	blockIdentities := make(map[fragmentKey]string)
+	for _, edge := range graph.Result.Edges {
+		parent, parentOK := approved[edge.Source]
+		child, childOK := approved[edge.Target]
+		if edge.Kind != "contains" || !parentOK || !childOK || edge.Source.Owner != edge.Target.Owner ||
+			parent.Resource.Revision != child.Resource.Revision { continue }
+		identity := edge.Target.URI() + "@" + child.Resource.Revision
+		blockIdentities[fragmentKey{edge.Source,edge.Target.ID}] = identity
+		blockIdentities[fragmentKey{edge.Target,edge.Target.ID}] = identity
+	}
 	seen := make(map[string]bool)
+	seenIdentity := make(map[string]bool)
 	for _, content := range excerpts {
+		if len(result.Contents) >= MaxContentContextFragments { result.Truncated = true; break }
 		key := strings.Join(strings.Fields(content.Text), " ")
-		if key == "" || seen[key] {
+		identity := blockIdentities[fragmentKey{content.Ref,content.FragmentID}]
+		if key == "" || seen[key] || (identity != "" && seenIdentity[identity]) {
 			continue
 		}
 		g := grants[content.Ref]
@@ -286,6 +322,7 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 				result = trial
 				seen[key] = true
 				seen[visible] = true
+				if identity != "" { seenIdentity[identity] = true }
 				break
 			}
 			result.Truncated = true
@@ -296,11 +333,12 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 			}
 			small := g.grant.request
 			small.MaxBytes = len(content.Text) / 2
-			var ok bool
-			content, ok = protocol.BoundResourceFragment(small, content.FragmentID, content.Text, true)
+			shortened, ok := protocol.BoundResourceFragment(small, content.FragmentID, content.Text, true)
 			if !ok {
 				return ContentContextAssembly{}, ErrInvalid
 			}
+			// Preserve the original passage address and structural metadata.
+			content.Text, content.Partial = shortened.Text, true
 			if content.Text == "" {
 				break
 			}

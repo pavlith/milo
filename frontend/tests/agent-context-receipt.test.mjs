@@ -111,3 +111,22 @@ test("computed fragments must bind exactly to approved outgoing source revisions
     const withoutRelations = { ...approved, resourceContext: { ...approved.resourceContext, relations: false } };
     assert.throws(() => decodeCompletion(envelope(excerpt, graph), withoutRelations));
 });
+
+test("distinct same-resource passages retain their exact citation and aggregate budget", () => {
+    const a = { version: 1, ref, revision: "r1", supported: true, fragmentId: "first", kind: "text", text: "One", partial: false, position: 0 };
+    const b = { ...a, fragmentId: "second", text: "Two", position: 1 };
+    const approved = { ...request, resourceContext: { ...request.resourceContext, content: true } };
+    const envelope = contents => {
+        const json = JSON.stringify({ graph, contents, truncated: false, incomplete: false });
+        const bytes = new TextEncoder().encode(json).length;
+        return raw({ callId: "c", json, bytes, estimatedTokens: Math.ceil(bytes / 3) + 32 });
+    };
+    const { receipt } = decodeCompletion(envelope([a, b]), approved);
+    const messages = [{ role: "user", content: "Q" }, reply];
+    const sources = turnSources(messages, { 1: receipt }, 1);
+    assert.equal(citationParts("[[fragment:" + address + "#second]]", sources)[0].source.excerpt.text, "Two");
+    assert.throws(() => decodeCompletion(envelope([a, a]), approved));
+    assert.throws(() => decodeCompletion(envelope([{ ...a, text: "x".repeat(600) }, { ...b, text: "x".repeat(600) }]), approved));
+    assert.throws(() => decodeCompletion(envelope([{ ...a, additional: [b] }]), approved));
+    assert.equal(validResourceContent({ ...a, additional: [b] }, { version: 1, ref, revision: "r1", maxBytes: 16, maxFragments: 2 }), true);
+});

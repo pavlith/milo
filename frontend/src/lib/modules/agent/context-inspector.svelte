@@ -44,7 +44,7 @@
             {#if receipt.content.truncated}<p class="hint">{$t("knowledge.graphTruncated")}</p>{/if}
             {#if receipt.content.incomplete}<p class="hint">{$t("knowledge.graphIncomplete")}</p>{/if}
             <ul>
-                {#each receipt.content.excerpts as excerpt (resourceURI(excerpt.ref))}
+                {#each receipt.content.excerpts as excerpt (resourceURI(excerpt.ref) + "#" + excerpt.fragmentId)}
                     {@const address = resourceURI(excerpt.ref)}
                     <li>
                         <ResourceLink label={names.get(address) || address} {address} {disabled} locale={$language} open={() => open(address)} />

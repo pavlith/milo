@@ -1,4 +1,4 @@
-import { parseResourceRef, resourceURI, validResourceContent, maxResourceContentDependencies, type ResourceProjection, type ResourceContent } from "@milo-platform/plugin-ui/resource";
+import { parseResourceRef, resourceURI, validResourceContent, maxResourceContentDependencies, maxResourceContentFragments, type ResourceProjection, type ResourceContent } from "@milo-platform/plugin-ui/resource";
 import { parseAIContext, type AIContextRequest, type AIContextResult } from "../knowledge/ai-context.ts";
 import { decodeReply, type Completion, type Message } from "./protocol.ts";
 
@@ -7,7 +7,7 @@ export type ContextReceipt = {
     callId: string; graph: AIContextResult; bytes: number; estimatedTokens: number;
     content?: { excerpts: ContentExcerpt[]; truncated: boolean; incomplete: boolean };
 };
-export type ContextSource = { address: string; resource: ResourceProjection; number: number; excerpt?: ContentExcerpt };
+export type ContextSource = { address: string; resource: ResourceProjection; number: number; excerpt?: ContentExcerpt; excerpts?: ContentExcerpt[] };
 export type CitationPart = { text: string; source?: ContextSource };
 
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -34,7 +34,7 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
     if (approval.content) {
         const value: unknown = JSON.parse(receipt.json);
         if (!object(value) || !exact(value, ["graph", "contents", "truncated", "incomplete"]) ||
-            !Array.isArray(value.contents) || value.contents.length > 4 || typeof value.truncated !== "boolean" || typeof value.incomplete !== "boolean") throw Error("Invalid content receipt");
+            !Array.isArray(value.contents) || value.contents.length > 8 || typeof value.truncated !== "boolean" || typeof value.incomplete !== "boolean") throw Error("Invalid content receipt");
         graphRaw = JSON.stringify(value.graph);
         content = { excerpts: value.contents, truncated: value.truncated, incomplete: value.incomplete };
     }
@@ -44,10 +44,11 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
     if (content) {
         const nodes = new Map(graph.nodes.map(({ resource }) => [resourceURI(resource.ref), resource]));
         const seen = new Set<string>();
+        const totals = new Map<string, { bytes: number; count: number }>();
         for (const item of content.excerpts) {
             const address = resourceURI(item?.ref);
             const resource = nodes.get(address);
-            if (!resource || seen.has(address)) throw Error("Invalid content source");
+            if (!resource || !object(item) || Object.hasOwn(item, "additional")) throw Error("Invalid content source");
             const outgoing = new Set(graph.edges
                 .filter(edge => resourceURI(edge.source) === address && edge.target.owner === resource.ref.owner)
                 .map(edge => resourceURI(edge.target)));
@@ -58,7 +59,14 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
             if (!validResourceContent(item, {
                 version: 1, ref: resource.ref, revision: resource.revision, maxBytes: 1024, dependencies,
             }) || !item.supported) throw Error("Invalid content excerpt");
-            seen.add(address);
+            const key = address + "#" + item.fragmentId;
+            const total = totals.get(address) ?? { bytes: 0, count: 0 };
+            total.bytes += new TextEncoder().encode(item.text).length;
+            total.count++;
+            if (seen.has(key) || total.bytes > 1024 || total.count > maxResourceContentFragments) throw Error("Invalid content source");
+            seen.add(key);
+            totals.set(address, total);
+            if (totals.size > 4) throw Error("Invalid content source");
         }
     }
     return { reply: decodeReply(JSON.stringify(envelope.reply), request.mode),
@@ -77,9 +85,16 @@ export function turnSources(messages: readonly Message[], receipts: Readonly<Rec
         for (const { resource } of receipt.graph.nodes) {
             const address = resourceURI(resource.ref);
             const previous = sources.get(address);
-            const excerpt = receipt.content?.excerpts.find(item => resourceURI(item.ref) === address) ??
-                (previous && previous.resource.revision === resource.revision ? previous.excerpt : undefined);
-            sources.set(address, { address, resource, number: previous?.number ?? sources.size + 1, ...(excerpt ? { excerpt } : {}) });
+            const fragments = new Map<string, ContentExcerpt>();
+            if (previous?.resource.revision === resource.revision) {
+                for (const excerpt of previous.excerpts ?? []) fragments.set(excerpt.fragmentId, excerpt);
+            }
+            for (const excerpt of receipt.content?.excerpts ?? []) {
+                if (resourceURI(excerpt.ref) === address) fragments.set(excerpt.fragmentId, excerpt);
+            }
+            const excerpts = [...fragments.values()];
+            sources.set(address, { address, resource, number: previous?.number ?? sources.size + 1,
+                ...(excerpts.length ? { excerpt: excerpts[0], excerpts } : {}) });
         }
     }
     return [...sources.values()];
@@ -88,8 +103,8 @@ export function turnSources(messages: readonly Message[], receipts: Readonly<Rec
 /** Unknown or malformed model references remain inert, ordinary text. */
 export function citationParts(text: string, sources: readonly ContextSource[]): CitationPart[] {
     const known = new Map(sources.map(source => [source.address, source]));
-    const fragments = new Map(sources.filter(source => source.excerpt)
-        .map(source => [source.address + "#" + source.excerpt!.fragmentId, source]));
+    const fragments = new Map(sources.flatMap(source => (source.excerpts ?? [])
+        .map(excerpt => [source.address + "#" + excerpt.fragmentId, { ...source, excerpt }] as const)));
     const parts: CitationPart[] = [];
     let cursor = 0;
     for (const match of text.matchAll(/\[\[(source|fragment):(milo:\/\/[^\s\[\]]{1,485})\]\]/g)) {

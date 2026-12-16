@@ -119,7 +119,7 @@ func TestGraphContentApprovalsUseOnlyApprovedOutgoingDependencies(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	grants, err := access.NewGraphContentApprovals(assembly)
+	grants, err := access.NewGraphContentApprovals(assembly, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,4 +127,35 @@ func TestGraphContentApprovalsUseOnlyApprovedOutgoingDependencies(t *testing.T) 
 	if len(dependencies) != 1 || dependencies[0] != (protocol.ResourceContentDependency{Ref: b, Revision: "r2"}) {
 		t.Fatalf("unexpected dependency approval: %+v", dependencies)
 	}
+}
+
+func TestMultiPassageAssemblyDeduplicatesContainedBlock(t *testing.T) {
+	s, _ := startService(t,t.TempDir())
+	doc := protocol.ResourceRef{Owner:"example.docs",Type:"document",ID:"doc"}
+	block := protocol.ResourceRef{Owner:doc.Owner,Type:"block",ID:"block"}
+	resources := map[protocol.ResourceRef]Resource{
+		doc:{Ref:doc,Title:"Doc",Revision:"r1"},block:{Ref:block,Title:"Block",Revision:"r1"},
+	}
+	owner, err := s.AttachOwner(&lifecycle.Scope{},doc.Owner,func(_ context.Context,r protocol.ResourceRef)(Resource,error){return resources[r],nil})
+	if err != nil {t.Fatal(err)}
+	if err := owner.AttachContent(func(_ context.Context,q protocol.ResourceContentRequest)(protocol.ResourceContent,error){
+		if q.Query != "match" || q.MaxFragments != protocol.MaxResourceContentFragments {t.Fatal("missing bounded passage request")}
+		r,_ := protocol.BoundResourceFragment(q,"block","match from block",false)
+		if q.Ref == doc {
+			r2,_ := protocol.BoundResourceFragment(q,"another","additional match",false)
+			r.Additional = []protocol.ResourceContent{r2}
+		}
+		return r,nil
+	});err != nil {t.Fatal(err)}
+	q := AIContextRequest{Version:1,Seed:doc,Depth:1,Direction:Outgoing,MaxNodes:2,MaxEdges:1,MaxBytes:6000}
+	access := beginTraversal(t,q,AIContextScope{Refs:[]protocol.ResourceRef{block}})
+	graph := AIContextResult{Version:1,Seed:doc,Nodes:[]GraphNode{{Resource:resources[doc]},{Resource:resources[block],Depth:1}},Edges:[]Relation{{Source:doc,Target:block,Kind:"contains"}}}
+	assembly,err := access.Assemble(graph,1000)
+	if err != nil {t.Fatal(err)}
+	grants,err := access.NewGraphContentApprovals(assembly,"match")
+	if err != nil {t.Fatal(err)}
+	got,err := s.AssembleContentContext(access,assembly,"match",grants,2048)
+	if err != nil {t.Fatal(err)}
+	if len(got.Result.Contents) != 2 || got.Result.Contents[0].Ref != doc || got.Result.Contents[1].FragmentID != "another" ||
+		len(got.Result.Contents[0].Additional) != 0 || got.Bytes != len(got.JSON) {t.Fatalf("unexpected assembly: %+v",got)}
 }
