@@ -22,12 +22,12 @@ test("assistant history keeps conversations and provider selections independent"
     assert.deepEqual(get(history.entries).map(({ id, title }) => [id, title]), [
         ["b", "Second request"], ["a", "First request"],
     ]);
-    history.select("b");
-    assert.equal(get(history.requests), "b");
-    history.acknowledge();
-    assert.equal(get(history.requests), undefined);
     history.setCurrent("b");
     assert.equal(get(history.current), "b");
+    const updatedAt = get(history.entries).find(item => item.id === "a").updatedAt;
+    history.save("a", first);
+    assert.equal(get(history.entries)[0].id, "b");
+    assert.equal(get(history.entries).find(item => item.id === "a").updatedAt, updatedAt);
     assert.deepEqual(history.read("a"), first);
     assert.deepEqual(history.read("b"), second);
     assert.equal(history.read("missing"), undefined);
