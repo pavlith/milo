@@ -618,3 +618,29 @@ Caller integration must bind approval to the actual recipient/session,
 discard buffered results after cancellation, and recheck before egress.
 No UI approval workflow, RPC, agent tool, content grant or database
 migration is introduced here. Bounded traversal is the next stage.
+
+
+## K05b.2a — addressable document and task indexing
+
+Documents migration eleven rotates the journal epoch and seeds all five
+canonical types, including tombstones. Typed changes are coalesced by
+(type,id). Document edits refresh active block metadata; block catalog
+writes include removals. Collection revision changes enqueue dependent
+record metadata/content, and view membership changes enqueue affected
+embed blocks. Collection and view titles are indexed without copying
+whole collection/view contents. Block content is selected by its persisted
+ID and live effective revision; record content is restricted to live text
+cells and property names in a collection-revision-pinned read transaction.
+No reference labels, rollups, attachment contents or linked resources are
+copied. The existing per-resource 32 KiB cap and scheduler limits apply.
+
+Tasks migration ten adds a transactional coalescing title/metadata feed
+including physical deletion. Notes are not copied in this stage: task
+identities can be recreated after deletion, so a stronger revision identity
+or explicit content verification is needed before caching task bodies.
+Contacts alias/merge handling, Mail revisionless subjects and Drive
+visibility/inherited deletion require separate provider work. No new
+Knowledge schema, dependencies, AI content grants or cross-provider
+automatic relation refresh. Large document/collection edits may enqueue
+many resources, and repeated per-block parsing is bounded but not yet
+batched. Added regression tests; CI/runtime validation pending.

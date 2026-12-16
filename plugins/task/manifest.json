@@ -294,6 +294,10 @@
                     {
                         "name": "relations",
                         "handler": "pavlith.task.knowledge-relations"
+                    },
+                    {
+                        "name": "index-changes",
+                        "handler": "pavlith.task.knowledge-index-changes"
                     }
                 ]
             },

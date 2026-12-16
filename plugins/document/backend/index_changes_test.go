@@ -25,7 +25,7 @@ func TestDocumentIndexChangesCoalesceAndPersist(t *testing.T) {
 		if !page.ValidFor(ID,req) {t.Fatalf("invalid page: %+v",page)}
 		return page
 	}
-	req:=SaveRequest{Ref:Ref{ID:id},Title:"Initial",Content:json.RawMessage(empty)}
+	req:=SaveRequest{Ref:Ref{ID:id},Title:"Initial",Content:json.RawMessage(`{"version":1,"content":{"type":"doc"}}`)}
 	must(t,s.Save(ctx,req))
 	first:=read(protocol.IndexChangesRequest{})
 	if len(first.Items)!=1 || first.Items[0].Ref.ID!=id {t.Fatalf("create: %+v",first)}

@@ -28,6 +28,77 @@ END;
 INSERT INTO knowledge_index_changes(document_id) SELECT id FROM documents ORDER BY id;
 `
 
+// Migration 11 rotates the feed epoch and seeds every addressable type,
+ // including inactive identities so previously indexed resources can be removed.
+const typedIndexChangesSchema = `
+CREATE TABLE knowledge_resource_changes (
+ sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+ resource_type TEXT NOT NULL CHECK(resource_type IN ('document','block','collection','record','view')),
+ resource_id TEXT NOT NULL,
+ UNIQUE(resource_type,resource_id)
+);
+DROP TRIGGER document_index_insert;
+DROP TRIGGER document_index_update;
+DROP TABLE knowledge_index_changes;
+UPDATE knowledge_index_epoch SET epoch=lower(hex(randomblob(16)));
+CREATE TRIGGER knowledge_document_insert AFTER INSERT ON documents BEGIN
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('document',new.id);
+END;
+CREATE TRIGGER knowledge_document_update AFTER UPDATE OF revision,deleted ON documents BEGIN
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('document',new.id);
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'block',id FROM document_blocks WHERE document_id=new.id AND active=1;
+END;
+CREATE TRIGGER knowledge_document_delete AFTER DELETE ON documents BEGIN
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('document',old.id);
+END;
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'document',id FROM documents ORDER BY id;
+CREATE TRIGGER knowledge_block_insert AFTER INSERT ON document_blocks BEGIN
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('block',new.id);
+END;
+CREATE TRIGGER knowledge_block_update AFTER UPDATE ON document_blocks BEGIN
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('block',new.id);
+END;
+CREATE TRIGGER knowledge_block_delete AFTER DELETE ON document_blocks BEGIN
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('block',old.id);
+END;
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'block',id FROM document_blocks ORDER BY id;
+CREATE TRIGGER knowledge_collection_insert AFTER INSERT ON collections BEGIN
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('collection',new.id);
+END;
+CREATE TRIGGER knowledge_collection_update AFTER UPDATE OF revision,deleted ON collections BEGIN
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('collection',new.id);
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'record',id FROM collection_records WHERE collection_id=new.id AND deleted=0;
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'view',id FROM collection_views WHERE collection_id=new.id AND deleted=0;
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'block',id FROM document_blocks WHERE collection_id=new.id AND active=1 AND old.deleted<>new.deleted;
+END;
+CREATE TRIGGER knowledge_collection_delete AFTER DELETE ON collections BEGIN
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('collection',old.id);
+END;
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'collection',id FROM collections ORDER BY id;
+CREATE TRIGGER knowledge_record_insert AFTER INSERT ON collection_records BEGIN
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('record',new.id);
+END;
+CREATE TRIGGER knowledge_record_update AFTER UPDATE OF revision,deleted ON collection_records BEGIN
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('record',new.id);
+END;
+CREATE TRIGGER knowledge_record_delete AFTER DELETE ON collection_records BEGIN
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('record',old.id);
+END;
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'record',id FROM collection_records ORDER BY id;
+CREATE TRIGGER knowledge_view_insert AFTER INSERT ON collection_views BEGIN
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('view',new.id);
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'block',id FROM document_blocks WHERE active=1 AND view_id=new.id AND collection_id=new.collection_id;
+END;
+CREATE TRIGGER knowledge_view_update AFTER UPDATE OF revision,deleted ON collection_views BEGIN
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('view',new.id);
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'block',id FROM document_blocks WHERE view_id=new.id AND collection_id=new.collection_id AND active=1 AND old.deleted<>new.deleted;
+END;
+CREATE TRIGGER knowledge_view_delete AFTER DELETE ON collection_views BEGIN
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('view',old.id);
+END;
+ INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'view',id FROM collection_views ORDER BY id;
+`
+
 func (s *Store) KnowledgeIndexChanges(ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
 	var req protocol.IndexChangesRequest
 	if protocol.Decode(input, &req) != nil || !req.Valid() {
@@ -41,15 +112,15 @@ func (s *Store) KnowledgeIndexChanges(ctx context.Context, input json.RawMessage
 	if req.Epoch != page.Epoch {
 		after = 0
 	}
-	rows, err := s.QueryContext(ctx, `SELECT sequence,document_id FROM knowledge_index_changes
+	rows, err := s.QueryContext(ctx, `SELECT sequence,resource_type,resource_id FROM knowledge_resource_changes
  WHERE sequence>? ORDER BY sequence LIMIT ?`, after, protocol.MaxIndexChanges)
 	if err != nil {
 		return protocol.IntegrationResult{}, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		item := protocol.IndexChange{Ref: protocol.ResourceRef{Owner: ID, Type: "document"}}
-		if err := rows.Scan(&item.Sequence, &item.Ref.ID); err != nil {
+		item := protocol.IndexChange{Ref: protocol.ResourceRef{Owner: ID}}
+		if err := rows.Scan(&item.Sequence, &item.Ref.Type, &item.Ref.ID); err != nil {
 			return protocol.IntegrationResult{}, err
 		}
 		page.Items = append(page.Items, item)
