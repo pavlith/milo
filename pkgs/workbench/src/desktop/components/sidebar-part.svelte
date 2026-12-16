@@ -85,7 +85,7 @@
 {/snippet}
 
 <Sidebar.Root class="w-full overflow-hidden" inert={!open} data-view-container={container.id} role="complementary" aria-labelledby={titleId}>
-    <Sidebar.SidebarHeader divider={container.location === "secondary" ? "end" : undefined}>
+    <Sidebar.SidebarHeader divider="end">
         {#snippet heading()}
             <h2 id={titleId} data-workbench-focus tabindex="-1" class="ui-focus min-w-0 truncate text-sm font-medium" title={title}>{title}</h2>
         {/snippet}

@@ -18,6 +18,7 @@
         sidebarViewMenuSelector, type ViewState,
     } from "@milo-platform/workbench/components/sidebar-views";
     import SidebarSample from "./sidebar-sample.svelte";
+    import InspectorSample from "./inspector-sample.svelte";
     import { t } from "../lib/i18n";
 
     let secondaryOpen = $state(true);
@@ -47,7 +48,7 @@
         add("view", { id: "playground.overview", title: "Overview", kind: "navigation", activity: "playground.primary", action: { id: "playground.open" } }, { isActive: () => active });
         add("view", { id: "playground.folders", title: "Folders", kind: "custom", region: "primary", activity: "playground.primary" }, { component: SidebarSample });
         add("view", { id: "playground.pinned", title: "Pinned items with a long title", kind: "custom", region: "primary", activity: "playground.primary", movable: true }, { load: () => import("./sidebar-sample.svelte") });
-        add("view", { id: "playground.inspector", title: "Related objects", kind: "custom", region: "secondary" }, { component: SidebarSample });
+        add("view", { id: "playground.inspector", title: "Details", kind: "custom", region: "secondary" }, { component: InspectorSample, refresh });
     });
     registry.register(workbenchOwner, "action", { id: paneAction("secondary"), title: "Toggle Secondary Sidebar" }, { run: () => { secondaryOpen = !secondaryOpen; } });
 
@@ -87,9 +88,14 @@
             <option value="320">320 px</option>
         </Select>
     </label>
-    <div class="max-w-full" style:inline-size={sampleWidth + "px"}>
-        <SidebarPart container={{ ...sample, location: "primary", views: sidebars.primary.get(sample.id) ?? [] }}
-            open={true} state={viewState} moves={sidebars.moves} {updateState} {relocate} />
+    <div class="flex flex-wrap items-start gap-2">
+        <div class="max-w-full" style:inline-size={sampleWidth + "px"}>
+            <SidebarPart container={{ ...sample, location: "primary", views: sidebars.primary.get(sample.id) ?? [] }}
+                open={true} state={viewState} moves={sidebars.moves} {updateState} {relocate} />
+        </div>
+        <div class="max-w-full" style:inline-size={sampleWidth + "px"}>
+            <InspectorSample />
+        </div>
     </div>
 {/if}
 <div bind:this={fixture} class="grid min-h-0 grid-cols-2 gap-2">

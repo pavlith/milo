@@ -16,7 +16,7 @@
     const dateFormat = $derived(new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }));
 </script>
 
-<section class="contact-card" class:contact-card-modal={modal} aria-label={contact.name}>
+<section class="contact-card" class:contact-card-modal={modal} class:contact-card-inspector={inspector} aria-label={contact.name}>
     {#if mobile}
         <header class="contact-identity">
             <ContactAvatar name={contact.name} image={contact.avatar} kind={contact.kind} />

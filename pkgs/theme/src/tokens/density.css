@@ -6,6 +6,9 @@
     --milo-icon-size: var(--milo-icon-compact);
     --milo-search-clear: 26px;
     --milo-sidebar-inset: var(--milo-space-2);
+    --milo-inspector-inset: var(--milo-space-4);
+    --milo-inspector-section-gap: var(--milo-space-4);
+    --milo-inspector-identity-size: var(--milo-control);
     --milo-sidebar-row-padding: var(--milo-space-3);
     --milo-sidebar-label-gap: var(--milo-space-3);
     --milo-sidebar-row-gap: var(--milo-space-1);

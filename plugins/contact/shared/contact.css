@@ -171,6 +171,7 @@
     min-inline-size: 0;
     max-inline-size: 46rem;
 }
+.contact-card-inspector { gap: var(--milo-inspector-section-gap); max-inline-size: none; }
 .contact-identity, .contact-avatar-editor {
     display: flex;
     align-items: center;

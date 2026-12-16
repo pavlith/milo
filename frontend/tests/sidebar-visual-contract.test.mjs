@@ -40,3 +40,27 @@ test("Drive manifest exposes two valid creation contributions", () => {
     assert.equal(create.length, 2);
     assert.ok(create.every(action => actions.has(action.action)));
 });
+
+
+test("both sidebar headers use the same divider and inspector geometry is density-owned", () => {
+    const part = read("pkgs/workbench/src/desktop/components/sidebar-part.svelte");
+    const tokens = read("pkgs/theme/src/tokens/density.css");
+    const details = read("pkgs/view/src/presentation/entity-details.svelte");
+    const header = read("pkgs/ui/src/composites/section/content-header.svelte");
+    const contact = read("plugins/contact/shared/contact.css");
+    assert.match(part, /<Sidebar.SidebarHeader divider="end">/);
+    for (const token of ["--milo-inspector-inset", "--milo-inspector-section-gap", "--milo-inspector-identity-size"]) assert.ok(tokens.includes(token + ":"));
+    assert.match(details, /gap: var\(--milo-inspector-section-gap\)/);
+    assert.match(details, /padding: var\(--milo-inspector-inset\)/);
+    assert.match(contact, /\.contact-card-inspector \{ gap: var\(--milo-inspector-section-gap\)/);
+    assert.match(header, /inline-size: var\(--milo-inspector-identity-size\)/);
+    assert.match(header, /@container milo-inspector \(max-width: 224px\)/);
+});
+
+test("the width fixture includes actual inspector presentation and domain examples", () => {
+    const playground = read("frontend/src/playground/sidebar-playground.svelte");
+    const sample = read("frontend/src/playground/inspector-sample.svelte");
+    assert.match(playground, /<InspectorSample\s*\/>/);
+    assert.match(playground, /component: InspectorSample/);
+    for (const feature of ["<EntityDetails", '<ContentHeader variant="inspector"', "<PropertyList stacked>", 'value="mail"', 'value="contact"', 'value="drive"', 'value="task"', 'value="empty"', 'value="error"']) assert.ok(sample.includes(feature));
+});

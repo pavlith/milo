@@ -5,7 +5,7 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState, Skeleton } from "@milo-platform/ui/loading-state";
 
-    let { resource, load, onDataChanged, onRefresh, loading, empty, failed, retry, children }: {
+    let { resource, load, onDataChanged, onRefresh, loading, empty, failed, retry, children, standalone = true }: {
         resource?: string;
         load: (resource: string, signal: AbortSignal) => Promise<T | null | undefined>;
         onDataChanged?: (refresh: () => void) => () => void;
@@ -15,6 +15,7 @@
         failed: string;
         retry: string;
         children: Snippet<[T]>;
+        standalone?: boolean;
     } = $props();
     let value = $state.raw<T | null>();
     let error = $state(false);
@@ -58,7 +59,7 @@
     });
 </script>
 
-<div class="details" data-slot="entity-details" aria-busy={busy} bind:this={viewport}>
+<div class="details" class:standalone data-slot="entity-details" aria-busy={busy} bind:this={viewport}>
     {#if error}
         <ErrorState message={failed}>
             {#snippet retry()}<Button variant="outline" size="sm" onclick={() => { version++; }}>{retry}</Button>{/snippet}
@@ -85,11 +86,14 @@
         container: milo-inspector / inline-size;
         color: var(--sidebar-foreground);
         font-size: var(--milo-font-size);
-        gap: var(--milo-space-4);
+        gap: var(--milo-inspector-section-gap);
         box-sizing: border-box;
+        inline-size: 100%;
+        padding: var(--milo-inspector-inset);
+    }
+    .standalone {
         block-size: 100dvh;
         overflow: hidden auto;
-        padding: var(--milo-space-4);
         scrollbar-width: var(--milo-scrollbar-width);
     }
     @container milo-inspector (max-width: 224px) {
