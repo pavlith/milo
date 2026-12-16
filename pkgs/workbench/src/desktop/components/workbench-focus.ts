@@ -21,7 +21,7 @@ function regionTarget(region: HTMLElement, name: WorkbenchRegion) {
     const preferred = name === "header" ? ["[data-command-center]"]
         : name === "editor" ? [
             '[data-editor-group][data-focused="true"] [data-editor-tab-button][aria-pressed="true"]',
-            '[data-editor-group][data-focused="true"] [data-open-tab]',
+            '[data-editor-group][data-focused="true"] [data-editor-actions]',
         ]
         : name === "panel" ? ['[role="tab"][aria-selected="true"]']
         : name === "primary" || name === "secondary" ? ['[data-workbench-focus]']

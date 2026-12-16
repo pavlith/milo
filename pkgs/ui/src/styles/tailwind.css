@@ -12,8 +12,11 @@
 }
 
 @utility menu-row {
-    @apply ui-focus relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1 text-sm select-none;
-    min-height: var(--milo-toolbar-control);
+    @apply ui-focus relative flex cursor-default items-center gap-2 rounded-sm px-2 select-none;
+    min-block-size: var(--milo-menu-row);
+    padding-block: var(--milo-space-1);
+    font-size: var(--milo-font-size);
+    line-height: var(--milo-leading-body);
     @apply data-disabled:pointer-events-none data-disabled:opacity-50 data-inset:pl-8;
     @apply focus:bg-selection focus:text-selection-foreground data-highlighted:bg-selection data-highlighted:text-selection-foreground;
     @apply [&_svg:not([class*='size-'])]:size-toolbar-icon [&_svg]:pointer-events-none [&_svg]:shrink-0;

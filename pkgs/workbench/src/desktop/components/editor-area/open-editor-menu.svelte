@@ -10,11 +10,11 @@
         DropdownMenuTrigger,
     } from "@milo-platform/ui/dropdown-menu";
     import * as Tooltip from "@milo-platform/ui/tooltip";
-    import { mergeProps } from "bits-ui";
+    import { DropdownMenu as MenuPrimitive, mergeProps } from "bits-ui";
     import type { EditorChoice, EditorTab } from "@milo-platform/workbench/editors/model";
     import { useWorkbenchPresentation } from "@milo-platform/workbench/components/context";
     const { translate: t } = useWorkbenchPresentation();
-    import { Check, Columns2, Ellipsis, Maximize2, Merge, Minimize2, MoveHorizontal, Plus, X } from "@lucide/svelte";
+    import { Check, ChevronRight, Columns2, Ellipsis, Maximize2, Merge, Minimize2, MoveHorizontal, X } from "@lucide/svelte";
 
     interface Props {
         choices: readonly EditorChoice[];
@@ -43,42 +43,12 @@
         maximized = false,
         onclosegroup,
     }: Props = $props();
-    let openTabMenu = $state(false);
     let moreActionsMenu = $state(false);
     const tooltip = Tooltip.createTether<string>();
     const triggerClass = buttonVariants({ variant: "ghost", size: "icon-xs", class: "mx-0.5" });
 </script>
 
 <Toolbar variant="chrome" class="shrink-0" style="--milo-toolbar-gap: 0px" aria-label={$t("workbench.editor.groupActions")}>
-    <DropdownMenu bind:open={openTabMenu}>
-        <Tooltip.Trigger tether={tooltip} payload={$t("workbench.tab.open")}>
-            {#snippet child({ props: tooltipProps })}
-                <DropdownMenuTrigger>
-                    {#snippet child({ props })}
-                        <button
-                            {...mergeProps(tooltipProps, props)}
-                            type="button"
-                            class={triggerClass}
-                            aria-label={$t("workbench.tab.open")}
-                            data-open-tab
-                        >
-                            <Plus />
-                        </button>
-                    {/snippet}
-                </DropdownMenuTrigger>
-            {/snippet}
-        </Tooltip.Trigger>
-        <DropdownMenuContent align="end">
-            {#each choices as choice (choice.id)}
-                <DropdownMenuItem onSelect={() => onopen(choice)}>
-                    {#if choice.icon}<choice.icon />{/if}
-                    {$t(choice.title)}
-                </DropdownMenuItem>
-            {:else}
-                <DropdownMenuItem disabled>{$t("pane.empty.title")}</DropdownMenuItem>
-            {/each}
-        </DropdownMenuContent>
-    </DropdownMenu>
     {#if onsplit}
         <Tooltip.Trigger tether={tooltip} payload={$t("workbench.editor.split")}>
             {#snippet child({ props })}
@@ -93,7 +63,7 @@
             {/snippet}
         </Tooltip.Trigger>
     {/if}
-    {#if tabs.length || onfocusother || onmerge}
+    {#if choices.length || tabs.length || onfocusother || onmerge}
         <DropdownMenu bind:open={moreActionsMenu}>
             <Tooltip.Trigger tether={tooltip} payload={$t("workbench.editor.moreActions")}>
                 {#snippet child({ props: tooltipProps })}
@@ -104,6 +74,7 @@
                                 type="button"
                                 class={triggerClass}
                                 aria-label={$t("workbench.editor.moreActions")}
+                                data-editor-actions
                             >
                                 <Ellipsis />
                             </button>
@@ -112,6 +83,24 @@
                 {/snippet}
             </Tooltip.Trigger>
             <DropdownMenuContent align="end">
+                {#if choices.length}
+                    <MenuPrimitive.Sub>
+                        <MenuPrimitive.SubTrigger class="menu-row">
+                            {$t("workbench.tab.open")}<ChevronRight class="ms-auto rtl:rotate-180" />
+                        </MenuPrimitive.SubTrigger>
+                        <MenuPrimitive.Portal>
+                            <MenuPrimitive.SubContent class="menu-surface max-h-(--bits-dropdown-menu-content-available-height) w-max max-w-[calc(100vw-1rem)] overflow-auto" sideOffset={4}>
+                                {#each choices as choice (choice.id)}
+                                    <DropdownMenuItem onSelect={() => onopen(choice)}>
+                                        {#if choice.icon}<choice.icon />{/if}
+                                        {$t(choice.title)}
+                                    </DropdownMenuItem>
+                                {/each}
+                            </MenuPrimitive.SubContent>
+                        </MenuPrimitive.Portal>
+                    </MenuPrimitive.Sub>
+                    {#if tabs.length}<DropdownMenuSeparator />{/if}
+                {/if}
                 {#each tabs as tab (tab.id)}
                     <DropdownMenuItem onSelect={() => onselecttab(tab.id)}>
                         {#if tab.id === activeId}<Check />{:else if tab.icon}<tab.icon />{/if}
@@ -156,7 +145,7 @@
     {/if}
     <Tooltip.Root tether={tooltip}>
         {#snippet children({ payload })}
-            {#if !openTabMenu && !moreActionsMenu}
+            {#if !moreActionsMenu}
                 <Tooltip.Content side="bottom" sideOffset={4}>{payload}</Tooltip.Content>
             {/if}
         {/snippet}

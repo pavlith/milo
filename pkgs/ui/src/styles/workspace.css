@@ -24,6 +24,11 @@
 /* Shared compact panel controls; toolbar groups wrap in narrow panes. */
 .milo-panel-toolbar-surface { background: var(--sidebar); border-block-end: var(--milo-border-width) solid var(--border); padding: var(--milo-space-2) var(--milo-space-4); }
 .milo-toolbar.milo-panel-toolbar { gap: var(--milo-space-2); }
-.milo-panel-toolbar .milo-panel-field { min-block-size: var(--milo-control); font-size: var(--milo-text-caption); }
+.milo-panel-toolbar .milo-panel-field {
+    block-size: var(--milo-toolbar-control);
+    min-block-size: var(--milo-toolbar-control);
+    padding-block: 0;
+    font-size: var(--milo-text-caption);
+}
 .milo-panel-toolbar select.milo-panel-field { max-inline-size: min(100%, 12rem); }
 .milo-panel-toolbar .milo-panel-search { flex: 1 1 8rem; min-inline-size: min(100%, 5rem); }

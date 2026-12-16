@@ -2,6 +2,7 @@
     --milo-control: 28px;
     --milo-row: 32px;
     --milo-toolbar-control: var(--milo-control);
+    --milo-menu-row: 24px;
     --milo-font-size: var(--milo-text-compact);
     --milo-icon-size: var(--milo-icon-compact);
     --milo-search-clear: 26px;
@@ -22,6 +23,7 @@
     --milo-control: 36px;
     --milo-row: 40px;
     --milo-toolbar-control: var(--milo-control);
+    --milo-menu-row: 32px;
     --milo-font-size: var(--milo-text-comfortable);
     --milo-icon-size: var(--milo-icon-compact);
     --milo-search-clear: 32px;
@@ -34,6 +36,7 @@
     --milo-control: 48px;
     --milo-row: 56px;
     --milo-toolbar-control: var(--milo-control);
+    --milo-menu-row: var(--milo-control);
     --milo-font-size: var(--milo-text-touch);
     --milo-icon-size: var(--milo-icon-touch);
     --milo-search-clear: 44px;
