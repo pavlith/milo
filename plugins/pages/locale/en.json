@@ -1,4 +1,8 @@
 {
+    "moveBlockToPage": "Move to page",
+    "findDestinationPage": "Find destination page",
+    "noDestinationPages": "No destination pages found.",
+    "moveBlockFailed": "Could not move the block. Reload the page before trying again.",
     "blockActions": "Block actions",
     "selectBlock": "Select block",
     "addBlock": "Add block",

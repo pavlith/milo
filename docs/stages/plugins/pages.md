@@ -58,3 +58,11 @@ Pages Go vet, Go tests, Svelte diagnostics, editor lifecycle tests, localization
 The shared editor anchors slash commands near the active block and groups them into text, structure and resources. Existing search matches localized labels and command keywords. Visible options include Lucide icons, and keyboard navigation follows the displayed order and scrolls the active command into view. Bold and italic appear beside a text selection and remain available in the main toolbar at a collapsed cursor.
 
 The root frozen-lockfile install, Pages package assembly, EN/RU checks and Workbench Svelte checks passed. The editor tests cover grouped ordering, localized search and keyboard wrap. Chromium exercised categorized commands and applying bold from the floating toolbar in packaged Pages with a simulated host bridge.
+
+### P01d.1 — Move a saved block to another page
+
+Pages offers an owned-page picker from the block menu on a clean, saved page. Moving an addressable top-level block appends it to the destination and checks both page revisions. Its canonical URI survives. SQLite updates both document bodies and block ownership together. Existing Graph relations and content resolve at the new location, and the same transaction advances the index cursors for both pages and the block. The destination revision advances above the former block revision.
+
+This increment exercises the transaction with the existing addressable block types before the remaining rich blocks are introduced. Nested block targeting, cross-page undo, and clean destination tabs refreshing in place remain pending. A dirty destination tab retains its draft and its next save uses the existing revision check.
+
+SQLite tests cover stale revisions, a retry, oversized-destination rollback, retained IDs, containment and reference edges, citation content and index changes. Pages Go and frontend checks, the Workbench Svelte check, Graph and plugin-host tests, EN/RU checks, and package assembly and verification passed. Chromium exercised selecting a destination and reloading the source in the packaged UI with a simulated host bridge.

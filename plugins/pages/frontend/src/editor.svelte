@@ -51,7 +51,8 @@
     let busy = $state(false);
     let embedDrafts = $state(0);
     let blocked = $state(false);
-    let status = $state<"missing" | "failed" | "unsupported" | "saveFailed" | "deleteFailed" | "saved">();
+    let movePicker = $state<string>();
+    let status = $state<"moveBlockFailed" | "missing" | "failed" | "unsupported" | "saveFailed" | "deleteFailed" | "saved">();
     let scope: AbortController | undefined;
     let alive = true;
     let persisted = false;
@@ -95,6 +96,7 @@
     }
 
     function togglePicker() {
+        movePicker = undefined;
         pickerOpen = !pickerOpen;
         referenceFailed = false;
     }
@@ -143,6 +145,41 @@
     }
     let dirty = $derived(!!ref && (ref.revision === 0 || JSON.stringify([title, content]) !== original));
     let canSave = $derived(dirty || hasUnassignedBlocks(content));
+    let canMoveBlock = $derived(!!ref?.revision && !dirty && !busy && !embedDrafts && !blocked);
+
+    function selectMoveTarget(blockId: string) {
+        if (!canMoveBlock) return;
+        pickerOpen = false;
+        status = undefined;
+        movePicker = blockId;
+    }
+
+    async function moveTargets(_provider: "page", search: string, cursor: string, signal: AbortSignal) {
+        const { items, next } = await client.listPages(search, cursor, signal);
+        return { items: items.filter(item => item.id !== ref?.id).map(item => ({ id: item.id, label: item.title })), next };
+    }
+
+    async function moveToTarget({ item }: ResourcePickerSelection<"page">) {
+        if (!canMoveBlock || !ref || !movePicker || ref.id === item.id) return;
+        const source = ref;
+        const blockId = movePicker;
+        const request = new AbortController();
+        scope = request;
+        busy = true;
+        status = undefined;
+        try {
+            const destination = await client.pageHeader(item.id, request.signal);
+            if (!destination || destination.id !== item.id || destination.revision < 1) throw Error("Missing destination");
+            await client.moveBlock(source, { id: destination.id, revision: destination.revision }, blockId);
+            if (!alive || request.signal.aborted) return;
+            movePicker = undefined;
+            onChanged();
+            await load();
+        } catch {
+            if (alive && !request.signal.aborted) status = "moveBlockFailed";
+        } finally { if (alive) busy = false; }
+    }
+
     let validTitle = $derived(!!title.trim() && new TextEncoder().encode(title.trim()).length <= 220 && !/\p{Cc}/u.test(title));
     $effect(() => onDirty(dirty || busy || embedDrafts > 0));
 
@@ -178,6 +215,7 @@
         const request = new AbortController();
         scope = request;
         loading = true;
+        movePicker = undefined;
         editorReady = false;
         status = undefined;
         blocked = false;
@@ -317,7 +355,15 @@
                 disabled={busy || referenceBusy} onPick={chooseReference} onCancel={togglePicker} />
         {/if}
         {#if referenceFailed}<p role="alert">{t("referenceFailed")}</p>{/if}
-        <TextEditor {mountCollectionEmbed} {mountResourceReference} bind:this={textEditor} bind:content editable={!busy && !embedDrafts} {labels} {blockLabels} {tableLabels} {slashLabels} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
+        {#if movePicker}
+            <ResourcePicker local={["page"]} load={moveTargets} {locale} browse
+                labels={{ type: t("moveBlockToPage"), search: t("findDestinationPage"), find: t("find"), loading: t("loading"),
+                    failed: t("failed"), empty: t("noDestinationPages"), noProviders: t("noDestinationPages"),
+                    retry: t("retry"), cancel: t("cancel") }}
+                disabled={!canMoveBlock} onPick={moveToTarget} onCancel={() => { movePicker = undefined; }} />
+        {/if}
+        <TextEditor {mountCollectionEmbed} {mountResourceReference} bind:this={textEditor} bind:content editable={!busy && !embedDrafts} {labels} {blockLabels} {tableLabels} {slashLabels}
+            moveToPage={{ label: t("moveBlockToPage"), enabled: canMoveBlock, run: selectMoveTarget }} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
             {#snippet collectionPicker(choose, cancel)}
                 <CollectionPicker client={collections} {locale} {choose} {cancel} />
             {/snippet}

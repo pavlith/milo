@@ -43,10 +43,14 @@ function decode(value: string, expected: number) {
 
 export function documentClient(transport: OwnedTransport) {
     const { query, mutate, open } = ownedClient(owner, transport);
+    const pageHeader = (id: string, signal?: AbortSignal) => query<Header | null>("read-header", { id }, signal);
     const subscribeResource = liveResourceLinks(transport.integrations);
     return {
         subscribeResource,
         previewResource: (uri: string, signal?: AbortSignal) => previewResource(transport.integrations, uri, signal),
+        listPages: (search: string, after: string, signal?: AbortSignal) => query<{items: Summary[]; next: string}>("list", { search, after }, signal),
+        pageHeader,
+        moveBlock: (source: Ref, destination: Ref, blockId: string) => mutate("block-move", { source, destination, blockId }),
         tree: (parent = "", after = "", signal?: AbortSignal) => query<TreePage>("tree-list", { parent, after }, signal),
         treePath: (id: string, signal?: AbortSignal) => query<string[]>("tree-path", { id }, signal),
         async createTreeEntry(kind: TreeKind, parent: string, title: string) {
@@ -111,7 +115,7 @@ export function documentClient(transport: OwnedTransport) {
             await openResourceReference(transport.integrations, ref, signal);
         },
         async read(id: string, signal?: AbortSignal): Promise<Document | null> {
-            const header = await query<Header | null>("read-header", { id }, signal);
+            const header = await pageHeader(id, signal);
             if (!header) return null;
             if (header.id !== id || !Number.isSafeInteger(header.revision) || header.revision < 1 ||
                 !Number.isSafeInteger(header.size) || header.size < 1 || header.size > maxDocumentBytes) throw new Error("Invalid header");

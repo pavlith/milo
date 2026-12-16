@@ -128,9 +128,8 @@ func prepareBlocks(raw json.RawMessage, allocate bool) (json.RawMessage, []block
 	return raw, entries, nil
 }
 
-// IDs never move between documents. Removed IDs remain reserved to the
-// original document; an explicit undo restoring the same ID there can
-// reactivate it. This is not a cross-document move/alias protocol.
+// Saves can reactivate an ID reserved to the same document. Cross-document
+// moves reassign existing reservations before replacing either projection.
 func replaceBlocks(ctx context.Context, tx *sql.Tx, document string, entries []blockEntry) error {
 	if _, err := tx.ExecContext(ctx, "UPDATE document_blocks SET active=0,collection_id='',view_id='' WHERE document_id=? AND active=1", document); err != nil {
 		return err

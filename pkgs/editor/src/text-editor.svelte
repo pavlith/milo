@@ -40,6 +40,7 @@
         editable?: boolean;
         onOpenReference?: (uri: string) => void;
         openReferenceLabel?: string;
+        moveToPage?: { label: string; enabled: boolean; run: (blockId: string) => void };
         slashLabels?: Record<SlashGroup, string>;
         tableLabels?: Record<"addColumn" | "deleteColumn" | "deleteRow" | "toggleHeader", string>;
         blockLabels?: Record<BlockAction | "blockActions" | "placeholder" | "toParagraph" | "toHeading" | "selectBlock", string>;
@@ -50,7 +51,7 @@
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker }: Props = $props();
     let element: HTMLElement;
     let body: HTMLDivElement;
     let slashMenuElement = $state<HTMLDivElement>();
@@ -67,6 +68,11 @@
     let blockRange = $derived.by(() => {
         void transaction;
         return editor ? selectedBlocks(editor.state) : undefined;
+    });
+    let movableBlockID = $derived.by(() => {
+        if (!blockRange || blockRange.first.index !== blockRange.last.index) return undefined;
+        const id = blockRange.first.node.attrs.blockId;
+        return validBlockID(id) ? id : undefined;
     });
     let canTurnBlocks = $derived.by(() => {
         if (!editor || !blockRange) return false;
@@ -569,6 +575,10 @@
                                 variant={action === "deleteBlock" ? "destructive" : "default"}
                                 onSelect={() => performBlockAction(action)}>{blockLabels[action]}</DropdownMenuItem>
                         {/each}
+                        {#if moveToPage}
+                            <DropdownMenuItem disabled={!moveToPage.enabled || !movableBlockID}
+                                onSelect={() => { if (movableBlockID) moveToPage?.run(movableBlockID); }}>{moveToPage.label}</DropdownMenuItem>
+                        {/if}
                         {#if canTurnBlocks}
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onSelect={() => turnSelectionInto("paragraph")}>{blockLabels.toParagraph}</DropdownMenuItem>

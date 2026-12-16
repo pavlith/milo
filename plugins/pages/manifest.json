@@ -92,6 +92,12 @@
                 "acceptsArguments": true
             },
             {
+                "id": "pavlith.document.block-move",
+                "title": "Move block to page",
+                "titleKey": "moveBlockToPage",
+                "acceptsArguments": true
+            },
+            {
                 "id": "pavlith.document.delete",
                 "title": "Delete page",
                 "titleKey": "remove",

@@ -38,6 +38,7 @@ func Handler() milo.Handler {
 			"write-chunk":  local.ActionJSON((*Store).Write),
 			"write-commit": local.ActionJSON((*Store).Commit),
 			"write-cancel": local.ActionJSON((*Store).Cancel),
+			"block-move": local.ActionJSON((*Store).MoveBlock),
 			"delete":            local.ActionJSON((*Store).Delete),
 			"tree-create": local.ActionJSON((*Store).CreateTreeEntry),
 			"tree-rename": local.ActionJSON((*Store).RenameFolder),
