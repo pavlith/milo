@@ -2,18 +2,25 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { matchSlash, filterSlash, moveSlash, slashCommands, executeSlash, executeSlashReference, insertCollectionAtParagraph } from "@milo-platform/editor/slash-commands";
 
-const state = (text, { empty = true, depth = 1, type = "paragraph", offset = text.length } = {}) => ({
+const state = (text, { empty = true, depth = 1, type = "paragraph", parentType = "listItem", offset = text.length } = {}) => ({
     selection: { empty, $from: {
         depth, parentOffset: offset, pos: 1 + offset, start: () => 1,
+        node: relativeDepth => { assert.equal(relativeDepth, -1); return { type: { name: parentType } }; },
         parent: { type: { name: type }, content: { size: text.length }, textBetween: () => text },
     } },
 });
 const labels = Object.fromEntries(slashCommands.map(item => [item.id, item.id]));
-test("slash menu only matches a complete top-level paragraph query", () => {
+test("slash menu matches complete queries in supported paragraph containers", () => {
     assert.deepEqual(matchSlash(state("/")), { from: 1, to: 2, query: "", key: "1:2:/" });
     assert.equal(matchSlash(state("/заголовок")).query, "заголовок");
     for (const text of ["abc /", "/a/b", "/\n", "/\uFFFC", "/" + "x".repeat(49)]) assert.equal(matchSlash(state(text)), undefined);
     for (const options of [{ empty: false }, { depth: 2 }, { type: "codeBlock" }, { offset: 1 }]) assert.equal(matchSlash(state("/text", options)), undefined);
+    for (const parentType of ["column", "callout", "detailsContent"]) {
+        assert.equal(matchSlash(state("/text", { depth: 3, parentType })).query, "text");
+    }
+    for (const parentType of ["blockquote", "tableCell", "taskItem"]) {
+        assert.equal(matchSlash(state("/text", { depth: 3, parentType })), undefined);
+    }
 });
 test("slash search filters English aliases and localized labels", () => {
     assert.deepEqual(filterSlash("h2", labels), ["heading2"]);
