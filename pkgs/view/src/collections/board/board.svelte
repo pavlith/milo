@@ -7,7 +7,7 @@
     import ListView from "../list/list-view.svelte";
     import ListItem from "../list/list-item.svelte";
 
-    let { columns, items, columnOf, keyOf, card, showCounts, empty, label, onMove, dragEnabled = false, columnActions }: {
+    let { columns, items, columnOf, keyOf, card, showCounts, empty, label, onMove, dragEnabled = false, columnActions, emptyForColumn }: {
         columns: readonly { value: K; label: string; count?: number }[];
         items: readonly T[];
         columnOf: (item: T) => K;
@@ -18,6 +18,7 @@
         label?: string;
         dragEnabled?: boolean;
         columnActions?: Snippet<[K]>;
+        emptyForColumn?: (column: K) => string;
         onMove?: (item: T, column: K, anchor?: T, placement?: DropPlacement) => void;
     } = $props();
     let cards = $derived(groupBy(items, columnOf));
@@ -52,8 +53,8 @@
                             }}>{@render card(item)}</ListItem>
                     {/snippet}
                 </ListView>
-            {:else if empty}
-                <EmptyState class="board-empty" message={empty} />
+            {:else if empty || emptyForColumn}
+                <EmptyState class="board-empty" message={emptyForColumn?.(value) ?? empty ?? ""} />
             {/if}
         </section>
     {/each}

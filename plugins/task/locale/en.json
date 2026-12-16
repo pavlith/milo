@@ -134,5 +134,11 @@
     "addInColumn": "Add task to column",
     "noDue": "No due date",
     "subtask": "Subtask",
-    "selectionHelp": "Only loaded tasks are selected. Changes apply atomically."
+    "selectionHelp": "Only loaded tasks are selected. Changes apply atomically.",
+    "taskTree": "Task tree",
+    "flatList": "Flat list",
+    "expandSubtasks": "Expand subtasks",
+    "collapseSubtasks": "Collapse subtasks",
+    "loadedTasks": "Loaded tasks",
+    "columnNotLoaded": "More tasks are available. Load more to see them."
 }

@@ -98,7 +98,7 @@ in scoped views. Scope is applied server-side before pagination.
 
 Desktop list and board share CompactTask: concise status and priority menus,
 label chips, due-date actions (today/clear), an overflow menu and a title context menu. Subtasks are identified
-and can navigate to their parent; the full tree is not yet rendered. Selection
+and can navigate to their parent. Selection
 uses shared view components, is bounded to 64 loaded tasks and resets on filter
 changes. The patch action changes status, priority or due date atomically with
 revision checks, without rewriting notes or label assignments. Manual reordering
@@ -107,3 +107,17 @@ inherits project (by stable ID), status, priority, label and Today defaults. Qui
 hidden in search, Overdue and Upcoming rather than inventing a deadline.
 Board exposes an optional generic columnActions snippet. Android-specific
 presentation is unchanged. No schema migration or new dependency is required.
+
+## Hierarchy, collapsible groups and board totals
+
+The desktop flat list offers an optional tree mode when no filters or grouping
+are active. Roots and each expanded parent use separate cursor pages. The
+child count is computed from SQLite, and collapsed branches do not query or
+render their descendants. Filtered lists remain flat so matching descendants
+cannot disappear behind nonmatching parents. Tree mode disables bulk selection
+and manual drag ordering; each visible row retains its own property actions.
+Group sections in grouped lists are collapsible and display loaded counts,
+not implied totals. Collapsing a group clears selection. Bulk edits resolve only currently visible loaded rows. Board totals use the
+same server predicates as List, before cursor pagination; an unloaded column
+with matching tasks is distinguished from an empty one. The board still uses
+global page loading, not independent column cursors. No schema change.

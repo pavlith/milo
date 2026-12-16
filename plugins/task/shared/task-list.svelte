@@ -1,4 +1,5 @@
 <script lang="ts">
+    import TaskTreeBranch from "./task-tree-branch.svelte";
     import CompactTask from "./compact-task.svelte";
     import PropertyMenu from "./task-property-menu.svelte";
     import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
@@ -68,17 +69,41 @@
     let acting = $state(false);
     let moveWarning = $state(false);
     let selected = $state<string[]>([]);
+    let treeRequested = $state(false);
+    let collapsedGroups = $state<string[]>([]);
+    let epoch = $state(0);
+    let statusCounts = $state.raw<Record<string, number>>();
     let quickOpen = $state(false);
     let quickTitle = $state("");
     let quickStatus = $state("");
     let quickInput = $state<HTMLInputElement | null>(null);
     let quickFailed = $state(false);
-    const tasks = paged((after, signal) => client.list($state.snapshot(query), after, signal), "", (task: Task) => task.id);
+    const treeAvailable = $derived(!mobile && layout === "list" && groupBy === "none" &&
+        !query.search.trim() && !query.scope && !query.project && !query.projectId && !query.status && !query.priority && !query.labelId && !query.parent);
+    const treeMode = $derived(treeRequested && treeAvailable);
+    const tasks = paged(async (after, signal) => {
+        const input = { ...$state.snapshot(query), rootsOnly: treeMode };
+        if (!after && layout === "board" && !mobile) {
+            statusCounts = undefined;
+            const [page, counts] = await Promise.all([
+                client.list(input, after, signal),
+                client.statusCounts(input, signal).catch(() => undefined),
+            ]);
+            if (!signal.aborted) statusCounts = counts;
+            return page;
+        }
+        return client.list(input, after, signal);
+    }, "", (task: Task) => task.id);
+    const boardColumns = $derived(scopedStatusOptions.filter(({ value }) => !query.status || query.status === value)
+        .map(option => ({ ...option, count: statusCounts ? statusCounts[option.value] ?? 0 : undefined })));
+    const visibleTasks = $derived(layout === "board"
+        ? tasks.items.filter(task => boardColumns.some(column => column.value === task.status))
+        : groupBy !== "none" ? tasks.items.filter(task => !collapsedGroups.includes(groupKey(task))) : tasks.items);
     const drag = createCollectionDrag<Task>();
     const quickAvailable = $derived(query.scope !== "upcoming" && query.scope !== "overdue" && !query.search.trim() && (!query.status || scopedStatusOptions.some(item => item.value === query.status)));
-    const selectedTasks = $derived(resolveSelection(tasks.items, selected, task => task.id));
+    const selectedTasks = $derived(resolveSelection(visibleTasks, selected, task => task.id));
     const orderFiltered = $derived(!!(query.search.trim() || query.scope || query.project || query.projectId || query.priority || query.labelId || query.parent));
-    const manual = $derived(!mobile && (layout === "board" || groupBy === "none") && query.sort === "manual" && !orderFiltered && !acting && !tasks.loading && !selected.length);
+    const manual = $derived(!mobile && !treeMode && (layout === "board" || groupBy === "none") && query.sort === "manual" && !orderFiltered && !acting && !tasks.loading && !tasks.failed && !selected.length);
     let statusOptions = $derived(definitions.map(({ id }) => ({ value: id, label: statusLabel(id, definitions, t) })));
     let scopedStatusOptions = $derived(statusOptions.filter(option => {
         const category = definitions.find(item => item.id === option.value)?.category;
@@ -87,14 +112,14 @@
     let priorityOptions = $derived(priorities.map((value) => ({ value, label: t(value) })));
 
     $effect(() => {
-        query.search; query.project; query.projectId; query.status; query.priority; query.sort; query.labelId; query.scope;
+        query.search; query.project; query.projectId; query.status; query.priority; query.sort; query.labelId; query.scope; treeMode; layout; groupBy;
         if (!viewReady || viewMissing || projectMissing) return;
-        untrack(() => { selected = []; quickOpen = false; tasks.invalidate(true); void tasks.refresh(); });
+        untrack(() => { selected = []; collapsedGroups = []; statusCounts = undefined; quickOpen = false; tasks.invalidate(true); void tasks.refresh(); });
         return () => tasks.invalidate();
     });
     $effect(() => {
         if (tasks.loading || !tasks.loaded || tasks.failed) return;
-        const available = new Set(tasks.items.map(task => task.id));
+        const available = new Set(visibleTasks.map(task => task.id));
         untrack(() => {
             const next = reconcileSelection(selected, available);
             if (next.length !== selected.length) selected = next;
@@ -202,6 +227,11 @@
         finally { if (!viewScope.signal.aborted) acting = false; }
     }
 
+    function toggleGroup(key: string) {
+        collapsedGroups = collapsedGroups.includes(key) ? collapsedGroups.filter(item => item !== key) : [...collapsedGroups, key];
+        selected = []; // Never apply a bulk action to a newly hidden row.
+    }
+
     function groupKey(task: Task) {
         if (groupBy === "project") return task.projectId || "";
         if (groupBy === "priority") return task.priority;
@@ -236,7 +266,7 @@
         const release = onDataChanged?.(() => {
             void refreshCatalogs(scope.signal);
             void checkViewExists(scope.signal);
-            if (viewReady && !viewMissing && !projectMissing) void tasks.refresh();
+            if (viewReady && !viewMissing && !projectMissing) { epoch++; void tasks.refresh(); }
         });
         return () => { scope.abort(); viewScope.abort(); release?.(); };
     });
@@ -255,7 +285,7 @@
 
     async function patch(items: readonly Task[], field: PatchField, value: string, bulk = false) {
         if (acting || tasks.loading || tasks.failed || !items.length) return;
-        if (bulk && items.length !== selected.length) return;
+        if (bulk && (treeMode || items.length !== selected.length || items.some(item => !visibleTasks.some(visible => visible.id === item.id)))) return;
         acting = true;
         warning = false;
         try {
@@ -264,7 +294,7 @@
             onChanged?.();
         } catch { warning = true; }
         finally {
-            try { await tasks.refresh(); }
+            try { epoch++; await tasks.refresh(); }
             finally { acting = false; }
         }
     }
@@ -283,7 +313,7 @@
 
     async function addQuick() {
         const title = quickTitle.trim();
-        if (!title || acting || !quickAvailable || !scopedStatusOptions.some(item => item.value === quickStatus)) return;
+        if (!title || acting || !quickAvailable || (query.status && query.status !== quickStatus) || !scopedStatusOptions.some(item => item.value === quickStatus)) return;
         const project = projects.find(item => item.id === query.projectId);
         if (query.projectId && !project) { quickFailed = true; return; }
         const due = query.scope === "today" ? localDate() : "";
@@ -354,10 +384,10 @@
                 <FilterChips label={t("filters")} filters={activeFilters} removeLabel={label => t("removeFilter") + " · " + label}
                     resetLabel={t("resetFilters")} reset={resetFilters} onRemove={removeFilter} />
             {/if}
-            {#if !mobile && selected.length}
+            {#if !mobile && !treeMode && selected.length}
                 <SelectionToolbar label={t("selectTasks")} count={selected.length} limit={maxTaskSelection}
                     selectedLabel={count => t("selectedTasks") + ": " + count} selectLabel={t("selectLoaded")} clearLabel={t("clearSelection")}
-                    selectPage={() => { selected = selectPage(tasks.items, task => task.id, maxTaskSelection); }} clear={() => { selected = []; }}
+                    selectPage={() => { selected = selectPage(visibleTasks, task => task.id, maxTaskSelection); }} clear={() => { selected = []; }}
                     disabled={tasks.loading || tasks.failed} busy={acting}>
                     {#snippet actions(disabled)}
                         <PropertyMenu label={t("setStatus")} options={statusOptions} {disabled} change={value => { void patch(selectedTasks, "status", value, true); }} />
@@ -398,16 +428,17 @@
             {/if}
             {#if viewWarning}<ErrorState message={t("viewFailed")} />{/if}
             {#if view}<small>{t("viewHelp")}</small>{/if}
-            {#if !mobile && query.sort === "manual" && (layout === "board" || groupBy === "none")}
+            {#if !mobile && query.sort === "manual" && !treeMode && (layout === "board" || groupBy === "none")}
                 <small>{t(orderFiltered ? "manualFiltered" : "manualHelp")}</small>
             {/if}
             {#if warning}<ErrorState message={t("actionFailed")} />{/if}
             {#if moveWarning}<ErrorState message={t("moveFailed")} />{/if}
         {/snippet}
         {#snippet retry()}<Button variant="outline" onclick={tasks.retry}>{t("retry")}</Button>{/snippet}
-        {#if layout === "board" && tasks.items.length}
-            <Board columns={scopedStatusOptions.filter(({ value }) => !query.status || query.status === value)}
-                items={tasks.items} columnOf={(task) => task.status} keyOf={(task) => task.id} card={item} label={t("board")} showCounts empty={t("empty")}
+        {#if layout === "board" && (tasks.items.length || (!mobile && tasks.loaded && !tasks.failed))}
+            <Board columns={boardColumns}
+                items={tasks.items} columnOf={(task) => task.status} keyOf={(task) => task.id} card={item} label={t("board")} showCounts={mobile || !!statusCounts} empty={t("empty")}
+                emptyForColumn={status => (statusCounts?.[status] ?? 0) > 0 ? t("columnNotLoaded") : !mobile && !statusCounts && tasks.next ? t("columnNotLoaded") : t("empty")}
                 dragEnabled={manual} onMove={(task, status, anchor, placement) => { void move(task, status, anchor, placement); }}>
                 {#snippet columnActions(status)}
                     {#if !mobile && quickAvailable}
@@ -416,8 +447,13 @@
                     {/if}
                 {/snippet}
             </Board>
+        {:else if treeMode && tasks.items.length}
+            <ListView items={tasks.items} keyOf={task => task.id} aria-label={t("taskTree")}>
+                {#snippet row(task)}<TaskTreeBranch {task} {client} {locale} sort={query.sort} {epoch} row={item} />{/snippet}
+            </ListView>
         {:else if tasks.items.length && groupBy !== "none"}
-            <GroupedList items={tasks.items} group={groupKey} title={groupTitle} keyOf={(task) => task.id} row={taskRow} />
+            <GroupedList items={tasks.items} group={groupKey} title={groupTitle} keyOf={(task) => task.id} row={taskRow}
+                isExpanded={key => !collapsedGroups.includes(key)} onToggle={toggleGroup} countLabel={count => t("loadedTasks") + ": " + count} />
         {:else if tasks.items.length}
             <ListView items={tasks.items} keyOf={(task) => task.id} aria-label={t("title")} row={taskRow} />
         {/if}
@@ -442,7 +478,7 @@
         <ValueSelector label={t("status")} value={task.status} options={statusOptions} disabled={acting} change={(status) => change(task, status)} />
     {:else}
         <CompactTask {task} {locale} {definitions} {labels} bind:selected disabled={acting || tasks.loading || tasks.failed}
-            board={layout === "board"} open={() => run(() => client.open(task.id))} openParent={() => run(() => client.open(task.parent))}
+            board={layout === "board"} selectable={!treeMode} open={() => run(() => client.open(task.id))} openParent={() => run(() => client.open(task.parent))}
             createChild={() => run(() => client.create(task.id))}
             patch={(field, value) => { void patch([task], field, value); }}
             canUp={manual && !!neighbor(task, -1)} canDown={manual && !!neighbor(task, 1)} move={direction => step(task, direction)} />
@@ -455,7 +491,7 @@
 {/snippet}
 {#snippet commands()}
     <Button variant="primary" onclick={() => run(() => query.projectId ? client.createInProject(query.projectId) : query.scope === "today" ? client.createToday() : client.create())}>{t("new")}</Button>
-    <Button variant="ghost" disabled={tasks.loading} onclick={() => tasks.refresh()}>{t("refresh")}</Button>
+    <Button variant="ghost" disabled={tasks.loading} onclick={() => { epoch++; void tasks.refresh(); }}>{t("refresh")}</Button>
     {#if !mobile}
         {#if quickAvailable}<Button variant="outline" disabled={acting} onclick={() => openQuick()}>{t("quickCreate")}</Button>{/if}
         <Button variant="outline" disabled={acting} onclick={() => { quickOpen = false; viewName = view?.name ?? ""; viewForm = !viewForm; deletePending = false; }}>{t("saveView")}</Button>
@@ -494,6 +530,9 @@
 {#snippet viewFields()}
     <ValueSelector label={t("view")} value={layout} change={(value) => { layoutTouched = true; layout = value; if (value === "board" && !mobile && !sortTouched) query.sort = "manual"; }}
         options={[{ value: "list", label: t("list") }, { value: "board", label: t("board") }]} />
+    {#if treeAvailable}
+        <Button variant="outline" aria-pressed={treeMode} disabled={acting} onclick={() => { treeRequested = !treeRequested; }}>{t(treeMode ? "flatList" : "taskTree")}</Button>
+    {/if}
     {#if !mobile && layout === "list"}
         <ValueSelector label={t("groupBy")} value={groupBy} options={viewGroups.map(value => ({ value, label: t(value) }))} change={(value) => { groupBy = value; }} />
     {/if}

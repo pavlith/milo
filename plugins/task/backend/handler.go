@@ -35,6 +35,7 @@ func Handler() milo.Handler {
 		},
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
 			"list":        local.DataJSON((*Store).List),
+			"statusCounts": local.DataJSON((*Store).StatusCounts),
 			"preferences": local.DataJSON((*Store).Preferences),
 			"get": local.DataJSON(func(s *Store, ctx context.Context, request taskID) (*Task, error) {
 				return s.Get(ctx, request.ID)

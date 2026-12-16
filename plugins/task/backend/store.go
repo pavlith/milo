@@ -60,19 +60,21 @@ type Task struct {
 	Due       string `json:"due"`
 	Updated   int64  `json:"updated"`
 	LabelIDs  []string `json:"labelIds"`
+	ChildCount int `json:"childCount"`
 }
 
 const taskRows = " FROM tasks LEFT JOIN projects p ON p.id=tasks.project_id"
 const labelColumn = ",coalesce((SELECT group_concat(label_id) FROM (SELECT label_id FROM task_labels WHERE task_id=tasks.id ORDER BY label_id)),'')"
-const columns = "tasks.id,revision,coalesce(parent,''),title,notes,coalesce(p.name,''),coalesce(project_id,''),status,priority,due,updated" + labelColumn
-const listColumns = "tasks.id,revision,coalesce(parent,''),title,'' AS notes,coalesce(p.name,''),coalesce(project_id,''),status,priority,due,updated" + labelColumn
+const childCountColumn = ",(SELECT count(*) FROM tasks child WHERE child.parent=tasks.id)"
+const columns = "tasks.id,revision,coalesce(parent,''),title,notes,coalesce(p.name,''),coalesce(project_id,''),status,priority,due,updated" + labelColumn + childCountColumn
+const listColumns = "tasks.id,revision,coalesce(parent,''),title,'' AS notes,coalesce(p.name,''),coalesce(project_id,''),status,priority,due,updated" + labelColumn + childCountColumn
 
 type scanner interface{ Scan(...any) error }
 
 func scanTask(row scanner, task *Task, extra ...any) error {
 	var labels string
 	err := row.Scan(append([]any{&task.ID, &task.Revision, &task.Parent, &task.Title, &task.Notes, &task.Project,
-		&task.ProjectID, &task.Status, &task.Priority, &task.Due, &task.Updated, &labels}, extra...)...)
+		&task.ProjectID, &task.Status, &task.Priority, &task.Due, &task.Updated, &labels, &task.ChildCount}, extra...)...)
 	task.LabelIDs = []string{}
 	if labels != "" {
 		task.LabelIDs = strings.Split(labels, ",")
@@ -191,6 +193,7 @@ type ListRequest struct {
 	LabelID   string `json:"labelId"`
 	Scope     string `json:"scope"`
 	Today     string `json:"today"`
+	RootsOnly bool   `json:"rootsOnly"`
 }
 
 type Page struct {
@@ -198,24 +201,22 @@ type Page struct {
 	Next  string `json:"next"`
 }
 
-func (s *Store) List(ctx context.Context, input ListRequest) (Page, error) {
-	page := Page{Items: []Task{}}
-	cursor, err := local.DecodeCursor(input.After)
-	if err != nil || !local.TextOK(input.Search, 192) || !local.TextOK(input.Project, 120) ||
-		(input.Parent != "" && !local.ValidID(input.Parent)) ||
+func (s *Store) listConditions(ctx context.Context, input ListRequest) ([]string, []any, error) {
+	if !local.TextOK(input.Search, 192) || !local.TextOK(input.Project, 120) ||
+		(input.Parent != "" && (!local.ValidID(input.Parent) || input.RootsOnly)) ||
 		(input.ProjectID != "" && !local.ValidID(input.ProjectID)) ||
 		(input.LabelID != "" && !local.ValidID(input.LabelID)) ||
 		(input.Priority != "" && !slices.Contains(priorities, input.Priority)) {
-		return page, local.Invalid()
+		return nil, nil, local.Invalid()
 	}
 	if input.Status != "" {
 		if err := validateStatus(ctx, s.DB, input.Status); err != nil {
-			return page, err
+			return nil, nil, err
 		}
 	}
 	conditions, args, err := scopeConditions(input.Scope, input.Today)
 	if err != nil {
-		return page, err
+		return nil, nil, err
 	}
 	conditions = append(conditions, "1=1")
 	add := func(condition, value string) {
@@ -233,6 +234,22 @@ func (s *Store) List(ctx context.Context, input ListRequest) (Page, error) {
 	add("priority=?", input.Priority)
 	add("parent=?", input.Parent)
 	add("EXISTS(SELECT 1 FROM task_labels WHERE task_id=tasks.id AND label_id=?)", input.LabelID)
+	if input.RootsOnly {
+		conditions = append(conditions, "tasks.parent IS NULL")
+	}
+	return conditions, args, nil
+}
+
+func (s *Store) List(ctx context.Context, input ListRequest) (Page, error) {
+	page := Page{Items: []Task{}}
+	cursor, err := local.DecodeCursor(input.After)
+	if err != nil {
+		return page, local.Invalid()
+	}
+	conditions, args, err := s.listConditions(ctx, input)
+	if err != nil {
+		return page, err
+	}
 	key := "title_key"
 	switch input.Sort {
 	case "", "title":
@@ -270,3 +287,25 @@ func (s *Store) List(ctx context.Context, input ListRequest) (Page, error) {
 	return page, rows.Err()
 }
 
+// StatusCounts uses precisely the list filters, without the page cursor.
+func (s *Store) StatusCounts(ctx context.Context, input ListRequest) (map[string]int, error) {
+	conditions, args, err := s.listConditions(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.QueryContext(ctx, "SELECT tasks.status,count(*)"+taskRows+" WHERE "+strings.Join(conditions, " AND ")+" GROUP BY tasks.status", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	counts := make(map[string]int)
+	for rows.Next() {
+		var status string
+		var count int
+		if err := rows.Scan(&status, &count); err != nil {
+			return nil, err
+		}
+		counts[status] = count
+	}
+	return counts, rows.Err()
+}

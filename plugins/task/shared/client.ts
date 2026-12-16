@@ -36,6 +36,7 @@ export type Task = Ref & {
     // New tasks may specify a stable projectId; existing editor updates save by name.
     projectId?: string;
     labelIds: string[];
+    childCount?: number;
     parent: string; title: string; notes: string; project: string; status: Status; priority: Priority; due: string; updated: number;
 };
 export const taskScopes = ["today", "upcoming", "overdue", "completed"] as const;
@@ -56,7 +57,7 @@ export function projectResourceID(resource: string) {
 export function localDate(now = new Date()) {
     return [String(now.getFullYear()).padStart(4, "0"), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
 }
-export type Filters = { scope: TaskScope; search: string; project: string; projectId?: string; labelId: string; status: "" | Status; priority: "" | Priority; sort: "title" | "due" | "priority" | "manual"; parent: string };
+export type Filters = { rootsOnly?: boolean; scope: TaskScope; search: string; project: string; projectId?: string; labelId: string; status: "" | Status; priority: "" | Priority; sort: "title" | "due" | "priority" | "manual"; parent: string };
 export const viewGroups = ["none", "status", "project", "priority"] as const;
 export type ViewGroup = typeof viewGroups[number];
 export type ViewConfig = Pick<Filters, "search" | "status" | "priority" | "labelId" | "sort" | "scope"> & { projectId: string; layout: "list" | "board"; groupBy: ViewGroup };
@@ -86,6 +87,7 @@ export function taskClient(transport: OwnedTransport) {
         setPreferences: (layout: "list" | "board") => query<{ layout: "list" | "board" }>("preferences", { layout }),
         list: (input: Filters, after = "", signal?: AbortSignal) =>
             query<{ items: Task[]; next: string }>("list", { ...input, after, today: input.scope ? localDate() : "" }, signal),
+        statusCounts: (input: Filters, signal?: AbortSignal) => query<Record<string, number>>("statusCounts", { ...input, today: input.scope ? localDate() : "" }, signal),
         get: (id: string, signal?: AbortSignal) => query<Task | null>("get", { id }, signal),
         projects: () => query<string[]>("projects"),
         projectCatalog: (signal?: AbortSignal) => query<Project[]>("projectCatalog", {}, signal),

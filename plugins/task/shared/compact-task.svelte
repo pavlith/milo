@@ -15,10 +15,10 @@
     import { localDate, maxTaskSelection, statusLabel, priorities, type Label, type PatchField, type StatusDefinition, type Task } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { task, locale, definitions, labels, selected = $bindable<string[]>([]), disabled, board = false,
+    let { task, locale, definitions, labels, selected = $bindable<string[]>([]), disabled, board = false, selectable = true,
         canUp, canDown, open, openParent, patch, move, createChild }: {
         task: Task; locale: Locale; definitions: readonly StatusDefinition[]; labels: readonly Label[];
-        selected?: string[]; disabled?: boolean; board?: boolean; canUp?: boolean; canDown?: boolean;
+        selected?: string[]; disabled?: boolean; board?: boolean; selectable?: boolean; canUp?: boolean; canDown?: boolean;
         open: () => void; openParent: () => void; patch: (field: PatchField, value: string) => void;
         move: (direction: -1 | 1) => void; createChild: () => void;
     } = $props();
@@ -39,7 +39,7 @@
 
 <div class="task-compact" class:board class:selected-row={selected.includes(task.id)}>
     <div class="task-main">
-        <SelectionCheckbox bind:value={selected} id={task.id} label={t("selectTask") + " · " + task.title} limit={maxTaskSelection} {disabled} />
+        {#if selectable}<SelectionCheckbox bind:value={selected} id={task.id} label={t("selectTask") + " · " + task.title} limit={maxTaskSelection} {disabled} />{/if}
         {#if task.parent}
             <Button size="icon-xs" variant="ghost" aria-label={t("parent")} title={t("parent")} onclick={openParent} {disabled}><CornerDownRight aria-hidden="true" /></Button>
         {/if}
