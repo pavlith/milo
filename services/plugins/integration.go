@@ -16,6 +16,7 @@ import (
 const integrationCall = "integration.call"
 const integrationAvailable = "integration.available"
 const integrationProvide = "integration.provide"
+const integrationDiscover = "integration.discover"
 
 var operationName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,47}$`)
 
@@ -129,6 +130,55 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 		}
 	}
 	return nil
+}
+
+// referenceProvider is intentionally limited to public identity. No handlers,
+// routes, permissions, session tokens or resource data leave the host.
+type referenceProvider struct {
+	Owner string `json:"owner"`
+	Type  string `json:"type"`
+}
+
+// discoverReferences returns a live snapshot, not an installed-package catalog.
+// The caller's own declarations are included for local resource pickers; peer
+// calls still exclude the caller and must pass normal integration authorization.
+func (h *Host) discoverReferences(source *session, ui bool, params json.RawMessage) (any, *protocol.Error) {
+	var req protocol.Capability
+	if len(params) > protocol.MaxDataRequest || protocol.Decode(params, &req) != nil ||
+		req.ID != protocol.ResourceReferencesCapabilityID || req.Version != 1 {
+		return nil, invalid()
+	}
+	caps := source.Manifest.Capabilities
+	if !ui || !source.ready.Load() || !source.grant(integrationCall) || caps == nil ||
+		!slices.ContainsFunc(caps.Requires, func(use protocol.CapabilityUse) bool {
+			return use.Capability == req && slices.Contains(use.Operations, "search") && slices.Contains(use.Operations, "open")
+		}) {
+		return nil, denied()
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	result := make([]referenceProvider, 0)
+	for id, candidate := range h.sessions {
+		if !candidate.ready.Load() || candidate.ctx.Err() != nil || candidate.backend == nil ||
+			!candidate.backend.available() || !candidate.grant(integrationProvide) || candidate.Manifest.Capabilities == nil {
+			continue
+		}
+		for _, provider := range candidate.Manifest.Capabilities.Provides {
+			if provider.Capability == req && validReferenceProvider(id, provider) {
+				result = append(result, referenceProvider{Owner: id, Type: provider.ResourceType})
+			}
+		}
+	}
+	slices.SortFunc(result, func(a, b referenceProvider) int {
+		if order := strings.Compare(a.Owner, b.Owner); order != 0 {
+			return order
+		}
+		return strings.Compare(a.Type, b.Type)
+	})
+	if encoded, err := json.Marshal(result); err != nil || len(encoded) > protocol.MaxDataReply {
+		return nil, &protocol.Error{Code: protocol.Internal, Message: "invalid or oversized discovery result"}
+	}
+	return result, nil
 }
 
 type integrationRoute struct {

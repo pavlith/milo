@@ -260,6 +260,7 @@
                         "settings.theme",
                         "action.invoke",
                         "data.query",
+                        "integration.discover",
                         "integration.available",
                         "integration.call",
                         "file.save",

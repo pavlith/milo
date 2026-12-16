@@ -9,7 +9,8 @@
     import { TextEditor } from "@milo-platform/editor/rich-text";
     import { checkedContent } from "@milo-platform/editor/schema";
     import { emptyDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
-    import { documentResource, owner, type DocumentClient, type Ref, type ReferenceKind, type ReferenceMatch } from "./client";
+    import { documentResource, owner, type DocumentClient, type Ref, type ReferenceMatch } from "./client";
+    import { referenceProviderKey, parseReferenceProvider, type ReferenceProvider } from "@milo-platform/plugin-ui/integrations";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
     import { assignBlockIDs, blockIDs, hasUnassignedBlocks, validBlockID } from "@milo-platform/editor/blocks";
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
@@ -65,12 +66,38 @@
     let referenceBusy = $state(false);
     let referenceScope: AbortController | undefined;
     let pickerOpen = $state(false);
-    let pickerKind = $state<ReferenceKind>("document");
+    let pickerKind = $state("");
+    let providers = $state.raw<ReferenceProvider[]>([]);
     let pickerSearch = $state("");
     let pickerResults = $state.raw<ReferenceMatch[]>([]);
     let pickerSearched = $state(false);
-    const pickerKinds = ["document", "block", "collection", "record", "task", "contact", "message", "entry"] as const;
-    let pickerLabels = $derived({ document: t("pickDocument"), block: t("pickBlock"), collection: t("pickCollection"), record: t("pickRecord"), task: t("pickTask"), contact: t("pickContact"), message: t("pickMessage"), entry: t("pickEntry") });
+    let pickerLabels = $derived<Record<string, string>>({
+        "pavlith.document/document": t("pickDocument"), "pavlith.document/block": t("pickBlock"),
+        "pavlith.document/collection": t("pickCollection"), "pavlith.document/record": t("pickRecord"),
+        "pavlith.task/task": t("pickTask"), "pavlith.contact/contact": t("pickContact"),
+        "pavlith.mail/message": t("pickMessage"), "pavlith.drive/entry": t("pickEntry"),
+    });
+
+    async function togglePicker() {
+        pickerOpen = !pickerOpen;
+        pickerResults = []; pickerSearched = false;
+        if (!pickerOpen) return;
+        providers = [];
+        referenceFailed = false;
+        referenceBusy = true;
+        const request = new AbortController();
+        referenceScope = request;
+        try {
+            const found = await client.referenceProviders(request.signal);
+            if (request.signal.aborted || !alive) return;
+            providers = found;
+            if (!found.some(provider => referenceProviderKey(provider) === pickerKind)) {
+                pickerKind = found.some(provider => referenceProviderKey(provider) === owner + "/document")
+                    ? owner + "/document" : found[0] ? referenceProviderKey(found[0]) : "";
+            }
+        } catch { if (!request.signal.aborted && alive) referenceFailed = true; }
+        finally { if (referenceScope === request) { referenceScope = undefined; referenceBusy = false; } }
+    }
 
     function selectedAddress() {
         const id = textEditor?.selectedBlockID();
@@ -106,7 +133,8 @@
     }
 
     async function findReferences() {
-        if (busy || referenceBusy || !pickerSearch.trim()) return;
+        const provider = parseReferenceProvider(pickerKind);
+        if (!provider || busy || referenceBusy || !pickerSearch.trim()) return;
         referenceFailed = false;
         referenceBusy = true;
         pickerResults = [];
@@ -114,7 +142,7 @@
         const request = new AbortController();
         referenceScope = request;
         try {
-            const matches = await client.findReferences(pickerKind, pickerSearch, request.signal);
+            const matches = await client.findReferences(provider, pickerSearch, request.signal);
             if (!request.signal.aborted && alive) { pickerResults = matches; pickerSearched = true; }
         } catch { if (!request.signal.aborted && alive) referenceFailed = true; }
         finally { if (referenceScope === request) { referenceScope = undefined; referenceBusy = false; } }
@@ -271,7 +299,7 @@
             {#if blockMissing}<p role="alert">{t("blockMissing")}</p>{/if}
         {/if}
         <div class="reference-tools">
-            <Button size="sm" variant="outline" disabled={busy || referenceBusy} onclick={() => { pickerOpen = !pickerOpen; pickerResults = []; pickerSearched = false; }}>{t("pickReference")}</Button>
+            <Button size="sm" variant="outline" disabled={busy || referenceBusy} onclick={togglePicker}>{t("pickReference")}</Button>
             <Button size="sm" variant="outline" disabled={busy || !ref.revision} onclick={selectedAddress}>{t("selectedBlockAddress")}</Button>
         </div>
         {#if selectedBlockAddress}<label>{t("address")}<input class="copy-address" value={selectedBlockAddress} readonly onfocus={(event) => event.currentTarget.select()} /></label>{/if}
@@ -279,11 +307,11 @@
             <div class="picker">
                 <label>{t("pickType")}
                     <select bind:value={pickerKind} disabled={referenceBusy || busy} onchange={() => { pickerResults = []; pickerSearched = false; }}>
-                        {#each pickerKinds as kind (kind)}<option value={kind}>{pickerLabels[kind]}</option>{/each}
+                        {#each providers as provider (referenceProviderKey(provider))}<option value={referenceProviderKey(provider)}>{pickerLabels[referenceProviderKey(provider)] ?? referenceProviderKey(provider)}</option>{/each}
                     </select>
                 </label>
                 <label>{t("search")}<Input bind:value={pickerSearch} maxlength={192} disabled={busy || referenceBusy} /></label>
-                <Button size="sm" disabled={busy || referenceBusy || !pickerSearch.trim()} onclick={findReferences}>{t("find")}</Button>
+                <Button size="sm" disabled={busy || referenceBusy || !pickerKind || !pickerSearch.trim()} onclick={findReferences}>{t("find")}</Button>
                 {#each pickerResults as match (match.uri)}
                     <button class="match" type="button" disabled={busy || referenceBusy} onclick={() => chooseReference(match)}>{match.label}<small>{match.uri}</small></button>
                 {/each}

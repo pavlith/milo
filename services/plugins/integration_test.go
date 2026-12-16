@@ -303,8 +303,21 @@ func TestResourceReferenceRouting(t *testing.T) {
 	})
 	w := NewWorkbench(host)
 	token := startPlugin(t, w, fixture)
+	discover := func(expected string) {
+		t.Helper()
+		reply := w.Call(t.Context(), fixture, token, integrationDiscover, `{"id":"milo.resource.references","version":1}`)
+		if reply.Error != nil || reply.JSON != expected {
+			t.Fatalf("discover = %+v, want %s", reply, expected)
+		}
+	}
+	discover(`[]`)
 	startPlugin(t, w, alpha.Manifest.ID)
+	discover(`[{"owner":"example.alpha","type":"record"}]`)
 	betaToken := startPlugin(t, w, beta.Manifest.ID)
+	discover(`[{"owner":"example.alpha","type":"record"},{"owner":"example.beta","type":"block"},{"owner":"example.beta","type":"record"}]`)
+	if reply := w.Call(t.Context(), beta.Manifest.ID, betaToken, integrationDiscover, `{"id":"milo.resource.references","version":1}`); reply.Error == nil || reply.Error.Code != protocol.PermissionDenied {
+		t.Fatalf("unauthorized discovery: %+v", reply)
+	}
 	call := func(owner, kind, operation, input string) Reply {
 		req := protocol.IntegrationRequest{Capability: capability, Provider: owner, ResourceType: kind, Operation: operation, Input: json.RawMessage(input)}
 		raw, err := json.Marshal(req)
@@ -341,6 +354,7 @@ func TestResourceReferenceRouting(t *testing.T) {
 		}
 	}
 	w.Deactivate(beta.Manifest.ID, betaToken)
+	discover(`[{"owner":"example.alpha","type":"record"}]`)
 	if reply := call(beta.Manifest.ID, "record", "search", `{"search":"x"}`); reply.Error == nil || reply.Error.Code != protocol.Unavailable {
 		t.Fatalf("inactive owner fell back to another provider: %+v", reply)
 	}

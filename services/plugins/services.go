@@ -157,6 +157,8 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 	}
 	owner := a.Manifest.ID
 	switch method {
+	case integrationDiscover:
+		return h.discoverReferences(a, ui, params)
 	case integrationCall, integrationAvailable:
 		return h.integrate(ctx, a, ui, method == integrationAvailable, params)
 	case "logger.write":

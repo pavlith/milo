@@ -1,5 +1,5 @@
 import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
-import { searchResourceReferences, openResourceReference } from "@milo-platform/plugin-ui/integrations";
+import { searchResourceReferences, openResourceReference, discoverResourceReferences, parseReferenceProvider, type ReferenceProviderKey } from "@milo-platform/plugin-ui/integrations";
 import { parseResourceRef, resourceURI } from "@milo-platform/plugin-ui/resource";
 
 export const owner = "pavlith.task";
@@ -14,23 +14,17 @@ export type LabelColor = typeof labelColors[number];
 export type Label = { id: string; name: string; color: LabelColor };
 export const maxTaskLabels = 32;
 export const maxTaskSelection = 64;
-export const relationKinds = ["blocks", "blockedBy", "related", "contact", "mail", "drive", "document", "block", "collection", "record"] as const;
-export type RelationKind = typeof relationKinds[number];
+export const relationKinds = ["blocks", "blockedBy", "related"] as const;
+export type TaskRelationKind = typeof relationKinds[number];
+export type RelationKind = TaskRelationKind | ReferenceProviderKey;
 export type Relation = { id: string; kind: "blocks" | "blockedBy" | "related" | "references"; target: string; title: string; status?: string };
 export type RelationTarget = { id: string; name: string };
-const relationCapabilities = {
-    contact: { owner: "pavlith.contact", type: "contact" },
-    mail: { owner: "pavlith.mail", type: "message" },
-    drive: { owner: "pavlith.drive", type: "entry" },
-    document: { owner: "pavlith.document", type: "document" },
-    block: { owner: "pavlith.document", type: "block" },
-    collection: { owner: "pavlith.document", type: "collection" },
-    record: { owner: "pavlith.document", type: "record" },
-} as const;
-export function isTaskRelation(kind: RelationKind) { return kind === "blocks" || kind === "blockedBy" || kind === "related"; }
+export function isTaskRelation(kind: RelationKind): kind is TaskRelationKind { return kind === "blocks" || kind === "blockedBy" || kind === "related"; }
 function externalCapability(kind: RelationKind) {
-    if (kind === "blocks" || kind === "blockedBy" || kind === "related") return;
-    return relationCapabilities[kind];
+    if (isTaskRelation(kind)) return;
+    const provider = parseReferenceProvider(kind);
+    if (!provider || provider.owner === owner) throw Error("Invalid reference provider");
+    return provider;
 }
 function linkTitle(name: string, id: string) {
     const clean = name.replace(/\p{Cc}/gu, " ").trim() || id;
@@ -147,6 +141,9 @@ export function taskClient(transport: OwnedTransport) {
         quickCreate: (title: string, defaults: Partial<Pick<Task, "projectId" | "status" | "priority" | "due" | "labelIds">>) =>
             mutate("save", { ...newTask(resourceID()), ...defaults, title }),
         relations: (id: string, signal?: AbortSignal) => query<Relation[]>("relations", { id }, signal),
+        async referenceProviders(signal?: AbortSignal) {
+            return (await discoverResourceReferences(transport.integrations, signal)).filter(provider => provider.owner !== owner);
+        },
         async relationTargets(kind: RelationKind, search: string, signal?: AbortSignal): Promise<RelationTarget[]> {
             const capability = externalCapability(kind);
             if (!capability) {

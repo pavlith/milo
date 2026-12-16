@@ -2,7 +2,7 @@ import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@
 import { parseDocument, serializeDocument, maxDocumentBytes, type RichDocument } from "@milo-platform/editor/document";
 import { checksum } from "./checksum";
 import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
-import { referenceMatches, searchResourceReferences, openResourceReference } from "@milo-platform/plugin-ui/integrations";
+import { referenceMatches, searchResourceReferences, openResourceReference, discoverResourceReferences, type ReferenceProvider } from "@milo-platform/plugin-ui/integrations";
 
 export const owner = "pavlith.document";
 export type Ref = { id: string; revision: number };
@@ -13,14 +13,6 @@ type Chunk = Ref & { offset: number; size: number; data: string };
 export type Page = { items: Summary[]; next: string };
 const readBytes = 32768, writeBytes = 4096;
 
-// Static picker categories are presentation policy until provider discovery is added.
-const referenceProviders = {
-    task: { owner: "pavlith.task", type: "task" },
-    contact: { owner: "pavlith.contact", type: "contact" },
-    message: { owner: "pavlith.mail", type: "message" },
-    entry: { owner: "pavlith.drive", type: "entry" },
-} as const;
-export type ReferenceKind = "document" | "block" | "collection" | "record" | keyof typeof referenceProviders;
 export type ReferenceMatch = { uri: string; label: string };
 
 export function documentResource(value: string) {
@@ -54,14 +46,15 @@ export function documentClient(transport: OwnedTransport) {
         create: () => open("open", "new:" + resourceID()),
         locateBlock: (id: string, signal?: AbortSignal) =>
             query<{ id: string; documentId: string; revision: number } | null>("block-location", { id }, signal),
-        async findReferences(kind: ReferenceKind, search: string, signal?: AbortSignal): Promise<ReferenceMatch[]> {
+        referenceProviders: (signal?: AbortSignal) => discoverResourceReferences(transport.integrations, signal),
+        async findReferences(provider: ReferenceProvider, search: string, signal?: AbortSignal): Promise<ReferenceMatch[]> {
             const term = search.trim();
             if (!term || new TextEncoder().encode(term).length > 192) throw Error("Invalid search");
-            if (kind === "document" || kind === "block" || kind === "collection" || kind === "record") {
-                const items = await query<{ id: string; name: string }[]>("reference-matches", { type: kind, search: term }, signal);
-                return referenceMatches(owner, kind, items);
+            if (provider.owner === owner) {
+                const items = await query<{ id: string; name: string }[]>("reference-matches", { type: provider.type, search: term }, signal);
+                return referenceMatches(owner, provider.type, items);
             }
-            return searchResourceReferences(transport.integrations, referenceProviders[kind], term, signal);
+            return searchResourceReferences(transport.integrations, provider, term, signal);
         },
         async openReference(uri: string, signal?: AbortSignal) {
             const ref = parseResourceRef(uri);

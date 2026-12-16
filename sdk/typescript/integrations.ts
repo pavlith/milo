@@ -1,8 +1,9 @@
-import { resourceURI, validResourceRef, type ResourceRef } from "./resource.ts";
+import { parseResourceRef, resourceURI, validResourceRef, type ResourceRef } from "./resource.ts";
 
 export type Capability = { id: string; version: number; provider?: string; resourceType?: string };
 
 export interface PluginIntegrations {
+    discoverReferences(signal?: AbortSignal): Promise<ReferenceProvider[]>;
     available(capability: Capability, operation: string, signal?: AbortSignal): Promise<boolean>;
     call<T>(capability: Capability, operation: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<T>;
     open(capability: Capability, operation: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<boolean>;
@@ -17,6 +18,21 @@ export function pluginIntegrations(
         ...(resourceType !== undefined ? { resourceType } : {}),
     });
     return {
+        async discoverReferences(signal) {
+            signal?.throwIfAborted();
+            const result = await request<unknown>("integration.discover", { id: "milo.resource.references", version: 1 }, signal);
+            signal?.throwIfAborted();
+            if (!Array.isArray(result)) throw Error("Invalid reference providers");
+            const providers = new Map<string, ReferenceProvider>();
+            for (const item of result) {
+                if (!item || typeof item !== "object") continue;
+                const { owner, type } = item;
+                if (!validResourceRef({ owner, type, id: "x" })) continue;
+                const provider = { owner, type };
+                providers.set(referenceProviderKey(provider), provider);
+            }
+            return [...providers.values()];
+        },
         available: (capability, operation, signal) =>
             request("integration.available", { ...selector(capability), operation }, signal),
         async call<T>(capability: Capability, operation: string, input: Record<string, unknown>, signal?: AbortSignal) {
@@ -30,6 +46,21 @@ export function pluginIntegrations(
 
 /** Peer reference providers are selected by resource identity, never by a domain capability name. */
 export type ReferenceProvider = Pick<ResourceRef, "owner" | "type">;
+export type ReferenceProviderKey = `${string}/${string}`;
+
+export function referenceProviderKey(provider: ReferenceProvider): ReferenceProviderKey {
+    return `${provider.owner}/${provider.type}`;
+}
+
+export function parseReferenceProvider(key: string): ReferenceProvider | undefined {
+    const ref = parseResourceRef("milo://" + key + "/x");
+    return ref && { owner: ref.owner, type: ref.type };
+}
+
+export async function discoverResourceReferences(api: PluginIntegrations | undefined, signal?: AbortSignal): Promise<ReferenceProvider[]> {
+    if (!api) throw Error("Provider discovery unavailable");
+    return api.discoverReferences(signal);
+}
 
 function referenceCapability(provider: ReferenceProvider): Capability {
     if (!validResourceRef({ ...provider, id: "x" })) throw Error("Invalid reference provider");

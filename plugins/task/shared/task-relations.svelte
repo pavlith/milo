@@ -8,6 +8,7 @@
     import { EntityLink } from "@milo-platform/view/presentation";
     import { ListView, ListItem } from "@milo-platform/view/list";
     import { ValueSelector } from "@milo-platform/view/filters";
+    import { referenceProviderKey, type ReferenceProvider } from "@milo-platform/plugin-ui/integrations";
     import { relationKinds, isTaskRelation, type Relation, type RelationKind, type RelationTarget, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
@@ -16,7 +17,21 @@
         onChanged?: () => void; onExternalChange?: (refresh: () => void) => () => void;
     } = $props();
     const t = $derived(translator(locale));
-    const options = $derived(relationKinds.map(value => ({ value, label: t(value) })));
+    let providers = $state.raw<ReferenceProvider[]>([]);
+    let discovering = $state(false);
+    let discovery: AbortController | undefined;
+    const providerLabels = $derived<Record<string, string>>({
+        "pavlith.contact/contact": t("contact"), "pavlith.mail/message": t("mail"), "pavlith.drive/entry": t("drive"),
+        "pavlith.document/document": t("document"), "pavlith.document/block": t("block"),
+        "pavlith.document/collection": t("collection"), "pavlith.document/record": t("record"),
+    });
+    const options = $derived<{ value: RelationKind; label: string }[]>([
+        ...relationKinds.map(value => ({ value, label: t(value) })),
+        ...providers.map(provider => {
+            const value = referenceProviderKey(provider);
+            return { value, label: providerLabels[value] ?? value };
+        }),
+    ]);
     let relations = $state.raw<Relation[]>([]);
     let targets = $state.raw<RelationTarget[]>([]);
     let kind = $state<RelationKind>("related");
@@ -32,6 +47,24 @@
     let read: AbortController | undefined;
     let lookup: AbortController | undefined;
     let generation = 0;
+
+    async function toggleForm() {
+        form = !form;
+        resetSearch();
+        discovery?.abort();
+        discovering = false;
+        if (!form) return;
+        providers = [];
+        kind = "related";
+        const request = new AbortController();
+        discovery = request;
+        discovering = true;
+        try {
+            const found = await client.referenceProviders(request.signal);
+            if (!request.signal.aborted) providers = found;
+        } catch { if (!request.signal.aborted) searchFailed = true; }
+        finally { if (discovery === request) discovering = false; }
+    }
 
     async function reload() {
         read?.abort();
@@ -57,7 +90,7 @@
     $effect(() => {
         taskId;
         untrack(() => { relations = []; form = false; resetSearch(); void reload(); });
-        return () => { generation++; read?.abort(); lookup?.abort(); };
+        return () => { generation++; read?.abort(); lookup?.abort(); discovery?.abort(); };
     });
     $effect(() => onExternalChange?.(() => { void reload(); }));
 
@@ -107,7 +140,7 @@
         {#snippet actions()}
             {#if !readOnly}
                 <Button variant="outline" size="sm" disabled={disabled || busy || loading || failed || relations.length >= 64}
-                    onclick={() => { form = !form; resetSearch(); }}>{t("addRelation")}</Button>
+                    onclick={toggleForm}>{t("addRelation")}</Button>
             {/if}
         {/snippet}
     </SectionHeader>
@@ -135,14 +168,14 @@
     {/if}
     {#if form && !readOnly}
         <form class="task-relations" onsubmit={event => { event.preventDefault(); void find(); }}>
-            <ValueSelector label={t("relationKind")} value={kind} options={options} disabled={disabled || busy} change={value => { kind = value; resetSearch(); }} />
+            <ValueSelector label={t("relationKind")} value={kind} options={options} disabled={disabled || busy || discovering} change={value => { kind = value; resetSearch(); }} />
             <Input type="text" value={search} maxlength={192} aria-label={t("search")} placeholder={t("searchRelation")}
                 disabled={disabled || busy} oninput={event => { search = event.currentTarget.value; resetSearch(); }} />
             <div class="relation-actions">
-                <Button type="submit" variant="outline" disabled={disabled || busy || searching || !search.trim()}>{t("search")}</Button>
-                <Button variant="ghost" disabled={busy} onclick={() => { form = false; resetSearch(); }}>{t("cancel")}</Button>
+                <Button type="submit" variant="outline" disabled={disabled || busy || discovering || searching || !search.trim()}>{t("search")}</Button>
+                <Button variant="ghost" disabled={busy} onclick={toggleForm}>{t("cancel")}</Button>
             </div>
-            {#if searching}<LoadingState message={t("loading")} />
+            {#if searching || discovering}<LoadingState message={t("loading")} />
             {:else if searchFailed}<ErrorState message={t("relationSearchFailed")} />
             {:else if searched && !targets.length}<small>{t("noResults")}</small>
             {:else if targets.length}

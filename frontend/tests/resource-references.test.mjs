@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pluginIntegrations, referenceMatches, searchResourceReferences, openResourceReference } from "../../sdk/typescript/integrations.ts";
+import { pluginIntegrations, discoverResourceReferences, referenceProviderKey, parseReferenceProvider, referenceMatches, searchResourceReferences, openResourceReference } from "../../sdk/typescript/integrations.ts";
 
 test("reference directory produces canonical bounded matches without trusting provider identity", () => {
     const matches = referenceMatches("pavlith.mail", "message", [
@@ -55,4 +55,24 @@ test("reference selectors survive the integration bridge", async () => {
         ["integration.available", { ...selector, operation: "open" }],
         ["integration.call", { ...selector, operation: "open", input: { id: "r1" } }],
     ]);
+});
+
+test("discovery preserves distinct owners and rejects invalid identities", async () => {
+    const api = pluginIntegrations(async (method, params) => {
+        assert.equal(method, "integration.discover");
+        assert.deepEqual(params, { id: "milo.resource.references", version: 1 });
+        return [
+            { owner: "example.alpha", type: "record", session: "hidden" },
+            { owner: "example.beta", type: "record" },
+            { owner: "example.alpha", type: "record" },
+            { owner: "bad/owner", type: "record" }, null,
+        ];
+    });
+    const providers = await discoverResourceReferences(api);
+    assert.deepEqual(providers, [{ owner: "example.alpha", type: "record" }, { owner: "example.beta", type: "record" }]);
+    assert.deepEqual(providers.map(p => parseReferenceProvider(referenceProviderKey(p))), providers);
+    assert.equal(parseReferenceProvider("example.alpha/bad/type"), undefined);
+    const aborted = new AbortController();
+    aborted.abort();
+    await assert.rejects(discoverResourceReferences(api, aborted.signal), { name: "AbortError" });
 });
