@@ -18,7 +18,7 @@ export function registerAgent(registry: ContributionRegistry, open: () => void, 
             icon: Bot,
             load: () => import("./provider-settings.svelte"),
         });
-        add("activity", { id: agentActivityID, title: "agent.title", order: 80, action: { id: agentOpenID } }, { icon: Bot });
+        add("activity", { id: agentActivityID, title: "agent.title", order: 80, secondaryView: agentViewID }, { icon: Bot });
         add("view", { id: agentViewID, title: "agent.title", kind: "custom", region: "secondary", order: -100, fill: true, hideContainerClose: true, actions: [
             { id: agentHistoryID, action: { id: agentHistoryID }, placement: "header", order: 10 },
             { id: agentSettingsID, action: { id: agentSettingsID }, placement: "header", order: 20 },

@@ -42,7 +42,7 @@ export function saveContributionSelection(
 
 export function selectedActivity(activities: readonly Activity[], selection: ContributionSelection | undefined) {
     if (!selection) return undefined;
-    return activities.find(({ id, owner, action }) => !action && id === selection.id && owner === selection.owner);
+    return activities.find(({ id, owner, action, secondaryView }) => !action && !secondaryView && id === selection.id && owner === selection.owner);
 }
 
 export function selectedPanel<T extends ContributionSelection>(

@@ -2,7 +2,8 @@
     import type { Activity, View } from "../../runtime/contributions.ts";
     import SidebarPart from "./sidebar-part.svelte";
     import {
-        defaultViewState, loadViewState, moveSidebarView, saveViewState, sidebarLayout,
+        activitySecondaryView, defaultViewState, isSecondaryViewExpanded, loadViewState, moveSidebarView, saveViewState, sidebarLayout,
+        toggleViewState,
         sidebarViewMenuSelector, type SidebarLocation,
     } from "./sidebar-views.ts";
     import { tick } from "svelte";
@@ -62,9 +63,16 @@
     const primaryViews = $derived(activity ? sidebars.primary.get(activity.id) ?? [] : []);
     const secondaryViews = $derived(sidebars.secondary);
 
-    function locationFor(id: string): SidebarLocation | undefined {
-        if (sidebars.primary.has(id)) return "primary";
-        if (secondaryViews.some((view) => view.activity === id)) return "secondary";
+    function locationFor(entry: Activity): SidebarLocation | undefined {
+        if (entry.secondaryView) return activitySecondaryView(entry, secondaryViews) ? "secondary" : undefined;
+        if (sidebars.primary.has(entry.id)) return "primary";
+        if (secondaryViews.some((view) => view.activity === entry.id)) return "secondary";
+    }
+
+    function isActivitySelected(entry: Activity) {
+        if (!entry.secondaryView) return activity?.id === entry.id;
+        const view = activitySecondaryView(entry, secondaryViews);
+        return !!view && secondaryOpen && isSecondaryViewExpanded(view.id, secondaryViews, viewState);
     }
 
     async function relocate(id: string) {
@@ -147,7 +155,19 @@
             void actions.invoke(selected.action, selected.owner);
             return;
         }
-        const location = locationFor(selected.id);
+        if (selected.secondaryView) {
+            const view = activitySecondaryView(selected, secondaryViews);
+            if (!view) return;
+            if (!isActivitySelected(selected)) {
+                revealSecondaryView(view.id);
+            } else if (secondaryViews.some(peer => peer.id !== view.id && isSecondaryViewExpanded(peer.id, secondaryViews, viewState))) {
+                updateViewState(toggleViewState(viewState, view.id));
+            } else {
+                setOpen("secondary", false);
+            }
+            return;
+        }
+        const location = locationFor(selected);
         const open = location && activityClickOpens(activity?.id === selected.id, isOpen(location));
         saveSelection(selected);
         if (location) setOpen(location, !!open);
@@ -155,8 +175,14 @@
 
     export function revealActivity(id: string) {
         const entry = activities.find((item) => item.id === id);
-        const location = locationFor(id);
-        if (!entry || !location) return;
+        if (!entry) return;
+        if (entry.secondaryView) {
+            const view = activitySecondaryView(entry, secondaryViews);
+            if (view) revealSecondaryView(view.id);
+            return;
+        }
+        const location = locationFor(entry);
+        if (!location) return;
         saveSelection(entry);
         setOpen(location, true);
     }
@@ -168,16 +194,8 @@
         return panelReady;
     }
 
-    export function revealSecondaryView(id: string, exclusive = false) {
-        if (!secondaryViews.some((view) => view.id === id)) return;
-        if (exclusive || viewState.collapsed.has(id)) {
-            const collapsed = new Set(viewState.collapsed);
-            if (exclusive) for (const view of secondaryViews) {
-                if (view.id !== id) collapsed.add(view.id);
-            }
-            collapsed.delete(id);
-            updateViewState({ ...viewState, collapsed });
-        }
+    function revealSecondaryView(id: string) {
+        if (viewState.collapsed.has(id)) updateViewState(toggleViewState(viewState, id));
         setOpen("secondary", true);
     }
 
@@ -263,7 +281,7 @@
 <Sidebar.Provider data-region="body" class="h-auto flex-1 overflow-hidden">
     <LeftSidebar
         {activities}
-        activeId={activity?.id}
+        isSelected={isActivitySelected}
         {locationFor}
         {isOpen}
         select={selectActivity}

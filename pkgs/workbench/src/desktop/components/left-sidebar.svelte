@@ -9,14 +9,14 @@
 
     let {
         activities,
-        activeId,
+        isSelected,
         locationFor,
         isOpen,
         select,
     }: {
         activities: readonly Activity[];
-        activeId?: string;
-        locationFor: (id: string) => SidebarLocation | undefined;
+        isSelected: (activity: Activity) => boolean;
+        locationFor: (activity: Activity) => SidebarLocation | undefined;
         isOpen: (location: SidebarLocation) => boolean;
         select: (activity: Activity) => void;
     } = $props();
@@ -32,9 +32,9 @@
 {#snippet activityButton(activity: Activity)}
     {@const Icon = activity.icon ?? LayoutGrid}
     {@const label = $t(activity.title)}
-    {@const selected = activeId === activity.id}
+    {@const selected = isSelected(activity)}
     {@const ref = activity.action}
-    {@const location = ref ? undefined : locationFor(activity.id)}
+    {@const location = ref ? undefined : locationFor(activity)}
     {@const open = !!location && selected && isOpen(location)}
     <Sidebar.MenuItem>
         <Sidebar.MenuButton

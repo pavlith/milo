@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-    defaultViewState, loadViewState, moveSidebarView, reorderSidebarView, saveViewState, sidebarLayout, toggleViewState,
+    activitySecondaryView, defaultViewState, isSecondaryViewExpanded, loadViewState, moveSidebarView,
+    reorderSidebarView, saveViewState, sidebarLayout, toggleViewState,
 } from "@milo-platform/workbench/components/sidebar-views";
+
+import { selectedActivity } from "@milo-platform/workbench/components/layout-visibility";
 
 const owner = "fixture.plugin";
 const activity = { id: owner + ".activity", owner, title: "Test" };
@@ -41,6 +44,20 @@ test("saved placement is applied only to a currently authorized view and support
     assert.deepEqual(ids(layout(moved, [b, inspector], []).secondary), [inspector.id]);
     assert.deepEqual(ids(layout(moved, [{ ...b, owner: "fixture.foreign" }, inspector]).secondary), [inspector.id]);
     assert.deepEqual(ids(layout(moveSidebarView(moved, b.id, "primary")).primary.get(activity.id)), [nav.id, a.id, b.id]);
+});
+
+test("linked secondary activity follows its own view and leaves primary selection independent", () => {
+    const linked = { id: owner + ".secondary", owner, secondaryView: inspector.id };
+    const state = defaultViewState();
+    const moved = moveSidebarView(toggleViewState(state, inspector.id), b.id, "secondary");
+    assert.equal(activitySecondaryView(linked, layout(state).secondary), inspector);
+    assert.equal(activitySecondaryView(linked, [{ ...inspector, owner: "fixture.foreign" }]), undefined);
+    assert.equal(activitySecondaryView(linked, []), undefined);
+    assert.equal(selectedActivity([linked, activity], linked), undefined);
+    assert.equal(selectedActivity([linked, activity], activity), activity);
+    assert.equal(isSecondaryViewExpanded(inspector.id, layout(moved).secondary, moved), false);
+    assert.equal(isSecondaryViewExpanded(inspector.id, [inspector], moved), true);
+    assert.equal(isSecondaryViewExpanded(inspector.id, [], moved), false);
 });
 
 test("visibility receives the effective location and blocks contextual move targets", () => {

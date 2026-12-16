@@ -31,6 +31,8 @@ interface Labeled extends Entry {
 export interface Activity extends Labeled {
     placement?: "footer";
     actions?: readonly SidebarAction[];
+    /** A view from the same owner whose visibility this activity toggles. */
+    secondaryView?: string;
     action?: Reference;
 }
 

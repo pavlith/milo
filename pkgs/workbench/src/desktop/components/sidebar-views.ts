@@ -97,6 +97,15 @@ export function sidebarLayout(
     return { primary, secondary, moves };
 }
 
+export function activitySecondaryView(activity: Activity, views: readonly ViewDescriptor[]) {
+    if (!activity.secondaryView) return undefined;
+    return views.find(({ id, owner }) => id === activity.secondaryView && owner === activity.owner);
+}
+
+export function isSecondaryViewExpanded(id: string, views: readonly ViewDescriptor[], state: ViewState) {
+    return views.some(view => view.id === id) && (views.length === 1 || !state.collapsed.has(id));
+}
+
 export function toggleViewState(state: ViewState, id: string): ViewState {
     const collapsed = new Set(state.collapsed);
     if (!collapsed.delete(id)) collapsed.add(id);

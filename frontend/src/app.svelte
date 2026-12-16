@@ -28,7 +28,7 @@
     import { nativeCommandIcon } from "$lib/modules/command-icons";
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { registerSystemContributions } from "$lib/modules/contributions";
-    import { agentSettingsPageID, agentViewID, provideAgentRegistry, registerAgent } from "$lib/modules/agent/contributions";
+    import { agentActivityID, agentSettingsPageID, provideAgentRegistry, registerAgent } from "$lib/modules/agent/contributions";
     import { audioSettingsPageID, registerAudio } from "$lib/modules/audio/contributions";
     import { graphActivityID, graphSettingsPageID, registerGraph } from "$lib/modules/graph/contributions";
     import { graphEditorTarget } from "$lib/modules/graph/navigation";
@@ -211,7 +211,7 @@
     }, preferences, settings);
     lifetime.add(systemContributions.dispose);
     const disposeAgent = registerAgent(contributions, () => {
-        layout?.revealSecondaryView(agentViewID, true);
+        layout?.revealActivity(agentActivityID);
     }, () => systemContributions.navigation.openCategory(agentSettingsPageID));
     lifetime.add(() => { void disposeAgent(); });
     const disposeAudio = registerAudio(contributions, () => systemContributions.navigation.openCategory(audioSettingsPageID));
