@@ -29,7 +29,7 @@
     const { output } = useSystemState();
 
     let { toolbar, visible }: PanelProps = $props();
-    const actions = useActions();
+    const actionRegistry = useActions();
     let level = $state<LogLevel>("");
     let owner = $state("");
     let query = $state("");
@@ -50,8 +50,8 @@
     let owners = $derived([...new Set(records.map(({ owner }) => owner))].sort());
     let matching = $derived(filterLogs(records, level, owner, query));
     let canClear = $derived.by(() => {
-        $actions;
-        return !!actions.lookup(actionIDs.clearOutput);
+        $actionRegistry;
+        return !!actionRegistry.lookup(actionIDs.clearOutput);
     });
 
     $effect(() => {
@@ -198,7 +198,7 @@
                         iconOnly
                         label={$t("output.clear")}
                         disabled={!records.length || !canClear}
-                        onclick={() => void actions.invoke({ id: actionIDs.clearOutput })}
+                        onclick={() => void actionRegistry.invoke({ id: actionIDs.clearOutput })}
                     >
                         <Trash2 />
                     </PanelAction>
