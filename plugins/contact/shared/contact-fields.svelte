@@ -1,5 +1,6 @@
 <script lang="ts">
     import { Input } from "@milo-platform/ui/input";
+    import { Checkbox } from "@milo-platform/ui/checkbox";
     import { Textarea } from "@milo-platform/ui/textarea";
     import { FormField } from "@milo-platform/ui/form-field";
     import { Button, buttonVariants } from "@milo-platform/ui/button";
@@ -79,7 +80,7 @@
         <fieldset class="contact-form-wide contact-group-fields">
             <legend>{t("groups")}</legend>
             {#each groups as group (group.id)}
-                <label class="contact-inline"><input type="checkbox" value={group.id} bind:group={contact.groups} /> {group.name}</label>
+                <label class="contact-inline"><Checkbox value={group.id} bind:group={contact.groups} /> {group.name}</label>
             {/each}
         </fieldset>
     {/if}
