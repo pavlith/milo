@@ -5,19 +5,11 @@
     import PlusIcon from "@lucide/svelte/icons/plus";
     import XIcon from "@lucide/svelte/icons/x";
     import { channelKinds, type Channel } from "./client";
+    import { channelError } from "./channel-validation";
     import type { Translate } from "./i18n";
 
     let { channels = $bindable([]), t, showErrors = false }: { channels?: Channel[]; t: Translate; showErrors?: boolean } = $props();
     let touched = $state<Channel[]>([]);
-    const email = /^[^\s@]+@[^\s@]+$/;
-    function invalid(channel: Channel) {
-        const value = channel.value.trim();
-        if (!value) return false;
-        const duplicate = channels.some((other) => other !== channel && other.kind === channel.kind &&
-            (channel.kind === "phone" ? other.value.replace(/\D/g, "") === value.replace(/\D/g, "")
-                : other.value.trim().toLowerCase() === value.toLowerCase()));
-        return duplicate || (channel.kind === "email" && !email.test(value));
-    }
 </script>
 
 <fieldset class="contact-form-wide contact-channels">
@@ -29,11 +21,11 @@
                     {#each channelKinds as kind (kind)}<option value={kind}>{t(kind)}</option>{/each}
                 </Select>
                 <div class="contact-channel-value">
-                    <Input aria-label={t(channel.kind)} aria-invalid={(showErrors || touched.includes(channel)) && invalid(channel) ? true : undefined}
+                    <Input aria-label={t(channel.kind)} aria-invalid={(showErrors || touched.includes(channel)) && channelError(channel, channels) && channelError(channel, channels) !== "empty" ? true : undefined}
                         type={channel.kind === "email" ? "email" : channel.kind === "phone" ? "tel" : channel.kind === "website" ? "url" : "text"}
                         placeholder={channel.kind === "email" ? "name@example.com" : channel.kind === "phone" ? "+7 999 123-45-67" : channel.kind === "website" ? "https://example.com" : t(channel.kind)}
                         maxlength={192} bind:value={channel.value} onblur={() => { if (!touched.includes(channel)) touched = [...touched, channel]; }} />
-                    {#if touched.includes(channel) && invalid(channel)}
+                    {#if (showErrors || touched.includes(channel)) && channelError(channel, channels) && channelError(channel, channels) !== "empty"}
                         <p class="contact-channel-error" role="alert">{t("invalidChannel")}</p>
                     {/if}
                 </div>
