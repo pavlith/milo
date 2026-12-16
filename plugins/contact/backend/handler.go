@@ -23,15 +23,15 @@ type avatarRequest struct {
 
 // Handler creates one lifecycle-scoped store for either transport.
 func Handler() milo.Handler {
-	return handler(contactSearch)
+	return handler(contactSearch, Open)
 }
 
 func DesktopHandler() milo.Handler {
-	return handler(directorySearch)
+	return handler(directorySearch, openCardDAV)
 }
 
-func handler(search func(*Store, context.Context, protocol.Query) ([]protocol.Result, error)) milo.Handler {
-	return local.Handler(ID, Open, local.Operations[*Store]{
+func handler(search func(*Store, context.Context, protocol.Query) ([]protocol.Result, error), open func(context.Context, string) (*Store, error)) milo.Handler {
+	return local.Handler(ID, open, local.Operations[*Store]{
 		Actions: map[string]func(*Store, context.Context, map[string]string) error{
 			"save":         local.ActionJSON((*Store).saveDraft),
 			"stage-avatar": local.ActionJSON((*Store).stageAvatar),
@@ -51,6 +51,7 @@ func handler(search func(*Store, context.Context, protocol.Query) ([]protocol.Re
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
 			"list": local.DataJSON((*Store).List),
 			"vcard-import": local.DataJSON((*Store).ImportVCard),
+			"carddav": local.DataJSON((*Store).CardDAV),
 			"vcard-prepare": local.DataJSON((*Store).PrepareVCard),
 			"vcard-info": local.DataJSON((*Store).VCardInfo),
 			"vcard-read": local.DataJSON((*Store).VCardRead),

@@ -21,6 +21,7 @@ type Store struct {
 	vcardMu sync.Mutex
 	vcardImport vcardBuffer
 	vcardExport vcardBuffer
+	cardDAV *cardDAVState
 }
 
 const schema = `
@@ -50,7 +51,7 @@ CREATE INDEX contact_memberships_group ON contact_memberships(group_id,contact);
 CREATE TABLE contact_aliases(old_id TEXT PRIMARY KEY, contact TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE);
 `
 
-var migrations = []string{schema}
+var migrations = []string{schema, cardDAVSchema}
 
 func Open(ctx context.Context, dir string) (*Store, error) {
 	db, err := local.OpenSQLiteDatabase(ctx, dir, "contacts.sqlite")
@@ -64,7 +65,12 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 	return &Store{db: db, avatars: make(map[string]stagedAvatar)}, nil
 }
 
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error {
+	if s.cardDAV != nil {
+		s.cardDAV.close()
+	}
+	return s.db.Close()
+}
 
 type scanner interface{ Scan(...any) error }
 type reader interface {

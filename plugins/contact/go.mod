@@ -3,6 +3,7 @@ module github.com/pavlith/milo/plugins/contact
 go 1.26.0
 
 require (
+	github.com/godbus/dbus/v5 v5.2.2
 	github.com/pavlith/milo/sdk/go v0.0.0
 	modernc.org/sqlite v1.44.3
 )
