@@ -6,6 +6,12 @@ Milo supports explicitly trusted local developer packages on Linux amd64 and arm
 
 On Android, open **Settings → Plugins** for APK-bundled plugins. The screen shows name, version, description, compatible platforms, capabilities, status and activation diagnostics. Activate or deactivate each bundle explicitly. To change the installed bundles, install a different APK. [Android runtime and registration](stages/mobile/plugin-runtime.md)
 
+## Standard collection UI
+
+Import `CollectionView` from `@milo-platform/plugin-ui/view` when building a Svelte plugin in the Milo workspace. Pass the plugin’s paged state, localized feedback, a retry snippet and a keyed renderer. An optional toolbar snippet groups workspace actions and filters; `next` supplies the label and page callback. Mail, Contacts, Drive and My Tasks use this composition with their own queries, selection rules and renderer choices.
+
+Declare host sidebar placement through the validated v1 manifest. The SDK component runs inside the existing isolated surface and has no access to the host contribution registry or action authorization. [Workbench view containers](WORKBENCH.md#view-containers)
+
 ## API version 1 package
 
 A package is an unpacked directory with a UTF-8 `manifest.json` and one or both entrypoints. The host stages a copy on the same filesystem and atomically installs it. It rejects symlinks, special files, traversal, unsupported platforms, invalid API or version values, conflicting IDs, unknown permissions and invalid contribution targets. Package files are limited to 64 MiB total and 512 entries. The manifest is limited to 64 KiB and the frontend HTML to 1 MiB.

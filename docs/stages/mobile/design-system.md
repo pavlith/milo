@@ -1,6 +1,6 @@
 # M04 — Mobile Design System
 
-The Android Workbench uses the existing Carbon-inspired light and dark
+The Android Workbench uses the existing light and dark
 palettes, font stack, Lucide icons and shadcn-svelte primitives. The App Bar
 uses the mobile lowercase `m` mark. Mobile styles load with the lazy Android
 shell and apply to elements inside `.mobile-shell`. [Workbench UI standards](../../WORKBENCH.md#ui-standards)

@@ -13,7 +13,9 @@
 
 ## Shared frontend packages
 
-The four shared frontend packages expose explicit functional entrypoints. Theme owns colors, foundation and density tokens and the appearance allowlist. UI groups native form controls, Bits UI widgets, settings and feedback by function. View owns keyed collections, typed presentation and generic state, including cancellable cursor pagination. Workbench owns the shared runtime, contributions, editor lifecycle, actions, menus, search and shell components. Package code receives platform services through explicit contracts.
+Linux Desktop is the active architecture and verification target. The Android foundation is frozen and retained in the repository. [Platform status](MOBILE.md)
+
+The four shared frontend packages expose explicit functional entrypoints. Theme owns colors, foundation and density tokens and the appearance allowlist. UI groups native form controls, Bits UI widgets, settings and feedback by function. View owns keyed collections, typed presentation and generic state, including cancellable cursor pagination. Workbench owns the shared runtime, contributions, editor lifecycle, actions, menus, search and shell components. Package code receives platform services through explicit contracts. The desktop layout composes Workbench parts, and the two sidebars render the same view model from the contribution registry. [View containers](WORKBENCH.md#view-containers)
 
 `frontend/` composes the desktop and Android shells and owns native adapters, service-specific screens and translation dictionaries. Both shells load shared theme and control styles in the host document. Desktop plugin frames bundle their own styles and receive validated appearance through the SDK. Android trusted bundles share host styles while retaining their domain UI and platform adapters. The public TypeScript SDK keeps its v1 paths and delegates primitive rendering to UI. See [package architecture](PACKAGES.md).
 

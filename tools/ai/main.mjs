@@ -48,7 +48,7 @@ Documentation
   task frontend:check | task frontend:test
   task go:test | task go:vet | task sdk:check | task sdk:test
   task contact:verify | task drive:verify | task task:verify
-  task test:desktop | task android:plan
+  task test:desktop | task linux:verify
   task --list for build, packaging and CI tasks`);
 }
 

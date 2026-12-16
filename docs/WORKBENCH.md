@@ -69,7 +69,7 @@ The 24 px Status Bar truncates long editor titles and gives contributed items ho
 
 ### Sidebar responsibilities
 
-The Activity Bar follows the fixed icon sidebar from `sidebar-09` and the content and footer structure in `sidebar-16`. The selected activity has a blue marker. Its button is filled while its Primary Sidebar is visible. Clicking the selected activity toggles the sidebar. Clicking another selects it and shows its views when available. The selected ID and its owner are stored in the WebKit profile and restored when the contribution returns. Deactivation hides its views and removes the active marker. Uninstall through Milo clears that owner’s selection. Both sidebars have close controls and remain hidden when they have no content. Settings opens the application dialog from the Activity Bar footer. Welcome is available through Help, Open Tab and Search. [Official sidebar blocks](https://www.shadcn-svelte.com/blocks/sidebar)
+The Activity Bar follows the fixed icon sidebar from `sidebar-09` and the content and footer structure in `sidebar-16`. The selected activity has a blue marker. Its button is filled while its Primary Sidebar is visible. Clicking the selected activity toggles the sidebar. Clicking another selects it and shows its views when available. The selected ID and its owner are stored in the WebKit profile and restored when the contribution returns. Deactivation hides its views and removes the active marker. Uninstall through Milo clears that owner’s selection. The Primary Sidebar closes from the Activity Bar or layout actions. The Secondary Sidebar also has a header close action. Sidebars hide when they have no available content. Settings opens the application dialog from the Activity Bar footer. Welcome is available through Help, Open Tab and Search. [Official sidebar blocks](https://www.shadcn-svelte.com/blocks/sidebar)
 
 ## Shared settings controls
 
@@ -95,6 +95,14 @@ open these system destinations. Task results and authorized notification
 actions use the same Tasks action. [Mobile system modules](stages/mobile/system-modules.md)
 
 [Mobile design system](stages/mobile/design-system.md) · [Mobile navigation](stages/mobile/mobile-workbench.md)
+
+## View containers
+
+Trusted host code contributes a `ViewDescriptor` through `ContributionRegistry`. The registry handles owner-scoped IDs, registration rollback and deactivation. Its `views` subscription is the read-only `ViewRegistry`. A `navigation` descriptor holds an action reference and an activity ID. A `custom` descriptor selects a primary, secondary or overlay location and supplies an eager Svelte component or a lazy loader. The registration takes serializable metadata and runtime providers separately. Sidebar availability can depend on the existing action context through `when`. Navigation dispatch rechecks the action using the contribution owner.
+
+The active activity forms the primary container. Available secondary contributions form the secondary container. Both use `SidebarPart`, and each component contribution renders in a `ViewPane`. A container with multiple panes has disclosure buttons and keeps each refresh action beside its pane. A single pane uses the container header, with the activity title in Primary and the view title in Secondary. A pane mounts on its first visible expansion. Collapsing it retains its mounted state, and switching containers or removing its contribution disposes its component. Reset Layout clears view collapse preferences along with its existing pane resets. View preferences use contribution IDs and PaneForge stores pane sizes.
+
+External UI runs in the isolated plugin iframe. The host adapts its validated manifest entry into a custom view and chooses the container. Typed data renderers such as list, table, tree and board are available inside that surface. [Plugin UI](PLUGINS.md#standard-collection-ui)
 
 ## Unified Header
 

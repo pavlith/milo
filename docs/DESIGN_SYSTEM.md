@@ -27,6 +27,11 @@ The SDK Button adapter retains the outline default and its v1 props. The UI Butt
 
 ## Shared compositions and views
 
+Use functional types for data and capabilities, variants for appearance and independent attributes for interactive state. For example, a navigation item can be selected and focus-visible while its container uses compact density. Use named colors, spacing and type tokens for plugin CSS where shared controls and variants already define the recipe.
+
+For paginated workspaces, build a `CollectionView` from the plugin SDK. Compose its toolbar using the shared Toolbar and SearchInput, and use the domain’s paged state and keyed list, table or board. `CollectionView` handles feedback order and the load-more action. Place search input where its query scope is clear. Use `ObjectSearchBox` for independent pickers, with asynchronous cancellation and keyboard access to results. Keep global and command search in the Workbench Command Center.
+
+
 - Toolbar provides wrapping groups, spacing, search and caller-provided overflow. Use `variant="chrome"` for fixed Workbench rails: it does not wrap or override explicit control sizes, and the caller owns horizontal overflow. Use localized names for groups and icon actions. SelectionToolbar in `view/selection-toolbar` composes it for bounded page selection and bulk actions; consumers own limits and selected keys.
 - Use NavigationItem with native disclosure controls, SectionHeader for optional actions and counters, and Breadcrumbs for caller-owned navigation. Keep Workbench editor headers and plugin-specific actions distinct.
 - FormField provides a generated control ID and label, description/error associations and required/disabled props. Spread the snippet's control attributes onto the actual native control. SettingsGroup and SettingsRow compose settings without owning persistence.
@@ -38,7 +43,7 @@ Current consumers include the four first-party plugin lists, Mail and Contacts b
 
 ## Using the tokens
 
-Use semantic surfaces and text colors, including `background`, `popover`, `muted` and `sidebar`. Use `accent` for hover, `pressed` for active controls and `selection` with `selection-foreground` for persistent selection. Use the status roles for feedback. The existing Carbon colors and warning tones remain the source values. Use Tailwind semantic mappings in utility classes and the same CSS custom properties in shared native recipes. Use the named geometry and layers for Workbench chrome, overlays, resize handles and thin scrollbars.
+Use semantic surfaces and text colors, including `background`, `popover`, `muted` and `sidebar`. Use `accent` for hover, `pressed` for active controls and `selection` with `selection-foreground` for persistent selection. Use the status roles for feedback. Use the existing light and dark palette values from the theme package. Use Tailwind semantic mappings in utility classes and the same CSS custom properties in shared native recipes. Use the named geometry and layers for Workbench chrome, overlays, resize handles and thin scrollbars.
 
 Use the system sans-serif stack. The compact baseline is 13 CSS pixels, with shared caption, title and heading tokens for hierarchy. Use the spacing scale, role-based corner radii and one-pixel borders. Focus-visible uses the shared two-pixel outline and the semantic ring color. A control can choose the outset offset when an inset outline would obscure its contents.
 

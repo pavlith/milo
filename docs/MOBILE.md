@@ -1,5 +1,7 @@
 # Milo Mobile Foundation
 
+Android development is frozen until the project owner resumes it. Linux Desktop is the active platform. These instructions describe the preserved implementation and the manual Android workflow. [CI policy](CI.md#verification-policy)
+
 Android opens the Mobile Workbench with Home, Search and Settings. Home
 shows the Go runtime connection, unread notifications, active tasks and
 registered resources. Tap Notifications or Tasks on Home, or open Output
