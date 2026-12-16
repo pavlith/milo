@@ -18,10 +18,10 @@
     import { Editor } from "@tiptap/core";
     import { NodeSelection } from "@tiptap/pm/state";
     import { onMount, untrack, type Snippet } from "svelte";
-    import type { EditorState } from "@tiptap/pm/state";
+    import type { EditorState, Transaction } from "@tiptap/pm/state";
     import { Button } from "@milo-platform/ui/button";
-    import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@milo-platform/ui/dropdown-menu";
-    import { blockAction, selectedBlocks, type BlockAction } from "./block-actions.ts";
+    import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@milo-platform/ui/dropdown-menu";
+    import { blockAction, blockAt, moveBlocks, selectedBlocks, turnBlocksInto, type BlockAction, type BlockType } from "./block-actions.ts";
     import { Input } from "@milo-platform/ui/input";
     import { validReference, validCollectionEmbed } from "./extensions.ts";
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
@@ -38,7 +38,7 @@
         editable?: boolean;
         onOpenReference?: (uri: string) => void;
         openReferenceLabel?: string;
-        blockLabels?: Record<BlockAction | "blockActions" | "placeholder", string>;
+        blockLabels?: Record<BlockAction | "blockActions" | "placeholder" | "toParagraph" | "toHeading", string>;
         onReady?: () => void;
         mountCollectionEmbed?: CollectionEmbedMount;
         mountResourceReference?: ResourceReferenceMount;
@@ -51,10 +51,21 @@
     let body: HTMLDivElement;
     let blockMenu = $state(false);
     let blockTop = $state(0);
+    let dropTop = $state<number>();
+    let dragging: EditorState | undefined;
+    const dragType = "application/x-milo-editor-blocks";
     const menuActions = ["duplicateBlock", "moveBlockUp", "moveBlockDown", "deleteBlock"] as const;
     let blockRange = $derived.by(() => {
         void transaction;
         return editor ? selectedBlocks(editor.state) : undefined;
+    });
+    let canTurnBlocks = $derived.by(() => {
+        if (!editor || !blockRange) return false;
+        const { first, last } = blockRange;
+        for (let index = first.index; index <= last.index; index++) {
+            if (!["paragraph", "heading"].includes(editor.state.doc.child(index).type.name)) return false;
+        }
+        return true;
     });
     let showPlaceholder = $derived.by(() => {
         void transaction;
@@ -68,14 +79,65 @@
         if (target) blockTop = target.top - body.getBoundingClientRect().top;
     }
 
-    function performBlockAction(action: BlockAction): boolean {
-        if (!editor?.isEditable) return false;
+    function applyBlockTransaction(tr: Transaction | undefined): boolean {
+        if (!editor?.isEditable || !tr) return false;
         const before = editor.state.doc;
-        const tr = blockAction(editor.state, action);
-        if (!tr) return false;
         editor.view.dispatch(tr);
         editor.commands.focus();
         return !editor.state.doc.eq(before);
+    }
+
+    function performBlockAction(action: BlockAction): boolean {
+        return !!editor?.isEditable && applyBlockTransaction(blockAction(editor.state, action));
+    }
+
+    function turnSelectionInto(type: BlockType) {
+        if (editor?.isEditable) applyBlockTransaction(turnBlocksInto(editor.state, type));
+    }
+
+    function startBlockDrag(event: DragEvent) {
+        if (!editor?.isEditable || !event.dataTransfer) return;
+        dragging = editor.state;
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData(dragType, "1");
+    }
+
+    function endBlockDrag() {
+        dragging = undefined;
+        dropTop = undefined;
+    }
+
+    function dropTarget(event: DragEvent) {
+        if (!editor?.isEditable || !dragging || dragging.doc !== editor.state.doc ||
+            !dragging.selection.eq(editor.state.selection) || !blockRange) return;
+        const coordinates = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
+        if (!coordinates) return;
+        const block = blockAt(editor.state.doc, coordinates.inside < 0 ? coordinates.pos : coordinates.inside);
+        const element = editor.view.nodeDOM(block.start);
+        if (!(element instanceof Element)) return;
+        const bounds = element.getBoundingClientRect();
+        const after = event.clientY > bounds.top + bounds.height / 2;
+        const position = block.start + (after ? block.node.nodeSize : 0);
+        if (position >= blockRange.from && position <= blockRange.to) return;
+        return { position, top: (after ? bounds.bottom : bounds.top) - body.getBoundingClientRect().top };
+    }
+
+    function overBlocks(event: DragEvent) {
+        if (!event.dataTransfer?.types.includes(dragType)) return;
+        event.stopPropagation();
+        const target = dropTarget(event);
+        event.dataTransfer.dropEffect = target ? "move" : "none";
+        dropTop = target?.top;
+        if (target) event.preventDefault();
+    }
+
+    function dropBlocks(event: DragEvent) {
+        if (!event.dataTransfer?.types.includes(dragType)) return;
+        event.stopPropagation();
+        event.preventDefault();
+        const target = dropTarget(event);
+        if (editor && target) applyBlockTransaction(moveBlocks(editor.state, target.position));
+        endBlockDrag();
     }
     let editor = $state.raw<Editor>();
     let handle = $state.raw<EditorHandle>();
@@ -275,6 +337,7 @@
                 const json = checkedContent(document);
                 instance?.destroy();
                 blockMenu = false;
+                endBlockDrag();
                 pendingCollection = undefined;
                 pendingReference = undefined;
                 showReference = false;
@@ -362,6 +425,7 @@
         handle?.setEditable(editable);
         if (!editable) {
             blockMenu = false;
+            endBlockDrag();
             pendingCollection = undefined;
             pendingReference = undefined;
             showReference = false;
@@ -422,8 +486,10 @@
                 <DropdownMenu bind:open={blockMenu}>
                     <DropdownMenuTrigger>
                         {#snippet child({ props })}
-                            <Button {...props} variant="ghost" size="icon-xs" aria-label={blockLabels.blockActions} title={blockLabels.blockActions}>
-                                <span aria-hidden="true">⋮</span>
+                            <Button {...props} variant="ghost" size="icon-xs" aria-label={blockLabels.blockActions} title={blockLabels.blockActions}
+                                onpointerdown={undefined} onpointerup={undefined} onclick={() => { blockMenu = !blockMenu; }}
+                                draggable="true" ondragstart={startBlockDrag} ondragend={endBlockDrag} class="block-handle">
+                                <span aria-hidden="true">⠿</span>
                             </Button>
                         {/snippet}
                     </DropdownMenuTrigger>
@@ -434,11 +500,19 @@
                                 variant={action === "deleteBlock" ? "destructive" : "default"}
                                 onSelect={() => performBlockAction(action)}>{blockLabels[action]}</DropdownMenuItem>
                         {/each}
+                        {#if canTurnBlocks}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={() => turnSelectionInto("paragraph")}>{blockLabels.toParagraph}</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => turnSelectionInto("heading")}>{blockLabels.toHeading}</DropdownMenuItem>
+                        {/if}
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
         {/if}
-        <div class="editor-surface" data-placeholder={showPlaceholder ? blockLabels?.placeholder : undefined} bind:this={element}></div>
+        {#if dropTop !== undefined}<div class="block-drop-line" style:top={`${dropTop}px`}></div>{/if}
+        <div class="editor-surface" role="group" data-placeholder={showPlaceholder ? blockLabels?.placeholder : undefined} bind:this={element}
+            ondragovercapture={overBlocks} ondropcapture={dropBlocks}
+            ondragleave={(event) => { if (!(event.relatedTarget instanceof Node) || !element.contains(event.relatedTarget)) dropTop = undefined; }}></div>
     </div>
     {#if slashOpen}
         <div class="slash-menu" role="group" aria-label={labels.slashMenu}>
@@ -465,6 +539,8 @@
     .editor-body { position: relative; }
     .with-block-actions { padding-inline-start: 2.5rem; }
     .block-actions { position: absolute; inset-inline-start: var(--milo-space-1); display: flex; z-index: 1; }
+    .block-actions :global(.block-handle) { cursor: grab; }
+    .block-drop-line { position: absolute; inset-inline: 3.25rem .75rem; border-block-start: 2px solid var(--ring); pointer-events: none; z-index: 1; }
     .editor-surface[data-placeholder]::after { content: attr(data-placeholder); position: absolute; inset-block-start: 1.1rem; inset-inline-start: 3.25rem; color: var(--muted-foreground); pointer-events: none; }
     .editor-surface { padding: .75rem; overflow: auto; }
     .editor-surface :global(.milo-rich-content) { min-height: 8rem; outline: none; overflow-wrap: anywhere; }

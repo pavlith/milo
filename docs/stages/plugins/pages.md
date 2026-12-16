@@ -34,3 +34,9 @@ Each increment ships with tests and verification for its affected consumers. Kee
 Pages enables a contextual block menu, a button that opens slash commands in a new block, and an empty editor prompt. The menu and Alt+Shift+Arrow keys move whole top-level blocks intersecting the selection. Moving preserves their content, order and IDs. Duplicate recursively clears copied IDs for allocation by the existing save path. Delete leaves an editable paragraph when the document would otherwise become empty. Each operation has an undo boundary.
 
 Verification passed for the shared editor lifecycle tests, Pages Go vet and tests, Pages and Workbench Svelte checks, EN/RU dictionaries, and the Linux Pages package and package layout. A Chromium run on the bundled Pages surface with a simulated host bridge exercised the placeholder, adding a block, keyboard movement and menu duplication. Native Wails interaction remains pending.
+
+### P01b.1 — Drag and text block conversion
+
+The block handle moves the current block range to a top-level boundary in the same editor. The drop indicator previews valid targets. A stale selection or changed document cancels the move. The context menu converts paragraphs and headings in a selection while retaining their IDs, inline marks and references.
+
+Pages Go, Svelte, TypeScript lifecycle and localization checks passed. The Workbench frontend and Linux Pages package built. Chromium with a simulated host bridge exercised the conversion menu and dragged a heading across two blocks with real pointer input. Cross-document transfer, additional clipboard actions, nested block targeting and floating formatting remain pending.

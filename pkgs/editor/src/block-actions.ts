@@ -8,7 +8,7 @@ interface BlockBoundary {
     node: Node;
 }
 
-function blockAt(doc: Node, pos: number, bias: -1 | 1): BlockBoundary {
+export function blockAt(doc: Node, pos: number, bias: -1 | 1 = 1): BlockBoundary {
     const $pos = doc.resolve(pos);
     let index = $pos.index(0);
     if (!$pos.depth && (bias < 0 && index > 0 || index === doc.childCount)) index--;
@@ -76,4 +76,25 @@ function selectMovedBlocks(tr: Transaction, selection: Selection, offset: number
     } else {
         tr.setSelection(Selection.near(tr.doc.resolve(selection.from + offset)));
     }
+}
+
+export type BlockType = "paragraph" | "heading";
+
+export function turnBlocksInto(state: EditorState, type: BlockType): Transaction | undefined {
+    const { doc, schema } = state;
+    const { first, last } = selectedBlocks(state);
+    for (let index = first.index; index <= last.index; index++) {
+        const name = doc.child(index).type.name;
+        if (name !== "paragraph" && name !== "heading") return;
+    }
+    const tr = closeHistory(state.tr);
+    let position = first.start;
+    for (let index = first.index; index <= last.index; index++) {
+        const node = doc.child(index);
+        if (node.type.name !== type) {
+            tr.setNodeMarkup(position, schema.nodes[type], { blockId: node.attrs.blockId });
+        }
+        position += node.nodeSize;
+    }
+    if (tr.docChanged) return tr.scrollIntoView();
 }

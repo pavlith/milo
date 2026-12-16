@@ -5,7 +5,7 @@ import { getSchema } from "@tiptap/core";
 import { AllSelection, EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { history, undo, redo } from "@tiptap/pm/history";
 import { editorKit, checkedContent } from "../src/schema.ts";
-import { blockAction, selectedBlocks } from "../src/block-actions.ts";
+import { blockAction, moveBlocks, selectedBlocks, turnBlocksInto } from "../src/block-actions.ts";
 import { BlockIdentity } from "../src/extensions.ts";
 import { assignBlockIDs, blockIDs } from "../src/blocks.ts";
 
@@ -132,4 +132,32 @@ test("moving an embedded collection preserves its node selection, and deleting a
     assert.equal(state.doc.firstChild.type.name, "paragraph");
     state = state.apply(blockAction(state, "addBlock"));
     assert.equal(matchSlash(state)?.query, "");
+});
+
+test("moving directly to a drop boundary preserves identities and rejects interior positions", () => {
+    const state = stateFor(paragraph(first, "first"), paragraph(second, "second"), paragraph(third, "third"));
+    assert.equal(moveBlocks(state, 1), undefined);
+    assert.equal(moveBlocks(state, state.doc.firstChild.nodeSize), undefined);
+    assert.equal(moveBlocks(state, state.doc.child(0).nodeSize + 1), undefined);
+    const moved = state.apply(moveBlocks(state, state.doc.content.size));
+    assert.deepEqual(ids(moved), [second, third, first]);
+    assert.equal(moved.selection.$from.parent.attrs.blockId, first);
+});
+
+test("turning text blocks into headings preserves IDs, marks, references and selection", () => {
+    const reference = schema.nodes.resourceReference.create({ uri: `milo://pavlith.document/document/${third}`, label: "Page" });
+    const formatted = schema.nodes.paragraph.create({blockId: first}, [schema.text("abc", [schema.marks.bold.create()]), reference]);
+    let state = stateFor(formatted, paragraph(second, "second"));
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 2, state.doc.content.size - 1)));
+    const headings = state.apply(turnBlocksInto(state, "heading"));
+    assert.deepEqual(ids(headings), [first, second]);
+    assert.equal(headings.doc.firstChild.type.name, "heading");
+    assert.equal(headings.doc.lastChild.type.name, "heading");
+    assert.equal(headings.doc.firstChild.content, formatted.content);
+    assert.equal(headings.selection.from, state.selection.from);
+    assert.equal(headings.selection.to, state.selection.to);
+    assert.equal(turnBlocksInto(headings, "heading"), undefined);
+    assert.ok(headings.apply(turnBlocksInto(headings, "paragraph")).doc.eq(state.doc));
+    const embed = schema.nodes.collectionEmbed.create({ collectionId: third, blockId: second });
+    assert.equal(turnBlocksInto(stateFor(embed), "heading"), undefined);
 });

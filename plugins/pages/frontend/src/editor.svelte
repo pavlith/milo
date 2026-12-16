@@ -36,7 +36,7 @@
     let blockLabels = $derived({
         blockActions: t("blockActions"), addBlock: t("addBlock"), duplicateBlock: t("duplicateBlock"),
         moveBlockUp: t("moveBlockUp"), moveBlockDown: t("moveBlockDown"), deleteBlock: t("deleteBlock"),
-        placeholder: t("blockPlaceholder"),
+        placeholder: t("blockPlaceholder"), toParagraph: t("blockToParagraph"), toHeading: t("blockToHeading"),
     });
     let ref = $state.raw<Ref>();
     let title = $state("");

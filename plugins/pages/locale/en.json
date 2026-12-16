@@ -5,6 +5,8 @@
     "moveBlockUp": "Move up",
     "moveBlockDown": "Move down",
     "deleteBlock": "Delete",
+    "blockToParagraph": "Turn into text",
+    "blockToHeading": "Turn into heading",
     "blockPlaceholder": "Type / for commands",
     "knowledgeRelationContains": "Contains",
     "knowledgeRelationContainsInverse": "Contained in",

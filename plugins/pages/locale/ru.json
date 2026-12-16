@@ -5,6 +5,8 @@
     "moveBlockUp": "Переместить вверх",
     "moveBlockDown": "Переместить вниз",
     "deleteBlock": "Удалить",
+    "blockToParagraph": "Преобразовать в текст",
+    "blockToHeading": "Преобразовать в заголовок",
     "blockPlaceholder": "Введите / для выбора команды",
     "knowledgeRelationContains": "Содержит",
     "knowledgeRelationContainsInverse": "Входит в",
