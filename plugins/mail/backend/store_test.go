@@ -78,6 +78,37 @@ func TestStoreFixture(t *testing.T) {
 	}
 }
 
+func TestStoreRejectsPreReleaseSchema(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	store, err := Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var version int
+	if err := store.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 1 {
+		t.Fatalf("initial schema version: %d, %v", version, err)
+	}
+	if _, err := store.db.ExecContext(ctx, "PRAGMA user_version = 6"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if reopened, err := Open(ctx, dir); err == nil {
+		_ = reopened.Close()
+		t.Fatal("pre-release schema accepted")
+	}
+	db, err := sql.Open("sqlite", filepath.Join(dir, "mail.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 6 {
+		t.Fatalf("rejected schema modified: %d, %v", version, err)
+	}
+}
+
 func TestStoreRejectsFutureSchema(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()

@@ -10,6 +10,8 @@ Use `dev` for development and `main` for stable releases. Check the branch and w
 
 Linux Desktop is the active target. Android development and parity work are frozen. Preserve the existing mobile implementation and leave Android CI available through manual dispatch. Desktop work uses the Linux verification path.
 
+Treat the current code as the first public release: remove pre-release compatibility paths rather than preserving obsolete schemas, API aliases or duplicate implementations. Keep current data-integrity checks, crash recovery, security boundaries and the versioned infrastructure needed for future public upgrades. Do not silently delete or overwrite existing profiles; incompatible pre-release databases must fail safely.
+
 The root pnpm workspace owns the lockfile and dependency installation. Use `workspace:*` for internal TypeScript package dependencies and declare external dependencies explicitly. The first-party plugins share their isolated builds and packaging through `build/plugins/`.
 
 Use the [Taskfile](Taskfile.yml) as the development entry point. Start with `task ai:context` or `task ai:status` when you need orientation. Follow the [roadmap](docs/ROADMAP.md) to the relevant stage and the [documentation index](docs/README.md) to the contract you are changing.

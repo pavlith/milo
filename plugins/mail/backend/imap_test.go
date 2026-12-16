@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -267,35 +266,18 @@ func TestIMAPSyncCancellation(t *testing.T) {
 	}
 }
 
-func TestMigrateV1Accounts(t *testing.T) {
+func TestInitialSchemaAccounts(t *testing.T) {
 	ctx := t.Context()
-	dir := t.TempDir()
-	db, err := sql.Open("sqlite", filepath.Join(dir, "mail.sqlite"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	for _, statement := range schemaV1 {
-		if _, err := db.ExecContext(ctx, statement); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := db.ExecContext(ctx, "PRAGMA user_version=1"); err != nil {
-		t.Fatal(err)
-	}
-	if err := (&Store{db: db}).SeedDemo(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	store, err := Open(ctx, dir)
+	store, err := Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer store.Close()
+	if err := store.SeedDemo(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if page, err := store.ListMessages(ctx, "milo-demo-inbox", 0, 10); err != nil || len(page.Messages) != 2 {
-		t.Fatalf("migration lost demo messages: %+v, %v", page, err)
+		t.Fatalf("demo messages: %+v, %v", page, err)
 	}
 	config := IMAPConfig{Address: "test@example.invalid", Host: "IMAP.EXAMPLE.INVALID.", Username: fixtureUser}
 	id, err := store.AddIMAPAccount(ctx, config)

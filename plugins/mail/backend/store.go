@@ -78,112 +78,33 @@ type Store struct {
 // Open creates or opens a private Mail database within the host-assigned
 // plugin data directory. It does not import donor profiles or seed mail.
 func Open(ctx context.Context, dataDir string) (*Store, error) {
-	db, err := local.OpenSQLiteDatabase(ctx, dataDir, "mail.sqlite")
+	db, err := local.OpenSQLite(ctx, dataDir, "mail.sqlite", []string{schema})
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{db: db}
-	if err := s.migrate(ctx); err != nil {
+	// A process may have stopped after SMTP accepted DATA. Never retry automatically.
+	if _, err := db.ExecContext(ctx, "UPDATE mail_drafts SET state='uncertain' WHERE state='sending'"); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("initialize mail storage: %w", err)
 	}
-	return s, nil
+	return &Store{db: db}, nil
 }
 
 func (s *Store) Close() error { return s.db.Close() }
 
-func (s *Store) migrate(ctx context.Context) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var version int
-	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
-		return err
-	}
-	if version < 0 || version > 6 {
-		return fmt.Errorf("unsupported mail schema version %d", version)
-	}
-	if version == 0 {
-		for _, statement := range schemaV1 {
-			if _, err := tx.ExecContext(ctx, statement); err != nil {
-				return err
-			}
-		}
-	}
-	if version < 2 {
-		if _, err := tx.ExecContext(ctx, schemaV2); err != nil {
-			return err
-		}
-	}
-	if version < 3 {
-		for _, statement := range []string{
-			"ALTER TABLE imap_accounts ADD COLUMN last_sync INTEGER NOT NULL DEFAULT 0",
-			"ALTER TABLE imap_accounts ADD COLUMN reset_inbox INTEGER NOT NULL DEFAULT 0",
-			"CREATE TABLE mail_preferences (id TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)",
-			"PRAGMA user_version = 3",
-		} {
-			if _, err := tx.ExecContext(ctx, statement); err != nil {
-				return err
-			}
-		}
-	}
-	if version < 4 {
-		for _, statement := range []string{
-			"ALTER TABLE messages ADD COLUMN flagged INTEGER NOT NULL DEFAULT 0 CHECK(flagged IN (0,1))",
-			"CREATE INDEX messages_folder_unread ON messages(folder_id, id DESC) WHERE unread=1",
-			"CREATE INDEX messages_folder_flagged ON messages(folder_id, id DESC) WHERE flagged=1",
-			"PRAGMA user_version = 4",
-		} {
-			if _, err := tx.ExecContext(ctx, statement); err != nil {
-				return err
-			}
-		}
-	}
-	if version < 5 {
-		for _, statement := range []string{
-			"CREATE TABLE folder_metadata (folder_id TEXT PRIMARY KEY REFERENCES folders(id) ON DELETE CASCADE, role TEXT NOT NULL DEFAULT '')",
-			"CREATE INDEX messages_received_page ON messages(received_at DESC,id DESC)",
-			"PRAGMA user_version = 5",
-		} {
-			if _, err := tx.ExecContext(ctx, statement); err != nil {
-				return err
-			}
-		}
-	}
-	if version < 6 {
-		for _, statement := range []string{
-			"CREATE TABLE smtp_accounts (account_id TEXT PRIMARY KEY REFERENCES imap_accounts(account_id) ON DELETE CASCADE, host TEXT NOT NULL, port INTEGER NOT NULL, username TEXT NOT NULL, mode TEXT NOT NULL, secret_id TEXT NOT NULL)",
-			"CREATE TABLE mail_drafts (id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, recipients TEXT NOT NULL, cc TEXT NOT NULL, bcc TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'draft', updated INTEGER NOT NULL, version INTEGER NOT NULL DEFAULT 1)",
-			"CREATE INDEX mail_drafts_page ON mail_drafts(updated DESC,id DESC)",
-			"PRAGMA user_version = 6",
-		} {
-			if _, err := tx.ExecContext(ctx, statement); err != nil {
-				return err
-			}
-		}
-	}
-	// A process may have stopped after SMTP accepted DATA. Never retry automatically.
-	if _, err := tx.ExecContext(ctx, "UPDATE mail_drafts SET state='uncertain' WHERE state='sending'"); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-var schemaV1 = []string{
-	`CREATE TABLE accounts (
+// Schema v1 is the complete initial public-release schema.
+const schema = `CREATE TABLE accounts (
 		id TEXT PRIMARY KEY NOT NULL,
 		address TEXT NOT NULL
-	)`,
-	`CREATE TABLE folders (
+	);
+CREATE TABLE folders (
 		id TEXT PRIMARY KEY NOT NULL,
 		account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
 		name TEXT NOT NULL,
 		uid_validity INTEGER NOT NULL CHECK(uid_validity BETWEEN 1 AND 4294967295),
 		UNIQUE(account_id, name)
-	)`,
-	`CREATE TABLE messages (
+	);
+CREATE TABLE messages (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
 		uid INTEGER NOT NULL CHECK(uid BETWEEN 1 AND 4294967295),
@@ -192,18 +113,28 @@ var schemaV1 = []string{
 		received_at INTEGER NOT NULL,
 		unread INTEGER NOT NULL CHECK(unread IN (0,1)),
 		text_body TEXT NOT NULL,
+		flagged INTEGER NOT NULL DEFAULT 0 CHECK(flagged IN (0,1)),
 		UNIQUE(folder_id, uid)
-	)`,
-	`CREATE INDEX messages_folder_page ON messages(folder_id, id DESC)`,
-}
-
-const schemaV2 = `CREATE TABLE imap_accounts (
+	);
+CREATE INDEX messages_folder_page ON messages(folder_id, id DESC);
+CREATE TABLE imap_accounts (
 	account_id TEXT PRIMARY KEY NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
 	host TEXT NOT NULL,
 	port INTEGER NOT NULL CHECK(port BETWEEN 1 AND 65535),
 	username TEXT NOT NULL,
+	last_sync INTEGER NOT NULL DEFAULT 0,
+	reset_inbox INTEGER NOT NULL DEFAULT 0,
 	UNIQUE(host, port, username)
-)`
+);
+CREATE TABLE mail_preferences (id TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
+CREATE INDEX messages_folder_unread ON messages(folder_id, id DESC) WHERE unread=1;
+CREATE INDEX messages_folder_flagged ON messages(folder_id, id DESC) WHERE flagged=1;
+CREATE TABLE folder_metadata (folder_id TEXT PRIMARY KEY REFERENCES folders(id) ON DELETE CASCADE, role TEXT NOT NULL DEFAULT '');
+CREATE INDEX messages_received_page ON messages(received_at DESC,id DESC);
+CREATE TABLE smtp_accounts (account_id TEXT PRIMARY KEY REFERENCES imap_accounts(account_id) ON DELETE CASCADE, host TEXT NOT NULL, port INTEGER NOT NULL, username TEXT NOT NULL, mode TEXT NOT NULL, secret_id TEXT NOT NULL);
+CREATE TABLE mail_drafts (id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, recipients TEXT NOT NULL, cc TEXT NOT NULL, bcc TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'draft', updated INTEGER NOT NULL, version INTEGER NOT NULL DEFAULT 1);
+CREATE INDEX mail_drafts_page ON mail_drafts(updated DESC,id DESC);
+`
 
 // ListMessages returns a bounded page with short plaintext previews. The stable
 // cursor is the local row ID; a zero cursor starts at the newest inserted row.

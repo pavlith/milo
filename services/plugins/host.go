@@ -98,9 +98,6 @@ func (h *Host) Definition() lifecycle.Definition {
 	return lifecycle.Definition{
 		ID: ID, Dependencies: dependencies,
 		Start: func(ctx context.Context, _ *lifecycle.Scope) error {
-			if err := movePluginStorage(filepath.Dir(h.data)); err != nil {
-				return err
-			}
 			h.mu.Lock()
 			h.ctx = ctx
 			h.mu.Unlock()

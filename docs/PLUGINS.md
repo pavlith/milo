@@ -254,29 +254,11 @@ operation. Each activation can operate independently and each provider owns
 its input validation, storage and editor actions.
 [Contacts usage](stages/plugins/contact.md)
 
-## Upgrading from Extensions
+## Initial release profiles
 
-At module startup, Milo atomically renames the old `extensions` directory to
-`plugins` in the same data root. This moves the complete installed-package and
-owner-data trees on Linux and Android. If both directories already exist, Milo
-reports a conflict and leaves both intact. Keep the two trees until their
-contents can be reconciled. A downgrade needs the reverse rename while Milo is
-stopped. The Settings schema, application preferences, Workbench storage,
-plugin IDs and contributed resource and action IDs are unchanged.
+The first public release uses the canonical `plugins` directory in the assigned data root. Pre-release `extensions` directories and retired first-party grants are not migrated or recognized. Use a fresh profile and current plugin builds. Milo does not rename, merge or delete old profiles automatically.
 
-The runtime-only management action is now `milo.plugins.manage` and the trusted
-host's catalog event is `milo:plugins-changed`. The TypeScript package is
-`@milo-platform/plugin-ui` and the theme stylesheet is
-`@milo-platform/theme/plugin.css`. Update source imports when rebuilding.
-Already packaged standalone UIs include their SDK and styles. The manifest API
-version, JSON-RPC lifecycle methods and isolated-frame handshake stay at version 1.
-
-Desktop Mail older than 0.1.2, Contacts older than 0.1.1 and Drive older than
-0.1.1 use retired first-party grants and must be replaced with current builds.
-Uninstall the inactive package from **Plugins** in the Activity Bar and install the new
-package directory. Uninstall preserves owner data and the replacement opens it
-under the same plugin ID. Use the updated APK for Android bundles.
-The retired first-party bridge methods and grants have no aliases.
+The runtime management action is `milo.plugins.manage`, the catalog event is `milo:plugins-changed`, and the SDK package is `@milo-platform/plugin-ui`. The theme stylesheet is `@milo-platform/theme/plugin.css`.
 
 ## Localizing a plugin
 
