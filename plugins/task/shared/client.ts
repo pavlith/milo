@@ -1,5 +1,6 @@
 import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
 import { referenceProviders, searchResourceReferences, openResourceReference } from "@milo-platform/plugin-ui/integrations";
+import { parseResourceRef, resourceURI } from "@milo-platform/plugin-ui/resource";
 
 export const owner = "pavlith.task";
 export const statuses = ["todo", "doing", "done"] as const;
@@ -15,7 +16,7 @@ export const maxTaskLabels = 32;
 export const maxTaskSelection = 64;
 export const relationKinds = ["blocks", "blockedBy", "related", "contact", "mail", "drive"] as const;
 export type RelationKind = typeof relationKinds[number];
-export type Relation = { id: string; kind: RelationKind; target: string; title: string; status?: string };
+export type Relation = { id: string; kind: "blocks" | "blockedBy" | "related" | "references"; target: string; title: string; status?: string };
 export type RelationTarget = { id: string; name: string };
 const relationCapabilities = { contact: referenceProviders.contact, mail: referenceProviders.message, drive: referenceProviders.entry };
 function externalCapability(kind: RelationKind) { return kind === "contact" || kind === "mail" || kind === "drive" ? relationCapabilities[kind] : undefined; }
@@ -143,12 +144,19 @@ export function taskClient(transport: OwnedTransport) {
             const matches = await searchResourceReferences(transport.integrations, capability, search, signal);
             return matches.map(item => ({ id: item.ref.id, name: item.label }));
         },
-        addRelation: (taskId: string, kind: RelationKind, target: RelationTarget) => mutate("relation-add", { taskId, id: resourceID(), kind, target: target.id, title: linkTitle(target.name, target.id) }),
+        addRelation: (taskId: string, kind: RelationKind, target: RelationTarget) => {
+            const provider = externalCapability(kind);
+            const address = provider ? resourceURI({ owner: provider.owner, type: provider.type, id: target.id }) : target.id;
+            if (!address) throw Error("Invalid reference");
+            return mutate("relation-add", { taskId, id: resourceID(), kind: provider ? "references" : kind, target: address, title: linkTitle(target.name, target.id) });
+        },
         removeRelation: (taskId: string, id: string) => mutate("relation-remove", { taskId, id }),
         async openRelation(relation: Relation) {
-            const capability = externalCapability(relation.kind);
-            if (!capability) { await open("open", relation.target); return; }
-            await openResourceReference(transport.integrations, { owner: capability.owner, type: capability.type, id: relation.target });
+            if (relation.kind !== "references") { await open("open", relation.target); return; }
+            const ref = parseResourceRef(relation.target);
+            if (!ref) throw Error("Invalid reference");
+            if (ref.owner === owner && ref.type === "task") { await open("open", ref.id); return; }
+            await openResourceReference(transport.integrations, ref);
         },
         remove: (task: Ref) => mutate("delete", ref(task)),
         open: (id: string) => open("open", id),

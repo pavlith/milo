@@ -3,12 +3,11 @@ package backend
 import (
 	"context"
 	"database/sql"
-	"regexp"
-	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/pavlith/milo/sdk/go/local"
+	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
 const relationsSchema = `
@@ -28,7 +27,25 @@ CREATE TABLE task_links(
 );
 `
 
-const maxRelations = 64
+// Convert existing pre-release links atomically. Only canonical URI storage is
+// used by the live API; the old provider-specific kinds are not accepted.
+const resourceLinksSchema = `
+CREATE TABLE task_links_next(
+ id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+ target_uri TEXT NOT NULL CHECK(length(target_uri) BETWEEN 12 AND 419 AND substr(target_uri,1,7)='milo://'),
+ title TEXT NOT NULL, UNIQUE(task_id,target_uri)
+);
+INSERT INTO task_links_next(id,task_id,target_uri,title)
+ SELECT id,task_id,CASE kind
+  WHEN 'contact' THEN 'milo://pavlith.contact/contact/' || target
+  WHEN 'mail' THEN 'milo://pavlith.mail/message/' || target
+  WHEN 'drive' THEN 'milo://pavlith.drive/entry/' || target
+ END,title FROM task_links;
+DROP TABLE task_links;
+ALTER TABLE task_links_next RENAME TO task_links;
+`
+
+const maxRelations = protocol.MaxResourceEdges
 
 type Relation struct {
 	ID     string `json:"id"`
@@ -48,21 +65,6 @@ type RelationRemove struct {
 	ID     string `json:"id"`
 }
 
-var contactID = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
-
-func externalTarget(kind, id string) bool {
-	switch kind {
-	case "contact":
-		return contactID.MatchString(id)
-	case "mail":
-		n, err := strconv.ParseInt(id, 10, 64)
-		return err == nil && n > 0 && strconv.FormatInt(n, 10) == id
-	case "drive":
-		return local.ValidID(id)
-	}
-	return false
-}
-
 // Relations have their own identities and transactions. They do not update a
 // task's editable fields or revision. Both endpoints see the same edge.
 func (s *Store) Relations(ctx context.Context, id string) ([]Relation, error) {
@@ -72,7 +74,7 @@ func (s *Store) Relations(ctx context.Context, id string) ([]Relation, error) {
 	rows, err := s.QueryContext(ctx, `SELECT r.id,CASE WHEN r.kind='blocks' AND r.target=? THEN 'blockedBy' ELSE r.kind END,
  t.id,t.title,t.status FROM task_relations r JOIN tasks t ON t.id=CASE WHEN r.source=? THEN r.target ELSE r.source END
  WHERE r.source=? OR r.target=?
- UNION ALL SELECT id,kind,target,title,'' FROM task_links WHERE task_id=?
+ UNION ALL SELECT id,'references',target_uri,title,'' FROM task_links WHERE task_id=?
  ORDER BY 2,4,1`, id, id, id, id, id)
 	if err != nil {
 		return nil, err
@@ -155,9 +157,13 @@ func (s *Store) AddRelation(ctx context.Context, change RelationChange) error {
 			}
 			return local.Changed(tx.ExecContext(ctx, "INSERT INTO task_relations(id,source,target,kind) VALUES(?,?,?,?) ON CONFLICT DO NOTHING", change.ID, source, target, kind))
 		})
-	case "contact", "mail", "drive":
+	case "references":
+		target, err := protocol.ParseResourceRef(change.Target)
+		if err != nil || target == (protocol.ResourceRef{Owner: ID, Type: "task", ID: change.TaskID}) {
+			return local.Invalid()
+		}
 		title := strings.Join(strings.Fields(change.Title), " ")
-		if !externalTarget(change.Kind, change.Target) || title == "" || !local.TextOK(title, 220) || strings.ContainsFunc(title, unicode.IsControl) {
+		if title == "" || !local.TextOK(title, 220) || strings.ContainsFunc(title, unicode.IsControl) {
 			return local.Invalid()
 		}
 		return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
@@ -167,8 +173,8 @@ func (s *Store) AddRelation(ctx context.Context, change RelationChange) error {
 			if err := relationCapacity(ctx, tx, change.TaskID); err != nil {
 				return err
 			}
-			return local.Changed(tx.ExecContext(ctx, "INSERT INTO task_links(id,task_id,kind,target,title) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",
-				change.ID, change.TaskID, change.Kind, change.Target, title))
+			return local.Changed(tx.ExecContext(ctx, "INSERT INTO task_links(id,task_id,target_uri,title) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
+				change.ID, change.TaskID, target.URI(), title))
 		})
 	default:
 		return local.Invalid()

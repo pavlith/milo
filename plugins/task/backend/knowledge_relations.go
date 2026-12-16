@@ -29,7 +29,7 @@ func knowledgeRelations(s *Store, ctx context.Context, input json.RawMessage) (p
 		return protocol.IntegrationResult{}, local.Unavailable()
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT kind,target FROM task_relations WHERE source=?
- UNION ALL SELECT kind,target FROM task_links WHERE task_id=? ORDER BY 1,2 LIMIT ?`, ref.ID, ref.ID, protocol.MaxResourceEdges+1)
+ UNION ALL SELECT 'references',target_uri FROM task_links WHERE task_id=? ORDER BY 1,2 LIMIT ?`, ref.ID, ref.ID, protocol.MaxResourceEdges+1)
 	if err != nil {
 		return protocol.IntegrationResult{}, err
 	}
@@ -43,12 +43,12 @@ func knowledgeRelations(s *Store, ctx context.Context, input json.RawMessage) (p
 		edge := protocol.ResourceEdge{Target: protocol.ResourceRef{Owner: ID, Type: "task", ID: id}, Kind: kind}
 		switch kind {
 		case "blocks", "related":
-		case "contact":
-			edge.Target.Owner, edge.Target.Type, edge.Kind = "pavlith.contact", "contact", "references"
-		case "mail":
-			edge.Target.Owner, edge.Target.Type, edge.Kind = "pavlith.mail", "message", "references"
-		case "drive":
-			edge.Target.Owner, edge.Target.Type, edge.Kind = "pavlith.drive", "entry", "references"
+		case "references":
+			target, err := protocol.ParseResourceRef(id)
+			if err != nil || target == ref {
+				return protocol.IntegrationResult{}, local.Invalid()
+			}
+			edge.Target = target
 		default:
 			return protocol.IntegrationResult{}, local.Invalid()
 		}

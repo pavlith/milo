@@ -144,8 +144,8 @@ query rejects dependency cycles. Self links, duplicate edges and more than
 and resource references, not other tasks or resources. Relations are edited
 only after saving the current task draft and do not rewrite task revisions.
 
-External links contain an opaque provider ID and a short cached title, not a
-copy of a resource. Task uses public, versioned capabilities: contacts.directory
+External links contain a canonical resource URI and a short cached title, not a
+copy of a resource (schema version 9 below). Task uses public, versioned capabilities: contacts.directory
 v1 (existing), mail.references v1 and drive.references v1. The providers validate
 search/open and return host-routed actions. Mail searches local subjects/senders,
 uses local message row identity and resolves the current folder on open; remote
@@ -155,3 +155,17 @@ link can be removed. No cross-plugin SQL or raw cross-plugin action invocation.
 Inspector displays links read-only. The Android presentation is unchanged.
 
 Provider regression tests cover Mail local-row moves and deletion, and Drive rename and ancestor trash visibility.
+
+## Schema version 9: canonical resource references
+
+External links use the single relation kind references and store target_uri
+as a canonical milo://owner/type/id address. The one-time transactional migration
+converts the three previous link kinds without changing IDs, titles or tasks.
+The API accepts no old kind aliases. A reference is an inert identity, not a
+grant, and provider-specific existence and authorization remain live checks.
+The store accepts any syntactically valid ResourceRef other than a self link;
+the current picker/open support is still limited to declared providers.
+Knowledge projects the URI directly, without a provider-kind mapping or
+cached title. Task dependencies retain their own cycle and symmetry rules.
+Migration, duplicate, self-link, cascade and snapshot tests are included;
+full build and native acceptance remain pending.

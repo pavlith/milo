@@ -221,3 +221,15 @@ references and extending provider coverage are separate changes. No new graph
 database, permissions, dependencies or schema migrations are introduced.
 Frontend regression tests cover canonical matches, malformed provider replies,
 cancellation and rejected open requests; runtime/build verification is pending.
+
+## LC08b — canonical task resource links
+
+My Tasks persists external targets as canonical ResourceRef URIs, with the
+single references predicate. The domain owns link identity and cached display
+title; Knowledge derives edges directly from the persisted URI. The schema
+version 9 migration converts existing version 8 links transactionally without
+resetting profiles. No legacy wire alias is retained. The generic link store
+can represent document blocks, records and future resource types; current UI
+search/open coverage and grants remain unchanged until provider unification.
+Task dependency rules, cascade deletion, duplicate checks and the shared
+64-edge bound are retained. Go regression tests are added; execution pending.
