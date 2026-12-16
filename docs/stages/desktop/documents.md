@@ -216,8 +216,10 @@ or discarding it. Exact block-address search includes the anchor; the
 reference picker also accepts a block ID or canonical address. If the
 current draft no longer contains it, navigation reports missing rather
 than reloading. Existing separately opened new: draft routes are not
-canonicalized by this change. Browser acceptance and editor split/merge/
-paste/undo tests remain required.
+canonicalized by this change. Added headless ProseMirror split/join/history and attribute-policy tests,
+including save-time allocation for a copied draft without HTML identity.
+These are not browser tests of the Tiptap command and clipboard pipeline;
+real split/merge/paste/undo and cross-tab focus acceptance remain required.
 
 ## Verification
 

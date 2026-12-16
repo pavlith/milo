@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openObjectEditor } from "@milo-platform/workbench/editors/object-editor";
+import { createEditorAnchors } from "../src/lib/modules/plugins/editor-anchors.ts";
 import { EditorManager } from "@milo-platform/workbench/editors/manager";
 import { serializeEditorWorkspace } from "@milo-platform/workbench/editors/persistence";
 import { EditorRegistry } from "@milo-platform/workbench/editors/registry";
@@ -671,4 +672,23 @@ test("object editor uses owned registrations and preserves existing resource tab
     assert.equal(openObjectEditor(editor, ownerId, resource(), "reuse-resource").id, first.id);
     registry.removeOwner(ownerId);
     assert.equal(openObjectEditor(editor, ownerId, resource()), undefined);
+});
+
+test("deep-link anchor reuses a dirty resource tab without altering its identity", () => {
+    const { editor, report } = fixture();
+    const source = editor.open(resource("alpha"));
+    const target = editor.openBeside(resource("beta"));
+    report(target.id);
+    editor.focusTab(source.id);
+    const opened = openObjectEditor(editor, ownerId, resource("beta"), "reuse-resource");
+    assert.equal(opened.id, target.id);
+    const anchors = createEditorAnchors();
+    const values = [];
+    anchors.publish(editor.context(opened.id), "block-1");
+    anchors.subscribe(editor.context(target.id), value => values.push(value.value));
+    assert.deepEqual(values, ["block-1"]);
+    assert.equal(editor.focusedGroup.id, target.groupId);
+    assert.equal(editor.focusedGroup.tabs[0].dirty, true);
+    assert.equal(editor.focusedGroup.tabs[0].resource, "beta");
+    assert.equal(editor.state.groups.flatMap(group => group.tabs).length, 2);
 });
