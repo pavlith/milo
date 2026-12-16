@@ -173,6 +173,20 @@ func TestPeerResourceResolver(t *testing.T) {
 					t.Fatalf("native resource API accepted %s: %s", request.method, request.payload)
 				}
 			}
+			query, _ := json.Marshal(protocol.ResourceNeighborQuery{Ref: refs[0], Direction: "outgoing"})
+			nativeRelations := w.ResourceRequest(t.Context(), protocol.ResourceRelationsMethod, string(query))
+			var relationPage protocol.ResourceNeighborPage
+			if indexed {
+				if nativeRelations.Error != nil || protocol.Decode([]byte(nativeRelations.JSON), &relationPage) != nil ||
+					!relationPage.ValidFor(protocol.ResourceNeighborQuery{Ref: refs[0], Direction: "outgoing"}) || relationPage.Supported {
+					t.Fatalf("resolve-only provider relations: %+v", nativeRelations)
+				}
+			} else if nativeRelations.Error == nil {
+				t.Fatal("relations exposed without Knowledge service")
+			}
+			if peer := w.Call(t.Context(), fixture, sourceToken, protocol.ResourceRelationsMethod, string(query)); peer.Error == nil {
+				t.Fatal("peer gained native relations access")
+			}
 			if reply := w.Call(t.Context(), owner, targetToken, integrationResolve, encode(refs[:1])); reply.Error == nil || reply.Error.Code != protocol.PermissionDenied {
 				t.Fatalf("missing consumer opt-in: %+v", reply)
 			}

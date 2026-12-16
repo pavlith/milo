@@ -3,9 +3,11 @@ package plugins
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/pavlith/milo/sdk/go/protocol"
+	"github.com/pavlith/milo/services/knowledge"
 )
 
 // ResourceRequest is a native Workbench-only transport for explicitly selected
@@ -15,12 +17,34 @@ func (w *Workbench) ResourceRequest(parent context.Context, method, payload stri
 	if len(payload) > protocol.MaxDataRequest || !json.Valid([]byte(payload)) {
 		return Reply{Error: invalid()}
 	}
-	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
+	timeout := 5*time.Second
+	if method == protocol.ResourceRelationsMethod { timeout = 20*time.Second }
+	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	raw := json.RawMessage(payload)
 	var result any
 	var failure *protocol.Error
 	switch method {
+	case protocol.ResourceRelationsMethod:
+		var req protocol.ResourceNeighborQuery
+		if protocol.Decode(raw, &req) != nil || !req.Valid() { return Reply{Error: invalid()} }
+		if w.host.services.Knowledge == nil { return Reply{Error: unavailable()} }
+		// Limit the native resource API to owners/types explicitly opted into
+		// universal resource resolution, including every returned endpoint.
+		authorize := func(ref protocol.ResourceRef) bool {
+			target, _ := w.host.resourceResolver(ref)
+			return target != nil
+		}
+		page, err := w.host.services.Knowledge.ResourceNeighbors(ctx, req, authorize)
+		switch {
+		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+			return Reply{Error: cancelled()}
+		case errors.Is(err, knowledge.ErrInvalid):
+			return Reply{Error: invalid()}
+		case err != nil:
+			return Reply{Error: unavailable()}
+		}
+		result = page
 	case integrationDiscover:
 		var req protocol.Capability
 		if protocol.Decode(raw, &req) != nil || req.ID != protocol.ResourceReferencesCapabilityID || req.Version != 1 {

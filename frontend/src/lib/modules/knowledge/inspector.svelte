@@ -8,7 +8,8 @@
     import { resourceAddress } from "./discovery";
     import { useActions } from "@milo-platform/workbench/actions/context";
     import { openGraphID } from "./contributions";
-    import { KnowledgeBacklinks, KnowledgeInspect } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
+    import { knowledgeRelations } from "./resources";
+    import { KnowledgeInspect } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
 
     import { parseResourceRef, resourceURI, type ResourceProjection as Resource } from "@milo-platform/plugin-ui/resource";
     type Inspection = {
@@ -118,17 +119,18 @@
 
     async function loadBacklinks(more = false) {
         if (!result || busy || searching) return;
-        const selected = uri(result.resource.ref);
+        const selected = result.resource.ref;
         const previous = more ? backlinks : undefined;
         const request = new AbortController();
         controller = request;
         busy = true;
         failed = false;
-        backlinks = undefined;
+        if (!more) backlinks = undefined;
         try {
-            const data = await KnowledgeBacklinks(selected, previous?.next ?? 0).cancelOn(request.signal);
+            const response = await knowledgeRelations({ ref: selected, direction: "incoming", after: previous?.next ?? 0 }, request.signal);
             if (!request.signal.aborted) {
-                const page = JSON.parse(data) as BacklinkPage;
+                const page: BacklinkPage = { items: response.items.map(item => ({ kind: item.relation.kind, resource: item.resource })),
+                    next: response.next, incomplete: response.incomplete };
                 const unique = new Map<string, Neighbor>();
                 for (const edge of [...(previous?.items ?? []), ...page.items]) unique.set(edge.kind + ":" + uri(edge.resource.ref), edge);
                 backlinks = { ...page, items: [...unique.values()], incomplete: page.incomplete || !!previous?.incomplete };

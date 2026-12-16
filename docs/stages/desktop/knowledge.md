@@ -442,3 +442,27 @@ emphasizes selected incident edges. Positions and viewport survive toggles.
 
 Added facet/projection tests. No new dependencies, migrations, backend or
 SDK changes. Frontend checks and Linux desktop acceptance pending.
+
+## LC10c — universal native resource neighbors
+
+The existing trusted Workbench ResourceRequest transport accepts the narrow
+resource.relations method. ResourceNeighborQuery selects one canonical ref,
+direction and continuation. Each result includes the full directed relation
+and the verified live neighbor projection. Pages have at most eight candidate
+edges, distinguish unsupported outgoing providers and incomplete results, and
+indicate whether discovery used the existing incoming index.
+
+Incoming queries reuse Backlinks, including verification against the source
+provider's current domain snapshot. They do not scan unindexed domain stores.
+Outgoing queries reuse the live graph snapshot reader, sorting by target URI
+and predicate. A SHA-256 fingerprint binds continuations to the selected
+identity, revision and complete edge set; a changed snapshot requires restart.
+There is no cross-provider atomic snapshot, and unversioned providers cannot
+promise the source stays unchanged during target reads. Missing targets are
+omitted; denied or failed reads mark the page incomplete. Empty pages may
+have a continuation because pagination counts candidates, not disclosed rows.
+
+Both endpoints must opt into universal resource resolution. The API remains
+native-only; peer frames and agent tools cannot call it. Reading does not
+refresh or mutate the index. Explicit Inspect/RefreshRelations still performs
+index reconciliation. No schema or provider manifest changes are required.

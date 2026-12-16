@@ -121,3 +121,48 @@ export function validResourceRelation(value: unknown, source?: ResourceRef): val
 export function resourceRelationKey(relation: ResourceRelation): string {
     return validResourceRelation(relation) ? JSON.stringify([resourceURI(relation.source), resourceURI(relation.target), relation.kind]) : "";
 }
+
+export const resourceRelationsMethod = "resource.relations";
+export const resourceNeighborPageSize = 8;
+export type ResourceNeighborDirection = "incoming" | "outgoing";
+export type ResourceNeighborQuery = { ref: ResourceRef; direction: ResourceNeighborDirection; after: number; snapshot?: string };
+export type ResourceNeighbor = { relation: ResourceRelation; resource: ResourceProjection };
+export type ResourceNeighborPage = {
+    ref: ResourceRef; direction: ResourceNeighborDirection; items: ResourceNeighbor[];
+    next: number; snapshot: string; indexed: boolean; supported: boolean; incomplete: boolean;
+};
+const snapshotPattern = /^[a-f0-9]{64}$/;
+function validSnapshot(value: unknown): value is string { return matches(value, snapshotPattern, 64); }
+export function validResourceNeighborQuery(q: unknown): q is ResourceNeighborQuery {
+    if (!object(q) || !onlyKeys(q, ["ref", "direction", "after", "snapshot"]) || !projectionRef(q.ref) ||
+        typeof q.after !== "number" || !Number.isSafeInteger(q.after) || q.after < 0) return false;
+    const empty = q.snapshot === undefined || q.snapshot === "";
+    return q.direction === "incoming" ? empty : q.direction === "outgoing" && q.after < 1024 &&
+        (q.after === 0 ? empty : q.after % resourceNeighborPageSize === 0 && validSnapshot(q.snapshot));
+}
+export function parseResourceNeighborPage(value: unknown, q: ResourceNeighborQuery): ResourceNeighborPage | undefined {
+    if (!validResourceNeighborQuery(q) || !object(value) ||
+        !onlyKeys(value, ["ref", "direction", "items", "next", "snapshot", "indexed", "supported", "incomplete"]) ||
+        !projectionRef(value.ref) || !sameRef(value.ref, q.ref) || value.direction !== q.direction ||
+        value.indexed !== (q.direction === "incoming") || typeof value.supported !== "boolean" ||
+        typeof value.incomplete !== "boolean" || !Array.isArray(value.items) || value.items.length > resourceNeighborPageSize ||
+        typeof value.next !== "number" || !Number.isSafeInteger(value.next) || value.next < 0 ||
+        (value.next !== 0 && value.next <= q.after)) return;
+    if (value.indexed) {
+        if (!value.supported || value.snapshot !== "") return;
+    } else if (!validSnapshot(value.snapshot) || (q.after !== 0 && value.snapshot !== q.snapshot) ||
+        (value.next !== 0 && (value.next !== q.after + resourceNeighborPageSize || value.next >= 1024))) return;
+    if (!value.supported && (value.items.length || value.next || value.incomplete)) return;
+    const seen = new Set<string>();
+    for (const item of value.items) {
+        if (!object(item) || !onlyKeys(item, ["relation", "resource"]) ||
+            !validResourceRelation(item.relation) || !validResourceProjection(item.resource)) return;
+        const r = item.relation;
+        if (value.indexed ? !sameRef(r.target, q.ref) || !sameRef(r.source, item.resource.ref)
+            : !sameRef(r.source, q.ref) || !sameRef(r.target, item.resource.ref)) return;
+        const key = resourceRelationKey(r);
+        if (seen.has(key)) return;
+        seen.add(key);
+    }
+    return value as unknown as ResourceNeighborPage;
+}
