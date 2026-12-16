@@ -43,6 +43,7 @@
         busy = true;
         onStatus(dirty, true);
         failed = false;
+        let stage = "save contact";
         try {
             if (modal) {
                 await client.saveDraft(snapshot, image !== baselineAvatar ? image : undefined);
@@ -54,13 +55,18 @@
                     baseline = fingerprint(snapshot);
                 }
                 if (image !== baselineAvatar) {
+                    stage = "save avatar";
                     await client.avatar(snapshot, image);
                     draft.revision++;
                     baselineAvatar = image;
                 }
             }
+            stage = "complete contact save";
             saved(snapshot);
-        } catch { failed = true; }
+        } catch (error) {
+            console.error("Contacts: " + stage + " failed", error);
+            failed = true;
+        }
         finally { busy = false; }
     }
 </script>
