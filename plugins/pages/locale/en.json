@@ -19,7 +19,6 @@
     "new": "New page",
     "save": "Save page",
     "remove": "Delete page",
-    "search": "Search pages",
     "find": "Find",
     "more": "Load more",
     "loading": "Loading pages…",
@@ -126,7 +125,7 @@
     "collectionReload": "Discard draft and reload",
     "collectionWriteFailed": "Change failed or outcome is uncertain. Draft retained; reload before any further changes.",
     "collectionInvalid": "Check the entered values.",
-    "collectionCanonical": "Collection saved, but the tab address could not be updated. Retry or reopen from the sidebar.",
+    "collectionCanonical": "Collection saved, but the tab address could not be updated. Retry or reopen it from Search.",
     "actions": "Actions",
     "rename": "Rename",
     "viewOptions": "View options",
@@ -232,6 +231,5 @@
     "treeDeleteConfirm": "Delete the empty folder “{0}”?",
     "treeExpand": "Expand",
     "treeCollapse": "Collapse",
-    "treeRefresh": "Refresh",
     "treeFailed": "Could not change the page tree. Refresh and check whether the operation completed before retrying."
 }

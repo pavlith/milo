@@ -10,13 +10,17 @@ export type Summary = Ref & { title: string; created: number; updated: number };
 export type Document = Summary & { content: RichDocument };
 type Header = Summary & { size: number };
 type Chunk = Ref & { offset: number; size: number; data: string };
-export type Page = { items: Summary[]; next: string };
 export type TreeKind = "page" | "folder";
 export type TreeEntry = Ref & { parent: string; kind: TreeKind; title: string; hasChildren: boolean };
 export type TreePage = { items: TreeEntry[]; next: string };
 const readBytes = 32768, writeBytes = 4096;
 
 export type ReferenceMatch = { uri: string; label: string };
+
+export function validTreeTitle(title: string) {
+    const trimmed = title.trim();
+    return !!trimmed && new TextEncoder().encode(trimmed).length <= 220 && !/[\x00-\x1f\x7f-\x9f]/.test(title);
+}
 
 export function documentResource(value: string) {
     const fresh = value.startsWith("new:");
@@ -43,7 +47,6 @@ export function documentClient(transport: OwnedTransport) {
     return {
         subscribeResource,
         previewResource: (uri: string, signal?: AbortSignal) => previewResource(transport.integrations, uri, signal),
-        list: (search = "", after = "", signal?: AbortSignal) => query<Page>("list", { search, after }, signal),
         tree: (parent = "", after = "", signal?: AbortSignal) => query<TreePage>("tree-list", { parent, after }, signal),
         treePath: (id: string, signal?: AbortSignal) => query<string[]>("tree-path", { id }, signal),
         async createTreeEntry(kind: TreeKind, parent: string, title: string) {

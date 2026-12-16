@@ -3,9 +3,11 @@
     import type { connect, ActiveResource } from "@milo-platform/plugin-ui";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
+    import ModalLayout from "@milo-platform/ui/modal-layout";
     import Sidebar from "./sidebar.svelte";
     import Editor from "./editor.svelte";
     import CollectionEditor from "./collection-editor.svelte";
+    import FolderDialog from "./folder-dialog.svelte";
     import { collectionClient } from "./collections";
     import { documentClient, owner } from "./client";
     import { translator } from "./i18n";
@@ -21,8 +23,16 @@
         {@const client = documentClient(bridge)}
         {@const collections = collectionClient(bridge)}
         {#if bridge.surface.kind === "view"}
-            <Sidebar {client} {collections} {locale} activeCollection={resources.find(item => item.id === owner + ".collection-editor")?.resource} active={resources.find(item => item.id === owner + ".editor")?.resource}
+            <Sidebar {client} {locale} active={resources.find(item => item.id === owner + ".editor")?.resource}
                 onDataChanged={bridge.onDataChanged} onRefresh={bridge.onRefresh} onChanged={bridge.dataChanged} />
+        {:else if bridge.surface.kind === "dialog" && bridge.surface.id === owner + ".new-folder-dialog"}
+            <ModalLayout embedded>
+                <FolderDialog {client} t={translator(locale)} onStatus={bridge.setDialogStatus}
+                    cancel={bridge.requestDialogClose} saved={() => {
+                        bridge.dataChanged();
+                        bridge.completeDialog();
+                    }} />
+            </ModalLayout>
         {:else if bridge.surface.id === owner + ".collection-editor" && bridge.surface.resource}
             {#key bridge.surface.resource}
                 <CollectionEditor client={collections} documents={client} {locale} resource={bridge.surface.resource} onResourceAnchor={bridge.onResourceAnchor}

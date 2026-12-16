@@ -189,6 +189,13 @@
                 "acceptsArguments": true
             },
             {
+                "id": "pavlith.document.new-folder",
+                "title": "New folder",
+                "titleKey": "treeNewFolder",
+                "icon": "folder",
+                "dialog": "pavlith.document.new-folder-dialog"
+            },
+            {
                 "id": "pavlith.document.tree-rename",
                 "title": "Rename folder",
                 "titleKey": "rename",
@@ -220,6 +227,14 @@
                 "placement": "create"
             },
             {
+                "id": "pavlith.document.sidebar-new-folder",
+                "title": "New folder",
+                "titleKey": "treeNewFolder",
+                "target": "pavlith.document.sidebar",
+                "action": "pavlith.document.new-folder",
+                "placement": "create"
+            },
+            {
                 "id": "pavlith.document.sidebar-new-collection",
                 "title": "New collection",
                 "titleKey": "collectionNew",
@@ -229,6 +244,14 @@
                     "resource": "new:{newId}"
                 },
                 "placement": "create"
+            }
+        ],
+        "dialogs": [
+            {
+                "id": "pavlith.document.new-folder-dialog",
+                "title": "New folder",
+                "titleKey": "treeNewFolder",
+                "compact": true
             }
         ],
         "searchProviders": [

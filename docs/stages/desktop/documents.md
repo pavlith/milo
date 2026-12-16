@@ -553,3 +553,5 @@ revision-bound record cursors and the final embed revision check.
 ## Pages: hierarchical navigation and plugin naming
 
 The plugin is presented as Pages (Страницы), with source under `plugins/pages`, a `pages` executable and `pages:verify` / `pages:package` tasks. Existing canonical owner/type identities and SQLite storage paths remain unchanged to preserve saved resource references. The Primary Sidebar uses the shared tree components with nested pages and folders. Deleting a parent page promotes its children; deleting a nonempty folder is rejected. Native acceptance remains pending.
+
+The Workbench header provides the Pages title, refresh control and Create menu. The sidebar body shows the page and folder tree. Create a root folder from the header menu, and find existing pages and collections through Command Center search. Pages verification and packaging, all 384 frontend tests and localization validation passed. A GTK4/WebKit fixture with mock data verified the tree-only sidebar, nested page selection and root folder creation followed by tree refresh.
