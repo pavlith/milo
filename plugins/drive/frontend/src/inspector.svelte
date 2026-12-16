@@ -5,28 +5,33 @@
     import { validResourceID } from "@milo-platform/plugin-ui/workspace";
     import FileIcon from "@lucide/svelte/icons/file";
     import FolderIcon from "@lucide/svelte/icons/folder";
-    import { driveClient, sizeLabel } from "../../shared/client";
+    import { sizeLabel } from "../../shared/client";
+    import { desktopClient, isCloudEntry, rootFor } from "../../shared/desktop-client";
+    import { resourceKey } from "../../shared/desktop-presentation";
     import { translator, type Locale } from "../../shared/i18n";
 
     let { resource, locale, bridge }: {
         resource?: string; locale: Locale; bridge: Awaited<ReturnType<typeof connect>>;
     } = $props();
-    const client = $derived(driveClient(bridge));
+    const client = $derived(desktopClient(bridge));
+    const validEntry = (id: string) => validResourceID(id) || /^yd:[0-9a-f]{32}$/.test(id);
     const t = $derived(translator(locale));
     const formatter = $derived(new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }));
 
     async function load(id: string, signal: AbortSignal) {
-        if (!validResourceID(id)) return null;
+        if (!validEntry(id)) return null;
         const entry = await client.entry(id, signal);
-        const parent = entry.parent ? await client.entry(entry.parent, signal) : undefined;
-        return { entry, parentName: parent?.name ?? t("home") };
+        const parentID = entry.parent || rootFor(id);
+        const key = resourceKey(parentID);
+        const parentName = key ? t(key) : (await client.entry(parentID, signal)).name;
+        return { entry, parentName, parentID };
     }
 </script>
 
-<EntityDetails resource={resource && validResourceID(resource) ? resource : undefined} {load}
+<EntityDetails resource={resource && validEntry(resource) ? resource : undefined} {load}
     onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
     loading={t("loading")} empty={t("selectDetails")} failed={t("failed")} retry={t("retry")}>
-    {#snippet children({ entry, parentName })}
+    {#snippet children({ entry, parentName, parentID })}
         {@const Icon = entry.kind === "folder" ? FolderIcon : FileIcon}
         <ContentHeader label={entry.name} title={entry.name}>
             {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
@@ -38,11 +43,11 @@
             </AttributePresenter>
             {#if entry.kind === "file"}
                 <AttributePresenter label={t("size")} text={sizeLabel(entry.size, locale)} />
-                <AttributePresenter label={t("version")} text={entry.version} />
+                {#if !isCloudEntry(entry.id)}<AttributePresenter label={t("version")} text={entry.version} />{/if}
             {/if}
             <AttributePresenter label={t("folder")}>
                 {#snippet value()}
-                    <EntityLink onclick={() => void client.open(entry.parent || "root").catch(() =>
+                    <EntityLink onclick={() => void client.open(parentID).catch(() =>
                         bridge.notify({ severity: "error", title: t("actionFailed") }).catch(() => {}))}>{parentName}</EntityLink>
                 {/snippet}
             </AttributePresenter>
