@@ -1,6 +1,7 @@
 import { resourceURI, validResourceRef, validResourceProjection, validResourceRelation, resourceRelationKey, type ResourceRelation, type ResourceProjection, type ResourceRef } from "@milo-platform/plugin-ui/resource";
 import type { LiveResourcePresentation } from "@milo-platform/plugin-ui/integrations";
 import type { GraphNode, GraphEdge } from "@milo-platform/view/graph";
+import { relationLabel, type RelationPresentation } from "./relation-presentation.ts";
 
 export type KnowledgeGraphResult = {
     seed: ResourceRef;
@@ -58,8 +59,12 @@ export function graphNodes(graph: KnowledgeGraphResult, presentation: ReadonlyMa
             detail, icon: current?.icon ?? meta?.icon, status };
     });
 }
-export function graphEdges(graph: KnowledgeGraphResult): GraphEdge[] {
-    return graph.edges.map(edge => ({ source: resourceURI(edge.source), target: resourceURI(edge.target), kind: edge.kind }));
+export function graphEdges(graph: KnowledgeGraphResult, presentation: ReadonlyMap<string, RelationPresentation> = new Map(), locale = "en"): GraphEdge[] {
+    return graph.edges.map(edge => {
+        const label = relationLabel(presentation, edge.source.owner, edge.kind, "outgoing", locale);
+        return { source: resourceURI(edge.source), target: resourceURI(edge.target), kind: edge.kind,
+            ...(label !== edge.kind ? { label } : {}) };
+    });
 }
 
 export type GraphNeighbor = { id: string; title: string; kind: string };

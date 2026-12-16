@@ -4,7 +4,8 @@
     import { Graph, type GraphCanvasState } from "@milo-platform/view/graph";
     import { useActions } from "@milo-platform/workbench/actions/context";
     import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
-    import { resourceURI } from "@milo-platform/plugin-ui/resource";
+    import { parseResourceRef, resourceURI } from "@milo-platform/plugin-ui/resource";
+    import { readRelationTypes, relationLabel, type RelationCatalog } from "./relation-presentation";
     import { language, t } from "$lib/i18n";
     import { nativePlugins } from "$lib/platform/plugins";
     import { pluginText } from "../plugins/localization";
@@ -26,6 +27,7 @@
     let seed = $derived(tab.resource ?? "");
     let graph = $state.raw(session.graph);
     let presentation = $state.raw(session.presentation);
+    let relationPresentation = $state.raw(session.relationPresentation);
     let selectedNode = $state(session.selected);
     let depth = $state(session.depth);
     let direction = $state<GraphDirection>(session.direction);
@@ -42,7 +44,7 @@
     let controller: AbortController | undefined;
     let navigation: AbortController | undefined;
     let nodes = $derived(graph ? graphNodes(graph, presentation, $language, live) : []);
-    let edges = $derived(graph ? graphEdges(graph) : []);
+    let edges = $derived(graph ? graphEdges(graph, relationPresentation, $language) : []);
     let selected = $derived(graph?.nodes.find(node => resourceURI(node.resource.ref) === selectedNode)?.resource);
     let selectedGraphNode = $derived(nodes.find(node => node.id === selectedNode));
     let selectedPresentation = $derived(live.get(selectedNode));
@@ -146,9 +148,11 @@
             const next = parseGraph(JSON.parse(data), address);
             if (request.signal.aborted) return;
             const types = new Map<string, TypePresentation>();
+            let relations: RelationCatalog = new Map();
             try {
                 const catalog = await nativePlugins.connect();
                 const packages = await catalog.List().cancelOn(request.signal);
+                relations = readRelationTypes(packages ?? []);
                 for (const item of packages ?? []) {
                     if (item.state !== "active") continue;
                     for (const provider of item.manifest.capabilities?.provides ?? []) {
@@ -160,6 +164,7 @@
             } catch { /* Optional presentation. */ }
             if (request.signal.aborted) return;
             presentation = session.presentation = types;
+            relationPresentation = session.relationPresentation = relations;
             appliedDepth = session.depth = requestedDepth;
             appliedDirection = session.direction = requestedDirection;
             commitGraph(next, new Map());
@@ -266,19 +271,21 @@
                     {#if opening}<p role="status">{$t("pane.loading")}</p>{/if}
                     {#if openFailed}<p role="alert">{$t("knowledge.openFailed")}</p>{/if}
                     <p class="hint">{$t("knowledge.graphNeighborScope")}</p>
-                    {#snippet links(title: string, items: typeof neighbors.incoming)}
+                    {#snippet links(title: string, items: typeof neighbors.incoming, direction: "incoming" | "outgoing")}
                         <section class="relations">
                             <h4>{title} ({items.length})</h4>
                             {#if !items.length}<p class="hint">{$t("knowledge.graphNoNeighbors")}</p>{/if}
                             {#each items as item (JSON.stringify([item.id, item.kind]))}
                                 <button type="button" class="neighbor" disabled={busy || opening} onclick={() => select(item.id)}>
-                                    <span>{nodes.find(node => node.id === item.id)?.label ?? item.title}</span><small class="hint">{item.kind}</small>
+                                    <span>{nodes.find(node => node.id === item.id)?.label ?? item.title}</span><small class="hint" title={item.kind}>{relationLabel(relationPresentation,
+                                        direction === "incoming" ? parseResourceRef(item.id)?.owner ?? "" : selected?.ref.owner ?? "",
+                                        item.kind, direction, $language)}</small>
                                 </button>
                             {/each}
                         </section>
                     {/snippet}
-                    {@render links($t("knowledge.incoming"), neighbors.incoming)}
-                    {@render links($t("knowledge.outgoing"), neighbors.outgoing)}
+                    {@render links($t("knowledge.incoming"), neighbors.incoming, "incoming")}
+                    {@render links($t("knowledge.outgoing"), neighbors.outgoing, "outgoing")}
                 {/if}
             </aside>
         </div>

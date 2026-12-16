@@ -34,12 +34,27 @@ export interface CapabilityProvider {
     "version": number;
     "resourceType"?: string;
     "presentation"?: ResourceTypePresentation | null;
+    "relationTypes"?: ResourceRelationType[] | null;
     "operations": CapabilityOperation[] | null;
 }
 
 export interface ResourceTypePresentation {
     "title": string;
     "titleKey"?: string;
+    "icon"?: string;
+}
+
+export interface ResourceRelationType {
+    "kind": string;
+    "family"?: boolean;
+    "presentation": RelationTypePresentation;
+}
+
+export interface RelationTypePresentation {
+    "title": string;
+    "titleKey"?: string;
+    "inverseTitle": string;
+    "inverseTitleKey"?: string;
     "icon"?: string;
 }
 

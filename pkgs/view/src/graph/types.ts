@@ -8,7 +8,7 @@ export type GraphNode = {
     status?: string;
     depth: number;
 };
-export type GraphEdge = { source: string; target: string; kind: string };
+export type GraphEdge = { source: string; target: string; kind: string; label?: string };
 export type GraphPoint = { x: number; y: number };
 export type GraphLabels = {
     canvas: string;

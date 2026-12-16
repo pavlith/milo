@@ -1,4 +1,10 @@
 {
+    "knowledgeRelationBlocks": "Blocks",
+    "knowledgeRelationBlocksInverse": "Blocked by",
+    "knowledgeRelationRelated": "Related to",
+    "knowledgeRelationRelatedInverse": "Related to",
+    "knowledgeRelationReferences": "References",
+    "knowledgeRelationReferencesInverse": "Referenced by",
     "agentCreate": "Create task",
     "filters": "Filters",
     "removeFilter": "Remove filter",

@@ -1,4 +1,10 @@
 {
+    "knowledgeRelationBlocks": "Блокирует",
+    "knowledgeRelationBlocksInverse": "Заблокировано задачей",
+    "knowledgeRelationRelated": "Связано с",
+    "knowledgeRelationRelatedInverse": "Связано с",
+    "knowledgeRelationReferences": "Ссылается на",
+    "knowledgeRelationReferencesInverse": "На него ссылается",
     "agentCreate": "Создать задачу",
     "filters": "Фильтры",
     "removeFilter": "Убрать фильтр",

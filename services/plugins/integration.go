@@ -110,6 +110,9 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 		} else if provider.ResourceType != "" || provider.Presentation != nil {
 			return errors.New("resourceType and presentation are reserved for resource reference providers")
 		}
+		if !validRelationTypes(m, provider) {
+			return errors.New("invalid resource relation type metadata")
+		}
 		if provider.ID == protocol.KnowledgeCapabilityID && !validKnowledgeProvider(provider) {
 			return errors.New("invalid host knowledge provider")
 		}

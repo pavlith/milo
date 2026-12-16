@@ -256,6 +256,35 @@
         "provides": [
             {
                 "id": "milo.knowledge.resource",
+                "relationTypes": [
+                    {
+                        "kind": "blocks",
+                        "presentation": {
+                            "title": "Blocks",
+                            "titleKey": "knowledgeRelationBlocks",
+                            "inverseTitle": "Blocked by",
+                            "inverseTitleKey": "knowledgeRelationBlocksInverse"
+                        }
+                    },
+                    {
+                        "kind": "related",
+                        "presentation": {
+                            "title": "Related to",
+                            "titleKey": "knowledgeRelationRelated",
+                            "inverseTitle": "Related to",
+                            "inverseTitleKey": "knowledgeRelationRelatedInverse"
+                        }
+                    },
+                    {
+                        "kind": "references",
+                        "presentation": {
+                            "title": "References",
+                            "titleKey": "knowledgeRelationReferences",
+                            "inverseTitle": "Referenced by",
+                            "inverseTitleKey": "knowledgeRelationReferencesInverse"
+                        }
+                    }
+                ],
                 "version": 1,
                 "operations": [
                     {

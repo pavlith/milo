@@ -1,5 +1,7 @@
 <script lang="ts">
     import { onDestroy } from "svelte";
+    import { nativePlugins } from "$lib/platform/plugins";
+    import { readRelationTypes, relationLabel, type RelationCatalog } from "./relation-presentation";
     import { Button } from "@milo-platform/ui/button";
     import { language, t } from "$lib/i18n";
     import { List, Query } from "../../../../bindings/github.com/pavlith/milo/services/search/workbench";
@@ -31,6 +33,15 @@
     let failed = $state(false);
     let controller: AbortController | undefined;
 
+    let relationPresentation = $state.raw<RelationCatalog>(new Map());
+    async function refreshPresentation(signal: AbortSignal) {
+        try {
+            const catalog = await nativePlugins.connect();
+            signal.throwIfAborted();
+            const packages = await catalog.List().cancelOn(signal);
+            if (!signal.aborted) relationPresentation = readRelationTypes(packages ?? []);
+        } catch { /* Optional metadata; retain canonical kinds on failure. */ }
+    }
     const uri = resourceURI;
     const actions = useActions();
     function loadGraph() {
@@ -51,6 +62,7 @@
         try {
             const data = await KnowledgeInspect(selected, includeRelations).cancelOn(request.signal);
             if (!request.signal.aborted) result = JSON.parse(data) as Inspection;
+            if (includeRelations) await refreshPresentation(request.signal);
         } catch {
             if (!request.signal.aborted) failed = true;
         } finally {
@@ -121,6 +133,7 @@
                 for (const edge of [...(previous?.items ?? []), ...page.items]) unique.set(edge.kind + ":" + uri(edge.resource.ref), edge);
                 backlinks = { ...page, items: [...unique.values()], incomplete: page.incomplete || !!previous?.incomplete };
             }
+            await refreshPresentation(request.signal);
         } catch {
             if (!request.signal.aborted) failed = true;
         } finally {
@@ -192,7 +205,7 @@
             {:else}
                 {#each result.outgoing as edge (edge.kind + ":" + uri(edge.resource.ref))}
                     <button class="edge" type="button" disabled={busy || searching} onclick={() => { address = uri(edge.resource.ref); void inspect(false); }}>
-                        <span class="hint">{edge.kind}</span>
+                        <span class="hint" title={edge.kind}>{relationLabel(relationPresentation, result.resource.ref.owner, edge.kind, "outgoing", $language)}</span>
                         <span>{edge.resource.title}</span>
                         <span class="hint address">{uri(edge.resource.ref)}</span>
                     </button>
@@ -208,7 +221,7 @@
                 {#if !backlinks.items.length}<p class="hint">{$t("knowledge.noBacklinks")}</p>{/if}
                 {#each backlinks.items as edge (edge.kind + ":" + uri(edge.resource.ref))}
                     <button class="edge" type="button" disabled={busy || searching} onclick={() => { address = uri(edge.resource.ref); void inspect(false); }}>
-                        <span class="hint">{edge.kind}</span><span>{edge.resource.title}</span>
+                        <span class="hint" title={edge.kind}>{relationLabel(relationPresentation, edge.resource.ref.owner, edge.kind, "incoming", $language)}</span><span>{edge.resource.title}</span>
                         <span class="hint address">{uri(edge.resource.ref)}</span>
                     </button>
                 {/each}

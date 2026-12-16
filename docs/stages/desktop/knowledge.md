@@ -399,3 +399,20 @@ workspace data. Live metadata subscriptions are reconciled by node identity
 instead of recreated for every expansion. No backend changes, migrations or
 dependencies. Added composition and incremental layout tests; frontend and
 Linux desktop runtime acceptance pending.
+
+## LC10b — plugin-owned relation presentation
+
+A host-only Knowledge provider with relations or relations-page may declare
+optional relationTypes metadata in its own manifest. Each entry describes a
+canonical kind and localized forward/inverse labels, with an optional icon.
+The host checks uniqueness, size, kind grammar, translations and icon names.
+Metadata never grants access, restricts provider snapshots or creates inverse
+edges. Older providers without metadata still display their canonical kinds.
+
+The native graph editor and inspector resolve labels by the source owner and
+kind, including incoming links. Exact kinds win over families; a family named
+relation matches relation-<id> with a nonempty suffix and the longest matching
+family wins. Documents uses this for collection-defined relations, preserving
+each definition's canonical predicate. Per-definition display names are not
+included in public manifest metadata. Tasks and Documents declare their actual
+emitted predicates. No second index, schema migration or agent API is added.

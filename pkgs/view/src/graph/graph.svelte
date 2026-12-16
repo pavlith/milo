@@ -120,7 +120,7 @@
             <svg class="edges" aria-hidden="true" width="1" height="1">
                 <defs><marker id={arrow} markerWidth="7" markerHeight="7" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L7,3 L0,6 Z" fill="currentColor" /></marker></defs>
                 {#each visibleEdges as edge (JSON.stringify([edge.source,edge.target,edge.kind]))}
-                    <line x1={edge.start.x} y1={edge.start.y} x2={edge.end.x} y2={edge.end.y} marker-end={`url(#${arrow})`}><title>{edge.kind}</title></line>
+                    <line x1={edge.start.x} y1={edge.start.y} x2={edge.end.x} y2={edge.end.y} marker-end={`url(#${arrow})`}><title>{edge.label ?? edge.kind}</title></line>
                 {/each}
             </svg>
             {#each nodes as node (node.id)}

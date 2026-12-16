@@ -351,6 +351,72 @@
             },
             {
                 "id": "milo.knowledge.resource",
+                "relationTypes": [
+                    {
+                        "kind": "contains",
+                        "presentation": {
+                            "title": "Contains",
+                            "titleKey": "knowledgeRelationContains",
+                            "inverseTitle": "Contained in",
+                            "inverseTitleKey": "knowledgeRelationContainsInverse"
+                        }
+                    },
+                    {
+                        "kind": "embeds",
+                        "presentation": {
+                            "title": "Embeds",
+                            "titleKey": "knowledgeRelationEmbeds",
+                            "inverseTitle": "Embedded in",
+                            "inverseTitleKey": "knowledgeRelationEmbedsInverse"
+                        }
+                    },
+                    {
+                        "kind": "references",
+                        "presentation": {
+                            "title": "References",
+                            "titleKey": "knowledgeRelationReferences",
+                            "inverseTitle": "Referenced by",
+                            "inverseTitleKey": "knowledgeRelationReferencesInverse"
+                        }
+                    },
+                    {
+                        "kind": "bound-to",
+                        "presentation": {
+                            "title": "Bound to",
+                            "titleKey": "knowledgeRelationBoundTo",
+                            "inverseTitle": "Bound from",
+                            "inverseTitleKey": "knowledgeRelationBoundToInverse"
+                        }
+                    },
+                    {
+                        "kind": "has-view",
+                        "presentation": {
+                            "title": "Has view",
+                            "titleKey": "knowledgeRelationHasView",
+                            "inverseTitle": "View of",
+                            "inverseTitleKey": "knowledgeRelationHasViewInverse"
+                        }
+                    },
+                    {
+                        "kind": "uses-view",
+                        "presentation": {
+                            "title": "Uses view",
+                            "titleKey": "knowledgeRelationUsesView",
+                            "inverseTitle": "Used by",
+                            "inverseTitleKey": "knowledgeRelationUsesViewInverse"
+                        }
+                    },
+                    {
+                        "kind": "relation",
+                        "family": true,
+                        "presentation": {
+                            "title": "Collection relation",
+                            "titleKey": "knowledgeRelationRelation",
+                            "inverseTitle": "Incoming collection relation",
+                            "inverseTitleKey": "knowledgeRelationRelationInverse"
+                        }
+                    }
+                ],
                 "version": 1,
                 "operations": [
                     {
