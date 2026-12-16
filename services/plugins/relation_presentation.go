@@ -28,7 +28,7 @@ func validRelationTypes(m protocol.Manifest, provider protocol.CapabilityProvide
 		}
 		seen[item.Kind] = true
 		p := item.Presentation
-		if p.Icon != "" && !validContributionIcon(p.Icon) && p.Icon != "table" {
+		if !validContributionIcon(p.Icon) {
 			return false
 		}
 		for _, label := range []struct{ title, key string }{{p.Title, p.TitleKey}, {p.InverseTitle, p.InverseTitleKey}} {

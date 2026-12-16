@@ -133,7 +133,7 @@ func validateManifest(m protocol.Manifest, platform string) error {
 }
 
 func validContributionIcon(icon string) bool {
-	return slices.Contains([]string{"", "box", "file", "search", "terminal", "mail", "users", "folder", "tasks", "contact", "building"}, icon)
+	return slices.Contains([]string{"", "box", "file", "search", "terminal", "mail", "users", "folder", "tasks", "contact", "building", "table"}, icon)
 }
 
 func validateContributions(m protocol.Manifest, backend, frontend bool) error {

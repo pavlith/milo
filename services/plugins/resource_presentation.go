@@ -26,7 +26,7 @@ func validResourcePresentation(m protocol.Manifest, p *protocol.ResourceTypePres
 	if p == nil {
 		return true
 	}
-	if !validResourceTypeTitle(p.Title) || (!validContributionIcon(p.Icon) && p.Icon != "table") ||
+	if !validResourceTypeTitle(p.Title) || !validContributionIcon(p.Icon) ||
 		validateTranslation(m, p.TitleKey, 160) != nil {
 		return false
 	}

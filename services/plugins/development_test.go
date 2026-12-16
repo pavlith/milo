@@ -6,7 +6,42 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/pavlith/milo/sdk/go/protocol"
 )
+
+func TestFirstPartyLinuxManifests(t *testing.T) {
+	paths, err := filepath.Glob("../../plugins/*/manifest.json")
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("find first-party manifests: %v", err)
+	}
+	for _, path := range paths {
+		dir := filepath.Dir(path)
+		t.Run(filepath.Base(dir), func(t *testing.T) {
+			root, err := os.OpenRoot(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer root.Close()
+			data, err := readBounded(root, "manifest.json", maxManifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var manifest protocol.Manifest
+			if err := protocol.Decode(data, &manifest); err != nil {
+				t.Fatal(err)
+			}
+			if err := loadDictionaries(&manifest, func(name string) ([]byte, error) {
+				return readPackageDictionary(root, name)
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if err := validateManifest(manifest, "linux-amd64"); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
 
 func TestDevelopmentPackageOverridesInstalledCopyAndStartsActive(t *testing.T) {
 	root := t.TempDir()
