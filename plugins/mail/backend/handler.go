@@ -92,6 +92,7 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 			ID + ".reference-search": messageReferences(current, false),
 			ID + ".reference-open": messageReferences(current, true),
 			ID + ".knowledge-resolve": resolveKnowledge(current),
+			ID + ".knowledge-index-changes": knowledgeIndexChanges(current),
 		},
 		Actions: map[string]func(context.Context, map[string]string) error{
 			ID + ".imap-add":      jobs.action(current, "add"),

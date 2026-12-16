@@ -17,6 +17,7 @@ func contactIntegrations() map[string]func(*Store, context.Context, json.RawMess
 		"reference-search": searchReferences,
 		"reference-open":   openReference,
 		"knowledge-resolve": resolveKnowledge,
+		"knowledge-index-changes": knowledgeIndexChanges,
 	}
 }
 

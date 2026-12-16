@@ -287,6 +287,10 @@
                     {
                         "name": "resolve",
                         "handler": "pavlith.contact.knowledge-resolve"
+                    },
+                    {
+                        "name": "index-changes",
+                        "handler": "pavlith.contact.knowledge-index-changes"
                     }
                 ],
                 "presentation": {

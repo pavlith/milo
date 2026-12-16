@@ -51,7 +51,7 @@ CREATE INDEX contact_memberships_group ON contact_memberships(group_id,contact);
 CREATE TABLE contact_aliases(old_id TEXT PRIMARY KEY, contact TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE);
 `
 
-var migrations = []string{schema, cardDAVSchema}
+var migrations = []string{schema, cardDAVSchema, indexChangesSchema}
 
 func Open(ctx context.Context, dir string) (*Store, error) {
 	db, err := local.OpenSQLiteDatabase(ctx, dir, "contacts.sqlite")

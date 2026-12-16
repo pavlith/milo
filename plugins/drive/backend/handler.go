@@ -24,6 +24,7 @@ func handler(open func(context.Context, string) (*Store, error), desktop bool) m
 			"reference-search": searchReferences,
 			"reference-open": openReference,
 			"knowledge-resolve": resolveKnowledge,
+			"knowledge-index-changes": knowledgeIndexChanges,
 		},
 		Actions: map[string]func(*Store, context.Context, map[string]string) error{
 			"folder":        local.ActionJSON((*Store).Folder),

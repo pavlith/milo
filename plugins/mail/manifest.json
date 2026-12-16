@@ -237,6 +237,10 @@
                     {
                         "name": "resolve",
                         "handler": "pavlith.mail.knowledge-resolve"
+                    },
+                    {
+                        "name": "index-changes",
+                        "handler": "pavlith.mail.knowledge-index-changes"
                     }
                 ]
             },

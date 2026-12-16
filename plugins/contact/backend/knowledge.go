@@ -17,16 +17,11 @@ func resolveKnowledge(s *Store, ctx context.Context, input json.RawMessage) (pro
 	}
 	var title string
 	var revision int
-	var canonical string
-	err := s.db.QueryRowContext(ctx, `SELECT id,name,revision FROM contacts
- WHERE id=coalesce((SELECT contact FROM contact_aliases WHERE old_id=?),?)`, ref.ID, ref.ID).Scan(&canonical, &title, &revision)
+	// Knowledge identities are exact. A merged-away ID is retired, while
+	// the ordinary contact opener can still follow its domain alias.
+	err := s.db.QueryRowContext(ctx, "SELECT name,revision FROM contacts WHERE id=?", ref.ID).Scan(&title, &revision)
 	result := protocol.ResourceLookup{Status: "missing"}
 	if err == nil {
-		// Alias reconciliation is deferred; do not mark a merged ID missing
-		// or silently create a second canonical contact.
-		if canonical != ref.ID {
-			return protocol.IntegrationResult{}, unavailable()
-		}
 		result.Status = "found"
 		result.Resource = &protocol.ResourceProjection{Ref: ref, Title: title, Revision: strconv.Itoa(revision)}
 	} else if !errors.Is(err, sql.ErrNoRows) {

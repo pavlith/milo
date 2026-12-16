@@ -688,3 +688,25 @@ no payload. The final guarded encoder rechecks scope, shape and grant
 lifetime; the returned exact JSON and byte/token counts are local only.
 The caller must bind the actual recipient and recheck authorization before
 egress. No new transport, content access, dependencies or schema changes.
+
+
+## K05b.2b — Contacts, Mail and Drive metadata feeds
+
+All five native resource providers now opt in to automatic index changes.
+Contacts migration three, Mail migration two and Drive migration five add
+transactional coalescing feeds using the shared SDK local journal reader.
+Contacts indexes canonical names only. A merged-away identity resolves as
+missing for Knowledge; domain opening continues to follow the contact alias.
+Existing aliases are seeded for cache cleanup. Mail indexes normalized
+subjects of locally stored messages only; account/folder cascades generate
+deletion changes, flag-only updates do not. No mail body, sender address,
+draft or credential data is copied. Drive indexes local entry names only;
+parent/trashed changes enqueue descendants through a recursive SQL query.
+Live ancestry remains authoritative for trash and restoration. Cloud paths
+and file contents are not enumerated or copied. Large subtree changes may
+enqueue many identifiers in one transaction; the host consumes four per page.
+Task notes and additional contact/mail/file content remain deliberately
+deferred pending stronger content policy and revision guarantees.
+No new host schema, agent permissions or dependencies. Regression tests
+cover merge retirement, inherited visibility and cascading message deletion;
+CI and desktop acceptance remain pending.
