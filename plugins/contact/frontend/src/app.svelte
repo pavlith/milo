@@ -1,9 +1,6 @@
 <script lang="ts">
     import { LoadingState } from "@milo-platform/ui/loading-state";
-    import ModalHeader from "@milo-platform/ui/modal-header";
     import ModalLayout from "@milo-platform/ui/modal-layout";
-    import { Button } from "@milo-platform/ui/button";
-    import { X } from "@lucide/svelte";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import type { ActiveResource, connect } from "@milo-platform/plugin-ui";
     import Surface from "@milo-platform/plugin-ui/ui/surface.svelte";
@@ -40,22 +37,6 @@
         {@const client = contactClient(bridge, bridge.dataChanged)}
         {#if bridge.surface.kind === "dialog"}
             <ModalLayout embedded size="md" class="contact-dialog milo-form">
-                <ModalHeader>
-                    {#snippet title()}
-                        {translator(locale)(
-                            bridge.surface.id.endsWith("-group-dialog")
-                                ? (bridge.surface.resource ? "editGroup" : "newGroup")
-                                : bridge.surface.id.endsWith("-organization-dialog")
-                                    ? (bridge.surface.resource ? "editOrganization" : "createOrg")
-                                    : (bridge.surface.resource ? "editContact" : "create")
-                        )}
-                    {/snippet}
-                    {#snippet actions()}
-                        <Button variant="ghost" size="icon-xs" aria-label={locale === "ru" ? "Закрыть" : "Close"} title={locale === "ru" ? "Закрыть" : "Close"} onclick={bridge.requestDialogClose}>
-                            <X />
-                        </Button>
-                    {/snippet}
-                </ModalHeader>
                 <div class="min-h-0 min-w-0 flex-1">
                     <EditorDialog {client} {locale} surface={bridge.surface} onStatus={bridge.setDialogStatus}
                     saved={(id, name, group) => {
