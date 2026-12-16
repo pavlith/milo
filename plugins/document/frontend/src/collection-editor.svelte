@@ -1,0 +1,254 @@
+<script lang="ts">
+    import { onMount, untrack } from "svelte";
+    import { Button } from "@milo-platform/ui/button";
+    import { Input } from "@milo-platform/ui/input";
+    import { Toolbar } from "@milo-platform/ui/toolbar";
+    import { DataTable, type TableColumn } from "@milo-platform/view/table";
+    import { resourceID, validResourceID } from "@milo-platform/plugin-ui/workspace";
+    import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
+    import { owner, type DocumentClient } from "./client";
+    import { propertyKinds, validCellValue, type Collection, type CollectionClient, type CollectionProperty, type PropertyKind, type CellValue, type RecordWrite } from "./collections";
+    import { readCollectionPage, type CollectionRow } from "./collection-page";
+    import { translator, type Locale } from "./i18n";
+
+    let { client, documents, locale, resource, onDirty, onTitle, onChanged, onCanonicalize, onClose }: {
+        client: CollectionClient; documents: DocumentClient; locale: Locale; resource: string;
+        onDirty: (value: boolean) => void; onTitle: (value: {en: string; ru: string}) => void;
+        onChanged: () => void; onCanonicalize: (id: string) => Promise<boolean>; onClose: (resource: string) => Promise<boolean>;
+    } = $props();
+    let t = $derived(translator(locale));
+    const initial = untrack(() => resource);
+    const fresh = initial.startsWith("new:");
+    const id = fresh ? initial.slice(4) : initial;
+    let currentResource = initial;
+    let collection = $state.raw<Collection>();
+    let rows = $state.raw<CollectionRow[]>([]);
+    let cursor = $state("");
+    let next = $state("");
+    let busy = $state(true);
+    let blocked = $state(false);
+    let failed = $state(false);
+    let missing = $state(false);
+    let invalid = $state(false);
+    let canonicalFailed = $state(false);
+    let navigationFailed = $state(false);
+    let alive = true;
+    let scope: AbortController | undefined;
+    type Draft = { mode: "collection"; title: string }
+        | { mode: "property"; id: string; name: string; kind: PropertyKind; create: boolean }
+        | { mode: "record"; record: RecordWrite }
+        | { mode: "cell"; row: CollectionRow; property: CollectionProperty; value: string }
+        | { mode: "delete"; target: "collection" | "record" | "property"; row?: CollectionRow; property?: CollectionProperty };
+    let draft = $state<Draft>();
+    let kindLabels = $derived({text:t("cellText"), number:t("cellNumber"), checkbox:t("cellCheckbox"), date:t("cellDate"), reference:t("cellReference")});
+    let columns = $derived<TableColumn[]>([{id:"title",title:t("recordTitle"),width:"16rem"},
+        ...(collection?.properties ?? []).map(property => ({id:property.id,title:property.name,width:"12rem"}))]);
+    let locked = $derived(busy || blocked || !!draft || failed || missing || canonicalFailed);
+    $effect(() => onDirty(!!draft));
+
+    function start(value: Draft) { if (!locked) { invalid = false; draft = value; } }
+    function label(value: CellValue | undefined) {
+        return value == null ? t("unset") : typeof value === "boolean" ? t(value ? "yes" : "no") : String(value);
+    }
+    async function canonicalize() {
+        if (currentResource === id) return;
+        try {
+            canonicalFailed = !await onCanonicalize(id);
+            if (!canonicalFailed) currentResource = id;
+        } catch { canonicalFailed = true; }
+    }
+    async function load(after = "", discard = false) {
+        if (!validResourceID(id)) { missing = true; busy = false; return; }
+        scope?.abort();
+        const request = new AbortController();
+        scope = request;
+        busy = true; failed = false; missing = false; invalid = false;
+        if (discard) { draft = undefined; blocked = false; }
+        try {
+            const item = await client.get(id, request.signal);
+            if (!alive || request.signal.aborted) return;
+            if (!item) {
+                collection = undefined; rows = []; cursor = ""; next = "";
+                if (fresh && currentResource === initial && !blocked) draft = {mode:"collection",title:""};
+                else missing = true;
+                return;
+            }
+            // A page cursor belongs to a particular collection revision.
+            const effective = collection?.revision === item.revision ? after : "";
+            const page = await readCollectionPage(client, item, effective, request.signal);
+            if (!alive || request.signal.aborted) return;
+            collection = item; rows = page.rows; next = page.next; cursor = effective;
+            onTitle({en:item.title,ru:item.title});
+            await canonicalize();
+        } catch { if (alive && !request.signal.aborted) failed = true; }
+        finally { if (alive && scope === request) busy = false; }
+    }
+    function editCell(row: CollectionRow, property: CollectionProperty) {
+        const value = row.values[property.id];
+        start({mode:"cell",row,property,value:value == null ? "" : String(value)});
+    }
+    function typed(kind: PropertyKind, value: string): CellValue {
+        if (kind === "checkbox") return value === "" ? null : value === "true";
+        if (kind === "number") return value.trim() === "" ? null : Number(value);
+        return value === "" && kind !== "text" ? null : value;
+    }
+    async function save(clear = false) {
+        if (!draft || busy || blocked || failed || missing) return;
+        const change = draft, item = collection;
+        let cell: CellValue = null;
+        let blockId = "";
+        if (change.mode === "cell") {
+            cell = clear ? null : typed(change.property.kind, change.value);
+            if (!validCellValue(change.property.kind, cell)) { invalid = true; return; }
+        }
+        if (change.mode === "record") {
+            const raw = change.record.blockId.trim(), parsed = parseResourceRef(raw);
+            blockId = parsed?.owner === owner && parsed.type === "block" ? parsed.id : raw;
+            if (!change.record.title.trim() || (blockId && !validResourceID(blockId))) { invalid = true; return; }
+        }
+        if ((change.mode === "collection" && !change.title.trim()) || (change.mode === "property" && !change.name.trim())) { invalid = true; return; }
+        if (!item && change.mode !== "collection") return;
+        busy = true; invalid = false;
+        try {
+            if (change.mode === "collection") await client.save({id,revision:item?.revision ?? 0},change.title.trim());
+            else if (item) {
+                if (change.mode === "property") await client.saveProperty(item,change,change.create);
+                else if (change.mode === "record") await client.saveRecord(item,{...change.record,blockId,title:change.record.title.trim()});
+                else if (change.mode === "cell") await client.saveRecord(item,change.row,[{propertyId:change.property.id,value:cell}]);
+                else if (change.target === "record" && change.row) await client.removeRecord(item,change.row);
+                else if (change.target === "property" && change.property) await client.removeProperty(item,change.property.id);
+                else if (change.target === "collection") {
+                    await client.remove(item);
+                    if (!alive) return;
+                    draft = undefined; collection = undefined; rows = []; missing = true; busy = false;
+                    onDirty(false); onChanged(); await onClose(currentResource); return;
+                }
+            }
+            if (!alive) return;
+            draft = undefined;
+            onDirty(false);
+            onChanged();
+            await load("");
+        } catch {
+            if (alive) { blocked = true; busy = false; }
+        }
+    }
+    async function openBlock(row: CollectionRow) {
+        if (!row.blockId || busy) return;
+        navigationFailed = false;
+        try {
+            const target = await documents.locateBlock(row.blockId);
+            if (!target || target.id !== row.blockId) throw Error("Missing block");
+            if (alive) await documents.openBlock(target.documentId,row.blockId);
+        } catch { if (alive) navigationFailed = true; }
+    }
+    onMount(() => { void load(); return () => { alive = false; scope?.abort(); }; });
+</script>
+<div class="collection-page" aria-busy={busy}>
+    <Toolbar aria-label={t("collections")}>
+        <Button size="sm" variant="outline" disabled={busy} onclick={() => load("",true)}>{draft ? t("collectionReload") : t("reload")}</Button>
+        {#if collection}
+            <Button size="sm" disabled={locked} onclick={() => start({mode:"record",record:{id:resourceID(),revision:0,title:"",blockId:""}})}>{t("recordNew")}</Button>
+            <Button size="sm" variant="outline" disabled={locked || collection.properties.length >= 32} onclick={() => start({mode:"property",id:resourceID(),name:"",kind:"text",create:true})}>{t("propertyNew")}</Button>
+            <Button size="sm" variant="outline" disabled={locked} onclick={() => start({mode:"collection",title:collection!.title})}>{t("rename")}</Button>
+            <Button size="sm" variant="outline" disabled={locked} onclick={() => start({mode:"delete",target:"collection"})}>{t("collectionDelete")}</Button>
+        {/if}
+    </Toolbar>
+    {#if busy}<p role="status">{t("loading")}</p>{/if}
+    {#if blocked}<p role="alert">{t("collectionWriteFailed")}</p>{/if}
+    {#if failed}<p role="alert">{t("collectionFailed")}</p>{/if}
+    {#if missing}<p role="alert">{t("collectionMissing")}</p>{/if}
+    {#if canonicalFailed}
+        <p role="alert">{t("collectionCanonical")}</p>
+        <Button size="sm" disabled={busy} onclick={canonicalize}>{t("retry")}</Button>
+    {/if}
+    {#if navigationFailed}<p role="alert">{t("blockMissing")}</p>{/if}
+    {#if collection}
+        <h2>{collection.title}</h2>
+        <p class="address">milo://{owner}/collection/{collection.id}</p>
+        <details>
+            <summary>{t("properties")}</summary>
+            {#each collection.properties as property (property.id)}
+                <div class="property">
+                    <span>{property.name} · {kindLabels[property.kind]}</span>
+                    <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"property",...property,create:false})}>{t("rename")}</Button>
+                    <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",target:"property",property})}>{t("propertyDelete")}</Button>
+                </div>
+            {/each}
+        </details>
+    {/if}
+    {#if draft}
+        <section class="draft" aria-label={t("edit")}>
+            {#if draft.mode === "collection"}
+                <label>{t("collectionTitle")}<Input bind:value={draft.title} disabled={busy || blocked} maxlength={220} /></label>
+            {:else if draft.mode === "property"}
+                <label>{t("propertyName")}<Input bind:value={draft.name} disabled={busy || blocked} maxlength={120} /></label>
+                <label>{t("propertyKind")}
+                    <select bind:value={draft.kind} disabled={busy || blocked || !draft.create}>
+                        {#each propertyKinds as kind (kind)}<option value={kind}>{kindLabels[kind]}</option>{/each}
+                    </select>
+                </label>
+            {:else if draft.mode === "record"}
+                <label>{t("recordTitle")}<Input bind:value={draft.record.title} disabled={busy || blocked} maxlength={220} /></label>
+                <label>{t("binding")}<Input bind:value={draft.record.blockId} disabled={busy || blocked} maxlength={96} /></label>
+            {:else if draft.mode === "cell"}
+                <p>{draft.row.title} · {draft.property.name}</p>
+                <label>{t("cellValue")}
+                    {#if draft.property.kind === "checkbox"}
+                        <select bind:value={draft.value} disabled={busy || blocked}>
+                            <option value="">{t("unset")}</option><option value="true">{t("yes")}</option><option value="false">{t("no")}</option>
+                        </select>
+                    {:else if draft.property.kind === "text"}
+                        <textarea bind:value={draft.value} disabled={busy || blocked} maxlength={2048}></textarea>
+                    {:else}
+                        {#if draft.property.kind === "date"}
+                            <input type="date" bind:value={draft.value} disabled={busy || blocked} />
+                        {:else}
+                            <input type="text" inputmode={draft.property.kind === "number" ? "decimal" : "text"} bind:value={draft.value} disabled={busy || blocked} />
+                        {/if}
+                    {/if}
+                </label>
+                <Button size="sm" variant="outline" disabled={busy || blocked} onclick={() => save(true)}>{t("clear")}</Button>
+            {:else}
+                <p>{t("confirmRemove")}: {draft.row?.title ?? draft.property?.name ?? collection?.title}</p>
+            {/if}
+            {#if invalid}<p role="alert">{t("collectionInvalid")}</p>{/if}
+            <div class="controls">
+                <Button size="sm" disabled={busy || blocked || failed || missing} onclick={() => save()}>{draft.mode === "delete" ? t("confirmRemove") : draft.mode === "collection" ? t("collectionSave") : draft.mode === "property" ? t("propertySave") : t("recordSave")}</Button>
+                <Button size="sm" variant="outline" disabled={busy || blocked || !collection} onclick={() => { draft = undefined; invalid = false; }}>{t("cancel")}</Button>
+            </div>
+        </section>
+    {/if}
+    {#if collection && !failed && !missing}
+        <DataTable items={rows} {columns} keyOf={(row) => row.id} aria-label={collection.title} minWidth="32rem" sticky
+            actions={{label:t("actions"),render:rowActions}}>
+            {#snippet cell(row, column)}
+                {#if column.id === "title"}
+                    <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"record",record:{id:row.id,revision:row.revision,title:row.title,blockId:row.blockId}})}>{row.title}</Button>
+                {:else}
+                    {@const property = collection?.properties.find(item => item.id === column.id)}
+                    {#if property}
+                        <Button size="sm" variant="ghost" disabled={locked} aria-label={row.title + " · " + property.name + ": " + label(row.values[property.id])} onclick={() => editCell(row,property)}>{label(row.values[property.id])}</Button>
+                    {/if}
+                {/if}
+            {/snippet}
+        </DataTable>
+        {#if !rows.length && !busy}<p role="status">{t("recordEmpty")}</p>{/if}
+        <div class="controls">
+            <Button size="sm" variant="outline" disabled={locked || !cursor} onclick={() => load("")}>{t("previous")}</Button>
+            <Button size="sm" variant="outline" disabled={locked || !next} onclick={() => load(next)}>{t("nextPage")}</Button>
+        </div>
+    {/if}
+</div>
+{#snippet rowActions(row: CollectionRow)}
+    {#if row.blockId}<Button size="sm" variant="ghost" disabled={busy} onclick={() => openBlock(row)}>{t("openBlock")}</Button>{/if}
+    <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",target:"record",row})}>{t("recordDelete")}</Button>
+{/snippet}
+<style>
+    .collection-page { display: flex; flex-direction: column; gap: var(--milo-space-2); padding: var(--milo-space-3); min-width: 0; height: 100%; overflow: auto; }
+    .address { overflow-wrap: anywhere; color: var(--muted-foreground); }
+    .draft { display: grid; gap: var(--milo-space-2); border: var(--milo-border-width) solid var(--border); padding: var(--milo-space-3); }
+    label { display: grid; gap: var(--milo-space-1); }
+    select, textarea, input { border: var(--milo-border-width) solid var(--border); background: var(--background); color: var(--foreground); padding: var(--milo-space-2); min-width: 0; }
+    .property, .controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--milo-space-2); }
+</style>

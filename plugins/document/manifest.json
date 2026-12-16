@@ -50,6 +50,13 @@
                 "titleKey": "title",
                 "resource": true,
                 "icon": "file"
+            },
+            {
+                "id": "pavlith.document.collection-editor",
+                "title": "Collections",
+                "titleKey": "collections",
+                "resource": true,
+                "icon": "table"
             }
         ],
         "actions": [
@@ -125,6 +132,13 @@
                 "title": "Delete record",
                 "titleKey": "recordDelete",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.collection-open",
+                "title": "Open collection",
+                "titleKey": "collectionOpen",
+                "acceptsArguments": true,
+                "editor": "pavlith.document.collection-editor"
             }
         ],
         "sidebarActions": [
@@ -134,6 +148,17 @@
                 "titleKey": "new",
                 "target": "pavlith.document.sidebar",
                 "action": "pavlith.document.open",
+                "args": {
+                    "resource": "new:{newId}"
+                },
+                "placement": "create"
+            },
+            {
+                "id": "pavlith.document.sidebar-new-collection",
+                "title": "New collection",
+                "titleKey": "collectionNew",
+                "target": "pavlith.document.sidebar",
+                "action": "pavlith.document.collection-open",
                 "args": {
                     "resource": "new:{newId}"
                 },

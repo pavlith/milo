@@ -6,9 +6,11 @@
     import FileText from "@lucide/svelte/icons/file-text";
     import { translator, type Locale } from "./i18n";
     import type { DocumentClient, Summary } from "./client";
+    import type { CollectionClient } from "./collections";
+    import CollectionNavigation from "./collection-navigation.svelte";
 
-    let { client, locale, active, onDataChanged, onRefresh }: {
-        client: DocumentClient; locale: Locale; active?: string;
+    let { client, collections, locale, active, activeCollection, onDataChanged, onRefresh }: {
+        client: DocumentClient; collections: CollectionClient; locale: Locale; active?: string; activeCollection?: string;
         onDataChanged: (refresh: () => void) => () => void;
         onRefresh: (refresh: () => void | Promise<void>) => () => void;
     } = $props();
@@ -66,6 +68,7 @@
         {/each}
     </SidebarMenu>
     {#if next}<Button size="sm" variant="ghost" disabled={loading} onclick={() => void load(true)}>{t("more")}</Button>{/if}
+    <CollectionNavigation client={collections} {locale} active={activeCollection} {onDataChanged} {onRefresh} />
 </PrimarySidebar>
 
 <style>

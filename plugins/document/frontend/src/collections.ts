@@ -12,11 +12,11 @@ export type RecordPage = { items: CollectionRecord[]; next: string };
 export type CellPage = { items: CellChange[]; next: string };
 export type RecordWrite = { id: string; revision: number; title: string; blockId: string };
 
-// Storage contract only. Collection views and typed cell editors follow
-// after records are implemented; the existing view package renders them.
+// Shared owner-scoped collection transport.
 export function collectionClient(transport: OwnedTransport) {
-    const { query, mutate } = ownedClient(owner, transport);
+    const { query, mutate, open } = ownedClient(owner, transport);
     return {
+        open: (id: string) => open("collection-open", id),
         list: (search = "", after = "", signal?: AbortSignal) =>
             query<CollectionPage>("collection-list", { search, after }, signal),
         get: (id: string, signal?: AbortSignal) => query<Collection | null>("collection-get", { id }, signal),

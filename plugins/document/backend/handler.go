@@ -58,8 +58,8 @@ func Handler() milo.Handler {
 				results := []protocol.Result{}
 				add := func(item Summary) {
 					ref := protocol.ResourceRef{Owner: ID, Type: "collection", ID: item.ID}
-					// Collections are discoverable before their editor exists.
-					results = append(results, protocol.Result{ID: item.ID, Title: item.Title, Resource: ref.URI()})
+					results = append(results, protocol.Result{ID: item.ID, Title: item.Title, Resource: ref.URI(),
+						Action: &protocol.Reference{ID: ID + ".collection-open", Args: map[string]string{"resource": item.ID}}})
 				}
 				if ref, err := protocol.ParseResourceRef(query.Query); err == nil && ref.Owner == ID && ref.Type == "collection" {
 					item, err := s.CollectionMetadata(ctx, ref.ID)

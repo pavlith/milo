@@ -341,3 +341,31 @@ projection and JSON boundary tests. The root verification task includes
 the independent Documents backend. Go and Linux CI execution are pending.
 This increment is a backend foundation, not an installed or usable
 Documents plugin.
+
+## D03d — standalone collection table
+
+The Documents sidebar now lists collections with independent title search and
+pagination, and the create menu opens a dedicated collection resource editor.
+Collection search results open the same editor. The table reuses
+`@milo-platform/view/table` with dynamic property columns; no second table
+framework or schema migration is introduced.
+
+The editor supports collection creation/rename/delete, record creation/rename/
+delete, optional block ID or canonical block URI binding, and opening a bound
+block in its owning document. Properties can be created, renamed and deleted;
+their existing kinds are immutable. Text, number, checkbox, date and canonical
+reference cells use explicit edits, including clearing values without confusing
+false, zero or empty text with missing data. Destructive edits require a
+separate confirmation. The Workbench dirty indicator tracks the active draft.
+
+Each page reads the record list and all sparse cell pages against the same
+collection revision. The editor serializes writes, refreshes the first page
+after success, and retains the draft and blocks writes after an uncertain or
+conflicting response until an explicit reload. No optimistic overwrite or
+automatic retry is used. Reads are abortable on unmount. Full snapshot loading
+is intentionally avoided; at most one record page is displayed.
+
+Reference input accepts canonical URIs; richer resource pickers, persisted
+views, filtering/sorting/grouping, rollups, embedded collection nodes and
+automatic block-title synchronization are follow-up stages. Browser/IPC,
+Svelte build, packaging and end-to-end acceptance still require verification.

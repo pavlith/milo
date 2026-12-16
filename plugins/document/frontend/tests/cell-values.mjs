@@ -35,3 +35,72 @@ test("sparse cell changes distinguish clear, zero, false and empty string", () =
     }
     assert.throws(() => normalizeCellChanges([...properties, properties[0]], patch), TypeError);
 });
+
+
+import { readCollectionPage } from "../src/collection-page.ts";
+
+const collection = {
+    id: "a".repeat(32), revision: 3, title: "Test", created: 1, updated: 1,
+    properties: [
+        { id: "b".repeat(32), name: "Number", kind: "number", position: 0 },
+        { id: "c".repeat(32), name: "Done", kind: "checkbox", position: 1 },
+        { id: "d".repeat(32), name: "Text", kind: "text", position: 2 },
+    ],
+};
+const record = {
+    id: "e".repeat(32), collectionId: collection.id, collectionRevision: 3,
+    revision: 1, title: "Row", blockId: "", created: 1, updated: 1,
+};
+function pageClient() {
+    return {
+        records: async (ref, search, after) => {
+            assert.equal(ref.revision, 3);
+            assert.equal(search, "");
+            assert.equal(after, "");
+            return { items: [record], next: "next-page" };
+        },
+        cells: async (ref, recordId, cursor) => {
+            assert.equal(ref.revision, 3);
+            assert.equal(recordId, record.id);
+            return cursor === "" ? {
+                items: [{ propertyId: collection.properties[0].id, value: 0 }],
+                next: collection.properties[0].id,
+            } : {
+                items: [
+                    { propertyId: collection.properties[1].id, value: false },
+                    { propertyId: collection.properties[2].id, value: "" },
+                ],
+                next: "",
+            };
+        },
+        get: async () => collection,
+    };
+}
+test("collection view joins all sparse cell pages without losing falsy values", async () => {
+    const page = await readCollectionPage(pageClient(), collection, "", new AbortController().signal);
+    assert.deepEqual(page.rows, [{ ...record, values: {
+        [collection.properties[0].id]: 0,
+        [collection.properties[1].id]: false,
+        [collection.properties[2].id]: "",
+    } }]);
+    assert.equal(page.next, "next-page");
+});
+test("collection view rejects revision changes and invalid pagination", async () => {
+    const signal = new AbortController().signal;
+    const changed = { ...pageClient(), get: async () => ({ ...collection, revision: 4 }) };
+    await assert.rejects(readCollectionPage(changed, collection, "", signal), /Collection changed/);
+    const repeated = { ...pageClient(), cells: async () => ({
+        items: [{ propertyId: collection.properties[0].id, value: 0 }],
+        next: collection.properties[0].id,
+    }) };
+    await assert.rejects(readCollectionPage(repeated, collection, "", signal), /Invalid cell page/);
+    const invalid = { ...pageClient(), cells: async () => ({
+        items: [{ propertyId: collection.properties[0].id, value: "0" }], next: "",
+    }) };
+    await assert.rejects(readCollectionPage(invalid, collection, "", signal), /Invalid cell page/);
+});
+test("collection view does not publish an aborted read", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await assert.rejects(readCollectionPage(pageClient(), collection, "", controller.signal), { name: "AbortError" });
+});
