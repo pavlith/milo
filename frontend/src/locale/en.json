@@ -351,5 +351,6 @@
     "agent.configureFailed": "Could not connect to the desktop assistant service.",
     "agent.requestedTool": "Requested operation",
     "agent.noResults": "No matching workspace items.",
-    "agent.partialResults": "Some search providers did not respond."
+    "agent.partialResults": "Some search providers did not respond.",
+    "agent.latest": "Jump to latest message"
 }

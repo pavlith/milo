@@ -4,6 +4,8 @@
 
 ## Active work
 
+- AI02 integrates upstream shadcn-svelte Message, Bubble and Trace primitives and adapted Chat, Prompt Input, Confirmation and Tool patterns in the shared UI package. No runtime or dependency migration. New frontend/CI and visual acceptance pending. [AI assistant](stages/desktop/agent.md#ai02--shared-ai-elements)
+
 - AI01 adds the optional Desktop AI Assistant, Chat/Agent modes, approved workspace search and registered action execution, and an insert-only My Tasks tool. Implementation in progress; provider, build and native acceptance pending. [AI assistant](stages/desktop/agent.md)
 
 On Linux amd64, `task dev:x11` builds and activates the workspace plugins. A native X11 run under Xvfb confirmed startup of Contacts, Drive, Mail and My Tasks. The plugin host test covers precedence over an installed copy and isolation from other installed plugins.

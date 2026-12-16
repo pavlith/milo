@@ -1,8 +1,14 @@
-# Desktop AI assistant — AI01
+# Desktop AI assistant — AI01 / AI02
 
 ## Scope
 
 AI01 adds an optional trusted AI Assistant view in the Secondary Sidebar, with a Header action and Command Center action. Chat mode answers questions without tools; Agent mode can request workspace search, open a registered result or invoke an explicitly delegated action. Each tool step requires an explicit user click. The first domain mutation is My Tasks' insert-only Create task tool. This is the initial VS Code-style interaction, not unrestricted computer control.
+
+## AI02 — shared AI Elements
+
+The UI package adopts shadcn-svelte's MIT Message, Bubble and Trace primitives from revision `78a393c93e3cdff2c8ea3a3b0d243092031c09e0`, using Milo utility imports, palette and density. Chat, PromptInput, Confirmation and ToolTrace are compositions adapted from the upstream AI Elements patterns. PromptInput uses the existing Milo Input Group with the upstream textarea adapter, moves mode selection to the composer and supports Enter to send / Shift+Enter for a newline (IME-safe). Chat retains scroll position when the user reads older messages and provides a jump-to-latest button. ToolTrace groups approved/rejected/completed operations and exact arguments with their result in a collapsible row. Pending approval remains a separate visible card.
+
+The full upstream Message Scroller requires an additional primitive package, so AI02 uses a local native-scroll adaptation, not the upstream scroller implementation. The model transport, tool approval callbacks, plain-text rendering, in-memory history and Chat/Agent semantics remain unchanged. Markdown, streaming, provider selector, attachments and Ask/Plan/Agent are later increments. No new runtime dependencies or lockfile changes. Upstream license: `pkgs/ui/licenses/shadcn-svelte-ai.md`. Reference: https://shadcn-svelte.com/docs/ai-elements.
 
 ## Configure and run
 

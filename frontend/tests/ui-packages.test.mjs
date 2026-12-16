@@ -169,3 +169,25 @@ test("bottom panel controls share their toolbar, filters, actions and operation 
         for (const key of ["transferStatus", "allTransferStatuses", "noMatchingTransfers"]) assert.ok(strings[key]);
     }
 });
+
+
+test("AI Elements are shared presentation components with explicit execution callbacks", () => {
+    const entry = exportedSource("@milo-platform/ui/ai");
+    for (const name of ["Chat", "Message", "Bubble", "PromptInput", "Confirmation", "ToolTrace"]) assert.ok(entry.includes(name));
+    const assistant = read("frontend/src/lib/modules/agent/assistant.svelte");
+    assert.ok(assistant.includes('@milo-platform/ui/ai'));
+    for (const name of ["Chat", "ChatMessage", "PromptInput", "Confirmation", "ToolTrace"]) assert.ok(assistant.includes("<" + name));
+    const prompt = read("pkgs/ui/src/composites/ai/prompt-input.svelte");
+    assert.ok(prompt.includes("<InputGroup.Textarea"));
+    assert.ok(prompt.includes("!event.isComposing"));
+    assert.ok(prompt.includes("!event.shiftKey"));
+    const confirmation = read("pkgs/ui/src/composites/ai/confirmation.svelte");
+    assert.ok(confirmation.includes("onclick={approve}"));
+    assert.ok(confirmation.includes("onclick={reject}"));
+    assert.ok(confirmation.includes("{detail}"));
+    for (const name of ["chat", "prompt-input", "confirmation", "tool-trace"]) {
+        const source = read("pkgs/ui/src/composites/ai/" + name + ".svelte");
+        assert.ok(!source.includes("@wailsio") && !source.includes("$lib/") && !source.includes("agentAPI") && !source.includes("createToolSession"));
+    }
+    assert.ok(read("pkgs/ui/licenses/shadcn-svelte-ai.md").includes("MIT License"));
+});

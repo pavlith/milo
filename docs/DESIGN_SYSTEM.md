@@ -43,6 +43,10 @@ On desktop, Contacts, Drive, Mail and My Tasks use a persistent DirectoryToolbar
 
 Current consumers include the four first-party plugin lists, Mail and Contacts bulk actions, Drive breadcrumbs, Mail connection and settings forms, Contacts/My Tasks editors, and Logger feedback. Complete Workbench adoption in UI05 and remaining domain composition in UI06.
 
+### AI Elements
+
+Use `@milo-platform/ui/ai` for shared Chat, Message/Bubble, PromptInput, Confirmation and ToolTrace compositions. The upstream shadcn-svelte primitives are MIT-licensed and adapted to Milo theme tokens; application code supplies text, state and callbacks. Keep tool execution, approvals, model configuration and persistence outside the UI package. See [AI assistant](stages/desktop/agent.md#ai02--shared-ai-elements).
+
 ### Bottom panel composition
 
 The Workbench owns the tab rail, toolbar slot, resize, maximize and close behavior. Use `ui/panel` PanelFeedback for compact loading, error and empty states, and `OperationRow` for task and transfer lists. OperationRow composes metadata, optional actions, optional leading status, details and determinate or indeterminate Progress; consumers retain domain state, labels and callbacks. Use `milo-panel-body` for inset list content and keep Output tables full-width with inset feedback. Host and isolated plugin surfaces share theme tokens and the same component entrypoint. Use `PanelToolbar`, `PanelFilter` and `PanelAction` for wrapping compact controls, accessible filter labels and consistent icon or text actions. Use `OperationStatus` for localized task/transfer states (completed and succeeded share the same presentation); keep logger severity distinct from operation state. Isolated plugin panels render the same toolbar surface inside their document; trusted panels render into the Workbench toolbar slot.

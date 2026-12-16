@@ -5,6 +5,7 @@
     "type": "module",
     "license": "MIT",
     "exports": {
+        "./ai": "./src/composites/ai/index.ts",
         "./action-menu": "./src/composites/actions/action-menu.ts",
         "./alert-dialog": "./src/components/alert-dialog/index.ts",
         "./avatar": "./src/components/avatar/index.ts",
