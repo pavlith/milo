@@ -64,6 +64,9 @@ CREATE TABLE desktop_preferences (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT
 CREATE TABLE cloud_paths (id TEXT PRIMARY KEY, account TEXT NOT NULL, path TEXT NOT NULL);
 `, `
 CREATE UNIQUE INDEX cloud_paths_account_path ON cloud_paths(account,path);
+`, `
+ALTER TABLE cloud_paths ADD COLUMN remote_id TEXT NOT NULL DEFAULT '';
+CREATE UNIQUE INDEX cloud_paths_remote_id ON cloud_paths(account,remote_id) WHERE remote_id<>'';
 `})
 	if err != nil {
 		return nil, err

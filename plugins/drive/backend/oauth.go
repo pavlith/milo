@@ -188,6 +188,7 @@ func (d *desktopDrive) resetAccountLocked() {
 	d.attempt = oauthAttempt{}
 	d.accountCancel()
 	d.accountContext, d.accountCancel = context.WithCancel(d.ctx)
+	d.syncRunning = false
 	d.previews = nil
 	d.operations = make(map[string]*operationResult)
 	d.transfers = nil

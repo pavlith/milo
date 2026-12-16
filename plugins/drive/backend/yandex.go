@@ -28,6 +28,7 @@ type yandexProvider struct {
 var _ streamProvider = (*yandexProvider)(nil)
 
 type remoteResource struct {
+	ResourceID string `json:"resource_id"`
 	Path      string     `json:"path"`
 	Name      string     `json:"name"`
 	Type      string     `json:"type"`
@@ -157,6 +158,9 @@ func (y *yandexProvider) resolve(ctx context.Context, id string) (string, error)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = errNotFound
 	}
+	if err == nil && !strings.HasPrefix(value, "disk:/") && !strings.HasPrefix(value, "trash:/") {
+		return "", errNotFound
+	}
 	return value, err
 }
 
@@ -261,9 +265,12 @@ func (y *yandexProvider) entry(ctx context.Context, id string) (Entry, error) {
 	if err != nil {
 		return Entry{}, err
 	}
-	ids, err := y.pathIDs(ctx, []string{value, parentPath(value)})
+	ids, err := y.observeResources(ctx, []remoteResource{item}, []string{value, parentPath(value)})
 	if err != nil {
 		return Entry{}, err
+	}
+	if ids[value] != id {
+		return Entry{}, errNotFound
 	}
 	return y.model(item, ids), nil
 }
@@ -292,6 +299,7 @@ func (y *yandexProvider) list(ctx context.Context, req browseRequest) (Directory
 	var page remotePage
 	var paths []string
 	var breadcrumbs []string
+	var observed []remoteResource
 	switch req.Resource {
 	case cloudRecent:
 		params.Del("offset")
@@ -310,6 +318,9 @@ func (y *yandexProvider) list(ctx context.Context, req browseRequest) (Directory
 		_, err = y.api(ctx, http.MethodGet, resourceURL(value), params, &folder)
 		if err == nil && folder.Type != "dir" {
 			return result, errNotFound
+		}
+		if err == nil {
+			observed = append(observed, folder)
 		}
 		page = folder.Embedded
 		if strings.HasPrefix(value, "disk:/") {
@@ -344,7 +355,7 @@ func (y *yandexProvider) list(ctx context.Context, req browseRequest) (Directory
 			(page.Total == nil && len(page.Items) == listLimit)) {
 		result.Next = strconv.Itoa(next)
 	}
-	ids, err := y.pathIDs(ctx, paths)
+	ids, err := y.observeResources(ctx, append(observed, items...), paths)
 	if err != nil {
 		return result, err
 	}
@@ -368,7 +379,7 @@ func (y *yandexProvider) apply(ctx context.Context, op fileOperation, ref Ref) (
 		}
 		params.Set("path", target)
 	} else {
-		origin, err := y.resolve(ctx, ref.ID)
+		origin, err := y.verifiedPath(ctx, ref.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -462,7 +473,7 @@ func (y *yandexProvider) destination(ctx context.Context, parent, name string) (
 	if name != strings.TrimSpace(name) || !nameOK(name) {
 		return "", failure("invalidName")
 	}
-	folder, err := y.resolve(ctx, parent)
+	folder, err := y.verifiedPath(ctx, parent)
 	if err != nil {
 		return "", err
 	}
@@ -550,7 +561,7 @@ func (y *yandexProvider) signed(ctx context.Context, method, address string, bod
 }
 
 func (y *yandexProvider) download(ctx context.Context, id string) (io.ReadCloser, error) {
-	value, err := y.resolve(ctx, id)
+	value, err := y.verifiedPath(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -630,12 +641,13 @@ func (y *yandexProvider) searchFiles(ctx context.Context, req browseRequest) (Di
 		return result, err
 	}
 	var paths []string
-	var matches []remoteResource
+	var matches, observed []remoteResource
 	examined := 0
 	for _, item := range page.Items {
 		examined++
 		if strings.HasPrefix(item.Path, "disk:/") && item.Path != "disk:/" && item.Type == "file" {
 			paths = append(paths, item.Path, parentPath(item.Path))
+			observed = append(observed, item)
 			if matchesCloudName(item.Path, req.Search) {
 				matches = append(matches, item)
 			}
@@ -644,7 +656,7 @@ func (y *yandexProvider) searchFiles(ctx context.Context, req browseRequest) (Di
 			break
 		}
 	}
-	ids, err := y.pathIDs(ctx, paths)
+	ids, err := y.observeResources(ctx, observed, paths)
 	if err != nil {
 		return result, err
 	}
@@ -709,15 +721,16 @@ func (y *yandexProvider) searchHeader(ctx context.Context, text string, limit in
 			if errors.Is(err, errNotFound) {
 				// Compare both ID and path so a concurrent confirmed move
 				// cannot remove its relocated mapping.
-				_, _ = y.store.ExecContext(ctx, "DELETE FROM cloud_paths WHERE account=? AND id=? AND path=?", y.token.Account, item.id, item.value)
+				_, _ = y.store.ExecContext(ctx, "DELETE FROM cloud_paths WHERE account=? AND id=? AND path=? AND remote_id=''", y.token.Account, item.id, item.value)
 			}
 			continue
 		}
 		if meta.Type != "file" && meta.Type != "dir" {
 			continue
 		}
-		value, err := y.resolve(ctx, item.id)
-		if err == nil && value == item.value {
+		ids, err := y.observeResources(ctx, []remoteResource{meta}, []string{item.value})
+		if err == nil && ids[item.value] == item.id {
+			value := item.value
 			appendMatch(item.id, value)
 		}
 	}

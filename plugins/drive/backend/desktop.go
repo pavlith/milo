@@ -78,6 +78,7 @@ type desktopDrive struct {
 	choosing       bool
 	previews       []previewCache
 	previewSlots   chan struct{}
+	syncRunning bool
 }
 
 func openDesktop(ctx context.Context, dir string) (*Store, error) {
@@ -172,6 +173,7 @@ func (d *desktopDrive) status(ctx context.Context) accountStatus {
 		out.Status = reason(err)
 		return out
 	}
+	d.startMetadataSync(y.token.Account)
 	out.Status, out.Login, out.DisplayName, out.Used, out.Total = "connected", quota.User.Login, quota.User.Name, quota.Used, quota.Total
 	return out
 }
