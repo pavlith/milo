@@ -1,12 +1,12 @@
 <script lang="ts">
     import { onMount, tick, untrack } from "svelte";
-    import { EmptyState } from "@milo-platform/ui/empty-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { Button } from "@milo-platform/ui/button";
     import { acceptDriveDrag, readDriveDrag, planDriveDrop } from "../../shared/drag";
-    import { NavigationItem, PrimarySidebar, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
+    import { NavigationItem, PrimarySidebar, SidebarMenu, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
     import { treeKeyboard } from "@milo-platform/view/tree";
     import Cloud from "@lucide/svelte/icons/cloud";
+    import Chevron from "@lucide/svelte/icons/chevron-right";
     import Clock from "@lucide/svelte/icons/clock";
     import Folder from "@lucide/svelte/icons/folder";
     import Link from "@lucide/svelte/icons/link";
@@ -17,7 +17,7 @@
     import { cloudRecent, cloudRoot, cloudShared, cloudTrash, isCloud, rootFor,
         type Account, type Bridge, type DesktopClient, type Preferences } from "../../shared/desktop-client";
     import { errorLabel, entryActions, readState } from "../../shared/desktop-presentation";
-    import { translator, type Locale } from "../../shared/i18n";
+    import { translator, type Key, type Locale } from "../../shared/i18n";
 
     let { bridge, client, locale, active }: { bridge: Bridge; client: DesktopClient; locale: Locale; active?: string } = $props();
     let t = $derived(translator(locale));
@@ -27,9 +27,9 @@
     let prefs = $state.raw<Preferences>();
     let rootDrop = $state("");
     let lastSyncCycle = 0;
-    let selected = $state<string>(typeof saved.selected === "string" ? saved.selected : cloudRoot);
+    let selected = $state<string>(typeof saved.selected === "string" ? saved.selected : "root");
     let expanded = $state.raw(new Set<string>(Array.isArray(saved.expanded)
-        ? saved.expanded.filter((id): id is string => typeof id === "string") : [cloudRoot]));
+        ? saved.expanded.filter((id): id is string => typeof id === "string") : ["root"]));
     let scroll = $state(typeof saved.scroll === "number" && Number.isFinite(saved.scroll) ? Math.max(0, saved.scroll) : 0);
     let reveal = $state.raw<readonly string[]>([]);
     let version = $state(0);
@@ -38,7 +38,7 @@
     let pending: AbortController | undefined;
     let opened = false;
     let lastTransfer = "";
-    const cloudBranch = $props.id();
+    const branchID = $props.id();
 
     function toggle(id: string) {
         const next = new Set(expanded);
@@ -66,7 +66,7 @@
             if (!special) {
                 const entry = await client.entry(resource, signal);
                 folder = entry.trashed ? (isCloud(resource) ? cloudTrash : "trash")
-                    : entry.kind === "folder" ? entry.id : entry.parent;
+                    : entry.kind === "folder" ? entry.id : entry.parent || rootFor(entry.id);
             }
             const root = rootFor(folder);
             const path = special || root === folder || folder === cloudTrash || folder === "trash" ? []
@@ -93,7 +93,10 @@
             if (request.signal.aborted) return;
             account = status;
             prefs = settings;
-            if (status.status !== "connected") { lastSyncCycle = 0; }
+            if (status.status !== "connected") {
+                lastSyncCycle = 0;
+                if (isCloud(selected)) selected = "root";
+            }
             version++;
             if (!opened && !active && settings.restoreFolder && settings.lastFolder &&
                 (!isCloud(settings.lastFolder) || status.status === "connected")) {
@@ -111,6 +114,7 @@
         try {
             await client.open(id);
             selected = id;
+            if (id === rootFor(id) && !expanded.has(id)) expanded = new Set([...expanded, id]);
         } catch (error) { failed = errorLabel(error, t); }
     }
 
@@ -176,58 +180,55 @@
 
 <PrimarySidebar standalone aria-label={t("title")} bind:ref={scroller}
     onscroll={(event) => { if (account) scroll = event.currentTarget.scrollTop; }}>
-    <NavigationItem label={t("yandex")} selected={selected === cloudRoot} onclick={() => browse(cloudRoot)}
-        class={rootDrop === cloudRoot ? "drive-drop-target" : undefined}
-        ondragover={(event) => { if (account?.status === "connected") rootOver(event, cloudRoot); }}
-        ondragleave={() => { rootDrop = ""; }} ondrop={(event) => { if (account?.status === "connected") rootDropped(event, cloudRoot); }}>
-        {#snippet icon()}<Cloud aria-hidden="true" />{/snippet}
-    </NavigationItem>
+    <SidebarMenu>
+        {@render storage("root", "localFiles", Folder, "trash", "localTrash")}
+    </SidebarMenu>
     {#if account?.status === "connected"}
-        <NavigationItem label={t("recent")} selected={selected === cloudRecent} onclick={() => browse(cloudRecent)}>
-            {#snippet icon()}<Clock aria-hidden="true" />{/snippet}
-        </NavigationItem>
-        <NavigationItem label={t("shared")} selected={selected === cloudShared} onclick={() => browse(cloudShared)}>
-            {#snippet icon()}<Link aria-hidden="true" />{/snippet}
-        </NavigationItem>
-        <NavigationItem label={t("folders")} variant="section" expanded={expanded.has(cloudRoot)} controls={cloudBranch}
-            onclick={() => toggle(cloudRoot)}>
-            {#snippet children()}
-                {#if expanded.has(cloudRoot)}
-                    <div use:treeKeyboard>
-                        <FolderTree {client} {t} parent={cloudRoot} active={selected} {expanded} {reveal}
-                            refresh={version} {toggle} select={browse} {actions} {drop} />
-                    </div>
-                {/if}
-            {/snippet}
-        </NavigationItem>
-        <NavigationItem label={t("trash")} selected={selected === cloudTrash} onclick={() => browse(cloudTrash)}>
-            {#snippet icon()}<Trash aria-hidden="true" />{/snippet}
-        </NavigationItem>
-    {:else if account}
-        <EmptyState class="sidebar-feedback" message={t(account.status)}>
-            {#snippet action()}<Button size="xs" variant="outline" onclick={() => bridge.openSettings("pavlith.drive.settings")}>{t("connect")}</Button>{/snippet}
-        </EmptyState>
+        <SidebarMenu>
+            {@render storage(cloudRoot, "yandex", Cloud, cloudTrash, "trash")}
+        </SidebarMenu>
     {/if}
-    <NavigationItem label={t("localFiles")} selected={selected === "root"} onclick={() => browse("root")}
-        class={rootDrop === "root" ? "drive-drop-target" : undefined}
-        ondragover={(event) => rootOver(event, "root")} ondragleave={() => { rootDrop = ""; }} ondrop={(event) => rootDropped(event, "root")}
-        actionItems={[{ id: "expand", label: t(expanded.has("root") ? "collapseFolder" : "expandFolder"),
-            run: () => toggle("root") }]} actionPolicy="overflow">
-        {#snippet icon()}<Folder aria-hidden="true" />{/snippet}
-    </NavigationItem>
-    {#if expanded.has("root")}
-        <div use:treeKeyboard>
-            <FolderTree {client} {t} parent="root" active={selected} {expanded} {reveal}
-                refresh={version} {toggle} select={browse} {actions} {drop} />
-        </div>
-    {/if}
-    <NavigationItem label={t("localTrash")} selected={selected === "trash"} onclick={() => browse("trash")}>
-        {#snippet icon()}<Trash aria-hidden="true" />{/snippet}
-    </NavigationItem>
     {#if failed}<ErrorState class="sidebar-feedback" message={failed} />{/if}
 </PrimarySidebar>
 <FileOperation bind:this={operations} {bridge} {client} {t} confirmTrash={prefs?.confirmTrash} />
 
+{#snippet storage(root: string, label: Key, Icon: typeof Folder, trash: string, trashLabel: Key)}
+    {@const open = expanded.has(root)}
+    {@const controls = branchID + "-" + root}
+    <li>
+        <NavigationItem label={t(label)} selected={selected === root} onclick={() => browse(root)}
+            class={rootDrop === root ? "drive-drop-target" : undefined}
+            ondragover={(event) => rootOver(event, root)} ondragleave={() => { rootDrop = ""; }}
+            ondrop={(event) => rootDropped(event, root)}>
+            {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
+            {#snippet actions()}
+                <Button variant="ghost" size="icon-xs" aria-expanded={open} aria-controls={open ? controls : undefined}
+                    aria-label={t(open ? "collapseFolder" : "expandFolder") + " · " + t(label)} onclick={() => toggle(root)}>
+                    <Chevron class={open ? "rotate-90" : undefined} aria-hidden="true" />
+                </Button>
+            {/snippet}
+        </NavigationItem>
+        {#if open}
+            <div class="storage-tree" id={controls} use:treeKeyboard>
+                <FolderTree {client} {t} parent={root} active={selected} {expanded} {reveal}
+                    refresh={version} {toggle} select={browse} {actions} {drop} />
+            </div>
+        {/if}
+    </li>
+    {#if root === cloudRoot}
+        <li><NavigationItem label={t("recent")} selected={selected === cloudRecent} onclick={() => browse(cloudRecent)}>
+            {#snippet icon()}<Clock aria-hidden="true" />{/snippet}
+        </NavigationItem></li>
+        <li><NavigationItem label={t("shared")} selected={selected === cloudShared} onclick={() => browse(cloudShared)}>
+            {#snippet icon()}<Link aria-hidden="true" />{/snippet}
+        </NavigationItem></li>
+    {/if}
+    <li><NavigationItem label={t(trashLabel)} selected={selected === trash} onclick={() => browse(trash)}>
+        {#snippet icon()}<Trash aria-hidden="true" />{/snippet}
+    </NavigationItem></li>
+{/snippet}
+
 <style>
+    .storage-tree { padding-inline-start: var(--milo-space-6); padding-block-start: var(--milo-space-1); }
     :global(.drive-drop-target) { outline: var(--milo-focus-width) solid var(--ring); outline-offset: -2px; }
 </style>

@@ -2,6 +2,9 @@
     import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { ErrorState } from "@milo-platform/ui/error-state";
+    import { EmptyState } from "@milo-platform/ui/empty-state";
+    import type { HTMLButtonAttributes } from "svelte/elements";
+    import { fileIcon } from "../../shared/file-icon";
     import { EntityActionMenu } from "@milo-platform/ui/action-menu";
     import { SearchInput } from "@milo-platform/ui/search-input";
     import { FilterButton } from "@milo-platform/view/filters";
@@ -22,7 +25,8 @@
     import { sizeLabel, type Entry, type PathItem, type Directory } from "../../shared/client";
     import { desktopClient, cloudTrash, cloudShared, cloudRecent, isCloud, rootFor, type Bridge, type Preferences, type Layout, type Operation, type DesktopList, defaultDriveColumns } from "../../shared/desktop-client";
     import { translator, type Locale } from "../../shared/i18n";
-    import FileIcon from "@lucide/svelte/icons/file";
+    import FolderPlusIcon from "@lucide/svelte/icons/folder-plus";
+    import UploadIcon from "@lucide/svelte/icons/upload";
     import FolderIcon from "@lucide/svelte/icons/folder";
     import RefreshIcon from "@lucide/svelte/icons/refresh-cw";
 
@@ -111,6 +115,7 @@
     }
     const rows = $derived(cloud && !cloudSearch && search.trim() ? entries.items.filter(entry =>
         entry.name.toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale))) : entries.items);
+    const directoryEmpty = $derived(entries.loaded && !entries.loading && !entries.failed && !rows.length && !entries.next);
     const selectedEntries = $derived(resolveSelection(rows, selected, entry => entry.id));
     $effect(() => {
         bridge.setViewSelection(selectedEntries.length === 1 ? selectedEntries[0].id : undefined);
@@ -277,8 +282,8 @@
     ]} />
     <Toolbar aria-label={t("actions")} class="drive-toolbar">
         {#if writable}
-            <Button size="sm" onclick={() => operations.show("mkdir", [], resource)}>{t("newFolder")}</Button>
-            <Button size="sm" variant="outline" onclick={upload}>{t("uploadFiles")}</Button>
+            <Button size="sm" onclick={() => operations.show("mkdir", [], resource)}><FolderPlusIcon aria-hidden="true" />{t("newFolder")}</Button>
+            <Button size="sm" variant="outline" onclick={upload}><UploadIcon aria-hidden="true" />{t("uploadFiles")}</Button>
         {/if}
         <div class="drive-search">{@render searchControl()}</div>
         <Button size="icon-sm" variant="ghost" aria-label={t("refresh")} title={t("refresh")} onclick={refresh}><RefreshIcon aria-hidden="true" /></Button>
@@ -298,7 +303,7 @@
         minWidth="32rem" aria-label={t("title")} sort={cloudSearch ? undefined : selectedSort} sortBy={columns.sortBy}
         page={{ page: entries, loading: t("loading"), failed: t("failed"), empty: t("empty"),
             searching: !!search.trim(), noResults: t(cloudSearch && entries.next ? "searchMoreHint" : "noResults"),
-            retry: retryEntries, feedbackAfter: true,
+            retry: retryEntries, feedbackAfter: true, feedback: directoryEmpty ? emptyDirectory : undefined,
             next: entries.next ? { label: t(cloudSearch ? "continueSearch" : "more"), load: entries.more } : undefined }}
         selected={entry => selected.includes(entry.id)} selection={{ label: t("selectAll"), render: selectionCell, header: selectionHeader }}
         actions={{ label: t("actions"), render: rowActions }}>
@@ -319,6 +324,7 @@
     {:else}
         <CollectionView page={entries} loading={t("loading")} failed={t("failed")} empty={t("empty")}
             searching={!!search.trim()} noResults={t(cloudSearch && entries.next ? "searchMoreHint" : "noResults")} retry={retryEntries}
+            feedback={directoryEmpty ? emptyDirectory : undefined}
             next={entries.next ? { label: t(cloudSearch ? "continueSearch" : "more"), load: entries.more } : undefined}>
             {#if layout === "grid"}
                 <div class="drive-grid">
@@ -345,10 +351,12 @@
             <ListView items={rows} keyOf={entry => entry.id}>
                 {#snippet row(entry)}
                     <ListItem class="plugin-list-row" selected={selected.includes(entry.id)}>
-                        {@render selectionCell(entry)}
+                        {#snippet leading()}{@render selectionCell(entry)}{/snippet}
                         {@render nameCell(entry)}
-                        {#if entry.kind === "file"}<small>{sizeLabel(entry.size, locale)}</small>{/if}
-                        {@render rowActions(entry)}
+                        {#snippet secondary()}
+                            <small>{entry.kind === "folder" ? t("folder") : sizeLabel(entry.size, locale)}</small>
+                        {/snippet}
+                        {#snippet trailing()}{@render rowActions(entry)}{/snippet}
                     </ListItem>
                 {/snippet}
             </ListView>
@@ -376,26 +384,38 @@
 {#snippet retryEntries()}<Button variant="outline" onclick={entries.retry}>{t("retry")}</Button>{/snippet}
 
 {#snippet nameCell(entry: Entry)}
-    <span use:dragTarget={entry} class:drop-target={dropFolder === entry.id}>
-    {#if entry.trashed}
-                    <EntityLabel name={entry.name} />
-                {:else}
-                <EntityLink onclick={() => open(entry)}>
-                    <EntityLabel name={entry.name}>
-                        {#snippet icon()}
-                            {#if entry.kind === "folder"}<FolderIcon aria-hidden="true" />
-                            {:else}<FileIcon aria-hidden="true" />{/if}
-                        {/snippet}
-                    </EntityLabel>
-                </EntityLink>
-                {/if}
-    </span>
+    {@const Icon = fileIcon(entry)}
+    {#snippet target(props: HTMLButtonAttributes)}
+        <span use:dragTarget={entry} class:drop-target={dropFolder === entry.id} class="drive-entity">
+            <EntityLink {...props} title={entry.name} onclick={() => { if (entry.trashed) { selected = toggleSelection(selected, entry.id, batchLimit); } else void open(entry); }}>
+                <EntityLabel name={entry.name}>
+                    {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
+                </EntityLabel>
+            </EntityLink>
+        </span>
+    {/snippet}
+    <EntityActionMenu label={t("actions") + " · " + entry.name} actions={actions(entry)} {target}
+        onError={cause => { error = errorLabel(cause, t); }} />
+{/snippet}
+{#snippet emptyDirectory()}
+    <EmptyState class="drive-empty" role="status" message={t(search.trim() ? "noResults" : trash ? "emptyTrash" : "emptyFolder")}>
+        {#snippet icon()}<FolderIcon aria-hidden="true" />{/snippet}
+        {#snippet action()}
+            {#if search.trim()}
+                <Button size="sm" variant="outline" onclick={() => { search = ""; global = false; }}>{t("clear")}</Button>
+            {:else if writable}
+                <Button size="sm" variant="outline" onclick={upload}><UploadIcon aria-hidden="true" />{t("uploadFiles")}</Button>
+            {/if}
+        {/snippet}
+    </EmptyState>
 {/snippet}
 {#snippet searchControl()}<SearchInput value={search} label={t(cloud && global && writable ? "searchAll" : cloud ? "filterLoaded" : "filterInView")} clearLabel={t("clear")} maxlength={192} change={value => { search = value; }} />
     {#if writable}<FilterButton label={t("searchAll")} active={global} onclick={() => { global = !global; }} />{/if}
 {/snippet}
 <style>
     .drive-directory { min-block-size: 100%; }
+    .drive-entity { display: inline-block; max-inline-size: 100%; min-inline-size: 0; }
+    :global(.drive-empty) { padding: var(--milo-space-6); }
     .drive-directory.drop-target { outline-offset: -2px; }
     .drive-search { display: flex; align-items: center; flex: 1; justify-content: flex-end; gap: var(--milo-space-2); min-inline-size: 0; flex-wrap: wrap; }
     .drive-select { display: flex; align-items: center; gap: var(--milo-space-2); }

@@ -3,8 +3,7 @@
     import { ContentHeader } from "@milo-platform/ui/section";
     import { AttributePresenter, DateValue, EntityBadge, EntityDetails, EntityLink, PropertyList } from "@milo-platform/view/presentation";
     import { validResourceID } from "@milo-platform/plugin-ui/workspace";
-    import FileIcon from "@lucide/svelte/icons/file";
-    import FolderIcon from "@lucide/svelte/icons/folder";
+    import { fileIcon } from "../../shared/file-icon";
     import { sizeLabel } from "../../shared/client";
     import { desktopClient, isCloudEntry, rootFor } from "../../shared/desktop-client";
     import { resourceKey } from "../../shared/desktop-presentation";
@@ -32,12 +31,15 @@
     onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
     loading={t("loading")} empty={t("selectDetails")} failed={t("failed")} retry={t("retry")}>
     {#snippet children({ entry, parentName, parentID })}
-        {@const Icon = entry.kind === "folder" ? FolderIcon : FileIcon}
+        {@const Icon = fileIcon(entry)}
         <ContentHeader label={entry.name} title={entry.name}>
             {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
             {#snippet summary()}<EntityBadge label={t(entry.kind)} />{/snippet}
         </ContentHeader>
         <PropertyList stacked>
+            {#if entry.created}<AttributePresenter label={t("created")}>
+                {#snippet value()}<DateValue value={entry.created} {formatter} />{/snippet}
+            </AttributePresenter>{/if}
             <AttributePresenter label={t("updated")}>
                 {#snippet value()}<DateValue value={entry.updated} {formatter} />{/snippet}
             </AttributePresenter>

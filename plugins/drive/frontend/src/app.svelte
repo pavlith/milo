@@ -1,4 +1,5 @@
 <script lang="ts">
+    import ModalLayout from "@milo-platform/ui/modal-layout";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import type { ActiveResource, connect } from "@milo-platform/plugin-ui";
@@ -33,14 +34,14 @@
         {:else if bridge.surface.kind === "editor"}
             <DesktopBrowser {bridge} client={desktop} {locale} resource={bridge.surface.resource ?? "root"} />
         {:else if bridge.surface.kind === "dialog" && bridge.surface.id === owner + ".upload-picker"}
-            <UploadDialog {bridge} client={desktop} {locale} />
+            <ModalLayout embedded><UploadDialog {bridge} client={desktop} {locale} /></ModalLayout>
         {:else if bridge.surface.kind === "dialog" && bridge.surface.id === owner + ".new-folder-dialog"}
-            <FolderDialog client={driveClient(bridge)} t={translator(locale)} onStatus={bridge.setDialogStatus}
+            <ModalLayout embedded><FolderDialog client={driveClient(bridge)} t={translator(locale)} onStatus={bridge.setDialogStatus}
                 cancel={bridge.requestDialogClose} saved={async () => {
                     bridge.dataChanged();
                     await bridge.notify({ severity: "success", title: translator(locale)("folderCreated") }).catch(() => {});
                     bridge.completeDialog();
-                }} />
+                }} /></ModalLayout>
         {/if}
     {/snippet}
     {#snippet loading()}<LoadingState class="plugin-page" message={translator("en")("loading")} />{/snippet}
