@@ -426,6 +426,10 @@
                     {
                         "name": "relations-page",
                         "handler": "pavlith.document.knowledge-relations-page"
+                    },
+                    {
+                        "name": "search-content",
+                        "handler": "pavlith.document.knowledge-search-content"
                     }
                 ]
             }

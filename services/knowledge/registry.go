@@ -20,6 +20,7 @@ type Owner struct {
 	relations RelationResolver
 	pages RelationPageResolver
 	snapshotGate chan struct{}
+	searchContent SearchContentResolver
 }
 
 // AttachOwner is for trusted composition code only. The caller must bind the

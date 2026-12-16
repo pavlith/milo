@@ -1,5 +1,10 @@
 {
     "knowledge.graph": "Граф знаний",
+    "knowledge.indexContent": "Индексировать содержимое",
+    "knowledge.indexScope": "Разрешённый провайдером текст сохраняется в локальном поисковом индексе. Данные не отправляются AI.",
+    "knowledge.indexed": "Содержимое индексировано.",
+    "knowledge.indexUnsupported": "Индексируется только название: содержимое не поддерживается.",
+    "knowledge.indexFailed": "Не удалось индексировать содержимое.",
     "knowledge.globalGraph": "Глобальный граф знаний",
     "knowledge.globalPrevious": "Предыдущая страница индекса",
     "knowledge.globalNext": "Следующая страница индекса",

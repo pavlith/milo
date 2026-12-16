@@ -10,16 +10,16 @@
     import { graphNavigation } from "./navigation";
     import { loadResourceRelations } from "./resources";
     import { ResourceRelations, type RelationOptions } from "@milo-platform/view/resources";
-    import { KnowledgeInspect } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
+    import { KnowledgeInspect, KnowledgeSearch, KnowledgeIndexContent } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
 
-    import { parseResourceRef, resourceURI, type ResourceProjection as Resource } from "@milo-platform/plugin-ui/resource";
+    import { parseResourceRef, resourceURI, validResourceProjection, type ResourceProjection as Resource } from "@milo-platform/plugin-ui/resource";
     type Inspection = {
         resource: Resource;
         relationsSupported: boolean;
         relationsLoaded: boolean;
         outgoing: { kind: string; resource: Resource }[];
     };
-    type Match = { address: string; title: string; owner: string };
+    type Match = { address: string; title: string; owner: string; snippet?: string };
     let search = $state("");
     let matches = $state.raw<Match[]>([]);
     let searched = $state(false);
@@ -30,6 +30,7 @@
     let result = $state.raw<Inspection>();
     let busy = $state(false);
     let failed = $state(false);
+    let indexStatus = $state<"indexed" | "unsupported" | "failed">();
     let controller: AbortController | undefined;
 
     let relationPresentation = $state.raw<RelationCatalog>(new Map());
@@ -92,6 +93,7 @@
         const request = new AbortController();
         controller = request;
         result = undefined;
+        indexStatus = undefined;
         failed = false;
         busy = true;
         try {
@@ -108,6 +110,23 @@
         }
     }
 
+    async function indexContent() {
+        const ref = result?.resource.ref;
+        if (!ref || busy || searching) return;
+        const request = new AbortController();
+        controller = request;
+        busy = true;
+        indexStatus = undefined;
+        try {
+            const supported = await KnowledgeIndexContent(uri(ref)).cancelOn(request.signal);
+            if (!request.signal.aborted) indexStatus = supported ? "indexed" : "unsupported";
+        } catch {
+            if (!request.signal.aborted) indexStatus = "failed";
+        } finally {
+            if (controller === request) { controller = undefined; busy = false; }
+        }
+    }
+
     async function discover() {
         const query = search.trim();
         if (!query || searching || busy) return;
@@ -118,10 +137,23 @@
         searchIncomplete = false;
         matches = [];
         try {
-            const providers = (await List().cancelOn(request.signal)) ?? [];
-            const selected = providers.slice(0, 16);
             const found = new Map<string, Match>();
-            let incomplete = providers.length > selected.length;
+            let incomplete = false;
+            try {
+                const indexed = JSON.parse(await KnowledgeSearch(query, 25).cancelOn(request.signal));
+                if (!Array.isArray(indexed.items) || indexed.items.length > 25) throw Error("Invalid search");
+                incomplete = indexed.incomplete === true || indexed.truncated === true;
+                for (const hit of indexed.items) {
+                    if (!validResourceProjection(hit?.resource)) continue;
+                    const ref = uri(hit.resource.ref);
+                    found.set(ref, { address: ref, title: hit.resource.title, owner: hit.resource.ref.owner,
+                        snippet: typeof hit.snippet === "string" && hit.snippet.length <= 513 ? hit.snippet : undefined });
+                }
+            } catch { incomplete = true; }
+            request.signal.throwIfAborted();
+            const providers = await List().cancelOn(request.signal).catch(() => { incomplete = true; return []; }) ?? [];
+            const selected = providers.slice(0, 16);
+            incomplete ||= providers.length > selected.length;
             // Keep at most four native search calls in flight.
             for (let i = 0; i < selected.length; i += 4) {
                 request.signal.throwIfAborted();
@@ -180,7 +212,7 @@
         {#if searchIncomplete}<p class="hint">{$t("knowledge.partialSearch")}</p>{/if}
         {#each matches as match (match.address)}
             <button type="button" class="edge" disabled={busy || searching} onclick={() => { address = match.address; void inspect(false); }}>
-                <span>{match.title}</span><span class="hint">{match.owner}</span>
+                <span>{match.title}</span><span class="hint">{match.owner}</span>{#if match.snippet}<span class="hint">{match.snippet}</span>{/if}
             </button>
         {/each}
     </section>
@@ -202,6 +234,9 @@
             <h3>{result.resource.title}</h3>
             <p class="hint address">{uri(result.resource.ref)}</p>
             {#if result.resource.revision}<p class="hint">{$t("knowledge.revision")}: {result.resource.revision}</p>{/if}
+            <Button size="sm" variant="outline" disabled={busy || searching} onclick={() => void indexContent()}>{$t("knowledge.indexContent")}</Button>
+            <p class="hint">{$t("knowledge.indexScope")}</p>
+            {#if indexStatus}<p role="status" class="hint">{$t(indexStatus === "indexed" ? "knowledge.indexed" : indexStatus === "unsupported" ? "knowledge.indexUnsupported" : "knowledge.indexFailed")}</p>{/if}
         </section>
         {#if result.relationsLoaded}<p class="hint" role="status">{$language === "ru" ? "Исходящие связи обновлены в индексе." : "Outgoing relations refreshed in the index."}</p>{/if}
         <ResourceRelations address={uri(result.resource.ref)} revision={result.resource.revision} options={relations} locale={$language} disabled={busy || searching} />

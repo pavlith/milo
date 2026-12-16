@@ -1,5 +1,10 @@
 {
     "knowledge.graph": "Knowledge graph",
+    "knowledge.indexContent": "Index search content",
+    "knowledge.indexScope": "Store provider-approved text in the local search index. No data is sent to AI.",
+    "knowledge.indexed": "Search content indexed.",
+    "knowledge.indexUnsupported": "Only the resource title is indexed; content is not supported.",
+    "knowledge.indexFailed": "Could not index this content.",
     "knowledge.globalGraph": "Global knowledge graph",
     "knowledge.globalPrevious": "Previous index page",
     "knowledge.globalNext": "Next index page",

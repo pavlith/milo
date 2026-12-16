@@ -58,3 +58,22 @@ type ResourceRelationPage struct {
 	Edges    []ResourceEdge `json:"edges"`
 	Next     int            `json:"next"`
 }
+
+
+// Search content is optional, host-only and pinned to the live revision.
+// Providers explicitly select plain text; attributes, attachments and secrets
+// must not be implicitly serialized as search content.
+const MaxSearchContentBytes = 32768
+
+type ResourceSearchContentRequest struct {
+	Ref ResourceRef `json:"ref"`
+	Revision string `json:"revision"`
+}
+
+type ResourceSearchContent struct {
+	Ref ResourceRef `json:"ref"`
+	Revision string `json:"revision"`
+	Supported bool `json:"supported"`
+	Text string `json:"text"`
+	Partial bool `json:"partial"`
+}

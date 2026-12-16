@@ -51,3 +51,11 @@ export function ResolveWindowClose(request: number, approved: boolean): $Cancell
 export function WorkbenchReady(): $CancellablePromise<void> {
     return $Call.ByID(1329033693);
 }
+
+export function KnowledgeSearch(query: string, limit: number): $CancellablePromise<string> {
+    return $Call.ByID(1703802003, query, limit);
+}
+
+export function KnowledgeIndexContent(uri: string): $CancellablePromise<boolean> {
+    return $Call.ByID(22792198, uri);
+}

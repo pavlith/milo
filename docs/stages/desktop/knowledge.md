@@ -525,3 +525,22 @@ content, index writes or agent access. SQLite ASCII case folding is a known
 limitation; Unicode tokenization, FTS5, body projections, provider registration
 and Workbench integration are deferred to K05b. SQL may scan the title table;
 the candidate limit bounds returned rows, not scan work. Regression tests added.
+
+
+## K05b — full-text index and explicit content projection
+
+SQLite FTS5 unicode61 indexes titles automatically via resource triggers and
+backfills existing projections in migration four. Optional host-only
+search-content handlers export bounded revision-pinned plain text. The
+Documents provider supports document text nodes only; no attributes,
+attachments, linked content or collection cell values. Explicit Index search
+content in Knowledge Inspector refreshes the selected resource and stores at
+most 32768 UTF-8 bytes with a partial flag. Revision changes clear old text,
+deletion cascades to the search document and FTS index. Search uses literal
+Unicode words, BM25 title weighting, bounded candidates and plain snippets;
+every hit is live resolved and checked against the indexed revision/title.
+Body hits require an active content provider. The Knowledge sidebar merges
+verified index results with existing Search Service discovery by canonical
+URI. The global command palette registration, automatic body indexing and
+graph-aware ranking remain later work. No new dependencies or agent access.
+FTS driver/migration and generated bindings require CI verification.

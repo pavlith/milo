@@ -9,10 +9,10 @@ import (
 )
 
 func validKnowledgeProvider(provider protocol.CapabilityProvider) bool {
-	if provider.Version != 1 || len(provider.Operations) < 1 || len(provider.Operations) > 2 {
+	if provider.Version != 1 || len(provider.Operations) < 1 || len(provider.Operations) > 3 {
 		return false
 	}
-	resolve, relations := false, false
+	resolve, relations, content := false, false, false
 	for _, op := range provider.Operations {
 		if op.Action != "" {
 			return false
@@ -28,6 +28,8 @@ func validKnowledgeProvider(provider protocol.CapabilityProvider) bool {
 				return false
 			}
 			relations = true
+		case "search-content":
+			if content { return false }; content = true
 		default:
 			return false
 		}
@@ -47,13 +49,15 @@ func (h *Host) registerKnowledge(a *session) error {
 		if !validKnowledgeProvider(provider) {
 			return knowledge.ErrInvalid
 		}
-		var resolveHandler, relationHandler, pageHandler string
+		var resolveHandler, relationHandler, pageHandler, contentHandler string
 		for _, op := range provider.Operations {
 			if !owns(a.Manifest.ID, op.Handler) {
 				return knowledge.ErrInvalid
 			}
 			if op.Name == "resolve" {
 				resolveHandler = op.Handler
+			} else if op.Name == "search-content" {
+				contentHandler = op.Handler
 			} else if op.Name == "relations-page" {
 				pageHandler = op.Handler
 			} else {
@@ -63,14 +67,22 @@ func (h *Host) registerKnowledge(a *session) error {
 		resolve := func(ctx context.Context, ref protocol.ResourceRef) (knowledge.Resource, error) {
 			return resolveKnowledge(ctx, a, resolveHandler, ref)
 		}
+		attachContent := func(owner *knowledge.Owner, err error) error {
+			if err != nil || contentHandler == "" { return err }
+			return owner.AttachSearchContent(func(ctx context.Context, req protocol.ResourceSearchContentRequest) (protocol.ResourceSearchContent,error) {
+				var result protocol.ResourceSearchContent
+				err := callKnowledgeInput(ctx,a,contentHandler,req.Ref,req,&result)
+				return result,err
+			})
+		}
 		if pageHandler != "" {
-			_, err := h.services.Knowledge.AttachPagedProvider(&a.scope, a.Manifest.ID, resolve,
+			owner, err := h.services.Knowledge.AttachPagedProvider(&a.scope, a.Manifest.ID, resolve,
 				func(ctx context.Context, req protocol.ResourceRelationRequest) (protocol.ResourceRelationPage, error) {
 					var result protocol.ResourceRelationPage
 					err := callKnowledgeInput(ctx, a, pageHandler, req.Source, req, &result)
 					return result, err
 				})
-			return err
+			return attachContent(owner,err)
 		}
 		var snapshot knowledge.RelationResolver
 		if relationHandler != "" {
@@ -80,9 +92,9 @@ func (h *Host) registerKnowledge(a *session) error {
 				return result, err
 			}
 		}
-		_, err := h.services.Knowledge.AttachProvider(&a.scope, a.Manifest.ID,
+		owner, err := h.services.Knowledge.AttachProvider(&a.scope, a.Manifest.ID,
 			resolve, snapshot)
-		return err
+		return attachContent(owner,err)
 	}
 	return nil
 }

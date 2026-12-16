@@ -16,6 +16,8 @@ const searchCandidateLimit = 100
 type SearchHit struct {
 	Resource Resource `json:"resource"`
 	Match string `json:"match"`
+	Snippet string `json:"snippet,omitempty"`
+	Partial bool `json:"partial,omitempty"`
 }
 
 type SearchResult struct {

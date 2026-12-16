@@ -17,6 +17,7 @@ func Handler() milo.Handler {
 	return local.Handler(ID, Open, local.Operations[*Store]{
 		Integrations: map[string]func(*Store, context.Context, json.RawMessage) (protocol.IntegrationResult, error){
 			"knowledge-resolve":   (*Store).ResolveKnowledge,
+			"knowledge-search-content": (*Store).KnowledgeSearchContent,
 			"knowledge-relations":      (*Store).KnowledgeRelations,
 			"knowledge-relations-page": (*Store).KnowledgeRelationPage,
 			"reference-search-document": searchReferences("document"),
