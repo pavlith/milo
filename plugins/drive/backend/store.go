@@ -62,6 +62,8 @@ CREATE TRIGGER entries_created AFTER INSERT ON entries WHEN NEW.created=0
 BEGIN UPDATE entries SET created=NEW.updated WHERE id=NEW.id; END;
 CREATE TABLE desktop_preferences (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
 CREATE TABLE cloud_paths (id TEXT PRIMARY KEY, account TEXT NOT NULL, path TEXT NOT NULL);
+`, `
+CREATE UNIQUE INDEX cloud_paths_account_path ON cloud_paths(account,path);
 `})
 	if err != nil {
 		return nil, err

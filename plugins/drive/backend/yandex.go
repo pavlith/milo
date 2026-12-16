@@ -2,9 +2,7 @@ package backend
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -144,17 +142,6 @@ func (y *yandexProvider) quota(ctx context.Context) (remoteDisk, error) {
 	return disk, err
 }
 
-func pathID(account, value string) string {
-	switch value {
-	case "disk:/":
-		return cloudRoot
-	case "trash:/":
-		return cloudTrash
-	}
-	digest := sha256.Sum256([]byte(account + "\x00" + value))
-	return "yd:" + hex.EncodeToString(digest[:16])
-}
-
 func (y *yandexProvider) resolve(ctx context.Context, id string) (string, error) {
 	switch id {
 	case cloudRoot:
@@ -178,33 +165,71 @@ func parentPath(value string) string {
 	return namespace + ":" + path.Dir(rest)
 }
 
-func (y *yandexProvider) rememberPaths(ctx context.Context, paths []string) error {
-	return local.Transaction(ctx, y.store.DB, func(tx *sql.Tx) error {
-		statement, err := tx.PrepareContext(ctx, "INSERT OR IGNORE INTO cloud_paths(id,account,path) VALUES(?,?,?)")
-		if err != nil {
-			return err
-		}
-		defer statement.Close()
+// pathIDs preserves existing IDs, including IDs created by older releases.
+// Newly observed paths receive opaque IDs so a path reused after a move
+// cannot accidentally reopen the resource that previously occupied it.
+func (y *yandexProvider) pathIDs(ctx context.Context, paths []string) (map[string]string, error) {
+	ids := make(map[string]string, len(paths))
+	err := local.Transaction(ctx, y.store.DB, func(tx *sql.Tx) error {
 		for _, value := range paths {
-			id := pathID(y.token.Account, value)
-			if id == cloudRoot || id == cloudTrash || value == "" {
+			switch value {
+			case "disk:/":
+				ids[value] = cloudRoot
+			case "trash:/":
+				ids[value] = cloudTrash
+			case "":
 				continue
-			}
-			if _, err := statement.ExecContext(ctx, id, y.token.Account, value); err != nil {
-				return err
+			default:
+				if _, exists := ids[value]; exists {
+					continue
+				}
+				if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO cloud_paths(id,account,path) VALUES(?,?,?)",
+					"yd:"+randomID(), y.token.Account, value); err != nil {
+					return err
+				}
+				var id string
+				if err := tx.QueryRowContext(ctx, "SELECT id FROM cloud_paths WHERE account=? AND path=?",
+					y.token.Account, value).Scan(&id); err != nil {
+					return err
+				}
+				ids[value] = id
 			}
 		}
 		return nil
 	})
+	return ids, err
 }
 
-func (y *yandexProvider) model(item remoteResource) Entry {
+// relocatePaths is called only after a non-overwriting remote move succeeds.
+// Replace obsolete destination records and rewrite the cached subtree as one transaction.
+func (y *yandexProvider) relocatePaths(ctx context.Context, from, to string) error {
+	if from == to {
+		return nil
+	}
+	return local.Transaction(ctx, y.store.DB, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM cloud_paths WHERE account=?
+ AND (path=? OR substr(path,1,length(?)+1)=?||'/')`, y.token.Account, to, to, to); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE cloud_paths SET path=?||substr(path,length(?)+1)
+ WHERE account=? AND (path=? OR substr(path,1,length(?)+1)=?||'/')`, to, from, y.token.Account, from, from, from)
+		return err
+	})
+}
+
+func (y *yandexProvider) forgetPaths(ctx context.Context, value string) error {
+	_, err := y.store.ExecContext(ctx, `DELETE FROM cloud_paths WHERE account=?
+ AND (path=? OR substr(path,1,length(?)+1)=?||'/')`, y.token.Account, value, value, value)
+	return err
+}
+
+func (y *yandexProvider) model(item remoteResource, ids map[string]string) Entry {
 	kind := "file"
 	if item.Type == "dir" {
 		kind = "folder"
 	}
 	return Entry{
-		ID: pathID(y.token.Account, item.Path), Parent: pathID(y.token.Account, parentPath(item.Path)),
+		ID: ids[item.Path], Parent: ids[parentPath(item.Path)],
 		Kind: kind, Name: item.Name, Path: item.Path, Size: item.Size, MIME: item.MIME,
 		Created: item.Created.UnixMilli(), Updated: item.Modified.UnixMilli(), PublicURL: item.PublicURL,
 		Trashed: strings.HasPrefix(item.Path, "trash:/"),
@@ -236,7 +261,11 @@ func (y *yandexProvider) entry(ctx context.Context, id string) (Entry, error) {
 	if err != nil {
 		return Entry{}, err
 	}
-	return y.model(item), y.rememberPaths(ctx, []string{parentPath(value)})
+	ids, err := y.pathIDs(ctx, []string{value, parentPath(value)})
+	if err != nil {
+		return Entry{}, err
+	}
+	return y.model(item, ids), nil
 }
 
 func (y *yandexProvider) list(ctx context.Context, req browseRequest) (Directory, error) {
@@ -259,6 +288,7 @@ func (y *yandexProvider) list(ctx context.Context, req browseRequest) (Directory
 	params := url.Values{"limit": {strconv.Itoa(listLimit)}, "offset": {strconv.Itoa(offset)}}
 	var page remotePage
 	var paths []string
+	var breadcrumbs []string
 	switch req.Resource {
 	case cloudRecent:
 		params.Del("offset")
@@ -287,37 +317,47 @@ func (y *yandexProvider) list(ctx context.Context, req browseRequest) (Directory
 				}
 				current += "/" + name
 				paths = append(paths, current)
-				result.Path = append(result.Path, PathItem{ID: pathID(y.token.Account, current), Name: name})
+				breadcrumbs = append(breadcrumbs, current)
 			}
 		}
 	}
 	if err != nil {
 		return result, err
 	}
-	finishedFolders := false
+	var items []remoteResource
 	for _, item := range page.Items {
 		if req.Folders && item.Type != "dir" {
-			finishedFolders = true
-			break
+			continue
 		}
 		if !strings.HasPrefix(item.Path, "disk:/") && !strings.HasPrefix(item.Path, "trash:/") {
 			continue
 		}
-		result.Items = append(result.Items, y.model(item))
+		items = append(items, item)
 		paths = append(paths, item.Path, parentPath(item.Path))
 	}
 	next := offset + len(page.Items)
-	if !finishedFolders && req.Resource != cloudRecent &&
+	if req.Resource != cloudRecent &&
 		((page.Total != nil && next < *page.Total && next > offset) ||
 			(page.Total == nil && len(page.Items) == listLimit)) {
 		result.Next = strconv.Itoa(next)
 	}
-	return result, y.rememberPaths(ctx, paths)
+	ids, err := y.pathIDs(ctx, paths)
+	if err != nil {
+		return result, err
+	}
+	for _, value := range breadcrumbs {
+		result.Path = append(result.Path, PathItem{ID: ids[value], Name: path.Base(value)})
+	}
+	for _, item := range items {
+		result.Items = append(result.Items, y.model(item, ids))
+	}
+	return result, nil
 }
 
 func (y *yandexProvider) apply(ctx context.Context, op fileOperation, ref Ref) (*Entry, error) {
 	method, endpoint := http.MethodPut, diskAPI+"/resources"
 	params := url.Values{}
+	var movedFrom, movedTo, forgotten string
 	if op.Operation == "mkdir" {
 		target, err := y.destination(ctx, op.Parent, op.Name)
 		if err != nil {
@@ -337,10 +377,11 @@ func (y *yandexProvider) apply(ctx context.Context, op fileOperation, ref Ref) (
 		case "move", "rename", "copy":
 			parent, name := op.Parent, path.Base(origin)
 			if op.Operation == "rename" {
-				parent, name = pathID(y.token.Account, parentPath(origin)), op.Name
-				if err := y.rememberPaths(ctx, []string{parentPath(origin)}); err != nil {
+				ids, err := y.pathIDs(ctx, []string{parentPath(origin)})
+				if err != nil {
 					return nil, err
 				}
+				parent, name = ids[parentPath(origin)], op.Name
 			}
 			target, err := y.destination(ctx, parent, name)
 			if err != nil {
@@ -360,11 +401,14 @@ func (y *yandexProvider) apply(ctx context.Context, op fileOperation, ref Ref) (
 				endpoint += "/copy"
 			} else {
 				endpoint += "/move"
+				movedFrom, movedTo = origin, target
 			}
 		case "trash":
+			forgotten = origin
 			method = http.MethodDelete
 			params.Set("permanently", "false")
 		case "restore":
+			forgotten = origin
 			endpoint = diskAPI + "/trash/resources/restore"
 			params.Set("overwrite", "false")
 		case "publish", "unpublish":
@@ -380,6 +424,18 @@ func (y *yandexProvider) apply(ctx context.Context, op fileOperation, ref Ref) (
 	}
 	if status == http.StatusAccepted {
 		if err := y.poll(ctx, link); err != nil {
+			return nil, err
+		}
+	}
+	// Persist confirmed changes even if the request context expires just after the remote operation.
+	if movedFrom != "" || forgotten != "" {
+		cacheCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		if movedFrom != "" {
+			if err := y.relocatePaths(cacheCtx, movedFrom, movedTo); err != nil {
+				return nil, err
+			}
+		} else if err := y.forgetPaths(cacheCtx, forgotten); err != nil {
 			return nil, err
 		}
 	}
@@ -543,8 +599,7 @@ func (d *desktopDrive) searchCloud(ctx context.Context, text string, limit int) 
 	}
 	var result []protocol.Result
 	seen := map[string]bool{}
-	appendMatch := func(value string) {
-		id := pathID(y.token.Account, value)
+	appendMatch := func(id, value string) {
 		if len(result) >= limit || seen[id] || id == cloudRoot {
 			return
 		}
@@ -552,12 +607,12 @@ func (d *desktopDrive) searchCloud(ctx context.Context, text string, limit int) 
 		result = append(result, protocol.Result{ID: id, Title: path.Base(value),
 			Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": id}}})
 	}
-	rows, err := d.store.QueryContext(ctx, "SELECT path FROM cloud_paths WHERE account=? AND substr(path,1,6)='disk:/'", y.token.Account)
+	rows, err := d.store.QueryContext(ctx, "SELECT id,path FROM cloud_paths WHERE account=? AND substr(path,1,6)='disk:/'", y.token.Account)
 	if err == nil {
 		for rows.Next() && len(result) < limit {
-			var value string
-			if rows.Scan(&value) == nil && strings.Contains(strings.ToLower(path.Base(value)), strings.ToLower(text)) {
-				appendMatch(value)
+			var id, value string
+			if rows.Scan(&id, &value) == nil && strings.Contains(strings.ToLower(path.Base(value)), strings.ToLower(text)) {
+				appendMatch(id, value)
 			}
 		}
 		rows.Close()
@@ -579,11 +634,12 @@ func (d *desktopDrive) searchCloud(ctx context.Context, text string, limit int) 
 				matches = append(matches, item.Path)
 			}
 		}
-		if y.rememberPaths(ctx, matches) != nil {
+		ids, err := y.pathIDs(ctx, matches)
+		if err != nil {
 			break
 		}
 		for _, match := range matches {
-			appendMatch(match)
+			appendMatch(ids[match], match)
 		}
 		if len(page.Items) < searchLimit {
 			break
