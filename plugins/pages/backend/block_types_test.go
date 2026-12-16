@@ -211,3 +211,26 @@ func TestBookmarkValidationAndOwnedText(t *testing.T) {
 		}
 	}
 }
+
+func TestTableOfContentsValidationAndIdentity(t *testing.T) {
+	id := strings.Repeat("a", 32)
+	wrap := func(attrs string, suffix string) json.RawMessage {
+		return json.RawMessage(fmt.Sprintf(`{"version":1,"content":{"type":"doc","content":[
+			{"type":"heading","attrs":{"blockId":%q,"level":1},"content":[{"type":"text","text":"Introduction"}]},
+			{"type":"tableOfContents","attrs":%s%s}]}}`, id, attrs, suffix))
+	}
+	must(t, ValidateContent(wrap(`{"blockId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}`, "")))
+	must(t, ValidateContent(wrap(`{}`, "")))
+	for _, raw := range []json.RawMessage{
+		wrap(`{"blockId":"cccccccccccccccccccccccccccccccc","items":["Introduction"]}`, ""),
+		wrap(`{}`, `,"content":[{"type":"text","text":"stale heading"}]`),
+		wrap(`{}`, `,"marks":[]`),
+	} {
+		if ValidateContent(raw) == nil {
+			t.Fatalf("invalid table of contents accepted: %s", raw)
+		}
+	}
+	text, _, err := searchDocumentText(wrap(`{"blockId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}`, ""))
+	must(t, err)
+	if strings.Count(text, "Introduction") != 1 { t.Fatalf("duplicate indexed heading: %q", text) }
+}

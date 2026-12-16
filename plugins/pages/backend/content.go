@@ -151,7 +151,7 @@ func validEditorColor(value any) bool {
 
 func validWorkspaceBlock(kind string) bool {
 	switch kind {
-	case "paragraph", "heading", "blockquote", "bulletList", "orderedList", "codeBlock", "horizontalRule", "table", "collectionEmbed", "callout", "taskList", "columnLayout", "details", "resourceAttachment", "bookmark":
+	case "paragraph", "heading", "blockquote", "bulletList", "orderedList", "codeBlock", "horizontalRule", "table", "collectionEmbed", "callout", "taskList", "columnLayout", "details", "resourceAttachment", "bookmark", "tableOfContents":
 		return true
 	default:
 		return false
@@ -320,6 +320,8 @@ func validDetailsNode(kind, parent string, node, attrs map[string]any) bool {
 	}
 }
 
+func hasNodeKey(node map[string]any, key string) bool { _, exists := node[key]; return exists }
+
 func validateNode(value any, parent string, ids map[string]bool) error {
 	root := parent == ""
 	node, ok := value.(map[string]any)
@@ -350,6 +352,9 @@ func validateNode(value any, parent string, ids map[string]bool) error {
 		return local.Invalid()
 	}
 	if (kind == "taskItem" || kind == "taskList") && !validTaskContent(kind, node, attrs) {
+		return local.Invalid()
+	}
+	if kind == "tableOfContents" && (!only(attrs, "blockId") || hasNodeKey(node, "content") || hasNodeKey(node, "marks")) {
 		return local.Invalid()
 	}
 	if kind == "bookmark" && !validBookmark(node, attrs) {

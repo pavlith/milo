@@ -7,6 +7,7 @@ import { history, undo, redo } from "@tiptap/pm/history";
 import { editorKit, checkedContent } from "../src/schema.ts";
 import { blockAction, moveBlocks, selectedBlocks, setBlockBackground, setAttachmentLayout, updateBookmark, turnBlocksInto } from "../src/block-actions.ts";
 import { serializeBlocks, deserializeBlocks, pasteBlocks } from "../src/block-clipboard.ts";
+import { documentOutline, navigateToHeading } from "../src/outline.ts";
 import { BlockIdentity } from "../src/extensions.ts";
 import { assignBlockIDs, blockIDs } from "../src/blocks.ts";
 
@@ -443,4 +444,37 @@ test("bookmark site name is bounded, optional and preserved on edit", () => {
     assert.equal(state.doc.firstChild.attrs.siteName,"New site");
     assert.equal(updateBookmark(state,{...attrs,siteName:"x".repeat(129)}),undefined);
     assert.equal(updateBookmark(state,{...attrs,siteName:null}),undefined);
+});
+
+test("table of contents is an addressable atom without copied heading snapshots", () => {
+    const toc = schema.nodes.tableOfContents.create({blockId: first});
+    const heading = (id, level, title) => schema.nodes.heading.create({blockId:id, level}, title ? schema.text(title) : undefined);
+    const nested = schema.nodes.callout.create({blockId:"d".repeat(32)}, heading(second, 2, "Nested"));
+    let state = stateFor(toc, heading(third, 1, "Overview"), nested, heading(null, 3, "Draft"));
+    checkedContent({version:1,content:state.doc.toJSON()});
+    const items = documentOutline(state.doc);
+    assert.deepEqual(items.map(item => [item.id, item.level, item.title]),
+        [[third, 1, "Overview"], [second, 2, "Nested"]]);
+    assert.deepEqual(documentOutline(state.doc, 1).map(item=>item.id),[third]);
+    let focused = false;
+    const editor = { get state(){return state;},view:{
+        dispatch(tr){state=state.apply(tr);},
+        focus(){focused=true;},
+        nodeDOM(){return null;},
+    }};
+    assert.equal(navigateToHeading(editor, second),true);
+    assert.equal(state.selection.$from.parent.attrs.blockId, second);
+    assert.equal(focused,true);
+    assert.equal(navigateToHeading(editor, "f".repeat(32)),false);
+    state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 0)));
+    const clipboard = serializeBlocks(state);
+    assert.equal(typeof clipboard,"string");
+    const copy=deserializeBlocks(clipboard,schema);
+    assert.equal(copy.firstChild.attrs.blockId,null);
+    assert.equal(copy.firstChild.type.name,"tableOfContents");
+    const bad=structuredClone(state.doc.toJSON());
+    bad.content[0].attrs.items = [third];
+    assert.throws(()=>checkedContent({version:1,content:bad}));
+    const noHeading = state.apply(state.tr.delete(toc.nodeSize, state.doc.content.size));
+    assert.deepEqual(documentOutline(noHeading.doc),[]);
 });

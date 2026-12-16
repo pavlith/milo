@@ -26,6 +26,7 @@ export const slashCommands = [
     { id: "attachment", group: "resources", keywords: "attachment attach resource card вложение" },
     { id: "image", group: "resources", keywords: "image picture photo изображение фото" },
     { id: "file", group: "resources", keywords: "file document attachment файл" },
+    { id: "toc", group: "structure", keywords: "toc table of contents outline headings оглавление содержание навигация" },
     { id: "bookmark", group: "resources", keywords: "bookmark website web link закладка сайт" },
     { id: "collection", group: "resources", keywords: "collection embed database коллекция коллекцию база данных" },
 ] as const;
@@ -74,7 +75,7 @@ function begin(chain: ChainedCommands, match: SlashMatch): ChainedCommands {
         .deleteRange({ from: match.from, to: match.to });
 }
 
-function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection" | "attachment" | "image" | "file" | "bookmark" | "divider" | "columns" | "toggle">, blockId: unknown) {
+function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection" | "attachment" | "image" | "file" | "bookmark" | "toc" | "divider" | "columns" | "toggle">, blockId: unknown) {
     const commands = begin(chain, match);
     // Keep an existing text-block ID on text-type changes. A table insertion
     // replaces the draft paragraph; document-level deletion policy is D02.
@@ -100,6 +101,7 @@ export function executeSlash(editor: Editor, match: SlashMatch, id: Exclude<Slas
     if (id === "divider") return insertBlockAtParagraph(editor, "horizontalRule", match);
     if (id === "columns") return insertBlockAtParagraph(editor, "columnLayout", match);
     if (id === "toggle") return insertBlockAtParagraph(editor, "details", match);
+    if (id === "toc") return insertBlockAtParagraph(editor, "tableOfContents", match);
     const blockId = editor.state.selection.$from.parent.attrs.blockId ?? null;
     // Do not silently discard a persistent text block ID to create a table.
     if (id === "table" && blockId !== null) return false;
@@ -132,7 +134,7 @@ export function insertBookmarkAtParagraph(editor: Editor, data: BookmarkData, ma
     return insertBlockAtParagraph(editor, "bookmark", match, { url: data.url, title: data.title, description: data.description, siteName: data.siteName ?? "" });
 }
 
-function insertBlockAtParagraph(editor: Editor, type: "collectionEmbed" | "horizontalRule" | "columnLayout" | "details" | "resourceAttachment" | "bookmark", match?: SlashMatch, attrs?: Attrs, content?: PMNode): boolean {
+function insertBlockAtParagraph(editor: Editor, type: "collectionEmbed" | "horizontalRule" | "columnLayout" | "details" | "resourceAttachment" | "bookmark" | "tableOfContents", match?: SlashMatch, attrs?: Attrs, content?: PMNode): boolean {
     if (!editor.isEditable || (match && !current(editor, match))) return false;
     const { selection } = editor.state;
     const { $from } = selection;
@@ -153,7 +155,7 @@ function insertBlockAtParagraph(editor: Editor, type: "collectionEmbed" | "horiz
                 tr.insert(insertion, node);
             }
             if (type === "columnLayout" || type === "details") tr.setSelection(Selection.near(tr.doc.resolve(insertion + 1)));
-            if (type === "resourceAttachment" || type === "bookmark") tr.setSelection(NodeSelection.create(tr.doc, insertion));
+            if (type === "resourceAttachment" || type === "bookmark" || type === "tableOfContents") tr.setSelection(NodeSelection.create(tr.doc, insertion));
             tr.scrollIntoView();
         }
         return true;

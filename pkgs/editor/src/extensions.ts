@@ -288,3 +288,18 @@ export const Bookmark = Node.create({
         return [node.attrs.title, node.attrs.description, node.attrs.siteName, node.attrs.url].filter(Boolean).join("\n");
     },
 });
+
+// A ToC is only a placeholder in the stored document. Headings are read
+// from the live ProseMirror document and are never duplicated in its attrs.
+export const TableOfContents = Node.create({
+    name: "tableOfContents",
+    group: "block",
+    atom: true,
+    selectable: true,
+    marks: "",
+    parseHTML() { return []; },
+    renderHTML() {
+        return ["nav", { "data-milo-toc": "", contenteditable: "false" }, "[Table of contents]"];
+    },
+    renderText() { return "[Table of contents]"; },
+});

@@ -158,3 +158,9 @@ Bookmarks offer an explicit Fetch metadata action. The existing native confirmat
 ### P01c.10b.2b — Bounded metadata cache and site presentation (verification pending)
 
 Metadata now includes bounded Open Graph site name. Bookmark JSON accepts optional siteName, preserving prior pages, history and block identity. The card displays site text and actual URL host using plain text only. Successful metadata is cached after confirmation, scoped to the current activation, with a ten-minute TTL and a global 64-entry bound. Query/fragment URLs, failures and cancelled requests are not cached. No persistent cache, favicon or image request, new dependencies or migration. Native acceptance remains pending.
+
+### P01c.11a — Live Table of Contents (verification pending)
+
+`/toc` inserts an addressable, atom-only `tableOfContents` node with a stable Block ID. It stores no headings, positions, generated HTML or navigation URLs. The shared editor outline module derives up to 128 ordered H1–H3 entries from the current ProseMirror document, including nested headings, and resolves current positions by stable IDs when a user clicks an entry. The node view refreshes on document updates and follows selection/scroll while preserving editing and clipboard identity semantics. Go and TS both reject stored snapshot data or children. Knowledge search and ranking never index the generated list, avoiding duplicate headings. EN/RU labels, tests, and packaged editor source are included.
+
+The outline extraction is reusable for a future secondary sidebar. Native acceptance remains pending.

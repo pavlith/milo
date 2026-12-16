@@ -42,6 +42,8 @@ func documentPassages(ctx context.Context, req protocol.ResourceContentRequest, 
 	walk = func(node map[string]any, active *documentPassage, prefix string) {
 		if ctx.Err() != nil { return }
 		kind := node["type"].(string)
+		// The list of headings is a live UI projection, not indexed body text.
+		if kind == "tableOfContents" { return }
 		if addressableBlock(kind) {
 			p := position
 			position++

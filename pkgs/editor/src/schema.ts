@@ -6,7 +6,7 @@ import { Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import { columnResizing } from "@tiptap/pm/tables";
 import { blockIDs } from "@milo-platform/editor/blocks";
-import { BlockIdentity, ResourceReference, ResourceAttachment, Bookmark, CollectionEmbed, Callout, Column, ColumnLayout, Details, DetailsContent, DetailsSummary, TextColor, Highlight, BlockBackground, validEditorColor, validReference, validCollectionEmbed, validAttachmentLayout, validBookmark } from "./extensions.ts";
+import { BlockIdentity, ResourceReference, ResourceAttachment, Bookmark, TableOfContents, CollectionEmbed, Callout, Column, ColumnLayout, Details, DetailsContent, DetailsSummary, TextColor, Highlight, BlockBackground, validEditorColor, validReference, validCollectionEmbed, validAttachmentLayout, validBookmark } from "./extensions.ts";
 import { parseDocument, serializeDocument, type Node, type RichDocument, type Attributes } from "@milo-platform/editor/document";
 
 const cellMinWidth = 64;
@@ -18,7 +18,7 @@ const ResizableTable = Table.extend({
     },
 }).configure({ cellMinWidth, resizable: false });
 
-export function editorKit(collectionEmbed = CollectionEmbed, resourceReference = ResourceReference, ui?: { taskLabel: () => string; toggleLabel: () => string }, resourceAttachment = ResourceAttachment, bookmark = Bookmark) {
+export function editorKit(collectionEmbed = CollectionEmbed, resourceReference = ResourceReference, ui?: { taskLabel: () => string; toggleLabel: () => string }, resourceAttachment = ResourceAttachment, bookmark = Bookmark, tableOfContents = TableOfContents) {
     return [
         StarterKit.configure({
             heading: { levels: [1, 2, 3] },
@@ -34,7 +34,7 @@ export function editorKit(collectionEmbed = CollectionEmbed, resourceReference =
             a11y: { checkboxLabel: node => node.firstChild?.textContent.trim() || ui?.taskLabel() || "Task" },
         }),
         Details, DetailsSummary.configure({ label: ui?.toggleLabel }), DetailsContent,
-        TableRow, TableHeader, TableCell, BlockIdentity, Callout, ColumnLayout, Column, BlockBackground, TextColor, Highlight, resourceReference, resourceAttachment, bookmark, collectionEmbed,
+        TableRow, TableHeader, TableCell, BlockIdentity, Callout, ColumnLayout, Column, BlockBackground, TextColor, Highlight, resourceReference, resourceAttachment, bookmark, tableOfContents, collectionEmbed,
     ];
 }
 
@@ -58,6 +58,7 @@ function inspect(node: Node, schema: Schema) {
         (!validAttachmentLayout(attrs) || node.content?.length !== 1 || node.content[0].type !== "resourceReference" ||
             node.content[0].marks !== undefined)) invalid();
     if (node.type === "bookmark" && (!validBookmark(attrs) || node.content !== undefined || node.marks !== undefined)) invalid();
+    if (node.type === "tableOfContents" && (node.content !== undefined || node.marks !== undefined)) invalid();
     if (node.type === "horizontalRule" && node.content !== undefined) invalid();
     if (node.type === "collectionEmbed" &&
         (!validCollectionEmbed(attrs.collectionId, attrs.viewId) || node.content !== undefined || node.marks !== undefined)) invalid();

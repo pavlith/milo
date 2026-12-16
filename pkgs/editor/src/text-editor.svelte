@@ -28,6 +28,7 @@
     import { backgroundBlockTypes, editorColors, validReference, validCollectionEmbed, attachmentLayout, validBookmark, type BookmarkData, type AttachmentLayout, type EditorColor } from "./extensions.ts";
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
     import { hostedResourceReference, hostedResourceAttachment, hostedBookmark, type ResourceReferenceMount } from "./reference-node-view.ts";
+    import { hostedTableOfContents } from "./outline.ts";
     import { isAddressableBlock, validBlockID } from "@milo-platform/editor/blocks";
     import { matchSlash, filterSlash, moveSlash, allowsSlashParagraph, slashCommands, slashGroups, executeSlash, executeSlashReference, insertCollectionAtParagraph, insertResourceAttachmentAtParagraph, insertBookmarkAtParagraph, transferredFiles, hasExternalFiles, transferredFileKind, type SlashMatch, type SlashCommandID, type SlashGroup } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
@@ -53,6 +54,7 @@
         mountResourceReference?: ResourceReferenceMount;
         mountResourceAttachment?: ResourceReferenceMount;
         attachmentLabels?: Record<"width" | "align" | "left" | "center" | "right" | "caption", string>;
+        outlineLabels?: { title: string; empty: string; untitled: string };
         bookmarkLabels?: Record<"url" | "title" | "description" | "save" | "copy" | "copied" | "copyFailed", string> & { open?: string; openFailed?: string; fetch?: string; fetching?: string; fetchFailed?: string; siteName?: string };
         onOpenExternal?: (url: string, signal: AbortSignal) => Promise<boolean>;
         onFetchBookmarkMetadata?: (url: string, signal: AbortSignal) => Promise<{ title: string; description: string; siteName: string } | null>;
@@ -61,7 +63,7 @@
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string; attachment?: string; image?: string; file?: string; bookmark?: string; transferSingle?: string; transferPosition?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, attachmentLabels, bookmarkLabels, onOpenExternal, onFetchBookmarkMetadata, collectionPicker, attachmentPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, attachmentLabels, outlineLabels, bookmarkLabels, onOpenExternal, onFetchBookmarkMetadata, collectionPicker, attachmentPicker }: Props = $props();
     let element: HTMLElement;
     let body: HTMLDivElement;
     let slashMenuElement = $state<HTMLDivElement>();
@@ -75,7 +77,7 @@
     let dragging: EditorState | undefined;
     const dragType = "application/x-milo-editor-blocks";
     const commandIcons = { paragraph: Pilcrow, heading1: Heading1, heading2: Heading2, heading3: Heading3,
-        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, toggle: ChevronRight, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, attachment: Paperclip, image: Image, file: FileIcon, bookmark: BookmarkIcon, collection: Database };
+        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, toggle: ChevronRight, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, attachment: Paperclip, image: Image, file: FileIcon, bookmark: BookmarkIcon, toc: List, collection: Database };
     const menuActions = ["duplicateBlock", "moveBlockUp", "moveBlockDown", "deleteBlock"] as const;
     let blockRange = $derived.by(() => {
         void transaction;
@@ -565,7 +567,8 @@
                     taskLabel: () => labels.taskItem,
                     toggleLabel: () => labels.toggle,
                 }, mountAttachment ? hostedResourceAttachment(mountAttachment) : undefined,
-                    hostedBookmark(() => bookmarkLabels ?? { copy: "Copy link", copied: "Copied", copyFailed: "Copy failed" }, untrack(() => onOpenExternal))), boundedTransactions(() => { failed = true; })];
+                    hostedBookmark(() => bookmarkLabels ?? { copy: "Copy link", copied: "Copied", copyFailed: "Copy failed" }, untrack(() => onOpenExternal)),
+                    hostedTableOfContents(() => outlineLabels ?? { title: "Table of contents", empty: "No headings", untitled: "Untitled heading" })), boundedTransactions(() => { failed = true; })];
                 if (untrack(() => blockLabels)) extensions.push(BlockClipboard);
                 const json = checkedContent(document);
                 instance?.destroy();
@@ -895,6 +898,13 @@
     .with-block-actions { padding-inline-start: 2.5rem; }
     .block-actions { position: absolute; inset-inline-start: var(--milo-space-1); display: flex; z-index: 1; }
     .block-actions :global(.block-handle) { cursor: grab; }
+    .editor-surface :global(.milo-toc) { display: grid; gap: var(--milo-space-2); padding: var(--milo-space-3); border: 1px solid var(--border); border-radius: var(--radius); }
+    .editor-surface :global(.milo-toc-list) { margin: 0; padding: 0; display: grid; list-style: none; gap: var(--milo-space-1); }
+    .editor-surface :global(.milo-toc-level-2) { padding-inline-start: 1.25em; }
+    .editor-surface :global(.milo-toc-level-3) { padding-inline-start: 2.5em; }
+    .editor-surface :global(.milo-toc button) { width: 100%; padding: var(--milo-space-1); text-align: start; color: var(--foreground); border-radius: var(--radius); overflow-wrap: anywhere; }
+    .editor-surface :global(.milo-toc button:hover) { background: var(--accent); }
+    .editor-surface :global(.milo-toc-empty) { color: var(--muted-foreground); }
     .editor-surface :global(.milo-bookmark) { display: grid; gap: var(--milo-space-1); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--milo-space-3); overflow-wrap: anywhere; }
     .editor-surface :global(.milo-bookmark-site) { color: var(--muted-foreground); font-size: .75em; font-weight: 500; }
     .editor-surface :global(.milo-bookmark-address) { color: var(--muted-foreground); font-size: .875em; }
