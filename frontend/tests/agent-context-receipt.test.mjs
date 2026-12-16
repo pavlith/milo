@@ -167,6 +167,8 @@ test("fragment citations select the exact historical receipt and reject ambiguou
     const historical = citationParts(marker, turnSources(messages, { 1: first, 2: laterMetadata }, 3))[0].target.fragment;
     assert.equal(historical.excerpt.revision, "r1");
     assert.equal(historical.receiptIndex, 1);
+    assert.deepEqual(citationParts(reply.content, turnSources(messages, { 1: first, 2: laterMetadata }, 3)),
+        [{ text: reply.content }]);
     const changed = receiptFor([{ ...excerpt, text: "Changed window", partial: true }]);
     const revised = receiptFor([{ ...excerpt, revision: "r2", text: "New revision" }], "r2");
     for (const conflict of [changed, revised]) {

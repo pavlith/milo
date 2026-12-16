@@ -11,6 +11,7 @@
     import ProviderSettings from "./provider-settings.svelte";
     import ContextInspector from "./context-inspector.svelte";
     import { citationParts, turnSources, type ContextReceipt } from "./context-receipt";
+    import { contextBudget } from "./context-budget";
     import { knowledgeResources } from "../knowledge/resources";
     import { searchKnowledge, searchKnowledgeTitles } from "../knowledge/search";
     import { knowledgeSearchItems, type KnowledgeHit } from "../knowledge/search-data";
@@ -429,7 +430,9 @@
                 label={$t("agent.approval")}
                 title={pending.proposal.title}
                 detail={pending.proposal.detail}
-                description={pending.proposal.kind === "context" ? $t(pending.proposal.contextApproval?.content ? "agent.shareContent" : "agent.shareContext") : pending.proposal.shareSearch ? $t("agent.shareSearch") : undefined}
+                description={pending.proposal.kind === "context" ? (pending.proposal.contextApproval?.content
+                    ? $t("agent.shareContent", contextBudget.fragments, contextBudget.contentSources, contextBudget.excerptBytes, contextBudget.bytes)
+                    : $t("agent.shareContext", contextBudget.resources, contextBudget.bytes)) : pending.proposal.shareSearch ? $t("agent.shareSearch") : undefined}
                 approveLabel={$t("agent.approve")}
                 rejectLabel={$t("agent.reject")}
                 {busy} {approve} {reject}
@@ -438,7 +441,7 @@
                     {#if pending?.proposal.kind === "context"}
                         <label class="flex items-center gap-2 text-sm">
                             <Checkbox bind:checked={shareRelations} disabled={busy} />
-                            {$t("agent.shareRelations")}
+                            {$t("agent.shareRelations", contextBudget.relations, contextBudget.depth)}
                         </label>
                     {:else if pending?.proposal.kind === "search"}
                         {#if searchReview === undefined}

@@ -24,12 +24,12 @@
         preview: "Предпросмотр ресурса", open: "Открыть", copy: "Копировать ссылку",
         copied: "Скопировано", copyFailed: "Не удалось скопировать", loading: "Загрузка…",
         failed: "Не удалось загрузить свойства", retry: "Повторить", missing: "Ресурс отсутствует",
-        unavailable: "Ресурс недоступен", address: "Адрес ресурса"
+        unavailable: "Ресурс недоступен", revision: "Ревизия", address: "Адрес ресурса"
     } : {
         preview: "Resource preview", open: "Open", copy: "Copy reference",
         copied: "Copied", copyFailed: "Copy failed", loading: "Loading…",
         failed: "Could not load properties", retry: "Retry", missing: "Resource missing",
-        unavailable: "Resource unavailable", address: "Resource address"
+        unavailable: "Resource unavailable", revision: "Revision", address: "Resource address"
     });
     let copyFailed = $state(false);
     $effect(() => {
@@ -64,6 +64,7 @@
         <Popover.Title>{text.preview}</Popover.Title>
         <div class="heading"><Icon aria-hidden="true" /><strong>{title}</strong></div>
         {#if typeTitle}<small>{typeTitle}</small>{/if}
+        {#if revision}<small>{text.revision}: {revision}</small>{/if}
         {#if relations && status === "available"}
             <div class="actions" role="group" aria-label={locale === "ru" ? "Раздел предпросмотра" : "Preview section"}>
                 <Button size="xs" variant={section === "properties" ? "default" : "outline"} aria-pressed={section === "properties"} onclick={() => section = "properties"}>{locale === "ru" ? "Свойства" : "Properties"}</Button>

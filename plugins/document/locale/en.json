@@ -183,7 +183,6 @@
     "relationCardinality": "Cardinality",
     "relationPick": "Select linked records",
     "relationSelected": "Selected records",
-    "relationChoose": "Choose",
     "relationOpen": "Open record",
     "relationCount": "Linked records",
     "relationBacklinks": "Backlinks",

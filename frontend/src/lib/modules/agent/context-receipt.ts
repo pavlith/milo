@@ -12,6 +12,7 @@ type ContextSource = {
     address: string;
     resource: ResourceProjection;
     number: number;
+    ambiguousRevision: boolean;
     fragments: ReadonlyMap<string, FragmentCitation>;
 };
 type CitationTarget =
@@ -114,7 +115,10 @@ export function turnSources(messages: readonly Message[], receipts: Readonly<Rec
                 }
                 if (!ambiguous.has(key)) fragments.set(key, { excerpt, key, receiptIndex: i, title: resource.title });
             }
-            sources.set(address, { address, resource, number: previous?.number ?? sources.size + 1, fragments });
+            sources.set(address, {
+                address, resource, number: previous?.number ?? sources.size + 1, fragments,
+                ambiguousRevision: previous !== undefined && (previous.ambiguousRevision || previous.resource.revision !== resource.revision),
+            });
         }
     }
     return [...sources.values()];
@@ -122,7 +126,7 @@ export function turnSources(messages: readonly Message[], receipts: Readonly<Rec
 
 /** Unknown or malformed model references remain inert, ordinary text. */
 export function citationParts(text: string, sources: readonly ContextSource[]): CitationPart[] {
-    const known = new Map(sources.map(source => [source.address, source]));
+    const known = new Map(sources.filter(source => !source.ambiguousRevision).map(source => [source.address, source]));
     const fragments = new Map(sources.flatMap(source => [...source.fragments.values()]
         .map((fragment, index) => [fragment.key, { source, fragment, number: index + 1 }] as const)));
     const parts: CitationPart[] = [];

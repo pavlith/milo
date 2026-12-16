@@ -7,7 +7,8 @@
     import { SearchInput } from "@milo-platform/ui/search-input";
     import * as Popover from "@milo-platform/ui/popover";
     import XIcon from "@lucide/svelte/icons/x";
-    import type { Snippet } from "svelte";
+    import { untrack, type Snippet } from "svelte";
+    import { paged } from "../state/paged.svelte";
     import ListView from "../collections/list/list-view.svelte";
     import ListItem from "../collections/list/list-item.svelte";
     let { label, clearLabel, load, keyOf, select, result, failed, empty, loading, retry, minimum = 1,
@@ -34,8 +35,11 @@
         };
     } = $props();
     let open = $state(false);
-    let items = $state.raw<readonly T[]>([]);
-    let status = $state<"idle" | "loading" | "ready" | "failed">("idle");
+    let waiting = $state(false);
+    const matches = paged(async (_cursor: string, signal) => ({
+        items: await load(query.trim(), signal), next: "",
+    }), "", item => keyOf(item));
+    const searching = $derived(waiting || matches.loading);
 
     let input: HTMLInputElement | null = $state(null);
     let results: HTMLUListElement | null = $state(null);
@@ -61,28 +65,19 @@
         }
     }
 
-    let revision = $state(0);
     $effect(() => {
-        revision;
-        const input = query.trim();
-        const search = load;
-        items = [];
-        status = "idle";
-        if ((trigger && !open) || input.length < minimum) return;
-        const request = new AbortController();
-        status = "loading";
-        const timer = setTimeout(async () => {
-            try {
-                const response = await search(input, request.signal);
-                if (!request.signal.aborted) {
-                    items = response;
-                    status = "ready";
-                }
-            } catch {
-                if (!request.signal.aborted) status = "failed";
-            }
+        const term = query.trim();
+        // Re-run when the caller replaces the loader, such as a filter change.
+        void load;
+        untrack(() => matches.invalidate(true));
+        waiting = false;
+        if ((trigger && !open) || term.length < minimum) return;
+        waiting = true;
+        const timer = setTimeout(() => {
+            waiting = false;
+            void matches.refresh();
         }, 180);
-        return () => { clearTimeout(timer); request.abort(); };
+        return () => { clearTimeout(timer); matches.invalidate(); };
     });
 
     function choose(item: T) {
@@ -97,19 +92,19 @@
 {#snippet picker()}
 {#if showInput}
     {#if clearLabel}
-        <SearchInput bind:ref={input} onkeydown={navigate} {label} {clearLabel} value={query} change={(value) => { query = value; }} aria-busy={status === "loading"} />
+        <SearchInput bind:ref={input} onkeydown={navigate} {label} {clearLabel} value={query} change={(value) => { query = value; }} aria-busy={searching} />
     {:else}
-        <Input bind:ref={input} onkeydown={navigate} type="search" aria-label={label} placeholder={label} bind:value={query} aria-busy={status === "loading"} />
+        <Input bind:ref={input} onkeydown={navigate} type="search" aria-label={label} placeholder={label} bind:value={query} aria-busy={searching} />
     {/if}
 {/if}
-{#if status === "failed"}
+{#if matches.failed}
     <ErrorState message={failed} retry={retry ? retrySearch : undefined} />
-{:else if status === "loading" && loading}
+{:else if searching && loading}
     <LoadingState message={loading} />
-{:else if status === "ready" && !items.length && empty}
+{:else if matches.loaded && !matches.items.length && empty}
     <NoResultsState message={empty} />
-{:else if items.length}
-    <ListView bind:ref={results} {items} {keyOf} aria-label={label}>
+{:else if matches.items.length}
+    <ListView bind:ref={results} items={matches.items} {keyOf} aria-label={label}>
         {#snippet row(item)}
             <ListItem><Button variant="ghost" data-picker-result onkeydown={navigate} onclick={() => choose(item)}>{@render result(item)}</Button></ListItem>
         {/snippet}
@@ -153,7 +148,7 @@
     </ul>
 {/if}
 
-{#snippet retrySearch()}<Button variant="outline" onclick={() => revision++}>{retry}</Button>{/snippet}
+{#snippet retrySearch()}<Button variant="outline" onclick={() => void matches.retry()}>{retry}</Button>{/snippet}
 
 <style>
     .picker-control, .selected-values { display: flex; align-items: center; gap: var(--milo-space-2); min-inline-size: 0; }

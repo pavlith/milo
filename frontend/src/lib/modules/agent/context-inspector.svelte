@@ -1,7 +1,7 @@
 <script lang="ts">
     import { tick } from "svelte";
     import { Button } from "@milo-platform/ui/button";
-    import { ResourceLink } from "@milo-platform/view/resources";
+    import { ResourceLink, ResourcePreview } from "@milo-platform/view/resources";
     import { resourceURI } from "@milo-platform/plugin-ui/resource";
     import { language, t } from "$lib/i18n";
     import { fragmentNavigationAddress, receiptSourceGroups, type ContextReceipt } from "./context-receipt";
@@ -56,7 +56,11 @@
         <ul>
             {#each groups as group (group.address)}
                 <li class="source">
-                    <ResourceLink label={group.resource.title} address={group.address} {disabled} locale={$language} open={() => open(group.address)} />
+                    <div class="source-heading">
+                        <ResourceLink label={group.resource.title} address={group.address} {disabled} locale={$language} open={() => open(group.address)} />
+                        <ResourcePreview address={group.address} title={group.resource.title} revision={group.resource.revision}
+                            status="available" locale={$language} />
+                    </div>
                     <small>{group.address} · {$t("knowledge.revision")}: {group.resource.revision || "—"}</small>
                     <small>{group.depth === 0 ? $t("agent.contextSeed") : $t("agent.contextDistance") + " " + group.depth}</small>
                     {#if group.passages.length}
@@ -112,6 +116,7 @@
     h4 { font-weight: 600; }
     ul { display: grid; gap: var(--milo-space-2); }
     li { display: grid; gap: var(--milo-space-1); }
+    .source-heading { display: flex; align-items: center; flex-wrap: wrap; gap: var(--milo-space-1); }
     .source, .passage { border-top: 1px solid var(--border); padding-top: var(--milo-space-2); }
     .passage { padding: var(--milo-space-2); border-radius: var(--radius); }
     .passage.selected, .passage:focus-visible { outline: 2px solid var(--ring); }

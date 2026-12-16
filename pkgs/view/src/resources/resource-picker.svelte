@@ -59,22 +59,22 @@
 
     $effect(() => {
         revision;
-        const fetch = discover;
+        const fetch = discover, localKeys = local, preferred = defaultProvider;
         const request = new AbortController();
         untrack(() => {
             results.invalidate(true);
             providers = [];
-            provider = defaultProvider && local.includes(defaultProvider) ? defaultProvider : local[0];
+            provider = preferred && localKeys.includes(preferred) ? preferred : localKeys[0];
             discovery = "loading";
         });
         void (async () => {
             try {
-                const found = fetch ? await fetch(request.signal) : [];
+                const found = await fetch?.(request.signal) ?? [];
                 if (request.signal.aborted) return;
                 providers = found;
-                const keys = uniqueProviderKeys([...local, ...providers.map(item => item.value)]);
+                const keys = uniqueProviderKeys([...localKeys, ...found.map(item => item.value)]);
                 if (!provider || !keys.includes(provider)) {
-                    provider = defaultProvider && keys.includes(defaultProvider) ? defaultProvider : keys[0];
+                    provider = preferred && keys.includes(preferred) ? preferred : keys[0];
                 }
                 discovery = "ready";
             } catch {
