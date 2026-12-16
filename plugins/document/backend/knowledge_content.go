@@ -18,6 +18,14 @@ func (s *Store) KnowledgeContent(ctx context.Context, input json.RawMessage) (pr
 	if protocol.Decode(input, &req) != nil || !req.Valid() || req.Ref.Owner != ID || !local.ValidID(req.Ref.ID) {
 		return protocol.IntegrationResult{}, local.Invalid()
 	}
+	if req.Ref.Type == "document" && req.MaxFragments > 0 {
+		result, err := s.ownedDocumentPassages(ctx, req)
+		if err != nil {
+			return protocol.IntegrationResult{}, err
+		}
+		value, err := json.Marshal(result)
+		return protocol.IntegrationResult{Value: value}, err
+	}
 	var text string
 	var partial bool
 	var dependencies []protocol.ResourceContentDependency
@@ -37,7 +45,9 @@ func (s *Store) KnowledgeContent(ctx context.Context, input json.RawMessage) (pr
 	if err != nil {
 		return protocol.IntegrationResult{}, err
 	}
-	result, ok := protocol.BoundResourceContent(req, text, partial)
+	fragmentID := "body"
+	if req.Ref.Type == "block" { fragmentID = req.Ref.ID }
+	result, ok := protocol.BoundResourceFragment(req, fragmentID, text, partial)
 	result.Dependencies = dependencies
 	if !ok || !result.ValidFor(req) {
 		return protocol.IntegrationResult{}, local.Invalid()

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/pavlith/milo/sdk/go/local"
@@ -100,20 +99,11 @@ func (s *Service) RefreshSearchContent(parent context.Context, ref protocol.Reso
 // Treat user input as words, not an FTS query language. No operators,
 // column selectors, wildcards or quote injection are accepted.
 func fullTextQuery(query string) string {
-	words := searchWords(query)
-	if len(words) > 16 {
-		words = words[:16]
-	}
-	for i, word := range words {
-		words[i] = "\"" + word + "\""
-	}
-	return strings.Join(words, " AND ")
+	return local.FTSExpression(query, true)
 }
 
 func searchWords(value string) []string {
-	return strings.FieldsFunc(value, func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsNumber(r) && !unicode.IsMark(r)
-	})
+	return local.SearchWords(value)
 }
 
 type textCandidate struct {

@@ -98,3 +98,33 @@ func TestKnowledgeContentProjectsOnlyOwnedResources(t *testing.T) {
 		t.Fatal("deleted record returned content")
 	}
 }
+
+func TestDocumentPassagesSelectPersistentBlocks(t *testing.T) {
+	ctx := t.Context()
+	store, err := Open(ctx,t.TempDir())
+	must(t,err)
+	defer store.Close()
+	doc, first, heading, body := strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32),strings.Repeat("d",32)
+	raw := json.RawMessage(fmt.Sprintf(`{"version":1,"content":{"type":"doc","content":[
+		{"type":"paragraph","attrs":{"blockId":%q},"content":[{"type":"text","text":"Unrelated opening"}]},
+		{"type":"heading","attrs":{"blockId":%q,"level":2},"content":[{"type":"text","text":"Release"}]},
+		{"type":"paragraph","attrs":{"blockId":%q},"content":[{"type":"text","text":"Итог готов к выпуску"},{"type":"resourceReference","attrs":{"uri":"milo://pavlith.task/task/hidden-target","label":"Private label"}}]}
+	]}}`,first,heading,body))
+	must(t,store.Save(ctx,SaveRequest{Ref:Ref{ID:doc},Title:"Doc",Content:raw}))
+	q := protocol.ResourceContentRequest{Version:1,Ref:protocol.ResourceRef{Owner:ID,Type:"document",ID:doc},Revision:"1",MaxBytes:256,MaxFragments:2,Query:"выпуску"}
+	input, err := json.Marshal(q)
+	must(t,err)
+	response, err := store.KnowledgeContent(ctx,input)
+	must(t,err)
+	var got protocol.ResourceContent
+	must(t,protocol.Decode(response.Value,&got))
+	if !got.ValidFor(q) || got.FragmentID != body || got.Position == nil || *got.Position != 2 ||
+		!strings.Contains(got.Text,"Итог") || len(got.Additional) != 1 || got.Additional[0].FragmentID != heading ||
+		strings.Contains(string(response.Value),"Private label") || strings.Contains(string(response.Value),"hidden-target") {
+		t.Fatalf("unexpected passages: %+v",got)
+	}
+	q.Revision = "old"
+	input,err = json.Marshal(q)
+	must(t,err)
+	if _,err := store.KnowledgeContent(ctx,input); err == nil { t.Fatal("stale revision accepted") }
+}
