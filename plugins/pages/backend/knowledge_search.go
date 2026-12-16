@@ -123,6 +123,12 @@ func extractOwnedText(raw json.RawMessage, blockID string, structure bool, maxBy
 				omitted = true
 				return
 			}
+			if kind == "bookmark" {
+				attrs, _ := attributes(node)
+				text.append(" " + attrs["title"].(string) + " " + attrs["description"].(string) + " ")
+				// URLs may contain private query tokens; do not project them.
+				return
+			}
 			if kind == "text" {
 				text.append(node["text"].(string))
 				return

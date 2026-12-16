@@ -1,11 +1,11 @@
-import { executeSlash, filterSlash, matchSlash, moveSlash, slashCommands, slashGroups, insertCollectionAtParagraph, insertResourceAttachmentAtParagraph } from "../src/slash-commands.ts";
+import { executeSlash, filterSlash, matchSlash, moveSlash, slashCommands, slashGroups, insertCollectionAtParagraph, insertResourceAttachmentAtParagraph, insertBookmarkAtParagraph } from "../src/slash-commands.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getSchema } from "@tiptap/core";
 import { AllSelection, EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { history, undo, redo } from "@tiptap/pm/history";
 import { editorKit, checkedContent } from "../src/schema.ts";
-import { blockAction, moveBlocks, selectedBlocks, setBlockBackground, setAttachmentLayout, turnBlocksInto } from "../src/block-actions.ts";
+import { blockAction, moveBlocks, selectedBlocks, setBlockBackground, setAttachmentLayout, updateBookmark, turnBlocksInto } from "../src/block-actions.ts";
 import { serializeBlocks, deserializeBlocks, pasteBlocks } from "../src/block-clipboard.ts";
 import { BlockIdentity } from "../src/extensions.ts";
 import { assignBlockIDs, blockIDs } from "../src/blocks.ts";
@@ -389,4 +389,43 @@ test("attachment layout changes preserve identity, target, history and copy sema
         Object.assign(bad.content.content[0].attrs, attrs);
         assert.throws(() => checkedContent(bad));
     }
+});
+
+test("bookmarks keep their identity on edit and do not accept executable URLs", () => {
+    const attrs = { url: "https://example.com/docs", title: "Docs", description: "Architecture" };
+    const bookmark = schema.nodes.bookmark.create({ blockId: first, ...attrs });
+    let state = stateFor(bookmark);
+    state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 0)));
+    checkedContent({ version: 1, content: state.doc.toJSON() });
+    const tr = updateBookmark(state, { ...attrs, title: "New title" });
+    assert.ok(tr);
+    state = state.apply(tr);
+    assert.deepEqual(ids(state), [first]);
+    assert.equal(state.doc.firstChild.attrs.title, "New title");
+    assert.ok(undo(state, tr => { state = state.apply(tr); }));
+    assert.equal(state.doc.firstChild.attrs.title, "Docs");
+    const copy = deserializeBlocks(serializeBlocks(state), schema).firstChild;
+    assert.equal(copy.attrs.blockId, null);
+    assert.equal(copy.attrs.url, attrs.url);
+    for (const url of ["javascript:alert(1)", "file:///tmp/a", "https://user@example.com", "https://example.com:0", "https://example.com/%zz"]) {
+        assert.equal(updateBookmark(state, { ...attrs, url }), undefined);
+        const invalid = structuredClone(state.doc.toJSON());
+        invalid.content[0].attrs.url = url;
+        assert.throws(() => checkedContent({ version: 1, content: invalid }));
+    }
+});
+
+test("bookmark insertion retains a saved paragraph identity", () => {
+    const doc = stateFor(paragraph(first, "/bookmark")).doc;
+    let state = EditorState.create({ schema, doc, selection: TextSelection.create(doc, 10) });
+    const editor = { isEditable: true, get state() { return state; }, commands: { command(fn) {
+        const tr = state.tr;
+        const ok = fn({ tr, dispatch: () => {} });
+        if (ok) state = state.apply(tr);
+        return ok;
+    } } };
+    assert.equal(insertBookmarkAtParagraph(editor, { url: "https://example.com", title: "Example", description: "" }, matchSlash(state)), true);
+    assert.equal(state.doc.firstChild.attrs.blockId, first);
+    assert.equal(state.doc.lastChild.type.name, "bookmark");
+    assert.ok(state.selection instanceof NodeSelection);
 });

@@ -58,6 +58,12 @@ func documentPassages(ctx context.Context, req protocol.ResourceContentRequest, 
 			if prefix != "" { active.append(prefix) }
 		}
 		switch kind {
+		case "bookmark":
+			if active != nil {
+				attrs, _ := attributes(node)
+				active.append(attrs["title"].(string) + " " + attrs["description"].(string))
+			}
+			return
 		case "resourceReference":
 			omitted = true
 			if active != nil { active.omitted = true }

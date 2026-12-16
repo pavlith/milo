@@ -248,3 +248,41 @@ export const DetailsContent = Node.create({
     parseHTML() { return [{ tag: 'div[data-type="detailsContent"]' }]; },
     renderHTML() { return ["div", { "data-type": "detailsContent" }, 0]; },
 });
+
+export type BookmarkData = { url: string; title: string; description: string };
+export function validBookmark(attrs: Record<string, unknown>): boolean {
+    const { url, title, description } = attrs;
+    if (typeof url !== "string" || url.length > 2048 ||
+        !/^[\x21-\x7e]+$/.test(url) || /[\\<>"]/.test(url) || url.includes(String.fromCharCode(96)) ||
+        /%(?![0-9a-fA-F]{2})/.test(url)) return false;
+    const match = /^https?:\/\/([a-zA-Z0-9.-]+)(?::([0-9]{1,5}))?(?:[/?#].*)?$/.exec(url);
+    if (!match || match[1].length > 253 ||
+        !match[1].split(".").every(part => /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/.test(part)) ||
+        (match[2] !== undefined && (+match[2] < 1 || +match[2] > 65535))) return false;
+    return typeof title === "string" && title.length <= 256 && !/[\p{Cc}\p{Cs}]/u.test(title) &&
+        typeof description === "string" && description.length <= 1024 && !/[\p{Cc}\p{Cs}]/u.test(description);
+}
+
+export const Bookmark = Node.create({
+    name: "bookmark",
+    group: "block",
+    atom: true,
+    selectable: true,
+    marks: "",
+    addAttributes() {
+        return {
+            url: { default: "", rendered: false },
+            title: { default: "", rendered: false },
+            description: { default: "", rendered: false },
+        };
+    },
+    // Never import arbitrary HTML links or emit executable anchors.
+    parseHTML() { return []; },
+    renderHTML({ node }) {
+        return ["div", { "data-milo-bookmark": "" },
+            [node.attrs.title, node.attrs.description, node.attrs.url].filter(Boolean).join(" · ")];
+    },
+    renderText({ node }) {
+        return [node.attrs.title, node.attrs.description, node.attrs.url].filter(Boolean).join("\n");
+    },
+});

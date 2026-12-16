@@ -193,3 +193,21 @@ func TestResourceAttachmentLayout(t *testing.T) {
 		if err := ValidateContent(body(attrs)); err == nil { t.Fatalf("invalid layout accepted: %s", attrs) }
 	}
 }
+
+func TestBookmarkValidationAndOwnedText(t *testing.T) {
+	body := func(address string) json.RawMessage {
+		return json.RawMessage(fmt.Sprintf(`{"version":1,"content":{"type":"doc","content":[{"type":"bookmark","attrs":{"blockId":%q,"url":%q,"title":"Project reference","description":"Architecture notes"}}]}}`, strings.Repeat("a", 32), address))
+	}
+	valid := body("https://example.com:443/docs?token=private")
+	must(t, ValidateContent(valid))
+	text, _, err := searchDocumentText(valid)
+	must(t, err)
+	if !strings.Contains(text, "Architecture notes") || strings.Contains(text, "private") {
+		t.Fatalf("unexpected bookmark projection: %q", text)
+	}
+	for _, address := range []string{"javascript:alert(1)", "file:///etc/passwd", "data:text/html,x", "https://user@example.com", "https://example.com:0", "https://example.com:65536", "https://example.com/%zz", "https://example.com/a b", "https://example.com\\evil"} {
+		if ValidateContent(body(address)) == nil {
+			t.Fatalf("invalid bookmark accepted: %s", address)
+		}
+	}
+}

@@ -1,5 +1,5 @@
 import type { NodeViewRenderer } from "@tiptap/core";
-import { ResourceReference, ResourceAttachment, validReference, attachmentLayout } from "./extensions.ts";
+import { ResourceReference, ResourceAttachment, Bookmark, validBookmark, validReference, attachmentLayout } from "./extensions.ts";
 
 export type ResourceReferenceMount = (element: HTMLElement, uri: string, label: string) => () => void;
 
@@ -77,4 +77,62 @@ export function attachmentNodeView(mount: ResourceReferenceMount): NodeViewRende
 
 export function hostedResourceAttachment(mount: ResourceReferenceMount) {
     return ResourceAttachment.extend({ addNodeView() { return attachmentNodeView(mount); } });
+}
+
+export type BookmarkViewLabels = { copy: string; copied: string; copyFailed: string };
+export function hostedBookmark(labels: () => BookmarkViewLabels) {
+    return Bookmark.extend({
+        addNodeView() {
+            return ({ node }) => {
+                const dom = document.createElement("div");
+                dom.className = "milo-bookmark";
+                dom.contentEditable = "false";
+                const title = document.createElement("strong");
+                const description = document.createElement("span");
+                const address = document.createElement("span");
+                address.className = "milo-bookmark-address";
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "ui-focus milo-bookmark-copy";
+                let current = node, disposed = false, sequence = 0;
+                function render() {
+                    sequence++;
+                    const data = current.attrs;
+                    if (!validBookmark(data)) throw Error("Invalid bookmark");
+                    title.textContent = data.title || data.url;
+                    description.textContent = data.description;
+                    description.hidden = !data.description;
+                    address.textContent = data.url;
+                    button.textContent = labels().copy;
+                }
+                async function copy(event: MouseEvent) {
+                    event.stopPropagation();
+                    const version = ++sequence;
+                    let message: string;
+                    try {
+                        await navigator.clipboard.writeText(current.attrs.url);
+                        message = labels().copied;
+                    } catch { message = labels().copyFailed; }
+                    if (!disposed && sequence === version) button.textContent = message;
+                }
+                button.addEventListener("click", copy);
+                dom.append(title, description, address, button);
+                render();
+                return {
+                    dom,
+                    update(next) {
+                        if (next.type !== node.type) return false;
+                        current = next;
+                        render();
+                        return true;
+                    },
+                    selectNode() { dom.classList.add("ProseMirror-selectednode"); },
+                    deselectNode() { dom.classList.remove("ProseMirror-selectednode"); },
+                    stopEvent(event) { return event.target === button; },
+                    ignoreMutation() { return true; },
+                    destroy() { disposed = true; button.removeEventListener("click", copy); },
+                };
+            };
+        },
+    });
 }

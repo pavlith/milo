@@ -15,7 +15,7 @@
 -->
 <!-- Modified for Milo: local kit, JSON ownership, abort-bound lifecycle and toolbar. -->
 <script lang="ts">
-    import { Braces, ChevronRight, Columns2, Database, Paperclip, Image, File as FileIcon, Heading1, Heading2, Heading3, Link, List, ListChecks, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
+    import { Braces, ChevronRight, Columns2, Database, Paperclip, Bookmark as BookmarkIcon, Image, File as FileIcon, Heading1, Heading2, Heading3, Link, List, ListChecks, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
     import { Editor } from "@tiptap/core";
     import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
     import { onMount, untrack, type Snippet } from "svelte";
@@ -23,13 +23,13 @@
     import { Button } from "@milo-platform/ui/button";
     import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@milo-platform/ui/dropdown-menu";
     import { BlockClipboard } from "./block-clipboard.ts";
-    import { blockAction, blockAt, moveBlocks, selectedBlocks, setBlockBackground, setAttachmentLayout, turnBlocksInto, type BlockAction, type BlockType } from "./block-actions.ts";
+    import { blockAction, blockAt, moveBlocks, selectedBlocks, setBlockBackground, setAttachmentLayout, updateBookmark, turnBlocksInto, type BlockAction, type BlockType } from "./block-actions.ts";
     import { Input } from "@milo-platform/ui/input";
-    import { backgroundBlockTypes, editorColors, validReference, validCollectionEmbed, attachmentLayout, type AttachmentLayout, type EditorColor } from "./extensions.ts";
+    import { backgroundBlockTypes, editorColors, validReference, validCollectionEmbed, attachmentLayout, validBookmark, type BookmarkData, type AttachmentLayout, type EditorColor } from "./extensions.ts";
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
-    import { hostedResourceReference, hostedResourceAttachment, type ResourceReferenceMount } from "./reference-node-view.ts";
+    import { hostedResourceReference, hostedResourceAttachment, hostedBookmark, type ResourceReferenceMount } from "./reference-node-view.ts";
     import { isAddressableBlock, validBlockID } from "@milo-platform/editor/blocks";
-    import { matchSlash, filterSlash, moveSlash, allowsSlashParagraph, slashCommands, slashGroups, executeSlash, executeSlashReference, insertCollectionAtParagraph, insertResourceAttachmentAtParagraph, transferredFiles, hasExternalFiles, transferredFileKind, type SlashMatch, type SlashCommandID, type SlashGroup } from "./slash-commands.ts";
+    import { matchSlash, filterSlash, moveSlash, allowsSlashParagraph, slashCommands, slashGroups, executeSlash, executeSlashReference, insertCollectionAtParagraph, insertResourceAttachmentAtParagraph, insertBookmarkAtParagraph, transferredFiles, hasExternalFiles, transferredFileKind, type SlashMatch, type SlashCommandID, type SlashGroup } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { connectEditor, type EditorHandle } from "./adapter";
     import { emptyDocument, parseDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
@@ -53,12 +53,13 @@
         mountResourceReference?: ResourceReferenceMount;
         mountResourceAttachment?: ResourceReferenceMount;
         attachmentLabels?: Record<"width" | "align" | "left" | "center" | "right" | "caption", string>;
+        bookmarkLabels?: Record<"url" | "title" | "description" | "save" | "copy" | "copied" | "copyFailed", string>;
         collectionPicker?: Snippet<[(collectionId: string, viewId: string | null) => boolean, () => void]>;
         attachmentPicker?: Snippet<[(uri: string, label: string) => boolean, () => void, "attachment" | "image" | "file", File | undefined]>;
-        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string; attachment?: string; image?: string; file?: string; transferSingle?: string; transferPosition?: string };
+        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string; attachment?: string; image?: string; file?: string; bookmark?: string; transferSingle?: string; transferPosition?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, attachmentLabels, collectionPicker, attachmentPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, attachmentLabels, bookmarkLabels, collectionPicker, attachmentPicker }: Props = $props();
     let element: HTMLElement;
     let body: HTMLDivElement;
     let slashMenuElement = $state<HTMLDivElement>();
@@ -72,7 +73,7 @@
     let dragging: EditorState | undefined;
     const dragType = "application/x-milo-editor-blocks";
     const commandIcons = { paragraph: Pilcrow, heading1: Heading1, heading2: Heading2, heading3: Heading3,
-        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, toggle: ChevronRight, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, attachment: Paperclip, image: Image, file: FileIcon, collection: Database };
+        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, toggle: ChevronRight, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, attachment: Paperclip, image: Image, file: FileIcon, bookmark: BookmarkIcon, collection: Database };
     const menuActions = ["duplicateBlock", "moveBlockUp", "moveBlockDown", "deleteBlock"] as const;
     let blockRange = $derived.by(() => {
         void transaction;
@@ -224,9 +225,11 @@
     let dismissed = $state("");
     let slashIndex = $state(0);
     let pendingReference = $state.raw<SlashMatch>();
-    type PickerKind = "collection" | "attachment" | "image" | "file";
+    type PickerKind = "collection" | "attachment" | "image" | "file" | "bookmark";
     let pendingPicker = $state.raw<{ kind: PickerKind; instance: Editor; state: EditorState; match?: SlashMatch; file?: File }>();
     let transferError = $state<"transferSingle" | "transferPosition">();
+    let bookmarkDraft = $state<BookmarkData>({ url: "", title: "", description: "" });
+    let bookmarkEdit = $state.raw<{ instance: Editor; state: EditorState }>();
     let slash = $derived.by(() => {
         void transaction;
         return editable && focused && !showReference && !pendingPicker && editor ? matchSlash(editor.state) : undefined;
@@ -234,7 +237,8 @@
     let slashOptions = $derived(slash && slash.key !== dismissed ? filterSlash(slash.query, labels).filter(id =>
         (id !== "table" || editor?.state.selection.$from.parent.attrs.blockId == null) &&
         (id !== "collection" || !!collectionPicker && !!labels.collection) &&
-        ((id !== "attachment" && id !== "image" && id !== "file") || !!attachmentPicker && !!labels[id])) : []);
+        ((id !== "attachment" && id !== "image" && id !== "file") || !!attachmentPicker && !!labels[id]) &&
+        (id !== "bookmark" || !!bookmarkLabels && !!labels.bookmark)) : []);
     let slashOpen = $derived(!!slash && slash.key !== dismissed);
     let selectionIndex = $derived(Math.min(slashIndex, Math.max(0, slashOptions.length - 1)));
     let groupedCommands = $derived(slashGroups.map(group => ({
@@ -262,7 +266,7 @@
     function chooseSlash(id: SlashCommandID) {
         if (!editor || !slash || slash.key === dismissed || !slashOptions.includes(id)) return;
         const match = slash;
-        if (id === "collection" || id === "attachment" || id === "image" || id === "file") { openPicker(id, match); return; }
+        if (id === "collection" || id === "attachment" || id === "image" || id === "file" || id === "bookmark") { openPicker(id, match); return; }
         if (id === "reference") {
             pendingReference = match;
             showReference = true;
@@ -307,6 +311,35 @@
             selection.from !== expected.position || selection.node.attrs.blockId !== expected.id) return;
         const tr = setAttachmentLayout(editor.state, changes);
         if (tr) editor.view.dispatch(tr);
+    }
+
+    let selectedBookmark = $derived.by(() => {
+        void transaction;
+        const selection = editor?.state.selection;
+        return selection instanceof NodeSelection && selection.node.type.name === "bookmark" ? selection.node.attrs : undefined;
+    });
+    function editBookmark() {
+        if (!editor?.isEditable || !selectedBookmark || pendingPicker) return;
+        bookmarkDraft = { url: selectedBookmark.url, title: selectedBookmark.title, description: selectedBookmark.description };
+        bookmarkEdit = { instance: editor, state: editor.state };
+    }
+    function closeBookmark() {
+        bookmarkEdit = undefined;
+        if (pendingPicker?.kind === "bookmark") cancelPicker();
+        else editor?.commands.focus();
+    }
+    function saveBookmark() {
+        if (!editor?.isEditable || !validBookmark(bookmarkDraft)) return;
+        const edit = bookmarkEdit;
+        if (edit) {
+            if (editor !== edit.instance || editor.state.doc !== edit.state.doc ||
+                !editor.state.selection.eq(edit.state.selection)) { closeBookmark(); return; }
+            const tr = updateBookmark(editor.state, bookmarkDraft);
+            if (tr) editor.view.dispatch(tr);
+            closeBookmark();
+        } else {
+            finishPicker("bookmark", (instance, match) => insertBookmarkAtParagraph(instance, bookmarkDraft, match));
+        }
     }
 
     function selectedReference(): string | undefined {
@@ -391,10 +424,12 @@
     }
     function openPicker(kind: PickerKind, match?: SlashMatch, file?: File) {
         if (!editor || pendingPicker || !canPickBlock() ||
-            (kind === "collection" ? !collectionPicker : !attachmentPicker)) return;
+            (kind === "collection" ? !collectionPicker : kind === "bookmark" ? !bookmarkLabels : !attachmentPicker)) return;
         showReference = false;
         pendingReference = undefined;
         transferError = undefined;
+        bookmarkEdit = undefined;
+        if (kind === "bookmark") bookmarkDraft = { url: "", title: "", description: "" };
         pendingPicker = { kind, instance: editor, state: editor.state, match, file };
     }
     function captureFileTransfer(event: ClipboardEvent | DragEvent, transfer: DataTransfer | null) {
@@ -443,7 +478,7 @@
     }
     function chooseAttachment(uri: string, label: string): boolean {
         const kind = pendingPicker?.kind;
-        if (!kind || kind === "collection") return false;
+        if (!kind || kind === "collection" || kind === "bookmark") return false;
         return finishPicker(kind, (instance, match) => insertResourceAttachmentAtParagraph(instance, uri, label, match));
     }
 
@@ -489,7 +524,8 @@
                 const extensions = [...editorKit(mount ? hostedCollectionEmbed(mount) : undefined, mountReference ? hostedResourceReference(mountReference) : undefined, {
                     taskLabel: () => labels.taskItem,
                     toggleLabel: () => labels.toggle,
-                }, mountAttachment ? hostedResourceAttachment(mountAttachment) : undefined), boundedTransactions(() => { failed = true; })];
+                }, mountAttachment ? hostedResourceAttachment(mountAttachment) : undefined,
+                    hostedBookmark(() => bookmarkLabels ?? { copy: "Copy link", copied: "Copied", copyFailed: "Copy failed" })), boundedTransactions(() => { failed = true; })];
                 if (untrack(() => blockLabels)) extensions.push(BlockClipboard);
                 const json = checkedContent(document);
                 instance?.destroy();
@@ -497,6 +533,7 @@
                 colorMenu = false;
                 endBlockDrag();
                 pendingPicker = undefined;
+                bookmarkEdit = undefined;
                 transferError = undefined;
                 pendingReference = undefined;
                 showReference = false;
@@ -588,6 +625,7 @@
             colorMenu = false;
             endBlockDrag();
             pendingPicker = undefined;
+            bookmarkEdit = undefined;
             pendingReference = undefined;
             showReference = false;
         }
@@ -700,9 +738,21 @@
                 </div>
             {/key}
         {/if}
+        {#if bookmarkLabels && selectedBookmark && !pendingPicker && !bookmarkEdit}
+            <Button size="sm" variant="outline" onclick={editBookmark}>{labels.bookmark ?? bookmarkLabels.title}</Button>
+        {/if}
+        {#if bookmarkLabels && (pendingPicker?.kind === "bookmark" || bookmarkEdit)}
+            <div class="reference-fields">
+                <label>{bookmarkLabels.url}<Input bind:value={bookmarkDraft.url} placeholder="https://example.com" maxlength={2048} /></label>
+                <label>{bookmarkLabels.title}<Input bind:value={bookmarkDraft.title} maxlength={256} /></label>
+                <label>{bookmarkLabels.description}<Input bind:value={bookmarkDraft.description} maxlength={1024} /></label>
+                <Button size="sm" disabled={!validBookmark(bookmarkDraft)} onclick={saveBookmark}>{bookmarkLabels.save}</Button>
+                <Button size="sm" variant="ghost" onclick={closeBookmark}>{labels.cancel}</Button>
+            </div>
+        {/if}
         {#if pendingPicker?.kind === "collection" && collectionPicker}
             {@render collectionPicker(chooseCollection, cancelPicker)}
-        {:else if pendingPicker && pendingPicker.kind !== "collection" && attachmentPicker}
+        {:else if pendingPicker && pendingPicker.kind !== "collection" && pendingPicker.kind !== "bookmark" && attachmentPicker}
             {@render attachmentPicker(chooseAttachment, cancelPicker, pendingPicker.kind, pendingPicker.file)}
         {/if}
         {#if transferError && labels[transferError]}<p role="alert">{labels[transferError]}</p>{/if}
@@ -798,6 +848,9 @@
     .with-block-actions { padding-inline-start: 2.5rem; }
     .block-actions { position: absolute; inset-inline-start: var(--milo-space-1); display: flex; z-index: 1; }
     .block-actions :global(.block-handle) { cursor: grab; }
+    .editor-surface :global(.milo-bookmark) { display: grid; gap: var(--milo-space-1); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--milo-space-3); overflow-wrap: anywhere; }
+    .editor-surface :global(.milo-bookmark-address) { color: var(--muted-foreground); font-size: .875em; }
+    .editor-surface :global(.milo-bookmark-copy) { justify-self: start; color: var(--foreground); padding: var(--milo-space-1) var(--milo-space-2); border: 1px solid var(--border); border-radius: var(--radius); }
     .attachment-layout { display: flex; flex-wrap: wrap; align-items: end; gap: var(--milo-space-2); padding: var(--milo-space-2); }
     .attachment-layout label { display: grid; gap: var(--milo-space-1); min-width: 0; }
     .attachment-align { display: flex; gap: var(--milo-space-1); }

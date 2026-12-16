@@ -136,3 +136,9 @@ Initial scope: one file at a time, supported paragraph containers, current 1 MiB
 Selected attachments expose a width slider (25–100%), left/center/right alignment and a plain-text caption (512 UTF-16 code units). Attributes are validated by the shared editor and Go backend. Each committed edit is undoable, preserves the existing block ID and reference target, and updates the node view without remounting the media loader. Clipboard copies retain layout but receive a fresh block ID. Existing attachments use 100% width, left alignment and empty caption. No CSS strings, URLs or markup enter layout attributes.
 
 Direct pointer handles on images and native acceptance remain pending.
+
+### P01c.10a — Local bookmark blocks (verification pending)
+
+The shared editor provides an addressable bookmark atom with HTTP(S) URL, user-entered title and description. Slash insertion and editing preserve the original paragraph and bookmark IDs, support history and internal clipboard copying, and use text-only rendering with an explicit copy-link action. Frontend and Go validate bounded ASCII URLs with DNS-style host labels, no credentials, safe ports and percent encoding, and bounded plain-text metadata. Knowledge search and owned content project only user-entered title/description, not the URL or remote content. No network request, navigation or new permission is introduced.
+
+Native browser opening and remote metadata retrieval require a separate authorized host contract and remain pending. No new dependencies or migration.

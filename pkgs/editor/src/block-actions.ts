@@ -1,4 +1,4 @@
-import { backgroundBlockTypes, attachmentLayout, validAttachmentLayout, type AttachmentLayout, type EditorColor } from "./extensions.ts";
+import { backgroundBlockTypes, attachmentLayout, validAttachmentLayout, validBookmark, type BookmarkData, type AttachmentLayout, type EditorColor } from "./extensions.ts";
 import { Fragment, type Node } from "@tiptap/pm/model";
 import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
@@ -124,6 +124,17 @@ export function setAttachmentLayout(state: EditorState, changes: Partial<Attachm
     const previous = attachmentLayout(selection.node.attrs);
     if (previous.width === attrs.width && previous.align === attrs.align && previous.caption === attrs.caption) return;
     const tr = closeHistory(state.tr).setNodeMarkup(selection.from, undefined, { ...selection.node.attrs, ...attrs });
+    tr.setSelection(NodeSelection.create(tr.doc, selection.from));
+    return tr;
+}
+
+export function updateBookmark(state: EditorState, data: BookmarkData): Transaction | undefined {
+    const { selection } = state;
+    if (!(selection instanceof NodeSelection) || selection.node.type.name !== "bookmark" || !validBookmark(data)) return;
+    if (["url", "title", "description"].every(key => selection.node.attrs[key] === data[key as keyof BookmarkData])) return;
+    const tr = closeHistory(state.tr).setNodeMarkup(selection.from, undefined, {
+        ...selection.node.attrs, url: data.url, title: data.title, description: data.description,
+    });
     tr.setSelection(NodeSelection.create(tr.doc, selection.from));
     return tr;
 }

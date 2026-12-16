@@ -151,7 +151,7 @@ func validEditorColor(value any) bool {
 
 func validWorkspaceBlock(kind string) bool {
 	switch kind {
-	case "paragraph", "heading", "blockquote", "bulletList", "orderedList", "codeBlock", "horizontalRule", "table", "collectionEmbed", "callout", "taskList", "columnLayout", "details", "resourceAttachment":
+	case "paragraph", "heading", "blockquote", "bulletList", "orderedList", "codeBlock", "horizontalRule", "table", "collectionEmbed", "callout", "taskList", "columnLayout", "details", "resourceAttachment", "bookmark":
 		return true
 	default:
 		return false
@@ -231,6 +231,62 @@ func validResourceAttachment(node, attrs map[string]any) bool {
 	return !marked
 }
 
+var bookmarkURL = regexp.MustCompile("^https?://([a-zA-Z0-9.-]+)(:([0-9]{1,5}))?([/?#].*)?$")
+var bookmarkHostLabel = regexp.MustCompile("^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$")
+
+func validBookmark(node, attrs map[string]any) bool {
+	if !only(attrs, "blockId", "url", "title", "description") {
+		return false
+	}
+	if _, ok := node["marks"]; ok {
+		return false
+	}
+	if _, ok := node["content"]; ok {
+		return false
+	}
+	raw, ok := attrs["url"].(string)
+	if !ok || len(raw) > 2048 {
+		return false
+	}
+	for i, r := range raw {
+		if r < 33 || r > 126 || r == 96 || strings.ContainsRune("\\<>\"", r) {
+			return false
+		}
+		if r == '%' {
+			if i+2 >= len(raw) {
+				return false
+			}
+			for _, c := range raw[i+1 : i+3] {
+				if !strings.ContainsRune("0123456789abcdefABCDEF", c) {
+					return false
+				}
+			}
+		}
+	}
+	m := bookmarkURL.FindStringSubmatch(raw)
+	if m == nil || len(m[1]) > 253 {
+		return false
+	}
+	for _, label := range strings.Split(m[1], ".") {
+		if !bookmarkHostLabel.MatchString(label) {
+			return false
+		}
+	}
+	if m[3] != "" {
+		port, err := strconv.Atoi(m[3])
+		if err != nil || port < 1 || port > 65535 {
+			return false
+		}
+	}
+	for key, limit := range map[string]int{"title": 256, "description": 1024} {
+		value, ok := attrs[key].(string)
+		if !ok || !utf8.ValidString(value) || len(utf16.Encode([]rune(value))) > limit || strings.IndexFunc(value, unicode.IsControl) >= 0 {
+			return false
+		}
+	}
+	return true
+}
+
 func validDetailsNode(kind, parent string, node, attrs map[string]any) bool {
 	if _, marked := node["marks"]; marked {
 		return false
@@ -291,6 +347,9 @@ func validateNode(value any, parent string, ids map[string]bool) error {
 		return local.Invalid()
 	}
 	if (kind == "taskItem" || kind == "taskList") && !validTaskContent(kind, node, attrs) {
+		return local.Invalid()
+	}
+	if kind == "bookmark" && !validBookmark(node, attrs) {
 		return local.Invalid()
 	}
 	if kind == "resourceAttachment" && !validResourceAttachment(node, attrs) {
