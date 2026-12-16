@@ -3,9 +3,8 @@
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { EmptyState } from "@milo-platform/ui/empty-state";
     import { InlineStatus } from "@milo-platform/ui/inline-status";
-    import { SettingsGroup, SettingsRow } from "@milo-platform/ui/settings";
+    import { SettingsContent, SettingsGroup, SettingsRow, SettingsChoice } from "@milo-platform/ui/settings";
     import { FormField } from "@milo-platform/ui/form-field";
-    import { Select } from "@milo-platform/ui/select";
     import { onMount, untrack } from "svelte";
     import type { Account, Density, Locale, MailClient } from "./shared/client";
     import { dateFormatter, jobLabel, translator, type Label } from "./shared/i18n";
@@ -111,7 +110,7 @@
     });
 </script>
 
-<div class={["mail-ui milo-form mail-settings milo-settings-content", mobile && "mail-touch"]}>
+<SettingsContent {mobile} class={["mail-ui milo-form mail-settings", mobile && "mail-touch"].filter(Boolean).join(" ")}>
     <SettingsGroup title={t("accounts")}>
         {#snippet actions()}
             {#if available}
@@ -225,21 +224,9 @@
     </SettingsGroup>
     <SettingsGroup title={t("appearance")}>
         {#if densityFailed}<ErrorState class="mail-error" message={t("densityFailed")} />{/if}
-        <SettingsRow>
-            <label for="mail-density">{t("density")}</label>
-            {#snippet actions()}<Select id="mail-density" class="milo-settings-select"
-                value={density}
-                disabled={!density || densityPending}
-                onchange={(event) => {
-                    const value = event.currentTarget.value as Density;
-                    event.currentTarget.value = density!;
-                    void saveDensity(value);
-                }}
-            >
-                <option value="compact">{t("compact")}</option>
-                <option value="comfortable">{t("comfortable")}</option>
-            </Select>{/snippet}
-        </SettingsRow>
+        <SettingsChoice label={t("density")} value={density ?? "compact"} disabled={!density || densityPending}
+            options={[{ value: "compact", label: t("compact") }, { value: "comfortable", label: t("comfortable") }]}
+            change={saveDensity} />
     </SettingsGroup>
     <SettingsGroup title={t("developers")}>
         <SettingsRow>
@@ -249,4 +236,4 @@
         {#if demo === "done"}<InlineStatus message={t("demoDone")} />{/if}
         {#if demo === "failed"}<ErrorState class="mail-error" message={t("demoFailed")} />{/if}
     </SettingsGroup>
-</div>
+</SettingsContent>

@@ -267,7 +267,9 @@ test("mobile shell and shared overlays preserve keyboard, touch and safe-area co
 test("native and plugin settings use a self-contained horizontal switch", () => {
     const control = read("frontend/src/lib/modules/settings/setting-control.svelte");
     const drive = read("plugins/drive/frontend/src/settings.svelte");
-    for (const source of [control, drive]) {
+    assert.match(drive, /<SettingsToggle\b/);
+    const toggle = read("pkgs/ui/src/composites/settings/settings-toggle.svelte");
+    for (const source of [control, toggle]) {
         assert.match(source, /from "@milo-platform\/ui\/switch"/);
         assert.match(source, /<Switch\b/);
     }
