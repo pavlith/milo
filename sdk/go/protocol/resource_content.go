@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -9,9 +10,10 @@ import (
 // ResourceContent is a separate, host-only capability operation. Search
 // snippets and metadata approvals are not substitutes for content access.
 const (
-	ResourceContentVersion  = 1
-	MaxResourceContentBytes = 8192
-	ResourceContentTextKind = "text"
+	ResourceContentVersion         = 1
+	MaxResourceContentBytes        = 8192
+	MaxResourceContentDependencies = 8
+	ResourceContentTextKind        = "text"
 )
 
 var resourceFragmentID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
@@ -21,13 +23,40 @@ type ResourceContentRequest struct {
 	Ref      ResourceRef `json:"ref"`
 	Revision string      `json:"revision"`
 	MaxBytes int         `json:"maxBytes"`
+	// Dependencies lists exactly approved related revisions available for
+	// derived values. Absence grants access only to Ref's own fields.
+	Dependencies []ResourceContentDependency `json:"dependencies,omitempty"`
 }
 
 func (q ResourceContentRequest) Valid() bool {
 	return q.Version == ResourceContentVersion && q.Ref.Valid() &&
 		strings.TrimSpace(q.Revision) != "" &&
 		validProjectionText(q.Revision, MaxResourceRevisionBytes) &&
-		q.MaxBytes > 0 && q.MaxBytes <= MaxResourceContentBytes
+		q.MaxBytes > 0 && q.MaxBytes <= MaxResourceContentBytes &&
+		validResourceContentDependencies(q.Ref, q.Dependencies)
+}
+
+// ResourceContentDependency identifies an exact revision used to derive
+// part of an owned resource's projection.
+type ResourceContentDependency struct {
+	Ref      ResourceRef `json:"ref"`
+	Revision string      `json:"revision"`
+}
+
+func validResourceContentDependencies(source ResourceRef, dependencies []ResourceContentDependency) bool {
+	if len(dependencies) > MaxResourceContentDependencies {
+		return false
+	}
+	seen := make(map[ResourceRef]bool, len(dependencies))
+	for _, dependency := range dependencies {
+		ref := dependency.Ref
+		if !ref.Valid() || ref.Owner != source.Owner || ref == source || seen[ref] ||
+			strings.TrimSpace(dependency.Revision) == "" || !validProjectionText(dependency.Revision, MaxResourceRevisionBytes) {
+			return false
+		}
+		seen[ref] = true
+	}
+	return true
 }
 
 type ResourceContent struct {
@@ -41,6 +70,8 @@ type ResourceContent struct {
 	Kind       string `json:"kind,omitempty"`
 	Text       string `json:"text"`
 	Partial    bool   `json:"partial"`
+	// Dependencies records only revisions actually represented in Text.
+	Dependencies []ResourceContentDependency `json:"dependencies,omitempty"`
 }
 
 func (r ResourceContent) ValidFor(q ResourceContentRequest) bool {
@@ -48,7 +79,15 @@ func (r ResourceContent) ValidFor(q ResourceContentRequest) bool {
 		return false
 	}
 	if !r.Supported {
-		return r.Text == "" && !r.Partial && r.FragmentID == "" && r.Kind == ""
+		return r.Text == "" && !r.Partial && r.FragmentID == "" && r.Kind == "" && len(r.Dependencies) == 0
+	}
+	if !validResourceContentDependencies(r.Ref, r.Dependencies) {
+		return false
+	}
+	for _, dependency := range r.Dependencies {
+		if !slices.Contains(q.Dependencies, dependency) {
+			return false
+		}
 	}
 	return resourceFragmentID.MatchString(r.FragmentID) &&
 		r.Kind == ResourceContentTextKind && validProjectionText(r.Text, q.MaxBytes)

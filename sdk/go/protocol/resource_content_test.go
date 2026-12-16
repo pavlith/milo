@@ -33,3 +33,35 @@ func TestResourceContentContract(t *testing.T) {
 		t.Fatal("unversioned content accepted")
 	}
 }
+
+func TestResourceContentDependencySubset(t *testing.T) {
+	source := ResourceRef{Owner: "example.docs", Type: "record", ID: "first"}
+	target := ResourceRef{Owner: source.Owner, Type: source.Type, ID: "second"}
+	dependency := ResourceContentDependency{Ref: target, Revision: "r2"}
+	q := ResourceContentRequest{Version: ResourceContentVersion, Ref: source, Revision: "r1", MaxBytes: 64,
+		Dependencies: []ResourceContentDependency{dependency}}
+	r, ok := BoundResourceContent(q, "rollup", false)
+	if !ok {
+		t.Fatal("valid authorization rejected")
+	}
+	r.Dependencies = []ResourceContentDependency{dependency}
+	if !r.ValidFor(q) {
+		t.Fatal("exact dependency rejected")
+	}
+	broadened := r
+	broadened.Dependencies = []ResourceContentDependency{{Ref: target, Revision: "r3"}}
+	if broadened.ValidFor(q) {
+		t.Fatal("unapproved dependency revision accepted")
+	}
+	for _, invalid := range [][]ResourceContentDependency{
+		{{Ref: source, Revision: "r1"}},
+		{{Ref: ResourceRef{Owner: "other.docs", Type: target.Type, ID: target.ID}, Revision: "r2"}},
+		{{Ref: target}},
+		{dependency, dependency},
+	} {
+		q.Dependencies = invalid
+		if q.Valid() {
+			t.Fatalf("invalid dependency approved: %+v", invalid)
+		}
+	}
+}

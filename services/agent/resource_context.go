@@ -262,17 +262,9 @@ func (w *Workbench) prepareResourceContext(ctx context.Context, c *completion) (
 	data, bytes, tokens := assembly.JSON, assembly.Bytes, assembly.EstimatedTokens
 	status := "context_read"
 	if contentMode {
-		grants := map[protocol.ResourceRef]*knowledge.ContentApproval{}
-		for _, node := range assembly.Result.Nodes {
-			if node.Resource.Revision == "" {
-				continue
-			}
-			request := protocol.ResourceContentRequest{Version: protocol.ResourceContentVersion, Ref: node.Resource.Ref, Revision: node.Resource.Revision, MaxBytes: knowledge.MaxContentExcerptBytes}
-			grant, err := knowledge.NewContentApproval(access.Context(), request, time.Minute)
-			if err != nil {
-				return ctx, noop, errProvider
-			}
-			grants[request.Ref] = grant
+		grants, err := access.NewGraphContentApprovals(assembly)
+		if err != nil {
+			return ctx, noop, errProvider
 		}
 		content, err := w.knowledge.AssembleContentContext(access, assembly, approvedSearchQuery(*c), grants, 2048)
 		if err != nil {

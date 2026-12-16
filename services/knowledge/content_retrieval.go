@@ -2,6 +2,7 @@ package knowledge
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 
@@ -29,6 +30,62 @@ type ContentContextAssembly struct {
 	EstimatedTokens int
 }
 
+// NewGraphContentApprovals binds exact revisions from the disclosed graph
+// after explicit approval of content for the requested resource scope.
+func (a *AIContextAccess) NewGraphContentApprovals(graph AIContextAssembly) (map[protocol.ResourceRef]*ContentApproval, error) {
+	if _, err := a.Encode(graph.Result); err != nil {
+		return nil, err
+	}
+	dependencies := scopedContentDependencies(graph.Result)
+	grants := make(map[protocol.ResourceRef]*ContentApproval)
+	for _, node := range graph.Result.Nodes {
+		resource := node.Resource
+		if resource.Revision == "" {
+			continue
+		}
+		request := protocol.ResourceContentRequest{
+			Version: protocol.ResourceContentVersion, Ref: resource.Ref, Revision: resource.Revision,
+			MaxBytes: MaxContentExcerptBytes, Dependencies: dependencies[resource.Ref],
+		}
+		grant, err := NewContentApproval(a.Context(), request, MaxAIContextLifetime)
+		if err != nil {
+			for _, earlier := range grants {
+				earlier.Revoke()
+			}
+			return nil, err
+		}
+		grants[resource.Ref] = grant
+	}
+	return grants, nil
+}
+
+func scopedContentDependencies(graph AIContextResult) map[protocol.ResourceRef][]protocol.ResourceContentDependency {
+	revisions := make(map[protocol.ResourceRef]string, len(graph.Nodes))
+	for _, node := range graph.Nodes {
+		revisions[node.Resource.Ref] = node.Resource.Revision
+	}
+	result := make(map[protocol.ResourceRef][]protocol.ResourceContentDependency)
+	// Use only existing outgoing relations between exact approved nodes.
+	// The provider decides which of those dependencies actually contribute.
+	for _, edge := range graph.Edges {
+		revision := revisions[edge.Target]
+		if edge.Source.Owner != edge.Target.Owner || revision == "" || revisions[edge.Source] == "" {
+			continue
+		}
+		dependency := protocol.ResourceContentDependency{Ref: edge.Target, Revision: revision}
+		if !slices.Contains(result[edge.Source], dependency) {
+			result[edge.Source] = append(result[edge.Source], dependency)
+		}
+	}
+	for ref, dependencies := range result {
+		sort.Slice(dependencies, func(i, j int) bool {
+			return dependencies[i].Ref.URI() < dependencies[j].Ref.URI()
+		})
+		result[ref] = dependencies[:min(len(dependencies), protocol.MaxResourceContentDependencies)]
+	}
+	return result
+}
+
 // AssembleContentContext combines scoped FTS ranking, live excerpt matches
 // and verified traversal depth. Search snippets never enter the context.
 // Explicit content approvals, not a metadata grant, authorize each read.
@@ -42,6 +99,7 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 		return ContentContextAssembly{}, err
 	}
 	nodes := append([]GraphNode(nil), graph.Result.Nodes...)
+	dependencies := scopedContentDependencies(graph.Result)
 	approved := make(map[protocol.ResourceRef]GraphNode)
 	scope := make([]protocol.ResourceRef, 0, len(grants))
 	for _, node := range nodes {
@@ -54,6 +112,11 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 			g.grant.request.Ref != ref || g.grant.request.Revision != node.Resource.Revision ||
 			g.grant.request.MaxBytes > MaxContentExcerptBytes {
 			return ContentContextAssembly{}, ErrAIContextAccess
+		}
+		for _, dependency := range g.grant.request.Dependencies {
+			if grants[dependency.Ref] == nil || !slices.Contains(dependencies[ref], dependency) {
+				return ContentContextAssembly{}, ErrAIContextAccess
+			}
 		}
 		approved[ref] = node
 		scope = append(scope, ref)
@@ -226,7 +289,9 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 				break
 			}
 			result.Truncated = true
-			if len(content.Text) <= 1 {
+			// A second cut could remove only part of a derived value or
+			// invalidate its provider-reported dependency provenance.
+			if len(content.Text) <= 1 || len(content.Dependencies) != 0 {
 				break
 			}
 			small := g.grant.request
@@ -267,6 +332,11 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 	for _, c := range result.Contents {
 		if !allow(c.Ref) {
 			return ContentContextAssembly{}, ErrAIContextAccess
+		}
+		for _, dependency := range c.Dependencies {
+			if !allow(dependency.Ref) {
+				return ContentContextAssembly{}, ErrAIContextAccess
+			}
 		}
 	}
 	data, ok := encode(result)

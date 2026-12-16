@@ -97,3 +97,34 @@ func TestContentRetrievalScopeRankAndBudget(t *testing.T) {
 		t.Fatal("revoked access accepted", err)
 	}
 }
+
+func TestGraphContentApprovalsUseOnlyApprovedOutgoingDependencies(t *testing.T) {
+	ref := func(owner, id string) protocol.ResourceRef {
+		return protocol.ResourceRef{Owner: owner, Type: "record", ID: id}
+	}
+	a, b := ref("example.docs", "a"), ref("example.docs", "b")
+	incoming, cross := ref(a.Owner, "incoming"), ref("example.other", "cross")
+	q := AIContextRequest{Version: AIContextVersion, Seed: a, Depth: 1, Direction: Both, MaxNodes: 4, MaxEdges: 4, MaxBytes: 6000}
+	access := beginTraversal(t, q, AIContextScope{Refs: []protocol.ResourceRef{b, incoming, cross}})
+	nodes := []GraphNode{{Resource: Resource{Ref: a, Title: "A", Revision: "r1"}}}
+	for _, scoped := range []protocol.ResourceRef{b, incoming, cross} {
+		nodes = append(nodes, GraphNode{Resource: Resource{Ref: scoped, Title: "Related", Revision: "r2"}, Depth: 1})
+	}
+	graph := AIContextResult{Version: AIContextVersion, Seed: a, IncomingIndexed: true, Nodes: nodes, Edges: []Relation{
+		{Source: a, Target: b, Kind: "references"},
+		{Source: incoming, Target: a, Kind: "references"},
+		{Source: a, Target: cross, Kind: "references"},
+	}}
+	assembly, err := access.Assemble(graph, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grants, err := access.NewGraphContentApprovals(assembly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dependencies := grants[a].grant.request.Dependencies
+	if len(dependencies) != 1 || dependencies[0] != (protocol.ResourceContentDependency{Ref: b, Revision: "r2"}) {
+		t.Fatalf("unexpected dependency approval: %+v", dependencies)
+	}
+}
