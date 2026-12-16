@@ -284,3 +284,30 @@ test("nested task lists persist checked state without changing task or paragraph
     outer.attrs = { ...outer.attrs, checked: "true" };
     assert.throws(() => checkedContent({ version: 1, content: json }));
 });
+
+test("slash commands can insert a nested column layout and enter its first column", () => {
+    const inner = paragraph(first, "/columns");
+    const layout = schema.nodes.columnLayout.create(null, [
+        schema.nodes.column.create(null, inner), schema.nodes.column.createAndFill(),
+    ]);
+    const doc = stateFor(layout).doc;
+    let state = EditorState.create({schema, doc, selection: TextSelection.create(doc, 3 + inner.content.size)});
+    const editor = {
+        isEditable: true,
+        get state() { return state; },
+        commands: { command(fn) {
+            const tr = state.tr;
+            const accepted = fn({tr, dispatch: () => {}});
+            if (accepted) state = state.apply(tr);
+            return accepted;
+        } },
+    };
+    assert.equal(executeSlash(editor, matchSlash(state), "columns"), true);
+    const host = state.doc.firstChild.firstChild;
+    assert.equal(host.firstChild.attrs.blockId, first);
+    assert.equal(host.lastChild.type.name, "columnLayout");
+    assert.equal(host.lastChild.childCount, 2);
+    assert.equal(state.selection.$from.parent.type.name, "paragraph");
+    assert.equal(state.selection.$from.depth, 5);
+    checkedContent({version: 1, content: state.doc.toJSON()});
+});

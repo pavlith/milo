@@ -94,3 +94,24 @@ func TestTaskBlocksExposeCheckboxStateAndNestedContent(t *testing.T) {
 		t.Fatal("accepted a non-boolean checkbox state")
 	}
 }
+
+func TestNestedColumnsValidateAndAllocate(t *testing.T) {
+	paragraph := `{"type":"paragraph"}`
+	column := func(block string) string { return `{"type":"column","content":[` + block + `]}` }
+	layout := func(columns string) string { return `{"type":"columnLayout","content":[` + columns + `]}` }
+	body := func(block string) json.RawMessage {
+		return json.RawMessage(`{"version":1,"content":{"type":"doc","content":[` + block + `]}}`)
+	}
+	base := layout(column(paragraph) + "," + column(paragraph))
+	nested := body(layout(column(base) + "," + column(paragraph)))
+	_, entries, err := prepareBlocks(nested, true)
+	must(t, err)
+	if len(entries) != 9 || entries[0].kind != "columnLayout" || entries[1].kind != "column" || entries[2].kind != "columnLayout" {
+		t.Fatalf("nested columns are missing from the catalog: %+v", entries)
+	}
+	for _, invalid := range []string{column(paragraph), layout(column(paragraph)), layout(column(paragraph) + "," + paragraph)} {
+		if ValidateContent(body(invalid)) == nil {
+			t.Errorf("invalid column structure accepted: %s", invalid)
+		}
+	}
+}

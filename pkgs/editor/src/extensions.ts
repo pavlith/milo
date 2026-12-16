@@ -129,3 +129,22 @@ export const Callout = Node.create({
     parseHTML() { return [{ tag: "aside[data-milo-callout]" }]; },
     renderHTML() { return ["aside", { "data-milo-callout": "" }, 0]; },
 });
+
+export const ColumnLayout = Node.create({
+    name: "columnLayout",
+    group: "block",
+    content: "column{2,4}",
+    marks: "",
+    isolating: true,
+    parseHTML() { return [{ tag: "div[data-milo-columns]" }]; },
+    renderHTML() { return ["div", { "data-milo-columns": "" }, 0]; },
+});
+
+export const Column = Node.create({
+    name: "column",
+    content: "block+",
+    marks: "",
+    isolating: true,
+    parseHTML() { return [{ tag: "div[data-milo-column]" }]; },
+    renderHTML() { return ["div", { "data-milo-column": "" }, 0]; },
+});

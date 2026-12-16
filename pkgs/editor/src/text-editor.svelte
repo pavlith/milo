@@ -15,7 +15,7 @@
 -->
 <!-- Modified for Milo: local kit, JSON ownership, abort-bound lifecycle and toolbar. -->
 <script lang="ts">
-    import { Braces, Database, Heading1, Heading2, Heading3, Link, List, ListChecks, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
+    import { Braces, Columns2, Database, Heading1, Heading2, Heading3, Link, List, ListChecks, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
     import { Editor } from "@tiptap/core";
     import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
     import { onMount, untrack, type Snippet } from "svelte";
@@ -29,7 +29,7 @@
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
     import { hostedResourceReference, type ResourceReferenceMount } from "./reference-node-view.ts";
     import { isAddressableBlock, validBlockID } from "@milo-platform/editor/blocks";
-    import { matchSlash, filterSlash, moveSlash, slashCommands, slashGroups, executeSlash, executeSlashReference, insertCollectionAtParagraph, type SlashMatch, type SlashCommandID, type SlashGroup } from "./slash-commands.ts";
+    import { matchSlash, filterSlash, moveSlash, allowsSlashParagraph, slashCommands, slashGroups, executeSlash, executeSlashReference, insertCollectionAtParagraph, type SlashMatch, type SlashCommandID, type SlashGroup } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { connectEditor, type EditorHandle } from "./adapter";
     import { emptyDocument, parseDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
@@ -52,7 +52,7 @@
         mountCollectionEmbed?: CollectionEmbedMount;
         mountResourceReference?: ResourceReferenceMount;
         collectionPicker?: Snippet<[(collectionId: string, viewId: string | null) => boolean, () => void]>;
-        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string };
+        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string };
     }
 
     let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker }: Props = $props();
@@ -64,11 +64,12 @@
     let blockMenu = $state(false);
     let colorMenu = $state(false);
     let blockTop = $state(0);
+    let slashPosition = $state({ x: 0, y: 0 });
     let dropTop = $state<number>();
     let dragging: EditorState | undefined;
     const dragType = "application/x-milo-editor-blocks";
     const commandIcons = { paragraph: Pilcrow, heading1: Heading1, heading2: Heading2, heading3: Heading3,
-        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, callout: NotebookText, divider: Minus, code: Braces, table: Table, reference: Link, collection: Database };
+        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, collection: Database };
     const menuActions = ["duplicateBlock", "moveBlockUp", "moveBlockDown", "deleteBlock"] as const;
     let blockRange = $derived.by(() => {
         void transaction;
@@ -106,6 +107,13 @@
         const bounds = body.getBoundingClientRect();
         if (target) blockTop = target.top - bounds.top;
         const selection = editor.state.selection;
+        if (allowsSlashParagraph(selection)) {
+            const paragraph = editor.view.nodeDOM(selection.$from.before());
+            if (paragraph instanceof Element) {
+                const rect = paragraph.getBoundingClientRect();
+                slashPosition = { x: rect.left - bounds.left, y: rect.top - bounds.top };
+            }
+        }
         if (!editor.isEditable || !(selection instanceof TextSelection) || selection.empty) {
             formatPosition = undefined;
             return;
@@ -343,8 +351,7 @@
     function canPickCollection() {
         void transaction;
         const selection = editor?.state.selection;
-        return !!editor?.isEditable && !!selection?.empty && selection.$from.depth === 1 &&
-            selection.$from.parent.type.name === "paragraph";
+        return !!editor?.isEditable && !!selection && allowsSlashParagraph(selection);
     }
     function openCollectionPicker(match?: SlashMatch) {
         if (!editor || !collectionPicker || !canPickCollection()) return;
@@ -652,7 +659,7 @@
             </div>
         {/if}
         {#if slashOpen}
-            <div class="slash-menu" role="group" aria-label={labels.slashMenu} style:top={`${blockTop}px`} bind:this={slashMenuElement}>
+            <div class="slash-menu" role="group" aria-label={labels.slashMenu} style:top={`${slashPosition.y}px`} style:--slash-x={`${slashPosition.x}px`} bind:this={slashMenuElement}>
                 {#if !slashOptions.length}
                     <p role="status">{labels.slashEmpty}</p>
                 {:else}
@@ -697,6 +704,10 @@
     .editor-surface :global(li[data-type="taskItem"][data-checked="true"] > div > p:first-child) { text-decoration: line-through; color: var(--muted-foreground); }
     .editor-surface :global(ol) { list-style: decimal; padding-inline-start: 1.5rem; }
     .editor-surface :global(blockquote) { border-inline-start: 3px solid var(--border); padding-inline-start: .75rem; }
+    .editor-surface :global([data-milo-columns]) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--milo-space-3); margin-block: .5rem; }
+    .editor-surface :global([data-milo-column]) { min-width: 0; }
+    .editor-surface :global([contenteditable="true"] [data-milo-column]) { border-inline-start: 1px solid var(--border); padding-inline-start: var(--milo-space-2); }
+    @media (max-width: 36rem) { .editor-surface :global([data-milo-columns]) { grid-auto-flow: row; } }
     .editor-surface :global([data-milo-callout]) { margin-block: .5rem; border-inline-start: 3px solid var(--status-info); border-radius: var(--radius); background: var(--muted); padding: .5rem .75rem; }
     .editor-surface :global(hr) { border: 0; border-top: 1px solid var(--border); margin-block: 1rem; }
     .editor-surface :global(hr.ProseMirror-selectednode) { border-color: var(--ring); }
@@ -710,8 +721,7 @@
     .editor-surface :global(.selectedCell::after) { content: ""; position: absolute; inset: 0; background: var(--accent); opacity: .35; pointer-events: none; }
     .formatting-menu, .slash-menu { position: absolute; z-index: 3; color: var(--popover-foreground); background: var(--popover); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-md); }
     .formatting-menu { left: clamp(5rem, var(--format-x), calc(100% - 5rem)); transform: translate(-50%, calc(-100% - .25rem)); }
-    .slash-menu { inset-inline-start: .75rem; margin-block-start: 1.65rem; width: min(17rem, calc(100% - 1.5rem)); display: grid; gap: var(--milo-space-1); max-height: 16rem; overflow: auto; padding: var(--milo-space-2); }
-    .with-block-actions .slash-menu { inset-inline-start: 3.25rem; width: min(17rem, calc(100% - 4rem)); }
+    .slash-menu { left: clamp(.75rem, var(--slash-x), calc(100% - var(--slash-width) - .75rem)); margin-block-start: 1.65rem; --slash-width: min(17rem, calc(100% - 1.5rem)); width: var(--slash-width); display: grid; gap: var(--milo-space-1); max-height: 16rem; overflow: auto; padding: var(--milo-space-2); }
     .palette-swatch[data-milo-color="blue"], .editor-surface :global([data-milo-color="blue"]) { --milo-editor-color: var(--status-info); }
     .palette-swatch[data-milo-color="green"], .editor-surface :global([data-milo-color="green"]) { --milo-editor-color: var(--status-success); }
     .palette-swatch[data-milo-color="amber"], .editor-surface :global([data-milo-color="amber"]) { --milo-editor-color: var(--status-warning); }

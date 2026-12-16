@@ -84,3 +84,9 @@ Schema v3 updates the block-kind column in place. The migration preserves block 
 The shared editor inserts Tiptap task lists from slash commands. Checkboxes persist as boolean values, and task items can nest using Tab and Shift+Tab. Lists, items and their text blocks have stable addresses. Readonly checkboxes preserve the stored state. Knowledge content includes the checkbox state with the task's text and retains citation addresses for the text block.
 
 The frozen pnpm lockfile install, Pages Go and editor tests, EN/RU checks, Workbench Svelte checks, Workbench frontend tests (398 passed), and Linux Pages packaging passed. Chromium exercised task list insertion and toggling a checkbox in packaged Pages.
+
+### P01c.5 — Nested column layouts
+
+The Columns slash command inserts two editable columns and places the caret in the first. Slash commands work inside columns and callouts, including for nested column layouts. A layout and its columns have stable addresses. The renderer stacks columns in narrow panes. Both schemas validate column membership and allow two to four columns per layout. The insertion command creates a two-column layout.
+
+Go and editor tests cover nested layouts, cursor placement, identity allocation and invalid membership. Pages Svelte checks, EN/RU checks and package assembly passed. Chromium exercised inserting a layout and then typing a slash command inside it to create a nested layout.

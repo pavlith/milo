@@ -2,7 +2,7 @@ import { parseDocument, serializeDocument, type Node, type RichDocument } from "
 
 // Structural list/table containers remain unaddressed. Collection embeds
 // share the persistent identity namespace of text blocks.
-export const addressableBlockTypes = ["paragraph", "heading", "codeBlock", "collectionEmbed", "horizontalRule", "callout", "taskList", "taskItem"] as const;
+export const addressableBlockTypes = ["paragraph", "heading", "codeBlock", "collectionEmbed", "horizontalRule", "callout", "taskList", "taskItem", "columnLayout", "column"] as const;
 
 export function isAddressableBlock(type: string): boolean {
     return addressableBlockTypes.some(name => name === type);

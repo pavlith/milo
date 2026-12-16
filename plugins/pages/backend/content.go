@@ -151,7 +151,7 @@ func validEditorColor(value any) bool {
 
 func validWorkspaceBlock(kind string) bool {
 	switch kind {
-	case "paragraph", "heading", "blockquote", "bulletList", "orderedList", "codeBlock", "horizontalRule", "table", "collectionEmbed", "callout", "taskList":
+	case "paragraph", "heading", "blockquote", "bulletList", "orderedList", "codeBlock", "horizontalRule", "table", "collectionEmbed", "callout", "taskList", "columnLayout":
 		return true
 	default:
 		return false
@@ -191,7 +191,8 @@ func validTaskContent(kind string, node, attrs map[string]any) bool {
 	return true
 }
 
-func validateNode(value any, root bool, ids map[string]bool) error {
+func validateNode(value any, parent string, ids map[string]bool) error {
+	root := parent == ""
 	node, ok := value.(map[string]any)
 	if !ok || !only(node, "type", "attrs", "content", "marks", "text") {
 		return local.Invalid()
@@ -221,6 +222,28 @@ func validateNode(value any, root bool, ids map[string]bool) error {
 	}
 	if (kind == "taskItem" || kind == "taskList") && !validTaskContent(kind, node, attrs) {
 		return local.Invalid()
+	}
+	if kind == "columnLayout" || kind == "column" {
+		if !only(attrs, "blockId") {
+			return local.Invalid()
+		}
+		if _, marked := node["marks"]; marked {
+			return local.Invalid()
+		}
+		children, ok := node["content"].([]any)
+		if !ok || len(children) == 0 {
+			return local.Invalid()
+		}
+		if kind == "column" && parent != "columnLayout" || kind == "columnLayout" && (len(children) < 2 || len(children) > 4) {
+			return local.Invalid()
+		}
+		for _, child := range children {
+			block, _ := child.(map[string]any)
+			childKind, _ := block["type"].(string)
+			if kind == "columnLayout" && childKind != "column" || kind == "column" && !validWorkspaceBlock(childKind) {
+				return local.Invalid()
+			}
+		}
 	}
 	if kind == "horizontalRule" || kind == "callout" {
 		if !only(attrs, "blockId") {
@@ -319,7 +342,7 @@ func validateNode(value any, root bool, ids map[string]bool) error {
 			return local.Invalid()
 		}
 		for _, child := range children {
-			if err := validateNode(child, false, ids); err != nil {
+			if err := validateNode(child, kind, ids); err != nil {
 				return err
 			}
 		}
@@ -356,7 +379,7 @@ func validatedContent(raw json.RawMessage) (map[string]any, error) {
 	if !ok || version != "1" {
 		return nil, local.Invalid()
 	}
-	if err := validateNode(envelope["content"], true, make(map[string]bool)); err != nil {
+	if err := validateNode(envelope["content"], "", make(map[string]bool)); err != nil {
 		return nil, err
 	}
 	return envelope, nil

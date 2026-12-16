@@ -49,7 +49,7 @@ type blockEntry struct {
 
 func addressableBlock(kind string) bool {
 	switch kind {
-	case "paragraph", "heading", "codeBlock", "collectionEmbed", "horizontalRule", "callout", "taskList", "taskItem":
+	case "paragraph", "heading", "codeBlock", "collectionEmbed", "horizontalRule", "callout", "taskList", "taskItem", "columnLayout", "column":
 		return true
 	default:
 		return false
