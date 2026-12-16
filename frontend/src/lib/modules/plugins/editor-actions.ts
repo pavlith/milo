@@ -20,7 +20,7 @@ export function registerPluginEditorActions(
         []) {
         const surface = editor || (openDialog && dialog);
         if (!surface) continue; // Backend actions arrive through the native catalog.
-        const anchors = !!editor && manifest.contributes.editors?.some(item => item.id === editor && item.resource);
+        const anchors = !!editor && !dialog && !!manifest.contributes.editors?.some(item => item.id === editor && item.resource);
         add(
             "action",
             { id, title: pluginText(dictionaries, titleKey, title), order, listed: !acceptsArguments, dialogHandoff: !!editor },

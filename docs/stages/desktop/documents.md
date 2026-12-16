@@ -201,7 +201,8 @@ acceptance. No draft is implicitly saved or overwritten.
 
 Resource editor actions accept an optional bounded presentation anchor.
 The native surface-open request still receives only the canonical resource
-ID, and the original action authorization is unchanged. The Workbench
+ID, and native action authorization explicitly checks the bounded anchor only
+for a declared resource editor action (never a dialog or singleton). The Workbench
 reuses its existing resource editor, then publishes an ephemeral anchor
 scoped to that tab's editor context, not the persisted workspace. The
 private frame channel replays a pending anchor after connection and accepts

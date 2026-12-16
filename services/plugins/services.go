@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/pavlith/milo/sdk/go/protocol"
 	"github.com/pavlith/milo/services/action"
@@ -30,7 +31,18 @@ func (a *session) reference(ref protocol.Reference) bool {
 			return false
 		}
 		if item.Editor != "" || item.Dialog != "" {
-			return validEditorArguments(item.AcceptsArguments, ref.Args)
+			if validEditorArguments(item.AcceptsArguments, ref.Args) {
+				return true
+			}
+			// A presentation anchor is permitted only on an owned resource
+			// editor action. It never becomes part of surface.open identity.
+			anchor := ref.Args["anchor"]
+			return item.Editor != "" && item.Dialog == "" && item.AcceptsArguments &&
+				len(ref.Args) == 2 && ref.Args["resource"] != "" &&
+				len(anchor) > 0 && len(anchor) <= 256 && !strings.ContainsFunc(anchor, unicode.IsControl) &&
+				slices.ContainsFunc(a.Manifest.Contributes.Editors, func(editor protocol.Editor) bool {
+					return editor.ID == item.Editor && editor.Resource
+				})
 		}
 		return item.AcceptsArguments || len(ref.Args) == 0
 	})

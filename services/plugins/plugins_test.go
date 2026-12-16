@@ -258,6 +258,12 @@ func TestResourceEditorOpening(t *testing.T) {
 	}
 	args := map[string]string{"resource": "inbox/1"}
 	check("action.invoke", protocol.Reference{ID: open.ID, Args: args}, 0)
+	anchored := map[string]string{"resource": "inbox/1", "anchor": "block-1"}
+	check("action.invoke", protocol.Reference{ID: open.ID, Args: anchored}, 0)
+	check("surface.open", protocol.Reference{ID: resource.ID, Args: anchored}, protocol.InvalidArguments)
+	for _, bad := range []string{"", "bad\nanchor", strings.Repeat("é", 129)} {
+		check("action.invoke", protocol.Reference{ID: open.ID, Args: map[string]string{"resource": "inbox/1", "anchor": bad}}, protocol.PermissionDenied)
+	}
 	check("action.invoke", protocol.Reference{ID: open.ID}, protocol.PermissionDenied)
 	check("surface.open", protocol.Reference{ID: resource.ID, Args: args}, 0)
 	check("surface.open", protocol.Reference{ID: resource.ID}, protocol.InvalidArguments)
