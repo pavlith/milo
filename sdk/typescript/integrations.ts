@@ -60,7 +60,7 @@ export function pluginIntegrations(
 /** Peer reference providers are selected by resource identity, never by a domain capability name. */
 export type ReferenceProvider = Pick<ResourceRef, "owner" | "type">;
 export type ReferenceProviderInfo = ReferenceProvider & {
-    operations: readonly ("search" | "open" | "resolve" | "preview")[];
+    operations: readonly ("search" | "open" | "resolve" | "preview" | "media-read")[];
     presentation?: { title: { en: string; ru: string }; icon?: string };
 };
 
@@ -74,8 +74,8 @@ export function parseReferenceProviderInfo(value: unknown): ReferenceProviderInf
     const ref = { owner: item.owner, type: item.type, id: "x" };
     if (!validResourceRef(ref) || !Array.isArray(item.operations) ||
         !item.operations.includes("search") || !item.operations.includes("open") ||
-        item.operations.some(op => op !== "search" && op !== "open" && op !== "resolve" && op !== "preview") ||
-        (item.operations.includes("preview") && !item.operations.includes("resolve")) || new Set(item.operations).size !== item.operations.length) return;
+        item.operations.some(op => op !== "search" && op !== "open" && op !== "resolve" && op !== "preview" && op !== "media-read") ||
+        ((item.operations.includes("preview") || item.operations.includes("media-read")) && !item.operations.includes("resolve")) || new Set(item.operations).size !== item.operations.length) return;
     const provider: ReferenceProviderInfo = { owner: ref.owner, type: ref.type, operations: [...item.operations] };
     const presentation = item.presentation;
     if (presentation && typeof presentation === "object" && "title" in presentation) {
@@ -299,4 +299,54 @@ export async function previewResource(api: PluginIntegrations | undefined, uri: 
     const preview = parseResourcePreview(raw, ref);
     if (!preview) throw Error("Invalid resource preview");
     return preview.fields;
+}
+
+export const maxResourceMediaBytes = 1024 * 1024;
+const maxMediaChunkBytes = 40 * 1024;
+const mediaTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"]);
+export type ResourceMedia = { mime: string; revision: string; bytes: Uint8Array };
+
+function parseMediaBlock(value: unknown, ref: ResourceRef, offset: number, revision: string) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("Invalid media block");
+    const block = value as Record<string, unknown>;
+    if (Object.keys(block).some(key => !["ref", "revision", "mime", "size", "data", "next"].includes(key)) ||
+        !validResourceRef(block.ref) || resourceURI(block.ref) !== resourceURI(ref) ||
+        typeof block.revision !== "string" || !block.revision.trim() ||
+        new TextEncoder().encode(block.revision).length > 128 || /[\p{Cc}\p{Cs}]/u.test(block.revision) ||
+        (revision && revision !== block.revision) ||
+        typeof block.mime !== "string" || !mediaTypes.has(block.mime) ||
+        typeof block.size !== "number" || !Number.isSafeInteger(block.size) || block.size <= 0 || block.size > maxResourceMediaBytes ||
+        typeof block.next !== "number" || !Number.isSafeInteger(block.next) || block.next <= offset || block.next > block.size ||
+        typeof block.data !== "string" || block.data.length > Math.ceil(maxMediaChunkBytes / 3) * 4) throw Error("Invalid media block");
+    const decoded = atob(block.data);
+    if (btoa(decoded) !== block.data || decoded.length !== block.next - offset || decoded.length > maxMediaChunkBytes) throw Error("Invalid media bytes");
+    return { mime: block.mime, revision: block.revision, size: block.size, next: block.next, decoded };
+}
+
+/** Read one bounded, revision-pinned raster image via the owner, not a file URL. */
+export async function readResourceMedia(api: PluginIntegrations | undefined, uri: string, signal?: AbortSignal): Promise<ResourceMedia | undefined> {
+    const ref = parseResourceRef(uri);
+    if (!ref) throw Error("Invalid resource reference");
+    signal?.throwIfAborted();
+    if (!api) throw Error("Resource media unavailable");
+    const capability = referenceCapability(ref);
+    if (!await api.available(capability, "media-read", signal)) return undefined;
+    signal?.throwIfAborted();
+    let offset = 0, revision = "", mime = "";
+    let bytes: Uint8Array | undefined;
+    for (let count = 0; count < 256; count++) {
+        signal?.throwIfAborted();
+        const raw = await api.call<unknown>(capability, "media-read", { id: ref.id, revision, offset }, signal);
+        signal?.throwIfAborted();
+        const block = parseMediaBlock(raw, ref, offset, revision);
+        if (!bytes) {
+            bytes = new Uint8Array(block.size);
+            revision = block.revision;
+            mime = block.mime;
+        } else if (bytes.length !== block.size || mime !== block.mime) throw Error("Media changed during read");
+        for (let i = 0; i < block.decoded.length; i++) bytes[offset + i] = block.decoded.charCodeAt(i);
+        offset = block.next;
+        if (offset === bytes.length) return { mime, revision, bytes };
+    }
+    throw Error("Too many media blocks");
 }

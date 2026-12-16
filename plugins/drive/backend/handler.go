@@ -23,6 +23,7 @@ func handler(open func(context.Context, string) (*Store, error), desktop bool) m
 		Integrations: map[string]func(*Store, context.Context, json.RawMessage) (protocol.IntegrationResult, error){
 			"reference-search":           searchReferences,
 			"reference-open":             openReference,
+			"reference-media-read":       readReferenceMedia,
 			"knowledge-resolve":          resolveKnowledge,
 			"knowledge-index-changes":    knowledgeIndexChanges,
 			"knowledge-resource-content": knowledgeContent,

@@ -260,6 +260,10 @@
                     {
                         "name": "resolve",
                         "handler": "pavlith.drive.knowledge-resolve"
+                    },
+                    {
+                        "name": "media-read",
+                        "handler": "pavlith.drive.reference-media-read"
                     }
                 ],
                 "presentation": {

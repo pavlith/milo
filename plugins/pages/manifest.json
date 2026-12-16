@@ -503,7 +503,8 @@
                     "search",
                     "open",
                     "resolve",
-                    "preview"
+                    "preview",
+                    "media-read"
                 ]
             }
         ]

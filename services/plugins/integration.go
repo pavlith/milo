@@ -27,10 +27,10 @@ func validCapability(capability protocol.Capability) bool {
 
 func validReferenceProvider(owner string, provider protocol.CapabilityProvider) bool {
 	if provider.Version != 1 || !(protocol.ResourceRef{Owner: owner, Type: provider.ResourceType, ID: "x"}).Valid() ||
-		(len(provider.Operations) < 2 || len(provider.Operations) > 4) {
+		(len(provider.Operations) < 2 || len(provider.Operations) > 5) {
 		return false
 	}
-	var search, open, resolve, preview bool
+	var search, open, resolve, preview, media bool
 	for _, operation := range provider.Operations {
 		switch operation.Name {
 		case "search":
@@ -47,11 +47,16 @@ func validReferenceProvider(owner string, provider protocol.CapabilityProvider) 
 				return false
 			}
 			preview = true
+		case "media-read":
+			if media || operation.Action != "" {
+				return false
+			}
+			media = true
 		default:
 			return false
 		}
 	}
-	return search && open && (!preview || resolve)
+	return search && open && (!(preview || media) || resolve)
 }
 
 func validReferenceRequest(req protocol.IntegrationRequest, available bool) bool {
@@ -59,11 +64,15 @@ func validReferenceRequest(req protocol.IntegrationRequest, available bool) bool
 		return req.Provider == "" && req.ResourceType == ""
 	}
 	ref := protocol.ResourceRef{Owner: req.Provider, Type: req.ResourceType, ID: "x"}
-	if req.Version != 1 || !ref.Valid() || (req.Operation != "search" && req.Operation != "open" && req.Operation != "preview") {
+	if req.Version != 1 || !ref.Valid() || (req.Operation != "search" && req.Operation != "open" && req.Operation != "preview" && req.Operation != "media-read") {
 		return false
 	}
 	if available {
 		return true
+	}
+	if req.Operation == "media-read" {
+		var input protocol.ResourceMediaRequest
+		return protocol.Decode(req.Input, &input) == nil && input.ValidFor(req.Provider, req.ResourceType)
 	}
 	if req.Operation == "search" {
 		var input struct {
@@ -141,7 +150,7 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 		names := make(map[string]bool)
 		for _, operation := range use.Operations {
 			if !operationName.MatchString(operation) || names[operation] ||
-				(use.ID == protocol.ResourceReferencesCapabilityID && (use.Version != 1 || (operation != "search" && operation != "open" && operation != "resolve" && operation != "preview"))) {
+				(use.ID == protocol.ResourceReferencesCapabilityID && (use.Version != 1 || (operation != "search" && operation != "open" && operation != "resolve" && operation != "preview" && operation != "media-read"))) {
 				return fmt.Errorf("invalid capability requirement operation: %s", operation)
 			}
 			names[operation] = true
@@ -252,7 +261,7 @@ func (h *Host) integrate(ctx context.Context, source *session, ui, available boo
 		(available && len(req.Input) != 0) || (!available && !protocol.ValidObject(req.Input)) || !validReferenceRequest(req, available) {
 		return nil, invalid()
 	}
-	if req.ID == protocol.ResourceReferencesCapabilityID && req.Operation == "preview" && !ui {
+	if req.ID == protocol.ResourceReferencesCapabilityID && (req.Operation == "preview" || req.Operation == "media-read") && !ui {
 		if available {
 			return false, nil
 		}
@@ -317,6 +326,15 @@ func (h *Host) performIntegration(ctx context.Context, source *session, req prot
 		if result.Action != nil || protocol.Decode(req.Input, &input) != nil || protocol.Decode(result.Value, &preview) != nil ||
 			(preview != nil && !preview.ValidFor(protocol.ResourceRef{Owner: req.Provider, Type: req.ResourceType, ID: input.ID})) {
 			return nil, &protocol.Error{Code: protocol.Internal, Message: "invalid resource preview"}
+		}
+	}
+	if req.ID == protocol.ResourceReferencesCapabilityID && req.Operation == "media-read" {
+		var input protocol.ResourceMediaRequest
+		var block protocol.ResourceMediaBlock
+		if !ui || result.Action != nil || protocol.Decode(req.Input, &input) != nil ||
+			protocol.Decode(result.Value, &block) != nil ||
+			!block.ValidFor(protocol.ResourceRef{Owner: req.Provider, Type: req.ResourceType, ID: input.ID}, input) {
+			return nil, &protocol.Error{Code: protocol.Internal, Message: "invalid resource media block"}
 		}
 	}
 	if len(result.Value) == 0 {

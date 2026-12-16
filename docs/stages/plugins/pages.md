@@ -100,3 +100,9 @@ The shared editor provides addressable details blocks with a summary and nested 
 A block-level attachment wraps the existing resource reference atom. The slash command and toolbar use the host's discovered ResourcePicker; live resolution, preview and opening stay in ResourceLink. The block has its own persistent address, and existing Graph projection records a reference edge to the original resource. The editor and Go reject malformed attachment content. No binary data or arbitrary URL is stored.
 
 Drive currently exposes both files and folders as entry resources. File-only discovery, safe image byte delivery, MIME verification and inline image rendering remain separate follow-up work. The attachment foundation must pass the editor, Go, localization, package and native interaction checks before it is considered complete.
+
+### P01c.8–P01c.9b — Revision-pinned raster media transport (verification pending)
+
+The optional UI-only media-read operation extends resource references. The provider and consumer must opt in via existing manifests and grants. The host checks returned identity, revision, raster MIME, byte bounds, canonical base64 and initial signature. The SDK reads bounded chunks and rejects changed identity, MIME, length or revision. Drive implements local, current-version media through its existing version store and ancestor visibility checks; it does not expose file paths, SVG, remote URLs, arbitrary file contents or older revisions. The limit is 1 MiB per image and 40 KiB per chunk.
+
+Inline rendering, cloud files, file-only selection and browser/native acceptance remain pending. No new storage or dependencies.
