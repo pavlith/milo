@@ -77,6 +77,8 @@
     "grid": "Grid",
     "forward": "Forward",
     "up": "Up one level",
+    "crossMoveInfo": "The cloud copy will be read back and checked before the local original is moved to the trash. Its version history remains in local trash.",
+    "moveSourceKept": "Move not completed. The local original was not removed. Check the destination before starting a new transfer.",
     "crossCopyInfo": "Files and folders will be copied through Transfers. Originals and existing destination items are not changed. Only current file content is copied. A failed folder copy may leave a partial folder.",
     "copyTreeLimit": "The folder exceeds the copy limit of 1,000 items or 32 levels.",
     "copyPartial": "The copy is incomplete. Originals are unchanged. Review the partial destination folder before starting a new copy.",

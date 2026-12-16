@@ -98,3 +98,89 @@ func TestProviderCopyRejectsInvalidRequests(t *testing.T) {
 		}
 	}
 }
+
+func TestVerifiedProviderMoveKeepsRecoverableOriginal(t *testing.T) {
+	ctx := t.Context()
+	a, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer a.Close()
+	b, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer b.Close()
+	source, target := localProvider{a}, localProvider{b}
+	must(t, source.uploadEntry(ctx, "root", "note.txt", strings.NewReader("abc"), 3))
+	page, err := source.list(ctx, browseRequest{Resource: "root"})
+	must(t, err)
+	item, err := source.entry(ctx, page.Items[0].ID)
+	must(t, err)
+	ref := Ref{ID: item.ID, Revision: item.Revision}
+	verify := func(ctx context.Context, parent, name string, expected []byte) error {
+		p, err := target.list(ctx, browseRequest{Resource: parent})
+		if err != nil { return err }
+		if len(p.Items) != 1 || p.Items[0].Name != name { return errNotFound }
+		stream, err := target.downloadEntry(ctx, p.Items[0])
+		if err != nil { return err }
+		defer stream.Close()
+		got, err := io.ReadAll(stream)
+		if err != nil { return err }
+		if !bytes.Equal(got, expected) { return failure("fileChanged") }
+		return nil
+	}
+	must(t, moveProviderFile(ctx, source, target, item, ref, "root", func(int64) {}, verify))
+	trash, err := source.list(ctx, browseRequest{Resource: "trash"})
+	must(t, err)
+	if len(trash.Items) != 1 || trash.Items[0].ID != item.ID {
+		t.Fatal("original not recoverable in trash")
+	}
+	must(t, a.Trash(ctx, TrashRequest{Ref: Ref{ID: item.ID, Revision: trash.Items[0].Revision}, Restore: true}))
+	restored, err := source.entry(ctx, item.ID)
+	must(t, err)
+	if restored.Version != item.Version { t.Fatal("original version was lost") }
+}
+
+func TestVerifiedProviderMoveDoesNotTrashOnVerificationFailure(t *testing.T) {
+	ctx := t.Context()
+	a, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer a.Close()
+	b, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer b.Close()
+	source, target := localProvider{a}, localProvider{b}
+	must(t, source.uploadEntry(ctx, "root", "note.txt", strings.NewReader("abc"), 3))
+	page, err := source.list(ctx, browseRequest{Resource: "root"})
+	must(t, err)
+	item, err := source.entry(ctx, page.Items[0].ID)
+	must(t, err)
+	err = moveProviderFile(ctx, source, target, item, Ref{ID: item.ID, Revision: item.Revision}, "root",
+		func(int64) {}, func(context.Context, string, string, []byte) error { return errNetwork })
+	if !errors.Is(err, failure("moveSourceKept")) { t.Fatalf("unexpected error: %v", err) }
+	current, err := source.entry(ctx, item.ID)
+	must(t, err)
+	if current.Trashed || current.Revision != item.Revision { t.Fatal("original changed") }
+}
+
+func TestVerifiedProviderMoveRejectsChangedSource(t *testing.T) {
+	ctx := t.Context()
+	a, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer a.Close()
+	b, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer b.Close()
+	source, target := localProvider{a}, localProvider{b}
+	must(t, source.uploadEntry(ctx, "root", "note.txt", strings.NewReader("abc"), 3))
+	page, err := source.list(ctx, browseRequest{Resource: "root"})
+	must(t, err)
+	item, err := source.entry(ctx, page.Items[0].ID)
+	must(t, err)
+	ref := Ref{ID: item.ID, Revision: item.Revision}
+	err = moveProviderFile(ctx, source, target, item, ref, "root", func(int64) {},
+		func(ctx context.Context, _, _ string, _ []byte) error {
+			return a.Move(ctx, Location{Ref: ref, Name: "changed.txt"})
+		})
+	if !errors.Is(err, failure("moveSourceKept")) { t.Fatalf("unexpected error: %v", err) }
+	current, err := source.entry(ctx, item.ID)
+	must(t, err)
+	if current.Trashed || current.Name != "changed.txt" { t.Fatal("changed original lost") }
+}

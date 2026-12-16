@@ -22,6 +22,8 @@
     let destinationRoot = $state("root");
     const crossCopyAllowed = $derived(operation === "copy" && entries.length > 0 && entries.every(item =>
         !item.trashed && (item.kind === "folder" || (item.kind === "file" && item.size >= 0 && item.size <= 16 * 1024 * 1024))));
+    const crossMoveAllowed = $derived(operation === "move" && entries.length > 0 && entries.every(item =>
+        rootFor(item.id) === "root" && item.kind === "file" && !item.trashed && item.revision > 0 && item.size >= 0 && item.size <= 16 * 1024 * 1024));
     const crossCopy = $derived(rootFor(destination) !== rootFor(entries[0]?.id ?? parent));
     let name = $state("");
     let open = $state(false);
@@ -60,8 +62,8 @@
         failed = "";
         try {
             if (chooseFolder && crossCopy) {
-                if (!crossCopyAllowed) throw new DriveError("unsupported");
-                await client.copyBetween(entries, destination);
+                if (!crossCopyAllowed && !crossMoveAllowed) throw new DriveError("unsupported");
+                await client.copyBetween(entries, destination, operation === "move" ? "move" : "copy");
                 open = false;
                 return;
             }
@@ -122,7 +124,7 @@
                         {#snippet children(control)}<Input {...control} maxlength={240} bind:value={name} />{/snippet}
                     </FormField>
                 {:else if chooseFolder}
-                    {#if crossCopyAllowed}
+                    {#if crossCopyAllowed || crossMoveAllowed}
                         <div class="plugin-row">
                             <Button variant={destinationRoot === "root" ? "primary" : "outline"} disabled={busy}
                                 onclick={() => { destinationRoot = "root"; destination = "root"; }}>{t("localFiles")}</Button>
@@ -130,7 +132,7 @@
                                 onclick={() => { destinationRoot = cloudRoot; destination = cloudRoot; }}>{t("yandex")}</Button>
                         </div>
                     {/if}
-                    {#if crossCopy}<InlineStatus message={t("crossCopyInfo")} />{/if}
+                    {#if crossCopy}<InlineStatus message={t(operation === "move" ? "crossMoveInfo" : "crossCopyInfo")} />{/if}
                     {#key destinationRoot}
                         <FolderPicker root={destinationRoot} {client} {t} bind:value={destination} />
                     {/key}

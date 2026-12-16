@@ -157,7 +157,7 @@
             if (document.hidden) return;
             try {
                 const list = await client.transfers();
-                const mark = list.filter((job) => (job.direction === "uploadFiles" || job.direction === "copy") && job.state === "completed").map(({ id }) => id).join(",");
+                const mark = list.filter((job) => (job.direction === "uploadFiles" || job.direction === "copy" || job.direction === "move") && job.state === "completed").map(({ id }) => id).join(",");
                 if (mark && mark !== lastTransfer) bridge.dataChanged();
                 lastTransfer = mark;
             } catch { /* The Transfers panel provides transfer status. */ }

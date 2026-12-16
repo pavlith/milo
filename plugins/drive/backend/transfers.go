@@ -222,7 +222,7 @@ func (d *desktopDrive) scheduleLocked() {
 		switch {
 		case err == nil:
 			next.State = "completed"
-		case errors.Is(err, failure("copyPartial")):
+		case errors.Is(err, failure("copyPartial")) || errors.Is(err, failure("moveSourceKept")):
 			next.State, next.Error = "failed", reason(err)
 		case ctx.Err() == context.Canceled:
 			next.State = "cancelled"
@@ -245,7 +245,7 @@ func (d *desktopDrive) transferCommand(id, command string) error {
 		case command == "cancel" && job.State == "queued":
 			job.State = "cancelled"
 		case command == "retry" && job.State == "failed":
-			if job.Error == "copyPartial" {
+			if job.Error == "copyPartial" || job.Direction == "move" {
 				d.mu.Unlock()
 				return errUnsupported
 			}
@@ -290,7 +290,7 @@ func (r *progressReader) Read(buffer []byte) (int, error) {
 }
 
 func (d *desktopDrive) runTransfer(ctx context.Context, job *transfer) error {
-	if job.Direction == "copy" {
+	if job.Direction == "copy" || job.Direction == "move" {
 		return d.runProviderCopy(ctx, job)
 	}
 	provider, err := d.provider(ctx, job.resource)

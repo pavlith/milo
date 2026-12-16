@@ -56,7 +56,7 @@
                     </div>
                     {#if job.state === "queued" || job.state === "running"}
                         <Button size="sm" variant="outline" onclick={() => command(job, "cancel")}>{t("cancel")}</Button>
-                    {:else if job.state === "failed" && job.error !== "copyPartial"}
+                    {:else if job.state === "failed" && job.error !== "copyPartial" && job.direction !== "move"}
                         <Button size="sm" variant="outline" onclick={() => command(job, "retry")}>{t("retry")}</Button>
                     {/if}
                 </ListItem>
