@@ -59,7 +59,7 @@
                 if (ids.length) drop?.(ids, entry.id, event.ctrlKey);
             } : undefined}>
             {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
-            {#snippet prefix()}
+            {#snippet leadingControl()}
                 {#if entry.kind === "folder"}
                     <TreeToggle expanded={open} {controls} label={t(open ? "collapseFolder" : "expandFolder") + " · " + entry.name}
                         toggle={() => toggle(entry.id)} />

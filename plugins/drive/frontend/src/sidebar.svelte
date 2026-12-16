@@ -287,7 +287,7 @@
             ondragover={(event) => rootOver(event, root)} ondragleave={() => { rootDrop = ""; }}
             ondrop={(event) => rootDropped(event, root)}>
             {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
-            {#snippet prefix()}
+            {#snippet leadingControl()}
                 <TreeToggle expanded={open} {controls} label={t(open ? "collapseFolder" : "expandFolder") + " · " + t(label)}
                     toggle={() => toggle(root)} />
             {/snippet}

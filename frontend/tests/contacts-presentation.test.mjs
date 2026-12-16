@@ -104,3 +104,13 @@ test("Drive explorer displays files as leaves while folder pickers remain folder
     assert.doesNotMatch(sidebar, /openSettings\(|t\("connect"\)/);
     assert.match(read("pkgs/view/src/collections/tree/tree-view.svelte"), /\{#if expandable\}/);
 });
+
+test("explorer disclosure slot does not collide with the native HTML prefix attribute", () => {
+    const nav = read("pkgs/ui/src/components/sidebar/navigation-item.svelte");
+    assert.match(nav, /leadingControl\?: Snippet/);
+    assert.doesNotMatch(nav, /prefix\?: Snippet/);
+    for (const path of ["plugins/drive/shared/folder-tree.svelte", "plugins/drive/frontend/src/sidebar.svelte"]) {
+        assert.match(read(path), /\{#snippet leadingControl\(\)\}/);
+        assert.doesNotMatch(read(path), /\{#snippet prefix\(\)\}/);
+    }
+});

@@ -8,7 +8,7 @@
     import type { Snippet } from "svelte";
     import type { HTMLButtonAttributes } from "svelte/elements";
 
-    let { label, selected, expanded, controls, icon, count, countLabel, badge, prefix, actions, actionItems = [], actionPolicy = "hover-focus",
+    let { label, selected, expanded, controls, icon, count, countLabel, badge, leadingControl, actions, actionItems = [], actionPolicy = "hover-focus",
         overflowLabel, overflowVisibility = "always", busy, variant = "item", contextMenu, lazy, children, ...attributes }: HTMLButtonAttributes & {
         label: string;
         selected?: boolean;
@@ -18,7 +18,7 @@
         count?: number;
         countLabel?: string;
         badge?: Snippet;
-        prefix?: Snippet;
+        leadingControl?: Snippet;
         actions?: Snippet;
         actionItems?: readonly SidebarControl[];
         actionPolicy?: "always" | "hover-focus" | "overflow";
@@ -73,10 +73,10 @@
     </button>
 {/snippet}
 
-{#if prefix || actions || actionItems.length || children}
+{#if leadingControl || actions || actionItems.length || children}
     <div class="node">
         <div class="row" data-sidebar-action-scope data-menu-open={menuOpen || contextOpen} data-selected={selected || undefined}>
-            {#if prefix}<div class="row-prefix">{@render prefix()}</div>{/if}
+            {#if leadingControl}<div class="row-prefix">{@render leadingControl()}</div>{/if}
             {#if contextMenu && controlsForRow.length}
                 <ContextMenu bind:open={contextOpen}>
                     <ContextMenuTrigger bind:ref={contextTrigger} disabled={!!attributes.disabled} tabindex={attributes.tabindex ?? 0}
