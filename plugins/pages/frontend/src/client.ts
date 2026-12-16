@@ -2,7 +2,7 @@ import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@
 import { parseDocument, serializeDocument, maxDocumentBytes, type RichDocument } from "@milo-platform/editor/document";
 import { checksum } from "./checksum";
 import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
-import { previewResource, readResourceMedia, liveResourceLinks, referenceMatches, searchResourceFiles, type ResourceFileFilter, searchResourceReferences, openResourceReference, discoverResourceReferences, type ReferenceProvider } from "@milo-platform/plugin-ui/integrations";
+import { previewResource, readResourceMedia, liveResourceLinks, referenceMatches, searchResourceFiles, importResourceFile, type ResourceFileFilter, searchResourceReferences, openResourceReference, discoverResourceReferences, type ReferenceProvider } from "@milo-platform/plugin-ui/integrations";
 
 export const owner = "pavlith.document";
 export type Ref = { id: string; revision: number };
@@ -71,6 +71,8 @@ export function documentClient(transport: OwnedTransport) {
         locateBlock: (id: string, signal?: AbortSignal) =>
             query<{ id: string; documentId: string; revision: number } | null>("block-location", { id }, signal),
         referenceProviders: (signal?: AbortSignal) => discoverResourceReferences(transport.integrations, signal),
+        importFile: (provider: ReferenceProvider, kind: ResourceFileFilter, file: File, signal?: AbortSignal, progress?: (received: number) => void) =>
+            importResourceFile(transport.integrations, provider, kind, file, signal, progress),
         findFiles: (provider: ReferenceProvider, kind: ResourceFileFilter, search: string, cursor: string, signal?: AbortSignal) =>
             searchResourceFiles(transport.integrations, provider, kind, search, cursor, signal),
         async findReferences(provider: ReferenceProvider, search: string, signal?: AbortSignal): Promise<ReferenceMatch[]> {

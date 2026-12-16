@@ -118,3 +118,9 @@ This increment covers existing local Drive raster files within the transport lim
 The shared slash menu offers /image and /file alongside the general /attachment command. Providers opt into the UI-only file-search operation. Drive applies file and supported raster MIME/size filters before keyset pagination and retains ancestor visibility checks. Pages uses the existing ResourcePicker and inserts the existing addressable attachment block. No storage format changes, write permissions or direct file access are introduced. MIME metadata selects candidates; the existing media transport still verifies actual signatures before displaying bytes.
 
 Upload, paste/drop, captions, resizing, cloud media and native acceptance remain pending.
+
+### P01c.8–P01c.9d.2 — New file import (verification pending)
+
+The UI-only file-import operation uses begin/write/finish/cancel with a host-scoped token. Drive reuses its staged version store, creates new local-root files only, refuses overwrites, checks raster signatures and caps pending uploads and bytes. Pages offers explicit provider and file selection with progress; it inserts the canonical receipt only if the original picker selection is still valid. No file paths or binary content enter page JSON. Initial limit: 1 MiB. A committed file remains in Drive if the page closes or its insertion point changes.
+
+Folder destination choice, larger imports, cloud import, drag/drop, paste, resize, caption and native acceptance remain pending.

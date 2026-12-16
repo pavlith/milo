@@ -25,6 +25,7 @@ func handler(open func(context.Context, string) (*Store, error), desktop bool) m
 			"reference-open":             openReference,
 			"reference-media-read":       readReferenceMedia,
 			"reference-file-search":      searchReferenceFiles,
+			"reference-file-import":      importReferenceFile,
 			"knowledge-resolve":          resolveKnowledge,
 			"knowledge-index-changes":    knowledgeIndexChanges,
 			"knowledge-resource-content": knowledgeContent,

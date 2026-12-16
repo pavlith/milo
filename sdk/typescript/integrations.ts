@@ -60,7 +60,7 @@ export function pluginIntegrations(
 /** Peer reference providers are selected by resource identity, never by a domain capability name. */
 export type ReferenceProvider = Pick<ResourceRef, "owner" | "type">;
 export type ReferenceProviderInfo = ReferenceProvider & {
-    operations: readonly ("search" | "open" | "resolve" | "preview" | "media-read" | "file-search")[];
+    operations: readonly ("search" | "open" | "resolve" | "preview" | "media-read" | "file-search" | "file-import")[];
     presentation?: { title: { en: string; ru: string }; icon?: string };
 };
 
@@ -74,8 +74,8 @@ export function parseReferenceProviderInfo(value: unknown): ReferenceProviderInf
     const ref = { owner: item.owner, type: item.type, id: "x" };
     if (!validResourceRef(ref) || !Array.isArray(item.operations) ||
         !item.operations.includes("search") || !item.operations.includes("open") ||
-        item.operations.some(op => op !== "search" && op !== "open" && op !== "resolve" && op !== "preview" && op !== "media-read" && op !== "file-search") ||
-        ((item.operations.includes("preview") || item.operations.includes("media-read") || item.operations.includes("file-search")) && !item.operations.includes("resolve")) || new Set(item.operations).size !== item.operations.length) return;
+        item.operations.some(op => op !== "search" && op !== "open" && op !== "resolve" && op !== "preview" && op !== "media-read" && op !== "file-search" && op !== "file-import") ||
+        ((item.operations.includes("preview") || item.operations.includes("media-read") || item.operations.includes("file-search") || item.operations.includes("file-import")) && !item.operations.includes("resolve")) || (item.operations.includes("file-import") && !item.operations.includes("file-search")) || new Set(item.operations).size !== item.operations.length) return;
     const provider: ReferenceProviderInfo = { owner: ref.owner, type: ref.type, operations: [...item.operations] };
     const presentation = item.presentation;
     if (presentation && typeof presentation === "object" && "title" in presentation) {
@@ -370,4 +370,55 @@ export async function searchResourceFiles(api: PluginIntegrations | undefined, p
     if (!Array.isArray(page.items) || page.items.length > 24 || typeof page.next !== "string" ||
         page.next.length > 1024 || !/^[A-Za-z0-9_=-]*$/.test(page.next) || (!!page.next && page.next === after)) throw Error("Invalid file search page");
     return { items: referenceMatches(provider.owner, provider.type, page.items), next: page.next };
+}
+
+export const maxResourceImportBytes = 1024 * 1024;
+const importChunkBytes = 4096;
+
+/** Import a new resource, never replace an existing one. The caller must
+ * explicitly choose the file and provider. No native file path is accepted. */
+export async function importResourceFile(api: PluginIntegrations | undefined, provider: ReferenceProvider,
+    kind: ResourceFileFilter, file: Pick<File, "name" | "type" | "size" | "slice">, signal?: AbortSignal,
+    progress?: (received: number) => void): Promise<ResourceMatch> {
+    const name = file.name.trim(), mime = file.type || "application/octet-stream";
+    if ((kind !== "image" && kind !== "file") || !name || name === "." || name === ".." ||
+        /[\\/:\p{Cc}\p{Cs}]/u.test(name) || new TextEncoder().encode(name).length > 240 ||
+        !Number.isSafeInteger(file.size) || file.size < 0 || file.size > maxResourceImportBytes ||
+        mime.length > 160 || /[\p{Cc}\p{Cs}]/u.test(mime) ||
+        (kind === "image" && (!mediaTypes.has(mime) || file.size === 0))) throw Error("Invalid import file");
+    signal?.throwIfAborted();
+    const capability = referenceCapability(provider);
+    if (!api || !await api.available(capability, "file-import", signal)) throw Error("Import provider unavailable");
+    signal?.throwIfAborted();
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+    let committed = false;
+    try {
+        await api.call(capability, "file-import", { phase: "begin", token, kind, name, mime, size: file.size }, signal);
+        for (let offset = 0; offset < file.size; offset += importChunkBytes) {
+            signal?.throwIfAborted();
+            const bytes = new Uint8Array(await file.slice(offset, offset + importChunkBytes).arrayBuffer());
+            signal?.throwIfAborted();
+            if (bytes.length !== Math.min(importChunkBytes, file.size - offset)) throw Error("File changed");
+            const data = btoa(String.fromCharCode(...bytes));
+            await api.call(capability, "file-import", { phase: "write", token, offset, data }, signal);
+            progress?.(offset + bytes.length);
+        }
+        signal?.throwIfAborted();
+        const value = await api.call<unknown>(capability, "file-import", { phase: "finish", token }, signal);
+        committed = true;
+        signal?.throwIfAborted();
+        if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("Invalid import receipt");
+        const receipt = value as Record<string, unknown>;
+        if (!validResourceRef(receipt.ref) || receipt.ref.owner !== provider.owner || receipt.ref.type !== provider.type ||
+            typeof receipt.name !== "string" || receipt.name !== name) throw Error("Invalid import receipt");
+        const match = referenceMatches(provider.owner, provider.type, [{ id: receipt.ref.id, name: receipt.name }])[0];
+        if (!match) throw Error("Invalid imported resource");
+        return match;
+    } finally {
+        if (!committed) {
+            // Independent, bounded cleanup even if the UI cancelled the upload.
+            try { await api.call(capability, "file-import", { phase: "cancel", token }, AbortSignal.timeout(2000)); }
+            catch { /* Provider expires abandoned staging rows. */ }
+        }
+    }
 }

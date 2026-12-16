@@ -505,7 +505,8 @@
                     "resolve",
                     "preview",
                     "media-read",
-                    "file-search"
+                    "file-search",
+                    "file-import"
                 ]
             }
         ]

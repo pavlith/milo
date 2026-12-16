@@ -57,5 +57,8 @@ func resourceOperations(provider protocol.CapabilityProvider) []string {
 	if slices.ContainsFunc(provider.Operations, func(op protocol.CapabilityOperation) bool { return op.Name == "file-search" }) {
 		result = append(result, "file-search")
 	}
+	if slices.ContainsFunc(provider.Operations, func(op protocol.CapabilityOperation) bool { return op.Name == "file-import" }) {
+		result = append(result, "file-import")
+	}
 	return result
 }

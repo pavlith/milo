@@ -2,6 +2,7 @@
     import { onMount, untrack, mount, unmount, getAllContexts } from "svelte";
     import EmbeddedCollection from "./embedded-collection.svelte";
     import CollectionPicker from "./collection-picker.svelte";
+    import AttachmentImport from "./attachment-import.svelte";
     import type { CollectionClient } from "./collections";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
@@ -399,6 +400,9 @@
                         retry: t("retry"), cancel: t("cancel"), more: t("editorMoreFiles") }}
                     disabled={busy || referenceBusy} onPick={({ item }) => { referenceFailed = !choose(item.id, item.label); }}
                     onCancel={cancel} />
+                {#if kind !== "attachment"}
+                    <AttachmentImport {client} {locale} {kind} {choose} disabled={busy || referenceBusy} />
+                {/if}
             {/snippet}
         </TextEditor>
     {:else if status === "failed"}

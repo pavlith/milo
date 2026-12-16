@@ -30,6 +30,10 @@ type UploadBlock struct {
 }
 
 func (s *Store) BeginUpload(ctx context.Context, input Upload) error {
+	return s.beginUpload(ctx, input, false)
+}
+
+func (s *Store) beginUpload(ctx context.Context, input Upload, peer bool) error {
 	input.Name = strings.TrimSpace(input.Name)
 	if !local.ValidID(input.ID) || !local.ValidID(input.Entry) || !nameOK(input.Name) ||
 		input.Size < 0 || input.Size > MaxFileBytes || input.Revision < 0 || len(input.MIME) > 160 {
@@ -42,6 +46,11 @@ func (s *Store) BeginUpload(ctx context.Context, input Upload) error {
 	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM uploads WHERE started<?", time.Now().Add(-24*time.Hour).UnixMilli()); err != nil {
 			return err
+		}
+		if peer {
+			var pending int
+			if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM uploads").Scan(&pending); err != nil { return err }
+			if pending >= 64 { return local.Unavailable() }
 		}
 		if input.Revision > 0 {
 			entry, err := entryByID(ctx, tx, input.Entry)

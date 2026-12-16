@@ -2,6 +2,8 @@ package plugins
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,10 +29,10 @@ func validCapability(capability protocol.Capability) bool {
 
 func validReferenceProvider(owner string, provider protocol.CapabilityProvider) bool {
 	if provider.Version != 1 || !(protocol.ResourceRef{Owner: owner, Type: provider.ResourceType, ID: "x"}).Valid() ||
-		(len(provider.Operations) < 2 || len(provider.Operations) > 6) {
+		(len(provider.Operations) < 2 || len(provider.Operations) > 7) {
 		return false
 	}
-	var search, open, resolve, preview, media, files bool
+	var search, open, resolve, preview, media, files, imports bool
 	for _, operation := range provider.Operations {
 		switch operation.Name {
 		case "search":
@@ -57,11 +59,14 @@ func validReferenceProvider(owner string, provider protocol.CapabilityProvider) 
 				return false
 			}
 			files = true
+		case "file-import":
+			if imports || operation.Action != "" { return false }
+			imports = true
 		default:
 			return false
 		}
 	}
-	return search && open && (!(preview || media || files) || resolve)
+	return search && open && (!(preview || media || files || imports) || resolve) && (!imports || files)
 }
 
 func validReferenceRequest(req protocol.IntegrationRequest, available bool) bool {
@@ -69,11 +74,15 @@ func validReferenceRequest(req protocol.IntegrationRequest, available bool) bool
 		return req.Provider == "" && req.ResourceType == ""
 	}
 	ref := protocol.ResourceRef{Owner: req.Provider, Type: req.ResourceType, ID: "x"}
-	if req.Version != 1 || !ref.Valid() || (req.Operation != "search" && req.Operation != "open" && req.Operation != "preview" && req.Operation != "media-read" && req.Operation != "file-search") {
+	if req.Version != 1 || !ref.Valid() || (req.Operation != "search" && req.Operation != "open" && req.Operation != "preview" && req.Operation != "media-read" && req.Operation != "file-search" && req.Operation != "file-import") {
 		return false
 	}
 	if available {
 		return true
+	}
+	if req.Operation == "file-import" {
+		var input protocol.ResourceFileImportRequest
+		return protocol.Decode(req.Input, &input) == nil && input.Valid()
 	}
 	if req.Operation == "file-search" {
 		var input protocol.ResourceFileSearchRequest
@@ -159,7 +168,7 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 		names := make(map[string]bool)
 		for _, operation := range use.Operations {
 			if !operationName.MatchString(operation) || names[operation] ||
-				(use.ID == protocol.ResourceReferencesCapabilityID && (use.Version != 1 || (operation != "search" && operation != "open" && operation != "resolve" && operation != "preview" && operation != "media-read" && operation != "file-search"))) {
+				(use.ID == protocol.ResourceReferencesCapabilityID && (use.Version != 1 || (operation != "search" && operation != "open" && operation != "resolve" && operation != "preview" && operation != "media-read" && operation != "file-search" && operation != "file-import"))) {
 				return fmt.Errorf("invalid capability requirement operation: %s", operation)
 			}
 			names[operation] = true
@@ -270,7 +279,7 @@ func (h *Host) integrate(ctx context.Context, source *session, ui, available boo
 		(available && len(req.Input) != 0) || (!available && !protocol.ValidObject(req.Input)) || !validReferenceRequest(req, available) {
 		return nil, invalid()
 	}
-	if req.ID == protocol.ResourceReferencesCapabilityID && (req.Operation == "preview" || req.Operation == "media-read" || req.Operation == "file-search") && !ui {
+	if req.ID == protocol.ResourceReferencesCapabilityID && (req.Operation == "preview" || req.Operation == "media-read" || req.Operation == "file-search" || req.Operation == "file-import") && !ui {
 		if available {
 			return false, nil
 		}
@@ -294,6 +303,17 @@ func (h *Host) integrate(ctx context.Context, source *session, ui, available boo
 			return false, nil
 		}
 		return nil, denied()
+	}
+	if req.ID == protocol.ResourceReferencesCapabilityID && req.Operation == "file-import" && !available {
+		// The caller never sees the provider's stage token. A different
+		// plugin, activation, or provider cannot address the same upload.
+		var input protocol.ResourceFileImportRequest
+		if protocol.Decode(req.Input, &input) != nil { return nil, invalid() }
+		digest := sha256.Sum256([]byte(source.Session + "\\x00" + req.Provider + "\\x00" + req.ResourceType + "\\x00" + input.Token))
+		input.Token = hex.EncodeToString(digest[:16])
+		encoded, err := json.Marshal(input)
+		if err != nil { return nil, invalid() }
+		req.Input = encoded
 	}
 	return h.performIntegration(ctx, source, req, ui, available)
 }
@@ -351,6 +371,16 @@ func (h *Host) performIntegration(ctx context.Context, source *session, req prot
 		if !ui || result.Action != nil || protocol.Decode(result.Value, &page) != nil ||
 			!page.ValidFor(req.Provider, req.ResourceType) {
 			return nil, &protocol.Error{Code: protocol.Internal, Message: "invalid file search page"}
+		}
+	}
+	if req.ID == protocol.ResourceReferencesCapabilityID && req.Operation == "file-import" {
+		var input protocol.ResourceFileImportRequest
+		var receipt *protocol.ResourceFileImportReceipt
+		if !ui || source == nil || result.Action != nil || protocol.Decode(req.Input, &input) != nil ||
+			protocol.Decode(result.Value, &receipt) != nil ||
+			(input.Phase == "finish" && (receipt == nil || !receipt.ValidFor(req.Provider, req.ResourceType))) ||
+			(input.Phase != "finish" && receipt != nil) {
+			return nil, &protocol.Error{Code: protocol.Internal, Message: "invalid file import receipt"}
 		}
 	}
 	if len(result.Value) == 0 {
