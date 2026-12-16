@@ -198,7 +198,7 @@
 }
 .contact-merge-fields :is(dt, small) { color: var(--muted-foreground); }
 .contact-merge-fields dd > span { display: block; white-space: pre-wrap; }
-.contact-form-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--milo-space-4); }
+.contact-form-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--milo-space-4); min-inline-size: 0; align-content: start; }
 .contact-form-wide { grid-column: 1 / -1; min-inline-size: 0; }
 .contact-editor :is(input:not([type="checkbox"]), textarea, select) { inline-size: 100%; }
 .contact-editor :is(label, legend) { color: var(--muted-foreground); }
@@ -206,9 +206,9 @@
 .contact-organization-control { display: flex; align-items: center; gap: var(--milo-space-2); }
 .contact-org-trigger { flex: 1; min-inline-size: 0; justify-content: flex-start; }
 .contact-org-trigger span { overflow: hidden; text-overflow: ellipsis; }
-.contact-channels { display: grid; justify-items: start; gap: var(--milo-space-2); }
-.contact-group-fields { display: flex; flex-wrap: wrap; gap: var(--milo-space-3); }
-.contact-editor legend { margin-block-end: var(--milo-space-2); }
+.contact-channels { display: grid; min-inline-size: 0; justify-items: stretch; gap: var(--milo-space-3); }
+.contact-group-fields { display: flex; min-inline-size: 0; flex-wrap: wrap; column-gap: var(--milo-space-4); row-gap: var(--milo-space-2); }\n.contact-group-fields .contact-inline { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; cursor: pointer; }
+.contact-editor legend { margin-block-end: var(--milo-space-2); color: var(--muted-foreground); font-weight: 500; }
 .contact-channel-list { display: grid; gap: var(--milo-space-2); inline-size: 100%; }
 .contact-channel-item {
     display: grid;
