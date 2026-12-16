@@ -12,7 +12,7 @@
     import type { DesktopClient } from "./desktop-client";
     import type { Translate } from "./i18n";
 
-    let { client, parent, active, expanded, reveal, refresh, t, toggle, select, actions, drop }: {
+    let { client, parent, active, expanded, reveal, refresh, t, toggle, select, actions: entryControls, drop }: {
         client: DesktopClient; parent: string; active?: string; expanded: ReadonlySet<string>;
         reveal: readonly string[]; refresh: number; t: Translate;
         toggle: (id: string) => void; select: (id: string) => void;
@@ -36,7 +36,7 @@
 <TreeView items={page.items} keyOf={(entry) => entry.id} isExpanded={(entry) => expanded.has(entry.id)}>
     {#snippet header(entry, open, controls)}
         <NavigationItem label={entry.name} selected={entry.id === active} data-tree-node={controls}
-            actionItems={actions?.(entry)} actionPolicy="overflow" contextMenu onclick={() => select(entry.id)}
+            actionItems={entryControls?.(entry)} actionPolicy="overflow" contextMenu onclick={() => select(entry.id)}
             draggable={drop ? "true" : undefined}
             ondragstart={drop ? (event) => {
                 if (!event.dataTransfer) return;
@@ -60,7 +60,7 @@
         </NavigationItem>
     {/snippet}
     {#snippet branchChildren(entry)}
-        <FolderTree {client} parent={entry.id} {active} {expanded} {refresh} {reveal} {t} {toggle} {select} {actions} {drop} />
+        <FolderTree {client} parent={entry.id} {active} {expanded} {refresh} {reveal} {t} {toggle} {select} actions={entryControls} {drop} />
     {/snippet}
 </TreeView>
 {#if page.loading}<LoadingState message={t("loading")} />{/if}

@@ -57,23 +57,25 @@
 
 <SettingsContent>
     {#if failure}<ErrorState message={failure} />{/if}
-    {#if notice}<InlineStatus tone="success" message={t(notice)} />{/if}
+    {#if notice}<InlineStatus message={t(notice)} />{/if}
     {#if !account || !settings}
         {#if busy}<LoadingState message={t("loading")} />
         {:else}<Button variant="outline" onclick={() => run(refresh)}>{t("retry")}</Button>{/if}
     {:else}
+        {@const currentAccount = account}
+        {@const currentSettings = settings}
         <SettingsGroup title={t("account")}>
             <SettingsRow>
-                <strong>{account.displayName || account.login || t("yandex")}</strong>
-                <p>{t(account.status)}{#if account.displayName && account.login} · {account.login}{/if}</p>
-                {#if account.total !== undefined && account.used !== undefined && account.status === "connected"}
-                    <p>{t("usedSpace")} {sizeLabel(account.used, locale)} · {t("freeSpace")} {sizeLabel(Math.max(0, account.total - account.used), locale)}</p>
+                <strong>{currentAccount.displayName || currentAccount.login || t("yandex")}</strong>
+                <p>{t(currentAccount.status)}{#if currentAccount.displayName && currentAccount.login} · {currentAccount.login}{/if}</p>
+                {#if currentAccount.total !== undefined && currentAccount.used !== undefined && currentAccount.status === "connected"}
+                    <p>{t("usedSpace")} {sizeLabel(currentAccount.used, locale)} · {t("freeSpace")} {sizeLabel(Math.max(0, currentAccount.total - currentAccount.used), locale)}</p>
                 {/if}
                 {#snippet actions()}
                     <Button disabled={busy} variant="outline" onclick={() => { auth = !auth; }}>
-                        {t(account.status === "disconnected" || account.status === "keyring" ? "connect" : "reauthorize")}
+                        {t(currentAccount.status === "disconnected" || currentAccount.status === "keyring" ? "connect" : "reauthorize")}
                     </Button>
-                    {#if account.status !== "disconnected" && account.status !== "keyring"}
+                    {#if currentAccount.status !== "disconnected" && currentAccount.status !== "keyring"}
                         <Button disabled={busy} variant="outline" onclick={() => run(async () => {
                             await client.disconnect(); clientSecret = ""; code = ""; address = ""; auth = false; await refresh();
                         })}>{t("disconnect")}</Button>
@@ -111,25 +113,25 @@
                 <FormField label={t("downloadFolder")} required disabled={busy}>
                     {#snippet children(control)}<Input {...control} bind:value={path} maxlength={4096} />{/snippet}
                 </FormField>
-                <Button type="submit" variant="outline" disabled={busy || path.trim() === settings.downloadDir}>{t("save")}</Button>
+                <Button type="submit" variant="outline" disabled={busy || path.trim() === currentSettings.downloadDir}>{t("save")}</Button>
             </form>
-            {@render option("askDownload", settings.askDownload, (checked) => patch({ askDownload: checked }), !account.picker)}
-            {#if !account.picker}<InlineStatus message={t("pickerUnavailable")} />{/if}
+            {@render option("askDownload", currentSettings.askDownload, (checked) => patch({ askDownload: checked }), !currentAccount.picker)}
+            {#if !currentAccount.picker}<InlineStatus message={t("pickerUnavailable")} />{/if}
         </SettingsGroup>
         <SettingsGroup title={t("display")}>
             <FormField label={t("defaultView")} disabled={busy} horizontal>
                 {#snippet children(control)}
-                    <select {...control} value={settings.layout} onchange={(event) => patch({ layout: event.currentTarget.value as Layout })}>
+                    <select {...control} value={currentSettings.layout} onchange={(event) => patch({ layout: event.currentTarget.value as Layout })}>
                         {#each ["table", "list", "grid"] as layout}<option value={layout}>{t(layout as Layout)}</option>{/each}
                     </select>
                 {/snippet}
             </FormField>
-            {@render option("foldersFirst", settings.foldersFirst, (checked) => patch({ foldersFirst: checked }))}
-            {@render option("images", settings.images, (checked) => patch({ images: checked }))}
-            {@render option("restoreFolder", settings.restoreFolder, (checked) => patch({ restoreFolder: checked }))}
+            {@render option("foldersFirst", currentSettings.foldersFirst, (checked) => patch({ foldersFirst: checked }))}
+            {@render option("images", currentSettings.images, (checked) => patch({ images: checked }))}
+            {@render option("restoreFolder", currentSettings.restoreFolder, (checked) => patch({ restoreFolder: checked }))}
         </SettingsGroup>
         <SettingsGroup title={t("advanced")}>
-            {@render option("confirmTrash", settings.confirmTrash, (checked) => patch({ confirmTrash: checked }))}
+            {@render option("confirmTrash", currentSettings.confirmTrash, (checked) => patch({ confirmTrash: checked }))}
             <SettingsRow>
                 {t("clearCache")}
                 {#snippet actions()}

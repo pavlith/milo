@@ -23,7 +23,7 @@
     let { bridge, locale, resource, columnStorage }: {
         bridge: Bridge; locale: Locale; resource: string; columnStorage?: ColumnStorage;
     } = $props();
-    const client = desktopClient(bridge);
+    const client = untrack(() => desktopClient(bridge));
     let t = $derived(translator(locale));
     let sortKey = $state("name");
     let foldersFirst = $state(true);

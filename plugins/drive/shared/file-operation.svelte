@@ -78,6 +78,10 @@
     }
 </script>
 
+{#snippet feedback()}
+    <InlineStatus tone="error" message={failed} />
+{/snippet}
+
 <ConfirmDialog bind:this={confirm} title={t(titles[operation])} confirmLabel={t(titles[operation])}
     description={t(operation === "unpublish" ? "confirmUnpublish" : "confirmTrashMessage")}
     cancelLabel={t("cancel")} errorMessage={failed || t("actionFailed")} confirm={apply} destructive />
@@ -88,9 +92,6 @@
             <Dialog.Title>{t(titles[operation])}</Dialog.Title>
             {#if chooseFolder}<Dialog.Description>{t("folderSelection")}</Dialog.Description>{/if}
         </Dialog.Header>
-        {#snippet feedback()}
-            <InlineStatus tone="error" message={failed} />
-        {/snippet}
         {#if link}
             <FormField label={t("publicLink")}>
                 {#snippet children(control)}<Input {...control} readonly value={link} onclick={(event) => event.currentTarget.select()} />{/snippet}

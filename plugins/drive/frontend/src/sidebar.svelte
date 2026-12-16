@@ -172,7 +172,7 @@
             {#snippet icon()}<Trash aria-hidden="true" />{/snippet}
         </NavigationItem>
     {:else if account}
-        <EmptyState class="sidebar-feedback" message={t(account.status === "connected" ? "connected" : account.status)}>
+        <EmptyState class="sidebar-feedback" message={t(account.status)}>
             {#snippet action()}<Button size="xs" variant="outline" onclick={() => bridge.openSettings("pavlith.drive.settings")}>{t("connect")}</Button>{/snippet}
         </EmptyState>
     {/if}
