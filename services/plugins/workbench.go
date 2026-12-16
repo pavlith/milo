@@ -80,7 +80,11 @@ func (w *Workbench) Call(ctx context.Context, id, token, method, payload string)
 	if len(payload) > 16<<10 || !json.Valid([]byte(payload)) {
 		return Reply{Error: invalid()}
 	}
-	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	timeout := time.Second
+	if method == integrationResolve {
+		timeout = 5 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	data, failure := w.host.call(ctx, w.host.find(id, token), true, method, json.RawMessage(payload))
 	if failure != nil {

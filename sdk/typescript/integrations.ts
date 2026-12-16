@@ -103,3 +103,35 @@ export async function openResourceReference(api: PluginIntegrations | undefined,
     signal?.throwIfAborted();
     if (!await api.open(capability, "open", { id: ref.id }, signal)) throw Error("Resource unavailable");
 }
+
+const maxResourceResolveBatch = 8;
+export const maxResourceResolveSelection = 64;
+
+/** Resolve explicit identities in bounded sequential batches; preserve input order. */
+export async function resolveResources(api: PluginIntegrations | undefined, refs: readonly ResourceRef[], signal?: AbortSignal): Promise<ResourceDescriptor[]> {
+    signal?.throwIfAborted();
+    if (refs.length > maxResourceResolveSelection || !refs.every(validResourceRef)) throw Error("Invalid resource selection");
+    if (!refs.length) return [];
+    if (!api) throw Error("Resource resolution unavailable");
+    const keys = refs.map(resourceURI);
+    const unique = new Map(keys.map((key, index) => [key, refs[index]]));
+    const requested = [...unique.values()];
+    const resolved = new Map<string, ResourceDescriptor>();
+    for (let i = 0; i < requested.length; i += maxResourceResolveBatch) {
+        signal?.throwIfAborted();
+        const batch = requested.slice(i, i + maxResourceResolveBatch);
+        const descriptors = await api.resolveResources(batch, signal);
+        signal?.throwIfAborted();
+        if (descriptors.length !== batch.length) throw Error("Invalid resource descriptors");
+        for (let j = 0; j < batch.length; j++) {
+            const descriptor = parseResourceDescriptor(descriptors[j], batch[j]);
+            if (!descriptor) throw Error("Invalid resource descriptor");
+            resolved.set(resourceURI(batch[j]), descriptor);
+        }
+    }
+    return keys.map(key => resolved.get(key)!);
+}
+
+export async function resolveResource(api: PluginIntegrations | undefined, ref: ResourceRef, signal?: AbortSignal): Promise<ResourceDescriptor> {
+    return (await resolveResources(api, [ref], signal))[0];
+}

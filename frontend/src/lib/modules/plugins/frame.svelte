@@ -261,6 +261,7 @@
                         "action.invoke",
                         "data.query",
                         "integration.discover",
+                        "integration.resolve",
                         "integration.available",
                         "integration.call",
                         "file.save",

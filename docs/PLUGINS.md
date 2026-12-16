@@ -202,7 +202,7 @@ the Go service. Both transports use the activation catalog as the registry.
 
 `milo.resource.references` version 1 is the shared peer lookup contract, distinct
 from the host-only Knowledge service. A provider declares one entry per supported
-`resourceType`, with exactly a read-only `search` handler and an `open` handler
+`resourceType`, with a read-only `search` handler and an `open` handler
 whose action is fixed to an owned editor or dialog. A manifest can declare
 multiple types with different handlers and actions. For example:
 
@@ -229,7 +229,20 @@ The host checks grants, activation, selector syntax and input. The provider
 owns domain-specific validation and existence checks. The SDK
 `searchResourceReferences(api, {owner,type}, search, signal?)` and
 `openResourceReference(api, ref, signal?)` use the canonical ResourceRef contract.
-No peer access to Knowledge projections or arbitrary actions is introduced.
+No peer access to Knowledge graph operations or arbitrary actions is introduced.
+
+An optional third operation, `resolve`, opts that specific resource type into
+live metadata disclosure. Its handler must exactly match the owner's declared
+`milo.knowledge.resource` resolver and must not have an action. Consumers must
+explicitly require `resolve` on the peer reference capability. The SDK
+`resolveResource` / `resolveResources` methods use the dedicated UI-only
+`integration.resolve` host endpoint, not generic integration.call. A request
+contains only explicit refs, up to 8 per host batch (4 parallel), and the SDK
+accepts up to 64 per selection. Results preserve order and distinguish
+available, authoritative missing, and unavailable; duplicate refs are resolved
+once. Missing/failed providers return no title. No cache reads, graph mutation,
+relations or body disclosure occur. Platforms without the Knowledge service
+reuse its live provider adapter without creating an index.
 UI consumers declaring both operations can call
 `discoverResourceReferences(bridge.integrations, signal?)`. The host returns a
 sorted snapshot of ready providers as `{owner,type}`, including the consumer's

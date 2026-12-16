@@ -281,6 +281,10 @@
                         "name": "open",
                         "handler": "pavlith.task.reference-open",
                         "action": "pavlith.task.open"
+                    },
+                    {
+                        "name": "resolve",
+                        "handler": "pavlith.task.knowledge-resolve"
                     }
                 ]
             }
@@ -291,7 +295,8 @@
                 "version": 1,
                 "operations": [
                     "search",
-                    "open"
+                    "open",
+                    "resolve"
                 ]
             }
         ]

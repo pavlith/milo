@@ -252,11 +252,19 @@
                 "icon": "users",
                 "order": 30,
                 "description": "Import and export contacts.",
-        "descriptionKey": "settingsDescription",
-        "settingsSections": [
-          { "id": "carddav", "title": "CardDAV", "titleKey": "carddavTitle" },
-          { "id": "vcard", "title": "vCard", "titleKey": "vcardTitle" }
-        ]
+                "descriptionKey": "settingsDescription",
+                "settingsSections": [
+                    {
+                        "id": "carddav",
+                        "title": "CardDAV",
+                        "titleKey": "carddavTitle"
+                    },
+                    {
+                        "id": "vcard",
+                        "title": "vCard",
+                        "titleKey": "vcardTitle"
+                    }
+                ]
             }
         ]
     },
@@ -275,6 +283,10 @@
                         "name": "open",
                         "handler": "pavlith.contact.reference-open",
                         "action": "pavlith.contact.open"
+                    },
+                    {
+                        "name": "resolve",
+                        "handler": "pavlith.contact.knowledge-resolve"
                     }
                 ]
             },

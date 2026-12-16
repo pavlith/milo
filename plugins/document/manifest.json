@@ -237,6 +237,10 @@
                         "name": "open",
                         "handler": "pavlith.document.reference-open-document",
                         "action": "pavlith.document.open"
+                    },
+                    {
+                        "name": "resolve",
+                        "handler": "pavlith.document.knowledge-resolve"
                     }
                 ]
             },
@@ -253,6 +257,10 @@
                         "name": "open",
                         "handler": "pavlith.document.reference-open-block",
                         "action": "pavlith.document.open"
+                    },
+                    {
+                        "name": "resolve",
+                        "handler": "pavlith.document.knowledge-resolve"
                     }
                 ]
             },
@@ -269,6 +277,10 @@
                         "name": "open",
                         "handler": "pavlith.document.reference-open-collection",
                         "action": "pavlith.document.collection-open"
+                    },
+                    {
+                        "name": "resolve",
+                        "handler": "pavlith.document.knowledge-resolve"
                     }
                 ]
             },
@@ -285,6 +297,10 @@
                         "name": "open",
                         "handler": "pavlith.document.reference-open-record",
                         "action": "pavlith.document.collection-open"
+                    },
+                    {
+                        "name": "resolve",
+                        "handler": "pavlith.document.knowledge-resolve"
                     }
                 ]
             },
@@ -309,7 +325,8 @@
                 "version": 1,
                 "operations": [
                     "search",
-                    "open"
+                    "open",
+                    "resolve"
                 ]
             }
         ]

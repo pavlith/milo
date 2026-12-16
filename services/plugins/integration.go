@@ -27,16 +27,21 @@ func validCapability(capability protocol.Capability) bool {
 
 func validReferenceProvider(owner string, provider protocol.CapabilityProvider) bool {
 	if provider.Version != 1 || !(protocol.ResourceRef{Owner: owner, Type: provider.ResourceType, ID: "x"}).Valid() ||
-		len(provider.Operations) != 2 {
+		(len(provider.Operations) < 2 || len(provider.Operations) > 3) {
 		return false
 	}
-	var search, open bool
+	var search, open, resolve bool
 	for _, operation := range provider.Operations {
 		switch operation.Name {
 		case "search":
 			search = operation.Action == ""
 		case "open":
 			open = operation.Action != ""
+		case "resolve":
+			if resolve || operation.Action != "" {
+				return false
+			}
+			resolve = true
 		default:
 			return false
 		}
@@ -92,6 +97,11 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 			if !validReferenceProvider(m.ID, provider) {
 				return errors.New("invalid resource reference provider")
 			}
+			for _, op := range provider.Operations {
+				if op.Name == "resolve" && op.Handler != knowledgeResolveHandler(caps) {
+					return errors.New("resource metadata must use the declared Knowledge resolver")
+				}
+			}
 		} else if provider.ResourceType != "" {
 			return errors.New("resourceType is reserved for resource reference providers")
 		}
@@ -123,7 +133,7 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 		names := make(map[string]bool)
 		for _, operation := range use.Operations {
 			if !operationName.MatchString(operation) || names[operation] ||
-				(use.ID == protocol.ResourceReferencesCapabilityID && (use.Version != 1 || (operation != "search" && operation != "open"))) {
+				(use.ID == protocol.ResourceReferencesCapabilityID && (use.Version != 1 || (operation != "search" && operation != "open" && operation != "resolve"))) {
 				return fmt.Errorf("invalid capability requirement operation: %s", operation)
 			}
 			names[operation] = true

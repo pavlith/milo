@@ -159,6 +159,8 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 	switch method {
 	case integrationDiscover:
 		return h.discoverReferences(a, ui, params)
+	case integrationResolve:
+		return h.resolveResources(ctx, a, ui, params)
 	case integrationCall, integrationAvailable:
 		return h.integrate(ctx, a, ui, method == integrationAvailable, params)
 	case "logger.write":

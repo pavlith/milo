@@ -177,14 +177,34 @@
                 "icon": "folder",
                 "order": 20,
                 "description": "Manage Yandex Disk, transfers and file display.",
-        "descriptionKey": "settingsDescription",
-        "settingsSections": [
-          { "id": "account", "title": "Account", "titleKey": "account" },
-          { "id": "transfers", "title": "Transfers", "titleKey": "transfers" },
-          { "id": "display", "title": "Display", "titleKey": "display" },
-          { "id": "columns", "title": "Columns", "titleKey": "columns" },
-          { "id": "advanced", "title": "Advanced", "titleKey": "advanced" }
-        ]
+                "descriptionKey": "settingsDescription",
+                "settingsSections": [
+                    {
+                        "id": "account",
+                        "title": "Account",
+                        "titleKey": "account"
+                    },
+                    {
+                        "id": "transfers",
+                        "title": "Transfers",
+                        "titleKey": "transfers"
+                    },
+                    {
+                        "id": "display",
+                        "title": "Display",
+                        "titleKey": "display"
+                    },
+                    {
+                        "id": "columns",
+                        "title": "Columns",
+                        "titleKey": "columns"
+                    },
+                    {
+                        "id": "advanced",
+                        "title": "Advanced",
+                        "titleKey": "advanced"
+                    }
+                ]
             }
         ],
         "panels": [
@@ -228,6 +248,10 @@
                         "name": "open",
                         "handler": "pavlith.drive.reference-open",
                         "action": "pavlith.drive.open"
+                    },
+                    {
+                        "name": "resolve",
+                        "handler": "pavlith.drive.knowledge-resolve"
                     }
                 ]
             }

@@ -315,7 +315,7 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                         if (event.data.surface.kind === "statusItem" && Number.isFinite(pixels) && pixels >= 0)
                             surfaceMessage("milo.status.width", { pixels });
                     },
-                    integrations: pluginIntegrations((method, params, signal) => call(method, params, timeoutMS, signal)),
+                    integrations: pluginIntegrations((method, params, signal) => call(method, params, method === "integration.resolve" ? Math.max(timeoutMS, 6000) : timeoutMS, signal)),
                     saveFile: (source, resource, options, signal) => call("file.save", { source, resource, options }, 120_000, signal),
                     invoke: (reference) => call("action.invoke", reference),
                     query: (id, input, signal) => call("data.query", { id, input }, timeoutMS, signal),
