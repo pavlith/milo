@@ -89,8 +89,9 @@ test("Mail sidebar shares disclosure branches while mounting folder queries only
     assert.ok(tree.includes("{#each items as item (keyOf(item))}"));
     assert.match(tree, /\{#if open\}\s*\{@render branchChildren\(item\)\}/);
     const sidebar = read("plugins/mail/frontend/src/sidebar.svelte");
-    assert.match(sidebar, /<NavigationItem[^>]+expanded=\{expanded.has\(account.id\)\}[^>]+controls=\{[^}]+\} lazy/);
-    assert.match(sidebar, /\{#snippet children\(\)\}\s*<FolderPicker/);
+    assert.ok(sidebar.includes("@milo-platform/view/tree"));
+    assert.match(sidebar, /expanded=\{isOpen\} \{controls\}/);
+    assert.match(sidebar, /\{#snippet branchChildren\(account\)\}\s*<FolderPicker/);
     const navigation = read("pkgs/ui/src/components/sidebar/navigation-item.svelte");
     assert.match(navigation, /hidden=\{expanded === false\}/);
     assert.match(navigation, /\{#if !lazy \|\| expanded !== false\}\{@render children\(\)\}/);
@@ -189,4 +190,17 @@ test("directory rows and selection surfaces share visual states", () => {
     for (const plugin of ["drive", "mail", "task"]) {
         assert.match(read("plugins/" + plugin + "/frontend/src/inspector.svelte"), /<PropertySection title=\{t\("details"\)\}/);
     }
+});
+
+test("primary sidebars share section, feedback, and persisted navigation state", () => {
+    const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
+    for (const plugin of ["contact", "drive", "mail", "task"]) {
+        const sidebar = read("plugins/" + plugin + "/frontend/src/sidebar.svelte");
+        assert.match(sidebar, /<PrimarySidebar\b/);
+        assert.match(sidebar, /<SidebarSection\b/);
+        assert.match(sidebar, /<SidebarFeedback\b/);
+        assert.match(sidebar, /sidebarStateJSON/);
+        assert.doesNotMatch(sidebar, /SearchInput|openSettings\(/);
+    }
+    assert.match(read("pkgs/ui/src/components/sidebar/primary-sidebar.svelte"), /use:sidebarKeyboard/);
 });

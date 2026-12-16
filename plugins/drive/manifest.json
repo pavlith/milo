@@ -74,7 +74,8 @@
             {
                 "id": "pavlith.drive.new-folder",
                 "title": "New folder",
-                "titleKey": "newFolder",
+                ""titleKey": "newFolder",
+                "icon": "folder",
                 "dialog": "pavlith.drive.new-folder-dialog"
             },
             {
@@ -122,8 +123,27 @@
             {
                 "id": "pavlith.drive.upload-dialog",
                 "title": "Upload files",
-                "titleKey": "uploadFiles",
+                ""titleKey": "uploadFiles",
+                "icon": "file",
                 "dialog": "pavlith.drive.upload-picker"
+            }
+        ],
+        "sidebarActions": [
+            {
+                "id": "pavlith.drive.sidebar-new-folder",
+                "title": "",
+                "target": "pavlith.drive.sidebar",
+                "action": "pavlith.drive.new-folder",
+                "placement": "create",
+                "order": 0
+            },
+            {
+                "id": "pavlith.drive.sidebar-upload",
+                "title": "",
+                "target": "pavlith.drive.sidebar",
+                "action": "pavlith.drive.upload-dialog",
+                "placement": "create",
+                "order": 10
             }
         ],
         "dialogs": [

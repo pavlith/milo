@@ -1,11 +1,9 @@
 <script lang="ts">
     import { untrack } from "svelte";
     import FolderTree from "./folder-tree.svelte";
-    import { Button } from "@milo-platform/ui/button";
-    import { LoadingState } from "@milo-platform/ui/loading-state";
-    import { NavigationItem, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
+    import { SidebarFeedback, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
     import { paged } from "@milo-platform/view/pagination";
-    import { TreeView, TreeToggle } from "@milo-platform/view/tree";
+    import { TreeView, SidebarTreeItem } from "@milo-platform/view/tree";
     import FolderOpen from "@lucide/svelte/icons/folder-open";
     import { fileIcon } from "./file-icon";
     import type { Entry } from "./client";
@@ -43,7 +41,9 @@
 <TreeView items={page.items} keyOf={(entry) => entry.id} isExpanded={(entry) => expanded.has(entry.id)} canExpand={(entry) => entry.kind === "folder"}>
     {#snippet header(entry, open, controls)}
         {@const Icon = entry.kind === "folder" && open ? FolderOpen : fileIcon(entry)}
-        <NavigationItem label={entry.name} selected={entry.id === active} data-tree-node={controls} data-drive-entry={entry.id}
+        <SidebarTreeItem label={entry.name} selected={entry.id === active} treeControls={controls} treeExpanded={open}
+            expandable={entry.kind === "folder"} toggleLabel={t(open ? "collapseFolder" : "expandFolder") + " · " + entry.name}
+            toggle={() => toggle(entry.id)} data-drive-entry={entry.id}
             actionItems={entryControls?.(entry)} actionPolicy="overflow" overflowVisibility="hover-focus" contextMenu onclick={() => select(entry.id)}
             class={dropTarget === entry.id ? "drive-drop-target" : undefined}
             draggable={drop ? "true" : undefined}
@@ -59,28 +59,17 @@
                 if (ids.length) drop?.(ids, entry.id, event.ctrlKey);
             } : undefined}>
             {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
-            {#snippet leadingControl()}
-                {#if entry.kind === "folder"}
-                    <TreeToggle expanded={open} {controls} label={t(open ? "collapseFolder" : "expandFolder") + " · " + entry.name}
-                        toggle={() => toggle(entry.id)} />
-                {:else}
-                    <span class="leaf-spacer" aria-hidden="true"></span>
-                {/if}
-            {/snippet}
-        </NavigationItem>
+        </SidebarTreeItem>
     {/snippet}
     {#snippet branchChildren(entry)}
         <FolderTree {client} parent={entry.id} {active} {expanded} {refresh} {reveal} {t} {toggle} {select} actions={entryControls} {drop} {files} />
     {/snippet}
 </TreeView>
-{#if page.loading}<LoadingState message={t("loading")} />{/if}
 {#if page.failed}
-    <Button size="xs" variant="outline" onclick={page.retry}>{t("retry")}</Button>
-{:else if page.next}
-    <Button size="xs" variant="ghost" disabled={page.loading} onclick={page.more}>{t("more")}</Button>
-{/if}
+    <SidebarFeedback state="error" message={t("failed")} retry={page.retry} retryLabel={t("retry")} />
+{:else if page.loading}<SidebarFeedback state="loading" message={t("loading")} />
+{:else if page.next}<SidebarFeedback state="more" message={t("more")} more={page.more} />{/if}
 
 <style>
-    .leaf-spacer { display: block; inline-size: calc(var(--milo-control) - var(--milo-space-2)); }
     :global(.drive-drop-target) { outline: var(--milo-focus-width) solid var(--ring); outline-offset: -2px; }
 </style>

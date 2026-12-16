@@ -36,6 +36,7 @@
     :global(.sidebar-icon-action[aria-busy="true"] svg) {
         animation: sidebar-action-spin var(--milo-motion-progress) linear infinite;
     }
+    @media (hover: none) { :global(.sidebar-icon-action[data-reveal]) { opacity: 1; } }
     @keyframes sidebar-action-spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) {
         :global(.sidebar-icon-action[aria-busy="true"] svg) { animation: none; }

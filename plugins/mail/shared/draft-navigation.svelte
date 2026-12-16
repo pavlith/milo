@@ -8,14 +8,13 @@
     import { translator } from "./i18n";
     import { observeStatus } from "./status.svelte";
     import { Button } from "@milo-platform/ui/button";
-    import { NavigationItem, SidebarMenu } from "@milo-platform/ui/sidebar/navigation";
+    import { NavigationItem, SidebarMenu, SidebarSection, SidebarFeedback } from "@milo-platform/ui/sidebar/navigation";
     import FileText from "@lucide/svelte/icons/file-text";
 
-    let { client, locale, mobile = false, activeDraft }: {
-        client: MailClient; locale: Locale; mobile?: boolean; activeDraft?: string;
+    let { client, locale, mobile = false, activeDraft, open = $bindable(false) }: {
+        client: MailClient; locale: Locale; mobile?: boolean; activeDraft?: string; open?: boolean;
     } = $props();
     let t = $derived(translator(locale));
-    let open = $state(false);
     let openFailed = $state(false);
     const controls = $props.id();
     const pageSize = 20;
@@ -37,11 +36,12 @@
         if (activeDraft && !mobile) untrack(() => { if (!open) toggleDrafts(); });
     });
 
-    function toggleDrafts() {
-        open = !open;
-        if (open) void drafts.refresh();
-        else drafts.invalidate(true);
-    }
+    $effect(() => {
+        const expanded = open;
+        untrack(() => { if (expanded) void drafts.refresh(); else drafts.invalidate(true); });
+    });
+
+    function toggleDrafts() { open = !open; }
 
     async function launch(id?: string) {
         openFailed = false;
@@ -85,7 +85,7 @@
         {/if}
     </div>
 {:else}
-    <NavigationItem label={t("drafts")} variant="section" expanded={open} {controls} lazy onclick={toggleDrafts}>
+    <SidebarSection label={t("drafts")} expanded={open} {controls} lazy toggle={toggleDrafts}>
         {#snippet children()}
             {@render status()}
             {#if drafts.items.length}
@@ -101,8 +101,8 @@
                     {/each}
                 </SidebarMenu>
             {/if}
-            {#if drafts.next}<NavigationItem label={t("draftMore")} disabled={drafts.loading} onclick={drafts.more} />{/if}
+            {#if drafts.next}<SidebarFeedback state="more" message={t("draftMore")} disabled={drafts.loading} more={drafts.more} />{/if}
         {/snippet}
-    </NavigationItem>
-    {#if openFailed}<ErrorState class="sidebar-feedback" message={t("draftOpenFailed")} />{/if}
+    </SidebarSection>
+    {#if openFailed}<SidebarFeedback state="error" message={t("draftOpenFailed")} />{/if}
 {/if}

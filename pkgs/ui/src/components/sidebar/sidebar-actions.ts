@@ -11,5 +11,6 @@ export interface SidebarControl {
     disabled?: boolean;
     loading?: boolean;
     destructive?: boolean;
+    shortcut?: "F2" | "Delete";
     run: (origin: HTMLElement) => void;
 }

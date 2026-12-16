@@ -1,9 +1,8 @@
 <script lang="ts">
     import { onMount, tick, untrack } from "svelte";
-    import { ErrorState } from "@milo-platform/ui/error-state";
     import { acceptDriveDrag, readDriveDrag, planDriveDrop } from "../../shared/drag";
-    import { NavigationItem, PrimarySidebar, SidebarMenu, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
-    import { treeKeyboard, TreeToggle } from "@milo-platform/view/tree";
+    import { NavigationItem, PrimarySidebar, SidebarMenu, SidebarSection, SidebarFeedback, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
+    import { treeKeyboard, SidebarTreeItem } from "@milo-platform/view/tree";
     import Cloud from "@lucide/svelte/icons/cloud";
     import Clock from "@lucide/svelte/icons/clock";
     import Folder from "@lucide/svelte/icons/folder";
@@ -19,21 +18,24 @@
     import { type Entry } from "../../shared/client";
     import { cloudRecent, cloudRoot, cloudShared, cloudTrash, isCloud, rootFor,
         type Account, type Bridge, type DesktopClient, type Preferences } from "../../shared/desktop-client";
-    import { errorLabel, entryActions, readState } from "../../shared/desktop-presentation";
+    import { errorLabel, entryActions } from "../../shared/desktop-presentation";
+    import { readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
     import { translator, type Key, type Locale } from "../../shared/i18n";
 
     let { bridge, client, locale, active }: { bridge: Bridge; client: DesktopClient; locale: Locale; active?: string } = $props();
     let t = $derived(translator(locale));
-    const saved = untrack(() => readState(bridge.surfaceState));
+    const storageSection = "sidebar:storages";
+    const saved = untrack(() => readSidebarState(bridge.surfaceState, { selected: "root", expanded: ["root", storageSection] }, [storageSection]));
     let scroller = $state<HTMLElement | null>(null);
     let account = $state.raw<Account>();
     let prefs = $state.raw<Preferences>();
     let rootDrop = $state("");
     let lastSyncCycle = 0;
-    let selected = $state<string>(typeof saved.selected === "string" ? saved.selected : "root");
-    let expanded = $state.raw(new Set<string>(Array.isArray(saved.expanded)
-        ? saved.expanded.filter((id): id is string => typeof id === "string") : ["root"]));
-    let scroll = $state(typeof saved.scroll === "number" && Number.isFinite(saved.scroll) ? Math.max(0, saved.scroll) : 0);
+    let selected = $state<string>(saved.selected ?? "root");
+    let expanded = $state.raw(new Set<string>(saved.expanded.filter(id => id !== storageSection)));
+    // Keep storage-section disclosure independent of folder expansion and old saved IDs.
+    let storagesOpen = $state(saved.expanded.includes(storageSection));
+    let scroll = $state(saved.scrollTop);
     let reveal = $state.raw<readonly string[]>([]);
     let version = $state(0);
     let failed = $state("");
@@ -50,7 +52,7 @@
     }
 
     $effect(() => {
-        bridge.setSurfaceState(JSON.stringify({ selected, expanded: Array.from(expanded).slice(-35), scroll }));
+        bridge.setSurfaceState(sidebarStateJSON({ selected, expanded: [...Array.from(expanded).slice(-35), ...(storagesOpen ? [storageSection] : [])], scrollTop: scroll }));
     });
 
     $effect(() => {
@@ -79,6 +81,7 @@
             if (signal.aborted) return;
 
             selected = selectedID;
+            if (![cloudRecent, cloudShared, cloudTrash, "trash"].includes(selectedID)) storagesOpen = true;
             if (!special && folder !== cloudTrash && folder !== "trash") {
                 const ancestors = [...new Set([root, ...path, folder])];
                 reveal = selectedID === folder ? ancestors : [...ancestors, selectedID];
@@ -122,6 +125,7 @@
         try {
             await client.open(id);
             selected = id;
+            if (![cloudRecent, cloudShared, cloudTrash, "trash"].includes(id)) storagesOpen = true;
             if (id === rootFor(id) && !expanded.has(id)) expanded = new Set([...expanded, id]);
         } catch (error) { failed = errorLabel(error, t); }
     }
@@ -247,23 +251,26 @@
 
 <PrimarySidebar standalone aria-label={t("title")} bind:ref={scroller}
     onscroll={(event) => { if (account) scroll = event.currentTarget.scrollTop; }}>
-    <SidebarMenu>
-        {@render storage("root", "localFiles", HardDrive)}
-    </SidebarMenu>
     {#if account?.status === "connected"}
         <SidebarMenu>
-            {@render storage(cloudRoot, "yandex", Cloud)}
-        </SidebarMenu>
-    {/if}
-    <SidebarMenu>
-        {#if account?.status === "connected"}
             <li><NavigationItem label={t("recent")} selected={selected === cloudRecent} onclick={() => browse(cloudRecent)}>
                 {#snippet icon()}<Clock aria-hidden="true" />{/snippet}
             </NavigationItem></li>
             <li><NavigationItem label={t("shared")} selected={selected === cloudShared} onclick={() => browse(cloudShared)}>
                 {#snippet icon()}<Link aria-hidden="true" />{/snippet}
             </NavigationItem></li>
-        {/if}
+        </SidebarMenu>
+    {/if}
+    {#if !account && !failed}<SidebarFeedback state="loading" message={t("loading")} />{/if}
+    <SidebarSection label={t("storages")} expanded={storagesOpen} toggle={() => { storagesOpen = !storagesOpen; }}>
+        <div use:treeKeyboard={false} use:explorerKeys>
+            <SidebarMenu>
+                {@render storage("root", "localFiles", HardDrive)}
+                {#if account?.status === "connected"}{@render storage(cloudRoot, "yandex", Cloud)}{/if}
+            </SidebarMenu>
+        </div>
+    </SidebarSection>
+    <SidebarMenu>
         <li><NavigationItem label={t(account?.status === "connected" ? "localTrash" : "trash")} selected={selected === "trash"} onclick={() => browse("trash")}>
             {#snippet icon()}<Trash aria-hidden="true" />{/snippet}
         </NavigationItem></li>
@@ -273,25 +280,22 @@
             </NavigationItem></li>
         {/if}
     </SidebarMenu>
-    {#if failed}<ErrorState class="sidebar-feedback" message={failed} />{/if}
+    {#if failed}<SidebarFeedback state="error" message={failed} retry={refresh} retryLabel={t("retry")} />{/if}
 </PrimarySidebar>
 <FileOperation bind:this={operations} {bridge} {client} {t} confirmTrash={prefs?.confirmTrash} />
 
 {#snippet storage(root: string, label: Key, Icon: typeof Folder)}
     {@const open = expanded.has(root)}
     {@const controls = branchID + "-" + root}
-    <li use:treeKeyboard use:explorerKeys>
-        <NavigationItem data-tree-node={controls} label={t(label)} variant="section" selected={selected === root} onclick={() => browse(root)}
+    <li>
+        <SidebarTreeItem treeControls={controls} treeExpanded={open} toggleLabel={t(open ? "collapseFolder" : "expandFolder") + " · " + t(label)}
+            toggle={() => toggle(root)} label={t(label)} selected={selected === root} onclick={() => browse(root)}
             actionItems={storageActions(root)} actionPolicy="overflow" overflowVisibility="hover-focus" contextMenu
             class={rootDrop === root ? "drive-drop-target" : undefined}
             ondragover={(event) => rootOver(event, root)} ondragleave={() => { rootDrop = ""; }}
             ondrop={(event) => rootDropped(event, root)}>
             {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
-            {#snippet leadingControl()}
-                <TreeToggle expanded={open} {controls} label={t(open ? "collapseFolder" : "expandFolder") + " · " + t(label)}
-                    toggle={() => toggle(root)} />
-            {/snippet}
-        </NavigationItem>
+        </SidebarTreeItem>
         <div class="storage-tree" id={controls} data-tree-branch hidden={!open}>
             {#if open}
                 <FolderTree {client} {t} parent={root} active={selected} {expanded} {reveal}
@@ -302,6 +306,6 @@
 {/snippet}
 
 <style>
-    .storage-tree { padding-inline-start: var(--milo-space-3); padding-block-start: var(--milo-space-1); }
+    .storage-tree { padding-inline-start: var(--milo-space-6); padding-block-start: var(--milo-space-1); }
     :global(.drive-drop-target) { outline: var(--milo-focus-width) solid var(--ring); outline-offset: -2px; }
 </style>

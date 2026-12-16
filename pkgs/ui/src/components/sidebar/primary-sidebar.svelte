@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { HTMLAttributes } from "svelte/elements";
+    import { sidebarKeyboard } from "./sidebar-keyboard.ts";
 
     let { children, ref = $bindable(null), standalone, ...attributes }: HTMLAttributes<HTMLElement> & {
         ref?: HTMLElement | null;
@@ -7,7 +8,7 @@
     } = $props();
 </script>
 
-<nav {...attributes} class={["primary-sidebar", attributes.class]} class:standalone bind:this={ref}>
+<nav use:sidebarKeyboard {...attributes} class={["primary-sidebar", attributes.class]} class:standalone bind:this={ref}>
     {@render children?.()}
 </nav>
 

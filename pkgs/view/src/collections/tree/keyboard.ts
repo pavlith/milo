@@ -1,5 +1,5 @@
 /** Arrow navigation for nested TreeView rows. The caller owns disclosure and activation. */
-export function treeKeyboard(root: HTMLElement) {
+export function treeKeyboard(root: HTMLElement, vertical = true) {
     function keydown(event: KeyboardEvent) {
         const node = event.target;
         if (!(node instanceof HTMLButtonElement) || !node.matches("[data-tree-node]") ||
@@ -9,6 +9,7 @@ export function treeKeyboard(root: HTMLElement) {
             .filter((row) => row.getClientRects().length > 0 && !row.disabled);
         const index = rows.indexOf(node);
         let target: HTMLButtonElement | undefined;
+        if (!vertical && ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
         switch (event.key) {
             case "ArrowDown": target = rows[index + 1]; break;
             case "ArrowUp": target = rows[index - 1]; break;
@@ -28,6 +29,7 @@ export function treeKeyboard(root: HTMLElement) {
                     const parent = node.closest<HTMLElement>("[data-tree-branch]");
                     if (parent) target = rows.find((row) => row.dataset.treeNode === parent.id);
                 }
+                if (event.key === "ArrowLeft" && (!branch || branch.hidden) && !target) return;
                 break;
             }
             default: return;

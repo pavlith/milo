@@ -49,6 +49,19 @@
         action.run(contextTrigger);
     }
 
+    function handleRowKey(event: KeyboardEvent & { currentTarget: HTMLButtonElement }, trigger?: HTMLButtonAttributes) {
+        if (!event.defaultPrevented && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+            const action = controlsForRow.find(item => item.shortcut === event.key && !item.disabled && !item.loading);
+            if (action) {
+                event.preventDefault();
+                action.run(event.currentTarget);
+                return;
+            }
+        }
+        trigger?.onkeydown?.(event);
+        if (!event.defaultPrevented) attributes.onkeydown?.(event);
+    }
+
     function openContextMenu(event: KeyboardEvent) {
         if (!(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) || !contextTrigger) return;
         const bounds = contextTrigger.getBoundingClientRect();
@@ -62,7 +75,8 @@
 {#snippet item(trigger?: HTMLButtonAttributes)}
     <button type="button" {...trigger} {...attributes} class={["ui-focus navigation-item", variant === "section" && "section", attributes.class]}
         aria-busy={busy || undefined} aria-current={selected ? "page" : undefined} aria-expanded={expanded} aria-controls={controls} title={attributes.title ?? label}
-        data-selected={selected || undefined}>
+        aria-keyshortcuts={controlsForRow.map(action => action.shortcut).filter(Boolean).join(" ") || attributes["aria-keyshortcuts"]}
+        onkeydown={(event) => handleRowKey(event, trigger)} data-selected={selected || undefined}>
         {#if expanded !== undefined}
             <span class="disclosure" aria-hidden="true"><ChevronRight /></span>
         {/if}

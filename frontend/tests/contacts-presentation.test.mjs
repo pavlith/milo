@@ -79,8 +79,9 @@ test("Drive uses shared keyed grid, file presenter and accessible tree disclosur
     const grid = read("pkgs/view/src/collections/grid/grid-view.svelte");
     assert.match(grid, /\{#each items as item \(keyOf\(item\)\)\}/);
     for (const path of ["plugins/drive/shared/folder-tree.svelte", "plugins/drive/frontend/src/sidebar.svelte"]) {
-        assert.match(read(path), /<TreeToggle expanded=/);
+        assert.match(read(path), /<SidebarTreeItem\b/);
     }
+    assert.match(read("pkgs/view/src/collections/tree/sidebar-tree-item.svelte"), /<TreeToggle expanded=/);
     assert.match(read("pkgs/view/src/collections/tree/tree-toggle.svelte"), /aria-expanded=\{expanded\}/);
     assert.match(read("plugins/drive/frontend/src/inspector.svelte"), /<PropertySection title=\{t\("details"\)\}/);
 });
@@ -90,7 +91,7 @@ test("Drive explorer displays files as leaves while folder pickers remain folder
     const tree = read("plugins/drive/shared/folder-tree.svelte");
     const picker = read("plugins/drive/shared/folder-picker.svelte");
     const manifest = JSON.parse(read("plugins/drive/manifest.json"));
-    assert.equal(manifest.contributes.sidebarActions?.length ?? 0, 0);
+    assert.deepEqual(manifest.contributes.sidebarActions.map(({ action }) => action), ["pavlith.drive.new-folder", "pavlith.drive.upload-dialog"]);
     assert.match(sidebar, /\{drop\} files\s*\/>/);
     assert.match(tree, /files = false/);
     assert.match(tree, /folders: !files/);
@@ -110,7 +111,7 @@ test("explorer disclosure slot does not collide with the native HTML prefix attr
     assert.match(nav, /leadingControl\?: Snippet/);
     assert.doesNotMatch(nav, /prefix\?: Snippet/);
     for (const path of ["plugins/drive/shared/folder-tree.svelte", "plugins/drive/frontend/src/sidebar.svelte"]) {
-        assert.match(read(path), /\{#snippet leadingControl\(\)\}/);
+        assert.match(read(path), /<SidebarTreeItem\b/);
         assert.doesNotMatch(read(path), /\{#snippet prefix\(\)\}/);
     }
 });

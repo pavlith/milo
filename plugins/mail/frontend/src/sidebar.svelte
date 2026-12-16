@@ -1,29 +1,29 @@
 <script lang="ts">
-    import { ErrorState } from "@milo-platform/ui/error-state";
-    import { EmptyState } from "@milo-platform/ui/empty-state";
-    import { LoadingState } from "@milo-platform/ui/loading-state";
     import { InlineStatus } from "@milo-platform/ui/inline-status";
-    import { Button } from "@milo-platform/ui/button";
-    import { NavigationItem, PrimarySidebar, SidebarMenu, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
+    import { NavigationItem, PrimarySidebar, SidebarMenu, SidebarSection, SidebarFeedback, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
     import InboxIcon from "@lucide/svelte/icons/inbox";
     import MailIcon from "@lucide/svelte/icons/mail";
     import RefreshIcon from "@lucide/svelte/icons/refresh-cw";
     import StopIcon from "@lucide/svelte/icons/square";
-    import { onMount, untrack } from "svelte";
+    import { onMount, tick, untrack } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
     import { unifiedInboxId, type Account, type Folder, type Locale, type MailClient } from "../../shared/client";
     import { jobLabel, translator } from "../../shared/i18n";
     import { paged } from "@milo-platform/view/pagination";
+    import { TreeView } from "@milo-platform/view/tree";
+    import { readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
     import { observeStatus } from "../../shared/status.svelte";
     import DraftNavigation from "../../shared/draft-navigation.svelte";
     import FolderPicker from "../../shared/folder-picker.svelte";
 
-    let { client, locale, activeFolder, activeDraft, subscribeRefresh }: {
+    let { client, locale, activeFolder, activeDraft, subscribeRefresh, initialState, saveState }: {
         client: MailClient;
         locale: Locale;
         activeFolder?: string;
         activeDraft?: string;
         subscribeRefresh?: (listener: () => Promise<void>) => () => void;
+        initialState?: string;
+        saveState: (value: string) => void;
     } = $props();
     let t = $derived(translator(locale));
     let selected = $state.raw<Folder>();
@@ -31,9 +31,25 @@
     let error = $state(false);
     let navigationRequest = 0;
     let refreshVersion = $state(0);
-    const expanded = new SvelteSet<string>();
-    const sidebarId = $props.id();
-    let initialized = false;
+    const saved = untrack(() => readSidebarState(initialState, { expanded: ["accounts"] }));
+    const expanded = new SvelteSet(saved.expanded.filter(id => id.startsWith("account:")).map(id => id.slice(8)));
+    let accountsOpen = $state(saved.expanded.includes("accounts"));
+    let draftsOpen = $state(saved.expanded.includes("drafts"));
+    let scroll = $state(saved.scrollTop);
+    let scroller = $state<HTMLElement | null>(null);
+    let restored = false;
+    let initialized = untrack(() => !!initialState);
+    let selection = $state(saved.selected);
+    let folderID = $derived(selection?.startsWith("folder:") ? selection.slice(7) : undefined);
+    let draftID = $derived(selection?.startsWith("draft:") ? selection.slice(6) : undefined);
+    $effect(() => {
+        const next = activeDraft ? "draft:" + activeDraft : activeFolder ? "folder:" + activeFolder : undefined;
+        if (next) untrack(() => { navigationRequest++; selection = next; error = false; });
+    });
+    $effect(() => {
+        saveState(sidebarStateJSON({ selected: selection,
+            expanded: [...Array.from(expanded, id => "account:" + id), ...(accountsOpen ? ["accounts"] : []), ...(draftsOpen ? ["drafts"] : [])], scrollTop: scroll }));
+    });
 
     const list = paged(
         async (after, signal) => {
@@ -65,19 +81,26 @@
     });
 
     $effect(() => {
-        const id = activeFolder;
+        const id = folderID;
         let current = true;
         selected = undefined;
         if (id) {
             void client.folder(id).then((folder) => {
                 if (!current) return;
                 selected = folder ?? undefined;
-                if (folder?.accountId) expanded.add(folder.accountId);
+                if (!folder && !activeFolder && selection === "folder:" + id) selection = undefined;
+                if (folder?.accountId) { expanded.add(folder.accountId); accountsOpen = true; }
             }).catch(() => {
                 // A failed lookup must not keep an unrelated folder selected.
             });
         }
         return () => { current = false; };
+    });
+
+    $effect(() => {
+        if (!list.loaded || list.loading || list.failed || list.next) return;
+        const available = new Set(list.items.map(account => account.id));
+        untrack(() => { for (const id of expanded) if (!available.has(id)) expanded.delete(id); });
     });
 
     async function refreshUnified() {
@@ -95,12 +118,15 @@
         else expanded.add(id);
     }
 
+    function isSyncing(account: Account) {
+        return job.current?.kind === "sync" && job.current.accountId === account.id && job.current.state === "running";
+    }
+
     function accountActions(account: Account): SidebarControl[] {
         if (!account.host) return [];
-        const syncing = job.current?.kind === "sync" && job.current.accountId === account.id && job.current.state === "running";
-        return [syncing ? {
+        return [isSyncing(account) ? {
             id: "sync", label: t("cancelSync") + " · " + account.address, icon: StopIcon,
-            disabled: !!job.pending, run: job.cancel,
+            visibility: "always", disabled: !!job.pending, run: job.cancel,
         } : {
             id: "sync", label: t("sync") + " · " + account.address, icon: RefreshIcon,
             disabled: job.busy || job.unavailable, run: () => job.start("sync", { account: account.id }),
@@ -112,13 +138,18 @@
         error = false;
         try {
             await client.openFolder(folder.id);
+            if (request === navigationRequest) selection = "folder:" + folder.id;
         } catch {
             if (request === navigationRequest) error = true;
         }
     }
 
     onMount(() => {
-        void list.refresh();
+        void list.refresh().then(async () => {
+            await tick();
+            if (scroller) scroller.scrollTop = scroll;
+            restored = true;
+        });
         void refreshUnified();
         const unsubscribe = subscribeRefresh?.(refreshLocal);
         return () => {
@@ -129,50 +160,50 @@
     });
 </script>
 
-<PrimarySidebar standalone aria-label={t("mail")} aria-busy={list.loading}>
-    {#if error}<ErrorState class="sidebar-feedback" message={t("openFailed")} />{/if}
-    <DraftNavigation {client} {locale} {activeDraft} />
+<PrimarySidebar standalone aria-label={t("mail")} aria-busy={list.loading} bind:ref={scroller}
+    onscroll={(event) => { if (restored) scroll = event.currentTarget.scrollTop; }}>
+    {#if error}<SidebarFeedback state="error" message={t("openFailed")} />{/if}
     {#if unified && list.items.length}
         {@const folder = unified}
-        <NavigationItem selected={activeFolder === unifiedInboxId} label={t("unified")}
-            count={folder.unread || undefined} countLabel={t("cachedUnread") + ": " + folder.unread} onclick={() => open(folder)}>
-            {#snippet icon()}<InboxIcon aria-hidden="true" />{/snippet}
-        </NavigationItem>
+        <SidebarMenu><li>
+            <NavigationItem selected={folderID === unifiedInboxId} label={t("unified")}
+                count={folder.unread || undefined} countLabel={t("cachedUnread") + ": " + folder.unread} onclick={() => open(folder)}>
+                {#snippet icon()}<InboxIcon aria-hidden="true" />{/snippet}
+            </NavigationItem>
+        </li></SidebarMenu>
     {/if}
-    {#if list.failed}
-        <ErrorState class="sidebar-feedback" message={t("accountsFailed")}>
-            {#snippet retry()}<Button variant="outline" size="xs" onclick={list.retry}>{t("retry")}</Button>{/snippet}
-        </ErrorState>
-    {:else if !list.loaded}
-        <LoadingState class="sidebar-feedback" message={t("loading")} />
-    {:else if !list.items.length}
-        <EmptyState class="sidebar-feedback" message={t("noAccounts")} description={t("accountsSettingsHint")} />
-    {/if}
+    <DraftNavigation {client} {locale} activeDraft={draftID} bind:open={draftsOpen} />
+    <SidebarSection label={t("accounts")} lazy expanded={accountsOpen} toggle={() => { accountsOpen = !accountsOpen; }}>
+        {#if list.failed}
+            <SidebarFeedback state="error" message={t("accountsFailed")} retry={list.retry} retryLabel={t("retry")} />
+        {:else if !list.loaded}
+            <SidebarFeedback state="loading" message={t("loading")} />
+        {:else if !list.items.length}
+            <SidebarFeedback state="empty" message={t("noAccounts")} description={t("accountsSettingsHint")} />
+        {/if}
+        <TreeView items={list.items} keyOf={account => account.id} isExpanded={account => expanded.has(account.id)}>
+            {#snippet header(account, isOpen, controls)}
+                <SidebarSection label={account.address} expanded={isOpen} {controls}
+                    actionItems={accountActions(account)} actionPolicy={isSyncing(account) ? "always" : "overflow"} overflowVisibility="hover-focus" contextMenu toggle={() => toggle(account.id)}>
+                    {#snippet icon()}<MailIcon aria-hidden="true" />{/snippet}
+                </SidebarSection>
+            {/snippet}
+            {#snippet branchChildren(account)}
+                <FolderPicker {client} account={account.id} revision={job.current?.revision} {refreshVersion} {selected} {t} choose={(folder) => void open(folder)} />
+            {/snippet}
+            {#snippet footer(account)}
+                {#if job.current?.kind === "sync" && job.current.accountId === account.id && job.current.state !== "done"}
+                    <InlineStatus class="sidebar-feedback" tone={job.current.state === "failed" ? "error" : "muted"} message={t(jobLabel(job.current))} />
+                {/if}
+            {/snippet}
+        </TreeView>
+        {#if list.next}
+            <SidebarFeedback state="more" message={t("moreAccounts")} disabled={list.loading} more={list.more} />
+        {/if}
+    </SidebarSection>
 
-    {#if list.items.length}
-        <SidebarMenu>
-            {#each list.items as account (account.id)}
-                <li>
-                    <NavigationItem label={account.address} variant="section" expanded={expanded.has(account.id)}
-                        controls={sidebarId + "-" + encodeURIComponent(account.id)} lazy actionItems={accountActions(account)} contextMenu onclick={() => toggle(account.id)}>
-                        {#snippet icon()}<MailIcon aria-hidden="true" />{/snippet}
-                        {#snippet children()}
-                            <FolderPicker {client} account={account.id} revision={job.current?.revision} {refreshVersion} {selected} {t} choose={(folder) => void open(folder)} />
-                        {/snippet}
-                    </NavigationItem>
-                    {#if job.current?.kind === "sync" && job.current.accountId === account.id && job.current.state !== "done"}
-                        <InlineStatus class="sidebar-feedback" tone={job.current.state === "failed" ? "error" : "muted"} message={t(jobLabel(job.current))} />
-                    {/if}
-                </li>
-            {/each}
-        </SidebarMenu>
-    {/if}
-
-    {#if job.unavailable}<ErrorState class="sidebar-feedback" message={t("statusFailed")} />{/if}
+    {#if job.unavailable}<SidebarFeedback state="error" message={t("statusFailed")} />{/if}
     {#if job.rejected === "sync" || job.rejected === "cancel"}
-        <ErrorState class="sidebar-feedback" message={t(job.rejected === "cancel" ? "cancelFailed" : "syncStartFailed")} />
-    {/if}
-    {#if list.next}
-        <NavigationItem label={t("moreAccounts")} disabled={list.loading} onclick={list.more} />
+        <SidebarFeedback state="error" message={t(job.rejected === "cancel" ? "cancelFailed" : "syncStartFailed")} />
     {/if}
 </PrimarySidebar>

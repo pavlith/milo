@@ -13,3 +13,13 @@ export function activeMailboxFolder(resources: readonly { id: string; resource: 
     }
     return undefined;
 }
+
+/** The focused relevant editor wins; folders and drafts never select simultaneously. */
+export function activeMailboxSelection(resources: readonly { id: string; resource: string }[], inboxId: string, messageId: string, composerId: string): { folder?: string; draft?: string } {
+    for (const resource of resources) {
+        if (resource.id === composerId && resource.resource) return { draft: resource.resource };
+        const folder = activeMailboxFolder([resource], inboxId, messageId);
+        if (folder) return { folder };
+    }
+    return {};
+}

@@ -1,6 +1,6 @@
 <script lang="ts">
     import { FormField } from "@milo-platform/ui/form-field";
-    import { NavigationItem, SidebarMenu } from "@milo-platform/ui/sidebar/navigation";
+    import { NavigationItem, SidebarMenu, SidebarFeedback } from "@milo-platform/ui/sidebar/navigation";
     import { PageStatus } from "@milo-platform/view/page-status";
     import { Select } from "@milo-platform/ui/select";
     import type { Folder, MailClient } from "./client";
@@ -98,6 +98,6 @@
     {#if mobile}
         <div><Button variant="ghost" disabled={list.loading} onclick={list.more}>{t("moreFolders")}</Button></div>
     {:else}
-        <NavigationItem label={t("moreFolders")} disabled={list.loading} onclick={list.more} />
+        <SidebarFeedback state="more" message={t("moreFolders")} disabled={list.loading} more={list.more} />
     {/if}
 {/if}

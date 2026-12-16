@@ -8,7 +8,7 @@
     import { folderIcon } from "../../shared/folder-icon";
     import Inspector from "./inspector.svelte";
     import Sidebar from "./sidebar.svelte";
-    import { activeMailboxFolder } from "../../shared/sidebar-selection";
+    import { activeMailboxSelection } from "../../shared/sidebar-selection";
     import StatusBar from "./status-bar.svelte";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
@@ -65,8 +65,9 @@
             {#if surface.id === "pavlith.mail.inspector"}
                 <Inspector {bridge} {client} {locale} active={resources[0]} />
             {:else if surface.kind === "view"}
-                <Sidebar {client} {locale} {subscribeRefresh} activeFolder={activeMailboxFolder(resources, inboxId, messageId)}
-                    activeDraft={resources.find(({ id }) => id === composerId)?.resource} />
+                {@const selection = activeMailboxSelection(resources, inboxId, messageId, composerId)}
+                <Sidebar {client} {locale} {subscribeRefresh} initialState={bridge.surfaceState} saveState={bridge.setSurfaceState}
+                    activeFolder={selection.folder} activeDraft={selection.draft} />
             {:else if surface.kind === "settings"}
                 <Accounts {client} {locale} section={surface.section} />
             {:else if surface.kind === "statusItem"}
