@@ -55,7 +55,7 @@ func (d *desktopDrive) beginTransfer(direction, resource string) error {
 	if direction != "uploadFiles" && direction != "download" {
 		return errUnsupported
 	}
-	if !cloudResource(resource) && (direction == "download" || resource == "trash") {
+	if (direction == "download" && !mutableResource(resource)) || resource == "trash" {
 		return errUnsupported
 	}
 	d.mu.Lock()
@@ -128,11 +128,11 @@ func (d *desktopDrive) prepareTransfers(ctx context.Context, direction, resource
 		return jobs, nil
 	}
 
-	y, err := d.cloud(ctx)
+	provider, err := d.provider(ctx, resource)
 	if err != nil {
 		return nil, err
 	}
-	item, err := y.entry(ctx, resource)
+	item, err := provider.entry(ctx, resource)
 	if err != nil {
 		return nil, err
 	}
@@ -279,13 +279,9 @@ func (r *progressReader) Read(buffer []byte) (int, error) {
 }
 
 func (d *desktopDrive) runTransfer(ctx context.Context, job *transfer) error {
-	var y *yandexProvider
-	if cloudResource(job.resource) {
-		var err error
-		y, err = d.cloud(ctx)
-		if err != nil {
-			return err
-		}
+	provider, err := d.provider(ctx, job.resource)
+	if err != nil {
+		return err
 	}
 
 	progress := func(source io.Reader, total int64) *progressReader {
@@ -308,7 +304,8 @@ func (d *desktopDrive) runTransfer(ctx context.Context, job *transfer) error {
 		if err != nil || !info.Mode().IsRegular() {
 			return errUnsupported
 		}
-		if y == nil {
+		y, cloud := provider.(*yandexProvider)
+		if !cloud {
 			return d.importLocal(ctx, job, progress(file, info.Size()), info.Size())
 		}
 		target, err := y.destination(ctx, job.resource, job.Name)
@@ -318,7 +315,7 @@ func (d *desktopDrive) runTransfer(ctx context.Context, job *transfer) error {
 		return y.upload(ctx, target, progress(file, info.Size()), info.Size())
 	}
 
-	item, err := y.entry(ctx, job.resource)
+	item, err := provider.entry(ctx, job.resource)
 	if err != nil {
 		return err
 	}
@@ -335,7 +332,7 @@ func (d *desktopDrive) runTransfer(ctx context.Context, job *transfer) error {
 	if err := os.MkdirAll(filepath.Dir(job.file), 0700); err != nil {
 		return err
 	}
-	data, err := y.download(ctx, job.resource)
+	data, err := provider.downloadEntry(ctx, item)
 	if err != nil {
 		return err
 	}
