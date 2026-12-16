@@ -1,5 +1,8 @@
 <script lang="ts">
     import { Select } from "@milo-platform/ui/select";
+    import { EmptyState } from "@milo-platform/ui/empty-state";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
     import { Button } from "@milo-platform/ui/button";
     import { Progress } from "@milo-platform/ui/progress";
     import { ObjectPresenter } from "@milo-platform/view/presentation";
@@ -64,12 +67,9 @@
 {#if visible}
     {#if toolbar}
         <Portal to={toolbar}>
-            <label class="flex items-center gap-2 text-xs">
+            <label class="flex min-w-0 flex-wrap items-center gap-1 text-xs">
                 {$t("task.filterStatus")}
-                <Select
-                    bind:value={filter}
-                    class="px-1 text-xs"
-                >
+                <Select bind:value={filter} class="px-1 text-xs">
                     <option value="">{$t("task.allStatuses")}</option>
                     {#each statuses as status (status)}
                         <option value={status}>{$t("task.status." + status)}</option>
@@ -84,11 +84,11 @@
         class="h-full overflow-auto px-3 py-2 text-xs"
     >
         {#if $tasks.status === "loading"}
-            <p class="text-muted-foreground" role="status">{$t("system.loading")}</p>
+            <LoadingState message={$t("system.loading")} />
         {:else if $tasks.status === "error"}
-            <p class="text-destructive" role="alert">{$t($tasks.error)}</p>
+            <ErrorState message={$t($tasks.error)} />
         {:else}
-            {#if failure}<p class="text-destructive pb-2" role="alert">{failure}</p>{/if}
+            {#if failure}<ErrorState class="pb-2" message={failure} />{/if}
             {#if showActive}
                 <h3 class="text-muted-foreground font-semibold">{$t("task.active")}</h3>
                 <ul class="divide-y">
@@ -134,7 +134,9 @@
                             />
                         </li>
                     {:else}
-                        <li class="text-muted-foreground py-2">{$t("task.noneActive")}</li>
+                        <li class="py-2">
+                            <EmptyState class="text-muted-foreground" role="status" message={$t("task.noneActive")} />
+                        </li>
                     {/each}
                 </ul>
             {/if}
@@ -175,8 +177,12 @@
                             </div>
                         </li>
                     {:else}
-                        <li class="text-muted-foreground py-2">
-                            {$t(filter ? "task.noMatching" : "task.noneRecent")}
+                        <li class="py-2">
+                            <EmptyState
+                                class="text-muted-foreground"
+                                role="status"
+                                message={$t(filter ? "task.noMatching" : "task.noneRecent")}
+                            />
                         </li>
                     {/each}
                 </ul>
