@@ -212,3 +212,20 @@ test("Plan uses the shared Trace pattern and only prepares an Agent draft", () =
     assert.ok(draft.includes('mode = "agent"') && draft.includes("prompt ="));
     assert.ok(!draft.includes("submit()") && !draft.includes("advance(") && !draft.includes(".run("));
 });
+
+test("standalone plugins share one canonical stylesheet and source inventory", () => {
+    const shared = exportedSource("@milo-platform/ui/plugin.css");
+    for (const specifier of ["@milo-platform/theme/plugin.css", "./controls.css", "./workspace.css",
+        "../composites/settings/settings.css", "./tailwind.css"]) {
+        assert.ok(shared.includes('@import "' + specifier + '";'), specifier);
+    }
+    for (const directory of ["components", "composites", "feedback"]) {
+        assert.ok(shared.includes('@source "../' + directory + '";'), directory);
+    }
+    for (const plugin of ["contact", "document", "drive", "mail", "task"]) {
+        const styles = read("plugins/" + plugin + "/frontend/src/style.css");
+        assert.match(styles, /^@import "tailwindcss";\n@import "@milo-platform\/ui\/plugin\.css";/);
+        assert.doesNotMatch(styles, /@import "@milo-platform\/(?:theme\/plugin|ui\/(?:controls|workspace|settings|tailwind))\.css"/);
+        assert.doesNotMatch(styles, /@source "[^"]*pkgs\/ui\/src\//);
+    }
+});

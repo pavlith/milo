@@ -258,7 +258,7 @@ its input validation, storage and editor actions.
 
 The first public release uses the canonical `plugins` directory in the assigned data root. Pre-release `extensions` directories and retired first-party grants are not migrated or recognized. Use a fresh profile and current plugin builds. Milo does not rename, merge or delete old profiles automatically.
 
-The runtime management action is `milo.plugins.manage`, the catalog event is `milo:plugins-changed`, and the SDK package is `@milo-platform/plugin-ui`. The theme stylesheet is `@milo-platform/theme/plugin.css`.
+The runtime management action is `milo.plugins.manage`, the catalog event is `milo:plugins-changed`, and the SDK package is `@milo-platform/plugin-ui`. The canonical isolated UI stylesheet is `@milo-platform/ui/plugin.css`.
 
 ## Localizing a plugin
 
@@ -344,7 +344,7 @@ The optional second argument to `bridge.setResourceTitle(title, icon)` changes t
 
 ### Portable UI primitives
 
-Plugins import Button, SearchInput, Segmented and Avatar as named exports from `@milo-platform/ui/button`, `@milo-platform/ui/search-input`, `@milo-platform/ui/segmented` and `@milo-platform/ui/avatar`. Bundle `@milo-platform/theme/plugin.css` and `@milo-platform/ui/controls.css`, adding `@milo-platform/ui/workspace.css` or `@milo-platform/ui/settings.css` when needed. For Tailwind-based surfaces also include `@milo-platform/ui/tailwind.css`. The SDK Surface remains the host connection and appearance boundary. Labels come from the plugin. Give icon-only buttons accessible names and localized hints.
+Plugins import Button, SearchInput, Segmented and Avatar as named exports from `@milo-platform/ui/button`, `@milo-platform/ui/search-input`, `@milo-platform/ui/segmented` and `@milo-platform/ui/avatar`. For standalone Tailwind surfaces, import `tailwindcss` followed by `@milo-platform/ui/plugin.css`. This shared entrypoint includes the isolated theme, controls, workspace and settings layouts, utilities, and shared UI source directories. Append plugin-specific styles and sources as needed. The SDK Surface remains the host connection and appearance boundary. Labels come from the plugin. Give icon-only buttons accessible names and localized hints.
 
 The existing `onAppearance` listener reports the resolved light or dark theme, locale, allowlisted colors and optional `density`. Supported values are `compact`, `comfortable` and `touch`. The shared SDK Surface applies the allowlisted colors and density to the plugin document and defaults to compact with older API v1 hosts. [Appearance and density](DESIGN_SYSTEM.md#styles-and-plugin-compatibility)
 

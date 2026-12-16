@@ -1,12 +1,6 @@
 @import "tailwindcss";
-@import "@milo-platform/theme/plugin.css";
-@import "@milo-platform/ui/controls.css";
-@import "@milo-platform/ui/settings.css";
-@import "@milo-platform/ui/tailwind.css";
+@import "@milo-platform/ui/plugin.css";
 @import "../../shared/mail.css";
-
-@source "../../../../pkgs/ui/src/components/context-menu";
-@source "../../../../pkgs/ui/src/components/tooltip";
 
 html,
 body,
@@ -14,4 +8,3 @@ body,
     height: 100%;
 }
 
-@source "../../../../pkgs/ui/src/components/dropdown-menu";

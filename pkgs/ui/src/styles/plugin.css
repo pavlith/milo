@@ -1,0 +1,12 @@
+/* Shared isolated-plugin document styles. The consuming frontend imports
+ * Tailwind before this entrypoint and appends its own domain styles. */
+@import "@milo-platform/theme/plugin.css";
+@import "./controls.css";
+@import "./workspace.css";
+@import "../composites/settings/settings.css";
+@import "./tailwind.css";
+
+/* Shared component utility classes live outside standalone plugin roots. */
+@source "../components";
+@source "../composites";
+@source "../feedback";

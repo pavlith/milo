@@ -1,14 +1,4 @@
 @import "tailwindcss";
-@import "@milo-platform/theme/plugin.css";
-@import "@milo-platform/ui/controls.css";
-@import "@milo-platform/ui/workspace.css";
-@import "@milo-platform/ui/tailwind.css";
+@import "@milo-platform/ui/plugin.css";
 @import "../../shared/drive.css";
 
-@source "../../../../pkgs/ui/src/composites/form-field/modal-form.svelte";
-@source "../../../../pkgs/ui/src/composites/modal-body.svelte";
-@source "../../../../pkgs/ui/src/composites/modal-footer.svelte";
-@source "../../../../pkgs/ui/src/components/context-menu";
-@source "../../../../pkgs/ui/src/components/dropdown-menu";
-@source "../../../../pkgs/ui/src/components/popover";
-@source "../../../../pkgs/ui/src/components/tooltip";
