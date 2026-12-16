@@ -4,7 +4,6 @@ import {
 import type { SearchRegistry, Result } from "@milo-platform/workbench/search/registry";
 import { agentOwner, allowsTool, maxSearchResults, type ActionInfo, type Mode, type ToolCall, type ResourceContextSelection } from "./protocol.ts";
 
-import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
 import { resourceAddress } from "../knowledge/discovery.ts";
 
 export type SearchHit = { result: Result; title: string; address?: string; registration?: ReturnType<SearchRegistry["lookup"]> };
@@ -82,8 +81,7 @@ export function createToolSession(actions: ActionRegistry, searches: SearchRegis
                             const found = hits.map((result) => {
                                 const handle = "r" + ++nextHandle;
                                 const title = (locale === "ru" ? result.titleRU || result.title : result.title).slice(0, 160);
-                                const address = result.provider === modelMetadataProvider && result.resource && parseResourceRef(result.resource)
-                                    ? result.resource : resourceAddress(result);
+                                const address = resourceAddress(result);
                                 const registration = searches.lookup(result.provider);
                                 results.set(handle, { result, title, address, registration });
                                 const canOpen = mode === "agent" && !!result.action && actions.status(result.action, result.owner) === "enabled";
