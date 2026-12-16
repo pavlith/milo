@@ -1,6 +1,8 @@
 package protocol
 
 import (
+	"encoding/json"
+	"errors"
 	"regexp"
 	"slices"
 	"strconv"
@@ -80,6 +82,44 @@ type ResourceContent struct {
 	Revision  string             `json:"revision"`
 	Supported bool               `json:"supported"`
 	Fragments []ResourceFragment `json:"fragments"`
+}
+
+// UnmarshalJSON requires the wire fields for which a Go zero value would
+// otherwise make a missing or null field indistinguishable from a valid value.
+func (r *ResourceContent) UnmarshalJSON(raw []byte) error {
+	type response ResourceContent
+	var wire struct {
+		response
+		Supported *bool             `json:"supported"`
+		Fragments []json.RawMessage `json:"fragments"`
+	}
+	if err := Decode(raw, &wire); err != nil {
+		return err
+	}
+	if wire.Supported == nil || wire.Fragments == nil || len(wire.Fragments) > MaxResourceContentFragments {
+		return errors.New("invalid resource content fields")
+	}
+	content := ResourceContent(wire.response)
+	content.Supported = *wire.Supported
+	content.Fragments = make([]ResourceFragment, 0, len(wire.Fragments))
+	for _, rawFragment := range wire.Fragments {
+		var fragment struct {
+			ResourceFragment
+			Text    *string `json:"text"`
+			Partial *bool   `json:"partial"`
+		}
+		if err := Decode(rawFragment, &fragment); err != nil {
+			return err
+		}
+		if fragment.Text == nil || fragment.Partial == nil {
+			return errors.New("invalid resource fragment fields")
+		}
+		value := fragment.ResourceFragment
+		value.Text, value.Partial = *fragment.Text, *fragment.Partial
+		content.Fragments = append(content.Fragments, value)
+	}
+	*r = content
+	return nil
 }
 
 // ResourceFragment is a provider-chosen address and text within the
