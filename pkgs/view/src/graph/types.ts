@@ -1,0 +1,17 @@
+export type GraphNode = {
+    id: string;
+    label: string;
+    detail?: string;
+    icon?: string;
+    group?: string;
+    depth: number;
+};
+export type GraphEdge = { source: string; target: string; kind: string };
+export type GraphPoint = { x: number; y: number };
+export type GraphLabels = {
+    canvas: string;
+    zoomIn: string;
+    zoomOut: string;
+    fit: string;
+    pan: string;
+};

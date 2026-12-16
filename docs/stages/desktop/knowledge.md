@@ -316,3 +316,21 @@ not add plugin or AI access. The Wails binding ID follows the existing
 method hash convention; generator and runtime verification remain pending.
 Added traversal and backlink regression tests. No dependencies or migrations.
 K04b will consume this API in the interactive Svelte graph.
+
+
+## K04b — reusable interactive graph surface
+
+The View package exports a provider-neutral graph surface with deterministic
+layered layout, directed SVG edges, typed node icons, theme chart colors,
+pointer panning and dragging, wheel/toolbar zoom, fit and keyboard-selectable
+node buttons. Layout and viewport math are separate pure modules. No physics
+engine, graph library, native service dependency or persisted positions.
+The Workbench Knowledge inspector explicitly loads a two-hop local graph
+(both directions, 64 nodes, 128 edges), validates the result and adapts
+canonical identities to generic node IDs. The selected resource can be
+inspected through the existing inspector. Type labels and icons use active
+manifest presentation, with a generic fallback. Graph errors and truncation
+are visible and requests are cancellable. Incoming discovery retains K04a
+index limitations. Dedicated graph editor, source navigation, configurable
+depth, filters and global discovery remain subsequent work.
+Layout/viewport tests added; browser and Linux acceptance pending.

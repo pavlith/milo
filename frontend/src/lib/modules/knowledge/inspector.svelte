@@ -4,7 +4,11 @@
     import { language, t } from "$lib/i18n";
     import { List, Query } from "../../../../bindings/github.com/pavlith/milo/services/search/workbench";
     import { resourceAddress } from "./discovery";
-    import { KnowledgeBacklinks, KnowledgeInspect } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
+    import { Graph } from "@milo-platform/view/graph";
+    import { graphNodes, graphEdges, parseGraph, type KnowledgeGraphResult, type TypePresentation } from "./graph-data";
+    import { nativePlugins } from "$lib/platform/plugins";
+    import { pluginText } from "../plugins/localization";
+    import { KnowledgeGraph, KnowledgeBacklinks, KnowledgeInspect } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
 
     import { resourceURI, type ResourceProjection as Resource } from "@milo-platform/plugin-ui/resource";
     type Inspection = {
@@ -29,7 +33,60 @@
     let failed = $state(false);
     let controller: AbortController | undefined;
 
+    let graph = $state.raw<KnowledgeGraphResult>();
+    let graphVersion = $state(0);
+    let selectedNode = $state("");
+    let graphPresentation = $state.raw(new Map<string, TypePresentation>());
+    let nodes = $derived(graph ? graphNodes(graph, graphPresentation, $language) : []);
+    let edges = $derived(graph ? graphEdges(graph) : []);
+    let selected = $derived(graph?.nodes.find(node => uri(node.resource.ref) === selectedNode)?.resource);
     const uri = resourceURI;
+
+    async function loadGraph() {
+        const seed = address.trim();
+        if (!seed || busy || searching) return;
+        const request = new AbortController();
+        controller = request;
+        graph = undefined;
+        selectedNode = "";
+        result = undefined;
+        backlinks = undefined;
+        failed = false;
+        busy = true;
+        try {
+            const data = await KnowledgeGraph(seed, 2, "both", 64, 128).cancelOn(request.signal);
+            const next = parseGraph(JSON.parse(data), seed);
+            if (request.signal.aborted) return;
+            // Presentation is optional. Only public, manifest-owned labels and
+            // icons are used; object titles always come from the graph query.
+            const presentation = new Map<string, TypePresentation>();
+            try {
+                const catalog = await nativePlugins.connect();
+                const packages = await catalog.List().cancelOn(request.signal);
+                for (const item of packages ?? []) {
+                    if (item.state !== "active") continue;
+                    for (const provider of item.manifest.capabilities?.provides ?? []) {
+                        if (provider.id !== "milo.resource.references" || !provider.resourceType || !provider.presentation) continue;
+                        const meta = provider.presentation;
+                        presentation.set(item.id + "/" + provider.resourceType, { title: pluginText(item.dictionaries, meta.titleKey, meta.title), icon: meta.icon });
+                    }
+                }
+            } catch { /* Missing presentation does not invalidate live graph data. */ }
+            if (!request.signal.aborted) {
+                graphPresentation = presentation;
+                graph = next;
+                selectedNode = seed;
+                graphVersion++;
+            }
+        } catch {
+            if (!request.signal.aborted) failed = true;
+        } finally {
+            if (controller === request) {
+                controller = undefined;
+                busy = false;
+            }
+        }
+    }
 
     async function inspect(includeRelations: boolean) {
         const selected = address.trim();
@@ -37,6 +94,7 @@
         const request = new AbortController();
         controller = request;
         result = undefined;
+        graph = undefined;
         backlinks = undefined;
         failed = false;
         busy = true;
@@ -134,6 +192,7 @@
         controller = undefined;
         busy = false;
         result = undefined;
+        graph = undefined;
     }
 
     onDestroy(() => { cancelSearch(); cancel(); });
@@ -161,11 +220,32 @@
     <div class="buttons">
         <Button size="sm" variant="outline" disabled={busy || searching || !address.trim()} onclick={() => void inspect(false)}>{$t("knowledge.inspect")}</Button>
         <Button size="sm" disabled={busy || searching || !address.trim()} onclick={() => void inspect(true)}>{$t("knowledge.refreshLinks")}</Button>
+        <Button size="sm" variant="outline" disabled={busy || searching || !address.trim()} onclick={() => void loadGraph()}>{$t("knowledge.graph")}</Button>
         {#if busy}<Button size="sm" variant="ghost" onclick={cancel}>{$t("system.cancel")}</Button>{/if}
     </div>
     <p class="hint">{$t("knowledge.localScope")}</p>
     {#if busy}<p role="status">{$t("pane.loading")}</p>{/if}
     {#if failed}<p role="alert">{$t("knowledge.unavailable")}</p>{/if}
+    {#if graph}
+        <section class="graph-section">
+            <h3>{$t("knowledge.graph")}</h3>
+            <p class="hint">{$t("knowledge.graphScope")}</p>
+            <p class="hint">{nodes.length} {$t("knowledge.graphNodes")} · {edges.length} {$t("knowledge.graphEdges")}</p>
+            {#if graph.truncated}<p role="status" class="hint">{$t("knowledge.graphTruncated")}</p>{/if}
+            {#if graph.incomplete}<p role="status" class="hint">{$t("knowledge.graphIncomplete")}</p>{/if}
+            {#key graphVersion}
+                <Graph {nodes} {edges} selected={selectedNode} onSelect={(id) => { selectedNode = id; }} labels={{
+                    canvas: $t("knowledge.graph"), zoomIn: $t("knowledge.zoomIn"), zoomOut: $t("knowledge.zoomOut"),
+                    fit: $t("knowledge.fit"), pan: $t("knowledge.graphPan")
+                }} />
+            {/key}
+            {#if selected}
+                <p>{selected.title}</p>
+                <p class="hint address">{uri(selected.ref)}</p>
+                <Button size="sm" variant="outline" disabled={busy || searching} onclick={() => { if (selected) { address = uri(selected.ref); void inspect(false); } }} >{$t("knowledge.inspect")}</Button>
+            {/if}
+        </section>
+    {/if}
     {#if result}
         <section>
             <h3>{result.resource.title}</h3>

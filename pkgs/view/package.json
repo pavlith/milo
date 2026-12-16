@@ -10,6 +10,7 @@
         "./dates": "./src/utils/dates.ts",
         "./filtering": "./src/filters/filtering.ts",
         "./filters": "./src/filters/index.ts",
+        "./graph": "./src/graph/index.ts",
         "./grid": "./src/collections/grid/index.ts",
         "./grouping": "./src/state/grouping.ts",
         "./layout": "./src/layout/index.ts",
