@@ -1,5 +1,7 @@
 <script lang="ts">
-    import { onDestroy, tick } from "svelte";
+    import { onDestroy, onMount, tick } from "svelte";
+    import { get } from "svelte/store";
+    import { chatHistory, type ChatSnapshot } from "./chat-history";
     import { Bot, Plus } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Checkbox } from "@milo-platform/ui/checkbox";
@@ -92,7 +94,55 @@
     let controller: AbortController | undefined;
     let steps = 0;
 
+    let chatId = get(chatHistory.current) ?? crypto.randomUUID();
+    chatHistory.setCurrent(chatId);
+
+    function saveCurrent() {
+        chatHistory.save(chatId, { messages, provider: conversationProvider, mode, prompt, audit, outcomes,
+            receipts, plans, interrupted, feedback, failure });
+    }
+
+    function restore(snapshot?: ChatSnapshot) {
+        navigation?.abort();
+        navigation = undefined;
+        sourceOpening = false;
+        sourceError = false;
+        citationSelection = undefined;
+        messages = snapshot?.messages ?? [];
+        conversationProvider = snapshot?.provider;
+        mode = snapshot?.mode ?? mode;
+        prompt = snapshot?.prompt ?? "";
+        audit = snapshot?.audit ?? {};
+        outcomes = snapshot?.outcomes ?? {};
+        receipts = snapshot?.receipts ?? {};
+        plans = snapshot?.plans ?? {};
+        interrupted = snapshot?.interrupted ?? {};
+        feedback = snapshot?.feedback ?? "";
+        failure = snapshot?.failure ?? "";
+        streamText = "";
+        following = true;
+        tools.reset();
+        scrollToLatest();
+    }
+
+    function switchChat(id: string) {
+        if (active || chatId === id) return;
+        saveCurrent();
+        chatId = id;
+        restore(chatHistory.read(id));
+        chatHistory.setCurrent(id);
+    }
+
+    restore(chatHistory.read(chatId));
+    onMount(() => chatHistory.requests.subscribe(id => {
+        if (!id) return;
+        chatHistory.acknowledge();
+        switchChat(id);
+    }));
+
     onDestroy(() => {
+        if (active) stop();
+        saveCurrent();
         navigation?.abort();
         controller?.abort();
         controller = undefined;
@@ -140,6 +190,7 @@
         agentRunning.set(false);
         busy = false;
         pending = undefined;
+        saveCurrent();
     }
 
     async function advance(run: AbortController, resourceContext?: ResourceContextApproval) {
@@ -232,6 +283,7 @@
         active = true;
         agentRunning.set(true);
         append({ role: "user", content: value });
+        saveCurrent();
         void advance(run);
     }
 
@@ -316,22 +368,7 @@
     }
 
     function newChat() {
-        if (active) return;
-        messages = [];
-        conversationProvider = undefined;
-        following = true;
-        audit = {};
-        outcomes = {};
-        receipts = {};
-        citationSelection = undefined;
-        sourceError = false;
-        plans = {};
-        interrupted = {};
-        streamText = "";
-        tools.reset();
-        failure = "";
-        feedback = "";
-        prompt = "";
+        switchChat(crypto.randomUUID());
     }
 </script>
 
