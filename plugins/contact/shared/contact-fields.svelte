@@ -37,7 +37,7 @@
             <span class="contact-field-label">{t("organization")}</span>
             <div class="contact-organization-control">
                 <Popover.Root bind:open={pickerOpen}>
-                    <Popover.Trigger class={buttonVariants({ variant: "outline", class: "contact-org-trigger" })}>
+                    <Popover.Trigger id={field.id} aria-haspopup="dialog" class={buttonVariants({ variant: "outline", class: "contact-org-trigger" })}>
                         <span>{organization || t("searchOrg")}</span>
                     </Popover.Trigger>
                     <Popover.Content align="start" class="contact-popover" aria-label={t("organization")}>
