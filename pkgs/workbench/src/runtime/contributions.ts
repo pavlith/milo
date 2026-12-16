@@ -104,6 +104,7 @@ export type ContributionComponent<Props extends Record<string, unknown> = Record
 export type DialogProps = {
     resource?: string;
     setStatus: (dirty: boolean, saving: boolean) => void;
+    setHeight: (height: number) => void;
     requestClose: () => void;
     complete: () => void;
 };
