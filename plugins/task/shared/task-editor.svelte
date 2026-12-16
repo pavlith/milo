@@ -1,4 +1,5 @@
 <script lang="ts">
+    import LabelChips from "./label-chips.svelte";
     import { Input } from "@milo-platform/ui/input";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { SectionHeader } from "@milo-platform/ui/section";
@@ -13,7 +14,7 @@
     import { ValueSelector } from "@milo-platform/view/filters";
     import { ListView, ListItem } from "@milo-platform/view/list";
     import { paged } from "@milo-platform/view/pagination";
-    import { filters, newTask, priorities, builtinStatuses, statusLabel, taskResource, type StatusDefinition, type Task, type TaskClient } from "./client";
+    import { filters, newTask, priorities, builtinStatuses, statusLabel, taskResource, maxTaskLabels, type Label, type StatusDefinition, type Task, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
     let { client, locale, resource, mobile = false, onDirty, onTitle, onDataChanged, notify }: {
@@ -38,6 +39,7 @@
     );
     const snapshot = (value: Task) => JSON.stringify($state.snapshot(value));
     let dirty = $derived(!!task && snapshot(task) !== original);
+    let labels = $state.raw<Label[]>([]);
     let definitions = $state.raw<StatusDefinition[]>(builtinStatuses);
     let statusOptions = $derived(definitions.map(({ id }) => ({ value: id, label: statusLabel(id, definitions, t) })));
     let priorityOptions = $derived(priorities.map((value) => ({ value, label: t(value) })));
@@ -60,9 +62,10 @@
         try {
             const ref = taskResource(resource);
             if (!ref) { assign(undefined); return; }
-            const [stored, nextStatuses] = await Promise.all([client.get(ref.id), client.statusCatalog()]);
+            const [stored, nextStatuses, nextLabels] = await Promise.all([client.get(ref.id), client.statusCatalog(), client.labelCatalog()]);
             if (current !== revision) return;
             definitions = nextStatuses;
+            labels = nextLabels;
             let value = stored ?? undefined;
             if (!value && ref.fresh) {
                 const parent = ref.parent ? await client.get(ref.parent) : undefined;
@@ -205,6 +208,20 @@
     <FormField label={t("project")}>
         {#snippet children(field)}<Input {...field} type="text" maxlength={120} bind:value={current.project} />{/snippet}
     </FormField>
+    {#if labels.length}
+        <fieldset class="plugin-stack" disabled={busy}>
+            <legend>{t("labels")}</legend>
+            {#each labels as label (label.id)}
+                <label>
+                    <input type="checkbox" checked={current.labelIds.includes(label.id)}
+                        disabled={!current.labelIds.includes(label.id) && current.labelIds.length >= maxTaskLabels}
+                        onchange={(event) => { current.labelIds = event.currentTarget.checked
+                            ? [...current.labelIds, label.id].sort() : current.labelIds.filter(id => id !== label.id); }} />
+                    <LabelChips labels={[label]} />
+                </label>
+            {/each}
+        </fieldset>
+    {/if}
     <FormField label={t("notes")}>
         {#snippet children(field)}<Textarea {...field} maxlength={3800} rows={6} bind:value={current.notes}></Textarea>{/snippet}
     </FormField>

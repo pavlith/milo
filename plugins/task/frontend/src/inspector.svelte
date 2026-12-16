@@ -1,4 +1,5 @@
 <script lang="ts">
+    import LabelChips from "../../shared/label-chips.svelte";
     import type { connect } from "@milo-platform/plugin-ui";
     import { ContentHeader } from "@milo-platform/ui/section";
     import { AttributePresenter, DateValue, EntityBadge, EntityDetails, EntityLink, PropertyList, PropertySection } from "@milo-platform/view/presentation";
@@ -17,14 +18,14 @@
         if (!id) return null;
         const task = await client.get(id, signal);
         if (!task) return null;
-        const [parent, definitions] = await Promise.all([task.parent ? client.get(task.parent, signal) : null, client.statusCatalog(signal)]);
-        return { task, parent, definitions };
+        const [parent, definitions, labels] = await Promise.all([task.parent ? client.get(task.parent, signal) : null, client.statusCatalog(signal), client.labelCatalog(signal)]);
+        return { task, parent, definitions, labels };
     }
 </script>
 
 <EntityDetails {resource} {load} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
     loading={t("loading")} empty={t("selectDetails")} failed={t("failed")} retry={t("retry")}>
-    {#snippet children({ task, parent, definitions })}
+    {#snippet children({ task, parent, definitions, labels })}
         <ContentHeader label={task.title} title={task.title}>
             {#snippet summary()}<EntityBadge label={statusLabel(task.status, definitions, t)} />{/snippet}
         </ContentHeader>
@@ -43,6 +44,11 @@
                         <EntityLink onclick={() => void client.open(parent.id).catch(() =>
                             bridge.notify({ severity: "error", title: t("actionFailed") }).catch(() => {}))}>{parent.title}</EntityLink>
                     {/snippet}
+                </AttributePresenter>
+            {/if}
+            {#if task.labelIds.length}
+                <AttributePresenter label={t("labels")}>
+                    {#snippet value()}<LabelChips labels={labels.filter(label => task.labelIds.includes(label.id))} />{/snippet}
                 </AttributePresenter>
             {/if}
             {#if task.notes}<AttributePresenter label={t("notes")} text={task.notes} />{/if}

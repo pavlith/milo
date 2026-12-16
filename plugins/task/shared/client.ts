@@ -7,6 +7,10 @@ export type BuiltinStatus = typeof statuses[number];
 export type Status = string;
 export type Priority = typeof priorities[number];
 export type Ref = { id: string; revision: number };
+export const labelColors = ["gray", "red", "orange", "green", "blue", "purple"] as const;
+export type LabelColor = typeof labelColors[number];
+export type Label = { id: string; name: string; color: LabelColor };
+export const maxTaskLabels = 32;
 export type Project = { id: string; name: string };
 export const statusCategories = ["backlog", "unstarted", "started", "completed", "cancelled"] as const;
 export type StatusCategory = typeof statusCategories[number];
@@ -29,10 +33,11 @@ export function statusResource(value: string) {
 export type Task = Ref & {
     // projectId is returned by the store; the existing editor saves by project name.
     projectId?: string;
+    labelIds: string[];
     parent: string; title: string; notes: string; project: string; status: Status; priority: Priority; due: string; updated: number;
 };
-export type Filters = { search: string; project: string; projectId?: string; status: "" | Status; priority: "" | Priority; sort: "title" | "due" | "priority"; parent: string };
-export const filters = (): Filters => ({ search: "", project: "", status: "", priority: "", sort: "due", parent: "" });
+export type Filters = { search: string; project: string; projectId?: string; labelId: string; status: "" | Status; priority: "" | Priority; sort: "title" | "due" | "priority"; parent: string };
+export const filters = (): Filters => ({ search: "", project: "", labelId: "", status: "", priority: "", sort: "due", parent: "" });
 
 export function taskResource(resource: string): { id: string; fresh?: boolean; parent?: string } | undefined {
     if (validResourceID(resource)) return { id: resource };
@@ -60,6 +65,11 @@ export function taskClient(transport: OwnedTransport) {
         editStatus: (status: StatusDefinition, name: string, category: StatusCategory) => mutate("status-edit",
             { id: status.id, name, category, expectedName: status.name, expectedCategory: status.category }),
         deleteStatus: (status: StatusDefinition) => mutate("status-delete", { id: status.id, name: status.name, category: status.category }),
+        labelCatalog: (signal?: AbortSignal) => query<Label[]>("labelCatalog", {}, signal),
+        createLabel: (name: string, color: LabelColor) => mutate("label-create", { id: resourceID(), name, color }),
+        editLabel: (label: Label, name: string, color: LabelColor) => mutate("label-edit",
+            { id: label.id, name, color, expectedName: label.name, expectedColor: label.color }),
+        deleteLabel: (label: Label) => mutate("label-delete", label),
         save: (task: Task) => mutate("save", task),
         status: (task: Ref, status: Status) => mutate("status", { ...ref(task), status }),
         remove: (task: Ref) => mutate("delete", ref(task)),
@@ -71,5 +81,5 @@ export function taskClient(transport: OwnedTransport) {
 export type TaskClient = ReturnType<typeof taskClient>;
 
 export function newTask(id: string, parent = "", project = ""): Task {
-    return { id, parent, project, revision: 0, title: "", notes: "", status: "todo", priority: "normal", due: "", updated: 0 };
+    return { id, parent, project, labelIds: [], revision: 0, title: "", notes: "", status: "todo", priority: "normal", due: "", updated: 0 };
 }

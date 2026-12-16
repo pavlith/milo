@@ -43,3 +43,13 @@ statuses may be deleted. System status IDs and the default todo status remain
 protected. Custom statuses have a name and a semantic category; new ones are
 appended in order (maximum 64 total). List, board, editor, inspector and sidebar
 read the status catalog. Android-specific settings work remains frozen.
+
+## Schema version 4: labels
+
+Labels have stable IDs, unique normalized names and six palette colors. Task
+assignments use a many-to-many table with cascading task deletion and restricted
+label deletion. Saving a task and its label assignments is atomic and revision
+checked. Omitted labelIds preserve assignments; an explicit empty list clears
+them. List requests accept labelId (one label at a time). The desktop settings
+manage labels, and shared list, board and editor display or assign them. The
+Inspector displays assigned labels. Limits: 200 labels, 32 per task.

@@ -74,5 +74,19 @@
     "cancelled": "Cancelled",
     "systemStatus": "System status",
     "confirmCatalogDelete": "Confirm deletion",
-    "catalogFailed": "Could not change the catalog. Check for duplicate names, stale edits or tasks using this item."
+    "catalogFailed": "Could not change the catalog. Check for duplicate names, stale edits or tasks using this item.",
+    "labels": "Labels",
+    "label": "Label",
+    "newLabel": "New label",
+    "editLabel": "Edit label",
+    "deleteLabel": "Delete label",
+    "labelColor": "Color",
+    "gray": "Gray",
+    "red": "Red",
+    "orange": "Orange",
+    "green": "Green",
+    "blue": "Blue",
+    "purple": "Purple",
+    "labelHelp": "Only unused labels can be deleted. A task can have up to 32 labels.",
+    "noLabel": "No label"
 }

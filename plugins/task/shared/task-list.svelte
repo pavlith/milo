@@ -1,4 +1,5 @@
 <script lang="ts">
+    import LabelChips from "./label-chips.svelte";
     import { EntityLink } from "@milo-platform/view/presentation";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { onMount, untrack } from "svelte";
@@ -10,7 +11,7 @@
     import { CollectionView } from "@milo-platform/plugin-ui/view";
     import { DirectoryToolbar } from "@milo-platform/view/layout";
     import { paged } from "@milo-platform/view/pagination";
-    import { filters, builtinStatuses, statusResource, statusLabel, priorities, type StatusDefinition, type Filters, type Status, type Task, type TaskClient } from "./client";
+    import { filters, builtinStatuses, statusResource, statusLabel, priorities, type Label, type StatusDefinition, type Filters, type Status, type Task, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
     let { client, locale, resource = "all", mobile = false, onTitle, onDataChanged }: {
@@ -25,14 +26,16 @@
     let definitions = $state.raw<StatusDefinition[]>(builtinStatuses);
     let filterOpen = $state(false);
     let filterTrigger = $state<HTMLButtonElement | null>(null);
+    let labels = $state.raw<Label[]>([]);
     const activeFilters = $derived([
         ...(query.search.trim() ? [{ id: "search", label: query.search.trim(), clear: () => { query.search = ""; } }] : []),
         ...(query.status !== sectionStatus ? [{ id: "status", label: query.status ? statusLabel(query.status, definitions, t) : t("all"), clear: () => { query.status = sectionStatus; } }] : []),
         ...(query.priority ? [{ id: "priority", label: t(query.priority), clear: () => { query.priority = ""; } }] : []),
+        ...(query.labelId ? [{ id: "label", label: labels.find(item => item.id === query.labelId)?.name ?? t("label"), clear: () => { query.labelId = ""; } }] : []),
         ...(query.project ? [{ id: "project", label: query.project, clear: () => { query.project = ""; } }] : []),
     ]);
     function resetFilters() {
-        query.search = ""; query.status = sectionStatus; query.priority = ""; query.project = "";
+        query.search = ""; query.status = sectionStatus; query.priority = ""; query.project = ""; query.labelId = "";
         if (!filterOpen) filterTrigger?.focus();
     }
     function removeFilter(clear: () => void) { clear(); filterTrigger?.focus(); }
@@ -44,7 +47,7 @@
     let priorityOptions = $derived(priorities.map((value) => ({ value, label: t(value) })));
 
     $effect(() => {
-        query.search; query.project; query.status; query.priority; query.sort;
+        query.search; query.project; query.status; query.priority; query.sort; query.labelId;
         untrack(() => { tasks.invalidate(true); void tasks.refresh(); });
         return () => tasks.invalidate();
     });
@@ -58,10 +61,12 @@
     async function refreshCatalogs(signal: AbortSignal) {
         const request = ++catalogRequest;
         try {
-            const [names, next] = await Promise.all([client.projects(), client.statusCatalog(signal)]);
+            const [names, next, nextLabels] = await Promise.all([client.projects(), client.statusCatalog(signal), client.labelCatalog(signal)]);
             if (signal.aborted || request !== catalogRequest) return;
             projects = names;
             definitions = next;
+            labels = nextLabels;
+            if (query.labelId && !nextLabels.some(item => item.id === query.labelId)) query.labelId = "";
             if (query.project && !names.includes(query.project)) query.project = "";
             if (query.status && query.status !== sectionStatus && !next.some(item => item.id === query.status)) query.status = sectionStatus;
         } catch { if (!signal.aborted && request === catalogRequest) warning = true; }
@@ -124,6 +129,7 @@
         <EntityLink class="plugin-grow" onclick={() => run(() => client.open(task.id))}>{task.title}</EntityLink>
     {/if}
     <small>{[task.project, t(task.priority), task.due ? new Intl.DateTimeFormat(locale, { timeZone: "UTC" }).format(new Date(task.due)) : ""].filter(Boolean).join(" · ")}</small>
+    <LabelChips labels={labels.filter(label => task.labelIds.includes(label.id))} />
     <ValueSelector label={t("status")} value={task.status} options={statusOptions} disabled={acting} change={(status) => change(task, status)} />
 {/snippet}
 
@@ -141,6 +147,10 @@
         options={[{ value: "", label: t("all") }, ...statusOptions]} />
     <ValueSelector label={t("priority")} value={query.priority} change={(value) => { query.priority = value; }}
         options={[{ value: "", label: t("all") }, ...priorityOptions]} />
+    {#if labels.length}
+        <ValueSelector label={t("label")} value={query.labelId} change={(value) => { query.labelId = value; }}
+            options={[{ value: "", label: t("all") }, ...labels.map(({ id, name }) => ({ value: id, label: name }))]} />
+    {/if}
     {#if projects.length}
         <ValueSelector label={t("project")} value={query.project} change={(value) => { query.project = value; }}
             options={[{ value: "", label: t("all") }, ...projects.map((name) => ({ value: name, label: name }))]} />

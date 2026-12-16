@@ -4,6 +4,7 @@
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { Button } from "@milo-platform/ui/button";
+    import LabelSettings from "./label-settings.svelte";
     import CatalogSettings from "./catalog-settings.svelte";
     import type { TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
@@ -54,5 +55,5 @@
             <LoadingState message={t("loading")} />
         {/if}
     </SettingsGroup>
-    {#if !mobile}<CatalogSettings {client} {locale} {onChanged} />{/if}
+    {#if !mobile}<CatalogSettings {client} {locale} {onChanged} /><LabelSettings {client} {locale} {onChanged} />{/if}
 </SettingsContent>

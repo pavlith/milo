@@ -132,6 +132,24 @@
                 "title": "Delete status",
                 "titleKey": "deleteStatus",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.label-create",
+                "title": "New label",
+                "titleKey": "newLabel",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.label-edit",
+                "title": "Edit label",
+                "titleKey": "editLabel",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.label-delete",
+                "title": "Delete label",
+                "titleKey": "deleteLabel",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [
