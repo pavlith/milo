@@ -5,6 +5,7 @@
     import { Button } from "@milo-platform/ui/button";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
     import { ValueSelector } from "@milo-platform/view/filters";
     import { labelColors, type Label, type LabelColor, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
@@ -18,23 +19,30 @@
     let failed = $state(false);
     let editing = $state<Label>();
     let pending = $state<Label>();
+    let confirmation: ConfirmDialog;
+    let nameInput = $state<HTMLInputElement | null>(null);
     let name = $state("");
     let color = $state<LabelColor>("gray");
     let alive = true;
     const options = $derived(labelColors.map(value => ({ value, label: t(value) })));
     function clear() { editing = undefined; name = ""; color = "gray"; }
-    async function run(operation?: () => Promise<void>, changed?: () => void) {
+    async function run(operation?: () => Promise<void>, changed?: () => void, confirm = false) {
         if (busy) return;
         busy = true;
         failed = false;
+        let committed = false;
         try {
             if (operation) {
                 await operation();
+                committed = true;
                 if (alive) { changed?.(); onChanged?.(); }
             }
             const result = await client.labelCatalog();
             if (alive) { labels = result; ready = true; }
-        } catch { if (alive) failed = true; }
+        } catch (error) {
+            if (confirm && !committed) throw error;
+            if (alive) failed = true;
+        }
         finally { if (alive) busy = false; }
     }
     onMount(() => { void run(); return () => { alive = false; }; });
@@ -43,12 +51,12 @@
         const current = editing;
         if (value) void run(() => current ? client.editLabel(current, value, color) : client.createLabel(value, color), clear);
     }
-    function remove() {
+    async function remove() {
         const current = pending;
-        if (current) void run(() => client.deleteLabel(current), () => {
-            pending = undefined;
+        if (current) await run(() => client.deleteLabel(current), () => {
+            labels = labels.filter(({ id }) => id !== current.id);
             if (editing?.id === current.id) clear();
-        });
+        }, true);
     }
 </script>
 
@@ -65,24 +73,18 @@
                 <LabelChips labels={[label]} />
                 {#snippet actions()}
                     <Button variant="ghost" disabled={busy} onclick={() => { editing = label; name = label.name; color = label.color; }}>{t("editLabel")}</Button>
-                    <Button variant="ghost" disabled={busy} onclick={() => { pending = label; }}>{t("deleteLabel")}</Button>
+                    <Button variant="ghost" disabled={busy} onclick={(event) => { pending = label; confirmation.show(event.currentTarget); }}>{t("deleteLabel")}</Button>
                 {/snippet}
             </SettingsRow>
         {/each}
         <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); save(); }}>
-            <label>{t(editing ? "editLabel" : "newLabel")}<Input type="text" bind:value={name} maxlength={120} required disabled={busy} /></label>
+            <label>{t(editing ? "editLabel" : "newLabel")}<Input type="text" bind:ref={nameInput} bind:value={name} maxlength={120} required disabled={busy} /></label>
             <ValueSelector label={t("labelColor")} value={color} {options} change={(value) => { color = value; }} disabled={busy} />
             <Button type="submit" variant="primary" disabled={busy || !name.trim()}>{t("save")}</Button>
             {#if editing}<Button variant="outline" disabled={busy} onclick={clear}>{t("cancel")}</Button>{/if}
         </form>
-        {#if pending}
-            <SettingsRow>
-                {t("confirmCatalogDelete")} · {pending.name}
-                {#snippet actions()}
-                    <Button variant="outline" disabled={busy} onclick={remove}>{t("deleteLabel")}</Button>
-                    <Button variant="outline" disabled={busy} onclick={() => { pending = undefined; }}>{t("cancel")}</Button>
-                {/snippet}
-            </SettingsRow>
-        {/if}
     {/if}
 </SettingsGroup>
+<ConfirmDialog bind:this={confirmation} title={t("deleteLabel")} description={pending && t("deleteLabelConfirm", pending.name)}
+    confirmLabel={t("deleteLabel")} cancelLabel={t("cancel")} errorMessage={t("catalogDeleteFailed")}
+    confirm={remove} destructive fallback={() => nameInput ?? undefined} />

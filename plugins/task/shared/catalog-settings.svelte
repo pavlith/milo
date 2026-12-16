@@ -5,6 +5,7 @@
     import { Input } from "@milo-platform/ui/input";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
     import { ValueSelector } from "@milo-platform/view/filters";
     import { builtinStatus, statusCategories, statusLabel, type Project, type StatusCategory, type StatusDefinition, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
@@ -22,6 +23,9 @@
     let statusName = $state("");
     let category = $state<StatusCategory>("unstarted");
     let pending = $state<{ kind: "project"; value: Project } | { kind: "status"; value: StatusDefinition }>();
+    let confirmation: ConfirmDialog;
+    let projectInput = $state<HTMLInputElement | null>(null);
+    let statusInput = $state<HTMLInputElement | null>(null);
     let alive = true;
     const categories = $derived(statusCategories.map(value => ({ value, label: t(value) })));
 
@@ -29,17 +33,22 @@
         const [p, s] = await Promise.all([client.projectCatalog(), client.statusCatalog()]);
         if (alive) { projects = p; definitions = s; ready = true; }
     }
-    async function run(operation?: () => Promise<void>, changed?: () => void) {
+    async function run(operation?: () => Promise<void>, changed?: () => void, confirm = false) {
         if (busy) return;
         busy = true;
         failed = false;
+        let committed = false;
         try {
             if (operation) {
                 await operation();
+                committed = true;
                 if (alive) { changed?.(); onChanged?.(); }
             }
             await refresh();
-        } catch { if (alive) failed = true; }
+        } catch (error) {
+            if (confirm && !committed) throw error;
+            if (alive) failed = true;
+        }
         finally { if (alive) busy = false; }
     }
     onMount(() => { void run(); return () => { alive = false; }; });
@@ -57,14 +66,15 @@
         const current = statusEdit;
         void run(() => current ? client.editStatus(current, name, category) : client.createStatus(name, category), clearStatus);
     }
-    function remove() {
+    async function remove() {
         const current = pending;
         if (!current) return;
-        void run(() => current.kind === "project" ? client.deleteProject(current.value) : client.deleteStatus(current.value), () => {
-            pending = undefined;
+        await run(() => current.kind === "project" ? client.deleteProject(current.value) : client.deleteStatus(current.value), () => {
+            if (current.kind === "project") projects = projects.filter(({ id }) => id !== current.value.id);
+            else definitions = definitions.filter(({ id }) => id !== current.value.id);
             if (current.kind === "project" && projectEdit?.id === current.value.id) clearProject();
             if (current.kind === "status" && statusEdit?.id === current.value.id) clearStatus();
-        });
+        }, true);
     }
 </script>
 
@@ -81,14 +91,16 @@
                 {project.name}
                 {#snippet actions()}
                     <Button variant="ghost" disabled={busy} onclick={() => { projectEdit = project; projectName = project.name; }}>{t("rename")}</Button>
-                    <Button variant="ghost" disabled={busy} onclick={() => { pending = { kind: "project", value: project }; }}>{t("deleteProject")}</Button>
+                    <Button variant="ghost" disabled={busy} onclick={(event) => {
+                        pending = { kind: "project", value: project }; confirmation.show(event.currentTarget);
+                    }}>{t("deleteProject")}</Button>
                 {/snippet}
             </SettingsRow>
         {/each}
         <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); saveProject(); }}>
             <label>
                 {t(projectEdit ? "renameProject" : "newProject")}
-                <Input type="text" bind:value={projectName} maxlength={120} required disabled={busy} />
+                <Input type="text" bind:ref={projectInput} bind:value={projectName} maxlength={120} required disabled={busy} />
             </label>
             <div class="plugin-stack">
                 <Button type="submit" variant="primary" disabled={busy || !projectName.trim()}>{t("save")}</Button>
@@ -108,7 +120,9 @@
                         <small>{t("systemStatus")}</small>
                     {:else}
                         <Button variant="ghost" disabled={busy} onclick={() => { statusEdit = status; statusName = status.name; category = status.category; }}>{t("editStatus")}</Button>
-                        <Button variant="ghost" disabled={busy} onclick={() => { pending = { kind: "status", value: status }; }}>{t("deleteStatus")}</Button>
+                        <Button variant="ghost" disabled={busy} onclick={(event) => {
+                            pending = { kind: "status", value: status }; confirmation.show(event.currentTarget);
+                        }}>{t("deleteStatus")}</Button>
                     {/if}
                 {/snippet}
             </SettingsRow>
@@ -116,7 +130,7 @@
         <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); saveStatus(); }}>
             <label>
                 {t(statusEdit ? "editStatus" : "newStatus")}
-                <Input type="text" bind:value={statusName} maxlength={120} required disabled={busy} />
+                <Input type="text" bind:ref={statusInput} bind:value={statusName} maxlength={120} required disabled={busy} />
             </label>
             <ValueSelector label={t("category")} value={category} options={categories} change={(value) => { category = value; }} disabled={busy} />
             <Button type="submit" variant="primary" disabled={busy || !statusName.trim()}>{t("save")}</Button>
@@ -124,9 +138,7 @@
         </form>
     </SettingsGroup>
 {/if}
-{#if pending}
-    <SettingsGroup title={t("confirmCatalogDelete")} description={pending.value.name}>
-        <Button variant="outline" disabled={busy} onclick={remove}>{t(pending.kind === "project" ? "deleteProject" : "deleteStatus")}</Button>
-        <Button variant="outline" disabled={busy} onclick={() => { pending = undefined; }}>{t("cancel")}</Button>
-    </SettingsGroup>
-{/if}
+<ConfirmDialog bind:this={confirmation} title={t(pending?.kind === "status" ? "deleteStatus" : "deleteProject")}
+    description={pending && t(pending.kind === "project" ? "deleteProjectConfirm" : "deleteStatusConfirm", pending.value.name)}
+    confirmLabel={t(pending?.kind === "status" ? "deleteStatus" : "deleteProject")} cancelLabel={t("cancel")} errorMessage={t("catalogDeleteFailed")}
+    confirm={remove} destructive fallback={() => (pending?.kind === "status" ? statusInput : projectInput) ?? undefined} />

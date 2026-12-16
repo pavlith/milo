@@ -119,6 +119,7 @@
     "authorize": "Open Yandex authorization",
     "reauthorize": "Reauthorize",
     "disconnect": "Disconnect",
+    "disconnectConfirm": "Disconnect “{0}” and remove the saved credentials? Local files will stay in Milo.",
     "authorization": "The authorization has expired or been revoked. Reauthorize the account.",
     "clientID": "Yandex OAuth app ID",
     "authHelp": "Register a Yandex OAuth app with Disk read, write and storage-information permissions and https://oauth.yandex.ru/verification_code as a redirect URI.",

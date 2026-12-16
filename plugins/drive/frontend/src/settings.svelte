@@ -3,6 +3,7 @@
     import { SvelteMap, SvelteSet } from "svelte/reactivity";
     import { Button } from "@milo-platform/ui/button";
     import { FormField } from "@milo-platform/ui/form-field";
+    import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
     import { Input } from "@milo-platform/ui/input";
     import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { SettingsContent, SettingsGroup, SettingsRow, SettingsChoice, SettingsToggle } from "@milo-platform/ui/settings";
@@ -31,6 +32,9 @@
     let auth = $state(false);
     let failure = $state("");
     let notice = $state<Key>();
+    let disconnectConfirmation: ConfirmDialog;
+    let connectButton = $state<HTMLButtonElement | null>(null);
+    let disconnectError = $state("");
     type PreferenceKey = keyof Preferences;
     const saving = new SvelteSet<PreferenceKey>();
     const saveErrors = new SvelteMap<PreferenceKey, { message: string; retry: () => void }>();
@@ -81,6 +85,19 @@
         code = ""; address = ""; auth = false;
         await refresh();
     }
+    async function disconnect() {
+        busy = true;
+        disconnectError = "";
+        try {
+            await client.disconnect();
+        } catch (error) {
+            disconnectError = errorLabel(error, t);
+            throw error;
+        } finally { busy = false; }
+        clientSecret = ""; code = ""; address = ""; auth = false;
+        if (account) account = { status: "disconnected", picker: account.picker };
+        syncStatus = undefined;
+    }
     function toggleColumn(id: DriveColumn, checked: boolean) {
         if (!settings || id === "name") return;
         const columns = settings.columns ?? defaultDriveColumns;
@@ -128,13 +145,11 @@
                     <p>{t("usedSpace")} {sizeLabel(currentAccount.used, locale)} · {t("freeSpace")} {sizeLabel(Math.max(0, currentAccount.total - currentAccount.used), locale)}</p>
                 {/if}
                 {#snippet actions()}
-                    <Button disabled={busy} variant="outline" onclick={() => { auth = !auth; }}>
+                    <Button bind:ref={connectButton} disabled={busy} variant="outline" onclick={() => { auth = !auth; }}>
                         {t(currentAccount.status === "disconnected" || currentAccount.status === "keyring" ? "connect" : "reauthorize")}
                     </Button>
                     {#if currentAccount.status !== "disconnected" && currentAccount.status !== "keyring"}
-                        <Button disabled={busy} variant="outline" onclick={() => run(async () => {
-                            await client.disconnect(); clientSecret = ""; code = ""; address = ""; auth = false; await refresh();
-                        })}>{t("disconnect")}</Button>
+                        <Button disabled={busy} variant="outline" onclick={(event) => disconnectConfirmation.show(event.currentTarget)}>{t("disconnect")}</Button>
                     {/if}
                 {/snippet}
             </SettingsRow>
@@ -233,6 +248,10 @@
         </SettingsGroup>
     {/if}
 </SettingsContent>
+<ConfirmDialog bind:this={disconnectConfirmation} title={t("disconnect")}
+    description={t("disconnectConfirm", account?.login || account?.displayName || t("yandex"))}
+    confirmLabel={t("disconnect")} cancelLabel={t("cancel")} errorMessage={disconnectError || t("actionFailed")}
+    confirm={disconnect} destructive fallback={() => connectButton ?? undefined} />
 
 {#snippet option(key: "askDownload" | "foldersFirst" | "images" | "restoreFolder" | "confirmTrash", checked: boolean, disabled = false)}
     <SettingsToggle label={t(key)} {checked} disabled={disabled || saving.has(key)} change={value => patch(key, value)}>

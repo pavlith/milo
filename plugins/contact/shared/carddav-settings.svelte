@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { SettingsGroup, SettingsRow } from "@milo-platform/ui/settings";
+    import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
     import { FormField } from "@milo-platform/ui/form-field";
     import { Button } from "@milo-platform/ui/button";
     import { ErrorState } from "@milo-platform/ui/error-state";
@@ -15,7 +16,9 @@
     let status = $state.raw<CardDAVStatus>();
     let pending = $state(false);
     let failed = $state(false);
-    let disconnecting = $state(false);
+    let confirmation: ConfirmDialog;
+    let endpointInput = $state<HTMLInputElement | null>(null);
+    let disconnectJob: string | undefined;
     let lastJob = "";
     let request = 0;
     let busy = $derived(pending || status?.state === "running");
@@ -45,6 +48,25 @@
             if (!scope.signal.aborted && id === request) accept(result);
         } catch { if (!scope.signal.aborted && id === request) failed = true; }
         finally { if (!scope.signal.aborted) pending = false; }
+    }
+    async function disconnect() {
+        pending = true;
+        failed = false;
+        request++;
+        try {
+            let result = await client.cardDAV({ command: disconnectJob ? "status" : "disconnect" }, scope.signal);
+            disconnectJob ??= result.job;
+            while (result.job === disconnectJob && result.state === "running") {
+                accept(result);
+                await new Promise(resolve => setTimeout(resolve, 500));
+                scope.signal.throwIfAborted();
+                result = await client.cardDAV({ command: "status" }, scope.signal);
+            }
+            scope.signal.throwIfAborted();
+            accept(result);
+            disconnectJob = undefined;
+            if (result.account || result.state === "failed") throw Error("CardDAV disconnect failed");
+        } finally { if (!scope.signal.aborted) pending = false; }
     }
     function connect(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
         event.preventDefault();
@@ -77,23 +99,14 @@
             <InlineStatus message={t("carddavConnected")} />
             {#snippet actions()}
                 <Button variant="outline" disabled={busy} onclick={() => run({ command: "sync" })}>{t("carddavSync")}</Button>
-                <Button variant="ghost" disabled={busy} onclick={() => { disconnecting = true; }}>{t("carddavDisconnect")}</Button>
+                <Button variant="ghost" disabled={busy} onclick={(event) => confirmation.show(event.currentTarget)}>{t("carddavDisconnect")}</Button>
             {/snippet}
         </SettingsRow>
-        {#if disconnecting}
-            <SettingsRow>
-                <p>{t("carddavDisconnectHelp")}</p>
-                {#snippet actions()}
-                    <Button variant="outline" disabled={busy} onclick={() => { disconnecting = false; }}>{t("cancel")}</Button>
-                    <Button disabled={busy} onclick={() => { disconnecting = false; void run({ command: "disconnect" }); }}>{t("carddavDisconnect")}</Button>
-                {/snippet}
-            </SettingsRow>
-        {/if}
     {:else if status}
         <form class="milo-form carddav-form" onsubmit={connect}>
             <FormField label={t("carddavEndpoint")} required>
                 {#snippet children(control)}
-                    <input {...control} name="endpoint" type="url" required maxlength="1024" placeholder="https://…" disabled={busy} autocomplete="off" />
+                    <input {...control} bind:this={endpointInput} name="endpoint" type="url" required maxlength="1024" placeholder="https://…" disabled={busy} autocomplete="off" />
                 {/snippet}
             </FormField>
             <FormField label={t("carddavUsername")} required>
@@ -125,6 +138,10 @@
         </SettingsRow>
     {/if}
 </SettingsGroup>
+<ConfirmDialog bind:this={confirmation} title={t("carddavDisconnect")} description={status?.account &&
+    status.account.username + " · " + t("carddavDisconnectHelp")} confirmLabel={t("carddavDisconnect")}
+    cancelLabel={t("cancel")} errorMessage={t("carddavFailed")} confirm={disconnect} destructive
+    fallback={() => endpointInput ?? undefined} />
 
 <style>
     .carddav-form { display: grid; gap: var(--milo-space-3); min-inline-size: 0; }
