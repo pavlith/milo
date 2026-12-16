@@ -1,4 +1,5 @@
 <script lang="ts">
+    import TaskRelations from "../../shared/task-relations.svelte";
     import LabelChips from "../../shared/label-chips.svelte";
     import type { connect } from "@milo-platform/plugin-ui";
     import { Button } from "@milo-platform/ui/button";
@@ -64,6 +65,7 @@
             {#if task.updated}<AttributePresenter label={t("updated")} text={updatedFormatter.format(new Date(task.updated))} />{/if}
         </PropertyList>
         </PropertySection>
+        <TaskRelations {client} taskId={task.id} {locale} readOnly onExternalChange={bridge.onDataChanged} />
         {#if task.notes}
             <PropertySection title={t("notes")}>
                 <p class="task-notes-preview">{task.notes}</p>

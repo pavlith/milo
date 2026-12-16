@@ -32,10 +32,13 @@ func Handler() milo.Handler {
 			"view-save":      local.ActionJSON((*Store).SaveView),
 			"view-delete":    local.ActionJSON((*Store).DeleteView),
 			"patch":          local.ActionJSON((*Store).PatchTasks),
+			"relation-add":   local.ActionJSON((*Store).AddRelation),
+			"relation-remove": local.ActionJSON((*Store).RemoveRelation),
 		},
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
 			"list":        local.DataJSON((*Store).List),
 			"statusCounts": local.DataJSON((*Store).StatusCounts),
+			"relations": local.DataJSON(func(s *Store, ctx context.Context, req taskID) ([]Relation, error) { return s.Relations(ctx, req.ID) }),
 			"preferences": local.DataJSON((*Store).Preferences),
 			"get": local.DataJSON(func(s *Store, ctx context.Context, request taskID) (*Task, error) {
 				return s.Get(ctx, request.ID)

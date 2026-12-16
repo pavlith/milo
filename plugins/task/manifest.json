@@ -17,7 +17,8 @@
         "action.invoke",
         "data.query",
         "notify.publish",
-        "search.register"
+        "search.register",
+        "integration.call"
     ],
     "localization": {
         "en": "locale/en.json",
@@ -174,6 +175,18 @@
                 "title": "Change task properties",
                 "titleKey": "patchTasks",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.relation-add",
+                "title": "Add relation",
+                "titleKey": "addRelation",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.relation-remove",
+                "title": "Remove relation",
+                "titleKey": "removeRelation",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [
@@ -206,6 +219,34 @@
                 "order": 40,
                 "description": "Configure the default task view.",
                 "descriptionKey": "settingsDescription"
+            }
+        ]
+    },
+    "capabilities": {
+        "requires": [
+            {
+                "id": "contacts.directory",
+                "version": 1,
+                "operations": [
+                    "search",
+                    "open"
+                ]
+            },
+            {
+                "id": "mail.references",
+                "version": 1,
+                "operations": [
+                    "search",
+                    "open"
+                ]
+            },
+            {
+                "id": "drive.references",
+                "version": 1,
+                "operations": [
+                    "search",
+                    "open"
+                ]
             }
         ]
     }

@@ -3,6 +3,7 @@
     import { Checkbox } from "@milo-platform/ui/checkbox";
     import { EntityBadge, EntityLink } from "@milo-platform/view/presentation";
     import { ContentHeader } from "@milo-platform/ui/section";
+    import TaskRelations from "./task-relations.svelte";
     import LabelChips from "./label-chips.svelte";
     import { Input } from "@milo-platform/ui/input";
     import { Toolbar } from "@milo-platform/ui/toolbar";
@@ -339,6 +340,10 @@
                 </ListView>
                 {#if children.next}<Button variant="outline" disabled={children.loading} onclick={children.more}>{t("more")}</Button>{/if}
             </section>
+            {#if !mobile}
+                <TaskRelations {client} taskId={current.id} {locale} disabled={busy || dirty || conflict}
+                    onChanged={onDataChanged} {onExternalChange} />
+            {/if}
         {/if}
     {/if}
     <ConfirmDialog bind:this={confirm} title={t("remove")} description={t("confirmRemove")}

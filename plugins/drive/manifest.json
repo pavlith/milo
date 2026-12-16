@@ -18,7 +18,8 @@
         "data.query",
         "notify.publish",
         "search.register",
-        "file.save"
+        "file.save",
+        "integration.provide"
     ],
     "localization": {
         "en": "locale/en.json",
@@ -194,5 +195,24 @@
             "info": "pavlith.drive.export-info",
             "read": "pavlith.drive.export-read"
         }
-    ]
+    ],
+    "capabilities": {
+        "provides": [
+            {
+                "id": "drive.references",
+                "version": 1,
+                "operations": [
+                    {
+                        "name": "search",
+                        "handler": "pavlith.drive.reference-search"
+                    },
+                    {
+                        "name": "open",
+                        "handler": "pavlith.drive.reference-open",
+                        "action": "pavlith.drive.open"
+                    }
+                ]
+            }
+        ]
+    }
 }

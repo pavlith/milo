@@ -12,6 +12,19 @@ export type LabelColor = typeof labelColors[number];
 export type Label = { id: string; name: string; color: LabelColor };
 export const maxTaskLabels = 32;
 export const maxTaskSelection = 64;
+export const relationKinds = ["blocks", "blockedBy", "related", "contact", "mail", "drive"] as const;
+export type RelationKind = typeof relationKinds[number];
+export type Relation = { id: string; kind: RelationKind; target: string; title: string; status?: string };
+export type RelationTarget = { id: string; name: string };
+const relationCapabilities = { contact: { id: "contacts.directory", version: 1 }, mail: { id: "mail.references", version: 1 }, drive: { id: "drive.references", version: 1 } };
+function externalCapability(kind: RelationKind) { return kind === "contact" || kind === "mail" || kind === "drive" ? relationCapabilities[kind] : undefined; }
+function linkTitle(name: string, id: string) {
+    const clean = name.replace(/\p{Cc}/gu, " ").trim() || id;
+    let title = "";
+    const encoder = new TextEncoder();
+    for (const point of clean) { if (encoder.encode(title + point).length > 220) break; title += point; }
+    return title.trim() || id;
+}
 export type PatchField = "status" | "priority" | "due";
 export type Project = { id: string; name: string };
 export const statusCategories = ["backlog", "unstarted", "started", "completed", "cancelled"] as const;
@@ -120,6 +133,25 @@ export function taskClient(transport: OwnedTransport) {
         patch: (tasks: readonly Ref[], field: PatchField, value: string) => mutate("patch", { tasks: tasks.map(ref), field, value }),
         quickCreate: (title: string, defaults: Partial<Pick<Task, "projectId" | "status" | "priority" | "due" | "labelIds">>) =>
             mutate("save", { ...newTask(resourceID()), ...defaults, title }),
+        relations: (id: string, signal?: AbortSignal) => query<Relation[]>("relations", { id }, signal),
+        async relationTargets(kind: RelationKind, search: string, signal?: AbortSignal): Promise<RelationTarget[]> {
+            const capability = externalCapability(kind);
+            if (!capability) {
+                const page = await query<{ items: Task[] }>("list", { ...filters(), search }, signal);
+                return page.items.map(item => ({ id: item.id, name: item.title }));
+            }
+            const api = transport.integrations;
+            if (!api || !await api.available(capability, "search", signal)) throw Error("Provider unavailable");
+            return api.call<RelationTarget[]>(capability, "search", { search }, signal);
+        },
+        addRelation: (taskId: string, kind: RelationKind, target: RelationTarget) => mutate("relation-add", { taskId, id: resourceID(), kind, target: target.id, title: linkTitle(target.name, target.id) }),
+        removeRelation: (taskId: string, id: string) => mutate("relation-remove", { taskId, id }),
+        async openRelation(relation: Relation) {
+            const capability = externalCapability(relation.kind);
+            if (!capability) { await open("open", relation.target); return; }
+            const api = transport.integrations;
+            if (!api || !await api.available(capability, "open") || !await api.open(capability, "open", { id: relation.target })) throw Error("Resource unavailable");
+        },
         remove: (task: Ref) => mutate("delete", ref(task)),
         open: (id: string) => open("open", id),
         create: (parent = "") => open("open", "new:" + resourceID() + (parent ? ":" + parent : "")),

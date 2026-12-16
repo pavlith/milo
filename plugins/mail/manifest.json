@@ -173,7 +173,9 @@
                 "titleKey": "compose",
                 "target": "pavlith.mail.sidebar",
                 "action": "pavlith.mail.open-draft",
-                "args": { "resource": "{newId}" },
+                "args": {
+                    "resource": "{newId}"
+                },
                 "placement": "create"
             }
         ],
@@ -214,6 +216,21 @@
                         "name": "draft",
                         "handler": "pavlith.mail.compose-recipient",
                         "action": "pavlith.mail.open-draft"
+                    }
+                ]
+            },
+            {
+                "id": "mail.references",
+                "version": 1,
+                "operations": [
+                    {
+                        "name": "search",
+                        "handler": "pavlith.mail.reference-search"
+                    },
+                    {
+                        "name": "open",
+                        "handler": "pavlith.mail.reference-open",
+                        "action": "pavlith.mail.open-message"
                     }
                 ]
             }

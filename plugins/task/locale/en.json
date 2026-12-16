@@ -149,5 +149,20 @@
     "noLabels": "No labels yet. Manage labels in Settings.",
     "taskConflict": "This task changed or was deleted in another view. Your draft is preserved. Discard changes to load the latest version.",
     "taskRefreshFailed": "Could not check the latest task data. Retry before continuing.",
-    "savedSnapshot": "Saved task · unsaved editor changes are not shown here."
+    "savedSnapshot": "Saved task · unsaved editor changes are not shown here.",
+    "relations": "Relations",
+    "blocks": "Blocks",
+    "blockedBy": "Blocked by",
+    "related": "Related to",
+    "contact": "Contact",
+    "mail": "Email",
+    "drive": "Drive item",
+    "addRelation": "Add relation",
+    "removeRelation": "Remove relation",
+    "relationKind": "Relation type",
+    "relationHelp": "Links are saved separately. Save task edits before changing relations. Removing a link does not delete the linked item.",
+    "noRelations": "No linked tasks or resources.",
+    "searchRelation": "Search for a task or resource",
+    "relationSearchFailed": "Search failed or the provider is unavailable.",
+    "relationActionFailed": "Could not change or open this relation. The resource may be unavailable, the link may already exist, or the dependency may form a cycle."
 }

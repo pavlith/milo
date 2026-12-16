@@ -20,6 +20,10 @@ func DesktopHandler() milo.Handler {
 
 func handler(open func(context.Context, string) (*Store, error), desktop bool) milo.Handler {
 	operations := local.Operations[*Store]{
+		Integrations: map[string]func(*Store, context.Context, json.RawMessage) (protocol.IntegrationResult, error){
+			"reference-search": searchReferences,
+			"reference-open": openReference,
+		},
 		Actions: map[string]func(*Store, context.Context, map[string]string) error{
 			"folder":        local.ActionJSON((*Store).Folder),
 			"move":          local.ActionJSON((*Store).Move),

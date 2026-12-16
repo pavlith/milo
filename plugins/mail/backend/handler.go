@@ -89,6 +89,8 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 		},
 		Integrations: map[string]func(context.Context, json.RawMessage) (protocol.IntegrationResult, error){
 			ID + ".compose-recipient": jobs.composeRecipient(current),
+			ID + ".reference-search": messageReferences(current, false),
+			ID + ".reference-open": messageReferences(current, true),
 		},
 		Actions: map[string]func(context.Context, map[string]string) error{
 			ID + ".imap-add":      jobs.action(current, "add"),

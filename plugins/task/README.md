@@ -137,3 +137,24 @@ The existing Secondary Sidebar Inspector displays only saved values, including
 parent, child count, updated time, labels and notes. There is no second editable
 sidebar or competing save path. No migration or SDK change; mobile retains
 the existing form presentation.
+
+## Schema version 8: relations and linked resources
+
+Task edges have independent identities. A directed blocks edge is shown as
+blockedBy from its target; related is symmetric and canonicalized. A recursive
+query rejects dependency cycles. Self links, duplicate edges and more than
+64 incident links per task are rejected. Deleting a task cascades its edges
+and resource references, not other tasks or resources. Relations are edited
+only after saving the current task draft and do not rewrite task revisions.
+
+External links contain an opaque provider ID and a short cached title, not a
+copy of a resource. Task uses public, versioned capabilities: contacts.directory
+v1 (existing), mail.references v1 and drive.references v1. The providers validate
+search/open and return host-routed actions. Mail searches local subjects/senders,
+uses local message row identity and resolves the current folder on open; remote
+moves/resync can invalidate a row. Drive searches local entries only, not cloud
+accounts. Deleted or inactive resources produce an unavailable error and the
+link can be removed. No cross-plugin SQL or raw cross-plugin action invocation.
+Inspector displays links read-only. The Android presentation is unchanged.
+
+Provider regression tests cover Mail local-row moves and deletion, and Drive rename and ancestor trash visibility.
