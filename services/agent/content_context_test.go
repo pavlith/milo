@@ -7,9 +7,11 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/sdk/go/protocol"
@@ -102,6 +104,35 @@ func TestContentNativeEgressAndHistory(t *testing.T) {
 	}
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/responses" {
+			requests.Add(1)
+			var payload struct {
+				Model        string `json:"model"`
+				Instructions string `json:"instructions"`
+				Input        []struct {
+					Type   string `json:"type"`
+					Output string `json:"output"`
+				} `json:"input"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+				t.Error(err)
+				http.Error(w, "bad", 400)
+				return
+			}
+			if payload.Model != "test-subscription" || r.Header.Get("Authorization") != "Bearer mock-access" ||
+				strings.Contains(payload.Instructions, "PRIVATE-EXCERPT") || len(payload.Input) == 0 {
+				t.Errorf("unexpected subscription transport request: %+v", payload)
+			} else {
+				last := payload.Input[len(payload.Input)-1]
+				if last.Type != "function_call_output" || !strings.Contains(last.Output, "PRIVATE-EXCERPT") ||
+					!strings.Contains(last.Output, `"fragmentId":"notes"`) || strings.Contains(last.Output, "mock-access") {
+					t.Errorf("unexpected subscription context: %+v", last)
+				}
+			}
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = w.Write([]byte(event(`{"type":"response.completed","response":{"status":"completed","output":[{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"Hello"}]}]}}`)))
+			return
+		}
 		var payload struct {
 			Messages []message `json:"messages"`
 		}
@@ -163,5 +194,39 @@ func TestContentNativeEgressAndHistory(t *testing.T) {
 	raw, _ = json.Marshal(c)
 	if reply, err = w.Complete(t.Context(), string(raw)); err != nil || strings.Contains(reply, "PRIVATE-EXCERPT") || reads != 2 || requests.Load() != 3 {
 		t.Fatal("content replay", err, reads, requests.Load())
+	}
+
+	localEndpoint, err := url.Parse(server.URL + "/responses")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.client = &http.Client{Transport: mockTransport(func(req *http.Request) (*http.Response, error) {
+		if req.URL.String() != resource+"/responses" {
+			return nil, errors.New("unexpected subscription destination")
+		}
+		request := req.Clone(req.Context())
+		request.URL = localEndpoint
+		return server.Client().Transport.RoundTrip(request)
+	})}
+	w.accounts = &accountStore{directory: t.TempDir(), client: w.client}
+	accountData, err := w.accounts.load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	accountData.Accounts = []account{{
+		ClientID: "oaiapp_test", Subject: "test-subject", Expiry: time.Now().Add(time.Hour),
+		Tokens: tokens{Access: "mock-access", Refresh: "mock-refresh", Type: "Bearer", Scope: requestedScopes, Expires: 3600},
+	}}
+	if err := w.accounts.save(accountData); err != nil {
+		t.Fatal(err)
+	}
+	c = contentCompletion(t)
+	c.ResourceContext.Relations = false
+	c.Provider, c.Account, c.Model = "chatgpt", "oaiapp_test", "test-subscription"
+	c.ResourceContext.Recipient = contextRecipient{Provider: c.Provider, Account: c.Account, Model: c.Model}
+	raw, _ = json.Marshal(c)
+	if reply, err = w.Complete(t.Context(), string(raw)); err != nil || !strings.Contains(reply, "PRIVATE-EXCERPT") ||
+		strings.Contains(reply, "TASK-EXCERPT") || reads != 3 || requests.Load() != 4 {
+		t.Fatal("subscription content receipt", reply, err, reads, requests.Load())
 	}
 }
