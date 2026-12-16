@@ -8,6 +8,8 @@
     import { checkedContent } from "@milo-platform/editor/schema";
     import { emptyDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
     import { documentResource, type DocumentClient, type Ref } from "./client";
+    import { assignBlockIDs, hasUnassignedBlocks } from "@milo-platform/editor/blocks";
+    import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import { translator, type Locale } from "./i18n";
 
     let { client, locale, resource, onDirty, onTitle, onChanged, onClose }: {
@@ -38,6 +40,7 @@
     let confirmDelete: ConfirmDialog;
     let confirmReload: ConfirmDialog;
     let dirty = $derived(!!ref && (ref.revision === 0 || JSON.stringify([title, content]) !== original));
+    let canSave = $derived(dirty || hasUnassignedBlocks(content));
     let validTitle = $derived(!!title.trim() && new TextEncoder().encode(title.trim()).length <= 220 && !/\p{Cc}/u.test(title));
     $effect(() => onDirty(dirty || busy));
 
@@ -75,11 +78,15 @@
     }
 
     async function save() {
-        if (!ref || busy || blocked || !dirty || !validTitle) return;
+        if (!ref || busy || blocked || !canSave || !validTitle) return;
         const expected = ref;
         const name = title.trim();
         let body: RichDocument;
-        try { body = {version: 1, content: checkedContent(content) as RichDocument["content"]}; serializeDocument(body); }
+        try {
+            const identified = assignBlockIDs(content, resourceID);
+            body = {version: 1, content: checkedContent(identified) as RichDocument["content"]};
+            serializeDocument(body);
+        }
         catch { status = "unsupported"; return; }
         busy = true;
         status = undefined;
@@ -120,7 +127,7 @@
     {#if loading}<p role="status">{t("loading")}</p>
     {:else if ref}
         <Toolbar aria-label={t("title")}>
-            <Button size="sm" disabled={busy || blocked || !dirty || !validTitle} onclick={save}>{t("save")}</Button>
+            <Button size="sm" disabled={busy || blocked || !canSave || !validTitle} onclick={save}>{t("save")}</Button>
             <Button size="sm" variant="outline" disabled={busy} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmReload.show(event.currentTarget)}>{t("reload")}</Button>
             {#if ref.revision > 0}
                 <Button size="sm" variant="outline" disabled={busy || blocked} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("remove")}</Button>

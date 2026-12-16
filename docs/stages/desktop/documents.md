@@ -98,6 +98,47 @@ and manifest expose only title metadata to search and Knowledge. D02
 block allocation, graph projection, folders and collections are not
 included. No production installation or browser acceptance is claimed.
 
+## D02a — persistent text-block identities
+
+The body remains the authoritative Tiptap JSON; migration 2 creates a
+transactional document_blocks identity catalog. Paragraph, heading and code
+blocks (including nested text blocks) acquire 32-character random lowercase
+hex IDs at explicit save, with a backend fallback for older clients. The
+frontend assigns them before the checked transfer so its saved snapshot
+matches the stored body. An unchanged legacy body may be explicitly saved
+to allocate missing IDs. Existing IDs and unknown extension data are
+preserved; other structural node types are not addressable yet.
+
+Document revision CAS, body write and identity catalog update share one
+SQLite transaction. An ID is globally reserved to its original document;
+a collision with another document aborts the whole write. Removing a block
+or deleting a document marks the identity inactive. Explicit restoration of
+the same ID in the same live document is allowed for undo; cross-document
+moves and aliases are not implemented. Reordering changes the ordinal,
+not the address.
+
+On activation the resume-safe backfill indexes IDs already present in
+legacy live bodies, one document per transaction. It does not change their
+body, timestamp or revision and does not invent IDs for missing blocks.
+Conflicting legacy IDs fail activation rather than silently reassigning
+identity. A large legacy workspace can take time to backfill; no background
+worker is added. Rebuild the updated plugin before opening the migrated
+database; older builds cannot open schema 2.
+
+Knowledge resolve now accepts document and block resource types. A block
+uses `milo://pavlith.document/block/<id>`; metadata contains only the
+document title, kind/ordinal and owning document revision, not block text.
+Removed identities return authoritative missing. No block content, AI
+tool, outgoing snapshot or auto-indexing is exposed yet. D02b will add
+explicit resource-reference relations, block navigation and validation of
+split/merge, paste and undo behavior. Tables and collections need separate
+identity policies.
+
+Added tests for allocation, nested blocks, rollback on collisions, removed
+identities, same-document restore, persistence, migration and projection
+privacy. The transfer roundtrip fixture includes an explicit block ID:
+allocation of a missing ID is a deliberate save-time normalization.
+
 ## Verification
 
 D01a adds store, persistence, stale revision, tombstone, pagination,

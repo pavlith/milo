@@ -32,6 +32,15 @@ export function blockIDs(document: RichDocument): Set<string> {
     return ids;
 }
 
+// Whether an explicit save can assign identities to a legacy/draft body.
+export function hasUnassignedBlocks(document: RichDocument): boolean {
+    let missing = false;
+    visit(document.content, node => {
+        if (isAddressableBlock(node.type) && node.attrs?.blockId == null) missing = true;
+    });
+    return missing;
+}
+
 // Explicit allocation at the storage/import boundary, not on editor mount.
 // The domain owns the allocator and persists the returned document atomically.
 // Never silently repair duplicate IDs from a persisted document.

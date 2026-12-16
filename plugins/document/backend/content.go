@@ -192,26 +192,34 @@ func validateNode(value any, root bool, ids map[string]bool) error {
 // ValidateContent checks bounded JSON, exact envelope, text-block identity
 // and reference syntax. A reference is never an authorization grant.
 func ValidateContent(raw json.RawMessage) error {
+	_, err := validatedContent(raw)
+	return err
+}
+
+func validatedContent(raw json.RawMessage) (map[string]any, error) {
 	if len(raw) == 0 || len(raw) > MaxContentBytes || !utf8.Valid(raw) {
-		return local.Invalid()
+		return nil, local.Invalid()
 	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	count := 0
 	value, err := decodeValue(decoder, 0, &count)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return local.Invalid()
+		return nil, local.Invalid()
 	}
 	envelope, ok := value.(map[string]any)
 	if !ok || !only(envelope, "version", "content") {
-		return local.Invalid()
+		return nil, local.Invalid()
 	}
 	version, ok := envelope["version"].(json.Number)
 	if !ok || version != "1" {
-		return local.Invalid()
+		return nil, local.Invalid()
 	}
-	return validateNode(envelope["content"], true, make(map[string]bool))
+	if err := validateNode(envelope["content"], true, make(map[string]bool)); err != nil {
+		return nil, err
+	}
+	return envelope, nil
 }

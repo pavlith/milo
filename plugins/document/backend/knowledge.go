@@ -9,23 +9,40 @@ import (
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
-// ResolveKnowledge prepares the host-only document provider. Registration
-// belongs to the installable plugin manifest in the next increment.
+// ResolveKnowledge exports only live metadata of documents and persisted
+// addressable text blocks; neither the body nor block text is returned.
 func (s *Store) ResolveKnowledge(ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
 	var ref protocol.ResourceRef
-	if protocol.Decode(input, &ref) != nil || !ref.Valid() || ref.Owner != ID ||
-		ref.Type != "document" || !local.ValidID(ref.ID) {
+	if protocol.Decode(input, &ref) != nil || !ref.Valid() || ref.Owner != ID || !local.ValidID(ref.ID) {
 		return protocol.IntegrationResult{}, local.Invalid()
 	}
-	item, err := s.Metadata(ctx, ref.ID)
-	if err != nil {
-		return protocol.IntegrationResult{}, err
-	}
 	result := protocol.ResourceLookup{Status: "missing"}
-	if item != nil {
+	var title string
+	var revision int
+	switch ref.Type {
+	case "document":
+		item, err := s.Metadata(ctx, ref.ID)
+		if err != nil {
+			return protocol.IntegrationResult{}, err
+		}
+		if item != nil {
+			title, revision = item.Title, item.Revision
+		}
+	case "block":
+		item, err := s.BlockMetadata(ctx, ref.ID)
+		if err != nil {
+			return protocol.IntegrationResult{}, err
+		}
+		if item != nil {
+			title, revision = item.Title, item.Revision
+		}
+	default:
+		return protocol.IntegrationResult{}, local.Invalid()
+	}
+	if revision > 0 {
 		result.Status = "found"
 		result.Resource = &protocol.ResourceProjection{
-			Ref: ref, Title: item.Title, Revision: strconv.Itoa(item.Revision),
+			Ref: ref, Title: title, Revision: strconv.Itoa(revision),
 		}
 	}
 	value, err := json.Marshal(result)

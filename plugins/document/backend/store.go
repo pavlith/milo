@@ -48,11 +48,16 @@ func (s *Store) Close() error {
 }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", []string{schema})
+	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", []string{schema, blockSchema})
 	if err != nil {
 		return nil, err
 	}
-	return &Store{DB: db, drafts: make(map[string]*draft)}, nil
+	s := &Store{DB: db, drafts: make(map[string]*draft)}
+	if err := s.backfillBlocks(ctx); err != nil {
+		_ = s.Close()
+		return nil, err
+	}
+	return s, nil
 }
 
 type Ref struct {
@@ -130,16 +135,25 @@ func (s *Store) Save(ctx context.Context, request SaveRequest) error {
 	if !validSaveHeader(request.Ref, title) {
 		return local.Invalid()
 	}
-	if err := ValidateContent(request.Content); err != nil {
+	body, entries, err := prepareBlocks(request.Content, true)
+	if err != nil {
 		return err
 	}
 	now := time.Now().UnixMilli()
-	if request.Revision == 0 {
-		return local.Changed(s.ExecContext(ctx, `INSERT INTO documents(id,title,title_key,content,revision,created,updated)
- VALUES(?,?,?,?,1,?,?) ON CONFLICT(id) DO NOTHING`, request.ID, title, strings.ToLower(title), string(request.Content), now, now))
-	}
-	return local.Changed(s.ExecContext(ctx, `UPDATE documents SET title=?,title_key=?,content=?,revision=revision+1,updated=?
- WHERE id=? AND revision=? AND deleted=0`, title, strings.ToLower(title), string(request.Content), now, request.ID, request.Revision))
+	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+		var err error
+		if request.Revision == 0 {
+			err = local.Changed(tx.ExecContext(ctx, `INSERT INTO documents(id,title,title_key,content,revision,created,updated,blocks_indexed)
+ VALUES(?,?,?,?,1,?,?,1) ON CONFLICT(id) DO NOTHING`, request.ID, title, strings.ToLower(title), string(body), now, now))
+		} else {
+			err = local.Changed(tx.ExecContext(ctx, `UPDATE documents SET title=?,title_key=?,content=?,revision=revision+1,updated=?,blocks_indexed=1
+ WHERE id=? AND revision=? AND deleted=0`, title, strings.ToLower(title), string(body), now, request.ID, request.Revision))
+		}
+		if err != nil {
+			return err
+		}
+		return replaceBlocks(ctx, tx, request.ID, entries)
+	})
 }
 
 // Delete retains a small identity tombstone but removes the body and title
@@ -148,8 +162,13 @@ func (s *Store) Delete(ctx context.Context, ref Ref) error {
 	if !local.ValidID(ref.ID) || ref.Revision < 1 {
 		return local.Invalid()
 	}
-	return local.Changed(s.ExecContext(ctx, `UPDATE documents SET deleted=1,title='',title_key='',content='{}',
- revision=revision+1,updated=? WHERE id=? AND revision=? AND deleted=0`, time.Now().UnixMilli(), ref.ID, ref.Revision))
+	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+		if err := local.Changed(tx.ExecContext(ctx, `UPDATE documents SET deleted=1,title='',title_key='',content='{}',
+ revision=revision+1,updated=?,blocks_indexed=1 WHERE id=? AND revision=? AND deleted=0`, time.Now().UnixMilli(), ref.ID, ref.Revision)); err != nil {
+			return err
+		}
+		return replaceBlocks(ctx, tx, ref.ID, nil)
+	})
 }
 
 type ListRequest struct {

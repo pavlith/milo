@@ -35,7 +35,7 @@ func TestChunkedDocumentRoundTrip(t *testing.T) {
 	must(t, err)
 	defer s.Close()
 	id, transfer := strings.Repeat("a", 32), strings.Repeat("b", 32)
-	body := []byte(`{"version":1,"content":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"` + strings.Repeat("🚀文", 20000) + `"}]}]}}`)
+	body := []byte(`{"version":1,"content":{"type":"doc","content":[{"type":"paragraph","attrs":{"blockId":"cccccccccccccccccccccccccccccccc"},"content":[{"type":"text","text":"` + strings.Repeat("🚀文", 20000) + `"}]}]}}`)
 	req := beginRequest(id, transfer, 0, body)
 	writeAll(t, s, req, body)
 	h, err := s.ReadHeader(ctx, id)

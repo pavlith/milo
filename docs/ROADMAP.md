@@ -4,6 +4,8 @@
 
 ## Active work
 
+- D02a adds durable text-block IDs and a transactional identity catalog to Documents, with legacy backfill and metadata-only block resolution. Graph relations and block navigation remain D02b. [Documents stage](stages/desktop/documents.md#d02a--persistent-text-block-identities)
+
 - D01b.2 adds the independent Documents Linux manifest, sidebar and Huly editor, bounded transfer client and packaging with Huly source notices. Build and native acceptance pending. [Documents stage](stages/desktop/documents.md)
 
 - D01b.1 adds bounded document read/write transfers and independent SDK subprocess handlers. Manifest, Huly UI and packaging remain D01b.2. [Documents stage](stages/desktop/documents.md#d01b1-bounded-sdk-transport)

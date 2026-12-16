@@ -24,7 +24,7 @@ func TestStoreRevisionPersistenceAndDeletion(t *testing.T) {
 	s, err := Open(ctx, dir)
 	must(t, err)
 	id := strings.Repeat("a", 32)
-	content := json.RawMessage(`{"version":1,"content":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"private body"}]}]}}`)
+	content := json.RawMessage(`{"version":1,"content":{"type":"doc","content":[{"type":"paragraph","attrs":{"blockId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},"content":[{"type":"text","text":"private body"}]}]}}`)
 	req := SaveRequest{Ref: Ref{ID: id}, Title: "  Project  ", Content: content}
 	must(t, s.Save(ctx, req))
 	if err := s.Save(ctx, req); err == nil {
