@@ -201,9 +201,8 @@
 .contact-form-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--milo-space-4); }
 .contact-form-wide { grid-column: 1 / -1; min-inline-size: 0; }
 .contact-editor :is(input:not([type="checkbox"]), textarea, select) { inline-size: 100%; }
-.contact-editor :is(label, legend, .contact-field-label) { color: var(--muted-foreground); }
+.contact-editor :is(label, legend) { color: var(--muted-foreground); }
 .contact-editor label > span[aria-hidden="true"] { display: inline; }
-.contact-organizer { display: grid; gap: var(--milo-space-2); align-content: start; }
 .contact-organization-control { display: flex; align-items: center; gap: var(--milo-space-2); }
 .contact-org-trigger { flex: 1; min-inline-size: 0; justify-content: flex-start; }
 .contact-org-trigger span { overflow: hidden; text-overflow: ellipsis; }
