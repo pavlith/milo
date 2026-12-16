@@ -5,7 +5,7 @@ import { getSchema } from "@tiptap/core";
 import { AllSelection, EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { history, undo, redo } from "@tiptap/pm/history";
 import { editorKit, checkedContent } from "../src/schema.ts";
-import { blockAction, moveBlocks, selectedBlocks, turnBlocksInto } from "../src/block-actions.ts";
+import { blockAction, moveBlocks, selectedBlocks, setBlockBackground, turnBlocksInto } from "../src/block-actions.ts";
 import { serializeBlocks, deserializeBlocks, pasteBlocks } from "../src/block-clipboard.ts";
 import { BlockIdentity } from "../src/extensions.ts";
 import { assignBlockIDs, blockIDs } from "../src/blocks.ts";
@@ -216,4 +216,20 @@ test("slash commands keep a shared order for category display, search and keyboa
     assert.deepEqual(filterSlash("заголовок 2", labels), ["heading2"]);
     assert.deepEqual(filterSlash("база данных", labels), ["collection"]);
     assert.equal(all[moveSlash(0, -1, all.length)], "collection");
+});
+
+test("color formatting preserves block identity and validates the stored palette", () => {
+    const text = schema.text("Colored", [schema.marks.textColor.create({color: "blue"}), schema.marks.highlight.create({color: "amber"})]);
+    const state = stateFor(schema.nodes.paragraph.create({blockId: first}, text));
+    const colored = state.apply(setBlockBackground(state, "green"));
+    assert.deepEqual(ids(colored), [first]);
+    const heading = colored.apply(turnBlocksInto(colored, "heading"));
+    assert.equal(heading.doc.firstChild.attrs.background, "green");
+    assert.equal(heading.doc.firstChild.firstChild.marks.length, 2);
+    checkedContent({version: 1, content: heading.doc.toJSON()});
+    const cleared = heading.apply(setBlockBackground(heading, null));
+    assert.equal(cleared.doc.firstChild.attrs.background, null);
+    const invalid = heading.doc.toJSON();
+    invalid.content[0].content[0].marks[0].attrs = {color: "url(https://example.test/)"};
+    assert.throws(() => checkedContent({version: 1, content: invalid}));
 });

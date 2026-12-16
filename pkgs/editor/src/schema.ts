@@ -5,7 +5,7 @@ import { Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import { columnResizing } from "@tiptap/pm/tables";
 import { blockIDs } from "@milo-platform/editor/blocks";
-import { BlockIdentity, ResourceReference, CollectionEmbed, validReference, validCollectionEmbed } from "./extensions.ts";
+import { BlockIdentity, ResourceReference, CollectionEmbed, TextColor, Highlight, BlockBackground, validEditorColor, validReference, validCollectionEmbed } from "./extensions.ts";
 import { parseDocument, serializeDocument, type Node, type RichDocument, type Attributes } from "@milo-platform/editor/document";
 
 const cellMinWidth = 64;
@@ -27,7 +27,7 @@ export function editorKit(collectionEmbed = CollectionEmbed, resourceReference =
             listKeymap: false,
         }),
         ResizableTable,
-        TableRow, TableHeader, TableCell, BlockIdentity, resourceReference, collectionEmbed,
+        TableRow, TableHeader, TableCell, BlockIdentity, BlockBackground, TextColor, Highlight, resourceReference, collectionEmbed,
     ];
 }
 
@@ -44,6 +44,7 @@ function inspect(node: Node, schema: Schema) {
     if (!type) invalid();
     attrsAllowed(node.attrs, type.spec.attrs);
     const attrs = node.attrs ?? {};
+    if (attrs.background != null && !validEditorColor(attrs.background)) invalid();
     if (node.type === "resourceReference" && !validReference(attrs.uri, attrs.label)) invalid();
     if (node.type === "collectionEmbed" &&
         (!validCollectionEmbed(attrs.collectionId, attrs.viewId) || node.content !== undefined || node.marks !== undefined)) invalid();
@@ -70,6 +71,7 @@ function inspect(node: Node, schema: Schema) {
         const type = schema.marks[mark.type];
         if (!type) invalid();
         attrsAllowed(mark.attrs, type.spec.attrs);
+        if ((mark.type === "textColor" || mark.type === "highlight") && !validEditorColor(mark.attrs?.color)) invalid();
     }
     for (const child of node.content ?? []) inspect(child, schema);
 }

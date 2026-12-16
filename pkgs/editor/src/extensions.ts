@@ -1,4 +1,4 @@
-import { Extension, Node } from "@tiptap/core";
+import { Extension, Mark, Node } from "@tiptap/core";
 import { addressableBlockTypes, validBlockID } from "@milo-platform/editor/blocks";
 import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
 
@@ -75,4 +75,47 @@ export const CollectionEmbed = Node.create({
         return ["div", { class: "milo-collection-embed", contenteditable: "false" }, "[Collection]"];
     },
     renderText() { return "[Collection]"; },
+});
+
+export const editorColors = ["blue", "green", "amber", "red"] as const;
+export type EditorColor = typeof editorColors[number];
+export const backgroundBlockTypes = ["paragraph", "heading", "codeBlock"];
+
+export function validEditorColor(value: unknown): value is EditorColor {
+    return editorColors.some(color => color === value);
+}
+
+function colorMark(name: "textColor" | "highlight", tag: "span" | "mark", attribute: string) {
+    return Mark.create({
+        name,
+        addAttributes() { return { color: { default: null, rendered: false } }; },
+        parseHTML() {
+            return [{ tag: `${tag}[${attribute}]`, getAttrs: node => {
+                const color = node.getAttribute(attribute);
+                return validEditorColor(color) ? { color } : false;
+            } }];
+        },
+        renderHTML({ mark }) { return [tag, { [attribute]: mark.attrs.color, "data-milo-color": mark.attrs.color }, 0]; },
+    });
+}
+
+export const TextColor = colorMark("textColor", "span", "data-text-color");
+export const Highlight = colorMark("highlight", "mark", "data-highlight");
+
+export const BlockBackground = Extension.create({
+    name: "miloBlockBackground",
+    addGlobalAttributes() {
+        return [{ types: backgroundBlockTypes, attributes: {
+            background: {
+                default: null,
+                parseHTML(node) {
+                    const color = node.getAttribute("data-block-background");
+                    return validEditorColor(color) ? color : null;
+                },
+                renderHTML({ background }) {
+                    return validEditorColor(background) ? { "data-block-background": background, "data-milo-color": background } : {};
+                },
+            },
+        } }];
+    },
 });

@@ -144,6 +144,11 @@ func validTableCell(attrs map[string]any) bool {
 	return true
 }
 
+func validEditorColor(value any) bool {
+	color, ok := value.(string)
+	return ok && (color == "blue" || color == "green" || color == "amber" || color == "red")
+}
+
 func validateNode(value any, root bool, ids map[string]bool) error {
 	node, ok := value.(map[string]any)
 	if !ok || !only(node, "type", "attrs", "content", "marks", "text") {
@@ -163,6 +168,11 @@ func validateNode(value any, root bool, ids map[string]bool) error {
 			return local.Invalid()
 		}
 		ids[id] = true
+	}
+	if background := attrs["background"]; background != nil {
+		if (kind != "paragraph" && kind != "heading" && kind != "codeBlock") || !validEditorColor(background) {
+			return local.Invalid()
+		}
 	}
 	if (kind == "tableCell" || kind == "tableHeader") && !validTableCell(attrs) {
 		return local.Invalid()
@@ -216,7 +226,8 @@ func validateNode(value any, root bool, ids map[string]bool) error {
 			if !ok || !typeName.MatchString(name) {
 				return local.Invalid()
 			}
-			if _, ok := attributes(mark); !ok {
+			markAttrs, ok := attributes(mark)
+			if !ok || (name == "textColor" || name == "highlight") && (!only(markAttrs, "color") || !validEditorColor(markAttrs["color"])) {
 				return local.Invalid()
 			}
 		}

@@ -66,3 +66,9 @@ Pages offers an owned-page picker from the block menu on a clean, saved page. Mo
 This increment exercises the transaction with the existing addressable block types before the remaining rich blocks are introduced. Nested block targeting, cross-page undo, and clean destination tabs refreshing in place remain pending. A dirty destination tab retains its draft and its next save uses the existing revision check.
 
 SQLite tests cover stale revisions, a retry, oversized-destination rollback, retained IDs, containment and reference edges, citation content and index changes. Pages Go and frontend checks, the Workbench Svelte check, Graph and plugin-host tests, EN/RU checks, and package assembly and verification passed. Chromium exercised selecting a destination and reloading the source in the packaged UI with a simulated host bridge.
+
+### P01c.2 — Text color, highlight and block background
+
+Pages exposes a themed palette in the shared formatting controls. Text color and highlight format a text range. Background applies to selected top-level paragraphs, headings and code blocks. The editor and backend accept the same palette values. The shared renderer uses theme tokens and stored values survive readonly rendering, duplication, clipboard transfers and conversions between paragraphs and headings.
+
+Go and editor tests cover palette validation, persistent IDs, mark preservation and clearing a background. EN/RU checks passed, and the Linux package assembled and passed package validation. Chromium exercised applying all three styles through the floating palette.

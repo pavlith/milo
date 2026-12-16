@@ -23,9 +23,9 @@
     import { Button } from "@milo-platform/ui/button";
     import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@milo-platform/ui/dropdown-menu";
     import { BlockClipboard } from "./block-clipboard.ts";
-    import { blockAction, blockAt, moveBlocks, selectedBlocks, turnBlocksInto, type BlockAction, type BlockType } from "./block-actions.ts";
+    import { blockAction, blockAt, moveBlocks, selectedBlocks, setBlockBackground, turnBlocksInto, type BlockAction, type BlockType } from "./block-actions.ts";
     import { Input } from "@milo-platform/ui/input";
-    import { validReference, validCollectionEmbed } from "./extensions.ts";
+    import { backgroundBlockTypes, editorColors, validReference, validCollectionEmbed, type EditorColor } from "./extensions.ts";
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
     import { hostedResourceReference, type ResourceReferenceMount } from "./reference-node-view.ts";
     import { isAddressableBlock, validBlockID } from "@milo-platform/editor/blocks";
@@ -35,12 +35,16 @@
     import { emptyDocument, parseDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
     import { editorKit, checkedContent, boundedTransactions } from "./schema.ts";
 
+    const colorSections = ["textColor", "highlight", "background"] as const;
+    type ColorSection = typeof colorSections[number];
+
     interface Props {
         content?: RichDocument;
         editable?: boolean;
         onOpenReference?: (uri: string) => void;
         openReferenceLabel?: string;
         moveToPage?: { label: string; enabled: boolean; run: (blockId: string) => void };
+        colorLabels?: Record<ColorSection | EditorColor | "colors" | "clear", string>;
         slashLabels?: Record<SlashGroup, string>;
         tableLabels?: Record<"addColumn" | "deleteColumn" | "deleteRow" | "toggleHeader", string>;
         blockLabels?: Record<BlockAction | "blockActions" | "placeholder" | "toParagraph" | "toHeading" | "selectBlock", string>;
@@ -51,13 +55,14 @@
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker }: Props = $props();
     let element: HTMLElement;
     let body: HTMLDivElement;
     let slashMenuElement = $state<HTMLDivElement>();
     let formatPosition = $state<{ x: number; y: number }>();
     let editingBodyFocused = $state(false);
     let blockMenu = $state(false);
+    let colorMenu = $state(false);
     let blockTop = $state(0);
     let dropTop = $state<number>();
     let dragging: EditorState | undefined;
@@ -73,6 +78,13 @@
         if (!blockRange || blockRange.first.index !== blockRange.last.index) return undefined;
         const id = blockRange.first.node.attrs.blockId;
         return validBlockID(id) ? id : undefined;
+    });
+    let canColorBlocks = $derived.by(() => {
+        if (!editor || !blockRange) return false;
+        for (let index = blockRange.first.index; index <= blockRange.last.index; index++) {
+            if (backgroundBlockTypes.includes(editor.state.doc.child(index).type.name)) return true;
+        }
+        return false;
     });
     let canTurnBlocks = $derived.by(() => {
         if (!editor || !blockRange) return false;
@@ -120,6 +132,17 @@
 
     function turnSelectionInto(type: BlockType) {
         if (editor?.isEditable) applyBlockTransaction(turnBlocksInto(editor.state, type));
+    }
+
+    function setColor(section: ColorSection, color: EditorColor | null) {
+        if (!editor?.isEditable) return;
+        if (section === "background") {
+            applyBlockTransaction(setBlockBackground(editor.state, color));
+            return;
+        }
+        const chain = editor.chain().focus();
+        if (color) chain.setMark(section, { color }).run();
+        else chain.unsetMark(section).run();
     }
 
     function selectBlock(): boolean {
@@ -197,7 +220,7 @@
         group,
         commands: slashCommands.filter(item => item.group === group && slashOptions.includes(item.id)),
     })).filter(group => group.commands.length));
-    let showFormatting = $derived(editable && editingBodyFocused && !!formatPosition && !slashOpen && !blockMenu && !showReference && !pendingCollection);
+    let showFormatting = $derived(editable && (editingBodyFocused || colorMenu) && !!formatPosition && !slashOpen && !blockMenu && !showReference && !pendingCollection);
 
     $effect(() => {
         void selectionIndex;
@@ -385,6 +408,7 @@
                 const json = checkedContent(document);
                 instance?.destroy();
                 blockMenu = false;
+                colorMenu = false;
                 endBlockDrag();
                 pendingCollection = undefined;
                 pendingReference = undefined;
@@ -474,6 +498,7 @@
         handle?.setEditable(editable);
         if (!editable) {
             blockMenu = false;
+            colorMenu = false;
             endBlockDrag();
             pendingCollection = undefined;
             pendingReference = undefined;
@@ -493,6 +518,29 @@
         onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => editor?.chain().focus().toggleBold().run()}>{labels.bold}</Button>
     <Button size="sm" variant={active("italic") ? "secondary" : "ghost"} aria-pressed={active("italic")} disabled={!editor}
         onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => editor?.chain().focus().toggleItalic().run()}>{labels.italic}</Button>
+    {#if colorLabels}
+        <DropdownMenu bind:open={colorMenu}>
+            <DropdownMenuTrigger>
+                {#snippet child({ props })}<Button {...props} size="sm" variant="ghost" disabled={!editor}>{colorLabels.colors}</Button>{/snippet}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" class="max-h-72 overflow-y-auto">
+                {#each colorSections as section, index (section)}
+                    {#if index > 0}<DropdownMenuSeparator />{/if}
+                    <div role="group" aria-label={colorLabels[section]}>
+                        <p class="slash-heading">{colorLabels[section]}</p>
+                        {#each editorColors as color (color)}
+                            <DropdownMenuItem disabled={section === "background" && !canColorBlocks} onSelect={() => setColor(section, color)}>
+                                <span class="palette-swatch" data-milo-color={color} aria-hidden="true"></span>{colorLabels[color]}
+                            </DropdownMenuItem>
+                        {/each}
+                        <DropdownMenuItem disabled={section === "background" && !canColorBlocks} onSelect={() => setColor(section, null)}>
+                            {colorLabels.clear}
+                        </DropdownMenuItem>
+                    </div>
+                {/each}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    {/if}
 {/snippet}
 
 <div class="rich-editor">
@@ -653,6 +701,15 @@
     .formatting-menu { left: clamp(5rem, var(--format-x), calc(100% - 5rem)); transform: translate(-50%, calc(-100% - .25rem)); }
     .slash-menu { inset-inline-start: .75rem; margin-block-start: 1.65rem; width: min(17rem, calc(100% - 1.5rem)); display: grid; gap: var(--milo-space-1); max-height: 16rem; overflow: auto; padding: var(--milo-space-2); }
     .with-block-actions .slash-menu { inset-inline-start: 3.25rem; width: min(17rem, calc(100% - 4rem)); }
+    .palette-swatch[data-milo-color="blue"], .editor-surface :global([data-milo-color="blue"]) { --milo-editor-color: var(--status-info); }
+    .palette-swatch[data-milo-color="green"], .editor-surface :global([data-milo-color="green"]) { --milo-editor-color: var(--status-success); }
+    .palette-swatch[data-milo-color="amber"], .editor-surface :global([data-milo-color="amber"]) { --milo-editor-color: var(--status-warning); }
+    .palette-swatch[data-milo-color="red"], .editor-surface :global([data-milo-color="red"]) { --milo-editor-color: var(--status-error); }
+    .palette-swatch { display: inline-block; width: .75rem; height: .75rem; border-radius: 50%; background: var(--milo-editor-color); }
+    .editor-surface :global([data-text-color]) { color: var(--milo-editor-color); }
+    .editor-surface :global([data-highlight]), .editor-surface :global([data-block-background]) {
+        color: inherit; background: color-mix(in srgb, var(--milo-editor-color) 20%, var(--background));
+    }
     .slash-heading { padding-inline: var(--milo-space-2); color: var(--muted-foreground); font-size: .85em; }
     .slash-menu :global([data-slot="button"]) { justify-content: flex-start; }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }

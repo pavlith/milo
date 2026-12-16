@@ -1,3 +1,4 @@
+import { backgroundBlockTypes, type EditorColor } from "./extensions.ts";
 import { Fragment, type Node } from "@tiptap/pm/model";
 import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
@@ -92,9 +93,23 @@ export function turnBlocksInto(state: EditorState, type: BlockType): Transaction
     for (let index = first.index; index <= last.index; index++) {
         const node = doc.child(index);
         if (node.type.name !== type) {
-            tr.setNodeMarkup(position, schema.nodes[type], { blockId: node.attrs.blockId });
+            tr.setNodeMarkup(position, schema.nodes[type], { blockId: node.attrs.blockId, background: node.attrs.background });
         }
         position += node.nodeSize;
     }
     if (tr.docChanged) return tr.scrollIntoView();
+}
+
+export function setBlockBackground(state: EditorState, background: EditorColor | null): Transaction | undefined {
+    const { first, last } = selectedBlocks(state);
+    const tr = closeHistory(state.tr);
+    let position = first.start;
+    for (let index = first.index; index <= last.index; index++) {
+        const node = state.doc.child(index);
+        if (backgroundBlockTypes.includes(node.type.name) && node.attrs.background !== background) {
+            tr.setNodeMarkup(position, undefined, { ...node.attrs, background });
+        }
+        position += node.nodeSize;
+    }
+    if (tr.docChanged) return tr;
 }

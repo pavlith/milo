@@ -112,3 +112,18 @@ func TestTableCellGeometry(t *testing.T) {
 		}
 	}
 }
+
+func TestEditorPaletteValidation(t *testing.T) {
+	for _, mark := range []string{"textColor", "highlight"} {
+		body := func(background, color string) json.RawMessage {
+			return json.RawMessage(`{"version":1,"content":{"type":"doc","content":[{"type":"heading","attrs":{"background":` + background + `},"content":[{"type":"text","text":"Color","marks":[{"type":"` + mark + `","attrs":{"color":` + color + `}}]}]}]}}`)
+		}
+		must(t, ValidateContent(body(`"blue"`, `"red"`)))
+		must(t, ValidateContent(body(`null`, `"amber"`)))
+		for _, value := range []string{`"url(https://example.test/)"`, `true`, `"chartreuse"`} {
+			if ValidateContent(body(value, `"green"`)) == nil || ValidateContent(body(`"green"`, value)) == nil {
+				t.Errorf("unsupported editor color accepted: %s", value)
+			}
+		}
+	}
+}
