@@ -7,6 +7,7 @@ const formats = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg
 export function microphoneAvailable(): boolean {
     return typeof MediaRecorder !== "undefined" &&
         typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia &&
+        typeof MediaRecorder.isTypeSupported === "function" &&
         formats.some(format => MediaRecorder.isTypeSupported(format));
 }
 

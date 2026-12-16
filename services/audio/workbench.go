@@ -19,23 +19,23 @@ import (
 )
 
 const (
-	maxAudio = 8 << 20
-	maxText = 16000
-	maxSpeech = 4 << 20
+	maxAudio      = 8 << 20
+	maxText       = 16000
+	maxSpeech     = 4 << 20
 	maxTranscript = 128 << 10
 )
 
 var (
-	errInvalid = errors.New("invalid audio request")
-	errConfig = errors.New("audio provider is not configured")
+	errInvalid  = errors.New("invalid audio request")
+	errConfig   = errors.New("audio provider is not configured")
 	errProvider = errors.New("audio provider request failed")
-	errBusy = errors.New("audio provider is busy")
+	errBusy     = errors.New("audio provider is busy")
 )
 
 type Workbench struct {
 	base, key, transcriptionModel, speechModel, voice string
-	client *http.Client
-	slots chan struct{}
+	client                                            *http.Client
+	slots                                             chan struct{}
 }
 
 // Audio is opt-in and does not reuse ChatGPT account tokens or silently fall
@@ -52,7 +52,7 @@ func NewWorkbench() *Workbench {
 func newWorkbench(base, key, transcription, speech, voice string) *Workbench {
 	key = strings.TrimSpace(key)
 	u, err := url.Parse(base)
-	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+	if err != nil || u.ForceQuery || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		base = ""
 	} else {
 		ip := net.ParseIP(u.Hostname())
@@ -67,7 +67,7 @@ func newWorkbench(base, key, transcription, speech, voice string) *Workbench {
 		base: base, key: key, transcriptionModel: strings.TrimSpace(transcription),
 		speechModel: strings.TrimSpace(speech), voice: strings.TrimSpace(voice),
 		client: &http.Client{Timeout: 90 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-		slots: make(chan struct{}, 2),
+		slots:  make(chan struct{}, 2),
 	}
 }
 
@@ -157,6 +157,9 @@ func (w *Workbench) Transcribe(ctx context.Context, encoded, contentType string)
 	if !w.CanTranscribe() {
 		return "", errConfig
 	}
+	if len(contentType) > 160 {
+		return "", errInvalid
+	}
 	ext := extension(contentType)
 	if ext == "" || len(encoded) == 0 || len(encoded) > base64.StdEncoding.EncodedLen(maxAudio) {
 		return "", errInvalid
@@ -186,7 +189,9 @@ func (w *Workbench) Transcribe(ctx context.Context, encoded, contentType string)
 	if err != nil {
 		return "", err
 	}
-	var result struct { Text string `json:"text"` }
+	var result struct {
+		Text string `json:"text"`
+	}
 	if json.Unmarshal(data, &result) != nil || len(result.Text) > maxText {
 		return "", errProvider
 	}

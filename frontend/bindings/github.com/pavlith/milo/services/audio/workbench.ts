@@ -13,10 +13,18 @@ export function CanTranscribe(): $CancellablePromise<boolean> {
     return $Call.ByID(3087718596);
 }
 
+/**
+ * Speak synthesizes explicit text using a separately selected compatible model.
+ * The result is base64 MP3, not a persisted file or a background playback task.
+ */
 export function Speak(text: string): $CancellablePromise<string> {
     return $Call.ByID(1278742671, text);
 }
 
+/**
+ * Transcribe accepts a completed user recording. It returns an editable
+ * transcript only; it cannot send a chat message or invoke workspace tools.
+ */
 export function Transcribe(encoded: string, contentType: string): $CancellablePromise<string> {
     return $Call.ByID(4152034856, encoded, contentType);
 }

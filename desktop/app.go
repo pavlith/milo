@@ -56,6 +56,9 @@ func Run(assets fs.FS, developmentPluginPackages string) error {
 		Frameless: customTitlebar,
 		URL:       "/",
 		Linux:     application.LinuxWindow{Icon: appIcon},
+		Permissions: map[application.PermissionType]application.Permission{
+			application.PermissionCamera: application.PermissionDeny,
+		},
 	})
 	host.window = window
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
