@@ -190,6 +190,7 @@ func (s *Service) resolve(parent context.Context, ref protocol.ResourceRef, refr
 			return Resource{}, err
 		}
 	}
+	if err := reserveContextProviderCall(ctx,false); err != nil { return Resource{},err }
 	result, err := owner.resolve(ctx, ref)
 	s.mu.Lock()
 	defer s.mu.Unlock()

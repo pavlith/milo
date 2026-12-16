@@ -25,7 +25,8 @@ func (s *Service) TraverseAIContext(access *AIContextAccess, authorize func(prot
 	if !allowed(q.Seed) {
 		return AIContextResult{}, ErrAIContextAccess
 	}
-	graph, err := s.Graph(access.Context(), GraphRequest{
+	ctx := access.retrievalContext()
+	graph, err := s.Graph(ctx, GraphRequest{
 		Seed: q.Seed, Depth: q.Depth, Direction: q.Direction,
 		MaxNodes: q.MaxNodes, MaxEdges: q.MaxEdges,
 	}, allowed)
@@ -39,6 +40,7 @@ func (s *Service) TraverseAIContext(access *AIContextAccess, authorize func(prot
 		Version: q.Version, Seed: graph.Seed, Nodes: graph.Nodes, Edges: graph.Edges,
 		Truncated: graph.Truncated, Incomplete: graph.Incomplete, IncomingIndexed: graph.IncomingIndexed,
 	}
+	if contextProviderBudgetExhausted(ctx) { result.Truncated, result.Incomplete = true,true }
 	if !result.ValidFor(q) {
 		return AIContextResult{}, ErrInvalid
 	}
@@ -50,7 +52,7 @@ func (s *Service) TraverseAIContext(access *AIContextAccess, authorize func(prot
 		if !allowed(ref) {
 			return AIContextResult{}, ErrAIContextAccess
 		}
-		current, err := s.Resolve(access.Context(), ref)
+		current, err := s.Resolve(verificationContext(ctx), ref)
 		if !allowed(ref) {
 			return AIContextResult{}, ErrAIContextAccess
 		}

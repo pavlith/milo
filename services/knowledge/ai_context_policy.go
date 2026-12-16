@@ -43,6 +43,9 @@ type aiContextGrant struct {
 	refs             map[protocol.ResourceRef]bool
 	types            map[AIContextTypeScope]bool
 	ctx              context.Context
+	retrieval        context.Context
+	budget           *providerBudget
+	started          time.Time
 	cancel           context.CancelFunc
 	used             atomic.Bool
 	traversed        atomic.Bool
@@ -83,9 +86,12 @@ func NewAIContextPolicy(parent context.Context, approved AIContextRequest, scope
 		types[pair] = true
 	}
 	ctx, cancel := context.WithTimeout(parent, lifetime)
-	g := &aiContextGrant{request: approved, refs: refs, types: types, ctx: ctx, cancel: cancel}
+	budget := &providerBudget{}
+	retrieval, stopRetrieval := context.WithTimeout(context.WithValue(ctx,providerBudgetKey{},budget),MaxContextRetrievalTime)
+	g := &aiContextGrant{request: approved, refs: refs, types: types, ctx: ctx, retrieval: retrieval,
+		budget: budget, started: time.Now(), cancel: func() { stopRetrieval(); cancel() }}
 	if !g.active() {
-		cancel()
+		g.cancel()
 		return nil, ErrAIContextAccess
 	}
 	return &AIContextPolicy{grant: g}, nil
@@ -159,7 +165,7 @@ func (a *AIContextAccess) Close() {
 // transport: the caller still owns final recipient/session checks and
 // must not send buffered bytes after the grant is revoked or expired.
 func (a *AIContextAccess) Encode(result AIContextResult) ([]byte, error) {
-	if a == nil || !a.grant.active() {
+	if a == nil || !a.grant.active() || a.retrievalContext().Err() != nil {
 		return nil, ErrAIContextAccess
 	}
 	if !result.ValidFor(a.grant.request) {

@@ -10,7 +10,7 @@ import (
 	"github.com/pavlith/milo/services/knowledge"
 )
 
-const maxContextScope = 12
+const maxContextScope = knowledge.AgentContextMaxResources
 
 const maxRecentContextApprovals = 1024
 
@@ -82,6 +82,7 @@ type resourceContextReceipt struct {
 	JSON            string `json:"json"`
 	Bytes           int    `json:"bytes"`
 	EstimatedTokens int    `json:"estimatedTokens"`
+	Budget knowledge.ContextBudgetUsage `json:"budget"`
 }
 
 type contextMarker struct {
@@ -189,9 +190,9 @@ func approvedContext(c completion) (knowledge.AIContextRequest, knowledge.AICont
 	}
 	q.Version, q.Direction = knowledge.AIContextVersion, knowledge.Outgoing
 	if a.Relations {
-		q.Depth, q.Direction = 2, knowledge.Both
+		q.Depth, q.Direction = knowledge.AgentContextMaxDepth, knowledge.Both
 	}
-	q.MaxNodes, q.MaxEdges, q.MaxBytes = maxContextScope, 24, 6000
+	q.MaxNodes, q.MaxEdges, q.MaxBytes = maxContextScope, knowledge.AgentContextMaxRelations, knowledge.AgentContextMaxBytes
 	if !q.Valid() {
 		return q, scope, errInvalid
 	}
@@ -251,9 +252,9 @@ func (w *Workbench) prepareResourceContext(ctx context.Context, c *completion) (
 		return ctx, noop, errProvider
 	}
 	contentMode := c.ResourceContext.Content
-	metadataTokens := 2048
+	metadataTokens := knowledge.AgentContextMaxTokens
 	if contentMode {
-		metadataTokens = 1000
+		metadataTokens = knowledge.AgentContextMetadataTokens
 	}
 	assembly, err := access.Assemble(result, metadataTokens)
 	if err != nil || access.Context().Err() != nil {
@@ -267,7 +268,7 @@ func (w *Workbench) prepareResourceContext(ctx context.Context, c *completion) (
 		if err != nil {
 			return ctx, noop, errProvider
 		}
-		content, err := w.knowledge.AssembleContentContext(access, assembly, query, grants, 2048)
+		content, err := w.knowledge.AssembleContentContext(access, assembly, query, grants, knowledge.AgentContextMaxTokens)
 		if err != nil {
 			return ctx, noop, errProvider
 		}
@@ -283,7 +284,9 @@ func (w *Workbench) prepareResourceContext(ctx context.Context, c *completion) (
 		return ctx, noop, errInvalid
 	}
 	c.Messages[len(c.Messages)-1].Content = string(raw)
-	c.contextReceipt = &resourceContextReceipt{CallID: c.ResourceContext.CallID, JSON: string(data), Bytes: bytes, EstimatedTokens: tokens}
+	usage, err := access.BudgetUsage()
+	if err != nil { return ctx, noop, errProvider }
+	c.contextReceipt = &resourceContextReceipt{CallID: c.ResourceContext.CallID, JSON: string(data), Bytes: bytes, EstimatedTokens: tokens, Budget: usage}
 	c.ResourceContext = nil
 	hydrated, err := json.Marshal(c)
 	if err != nil || len(hydrated) > maxRequest || access.Context().Err() != nil {

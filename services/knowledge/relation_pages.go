@@ -18,6 +18,7 @@ func (o *Owner) readRelations(ctx context.Context, resource Resource) (protocol.
 		}
 		readCtx, finish := o.operation(ctx)
 		defer finish()
+		if err := reserveContextProviderCall(readCtx,false); err != nil { return protocol.ResourceRelations{},err }
 		snapshot, err := o.relations(readCtx, ref)
 		if readCtx.Err() != nil {
 			return protocol.ResourceRelations{}, readCtx.Err()
@@ -41,6 +42,7 @@ func (o *Owner) readRelations(ctx context.Context, resource Resource) (protocol.
 		}
 		req := protocol.ResourceRelationRequest{Source: ref, Revision: resource.Revision, Offset: offset}
 		readCtx, finish := o.operation(ctx)
+		if err := reserveContextProviderCall(readCtx,false); err != nil { finish(); return protocol.ResourceRelations{},err }
 		page, err := o.pages(readCtx, req)
 		readErr := readCtx.Err()
 		finish()

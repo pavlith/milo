@@ -1,10 +1,11 @@
 import { parseResourceRef, resourceURI, validResourceContent, maxResourceContentDependencies, maxResourceContentFragments, type ResourceProjection, type ResourceContent } from "@milo-platform/plugin-ui/resource";
 import { parseAIContext, type AIContextRequest, type AIContextResult } from "../knowledge/ai-context.ts";
 import { decodeReply, type Completion, type Message } from "./protocol.ts";
+import { contextBudget, type ContextBudgetUsage } from "./context-budget.ts";
 
 export type ContentExcerpt = Extract<ResourceContent, { supported: true }>;
 export type ContextReceipt = {
-    callId: string; graph: AIContextResult; bytes: number; estimatedTokens: number;
+    callId: string; graph: AIContextResult; bytes: number; estimatedTokens: number; budget: ContextBudgetUsage;
     content?: { excerpts: ContentExcerpt[]; truncated: boolean; incomplete: boolean };
 };
 export type ContextSource = { address: string; resource: ResourceProjection; number: number; excerpt?: ContentExcerpt; excerpts?: ContentExcerpt[] };
@@ -20,21 +21,27 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
     const envelope: unknown = JSON.parse(raw);
     const approval = request.resourceContext;
     if (!object(envelope) || !exact(envelope, ["reply", "context"]) || !object(envelope.context) ||
-        !exact(envelope.context, ["callId", "json", "bytes", "estimatedTokens"])) throw Error("Invalid context receipt");
+        !exact(envelope.context, ["callId", "json", "bytes", "estimatedTokens", "budget"])) throw Error("Invalid context receipt");
     const receipt = envelope.context;
+    const budget = receipt.budget;
+    const bounded = (v: unknown, limit: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= limit;
+    if (!object(budget) || !exact(budget, ["providerCalls", "contentReads", "elapsedMillis"]) ||
+        !bounded(budget.providerCalls, contextBudget.providerCalls) || !bounded(budget.contentReads, contextBudget.contentSources) ||
+        budget.contentReads > budget.providerCalls || !bounded(budget.elapsedMillis, contextBudget.retrievalMillis) ||
+        (!approval.content && budget.contentReads !== 0)) throw Error("Invalid context budget");
     const seedAddress = approval.scope.find(item => item.handle === approval.handle)?.address;
     const seed = seedAddress && parseResourceRef(seedAddress);
     if (!seed || receipt.callId !== approval.callId || typeof receipt.json !== "string" ||
         receipt.bytes !== new TextEncoder().encode(receipt.json).length ||
         receipt.estimatedTokens !== Math.ceil((receipt.bytes as number) / 3) + 32 ||
-        (receipt.bytes as number) > 6000 || (receipt.estimatedTokens as number) > 2048) throw Error("Invalid context receipt");
-    const q: AIContextRequest = { version: 1, seed, depth: approval.relations ? 2 : 0, direction: approval.relations ? "both" : "outgoing", maxNodes: 12, maxEdges: 24, maxBytes: 6000 };
+        (receipt.bytes as number) > contextBudget.bytes || (receipt.estimatedTokens as number) > contextBudget.estimatedTokens) throw Error("Invalid context receipt");
+    const q: AIContextRequest = { version: 1, seed, depth: approval.relations ? contextBudget.depth : 0, direction: approval.relations ? "both" : "outgoing", maxNodes: contextBudget.resources, maxEdges: contextBudget.relations, maxBytes: contextBudget.bytes };
     let graphRaw = receipt.json;
     let content: ContextReceipt["content"];
     if (approval.content) {
         const value: unknown = JSON.parse(receipt.json);
         if (!object(value) || !exact(value, ["graph", "contents", "truncated", "incomplete"]) ||
-            !Array.isArray(value.contents) || value.contents.length > 8 || typeof value.truncated !== "boolean" || typeof value.incomplete !== "boolean") throw Error("Invalid content receipt");
+            !Array.isArray(value.contents) || value.contents.length > contextBudget.fragments || typeof value.truncated !== "boolean" || typeof value.incomplete !== "boolean") throw Error("Invalid content receipt");
         graphRaw = JSON.stringify(value.graph);
         content = { excerpts: value.contents, truncated: value.truncated, incomplete: value.incomplete };
     }
@@ -57,20 +64,20 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
                 return dependency?.revision ? [{ ref: dependency.ref, revision: dependency.revision }] : [];
             }).slice(0, maxResourceContentDependencies);
             if (!validResourceContent(item, {
-                version: 1, ref: resource.ref, revision: resource.revision, maxBytes: 1024, dependencies,
+                version: 1, ref: resource.ref, revision: resource.revision, maxBytes: contextBudget.excerptBytes, dependencies,
             }) || !item.supported) throw Error("Invalid content excerpt");
             const key = address + "#" + item.fragmentId;
             const total = totals.get(address) ?? { bytes: 0, count: 0 };
             total.bytes += new TextEncoder().encode(item.text).length;
             total.count++;
-            if (seen.has(key) || total.bytes > 1024 || total.count > maxResourceContentFragments) throw Error("Invalid content source");
+            if (seen.has(key) || total.bytes > contextBudget.excerptBytes || total.count > maxResourceContentFragments) throw Error("Invalid content source");
             seen.add(key);
             totals.set(address, total);
-            if (totals.size > 4) throw Error("Invalid content source");
+            if (totals.size > budget.contentReads) throw Error("Invalid content source");
         }
     }
     return { reply: decodeReply(JSON.stringify(envelope.reply), request.mode),
-        receipt: { callId: approval.callId, graph, bytes: receipt.bytes as number, estimatedTokens: receipt.estimatedTokens as number, ...(content ? { content } : {}) } };
+        receipt: { callId: approval.callId, graph, bytes: receipt.bytes as number, estimatedTokens: receipt.estimatedTokens as number, budget: { providerCalls: budget.providerCalls, contentReads: budget.contentReads, elapsedMillis: budget.elapsedMillis }, ...(content ? { content } : {}) } };
 }
 
 /** Only receipts delivered during this user turn can resolve a citation.

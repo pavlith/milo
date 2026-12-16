@@ -67,7 +67,11 @@ func (a *ContentApproval) Context() context.Context {
 // authorization and a live owner read are mandatory. The caller must keep
 // the grant active through any later transport and separately budget JSON.
 func (s *Service) ReadResourceContent(a *ContentApproval, q protocol.ResourceContentRequest, authorize func(protocol.ResourceRef) bool) (protocol.ResourceContent, error) {
-	if a == nil || a.grant == nil || !q.Valid() || !sameContentRequest(q, a.grant.request) ||
+	return s.readResourceContent(a.Context(),a,q,authorize)
+}
+
+func (s *Service) readResourceContent(parent context.Context,a *ContentApproval, q protocol.ResourceContentRequest, authorize func(protocol.ResourceRef) bool) (protocol.ResourceContent, error) {
+	if parent.Err() != nil || a == nil || a.grant == nil || !q.Valid() || !sameContentRequest(q, a.grant.request) ||
 		authorize == nil || a.Context().Err() != nil || !authorize(q.Ref) ||
 		!a.grant.used.CompareAndSwap(false, true) {
 		return protocol.ResourceContent{}, ErrAIContextAccess
@@ -80,7 +84,11 @@ func (s *Service) ReadResourceContent(a *ContentApproval, q protocol.ResourceCon
 	}
 	read := owner.content
 	s.mu.Unlock()
-	ctx, done := owner.operation(a.Context())
+	readParent, cancel := context.WithCancel(parent)
+	defer cancel()
+	stop := context.AfterFunc(a.Context(),cancel)
+	defer stop()
+	ctx, done := owner.operation(readParent)
 	defer done()
 	current, err := s.Resolve(ctx, q.Ref)
 	if err != nil {
@@ -100,6 +108,7 @@ func (s *Service) ReadResourceContent(a *ContentApproval, q protocol.ResourceCon
 	}
 	providerRequest := q
 	providerRequest.Dependencies = slices.Clone(q.Dependencies)
+	if err := reserveContextProviderCall(ctx,true); err != nil { return protocol.ResourceContent{},err }
 	result, err := read(ctx, providerRequest)
 	if err != nil {
 		return protocol.ResourceContent{}, err

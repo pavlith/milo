@@ -13,7 +13,14 @@ const reply = { role: "assistant", content: "See [[source:" + address + "]]" };
 const context = { callId: "c", json, bytes, estimatedTokens: Math.ceil(bytes / 3) + 32 };
 const request = { mode: "ask", provider: "api", messages: [], resourceContext: { callId: "c", handle: "r1", relations: false, approvalId: "9f1f9096-fb8f-4650-ae26-b64cd1625ec9",
     approvedAt: 123, recipient: { provider: "api" }, scope: [{ handle: "r1", address }] } };
-const raw = (value = context) => JSON.stringify({ reply, context: value });
+const raw = (value = context) => {
+    let count = 0;
+    try {
+        const contents = JSON.parse(value.json).contents ?? [];
+        count = new Set(contents.map(item => JSON.stringify(item.ref))).size;
+    } catch {}
+    return JSON.stringify({ reply, context: { budget: { providerCalls: Math.max(2, count), contentReads: count, elapsedMillis: 0 }, ...value } });
+};
 
 test("native receipt is validated against exact approval and budget and separated from model history", () => {
     const decoded = decodeCompletion(raw(), request);

@@ -9,12 +9,6 @@ import (
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
-const (
-	MaxContentContextSources = 4
-	MaxContentExcerptBytes   = 1024
-	MaxContentContextFragments = 8
-)
-
 // ContentContext is the exact one-shot native payload. Only separately
 // approved, revision-pinned excerpts from the supplied graph may be included.
 type ContentContext struct {
@@ -135,7 +129,7 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 		_, ok := approved[ref]
 		return ok && access.Allows(ref, AIContextMetadata) && grants[ref].Context().Err() == nil
 	}
-	ctx := access.Context()
+	ctx := access.retrievalContext()
 	result := ContentContext{Graph: graph.Result, Contents: []protocol.ResourceContent{}, Truncated: graph.Result.Truncated, Incomplete: graph.Result.Incomplete || len(approved) != len(nodes)}
 	rank := map[protocol.ResourceRef]int{}
 	if query != "" && len(approved) != 0 {
@@ -236,7 +230,7 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 		}
 		attempts++
 		g := grants[ref]
-		content, err := s.ReadResourceContent(g, g.grant.request, allow)
+		content, err := s.readResourceContent(ctx, g, g.grant.request, allow)
 		if err != nil || !content.Supported {
 			result.Incomplete = true
 			if ctx.Err() != nil {
@@ -359,7 +353,7 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 		if !access.Allows(ref, AIContextMetadata) {
 			return ContentContextAssembly{}, ErrAIContextAccess
 		}
-		live, err := s.Resolve(ctx, ref)
+		live, err := s.Resolve(verificationContext(ctx), ref)
 		if err != nil || live != node.Resource {
 			return ContentContextAssembly{}, ErrUnavailable
 		}
@@ -377,6 +371,7 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 			}
 		}
 	}
+	if contextProviderBudgetExhausted(ctx) { result.Truncated, result.Incomplete = true,true }
 	data, ok := encode(result)
 	if !ok {
 		return ContentContextAssembly{}, ErrAIContextBudget
