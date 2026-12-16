@@ -239,6 +239,21 @@ to render the complete bounded result, not a virtualized graph. Large
 snapshots currently reparse the committed body per page. Browser acceptance
 and new: draft-route canonicalization remain follow-up tasks.
 
+## D02b.3b — canonical document tabs
+
+After an acknowledged first save (or a successful reload of an already
+saved new: route), Documents asks the host to promote the current tab to
+the same committed ID. This is a presentation-only operation scoped to the
+authenticated editor frame. The manager rejects foreign/stale identities,
+different IDs, native session-bound editors, and collisions in any group.
+It preserves tab ID, context, pin, title, dirty protection and layout; the
+frame's bound resource changes for subsequent requests. Resource navigation
+then reuses the canonical tab. A failed promotion is reported separately
+from a durable save and can be retried without saving again. No other tab
+is implicitly closed. Existing resource restoration policy is unchanged.
+Tests exercise promotion, stale binding rejection, persistence shape and
+dirty collision behavior. End-to-end desktop/browser acceptance is pending.
+
 ## Verification
 
 D01a adds store, persistence, stale revision, tombstone, pagination,

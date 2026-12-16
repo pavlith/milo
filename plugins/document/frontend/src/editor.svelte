@@ -13,11 +13,11 @@
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource, onResourceAnchor, onDirty, onTitle, onChanged, onClose }: {
+    let { client, locale, resource, onResourceAnchor, onDirty, onTitle, onChanged, onCanonicalize, onClose }: {
         client: DocumentClient; locale: Locale; resource: string;
         onResourceAnchor: (listener: (value: string, acknowledge: () => void) => void) => () => void;
         onDirty: (value: boolean) => void; onTitle: (value: {en: string; ru: string}) => void;
-        onChanged: () => void; onClose: () => Promise<boolean>;
+        onChanged: () => void; onCanonicalize: (id: string) => Promise<boolean>; onClose: (resource: string) => Promise<boolean>;
     } = $props();
     let t = $derived(translator(locale));
     let labels = $derived({
@@ -39,6 +39,8 @@
     let scope: AbortController | undefined;
     let alive = true;
     let persisted = false;
+    let currentResource = untrack(() => resource);
+    let canonicalFailed = $state(false);
     let confirmDelete: ConfirmDialog;
     let confirmReload: ConfirmDialog;
     let textEditor: ReturnType<typeof TextEditor> | undefined = $state();
@@ -141,6 +143,24 @@
         const label = Array.from(name).slice(0, 120).join("");
         onTitle({ en: label, ru: label });
     }
+    // The domain commit has already succeeded. Route failure is not save failure.
+    async function canonicalize(id: string) {
+        if (currentResource === id) { canonicalFailed = false; return; }
+        if (currentResource !== "new:" + id) return;
+        try {
+            const accepted = await onCanonicalize(id);
+            if (alive && accepted) { currentResource = id; canonicalFailed = false; }
+            else if (alive) canonicalFailed = true;
+        } catch { if (alive) canonicalFailed = true; }
+    }
+
+    async function retryCanonicalize() {
+        if (!ref || ref.revision < 1 || busy || dirty) return;
+        busy = true;
+        try { await canonicalize(ref.id); }
+        finally { if (alive) busy = false; }
+    }
+
     async function load() {
         scope?.abort();
         const request = new AbortController();
@@ -150,7 +170,7 @@
         status = undefined;
         blocked = false;
         try {
-            const target = documentResource(resource);
+            const target = documentResource(currentResource);
             if (!target) { ref = undefined; status = "missing"; return; }
             const stored = await client.read(target.id, request.signal);
             if (!alive || request.signal.aborted) return;
@@ -159,6 +179,7 @@
                 try {
                     const normalized = checkedContent(stored.content) as RichDocument["content"];
                     assign({ id: stored.id, revision: stored.revision }, stored.title, {version: 1, content: normalized});
+                    await canonicalize(stored.id);
                 } catch { ref = undefined; status = "unsupported"; }
             } else if (target.fresh && !persisted) {
                 assign({ id: target.id, revision: 0 }, t("untitled"), emptyDocument());
@@ -188,7 +209,8 @@
             persisted = true;
             assign({ id: expected.id, revision: expected.revision + 1 }, name, body);
             status = "saved";
-            onChanged();
+            await canonicalize(expected.id);
+            if (alive && !request.signal.aborted) onChanged();
         } catch {
             if (alive && !request.signal.aborted) { status = "saveFailed"; blocked = true; }
         } finally { if (alive) busy = false; }
@@ -203,7 +225,7 @@
             busy = false;
             onDirty(false);
             onChanged();
-            if (!await onClose()) status = "missing";
+            if (!await onClose(currentResource)) status = "missing";
         } catch { if (alive) { status = "deleteFailed"; blocked = true; } }
         finally { if (alive) busy = false; }
     }
@@ -227,6 +249,10 @@
         </Toolbar>
         <label>{t("documentTitle")}<Input bind:value={title} disabled={busy} maxlength={220} /></label>
         <p class="address">{t("address")}: milo://pavlith.document/document/{ref.id}</p>
+        {#if canonicalFailed}
+            <p role="alert">{t("canonicalFailed")}</p>
+            <Button size="sm" variant="outline" disabled={busy || dirty} onclick={retryCanonicalize}>{t("retry")}</Button>
+        {/if}
         {#if ref.revision > 0}
             <label>{t("blockAddress")}<Input bind:value={blockAddress} disabled={busy} maxlength={96} /></label>
             <Button size="sm" variant="outline" disabled={busy || !blockAddress.trim()} onclick={jumpToBlock}>{t("jumpToBlock")}</Button>

@@ -93,6 +93,8 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     setResourceTitle: (title: { en: string; ru?: string }, icon?: ResourceIcon) => void;
     /** Update all open tabs for a resource owned by this activation. */
     updateResourceTitles: (editor: string, resource: string, title: { en: string; ru?: string }, icon?: ResourceIcon) => void;
+    /** Promote the current editor's new:<id> route to the same committed ID. */
+    canonicalizeResource: (resource: string) => Promise<boolean>;
     /** Close owned resource tabs, using an optional replacement in the focused group. */
     closeResource: (editor: string, resource: string, fallback?: string) => Promise<boolean>;
     openSettings: (id: string, section?: string) => Promise<boolean>;
@@ -302,6 +304,7 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                     updateResourceTitles(editor, resource, title, icon) {
                         surfaceMessage("milo.resources.title", { editor, resource, title, icon });
                     },
+                    canonicalizeResource: (resource) => call("resource.canonicalize", { resource }),
                     closeResource: (editor, resource, fallback) => call("resource.close", { editor, resource, fallback }),
                     openSettings: (id, section) =>
                         call("settings.open", { id, args: section ? { section } : undefined }),

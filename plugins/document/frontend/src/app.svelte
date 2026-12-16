@@ -24,7 +24,8 @@
             {@const resource = bridge.surface.resource}
             {#key resource}
                 <Editor {client} {locale} {resource} onResourceAnchor={bridge.onResourceAnchor} onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle}
-                    onChanged={bridge.dataChanged} onClose={() => bridge.closeResource(owner + ".editor", resource)} />
+                    onChanged={bridge.dataChanged} onCanonicalize={bridge.canonicalizeResource}
+                    onClose={(current) => bridge.closeResource(owner + ".editor", current)} />
             {/key}
         {/if}
     {/snippet}

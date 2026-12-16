@@ -692,3 +692,48 @@ test("deep-link anchor reuses a dirty resource tab without altering its identity
     assert.equal(editor.focusedGroup.tabs[0].resource, "beta");
     assert.equal(editor.state.groups.flatMap(group => group.tabs).length, 2);
 });
+
+test("canonical draft promotion keeps tab identity, context and dirty protection", () => {
+    const registry = new EditorRegistry();
+    registry.register({
+        id: resource().editorTypeId, ownerId, kind: "resource", title: "Documents",
+        describe: name => ({ title: name }), canRestore: () => true, load,
+    });
+    const editor = new EditorManager(registry);
+    const draft = editor.open(resource("new:alpha"));
+    const context = editor.context(draft.id);
+    editor.pin(draft.id, true);
+    assert.equal(editor.setResourceTitle(draft, { en: "Saved document" }), true);
+    assert.equal(editor.setResourceDirty(draft, true), true);
+    assert.equal(editor.canonicalizeDraft(draft, "beta"), undefined);
+    assert.equal(editor.canonicalizeDraft({ ...draft, ownerId: "foreign.owner" }, "alpha"), undefined);
+    const promoted = editor.canonicalizeDraft(draft, "alpha");
+    assert.equal(promoted.id, draft.id);
+    assert.equal(promoted.resource, "alpha");
+    assert.equal(promoted.pinned, true);
+    assert.equal(promoted.dirty, true);
+    assert.equal(promoted.title.en, "Saved document");
+    assert.equal(editor.context(promoted.id), context);
+    assert.equal(editor.setResourceDirty(draft, false), false);
+    assert.equal(editor.setResourceDirty(promoted, false), true);
+    assert.equal(openObjectEditor(editor, ownerId, resource("alpha"), "reuse-resource").id, draft.id);
+    assert.equal(editor.focusedGroup.tabs.length, 1);
+    const snapshot = serializeEditorWorkspace(editor.state, registry);
+    assert.equal(snapshot.groups[0].tabs[0].resource, "alpha");
+});
+
+test("canonical promotion refuses a collision across groups without closing either draft", () => {
+    const registry = new EditorRegistry();
+    registry.register({
+        id: resource().editorTypeId, ownerId, kind: "resource", title: "Documents",
+        describe: name => ({ title: name }), load,
+    });
+    const editor = new EditorManager(registry);
+    const draft = editor.open(resource("new:alpha"));
+    const canonical = editor.openBeside(resource("alpha"));
+    editor.setResourceDirty(canonical, true);
+    assert.equal(editor.canonicalizeDraft(draft, "alpha"), undefined);
+    assert.equal(editor.state.groups.flatMap(group => group.tabs).length, 2);
+    assert.equal(editor.focusedGroup.tabs[0].dirty, true);
+    assert.equal(editor.state.groups[0].tabs[0].resource, "new:alpha");
+});

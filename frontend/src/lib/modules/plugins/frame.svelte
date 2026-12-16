@@ -265,6 +265,7 @@
                         "file.save",
                         "settings.open",
                         "resource.close",
+                        "resource.canonicalize",
                     ].includes(data.method) ||
                     inflight.size >= 8 ||
                     inflight.has(data.id)

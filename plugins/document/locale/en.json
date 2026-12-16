@@ -65,5 +65,6 @@
     "referenceFailed": "Resource or provider unavailable, or reference could not be inserted.",
     "openReference": "Open selected reference",
     "selectedBlockAddress": "Show selected block address",
-    "pickBlock": "Block (ID or address)"
+    "pickBlock": "Block (ID or address)",
+    "canonicalFailed": "Document is saved, but its tab could not be switched to the permanent address. Close any duplicate document tab and retry."
 }

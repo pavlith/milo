@@ -129,6 +129,8 @@ export function connectPlugins(
         ): Component<Props> {
             return (anchor, props) => {
                 const tab = resourceTab?.(props);
+                let boundTab = tab;
+                const surface: Omit<Surface, "theme" | "locale"> = { kind, id: entry.id, ...details?.(props) };
                 const editorState = tab && manager.context(tab.id);
                 const inspector = kind === "view" && entry.id === inspectorId;
                 const surfaceState = kind === "view" || editorState ? {
@@ -141,7 +143,7 @@ export function connectPlugins(
                 return PluginFrame(anchor, {
                     title: titleOf(entry),
                     owner,
-                    surface: { kind, id: entry.id, ...details?.(props) },
+                    surface,
                     setViewSelection: editorState ? (resource) => {
                         if (resource === undefined) viewSelections.delete(editorState);
                         else if (typeof resource === "string" && validEditorResource(resource)) viewSelections.set(editorState, resource);
@@ -196,16 +198,31 @@ export function connectPlugins(
                     acknowledgeAnchor: editorState ? (id) => editorAnchors.acknowledge(editorState, id) : undefined,
                     columnPreferences,
                     setResourceDirty: kind === "editor" && tab?.resource && tab.ownerId === owner && tab.editorTypeId === entry.id
-                        ? (value) => manager.setResourceDirty(tab, value) : undefined,
+                        ? (value) => manager.setResourceDirty(boundTab ?? tab, value) : undefined,
                     setResourceTitle: kind === "editor" && tab?.resource && tab.ownerId === owner && tab.editorTypeId === entry.id
                         ? (value, iconName) => {
                             // Accept only host-owned icon identifiers, not markup or URLs.
                             const icon = typeof iconName === "string" ? nativeCommandIcon(iconName) : undefined;
                             if (iconName !== undefined && !icon) return false;
-                            return manager.setResourceTitle(tab, value, icon);
+                            return manager.setResourceTitle(boundTab ?? tab, value, icon);
                         }
                         : undefined,
                     call: async (method, params, signal) => {
+                        if (method === "resource.canonicalize") {
+                            if (signal.aborted || kind !== "editor" || !boundTab ||
+                                boundTab.ownerId !== owner || boundTab.editorTypeId !== entry.id ||
+                                !params || typeof params !== "object") return false;
+                            const { resource } = params as Record<string, unknown>;
+                            if (typeof resource !== "string" || !validEditorResource(resource) ||
+                                resource.startsWith("new:")) return false;
+                            if (boundTab.resource === resource) return manager.state.groups.some(group =>
+                                group.tabs.some(item => item.id === boundTab?.id && item.resource === resource));
+                            const updated = manager.canonicalizeDraft(boundTab, resource);
+                            if (!updated) return false;
+                            boundTab = updated;
+                            surface.resource = resource;
+                            return true;
+                        }
                         if (method === "resource.close") {
                             if (!params || typeof params !== "object" || signal.aborted) return false;
                             const { editor, resource, fallback } = params as Record<string, unknown>;
@@ -222,7 +239,7 @@ export function connectPlugins(
                         if (method === "file.save") {
                             // Settings exports are scoped to the contributed page itself; editor exports retain their resource check.
                             const allowedResource = kind === "settings" ? entry.id :
-                                kind === "editor" && tab?.ownerId === owner && tab.editorTypeId === entry.id ? tab.resource : undefined;
+                                kind === "editor" && boundTab?.ownerId === owner && boundTab.editorTypeId === entry.id ? boundTab.resource : undefined;
                             if (!allowedResource) return false;
                             const { source, resource, options } = JSON.parse(payload) ?? {};
                             if (resource !== allowedResource || typeof source !== "string" ||

@@ -155,6 +155,27 @@ export class EditorManager {
         return true;
     }
 
+    // Promote a plugin's provisional route without replacing the live editor.
+    canonicalizeDraft(
+        identity: Pick<EditorTab, "id" | "ownerId" | "editorTypeId" | "resource">,
+        resource: string
+    ): EditorTab | undefined {
+        if (this.openingSuspended || this.closing || this.shuttingDown || this.unmounted ||
+            !resource || resource.startsWith("new:") || identity.resource !== "new:" + resource) return;
+        const tab = this.tab(identity.id);
+        const resolved = this.registry.resolve({ editorTypeId: identity.editorTypeId, resource });
+        if (!tab || tab.ownerId !== identity.ownerId || tab.editorTypeId !== identity.editorTypeId ||
+            tab.resource !== identity.resource || resolved?.registration.kind !== "resource" ||
+            resolved.registration.ownerId !== tab.ownerId || resolved.registration.createSession) return;
+        if (this.workspace.groups.some(group => group.tabs.some(other =>
+            other.id !== tab.id && other.editorTypeId === tab.editorTypeId && other.resource === resource))) return;
+        this.closed = this.closed.map(entry =>
+            entry.editorTypeId === tab.editorTypeId && entry.resource === tab.resource
+                ? { ...entry, resource } : entry);
+        this.changeTab(tab.id, item => ({ ...item, resource }));
+        return this.tab(tab.id);
+    }
+
     openBeside(input: EditorInput): EditorTab | undefined {
         if (this.openingSuspended || this.closing || this.shuttingDown || !this.registry.resolve(input)) return;
         const other = this.workspace.groups.find((group) => group.id !== this.workspace.focusedGroupId);
