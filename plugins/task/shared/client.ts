@@ -36,23 +36,44 @@ export type Task = Ref & {
     labelIds: string[];
     parent: string; title: string; notes: string; project: string; status: Status; priority: Priority; due: string; updated: number;
 };
-export type Filters = { search: string; project: string; projectId?: string; labelId: string; status: "" | Status; priority: "" | Priority; sort: "title" | "due" | "priority" | "manual"; parent: string };
+export const taskScopes = ["today", "upcoming", "overdue", "completed"] as const;
+export type TaskScope = "" | typeof taskScopes[number];
+export const systemResources = ["all", ...taskScopes] as const;
+export type SystemResource = typeof systemResources[number];
+export function isSystemResource(resource: string): resource is SystemResource {
+    return systemResources.some(item => item === resource);
+}
+export function scopeResource(resource: string): TaskScope {
+    return isSystemResource(resource) && resource !== "all" ? resource : "";
+}
+export function projectResource(id: string) { return "project:" + id; }
+export function projectResourceID(resource: string) {
+    const id = resource.startsWith("project:") ? resource.slice(8) : "";
+    return validResourceID(id) ? id : "";
+}
+export function localDate(now = new Date()) {
+    return [String(now.getFullYear()).padStart(4, "0"), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+}
+export type Filters = { scope: TaskScope; search: string; project: string; projectId?: string; labelId: string; status: "" | Status; priority: "" | Priority; sort: "title" | "due" | "priority" | "manual"; parent: string };
 export const viewGroups = ["none", "status", "project", "priority"] as const;
 export type ViewGroup = typeof viewGroups[number];
-export type ViewConfig = Pick<Filters, "search" | "status" | "priority" | "labelId" | "sort"> & { projectId: string; layout: "list" | "board"; groupBy: ViewGroup };
+export type ViewConfig = Pick<Filters, "search" | "status" | "priority" | "labelId" | "sort" | "scope"> & { projectId: string; layout: "list" | "board"; groupBy: ViewGroup };
 export type SavedView = Ref & { name: string; config: ViewConfig };
 export function savedViewResource(id: string) { return "view:" + id; }
 export function savedViewID(resource: string) {
     const id = resource.startsWith("view:") ? resource.slice(5) : "";
     return validResourceID(id) ? id : "";
 }
-export const filters = (): Filters => ({ search: "", project: "", labelId: "", status: "", priority: "", sort: "due", parent: "" });
+export const filters = (): Filters => ({ scope: "", search: "", project: "", labelId: "", status: "", priority: "", sort: "due", parent: "" });
 
-export function taskResource(resource: string): { id: string; fresh?: boolean; parent?: string } | undefined {
+export function taskResource(resource: string): { id: string; fresh?: boolean; parent?: string; projectId?: string; today?: boolean } | undefined {
     if (validResourceID(resource)) return { id: resource };
     const [marker, id, parent = "", ...more] = resource.split(":");
-    if (marker === "new" && validResourceID(id ?? "") && (!parent || validResourceID(parent)) && !more.length)
-        return { id, fresh: true, parent };
+    if (marker !== "new" || !validResourceID(id ?? "")) return;
+    if (parent === "project" && more.length === 1 && validResourceID(more[0]))
+        return { id, fresh: true, projectId: more[0] };
+    if (parent === "today" && !more.length) return { id, fresh: true, today: true };
+    if ((!parent || validResourceID(parent)) && !more.length) return { id, fresh: true, parent };
 }
 
 export function taskClient(transport: OwnedTransport) {
@@ -62,7 +83,7 @@ export function taskClient(transport: OwnedTransport) {
         preferences: (signal?: AbortSignal) => query<{ layout: "list" | "board" }>("preferences", {}, signal),
         setPreferences: (layout: "list" | "board") => query<{ layout: "list" | "board" }>("preferences", { layout }),
         list: (input: Filters, after = "", signal?: AbortSignal) =>
-            query<{ items: Task[]; next: string }>("list", { ...input, after }, signal),
+            query<{ items: Task[]; next: string }>("list", { ...input, after, today: input.scope ? localDate() : "" }, signal),
         get: (id: string, signal?: AbortSignal) => query<Task | null>("get", { id }, signal),
         projects: () => query<string[]>("projects"),
         projectCatalog: (signal?: AbortSignal) => query<Project[]>("projectCatalog", {}, signal),
@@ -95,6 +116,8 @@ export function taskClient(transport: OwnedTransport) {
         remove: (task: Ref) => mutate("delete", ref(task)),
         open: (id: string) => open("open", id),
         create: (parent = "") => open("open", "new:" + resourceID() + (parent ? ":" + parent : "")),
+        createInProject: (id: string) => open("open", "new:" + resourceID() + ":project:" + id),
+        createToday: () => open("open", "new:" + resourceID() + ":today"),
         browse: (resource = "all") => open("browse", resource),
     };
 }

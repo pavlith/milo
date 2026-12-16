@@ -36,6 +36,7 @@ type ViewConfig struct {
 	Sort      string `json:"sort"`
 	Layout    string `json:"layout"`
 	GroupBy   string `json:"groupBy"`
+	Scope     string `json:"scope"`
 }
 
 type SavedView struct {
@@ -44,11 +45,11 @@ type SavedView struct {
 	Config ViewConfig `json:"config"`
 }
 
-const viewColumns = "id,revision,name,search,coalesce(project_id,''),coalesce(status,''),priority,coalesce(label_id,''),sort,layout,group_by"
+const viewColumns = "id,revision,name,search,coalesce(project_id,''),coalesce(status,''),priority,coalesce(label_id,''),sort,layout,group_by,scope"
 
 func scanView(row scanner, view *SavedView) error {
 	c := &view.Config
-	return row.Scan(&view.ID, &view.Revision, &view.Name, &c.Search, &c.ProjectID, &c.Status, &c.Priority, &c.LabelID, &c.Sort, &c.Layout, &c.GroupBy)
+	return row.Scan(&view.ID, &view.Revision, &view.Name, &c.Search, &c.ProjectID, &c.Status, &c.Priority, &c.LabelID, &c.Sort, &c.Layout, &c.GroupBy, &c.Scope)
 }
 
 func (s *Store) GetView(ctx context.Context, id string) (*SavedView, error) {
@@ -83,7 +84,7 @@ func (s *Store) SavedViews(ctx context.Context) ([]SavedView, error) {
 func (s *Store) SaveView(ctx context.Context, view SavedView) error {
 	name, ok := catalogName(view.Name)
 	c := view.Config
-	if !ok || !local.ValidID(view.ID) || view.Revision < 0 || !local.TextOK(c.Search, 192) ||
+	if !ok || !local.ValidID(view.ID) || view.Revision < 0 || !local.TextOK(c.Search, 192) || !validScope(c.Scope) ||
 		(c.ProjectID != "" && !local.ValidID(c.ProjectID)) ||
 		(c.LabelID != "" && !local.ValidID(c.LabelID)) ||
 		(c.Status != "" && c.Status != "todo" && c.Status != "doing" && c.Status != "done" && !local.ValidID(c.Status)) ||
@@ -93,14 +94,14 @@ func (s *Store) SaveView(ctx context.Context, view SavedView) error {
 		!slices.Contains([]string{"none", "status", "project", "priority"}, c.GroupBy) {
 		return local.Invalid()
 	}
-	args := []any{name, strings.ToLower(name), c.Search, c.ProjectID, c.Status, c.Priority, c.LabelID, c.Sort, c.Layout, c.GroupBy}
+	args := []any{name, strings.ToLower(name), c.Search, c.ProjectID, c.Status, c.Priority, c.LabelID, c.Sort, c.Layout, c.GroupBy, c.Scope}
 	if view.Revision == 0 {
-		return local.Changed(s.ExecContext(ctx, `INSERT INTO saved_views(id,revision,name,name_key,search,project_id,status,priority,label_id,sort,layout,group_by)
- SELECT ?,1,?,?,?,nullif(?,''),nullif(?,''),?,nullif(?,''),?,?,?
+		return local.Changed(s.ExecContext(ctx, `INSERT INTO saved_views(id,revision,name,name_key,search,project_id,status,priority,label_id,sort,layout,group_by,scope)
+ SELECT ?,1,?,?,?,nullif(?,''),nullif(?,''),?,nullif(?,''),?,?,?,?
  WHERE (SELECT count(*) FROM saved_views)<200 ON CONFLICT DO NOTHING`, append([]any{view.ID}, args...)...))
 	}
 	return local.Changed(s.ExecContext(ctx, `UPDATE OR IGNORE saved_views SET name=?,name_key=?,search=?,project_id=nullif(?,''),status=nullif(?,''),priority=?,
- label_id=nullif(?,''),sort=?,layout=?,group_by=?,revision=revision+1 WHERE id=? AND revision=?`, append(args, view.ID, view.Revision)...))
+ label_id=nullif(?,''),sort=?,layout=?,group_by=?,scope=?,revision=revision+1 WHERE id=? AND revision=?`, append(args, view.ID, view.Revision)...))
 }
 
 func (s *Store) DeleteView(ctx context.Context, ref Ref) error {

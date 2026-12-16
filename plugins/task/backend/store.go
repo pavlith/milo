@@ -36,7 +36,7 @@ CREATE INDEX tasks_project ON tasks(project_key,status,title_key);
 type Store struct{ *sql.DB }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", []string{schema, preferencesSchema, domainSchema, labelSchema, orderSchema, viewsSchema})
+	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", []string{schema, preferencesSchema, domainSchema, labelSchema, orderSchema, viewsSchema, scopeSchema})
 	if err != nil {
 		return nil, err
 	}
@@ -173,6 +173,8 @@ type ListRequest struct {
 	Parent    string `json:"parent"`
 	After     string `json:"after"`
 	LabelID   string `json:"labelId"`
+	Scope     string `json:"scope"`
+	Today     string `json:"today"`
 }
 
 type Page struct {
@@ -195,8 +197,11 @@ func (s *Store) List(ctx context.Context, input ListRequest) (Page, error) {
 			return page, err
 		}
 	}
-	conditions := []string{"1=1"}
-	args := []any{}
+	conditions, args, err := scopeConditions(input.Scope, input.Today)
+	if err != nil {
+		return page, err
+	}
+	conditions = append(conditions, "1=1")
 	add := func(condition, value string) {
 		if value != "" {
 			conditions = append(conditions, condition)

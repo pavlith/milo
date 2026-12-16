@@ -13,7 +13,7 @@
     import { CollectionView } from "@milo-platform/plugin-ui/view";
     import { DirectoryToolbar } from "@milo-platform/view/layout";
     import { paged } from "@milo-platform/view/pagination";
-    import { filters, builtinStatuses, statusResource, statusLabel, priorities, savedViewID, savedViewResource, viewGroups, type ViewConfig, type ViewGroup, type SavedView, type Project, type Label, type StatusDefinition, type Filters, type Status, type Task, type TaskClient } from "./client";
+    import { filters, builtinStatuses, statusResource, statusLabel, priorities, savedViewID, savedViewResource, viewGroups, taskScopes, scopeResource, projectResourceID, type TaskScope, type ViewConfig, type ViewGroup, type SavedView, type Project, type Label, type StatusDefinition, type Filters, type Status, type Task, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
     let { client, locale, resource = "all", mobile = false, onTitle, onDataChanged, onChanged }: {
@@ -22,12 +22,15 @@
         client: TaskClient; locale: Locale; resource?: string; mobile?: boolean; onTitle?: (value: { en: string; ru: string }) => void;
     } = $props();
     let t = $derived(translator(locale));
-    const query = $state<Filters>(untrack(() => ({ ...filters(), status: statusResource(resource) })));
+    const sectionScope = untrack(() => scopeResource(resource));
+    const sectionProject = untrack(() => projectResourceID(resource));
+    const query = $state<Filters>(untrack(() => ({ ...filters(), status: statusResource(resource), scope: sectionScope, projectId: sectionProject })));
     let layout = $state<"list" | "board">("list");
     let groupBy = $state<ViewGroup>("none");
     const viewID = untrack(() => savedViewID(resource));
     let view = $state<SavedView>();
     let viewReady = $state(!viewID);
+    let projectMissing = $state(false);
     let viewError = $state(false);
     let viewLoading = $state(false);
     let viewMissing = $state(false);
@@ -44,14 +47,15 @@
     let filterTrigger = $state<HTMLButtonElement | null>(null);
     let labels = $state.raw<Label[]>([]);
     const activeFilters = $derived([
+        ...(query.scope !== sectionScope ? [{ id: "scope", label: t(query.scope || "allTasks"), clear: () => { query.scope = sectionScope; } }] : []),
         ...(query.search.trim() ? [{ id: "search", label: query.search.trim(), clear: () => { query.search = ""; } }] : []),
         ...(query.status !== sectionStatus ? [{ id: "status", label: query.status ? statusLabel(query.status, definitions, t) : t("all"), clear: () => { query.status = sectionStatus; } }] : []),
         ...(query.priority ? [{ id: "priority", label: t(query.priority), clear: () => { query.priority = ""; } }] : []),
         ...(query.labelId ? [{ id: "label", label: labels.find(item => item.id === query.labelId)?.name ?? t("label"), clear: () => { query.labelId = ""; } }] : []),
-        ...(query.projectId ? [{ id: "project", label: projects.find(item => item.id === query.projectId)?.name ?? t("project"), clear: () => { query.projectId = ""; } }] : []),
+        ...(query.projectId && query.projectId !== sectionProject ? [{ id: "project", label: projects.find(item => item.id === query.projectId)?.name ?? t("project"), clear: () => { query.projectId = ""; } }] : []),
     ]);
     function resetFilters() {
-        query.search = ""; query.status = sectionStatus; query.priority = ""; query.project = ""; query.projectId = ""; query.labelId = "";
+        query.search = ""; query.status = sectionStatus; query.priority = ""; query.project = ""; query.projectId = sectionProject; query.labelId = ""; query.scope = sectionScope;
         if (!filterOpen) filterTrigger?.focus();
     }
     function removeFilter(clear: () => void) { clear(); filterTrigger?.focus(); }
@@ -61,14 +65,18 @@
     let moveWarning = $state(false);
     const tasks = paged((after, signal) => client.list($state.snapshot(query), after, signal), "", (task: Task) => task.id);
     const drag = createCollectionDrag<Task>();
-    const orderFiltered = $derived(!!(query.search.trim() || query.project || query.projectId || query.priority || query.labelId || query.parent));
+    const orderFiltered = $derived(!!(query.search.trim() || query.scope || query.project || query.projectId || query.priority || query.labelId || query.parent));
     const manual = $derived(!mobile && (layout === "board" || groupBy === "none") && query.sort === "manual" && !orderFiltered && !acting && !tasks.loading);
     let statusOptions = $derived(definitions.map(({ id }) => ({ value: id, label: statusLabel(id, definitions, t) })));
+    let scopedStatusOptions = $derived(statusOptions.filter(option => {
+        const category = definitions.find(item => item.id === option.value)?.category;
+        return query.scope === "completed" ? category === "completed" : !query.scope || (category !== "completed" && category !== "cancelled");
+    }));
     let priorityOptions = $derived(priorities.map((value) => ({ value, label: t(value) })));
 
     $effect(() => {
-        query.search; query.project; query.projectId; query.status; query.priority; query.sort; query.labelId;
-        if (!viewReady || viewMissing) return;
+        query.search; query.project; query.projectId; query.status; query.priority; query.sort; query.labelId; query.scope;
+        if (!viewReady || viewMissing || projectMissing) return;
         untrack(() => { tasks.invalidate(true); void tasks.refresh(); });
         return () => tasks.invalidate();
     });
@@ -77,9 +85,18 @@
             if (view) onTitle?.({ en: view.name, ru: view.name });
             return;
         }
+        if (sectionProject) {
+            const project = projects.find(item => item.id === sectionProject);
+            if (project) onTitle?.({ en: project.name, ru: project.name });
+            return;
+        }
+        if (sectionScope) {
+            onTitle?.({ en: translator("en")(sectionScope), ru: translator("ru")(sectionScope) });
+            return;
+        }
         const label = statusResource(resource);
-        onTitle?.({ en: label ? statusLabel(label, definitions, translator("en")) : translator("en")("title"),
-            ru: label ? statusLabel(label, definitions, translator("ru")) : translator("ru")("title") });
+        onTitle?.({ en: label ? statusLabel(label, definitions, translator("en")) : translator("en")("allTasks"),
+            ru: label ? statusLabel(label, definitions, translator("ru")) : translator("ru")("allTasks") });
     });
 
     let catalogRequest = 0;
@@ -89,10 +106,11 @@
             const [names, next, nextLabels] = await Promise.all([client.projectCatalog(signal), client.statusCatalog(signal), client.labelCatalog(signal)]);
             if (signal.aborted || request !== catalogRequest) return;
             projects = names;
+            if (sectionProject) projectMissing = !names.some(item => item.id === sectionProject);
             definitions = next;
             labels = nextLabels;
             if (!viewID && query.labelId && !nextLabels.some(item => item.id === query.labelId)) query.labelId = "";
-            if (query.projectId && !names.some(item => item.id === query.projectId) && !viewID) query.projectId = "";
+            if (!sectionProject && query.projectId && !names.some(item => item.id === query.projectId) && !viewID) query.projectId = "";
             if (!viewID && query.status && query.status !== sectionStatus && !next.some(item => item.id === query.status)) query.status = sectionStatus;
         } catch { if (!signal.aborted && request === catalogRequest) warning = true; }
     }
@@ -121,7 +139,7 @@
     }
 
     function config(): ViewConfig {
-        return { search: query.search, projectId: query.projectId ?? "", status: query.status,
+        return { scope: query.scope, search: query.search, projectId: query.projectId ?? "", status: query.status,
             priority: query.priority, labelId: query.labelId, sort: query.sort, layout, groupBy };
     }
 
@@ -198,7 +216,7 @@
         const release = onDataChanged?.(() => {
             void refreshCatalogs(scope.signal);
             void checkViewExists(scope.signal);
-            if (viewReady && !viewMissing) void tasks.refresh();
+            if (viewReady && !viewMissing && !projectMissing) void tasks.refresh();
         });
         return () => { scope.abort(); viewScope.abort(); release?.(); };
     });
@@ -243,7 +261,11 @@
 </script>
 
 <section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("title")}>
-    {#if viewMissing}
+    {#if projectMissing}
+        <ErrorState message={t("projectMissing")}>
+            {#snippet retry()}<Button variant="outline" onclick={() => run(() => client.browse())}>{t("allTasks")}</Button>{/snippet}
+        </ErrorState>
+    {:else if viewMissing}
         <ErrorState message={t("viewMissing")}>
             {#snippet retry()}<Button variant="outline" onclick={() => run(() => client.browse())}>{t("all")}</Button>{/snippet}
         </ErrorState>
@@ -292,7 +314,7 @@
         {/snippet}
         {#snippet retry()}<Button variant="outline" onclick={tasks.retry}>{t("retry")}</Button>{/snippet}
         {#if layout === "board" && tasks.items.length}
-            <Board columns={statusOptions.filter(({ value }) => !query.status || query.status === value)}
+            <Board columns={scopedStatusOptions.filter(({ value }) => !query.status || query.status === value)}
                 items={tasks.items} columnOf={(task) => task.status} keyOf={(task) => task.id} card={item} label={t("board")} showCounts empty={t("empty")}
                 dragEnabled={manual} onMove={(task, status, anchor, placement) => { void move(task, status, anchor, placement); }} />
         {:else if tasks.items.length && groupBy !== "none"}
@@ -335,7 +357,7 @@
         change={(value) => { query.search = value; }} />
 {/snippet}
 {#snippet commands()}
-    <Button variant="primary" onclick={() => run(() => client.create())}>{t("new")}</Button>
+    <Button variant="primary" onclick={() => run(() => query.projectId ? client.createInProject(query.projectId) : query.scope === "today" ? client.createToday() : client.create())}>{t("new")}</Button>
     <Button variant="ghost" disabled={tasks.loading} onclick={() => tasks.refresh()}>{t("refresh")}</Button>
     {#if !mobile}
         <Button variant="outline" disabled={acting} onclick={() => { viewName = view?.name ?? ""; viewForm = !viewForm; deletePending = false; }}>{t("saveView")}</Button>
@@ -347,15 +369,19 @@
 {/snippet}
 
 {#snippet filterFields()}
+    {#if !mobile && !sectionScope && !sectionStatus}
+        <ValueSelector label={t("scope")} value={query.scope} options={[{ value: "" as TaskScope, label: t("allTasks") }, ...taskScopes.map(value => ({ value, label: t(value) }))]}
+            change={(value) => { query.scope = value; query.status = sectionStatus; }} />
+    {/if}
     <ValueSelector label={t("status")} value={query.status} change={(value) => { query.status = value; }}
-        options={[{ value: "", label: t("all") }, ...statusOptions]} />
+        options={[{ value: "", label: t("all") }, ...scopedStatusOptions]} />
     <ValueSelector label={t("priority")} value={query.priority} change={(value) => { query.priority = value; }}
         options={[{ value: "", label: t("all") }, ...priorityOptions]} />
     {#if labels.length}
         <ValueSelector label={t("label")} value={query.labelId} change={(value) => { query.labelId = value; }}
             options={[{ value: "", label: t("all") }, ...labels.map(({ id, name }) => ({ value: id, label: name }))]} />
     {/if}
-    {#if projects.length}
+    {#if projects.length && !sectionProject}
         <ValueSelector label={t("project")} value={query.projectId ?? ""} change={(value) => { query.projectId = value; query.project = ""; }}
             options={[{ value: "", label: t("all") }, ...projects.map(({ id, name }) => ({ value: id, label: name }))]} />
     {/if}

@@ -76,3 +76,19 @@ saved; Save as new opens a separate view. Deleting a view never deletes tasks.
 Foreign keys protect catalog entries referenced by a view from deletion.
 Grouping is applied to loaded pages; grouped lists disable manual rearrangement. Views are limited to 200, names are
 case-insensitively unique, and updates/deletes check revisions. Desktop only.
+
+## Schema version 7: navigation scopes
+
+Primary Sidebar uses the shared navigation components for All tasks, Today,
+Upcoming, Overdue, Completed, Projects and Saved views. Old status browser
+resources continue to resolve. Today is the local calendar day; Upcoming is
+strictly future, Overdue is strictly past with a nonempty due date. All three
+exclude completed and cancelled semantic status categories. Completed includes
+all completed-category statuses, irrespective of due date. All tasks includes
+all categories. Project resources use stable IDs and retain their scope on
+filter reset. Saved views persist relative scope, not a calendar date. A new task
+opened from a project or Today receives that default (project takes precedence
+when both apply). Project management remains in Settings, and view creation
+remains in the task list toolbar. Sidebar uses common persisted expansion,
+selection and scroll state, refresh and feedback. Manual reordering is disabled
+in scoped views. Scope is applied server-side before pagination.

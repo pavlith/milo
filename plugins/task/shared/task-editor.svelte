@@ -14,7 +14,7 @@
     import { ValueSelector } from "@milo-platform/view/filters";
     import { ListView, ListItem } from "@milo-platform/view/list";
     import { paged } from "@milo-platform/view/pagination";
-    import { filters, newTask, priorities, builtinStatuses, statusLabel, taskResource, maxTaskLabels, type Label, type StatusDefinition, type Task, type TaskClient } from "./client";
+    import { filters, newTask, priorities, builtinStatuses, statusLabel, taskResource, localDate, maxTaskLabels, type Label, type StatusDefinition, type Task, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
     let { client, locale, resource, mobile = false, onDirty, onTitle, onDataChanged, notify }: {
@@ -70,7 +70,11 @@
             if (!value && ref.fresh) {
                 const parent = ref.parent ? await client.get(ref.parent) : undefined;
                 if (current !== revision) return;
-                value = newTask(ref.id, parent?.id, parent?.project);
+                const project = ref.projectId ? (await client.projectCatalog()).find(item => item.id === ref.projectId) : undefined;
+                if (current !== revision) return;
+                if (ref.projectId && !project) { assign(undefined); return; }
+                value = newTask(ref.id, parent?.id, project?.name ?? parent?.project);
+                if (ref.today) value.due = localDate();
             }
             assign(value);
             if (value?.revision) void children.refresh();
