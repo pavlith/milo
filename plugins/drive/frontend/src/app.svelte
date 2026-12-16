@@ -10,6 +10,7 @@
     import Sidebar from "./sidebar.svelte";
     import Settings from "./settings.svelte";
     import Transfers from "./transfers.svelte";
+    import UploadDialog from "./upload-dialog.svelte";
     import FolderDialog from "./folder-dialog.svelte";
     import { driveClient, owner } from "../../shared/client";
     import { translator } from "../../shared/i18n";
@@ -35,6 +36,8 @@
         {:else if bridge.surface.kind === "editor"}
             {@const client = driveClient(bridge, (id, version, signal) => bridge.saveFile(owner + ".version-file", id, { version }, signal))}
             <Browser {client} {locale} resource={bridge.surface.resource} onTitle={bridge.setResourceTitle} onDataChanged={bridge.onDataChanged} columnStorage={bridge.columnStorage} />
+        {:else if bridge.surface.kind === "dialog" && bridge.surface.id === owner + ".upload-picker"}
+            <UploadDialog {bridge} client={desktop} {locale} />
         {:else if bridge.surface.kind === "dialog" && bridge.surface.id === owner + ".new-folder-dialog"}
             <FolderDialog client={driveClient(bridge)} t={translator(locale)} onStatus={bridge.setDialogStatus}
                 cancel={bridge.requestDialogClose} saved={async () => {
