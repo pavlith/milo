@@ -30,3 +30,58 @@ func TestContentEnvelope(t *testing.T) {
 		}
 	}
 }
+
+func TestCollectionEmbedContent(t *testing.T) {
+	collectionID, viewID := strings.Repeat("a", 32), strings.Repeat("b", 32)
+	wrap := func(node string) json.RawMessage {
+		return json.RawMessage(`{"version":1,"content":{"type":"doc","content":[` + node + `]}}`)
+	}
+	embed := func(attrs string) string {
+		return `{"type":"collectionEmbed","attrs":` + attrs + `}`
+	}
+	for _, attrs := range []string{
+		`{"collectionId":"` + collectionID + `"}`,
+		`{"collectionId":"` + collectionID + `","viewId":null}`,
+		`{"collectionId":"` + collectionID + `","viewId":"` + viewID + `"}`,
+	} {
+		must(t, ValidateContent(wrap(embed(attrs))))
+	}
+	for _, attrs := range []string{
+		`{}`, `{"collectionId":"bad"}`, `{"collectionId":123}`,
+		`{"collectionId":"` + collectionID + `","viewId":false}`,
+		`{"collectionId":"` + collectionID + `","viewId":""}`,
+		`{"collectionId":"` + collectionID + `","records":[]}`,
+		`{"collectionId":"` + collectionID + `","blockId":"` + viewID + `"}`,
+	} {
+		if ValidateContent(wrap(embed(attrs))) == nil {
+			t.Fatalf("invalid embed accepted: %s", attrs)
+		}
+	}
+	for _, extra := range []string{`,"content":[]`, `,"marks":[]`} {
+		node := `{"type":"collectionEmbed","attrs":{"collectionId":"` + collectionID + `"}` + extra + `}`
+		if ValidateContent(wrap(node)) == nil {
+			t.Fatalf("invalid embed accepted: %s", node)
+		}
+	}
+}
+
+func TestCollectionEmbedPersistsWithoutCopyingRecords(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	s, err := Open(ctx, dir)
+	must(t, err)
+	docID, collectionID, viewID := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32)
+	// A missing target must remain recoverable, not destroy a document.
+	raw := json.RawMessage(`{"version":1,"content":{"type":"doc","content":[{"type":"collectionEmbed","attrs":{"collectionId":"` + collectionID + `","viewId":"` + viewID + `"}}]}}`)
+	must(t, s.Save(ctx, SaveRequest{Ref: Ref{ID: docID}, Title: "Project", Content: raw}))
+	must(t, s.Close())
+	s, err = Open(ctx, dir)
+	must(t, err)
+	defer s.Close()
+	stored, err := s.Get(ctx, docID)
+	must(t, err)
+	if stored == nil || string(stored.Content) != string(raw) {
+		t.Fatalf("embed was rewritten: %+v", stored)
+	}
+	must(t, s.Delete(ctx, stored.Ref))
+}

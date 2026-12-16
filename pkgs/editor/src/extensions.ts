@@ -1,5 +1,5 @@
 import { Extension, Node } from "@tiptap/core";
-import { addressableBlockTypes } from "@milo-platform/editor/blocks";
+import { addressableBlockTypes, validBlockID } from "@milo-platform/editor/blocks";
 import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
 
 // IDs are a JSON/storage contract, not HTML identity. Pasted HTML must
@@ -49,4 +49,30 @@ export const ResourceReference = Node.create({
     renderText({ node }) {
         return node.attrs.label as string;
     },
+});
+
+// Embedded collections reference the domain store; they never contain records
+// or view configuration. The host resolves these IDs, not the editor.
+export function validCollectionEmbed(collectionId: unknown, viewId: unknown): boolean {
+    return validBlockID(collectionId) && (viewId === undefined || viewId === null || validBlockID(viewId));
+}
+
+export const CollectionEmbed = Node.create({
+    name: "collectionEmbed",
+    group: "block",
+    atom: true,
+    selectable: true,
+    marks: "",
+    addAttributes() {
+        return {
+            collectionId: { default: null, rendered: false },
+            viewId: { default: null, rendered: false },
+        };
+    },
+    // Like resource references, HTML is not a trusted identity transport.
+    parseHTML() { return []; },
+    renderHTML() {
+        return ["div", { class: "milo-collection-embed", contenteditable: "false" }, "[Collection]"];
+    },
+    renderText() { return "[Collection]"; },
 });

@@ -5,7 +5,7 @@ import { OrderedList } from "@tiptap/extension-list";
 import { Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import { blockIDs } from "@milo-platform/editor/blocks";
-import { BlockIdentity, ResourceReference, validReference } from "./extensions.ts";
+import { BlockIdentity, ResourceReference, CollectionEmbed, validReference, validCollectionEmbed } from "./extensions.ts";
 import { parseDocument, serializeDocument, type Node, type RichDocument, type Attributes } from "@milo-platform/editor/document";
 
 // The v3 ordered-list extension adds a list-style attribute. Keep the v1
@@ -47,7 +47,7 @@ export function editorKit() {
         }),
         CompatibleOrderedList,
         Table.configure({ resizable: false }),
-        TableRow, CompatibleTableHeader, CompatibleTableCell, BlockIdentity, ResourceReference,
+        TableRow, CompatibleTableHeader, CompatibleTableCell, BlockIdentity, ResourceReference, CollectionEmbed,
     ];
 }
 
@@ -65,6 +65,8 @@ function inspect(node: Node, schema: Schema) {
     attrsAllowed(node.attrs, type.spec.attrs);
     const attrs = node.attrs ?? {};
     if (node.type === "resourceReference" && !validReference(attrs.uri, attrs.label)) invalid();
+    if (node.type === "collectionEmbed" &&
+        (!validCollectionEmbed(attrs.collectionId, attrs.viewId) || node.content !== undefined || node.marks !== undefined)) invalid();
     // Prevent arbitrary CSS/DOM values in table widths and numeric attributes.
     if (node.type === "heading" && attrs.level !== undefined && ![1, 2, 3].includes(attrs.level as number)) invalid();
     if (node.type === "orderedList" && attrs.start !== undefined &&

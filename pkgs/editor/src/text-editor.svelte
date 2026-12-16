@@ -20,7 +20,7 @@
     import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
-    import { validReference } from "./extensions.ts";
+    import { validReference, validCollectionEmbed } from "./extensions.ts";
     import { validBlockID } from "@milo-platform/editor/blocks";
     import { matchSlash, filterSlash, moveSlash, executeSlash, executeSlashReference, type SlashMatch, type SlashCommandID } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
@@ -144,6 +144,16 @@
         return editor.chain().focus().insertContent({
             type: "resourceReference",
             attrs: { uri, label },
+        }).run();
+    }
+
+    // The host chooses the collection and optional saved view. Insertion
+    // changes only the document; it does not create or mutate a collection.
+    export function insertCollectionEmbed(collectionId: string, viewId: string | null = null): boolean {
+        if (!editor?.isEditable || !validCollectionEmbed(collectionId, viewId)) return false;
+        return editor.chain().focus().insertContent({
+            type: "collectionEmbed",
+            attrs: { collectionId, viewId },
         }).run();
     }
 

@@ -128,6 +128,24 @@ func validateNode(value any, root bool, ids map[string]bool) error {
 		}
 		ids[id] = true
 	}
+	if kind == "collectionEmbed" {
+		collectionID, ok := attrs["collectionId"].(string)
+		if !ok || !local.ValidID(collectionID) || !only(attrs, "collectionId", "viewId") {
+			return local.Invalid()
+		}
+		if raw := attrs["viewId"]; raw != nil {
+			viewID, ok := raw.(string)
+			if !ok || !local.ValidID(viewID) {
+				return local.Invalid()
+			}
+		}
+		if _, exists := node["content"]; exists {
+			return local.Invalid()
+		}
+		if _, exists := node["marks"]; exists {
+			return local.Invalid()
+		}
+	}
 	if kind == "resourceReference" {
 		uri, uriOK := attrs["uri"].(string)
 		label, labelOK := attrs["label"].(string)

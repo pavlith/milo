@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { checkedContent } from "@milo-platform/editor/schema";
-import { emptyDocument } from "@milo-platform/editor/document";
+import { emptyDocument, parseDocument, serializeDocument } from "@milo-platform/editor/document";
 import { assignBlockIDs, blockIDs } from "@milo-platform/editor/blocks";
 
 test("Shared editor accepts starter kit and tables", () => {
@@ -71,4 +71,31 @@ test("Tiptap 3 keeps the existing document schema and rejects newly enabled mark
     assert.throws(() => checkedContent({ version: 1, content: { type: "doc", content: [
         { type: "paragraph", content: [{ type: "text", text: "Milo", marks: [{ type: "underline" }] }] },
     ] } }));
+});
+
+test("embedded collections round-trip as independent atomic references", () => {
+    const collectionId = "a".repeat(32), viewId = "b".repeat(32);
+    const embed = { type: "collectionEmbed", attrs: { collectionId, viewId } };
+    const doc = { version: 1, content: { type: "doc", content: [
+        { type: "paragraph" }, embed, { ...embed, attrs: { collectionId } },
+    ] } };
+    const saved = parseDocument(serializeDocument({ version: 1, content: checkedContent(doc) }));
+    assert.deepEqual(saved.content.content[1], embed);
+    assert.deepEqual(saved.content.content[2].attrs, { collectionId, viewId: null });
+    assert.equal(blockIDs(saved).size, 0);
+    assert.deepEqual(checkedContent(saved), checkedContent(doc));
+});
+
+test("embedded collections reject invalid IDs, payloads, marks and children", () => {
+    const collectionId = "a".repeat(32);
+    const wrap = node => ({ version: 1, content: { type: "doc", content: [node] } });
+    for (const attrs of [
+        {}, { collectionId: "bad" }, { collectionId: 123 },
+        { collectionId: "A".repeat(32) }, { collectionId, viewId: "" },
+        { collectionId, viewId: false }, { collectionId, records: [] },
+        { collectionId, blockId: "b".repeat(32) },
+    ]) assert.throws(() => checkedContent(wrap({ type: "collectionEmbed", attrs })));
+    for (const extra of [{ content: [{ type: "paragraph" }] }, { marks: [{ type: "bold" }] }]) {
+        assert.throws(() => checkedContent(wrap({ type: "collectionEmbed", attrs: { collectionId }, ...extra })));
+    }
 });
