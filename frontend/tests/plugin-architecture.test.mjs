@@ -117,3 +117,35 @@ test("peer resource lookup uses only the canonical capability and shared picker"
     assert.match(mobile, /pluginIntegrations\(/);
     assert.match(host, /case integrationDiscover:/);
 });
+
+test("workspace manifests use shared build versions and aligned native dependencies", () => {
+    const read = path => readFileSync(resolve(root, path), "utf8");
+    const shared = new Set([
+        "@lucide/svelte", "@sveltejs/vite-plugin-svelte", "@tailwindcss/vite", "@tsconfig/svelte",
+        "bits-ui", "paneforge", "svelte", "svelte-check", "svelte-sonner", "tailwindcss",
+        "typescript", "vite",
+    ]);
+    const owners = [...manifests.keys()].filter(path => path.startsWith("plugins/"));
+    const packages = [
+        ".", "frontend", "sdk/typescript",
+        ...readdirSync(resolve(root, "pkgs")).filter(name => existsSync(resolve(root, "pkgs", name, "package.json"))).map(name => "pkgs/" + name),
+        ...owners.map(path => path + "/frontend"),
+    ];
+    for (const dir of packages) {
+        const { dependencies, devDependencies } = JSON.parse(read(dir + "/package.json"));
+        for (const group of [dependencies, devDependencies]) {
+            for (const [name, specifier] of Object.entries(group ?? {})) {
+                if (name.startsWith("@milo-platform/")) assert.equal(specifier, "workspace:*", dir + ": " + name);
+                if (shared.has(name) || name.startsWith("@tiptap/")) assert.equal(specifier, "catalog:", dir + ": " + name);
+            }
+        }
+    }
+
+    const moduleVersion = (file, module) => read(file).split("\n")
+        .map(line => line.trim().split(/\s+/)).find(([name]) => name === module)?.[1];
+    const frontend = JSON.parse(read("frontend/package.json"));
+    assert.equal("v" + frontend.dependencies["@wailsio/runtime"], moduleVersion("go.mod", "github.com/wailsapp/wails/v3"));
+    const sqlite = moduleVersion("go.mod", "modernc.org/sqlite");
+    assert.ok(sqlite);
+    for (const owner of owners) assert.equal(moduleVersion(owner + "/go.mod", "modernc.org/sqlite"), sqlite, owner);
+});

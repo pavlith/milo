@@ -7,14 +7,14 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-go@v6
+    - uses: actions/setup-go@v7
       with:
         go-version-file: .go-version
         cache-dependency-path: go.sum
-    - uses: pnpm/action-setup@v4
+    - uses: pnpm/action-setup@v6
       with:
         package_json_file: package.json
-    - uses: actions/setup-node@v6
+    - uses: actions/setup-node@v7
       with:
         node-version-file: .node-version
         cache: pnpm
@@ -38,7 +38,7 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        go install github.com/go-task/task/v3/cmd/task@v3.54.0
+        go install github.com/go-task/task/v3/cmd/task@v3.55.0
         wails_version=$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)
         go install "github.com/wailsapp/wails/v3/cmd/wails3@$wails_version"
         echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"

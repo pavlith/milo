@@ -73,7 +73,7 @@ test("theme, UI and view expose explicit source entrypoints", () => {
     for (const [entry, symbol] of [
         ["alert-dialog", "Root"], ["avatar", "Avatar"], ["button", "Button"], ["checkbox", "Checkbox"],
         ["command", "CommandDialog"], ["context-menu", "ContextMenuTrigger"], ["dialog", "Content"], ["dropdown-menu", "DropdownMenuTrigger"],
-        ["empty-state", "EmptyState"], ["input", "Input"], ["input-group", "Input"], ["menubar", "Root"],
+        ["empty-state", "EmptyState"], ["input", "Input"], ["menubar", "Root"],
         ["popover", "Trigger"], ["progress", "Progress"], ["resizable", "ResizablePaneGroup"], ["search-input", "SearchInput"],
         ["segmented", "Segmented"], ["select", "Select"], ["sidebar", "Provider"], ["sonner", "Toaster"],
         ["switch", "Switch"], ["tabs", "Trigger"], ["textarea", "Textarea"], ["tooltip", "Provider"],

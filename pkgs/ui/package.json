@@ -24,14 +24,12 @@
         "./form-field": "./src/composites/form-field/index.ts",
         "./inline-status": "./src/feedback/inline-status/index.ts",
         "./input": "./src/components/input/index.ts",
-        "./input-group": "./src/components/input-group/index.ts",
         "./labels": "./src/internal/labels.ts",
         "./loading-state": "./src/feedback/loading-state/index.ts",
         "./modal-body": "./src/composites/modal-body.svelte",
         "./modal-dialog": "./src/composites/modal-dialog.svelte",
         "./modal-footer": "./src/composites/modal-footer.svelte",
         "./modal-layout": "./src/composites/modal-layout.svelte",
-        "./modal-header": "./src/composites/modal-header.svelte",
         "./menubar": "./src/components/menubar/index.ts",
         "./panel": "./src/composites/panel/index.ts",
         "./plugin.css": "./src/styles/plugin.css",
@@ -60,16 +58,16 @@
         "svelte": "^5.0.0"
     },
     "devDependencies": {
-        "svelte": "5.59.1"
+        "svelte": "catalog:"
     },
     "dependencies": {
         "@milo-platform/theme": "workspace:*",
-        "@lucide/svelte": "^1.80.0",
-        "bits-ui": "2.22.0",
+        "@lucide/svelte": "catalog:",
+        "bits-ui": "catalog:",
         "clsx": "^2.1.1",
-        "paneforge": "1.0.2",
-        "tailwind-merge": "^3.7.1",
-        "tailwind-variants": "^4.0.2",
-        "svelte-sonner": "^1.2.3"
+        "paneforge": "catalog:",
+        "tailwind-merge": "3.7.3",
+        "tailwind-variants": "4.1.0",
+        "svelte-sonner": "catalog:"
     }
 }

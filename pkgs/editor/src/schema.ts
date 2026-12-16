@@ -1,53 +1,23 @@
 import { Extension, getSchema } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Table, TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
-import { OrderedList } from "@tiptap/extension-list";
 import { Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import { blockIDs } from "@milo-platform/editor/blocks";
 import { BlockIdentity, ResourceReference, CollectionEmbed, validReference, validCollectionEmbed } from "./extensions.ts";
 import { parseDocument, serializeDocument, type Node, type RichDocument, type Attributes } from "@milo-platform/editor/document";
 
-// The v3 ordered-list extension adds a list-style attribute. Keep the v1
-// persisted document schema compatible with the original v2 editor.
-const CompatibleOrderedList = OrderedList.extend({
-    addAttributes() {
-        const attributes = { ...this.parent?.() };
-        delete attributes.type;
-        return attributes;
-    },
-});
-
-// Tiptap 3 also adds an alignment attribute to table cells. Keep the
-// existing schema closed until alignment receives explicit validation.
-const CompatibleTableCell = TableCell.extend({
-    addAttributes() {
-        const attributes = { ...this.parent?.() };
-        delete attributes.align;
-        return attributes;
-    },
-});
-const CompatibleTableHeader = TableHeader.extend({
-    addAttributes() {
-        const attributes = { ...this.parent?.() };
-        delete attributes.align;
-        return attributes;
-    },
-});
-
 export function editorKit(collectionEmbed = CollectionEmbed, resourceReference = ResourceReference) {
     return [
         StarterKit.configure({
             heading: { levels: [1, 2, 3] },
-            orderedList: false,
             link: false,
             underline: false,
             trailingNode: false,
             listKeymap: false,
         }),
-        CompatibleOrderedList,
         Table.configure({ resizable: false }),
-        TableRow, CompatibleTableHeader, CompatibleTableCell, BlockIdentity, resourceReference, collectionEmbed,
+        TableRow, TableHeader, TableCell, BlockIdentity, resourceReference, collectionEmbed,
     ];
 }
 
@@ -69,9 +39,13 @@ function inspect(node: Node, schema: Schema) {
         (!validCollectionEmbed(attrs.collectionId, attrs.viewId) || node.content !== undefined || node.marks !== undefined)) invalid();
     // Prevent arbitrary CSS/DOM values in table widths and numeric attributes.
     if (node.type === "heading" && attrs.level !== undefined && ![1, 2, 3].includes(attrs.level as number)) invalid();
-    if (node.type === "orderedList" && attrs.start !== undefined &&
-        (typeof attrs.start !== "number" || !Number.isSafeInteger(attrs.start) || attrs.start < 1 || attrs.start > 1000000)) invalid();
+    if (node.type === "orderedList") {
+        if (attrs.start !== undefined && (typeof attrs.start !== "number" || !Number.isSafeInteger(attrs.start) ||
+            attrs.start < 1 || attrs.start > 1000000)) invalid();
+        if (attrs.type != null && !["1", "a", "A", "i", "I"].includes(attrs.type as string)) invalid();
+    }
     if (node.type === "tableCell" || node.type === "tableHeader") {
+        if (attrs.align != null && !["left", "center", "right"].includes(attrs.align as string)) invalid();
         for (const key of ["colspan", "rowspan"]) {
             const value = attrs[key];
             if (value !== undefined && (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 64)) invalid();
@@ -90,7 +64,9 @@ function inspect(node: Node, schema: Schema) {
     for (const child of node.content ?? []) inspect(child, schema);
 }
 
-export function checkedContent(document: RichDocument, schema = getSchema(editorKit())) {
+let contentSchema: Schema | undefined;
+
+export function checkedContent(document: RichDocument, schema = (contentSchema ??= getSchema(editorKit()))) {
     const normalized = parseDocument(serializeDocument(document));
     blockIDs(normalized);
     inspect(normalized.content, schema);

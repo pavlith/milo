@@ -7,11 +7,11 @@ import { assignBlockIDs, blockIDs } from "@milo-platform/editor/blocks";
 test("Shared editor accepts starter kit and tables", () => {
     assert.equal(checkedContent(emptyDocument()).type, "doc");
     const paragraph = { type: "paragraph", content: [{ type: "text", text: "Milo", marks: [{ type: "bold" }] }] };
-    const table = { type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", content: [paragraph] }] }] };
+    const table = { type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", attrs: { align: "center" }, content: [paragraph] }] }] };
     const result = checkedContent({ version: 1, content: { type: "doc", content: [paragraph, table] } });
     assert.equal(result.content[0].content[0].marks[0].type, "bold");
     assert.equal(result.content[1].type, "table");
-    assert.equal(Object.hasOwn(result.content[1].content[0].content[0].attrs, "align"), false);
+    assert.equal(result.content[1].content[0].content[0].attrs.align, "center");
 });
 
 test("Shared editor rejects unknown nodes, marks, attributes and unsafe table widths", () => {
@@ -21,6 +21,7 @@ test("Shared editor rejects unknown nodes, marks, attributes and unsafe table wi
         { type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] }] },
         { type: "heading", attrs: { level: 7 } },
         { type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", attrs: { colwidth: ["x"] }, content: [{ type: "paragraph" }] }] }] },
+        { type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", attrs: { align: "unset" }, content: [{ type: "paragraph" }] }] }] },
     ]) assert.throws(() => checkedContent({ version: 1, content: { type: "doc", content: [node] } }));
 });
 
@@ -58,15 +59,15 @@ test("Shared editor schema round-trips block IDs and inert resource references",
 });
 
 
-test("Tiptap 3 keeps the existing document schema and rejects newly enabled marks", () => {
-    const list = { type: "orderedList", attrs: { start: 2 }, content: [
+test("Tiptap 3 preserves supported list attributes and rejects unsupported values and marks", () => {
+    const list = { type: "orderedList", attrs: { start: 2, type: "a" }, content: [
         { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Milo" }] }] },
     ] };
     const result = checkedContent({ version: 1, content: { type: "doc", content: [list] } });
     assert.equal(result.content[0].attrs.start, 2);
-    assert.equal(Object.hasOwn(result.content[0].attrs, "type"), false);
+    assert.equal(result.content[0].attrs.type, "a");
     assert.throws(() => checkedContent({ version: 1, content: { type: "doc", content: [
-        { ...list, attrs: { start: 2, type: "a" } },
+        { ...list, attrs: { start: 2, type: "custom" } },
     ] } }));
     assert.throws(() => checkedContent({ version: 1, content: { type: "doc", content: [
         { type: "paragraph", content: [{ type: "text", text: "Milo", marks: [{ type: "underline" }] }] },

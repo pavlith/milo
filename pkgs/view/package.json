@@ -27,13 +27,13 @@
         "./tree": "./src/collections/tree/index.ts"
     },
     "dependencies": {
-        "@lucide/svelte": "^1.80.0",
+        "@lucide/svelte": "catalog:",
         "@milo-platform/ui": "workspace:*"
     },
     "peerDependencies": {
         "svelte": "^5.0.0"
     },
     "devDependencies": {
-        "svelte": "5.59.1"
+        "svelte": "catalog:"
     }
 }

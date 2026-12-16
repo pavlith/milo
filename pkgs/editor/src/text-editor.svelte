@@ -27,7 +27,7 @@
     import { isAddressableBlock, validBlockID } from "@milo-platform/editor/blocks";
     import { matchSlash, filterSlash, moveSlash, executeSlash, executeSlashReference, insertCollectionAtParagraph, type SlashMatch, type SlashCommandID } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
-    import { connectEditor, type EditorHandle } from "@milo-platform/editor/adapter";
+    import { connectEditor, type EditorHandle } from "./adapter";
     import { emptyDocument, parseDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
     import { editorKit, checkedContent, boundedTransactions } from "./schema.ts";
 

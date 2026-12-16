@@ -7,7 +7,6 @@
     "exports": {
         "./document": "./src/document.ts",
         "./blocks": "./src/blocks.ts",
-        "./adapter": "./src/adapter.ts",
         "./rich-text": "./src/index.ts",
         "./schema": "./src/schema.ts",
         "./slash-commands": "./src/slash-commands.ts"
@@ -15,16 +14,15 @@
     "dependencies": {
         "@milo-platform/plugin-ui": "workspace:*",
         "@milo-platform/ui": "workspace:*",
-        "@tiptap/core": "3.35.2",
-        "@tiptap/extension-list": "3.35.2",
-        "@tiptap/extension-table": "3.35.2",
-        "@tiptap/pm": "3.35.2",
-        "@tiptap/starter-kit": "3.35.2"
+        "@tiptap/core": "catalog:",
+        "@tiptap/extension-table": "catalog:",
+        "@tiptap/pm": "catalog:",
+        "@tiptap/starter-kit": "catalog:"
     },
     "peerDependencies": {
         "svelte": "^5.0.0"
     },
     "devDependencies": {
-        "svelte": "5.59.1"
+        "svelte": "catalog:"
     }
 }
