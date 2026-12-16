@@ -58,11 +58,39 @@ func (w *Workbench) Diagnostics() Diagnostics {
 		}
 		return Capability{Ready: true, Local: local, Status: "ready"}
 	}
-	return Diagnostics{
-		Transcription: ready(c.STT, bounded(c.STTModel, 200)),
-		Speech:        ready(c.TTS, bounded(c.TTSModel, 200) && bounded(c.Voice, 200) && (c.TTS != "openai" || strings.HasPrefix(c.TTSModel, "gpt-realtime-"))),
-		Realtime:      ready(c.Realtime, c.RealtimeModel == "gpt-live-transcribe"),
+	transcription := ready(c.STT, bounded(c.STTModel, 200))
+	speech := ready(c.TTS, bounded(c.TTSModel, 200) && bounded(c.Voice, 200) && (c.TTS != "openai" || strings.HasPrefix(c.TTSModel, "gpt-realtime-")))
+	if c.Enabled && life != nil {
+		engines := w.LocalEngines()
+		if c.STT == "whisper" {
+			transcription = Capability{Local: true, Status: "engine"}
+			if engines.Supported && engines.Whisper && engines.FFmpeg {
+				transcription.Status = "model"
+				for _, spec := range modelCatalog {
+					if spec.id == c.STTModel && w.service.models.status(spec) == "installed" {
+						transcription.Ready, transcription.Status = true, "ready"
+					}
+				}
+			}
+		}
+		if c.TTS == "espeak" {
+			speech = Capability{Local: true, Status: "engine"}
+			if engines.Supported && engines.ESpeak {
+				speech.Status = "configuration"
+				if localVoice.MatchString(c.Voice) {
+					speech.Ready, speech.Status = true, "ready"
+				}
+			}
+		}
 	}
+	live := ready(c.Realtime, c.RealtimeModel == "gpt-live-transcribe")
+	if c.Realtime == "offline" && c.Enabled && life != nil {
+		live = Capability{Local: true, Status: "offline"}
+		if transcription.Local && transcription.Ready && (!c.AutoSpeak || (speech.Local && speech.Ready)) {
+			live.Ready, live.Status = true, "ready"
+		}
+	}
+	return Diagnostics{Transcription: transcription, Speech: speech, Realtime: live}
 }
 
 // StoreCredential binds the secret to the profile and a validated endpoint.
@@ -135,20 +163,35 @@ func (w *Workbench) Transcribe(ctx context.Context, encoded, contentType string)
 	if !bounded(c.STTModel, 200) {
 		return "", errConfig
 	}
-	p, err := w.service.compatible(c, c.STT)
-	if err != nil {
-		return "", err
-	}
 	data, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil || len(data) == 0 || len(data) > maxAudio {
 		return "", errInvalid
 	}
-	return p.transcribe(ctx, data, contentType)
+	return w.service.transcribe(ctx, c, data, contentType)
+}
+
+func (s *Service) transcribe(ctx context.Context, c Config, data []byte, contentType string) (string, error) {
+	if c.STT == "whisper" {
+		return s.localTranscribe(ctx, c, data, contentType)
+	}
+	provider, err := s.compatible(c, c.STT)
+	if err != nil {
+		return "", err
+	}
+	return provider.transcribe(ctx, data, contentType)
 }
 
 type Speech struct{ Data, ContentType string }
 
 func (w *Workbench) Speak(ctx context.Context, text string) (Speech, error) {
+	return w.speak(ctx, text, false)
+}
+
+func (w *Workbench) SpeakLocal(ctx context.Context, text string) (Speech, error) {
+	return w.speak(ctx, text, true)
+}
+
+func (w *Workbench) speak(ctx context.Context, text string, localOnly bool) (Speech, error) {
 	if !bounded(text, maxText) {
 		return Speech{}, errInvalid
 	}
@@ -157,6 +200,14 @@ func (w *Workbench) Speak(ctx context.Context, text string) (Speech, error) {
 		return Speech{}, err
 	}
 	defer done()
+	if c.TTS == "espeak" {
+		return localSpeak(ctx, c, text)
+	}
+	if localOnly {
+		if _, local, valid := resolve(c, c.TTS); !valid || !local {
+			return Speech{}, errConfig
+		}
+	}
 	if !bounded(c.TTSModel, 200) || !bounded(c.Voice, 200) {
 		return Speech{}, errConfig
 	}

@@ -39,7 +39,7 @@ func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]appli
 	if err := h.modules.Register(pluginHost.Definition()); err != nil {
 		return nil, err
 	}
-	audioService := audio.New(builtin.Settings, paths.Config)
+	audioService := audio.New(builtin.Settings, builtin.Tasks, paths.Config, paths.Data)
 	audioService.UseDevelopmentEnvironment()
 	if err := h.modules.Register(audioService.Definition()); err != nil {
 		return nil, err

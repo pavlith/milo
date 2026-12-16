@@ -10,6 +10,8 @@ export type {
     Capability,
     Config,
     Diagnostics,
+    LocalEngines,
+    ModelInfo,
     ProviderSpec,
     Speech,
     StreamEvent

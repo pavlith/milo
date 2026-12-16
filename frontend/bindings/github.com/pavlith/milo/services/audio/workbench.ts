@@ -17,6 +17,18 @@ export function Diagnostics(): $CancellablePromise<$models.Diagnostics> {
     return $Call.ByID(798307909);
 }
 
+export function DownloadModel(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1791937912, id);
+}
+
+export function LocalEngines(): $CancellablePromise<$models.LocalEngines> {
+    return $Call.ByID(1577493869);
+}
+
+export function Models(): $CancellablePromise<$models.ModelInfo[] | null> {
+    return $Call.ByID(527651629);
+}
+
 export function Preferences(): $CancellablePromise<$models.Config> {
     return $Call.ByID(1499661155);
 }
@@ -36,6 +48,10 @@ export function ReadStream(id: string): $CancellablePromise<$models.StreamEvent>
     return $Call.ByID(404445563, id);
 }
 
+export function RemoveModel(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3550593936, id);
+}
+
 export function SavePreferences(config: $models.Config): $CancellablePromise<void> {
     return $Call.ByID(4220779272, config);
 }
@@ -49,6 +65,10 @@ export function SendVoice(id: string, encoded: string, commit: boolean): $Cancel
 
 export function Speak(text: string): $CancellablePromise<$models.Speech> {
     return $Call.ByID(1278742671, text);
+}
+
+export function SpeakLocal(text: string): $CancellablePromise<$models.Speech> {
+    return $Call.ByID(3071384878, text);
 }
 
 export function StartSpeechStream(text: string): $CancellablePromise<string> {

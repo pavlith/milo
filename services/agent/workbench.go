@@ -51,6 +51,7 @@ type actionInfo struct {
 }
 
 type completion struct {
+	RequireLocal    bool                     `json:"requireLocal,omitempty"`
 	Messages        []message                `json:"messages"`
 	Mode            string                   `json:"mode"`
 	Actions         []actionInfo             `json:"actions,omitempty"`
@@ -67,6 +68,7 @@ type Workbench struct {
 	model          string
 	key            string
 	client         *http.Client
+	localClient    *http.Client
 	streamDisabled bool
 	streamMu       sync.Mutex
 	streams        map[string]string
@@ -93,6 +95,13 @@ func NewWorkbench(config ...string) *Workbench {
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
+	if w.LocalAPI() {
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.Proxy = nil
+		local := *w.client
+		local.Transport = transport
+		w.localClient = &local
+	}
 	if len(config) == 1 && config[0] != "" {
 		w.accounts = &accountStore{directory: config[0], client: w.client}
 	}
@@ -113,7 +122,15 @@ func endpoint(base, model, key string) string {
 		return ""
 	}
 	ip := net.ParseIP(u.Hostname())
-	local := strings.EqualFold(u.Hostname(), "localhost") || (ip != nil && ip.IsLoopback())
+	local := ip != nil && ip.IsLoopback()
+	if strings.EqualFold(u.Hostname(), "localhost") {
+		port := u.Port()
+		u.Host = "127.0.0.1"
+		if port != "" {
+			u.Host = net.JoinHostPort("127.0.0.1", port)
+		}
+		local = true
+	}
 	if u.Scheme != "https" && !(u.Scheme == "http" && local) || (!local && key == "") {
 		return ""
 	}
@@ -121,6 +138,16 @@ func endpoint(base, model, key string) string {
 }
 
 func (w *Workbench) Configured() bool { return w.endpoint != "" }
+
+// LocalAPI reports whether the configured chat-completions route is loopback-only.
+func (w *Workbench) LocalAPI() bool {
+	endpoint, err := url.Parse(w.endpoint)
+	if err != nil {
+		return false
+	}
+	host := net.ParseIP(endpoint.Hostname())
+	return host != nil && host.IsLoopback()
+}
 
 func validMode(mode string) bool {
 	return mode == "ask" || mode == "plan" || mode == "agent"
@@ -313,6 +340,9 @@ func (w *Workbench) Complete(ctx context.Context, request string) (string, error
 	if input.Provider != "" && input.Provider != "api" && input.Provider != "chatgpt" {
 		return "", errInvalid
 	}
+	if input.RequireLocal && (input.Provider == "chatgpt" || !w.LocalAPI() || w.localClient == nil) {
+		return "", errConfig
+	}
 	if input.Provider != "chatgpt" && !w.Configured() {
 		return "", errConfig
 	}
@@ -378,7 +408,11 @@ func (w *Workbench) Complete(ctx context.Context, request string) (string, error
 	if w.key != "" {
 		req.Header.Set("Authorization", "Bearer "+w.key)
 	}
-	response, err := w.client.Do(req)
+	client := w.client
+	if w.localClient != nil {
+		client = w.localClient
+	}
+	response, err := client.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
 			return "", ctx.Err()

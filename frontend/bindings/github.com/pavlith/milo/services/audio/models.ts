@@ -34,6 +34,19 @@ export interface Diagnostics {
     "Realtime": Capability;
 }
 
+export interface LocalEngines {
+    "Whisper": boolean;
+    "FFmpeg": boolean;
+    "ESpeak": boolean;
+    "Supported": boolean;
+}
+
+export interface ModelInfo {
+    "ID": string;
+    "Bytes": number;
+    "Status": string;
+}
+
 export interface ProviderSpec {
     "ID": string;
     "STT": boolean;

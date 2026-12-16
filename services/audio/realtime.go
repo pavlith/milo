@@ -87,6 +87,9 @@ func dialRealtime(ctx context.Context, client *http.Client, endpoint, key, safet
 }
 
 func (s *Service) runTranscription(config Config, stream *stream) error {
+	if config.Realtime == "offline" {
+		return s.offlineTranscription(config, stream)
+	}
 	if config.Realtime != "openai" || config.RealtimeModel != "gpt-live-transcribe" {
 		return errConfig
 	}

@@ -1,4 +1,4 @@
-import { Configured, Complete, PollStream, ChatGPTAccounts, ChatGPTSignIn, ChatGPTSignOut, ChatGPTModels } from "../../../../bindings/github.com/pavlith/milo/services/agent/workbench";
+import { Configured, LocalAPI, Complete, PollStream, ChatGPTAccounts, ChatGPTSignIn, ChatGPTSignOut, ChatGPTModels } from "../../../../bindings/github.com/pavlith/milo/services/agent/workbench";
 import { maxRequestBytes, type Completion } from "$lib/modules/agent/protocol";
 
 import { decodeCompletion } from "$lib/modules/agent/context-receipt";
@@ -6,6 +6,7 @@ import { followStream } from "$lib/modules/agent/stream";
 
 export const agentAPI = {
     configured: () => Configured(),
+    localAPI: LocalAPI,
     accounts: async () => JSON.parse(await ChatGPTAccounts()) as { clientId: string; email: string; connected: boolean }[],
     signIn: (clientID: string, signal: AbortSignal) => ChatGPTSignIn(clientID).cancelOn(signal),
     signOut: (clientID: string) => ChatGPTSignOut(clientID),

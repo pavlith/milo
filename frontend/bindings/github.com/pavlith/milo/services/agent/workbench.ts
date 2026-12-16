@@ -29,6 +29,13 @@ export function Configured(): $CancellablePromise<boolean> {
     return $Call.ByID(1352243706);
 }
 
+/**
+ * LocalAPI reports whether the configured chat-completions route is loopback-only.
+ */
+export function LocalAPI(): $CancellablePromise<boolean> {
+    return $Call.ByID(3051632035);
+}
+
 export function PollStream(id: string): $CancellablePromise<string> {
     return $Call.ByID(3358457411, id);
 }

@@ -8,12 +8,17 @@
     import type { SettingsPageProps } from "@milo-platform/workbench/contributions";
     import { t } from "$lib/i18n";
     import { audioAPI } from "$lib/platform/desktop/audio";
-    import type { Config, ProviderSpec } from "../../../../bindings/github.com/pavlith/milo/services/audio/models";
+    import type { Config, LocalEngines, ModelInfo, ProviderSpec } from "../../../../bindings/github.com/pavlith/milo/services/audio/models";
+    import { agentAPI } from "$lib/platform/desktop/agent";
+    import LocalModels from "./models.svelte";
     import { audioState, refreshAudio } from "./state";
     import { audioSupport, listAudioDevices, mediaDevices, microphonePermission, monitorLevel, openMicrophone, outputDevice, stopStream } from "./devices";
 
     let { section }: SettingsPageProps = $props();
     let config = $state<Config>();
+    let engines = $state<LocalEngines>();
+    let models = $state.raw<ModelInfo[]>([]);
+    let localChat = $state(false);
     let providers = $state.raw<ProviderSpec[]>([]);
     let devices = $state.raw<Awaited<ReturnType<typeof listAudioDevices>>>({ inputs: [], outputs: [] });
     let permission = $state("unknown");
@@ -38,11 +43,22 @@
         } catch { if (mounted) status = "audio.deviceError"; }
     }
 
+    async function reloadModels() {
+        try {
+            const found = await audioAPI.models();
+            if (mounted) models = found ?? [];
+            await refreshAudio();
+        } catch { if (mounted) status = "audio.modelError"; }
+    }
+
     onMount(() => {
         mounted = true;
         void Promise.all([audioAPI.preferences(), audioAPI.providers(), refreshAudio()])
             .then(([value, registry]) => { if (mounted) { config = value; providers = registry ?? []; } })
             .catch(() => { if (mounted) status = "audio.error"; });
+        void reloadModels();
+        void audioAPI.localEngines().then(value => { if (mounted) engines = value; }).catch(() => {});
+        void agentAPI.localAPI().then(value => { if (mounted) localChat = value; }).catch(() => {});
         void refreshDevices();
         const media = mediaDevices();
         media?.addEventListener?.("devicechange", refreshDevices);
@@ -250,21 +266,42 @@
         <SettingsGroup title={$t("audio.section.stt")} focusOnMount={section === "stt"}>
             <SettingsChoice label={$t("audio.providerLabel")} value={config.STT} options={choices("STT")} disabled={busy}
                 change={value => { if (config) config.STT = value; }} />
-            {@render field("STTModel")}
+            {#if config.STT === "whisper"}
+                <SettingsChoice label={$t("audio.field.STTModel")} value={config.STTModel}
+                    options={[{ value: "", label: $t("audio.chooseModel") }, ...models.map(model => ({ value: model.ID, label: "Whisper " + model.ID }))]}
+                    disabled={busy} change={value => { if (config) config.STTModel = value; }} />
+            {:else if config.STT !== "none"}
+                {@render field("STTModel")}
+            {/if}
             {@render field("Language", 2)}
             {@render diagnostic("Transcription")}
+            {#if engines && config.STT === "whisper"}
+                <LocalModels {engines} {models} reload={reloadModels} />
+            {/if}
         </SettingsGroup>
         <SettingsGroup title={$t("audio.section.tts")} focusOnMount={section === "tts"}>
             <SettingsChoice label={$t("audio.providerLabel")} value={config.TTS} options={choices("TTS")} disabled={busy}
                 change={value => { if (config) config.TTS = value; }} />
-            {@render field("TTSModel")}
-            {@render field("Voice")}
+            {#if config.TTS === "espeak"}
+                {#if !engines?.ESpeak}<p class="text-sm text-muted-foreground">{$t("audio.espeakInstall")}</p>{/if}
+                <p class="text-sm text-muted-foreground">{$t("audio.espeakVoices")}</p>
+                {@render field("Voice")}
+            {:else if config.TTS !== "none"}
+                {#if config.TTS === "openai"}<p class="text-sm text-muted-foreground">{$t("audio.openaiSpeechHint")}</p>{/if}
+                {@render field("TTSModel")}
+                {@render field("Voice")}
+            {/if}
             {@render diagnostic("Speech")}
         </SettingsGroup>
         <SettingsGroup title={$t("audio.section.conversation")} focusOnMount={section === "conversation"}>
             <SettingsChoice label={$t("audio.providerLabel")} value={config.Realtime} options={choices("Realtime")} disabled={busy}
                 change={value => { if (config) config.Realtime = value; }} />
-            {@render field("RealtimeModel")}
+            {#if config.Realtime === "openai"}
+                <p class="text-sm text-muted-foreground">{$t("audio.openaiLiveHint")}</p>
+                {@render field("RealtimeModel")}
+            {:else if config.Realtime === "offline"}
+                <p class="text-sm text-muted-foreground">{$t(localChat ? "audio.offlineHint" : "audio.offlineTextRequired")}</p>
+            {/if}
             <SettingsToggle label={$t("audio.autoSpeak")} checked={config.AutoSpeak} disabled={busy}
                 change={value => { if (config) config.AutoSpeak = value; }} />
             {@render diagnostic("Realtime")}

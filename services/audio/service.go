@@ -12,6 +12,7 @@ import (
 
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/services/settings"
+	"github.com/pavlith/milo/services/task"
 	"github.com/zalando/go-keyring"
 )
 
@@ -20,6 +21,9 @@ const vault = "Milo Audio"
 
 type Service struct {
 	stream                    *stream
+	models                    *localModels
+	tasks                     *task.Service
+	modelTasks                *task.Owner
 	running                   bool
 	settings                  *settings.Service
 	profile                   string
@@ -34,13 +38,13 @@ type Service struct {
 	settingsMu                sync.Mutex
 }
 
-func New(prefs *settings.Service, profile string) *Service {
-	return &Service{settings: prefs, profile: profile, initial: defaults(),
+func New(prefs *settings.Service, tasks *task.Service, profile, data string) *Service {
+	return &Service{settings: prefs, tasks: tasks, models: newLocalModels(data), profile: profile, initial: defaults(),
 		clients: [2]*http.Client{transportClient(false), transportClient(true)}, slots: make(chan struct{}, 2)}
 }
 
 func (s *Service) Definition() lifecycle.Definition {
-	return lifecycle.Definition{ID: ID, Dependencies: []string{settings.ID}, Start: s.start, Stop: s.stop}
+	return lifecycle.Definition{ID: ID, Dependencies: []string{settings.ID, task.ID}, Start: s.start, Stop: s.stop}
 }
 
 func (s *Service) start(_ context.Context, scope *lifecycle.Scope) error {
@@ -49,10 +53,15 @@ func (s *Service) start(_ context.Context, scope *lifecycle.Scope) error {
 	if err := s.settings.Register(scope, ID, schema); err != nil {
 		return err
 	}
+	owner, err := s.tasks.AttachOwner(scope, ID)
+	if err != nil {
+		return err
+	}
 	s.mu.Lock()
 	s.running = true
+	s.modelTasks = owner
 	s.mu.Unlock()
-	err := s.settings.Observe(scope, configID, func(value settings.Value) {
+	err = s.settings.Observe(scope, configID, func(value settings.Value) {
 		var next Config
 		if json.Unmarshal([]byte(value.Text), &next) != nil || !validConfig(next) {
 			next = s.initial
@@ -88,6 +97,7 @@ func (s *Service) stop(context.Context) error {
 		s.cancel()
 	}
 	s.lifetime, s.cancel, s.running = nil, nil, false
+	s.modelTasks = nil
 	for _, client := range s.clients {
 		client.CloseIdleConnections()
 	}

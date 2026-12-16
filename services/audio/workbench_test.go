@@ -17,7 +17,7 @@ func newWorkbench(base, key, transcription, speech, voice string) *Workbench {
 	c.Enabled = true
 	c.Endpoint, c.STT, c.TTS = base, "compatible", "compatible"
 	c.STTModel, c.TTSModel, c.Voice = transcription, speech, voice
-	s := New(nil, "")
+	s := New(nil, nil, "", "")
 	s.useEnvironment(base, key)
 	s.running = true
 	s.setRunningConfig(c)

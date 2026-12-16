@@ -29,6 +29,9 @@ type providerRegistry []ProviderSpec
 var registry = providerRegistry{
 	{ID: "openai", STT: true, TTS: true, Realtime: true, base: openAIBase},
 	{ID: "compatible", STT: true, TTS: true},
+	{ID: "whisper", STT: true},
+	{ID: "espeak", TTS: true},
+	{ID: "offline", Realtime: true},
 }
 
 func (r providerRegistry) find(id string) ProviderSpec {

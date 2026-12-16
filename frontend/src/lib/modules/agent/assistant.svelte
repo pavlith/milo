@@ -96,7 +96,8 @@
     const transcriptionReady = $derived($audioState?.diagnostics.Transcription.Ready ?? false);
     const speechReady = $derived($audioState?.diagnostics.Speech.Ready ?? false);
     let speechState = $state.raw<SpeechState>({ phase: "idle" });
-    const speech = createSpeechSession(audioAPI.speak, state => { speechState = state; });
+    const speech = createSpeechSession((text, signal) => audioAPI.speak(text, signal, voice?.config.Realtime === "offline"),
+        state => { speechState = state; });
 
     function speakMessage(index: number) {
         if (!speechReady || active || voice || dictationPhase !== "idle") return;
@@ -117,7 +118,10 @@
     let voiceLevel = $state(0);
     let voicePartial = $state("");
     let voiceError = $state("");
-    const realtimeReady = $derived($audioState?.diagnostics.Realtime.Ready ?? false);
+    let localModel = $state(false);
+    const offline = $derived($audioState?.config.Realtime === "offline");
+    const localText = $derived($provider.provider === "api" && localModel);
+    const realtimeReady = $derived(!!$audioState?.diagnostics.Realtime.Ready && (!offline || localText));
     const voiceSupported = audioSupport().capture && voiceAvailable();
 
     function voiceStatus(phase: VoicePhase, level = 0, partial = "") {
@@ -363,8 +367,10 @@
         if (!$providerLoaded) void refreshProviders();
         microphoneReady = microphoneAvailable();
         void refreshAudio().catch(() => {});
+        let mounted = true;
+        void agentAPI.localAPI().then(local => { if (mounted) localModel = local; }).catch(() => {});
         const timer = setInterval(() => { now = Date.now(); }, 60_000);
-        return () => clearInterval(timer);
+        return () => { mounted = false; clearInterval(timer); };
     });
 
     onDestroy(() => {
@@ -440,6 +446,7 @@
                 ...conversationProvider!,
                 messages,
                 mode,
+                ...(voiceTurnOwner?.config.Realtime === "offline" ? { requireLocal: true } : {}),
                 actions: mode !== "ask" ? availableActions(registry.actions, $t) : [],
                 ...(resourceContext ? { resourceContext } : {}),
             }, run.signal, (text) => {
@@ -817,7 +824,7 @@
     {/if}
     {#if voice}
         {@const capture = voicePhase === "connecting" || voicePhase === "listening" || voicePhase === "recognizing"}
-        <VoiceSession label={$t("audio.voice." + voicePhase)} level={voiceLevel} partial={voicePartial}
+        <VoiceSession label={$t("audio.voice." + voicePhase) + (offline ? " · " + $t("audio.local") : "")} level={voiceLevel} partial={voicePartial}
             capturing={capture} muteLabel={$t(voicePhase === "muted" ? "audio.unmute" : "audio.mute")}
             toggleMute={capture || voicePhase === "muted" ? muteVoice : undefined}
             interruptLabel={$t("audio.interrupt")} interrupt={voicePhase === "working" || voicePhase === "speaking" ? interruptVoice : undefined} />
@@ -866,7 +873,7 @@
                 </Button>
             {/if}
             <VoiceButton active={!!voice} disabled={!voice && (!configured || active || dictationPhase !== "idle" || !voiceSupported)}
-                label={$t(voice ? "audio.endVoice" : realtimeReady ? "audio.startVoice" : "audio.configureVoice")}
+                label={$t(voice ? "audio.endVoice" : realtimeReady ? (offline ? "audio.startOffline" : "audio.startRemote") : "audio.configureVoice")}
                 toggle={() => {
                     if (voice) endVoice();
                     else if (realtimeReady) startVoice();

@@ -46,7 +46,7 @@ export type ResourceContextApproval = ResourceContextSelection & {
     relations: boolean; approvalId: string; approvedAt: number; recipient: ProviderSelection;
 };
 export type Completion = { messages: readonly Message[]; mode: Mode; actions?: readonly ActionInfo[];
-    resourceContext?: ResourceContextApproval } & ProviderSelection;
+    resourceContext?: ResourceContextApproval; requireLocal?: boolean } & ProviderSelection;
 
 export const agentOwner = "milo.agent";
 export const maxMessages = 64;

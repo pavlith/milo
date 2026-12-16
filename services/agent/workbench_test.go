@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -24,7 +25,7 @@ func TestEndpointRequiresLocalHTTPOrAuthenticatedHTTPS(t *testing.T) {
 
 func TestCompletionModes(t *testing.T) {
 	for _, tc := range []struct {
-		mode string
+		mode  string
 		names string
 		reply string
 	}{
@@ -36,7 +37,9 @@ func TestCompletionModes(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				var body struct {
 					Tools []struct {
-						Function struct { Name string `json:"name"` } `json:"function"`
+						Function struct {
+							Name string `json:"name"`
+						} `json:"function"`
 					} `json:"tools"`
 				}
 				if r.URL.Path != "/v1/chat/completions" || r.Header.Get("Authorization") != "Bearer key" ||
@@ -108,5 +111,31 @@ func TestHistoryRejectsUnpairedToolAndSystemRole(t *testing.T) {
 		if validHistory(input) {
 			t.Fatal("accepted invalid transcript")
 		}
+	}
+}
+
+func TestOfflineCompletionRequiresExplicitLoopbackProvider(t *testing.T) {
+	request := `{"provider":"api","mode":"ask","messages":[{"role":"user","content":"Hello"}],"requireLocal":true}`
+	t.Setenv("MILO_AI_BASE_URL", "https://example.invalid/v1")
+	t.Setenv("MILO_AI_MODEL", "test")
+	t.Setenv("MILO_AI_API_KEY", "test")
+	remote := NewWorkbench()
+	if remote.LocalAPI() {
+		t.Fatal("external API marked local")
+	}
+	if _, err := remote.Complete(t.Context(), request); err != errConfig {
+		t.Fatalf("offline route allowed external API: %v", err)
+	}
+	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"role":"assistant","content":"local"}}]}`)
+	}))
+	defer local.Close()
+	t.Setenv("MILO_AI_BASE_URL", local.URL)
+	w := NewWorkbench()
+	if !w.LocalAPI() {
+		t.Fatal("loopback API marked remote")
+	}
+	if result, err := w.Complete(t.Context(), request); err != nil || !strings.Contains(result, "local") {
+		t.Fatalf("offline route failed: %s %v", result, err)
 	}
 }
