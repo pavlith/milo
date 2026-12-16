@@ -33,3 +33,13 @@ ordering are subsequent steps; no new dependencies or SDK changes are required.
 Migration and catalog regression tests are in backend/domain_test.go. Run
 `cd plugins/task && go test ./...` with the repository's Go toolchain and
 `task task:package` from the root to check the plugin package.
+
+## Catalog management
+
+Desktop Task settings now manage projects and custom workflow statuses. Project
+renames preserve identity and increment revisions of linked tasks, so an old
+editor cannot recreate a renamed project. Only empty projects and unused custom
+statuses may be deleted. System status IDs and the default todo status remain
+protected. Custom statuses have a name and a semantic category; new ones are
+appended in order (maximum 64 total). List, board, editor, inspector and sidebar
+read the status catalog. Android-specific settings work remains frozen.

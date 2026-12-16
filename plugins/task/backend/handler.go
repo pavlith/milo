@@ -16,9 +16,15 @@ type taskID struct {
 func Handler() milo.Handler {
 	return local.Handler(ID, Open, local.Operations[*Store]{
 		Actions: map[string]func(*Store, context.Context, map[string]string) error{
-			"save":   local.ActionJSON((*Store).Save),
-			"status": local.ActionJSON((*Store).SetStatus),
-			"delete": local.ActionJSON((*Store).Delete),
+			"save":           local.ActionJSON((*Store).Save),
+			"status":         local.ActionJSON((*Store).SetStatus),
+			"delete":         local.ActionJSON((*Store).Delete),
+			"project-create": local.ActionJSON((*Store).CreateProject),
+			"project-rename": local.ActionJSON((*Store).RenameProject),
+			"project-delete": local.ActionJSON((*Store).DeleteProject),
+			"status-create":  local.ActionJSON((*Store).CreateStatus),
+			"status-edit":    local.ActionJSON((*Store).EditStatus),
+			"status-delete":  local.ActionJSON((*Store).DeleteStatus),
 		},
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
 			"list":        local.DataJSON((*Store).List),

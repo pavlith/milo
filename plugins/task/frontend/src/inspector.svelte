@@ -2,7 +2,7 @@
     import type { connect } from "@milo-platform/plugin-ui";
     import { ContentHeader } from "@milo-platform/ui/section";
     import { AttributePresenter, DateValue, EntityBadge, EntityDetails, EntityLink, PropertyList, PropertySection } from "@milo-platform/view/presentation";
-    import { taskClient, taskResource } from "../../shared/client";
+    import { taskClient, taskResource, statusLabel } from "../../shared/client";
     import { translator, type Locale } from "../../shared/i18n";
 
     let { resource, locale, bridge }: {
@@ -17,16 +17,16 @@
         if (!id) return null;
         const task = await client.get(id, signal);
         if (!task) return null;
-        const parent = task.parent ? await client.get(task.parent, signal) : null;
-        return { task, parent };
+        const [parent, definitions] = await Promise.all([task.parent ? client.get(task.parent, signal) : null, client.statusCatalog(signal)]);
+        return { task, parent, definitions };
     }
 </script>
 
 <EntityDetails {resource} {load} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
     loading={t("loading")} empty={t("selectDetails")} failed={t("failed")} retry={t("retry")}>
-    {#snippet children({ task, parent })}
+    {#snippet children({ task, parent, definitions })}
         <ContentHeader label={task.title} title={task.title}>
-            {#snippet summary()}<EntityBadge label={t(task.status)} />{/snippet}
+            {#snippet summary()}<EntityBadge label={statusLabel(task.status, definitions, t)} />{/snippet}
         </ContentHeader>
         <PropertySection title={t("details")}>
         <PropertyList stacked>

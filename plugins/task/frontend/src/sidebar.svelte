@@ -7,21 +7,22 @@
     import Circle from "@lucide/svelte/icons/circle";
     import CircleDot from "@lucide/svelte/icons/circle-dot";
     import CircleCheck from "@lucide/svelte/icons/circle-check";
-    import { statuses, type TaskClient, type Status } from "../../shared/client";
+    import { builtinStatuses, statusResource, statusLabel, type StatusDefinition, type TaskClient } from "../../shared/client";
     import { translator, type Locale } from "../../shared/i18n";
 
-    let { client, locale, active, initialState, saveState }: {
-        client: TaskClient; locale: Locale; active?: string; initialState?: string; saveState: (value: string) => void;
+    let { client, locale, active, initialState, saveState, onDataChanged }: {
+        client: TaskClient; locale: Locale; active?: string; initialState?: string; saveState: (value: string) => void; onDataChanged?: (refresh: () => void) => () => void;
     } = $props();
     const saved = untrack(() => readSidebarState(initialState, { selected: "all", expanded: ["statuses"] }));
-    const valid = (value?: string): value is "all" | Status => value === "all" || statuses.some(status => status === value);
+    const valid = (value?: string): value is string => !!value && (value === "all" || !!statusResource(value));
     let selected = $state(valid(saved.selected) ? saved.selected : "all");
     let expanded = $state(saved.expanded.includes("statuses"));
     let scroll = $state(saved.scrollTop);
     let scroller = $state<HTMLElement | null>(null);
-    let failed = $state<"all" | Status>();
+    let failed = $state<string>();
     const request = latestRequest();
-    const statusIcons = { todo: Circle, doing: CircleDot, done: CircleCheck };
+    const statusIcons = { backlog: Circle, unstarted: Circle, started: CircleDot, completed: CircleCheck, cancelled: Circle };
+    let definitions = $state.raw<StatusDefinition[]>(builtinStatuses);
     let t = $derived(translator(locale));
 
     $effect(() => {
@@ -38,7 +39,7 @@
         saveState(sidebarStateJSON({ selected, expanded: expanded ? ["statuses"] : [], scrollTop: scroll }));
     });
 
-    async function browse(value: "all" | Status) {
+    async function browse(value: string) {
         const current = request.begin();
         failed = undefined;
         try {
@@ -49,7 +50,21 @@
 
     onMount(() => {
         if (scroller) scroller.scrollTop = scroll;
-        return () => request.invalidate();
+        const scope = new AbortController();
+        let generation = 0;
+        async function refresh() {
+            const current = ++generation;
+            try {
+                const next = await client.statusCatalog(scope.signal);
+                if (!scope.signal.aborted && current === generation) {
+                    definitions = next;
+                    if (selected !== "all" && !next.some(item => item.id === selected)) selected = "all";
+                }
+            } catch { /* retain the last successful catalog */ }
+        }
+        void refresh();
+        const release = onDataChanged?.(() => { void refresh(); });
+        return () => { scope.abort(); release?.(); request.invalidate(); };
     });
 </script>
 
@@ -62,9 +77,9 @@
     </SidebarMenu>
     <SidebarSection label={t("status")} {expanded} toggle={() => { expanded = !expanded; }}>
         <SidebarMenu>
-            {#each statuses as status (status)}
-                {@const Icon = statusIcons[status]}
-                <li><NavigationItem label={t(status)} selected={selected === status} onclick={() => browse(status)}>
+            {#each definitions as status (status.id)}
+                {@const Icon = statusIcons[status.category]}
+                <li><NavigationItem label={statusLabel(status.id, definitions, t)} selected={selected === status.id} onclick={() => browse(status.id)}>
                     {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
                 </NavigationItem></li>
             {/each}

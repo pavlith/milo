@@ -96,6 +96,42 @@
                 "title": "Delete task",
                 "titleKey": "remove",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.project-create",
+                "title": "New project",
+                "titleKey": "newProject",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.project-rename",
+                "title": "Rename project",
+                "titleKey": "renameProject",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.project-delete",
+                "title": "Delete project",
+                "titleKey": "deleteProject",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.status-create",
+                "title": "New status",
+                "titleKey": "newStatus",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.status-edit",
+                "title": "Edit status",
+                "titleKey": "editStatus",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.status-delete",
+                "title": "Delete status",
+                "titleKey": "deleteStatus",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [

@@ -10,7 +10,7 @@
     import { CollectionView } from "@milo-platform/plugin-ui/view";
     import { DirectoryToolbar } from "@milo-platform/view/layout";
     import { paged } from "@milo-platform/view/pagination";
-    import { filters, statuses, priorities, type Filters, type Status, type Task, type TaskClient } from "./client";
+    import { filters, builtinStatuses, statusResource, statusLabel, priorities, type StatusDefinition, type Filters, type Status, type Task, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
     let { client, locale, resource = "all", mobile = false, onTitle, onDataChanged }: {
@@ -18,15 +18,16 @@
         client: TaskClient; locale: Locale; resource?: string; mobile?: boolean; onTitle?: (value: { en: string; ru: string }) => void;
     } = $props();
     let t = $derived(translator(locale));
-    const query = $state<Filters>(untrack(() => ({ ...filters(), status: statuses.find((item) => item === resource) ?? "" })));
+    const query = $state<Filters>(untrack(() => ({ ...filters(), status: statusResource(resource) })));
     let layout = $state<"list" | "board">("list");
     let layoutTouched = false;
-    const sectionStatus = $derived(statuses.find(item => item === resource) ?? "");
+    const sectionStatus = $derived(statusResource(resource));
+    let definitions = $state.raw<StatusDefinition[]>(builtinStatuses);
     let filterOpen = $state(false);
     let filterTrigger = $state<HTMLButtonElement | null>(null);
     const activeFilters = $derived([
         ...(query.search.trim() ? [{ id: "search", label: query.search.trim(), clear: () => { query.search = ""; } }] : []),
-        ...(query.status !== sectionStatus ? [{ id: "status", label: t(query.status || "all"), clear: () => { query.status = sectionStatus; } }] : []),
+        ...(query.status !== sectionStatus ? [{ id: "status", label: query.status ? statusLabel(query.status, definitions, t) : t("all"), clear: () => { query.status = sectionStatus; } }] : []),
         ...(query.priority ? [{ id: "priority", label: t(query.priority), clear: () => { query.priority = ""; } }] : []),
         ...(query.project ? [{ id: "project", label: query.project, clear: () => { query.project = ""; } }] : []),
     ]);
@@ -39,7 +40,7 @@
     let warning = $state(false);
     let acting = $state(false);
     const tasks = paged((after, signal) => client.list($state.snapshot(query), after, signal), "", (task: Task) => task.id);
-    let statusOptions = $derived(statuses.map((value) => ({ value, label: t(value) })));
+    let statusOptions = $derived(definitions.map(({ id }) => ({ value: id, label: statusLabel(id, definitions, t) })));
     let priorityOptions = $derived(priorities.map((value) => ({ value, label: t(value) })));
 
     $effect(() => {
@@ -48,19 +49,31 @@
         return () => tasks.invalidate();
     });
     $effect(() => {
-        let alive = true;
-        void client.projects().then((items) => { if (alive) projects = items; }).catch(() => {});
-        const label = statuses.find((item) => item === resource) ?? "title";
-        onTitle?.({ en: translator("en")(label), ru: translator("ru")(label) });
-        return () => { alive = false; };
+        const label = statusResource(resource);
+        onTitle?.({ en: label ? statusLabel(label, definitions, translator("en")) : translator("en")("title"),
+            ru: label ? statusLabel(label, definitions, translator("ru")) : translator("ru")("title") });
     });
+
+    let catalogRequest = 0;
+    async function refreshCatalogs(signal: AbortSignal) {
+        const request = ++catalogRequest;
+        try {
+            const [names, next] = await Promise.all([client.projects(), client.statusCatalog(signal)]);
+            if (signal.aborted || request !== catalogRequest) return;
+            projects = names;
+            definitions = next;
+            if (query.project && !names.includes(query.project)) query.project = "";
+            if (query.status && query.status !== sectionStatus && !next.some(item => item.id === query.status)) query.status = sectionStatus;
+        } catch { if (!signal.aborted && request === catalogRequest) warning = true; }
+    }
 
     onMount(() => {
         const scope = new AbortController();
         void client.preferences(scope.signal).then(value => {
             if (!scope.signal.aborted && !layoutTouched) layout = value.layout;
         }).catch(() => {});
-        const release = onDataChanged?.(() => { void tasks.refresh(); });
+        void refreshCatalogs(scope.signal);
+        const release = onDataChanged?.(() => { void refreshCatalogs(scope.signal); void tasks.refresh(); });
         return () => { scope.abort(); release?.(); };
     });
 

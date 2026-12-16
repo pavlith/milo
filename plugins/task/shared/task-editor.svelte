@@ -13,7 +13,7 @@
     import { ValueSelector } from "@milo-platform/view/filters";
     import { ListView, ListItem } from "@milo-platform/view/list";
     import { paged } from "@milo-platform/view/pagination";
-    import { filters, newTask, priorities, statuses, taskResource, type Task, type TaskClient } from "./client";
+    import { filters, newTask, priorities, builtinStatuses, statusLabel, taskResource, type StatusDefinition, type Task, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
     let { client, locale, resource, mobile = false, onDirty, onTitle, onDataChanged, notify }: {
@@ -38,7 +38,8 @@
     );
     const snapshot = (value: Task) => JSON.stringify($state.snapshot(value));
     let dirty = $derived(!!task && snapshot(task) !== original);
-    let statusOptions = $derived(statuses.map((value) => ({ value, label: t(value) })));
+    let definitions = $state.raw<StatusDefinition[]>(builtinStatuses);
+    let statusOptions = $derived(definitions.map(({ id }) => ({ value: id, label: statusLabel(id, definitions, t) })));
     let priorityOptions = $derived(priorities.map((value) => ({ value, label: t(value) })));
     $effect(() => onDirty(dirty || busy));
 
@@ -59,8 +60,9 @@
         try {
             const ref = taskResource(resource);
             if (!ref) { assign(undefined); return; }
-            const stored = await client.get(ref.id);
+            const [stored, nextStatuses] = await Promise.all([client.get(ref.id), client.statusCatalog()]);
             if (current !== revision) return;
+            definitions = nextStatuses;
             let value = stored ?? undefined;
             if (!value && ref.fresh) {
                 const parent = ref.parent ? await client.get(ref.parent) : undefined;
@@ -166,7 +168,7 @@
                 <ListView items={children.items} keyOf={(item) => item.id}>
                     {#snippet row(child)}
                         <ListItem class="plugin-list-row">
-                            <Button variant="ghost" onclick={() => open(child.id)}>{child.title}</Button><small>{t(child.status)}</small>
+                            <Button variant="ghost" onclick={() => open(child.id)}>{child.title}</Button><small>{statusLabel(child.status, definitions, t)}</small>
                         </ListItem>
                     {/snippet}
                 </ListView>

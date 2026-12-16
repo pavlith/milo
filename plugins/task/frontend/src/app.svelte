@@ -27,7 +27,7 @@
             <Inspector {bridge} {locale} resource={resources[0]?.resource} />
         {:else if bridge.surface.kind === "view"}
             {@const active = resources.find(({ id }) => id === "pavlith.task.browser")?.resource}
-            <Sidebar {client} {locale} {active} initialState={bridge.surfaceState} saveState={bridge.setSurfaceState} />
+            <Sidebar {client} {locale} {active} initialState={bridge.surfaceState} saveState={bridge.setSurfaceState} onDataChanged={bridge.onDataChanged} />
         {:else if bridge.surface.id === "pavlith.task.browser"}
             <TaskList {client} {locale} resource={bridge.surface.resource} onTitle={bridge.setResourceTitle} onDataChanged={bridge.onDataChanged} />
         {:else if bridge.surface.resource}

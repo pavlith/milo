@@ -3,11 +3,29 @@ import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@
 export const owner = "pavlith.task";
 export const statuses = ["todo", "doing", "done"] as const;
 export const priorities = ["low", "normal", "high"] as const;
-export type Status = typeof statuses[number];
+export type BuiltinStatus = typeof statuses[number];
+export type Status = string;
 export type Priority = typeof priorities[number];
 export type Ref = { id: string; revision: number };
 export type Project = { id: string; name: string };
-export type StatusDefinition = { id: string; name: string; category: "backlog" | "unstarted" | "started" | "completed" | "cancelled"; position: number; color: string; isDefault: boolean };
+export const statusCategories = ["backlog", "unstarted", "started", "completed", "cancelled"] as const;
+export type StatusCategory = typeof statusCategories[number];
+export type StatusDefinition = { id: string; name: string; category: StatusCategory; position: number; color: string; isDefault: boolean };
+export type CustomStatus = Pick<StatusDefinition, "id" | "name" | "category">;
+export const builtinStatuses: StatusDefinition[] = [
+    { id: "todo", name: "Todo", category: "unstarted", position: 0, color: "", isDefault: true },
+    { id: "doing", name: "In progress", category: "started", position: 1, color: "", isDefault: false },
+    { id: "done", name: "Done", category: "completed", position: 2, color: "", isDefault: false },
+];
+export function builtinStatus(id: string): id is BuiltinStatus {
+    return statuses.some(value => value === id);
+}
+export function statusLabel(id: string, definitions: readonly StatusDefinition[], t: (key: BuiltinStatus) => string) {
+    return builtinStatus(id) ? t(id) : definitions.find(value => value.id === id)?.name ?? id;
+}
+export function statusResource(value: string) {
+    return builtinStatus(value) || validResourceID(value) ? value : "";
+}
 export type Task = Ref & {
     // projectId is returned by the store; the existing editor saves by project name.
     projectId?: string;
@@ -34,7 +52,14 @@ export function taskClient(transport: OwnedTransport) {
         get: (id: string, signal?: AbortSignal) => query<Task | null>("get", { id }, signal),
         projects: () => query<string[]>("projects"),
         projectCatalog: () => query<Project[]>("projectCatalog"),
-        statusCatalog: () => query<StatusDefinition[]>("statusCatalog"),
+        statusCatalog: (signal?: AbortSignal) => query<StatusDefinition[]>("statusCatalog", {}, signal),
+        createProject: (name: string) => mutate("project-create", { id: resourceID(), name }),
+        renameProject: (project: Project, name: string) => mutate("project-rename", { id: project.id, expectedName: project.name, name }),
+        deleteProject: (project: Project) => mutate("project-delete", project),
+        createStatus: (name: string, category: StatusCategory) => mutate("status-create", { id: resourceID(), name, category }),
+        editStatus: (status: StatusDefinition, name: string, category: StatusCategory) => mutate("status-edit",
+            { id: status.id, name, category, expectedName: status.name, expectedCategory: status.category }),
+        deleteStatus: (status: StatusDefinition) => mutate("status-delete", { id: status.id, name: status.name, category: status.category }),
         save: (task: Task) => mutate("save", task),
         status: (task: Ref, status: Status) => mutate("status", { ...ref(task), status }),
         remove: (task: Ref) => mutate("delete", ref(task)),
