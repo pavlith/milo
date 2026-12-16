@@ -41,6 +41,10 @@ For paginated workspaces, build a `CollectionView` from the plugin SDK. Compose 
 
 Current consumers include the four first-party plugin lists, Mail and Contacts bulk actions, Drive breadcrumbs, Mail connection and settings forms, Contacts/My Tasks editors, and Logger feedback. Complete Workbench adoption in UI05 and remaining domain composition in UI06.
 
+### Bottom panel composition
+
+The Workbench owns the tab rail, toolbar slot, resize, maximize and close behavior. Use `ui/panel` PanelFeedback for compact loading, error and empty states, and `OperationRow` for task and transfer lists. OperationRow composes metadata, optional actions, optional leading status, details and determinate or indeterminate Progress; consumers retain domain state, labels and callbacks. Use `milo-panel-body` for inset list content and keep Output tables full-width with inset feedback. Host and isolated plugin surfaces share theme tokens and the same component entrypoint.
+
 ### Sidebar and modal composition
 
 Use SidebarHeader for container and pane geometry. Put the title or disclosure at the start and Refresh, Create and overflow controls at the end. Use SidebarIconAction for compact buttons and SidebarActionMenu for ordered, keyboard-operable menus. Reveal hover/focus controls through their own header or row. Keep their space reserved and keep busy controls visible.

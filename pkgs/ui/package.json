@@ -32,6 +32,7 @@
         "./modal-layout": "./src/composites/modal-layout.svelte",
         "./modal-header": "./src/composites/modal-header.svelte",
         "./menubar": "./src/components/menubar/index.ts",
+        "./panel": "./src/composites/panel/index.ts",
         "./popover": "./src/components/popover/index.ts",
         "./progress": "./src/components/progress/index.ts",
         "./resizable": "./src/components/resizable/index.ts",

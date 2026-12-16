@@ -1,10 +1,7 @@
 <script lang="ts">
+    import { PanelFeedback, OperationRow } from "@milo-platform/ui/panel";
     import { Select } from "@milo-platform/ui/select";
-    import { EmptyState } from "@milo-platform/ui/empty-state";
-    import { ErrorState } from "@milo-platform/ui/error-state";
-    import { LoadingState } from "@milo-platform/ui/loading-state";
     import { Button } from "@milo-platform/ui/button";
-    import { Progress } from "@milo-platform/ui/progress";
     import { ObjectPresenter } from "@milo-platform/view/presentation";
     import { taskPresentation, taskPresenters } from "./presenter";
     import type { PanelProps } from "@milo-platform/workbench/contributions";
@@ -81,14 +78,14 @@
     <div
         bind:this={list}
         onscroll={(event) => (scrollTop = event.currentTarget.scrollTop)}
-        class="h-full overflow-auto px-3 py-2 text-xs"
+        class="milo-panel-body h-full overflow-auto"
     >
         {#if $tasks.status === "loading"}
-            <LoadingState message={$t("system.loading")} />
+            <PanelFeedback kind="loading" message={$t("system.loading")} />
         {:else if $tasks.status === "error"}
-            <ErrorState message={$t($tasks.error)} />
+            <PanelFeedback kind="error" message={$t($tasks.error)} />
         {:else}
-            {#if failure}<ErrorState class="pb-2" message={failure} />{/if}
+            {#if failure}<PanelFeedback kind="error" class="pb-2" message={failure} />{/if}
             {#if showActive}
                 <h3 class="text-muted-foreground font-semibold">{$t("task.active")}</h3>
                 <ul class="divide-y">
@@ -96,46 +93,34 @@
                         {@const elapsed = taskElapsed(item, now)}
                         {@const cancelling = item.cancellationRequested || pending.has(item.run)}
                         {@const progress = item.progress == null ? undefined : percent(item.progress)}
-                        <li class="flex flex-col gap-1.5 py-2">
-                            <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                                <div class="min-w-0 flex-1">
-                                    <ObjectPresenter kind="task" presenters={taskPresenters} value={taskPresentation($t({ en: item.title, ru: item.titleRU }), item.description)} />
-                                    <div class="text-muted-foreground flex flex-wrap gap-x-2">
-                                        <span class="wrap-anywhere">{item.owner}</span>
-                                        <span class="tabular-nums" title={$t("task.elapsed", elapsed)}>
-                                            {elapsed}
-                                        </span>
-                                    </div>
-                                </div>
-                                <div class="flex shrink-0 items-center gap-2">
-                                    <span class="text-muted-foreground tabular-nums">
-                                        {progress === undefined ? $t("task.working") : percentLabel.format(progress / 100)}
-                                    </span>
-                                    {#if cancelling || item.canCancel}
-                                        <Button
-                                            size="xs"
-                                            variant="outline"
-                                            disabled={cancelling}
-                                            aria-label={cancelling
-                                                ? $t("task.cancelling")
-                                                : $t("task.cancelNamed", $t({ en: item.title, ru: item.titleRU }))}
-                                            onclick={() => cancel(item)}
-                                        >
-                                            {$t(cancelling ? "task.cancelling" : "system.cancel")}
-                                        </Button>
-                                    {/if}
-                                </div>
-                            </div>
-                            <Progress
-                                class="h-1"
-                                aria-label={$t("task.progressNamed", $t({ en: item.title, ru: item.titleRU }))}
-                                value={progress}
-                                indeterminate={progress === undefined}
-                            />
-                        </li>
+                        <OperationRow progress={{ label: $t("task.progressNamed", $t({ en: item.title, ru: item.titleRU })), value: progress }}>
+                            <ObjectPresenter kind="task" presenters={taskPresenters} value={taskPresentation($t({ en: item.title, ru: item.titleRU }), item.description)} />
+                            {#snippet metadata()}
+                                <span class="wrap-anywhere">{item.owner}</span>
+                                <span class="tabular-nums" title={$t("task.elapsed", elapsed)}>{elapsed}</span>
+                            {/snippet}
+                            {#snippet actions()}
+                                <span class="text-muted-foreground tabular-nums">
+                                    {progress === undefined ? $t("task.working") : percentLabel.format(progress / 100)}
+                                </span>
+                                {#if cancelling || item.canCancel}
+                                    <Button
+                                        size="xs"
+                                        variant="outline"
+                                        disabled={cancelling}
+                                        aria-label={cancelling
+                                            ? $t("task.cancelling")
+                                            : $t("task.cancelNamed", $t({ en: item.title, ru: item.titleRU }))}
+                                        onclick={() => cancel(item)}
+                                    >
+                                        {$t(cancelling ? "task.cancelling" : "system.cancel")}
+                                    </Button>
+                                {/if}
+                            {/snippet}
+                        </OperationRow>
                     {:else}
                         <li class="py-2">
-                            <EmptyState class="text-muted-foreground" role="status" message={$t("task.noneActive")} />
+                            <PanelFeedback kind="empty" message={$t("task.noneActive")} />
                         </li>
                     {/each}
                 </ul>
@@ -148,41 +133,35 @@
                     {#each history as item (item.run)}
                         {@const Icon = icons[item.status]}
                         {@const elapsed = item.completed ? taskElapsed(item) : ""}
-                        <li class="flex items-start gap-2 py-2">
-                            <Icon
-                                aria-hidden="true"
-                                class="mt-0.5 size-4 shrink-0 {item.status === 'failed'
-                                    ? 'text-destructive'
-                                    : 'text-muted-foreground'}"
-                            />
-                            <div class="min-w-0 flex-1">
-                                <ObjectPresenter kind="task" presenters={taskPresenters} value={taskPresentation($t({ en: item.title, ru: item.titleRU }))} />
-                                <div class="text-muted-foreground flex flex-wrap gap-x-2">
-                                    <span>{$t("task.status." + item.status)}</span>
-                                    <span class="wrap-anywhere">{item.owner}</span>
-                                    {#if item.completed}
-                                        <span class="tabular-nums" title={$t("task.elapsed", elapsed)}>
-                                            {elapsed}
-                                        </span>
-                                        <time datetime={item.completed}>
-                                            {completedTime.format(new Date(item.completed))}
-                                        </time>
-                                    {/if}
-                                </div>
+                        <OperationRow>
+                            {#snippet leading()}
+                                <Icon
+                                    aria-hidden="true"
+                                    class="mt-0.5 size-4 shrink-0 {item.status === 'failed'
+                                        ? 'text-destructive'
+                                        : 'text-muted-foreground'}"
+                                />
+                            {/snippet}
+                            <ObjectPresenter kind="task" presenters={taskPresenters} value={taskPresentation($t({ en: item.title, ru: item.titleRU }))} />
+                            {#snippet metadata()}
+                                <span>{$t("task.status." + item.status)}</span>
+                                <span class="wrap-anywhere">{item.owner}</span>
+                                {#if item.completed}
+                                    <span class="tabular-nums" title={$t("task.elapsed", elapsed)}>{elapsed}</span>
+                                    <time datetime={item.completed}>{completedTime.format(new Date(item.completed))}</time>
+                                {/if}
+                            {/snippet}
+                            {#snippet details()}
                                 {#if item.errorSummary}
                                     <p class="text-destructive mt-1 wrap-anywhere whitespace-pre-wrap">
                                         {$t(item.errorSummaryKey || { en: item.errorSummary })}
                                     </p>
                                 {/if}
-                            </div>
-                        </li>
+                            {/snippet}
+                        </OperationRow>
                     {:else}
                         <li class="py-2">
-                            <EmptyState
-                                class="text-muted-foreground"
-                                role="status"
-                                message={$t(filter ? "task.noMatching" : "task.noneRecent")}
-                            />
+                            <PanelFeedback kind="empty" message={$t(filter ? "task.noMatching" : "task.noneRecent")} />
                         </li>
                     {/each}
                 </ul>
