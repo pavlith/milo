@@ -67,8 +67,8 @@
     let pickerSearch = $state("");
     let pickerResults = $state.raw<ReferenceMatch[]>([]);
     let pickerSearched = $state(false);
-    const pickerKinds = ["document", "block", "task", "contact", "message", "entry"] as const;
-    let pickerLabels = $derived({ document: t("pickDocument"), block: t("pickBlock"), task: t("pickTask"), contact: t("pickContact"), message: t("pickMessage"), entry: t("pickEntry") });
+    const pickerKinds = ["document", "block", "collection", "record", "task", "contact", "message", "entry"] as const;
+    let pickerLabels = $derived({ document: t("pickDocument"), block: t("pickBlock"), collection: t("pickCollection"), record: t("pickRecord"), task: t("pickTask"), contact: t("pickContact"), message: t("pickMessage"), entry: t("pickEntry") });
 
     function selectedAddress() {
         const id = textEditor?.selectedBlockID();

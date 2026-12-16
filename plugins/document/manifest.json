@@ -213,6 +213,70 @@
     "capabilities": {
         "provides": [
             {
+                "id": "milo.resource.references",
+                "version": 1,
+                "resourceType": "document",
+                "operations": [
+                    {
+                        "name": "search",
+                        "handler": "pavlith.document.reference-search-document"
+                    },
+                    {
+                        "name": "open",
+                        "handler": "pavlith.document.reference-open-document",
+                        "action": "pavlith.document.open"
+                    }
+                ]
+            },
+            {
+                "id": "milo.resource.references",
+                "version": 1,
+                "resourceType": "block",
+                "operations": [
+                    {
+                        "name": "search",
+                        "handler": "pavlith.document.reference-search-block"
+                    },
+                    {
+                        "name": "open",
+                        "handler": "pavlith.document.reference-open-block",
+                        "action": "pavlith.document.open"
+                    }
+                ]
+            },
+            {
+                "id": "milo.resource.references",
+                "version": 1,
+                "resourceType": "collection",
+                "operations": [
+                    {
+                        "name": "search",
+                        "handler": "pavlith.document.reference-search-collection"
+                    },
+                    {
+                        "name": "open",
+                        "handler": "pavlith.document.reference-open-collection",
+                        "action": "pavlith.document.collection-open"
+                    }
+                ]
+            },
+            {
+                "id": "milo.resource.references",
+                "version": 1,
+                "resourceType": "record",
+                "operations": [
+                    {
+                        "name": "search",
+                        "handler": "pavlith.document.reference-search-record"
+                    },
+                    {
+                        "name": "open",
+                        "handler": "pavlith.document.reference-open-record",
+                        "action": "pavlith.document.collection-open"
+                    }
+                ]
+            },
+            {
                 "id": "milo.knowledge.resource",
                 "version": 1,
                 "operations": [

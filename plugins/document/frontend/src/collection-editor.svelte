@@ -14,11 +14,12 @@
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
     import { owner, type DocumentClient, type Summary } from "./client";
     import { propertyKinds, validCellValue, type Collection, type CollectionClient, type CollectionProperty, type PropertyKind, type CellValue, type RecordWrite, type CollectionViewConfig } from "./collections";
-    import { readCollectionPage, type CollectionRow } from "./collection-page";
+    import { readCollectionPage, readReferencedRecord, type CollectionRow } from "./collection-page";
     import { translator, type Locale } from "./i18n";
 
-    let { client, documents, locale, resource, onDirty, onTitle, onChanged, onCanonicalize, onClose }: {
+    let { client, documents, locale, resource, onResourceAnchor, onDirty, onTitle, onChanged, onCanonicalize, onClose }: {
         client: CollectionClient; documents: DocumentClient; locale: Locale; resource: string;
+        onResourceAnchor: (listener: (value: string, acknowledge: () => void) => void) => () => void;
         onDirty: (value: boolean) => void; onTitle: (value: {en: string; ru: string}) => void;
         onChanged: () => void; onCanonicalize: (id: string) => Promise<boolean>; onClose: (resource: string) => Promise<boolean>;
     } = $props();
@@ -54,6 +55,10 @@
     let navigationFailed = $state(false);
     let alive = true;
     let scope: AbortController | undefined;
+    let linkedRecordID = $state("");
+    let linkedRow = $state.raw<CollectionRow>();
+    let linkedFailed = $state(false);
+    let linkedLoading = $state(false);
     type Draft = { mode: "collection"; title: string }
         | { mode: "property"; id: string; name: string; kind: PropertyKind; create: boolean }
         | { mode: "record"; record: RecordWrite }
@@ -71,6 +76,24 @@
         ...orderedProperties.map(property => ({id:property.id,title:property.name,width:"12rem"}))]);
     let locked = $derived(busy || blocked || !!draft || failed || missing || canonicalFailed);
     $effect(() => onDirty(!!draft));
+    $effect(() => {
+        const target = linkedRecordID, item = collection;
+        linkedRow = undefined;
+        linkedFailed = false;
+        linkedLoading = false;
+        if (!target || !item || busy || failed || missing) return;
+        if (!validResourceID(target)) { linkedFailed = true; return; }
+        const request = new AbortController();
+        linkedLoading = true;
+        void readReferencedRecord(client, item, target, request.signal).then(row => {
+            if (alive && !request.signal.aborted && linkedRecordID === target) linkedRow = row;
+        }).catch(() => {
+            if (alive && !request.signal.aborted && linkedRecordID === target) linkedFailed = true;
+        }).finally(() => {
+            if (alive && !request.signal.aborted && linkedRecordID === target) linkedLoading = false;
+        });
+        return () => request.abort();
+    });
 
     function start(value: Draft) { if (!locked) { invalid = false; draft = value; } }
     function label(value: CellValue | undefined) {
@@ -216,7 +239,14 @@
             if (alive) await documents.openBlock(target.documentId,row.blockId);
         } catch { if (alive) navigationFailed = true; }
     }
-    onMount(() => { void load(); return () => { alive = false; scope?.abort(); }; });
+    onMount(() => {
+        const stopAnchor = onResourceAnchor((value, acknowledge) => {
+            linkedRecordID = value;
+            acknowledge();
+        });
+        void load();
+        return () => { alive = false; stopAnchor(); scope?.abort(); };
+    });
 </script>
 <div class="collection-page" aria-busy={busy}>
     <Toolbar aria-label={t("collections")}>
@@ -240,6 +270,25 @@
     {#if collection}
         <h2>{collection.title}</h2>
         <p class="address">milo://{owner}/collection/{collection.id}</p>
+        {#if linkedRecordID}
+            <section class="draft" aria-label={t("linkedRecord")}>
+                <div class="controls">
+                    <h3>{t("linkedRecord")}</h3>
+                    <Button size="sm" variant="ghost" onclick={() => { linkedRecordID = ""; }}>{t("dismissRecord")}</Button>
+                </div>
+                {#if linkedLoading || busy}<p role="status">{t("loading")}</p>
+                {:else if linkedFailed || !linkedRow}<p role="alert">{t("linkedRecordMissing")}</p>
+                {:else}
+                    {@const row = linkedRow}
+                    {@render editTitle(row)}
+                    <p class="address">milo://{owner}/record/{row.id}</p>
+                    {#each collection.properties as property (property.id)}
+                        <div class="record-property"><span>{property.name}</span>{@render propertyValue(row,property)}</div>
+                    {/each}
+                    <div class="controls">{@render rowActions(row)}</div>
+                {/if}
+            </section>
+        {/if}
         <div class="controls">
             <label>{t("viewSaved")}
                 <select value={selectedView} disabled={busy || blocked || !!draft} onchange={(event) => chooseView(event.currentTarget.value)}>

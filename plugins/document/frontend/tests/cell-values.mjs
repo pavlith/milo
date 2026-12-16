@@ -37,7 +37,7 @@ test("sparse cell changes distinguish clear, zero, false and empty string", () =
 });
 
 
-import { readCollectionPage } from "../src/collection-page.ts";
+import { readCollectionPage, readReferencedRecord } from "../src/collection-page.ts";
 
 const collection = {
     id: "a".repeat(32), revision: 3, title: "Test", created: 1, updated: 1,
@@ -121,4 +121,25 @@ test("collection board preserves distinct typed group keys and stable checkbox c
     const checkbox = [{id: field, kind: "checkbox"}];
     assert.deepEqual(boardGroups([rows[0]], field, checkbox).map(group => group.value), [false, true, null]);
     assert.deepEqual(boardGroups([], field, checkbox).map(group => group.value), [false, true, null]);
+});
+
+test("linked record resolves outside the current view and checks ownership and revision", async () => {
+    const signal = new AbortController().signal;
+    const client = {
+        ...pageClient(),
+        records: async () => { throw Error("Must not query current page"); },
+        record: async id => { assert.equal(id, record.id); return record; },
+    };
+    const row = await readReferencedRecord(client, collection, record.id, signal);
+    assert.deepEqual(row.values, {
+        [collection.properties[0].id]: 0,
+        [collection.properties[1].id]: false,
+        [collection.properties[2].id]: "",
+    });
+    await assert.rejects(readReferencedRecord({...client, record: async () => null}, collection, record.id, signal), /Record unavailable/);
+    await assert.rejects(readReferencedRecord({...client, record: async () => ({...record, collectionId: "other"})}, collection, record.id, signal), /Collection changed/);
+    await assert.rejects(readReferencedRecord({...client, get: async () => ({...collection, revision: 4})}, collection, record.id, signal), /Collection changed/);
+    const controller = new AbortController();
+    controller.abort();
+    await assert.rejects(readReferencedRecord(client, collection, record.id, controller.signal), {name: "AbortError"});
 });

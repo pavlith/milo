@@ -20,7 +20,7 @@ const referenceProviders = {
     message: { owner: "pavlith.mail", type: "message" },
     entry: { owner: "pavlith.drive", type: "entry" },
 } as const;
-export type ReferenceKind = "document" | "block" | keyof typeof referenceProviders;
+export type ReferenceKind = "document" | "block" | "collection" | "record" | keyof typeof referenceProviders;
 export type ReferenceMatch = { uri: string; label: string };
 
 export function documentResource(value: string) {
@@ -57,24 +57,11 @@ export function documentClient(transport: OwnedTransport) {
         async findReferences(kind: ReferenceKind, search: string, signal?: AbortSignal): Promise<ReferenceMatch[]> {
             const term = search.trim();
             if (!term || new TextEncoder().encode(term).length > 192) throw Error("Invalid search");
-            let items: { id: string; name: string }[], targetOwner: string, type: string;
-            if (kind === "block") {
-                const ref = parseResourceRef(term);
-                const id = ref?.owner === owner && ref.type === "block" ? ref.id : term;
-                if (!validResourceID(id)) return [];
-                const item = await query<{ id: string; title: string } | null>("block-location", { id }, signal);
-                items = item && item.id === id ? [{ id, name: item.title }] : [];
-                targetOwner = owner;
-                type = "block";
-            } else if (kind === "document") {
-                const page = await query<Page>("list", { search: term, after: "" }, signal);
-                items = page.items.map(item => ({ id: item.id, name: item.title }));
-                targetOwner = owner;
-                type = "document";
-            } else {
-                return searchResourceReferences(transport.integrations, referenceProviders[kind], term, signal);
+            if (kind === "document" || kind === "block" || kind === "collection" || kind === "record") {
+                const items = await query<{ id: string; name: string }[]>("reference-matches", { type: kind, search: term }, signal);
+                return referenceMatches(owner, kind, items);
             }
-            return referenceMatches(targetOwner, type, items);
+            return searchResourceReferences(transport.integrations, referenceProviders[kind], term, signal);
         },
         async openReference(uri: string, signal?: AbortSignal) {
             const ref = parseResourceRef(uri);
@@ -85,6 +72,29 @@ export function documentClient(transport: OwnedTransport) {
                 signal?.throwIfAborted();
                 await open("open", ref.id);
                 return;
+            }
+            if (ref.owner === owner && validResourceID(ref.id)) {
+                if (ref.type === "block") {
+                    const item = await query<{ id: string; documentId: string } | null>("block-location", { id: ref.id }, signal);
+                    if (!item || item.id !== ref.id || !validResourceID(item.documentId)) throw Error("Block unavailable");
+                    signal?.throwIfAborted();
+                    if (!await transport.invoke({ id: owner + ".open", args: { resource: item.documentId, anchor: ref.id } })) throw Error("Block unavailable");
+                    return;
+                }
+                if (ref.type === "collection") {
+                    const item = await query<Summary | null>("collection-get", { id: ref.id }, signal);
+                    if (!item || item.id !== ref.id) throw Error("Collection unavailable");
+                    signal?.throwIfAborted();
+                    await open("collection-open", ref.id);
+                    return;
+                }
+                if (ref.type === "record") {
+                    const item = await query<{ id: string; collectionId: string } | null>("record-get", { id: ref.id }, signal);
+                    if (!item || item.id !== ref.id || !validResourceID(item.collectionId)) throw Error("Record unavailable");
+                    signal?.throwIfAborted();
+                    if (!await transport.invoke({ id: owner + ".collection-open", args: { resource: item.collectionId, anchor: ref.id } })) throw Error("Record unavailable");
+                    return;
+                }
             }
             await openResourceReference(transport.integrations, ref, signal);
         },

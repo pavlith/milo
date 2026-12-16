@@ -8,7 +8,7 @@
     import { EntityLink } from "@milo-platform/view/presentation";
     import { ListView, ListItem } from "@milo-platform/view/list";
     import { ValueSelector } from "@milo-platform/view/filters";
-    import { relationKinds, type Relation, type RelationKind, type RelationTarget, type TaskClient } from "./client";
+    import { relationKinds, isTaskRelation, type Relation, type RelationKind, type RelationTarget, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
     let { client, taskId, locale, readOnly = false, disabled = false, onChanged, onExternalChange }: {
@@ -72,7 +72,7 @@
         try {
             const items = await client.relationTargets(chosen, term, request.signal);
             if (request.signal.aborted) return;
-            targets = items.filter(item => chosen === "contact" || chosen === "mail" || chosen === "drive" || item.id !== taskId);
+            targets = items.filter(item => !isTaskRelation(chosen) || item.id !== taskId);
             searched = true;
         } catch { if (!request.signal.aborted) searchFailed = true; }
         finally { if (!request.signal.aborted) searching = false; }

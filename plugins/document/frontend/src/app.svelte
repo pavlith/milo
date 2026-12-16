@@ -25,7 +25,7 @@
                 onDataChanged={bridge.onDataChanged} onRefresh={bridge.onRefresh} />
         {:else if bridge.surface.id === owner + ".collection-editor" && bridge.surface.resource}
             {#key bridge.surface.resource}
-                <CollectionEditor client={collections} documents={client} {locale} resource={bridge.surface.resource}
+                <CollectionEditor client={collections} documents={client} {locale} resource={bridge.surface.resource} onResourceAnchor={bridge.onResourceAnchor}
                     onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle} onChanged={bridge.dataChanged}
                     onCanonicalize={bridge.canonicalizeResource} onClose={(current) => bridge.closeResource(owner + ".collection-editor", current)} />
             {/key}

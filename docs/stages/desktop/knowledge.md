@@ -252,3 +252,21 @@ Host routing, SDK transport and architecture regression tests are included.
 Documents provider registration, provider enumeration and the common picker
 remain follow-ups. Rebuild affected plugins and host together; generator,
 Go, frontend and full Linux verification remain pending.
+
+## LC08c.2 — Documents reference providers
+
+Documents registers document, block, collection and record on the shared
+owner/type-addressed peer capability. Search is bounded to 24 live identity/title
+matches; documents, collections and records support title and exact ID/URI
+lookup, while blocks remain exact-address only. No document text, cell values
+or arbitrary actions are exposed by the peer search contract. Opening a block
+targets its owning document with an anchor. Opening a record targets its owning
+collection with a record anchor, independent of filters or pagination.
+
+My Tasks can select all four new resource types and persists the same canonical
+references. Documents' own picker reuses the backend search helper through
+owned data queries (peer routing excludes the source). Record navigation
+loads a revision-checked row and its cells in the existing collection editor
+without replacing the current view or draft. No schema or dependency changes.
+Go and frontend regression tests are included; build and native acceptance
+remain pending. Dynamic provider discovery is LC08c.3.

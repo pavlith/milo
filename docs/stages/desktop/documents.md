@@ -473,3 +473,14 @@ The frontend transport is prepared; relation editor/picker, reverse
 navigation, graph projection, view integration and rollups are not yet
 implemented. Tests cover migration, lifecycle, CAS and deletion semantics;
 CI execution is required.
+
+## Shared resource references (LC08c.2)
+
+The document, block, collection and record resource types are registered on
+milo.resource.references v1. Search returns at most 24 live id/name pairs;
+blocks are exact-ID/URI only. A record link opens the owning collection and
+delivers an ephemeral record anchor. The editor loads that exact row and its
+cells against the current collection revision, independently of saved-view
+filters and pagination. Existing drafts and the active view are preserved.
+The Documents picker shares the same owner-local search implementation;
+My Tasks can now select these types. No new schema or dependency.

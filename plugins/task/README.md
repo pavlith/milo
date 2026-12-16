@@ -169,3 +169,7 @@ Knowledge projects the URI directly, without a provider-kind mapping or
 cached title. Task dependencies retain their own cycle and symmetry rules.
 Migration, duplicate, self-link, cascade and snapshot tests are included;
 full build and native acceptance remain pending.
+
+LC08c.2 adds document, block (exact ID or URI), collection and record choices
+to the relation picker through the same shared peer capability. Saved links
+use the existing references predicate and canonical URI; no task migration.

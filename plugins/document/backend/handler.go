@@ -19,6 +19,14 @@ func Handler() milo.Handler {
 			"knowledge-resolve":   (*Store).ResolveKnowledge,
 			"knowledge-relations":      (*Store).KnowledgeRelations,
 			"knowledge-relations-page": (*Store).KnowledgeRelationPage,
+			"reference-search-document": searchReferences("document"),
+			"reference-open-document": openReference("document"),
+			"reference-search-block": searchReferences("block"),
+			"reference-open-block": openReference("block"),
+			"reference-search-collection": searchReferences("collection"),
+			"reference-open-collection": openReference("collection"),
+			"reference-search-record": searchReferences("record"),
+			"reference-open-record": openReference("record"),
 		},
 		Actions: map[string]func(*Store, context.Context, map[string]string) error{
 			"write-begin":  local.ActionJSON((*Store).Begin),
@@ -39,6 +47,7 @@ func Handler() milo.Handler {
 			"relation-links-save": local.ActionJSON((*Store).SaveRelationLinks),
 		},
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
+			"reference-matches": local.DataJSON((*Store).referenceMatches),
 			"list":            local.DataJSON((*Store).List),
 			"collection-list": local.DataJSON((*Store).ListCollections),
 			"record-list": local.DataJSON((*Store).ListRecords),
