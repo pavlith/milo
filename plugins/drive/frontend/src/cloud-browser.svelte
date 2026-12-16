@@ -18,7 +18,7 @@
     import FileOperation from "../../shared/file-operation.svelte";
     import { entryActions, errorLabel, resourceKey } from "../../shared/desktop-presentation";
     import { createTableColumns, DataTable, TableText, type ColumnStorage, type TableColumn } from "@milo-platform/view/table";
-    import { DateValue, EntityLabel, EntityLink } from "@milo-platform/view/presentation";
+    import { DateValue, EntityLabel } from "@milo-platform/view/presentation";
     import { paged } from "@milo-platform/view/pagination";
     import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
     import { toggleSelection, selectPage, resolveSelection } from "@milo-platform/view/selection";
@@ -386,13 +386,12 @@
 {#snippet nameCell(entry: Entry)}
     {@const Icon = fileIcon(entry)}
     {#snippet target(props: HTMLButtonAttributes)}
-        <span use:dragTarget={entry} class:drop-target={dropFolder === entry.id} class="drive-entity">
-            <EntityLink {...props} title={entry.name} onclick={() => { if (entry.trashed) { selected = toggleSelection(selected, entry.id, batchLimit); } else void open(entry); }}>
-                <EntityLabel name={entry.name}>
-                    {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
-                </EntityLabel>
-            </EntityLink>
-        </span>
+        <button {...props} type="button" use:dragTarget={entry} class:drop-target={dropFolder === entry.id} class="ui-focus drive-entity"
+            title={entry.name} onclick={() => { if (entry.trashed) { selected = toggleSelection(selected, entry.id, batchLimit); } else void open(entry); }}>
+            <EntityLabel name={entry.name}>
+                {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
+            </EntityLabel>
+        </button>
     {/snippet}
     <EntityActionMenu label={t("actions") + " · " + entry.name} actions={actions(entry)} {target}
         onError={cause => { error = errorLabel(cause, t); }} />
@@ -414,7 +413,8 @@
 {/snippet}
 <style>
     .drive-directory { min-block-size: 100%; }
-    .drive-entity { display: inline-block; max-inline-size: 100%; min-inline-size: 0; }
+    .drive-entity { display: inline-flex; align-items: center; max-inline-size: 100%; min-inline-size: 0; min-block-size: var(--milo-control); padding-inline: var(--milo-space-2); border: 0; background: transparent; color: inherit; border-radius: var(--milo-radius-control); cursor: pointer; text-align: start; }
+    .drive-entity:hover { background: var(--accent); color: var(--accent-foreground); }
     :global(.drive-empty) { padding: var(--milo-space-6); }
     .drive-directory.drop-target { outline-offset: -2px; }
     .drive-search { display: flex; align-items: center; flex: 1; justify-content: flex-end; gap: var(--milo-space-2); min-inline-size: 0; flex-wrap: wrap; }
