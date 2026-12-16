@@ -7,7 +7,7 @@ const chunkBytes = 4096;
 export type Ref = { id: string; revision: number };
 export type Entry = Ref & {
     parent: string; kind: "file" | "folder"; name: string; version: number; size: number;
-    mime: string; updated: number; trashed: boolean;
+    mime: string; updated: number; trashed: boolean; created?: number; path?: string; publicURL?: string;
 };
 export type PathItem = { id: string; name: string };
 export type Version = { version: number; size: number; mime: string; created: number };
@@ -68,7 +68,7 @@ export function driveClient(transport: OwnedTransport, exportDrive?: (id: string
 export type DriveClient = ReturnType<typeof driveClient>;
 
 export function sizeLabel(bytes: number, locale: string) {
-    const unit = bytes < 1024 ? "byte" : bytes < 1024 ** 2 ? "kilobyte" : "megabyte";
-    const scale = bytes < 1024 ? 1 : bytes < 1024 ** 2 ? 1024 : 1024 ** 2;
+    const unit = bytes < 1024 ? "byte" : bytes < 1024 ** 2 ? "kilobyte" : bytes < 1024 ** 3 ? "megabyte" : bytes < 1024 ** 4 ? "gigabyte" : "terabyte";
+    const scale = bytes < 1024 ? 1 : bytes < 1024 ** 2 ? 1024 : bytes < 1024 ** 3 ? 1024 ** 2 : bytes < 1024 ** 4 ? 1024 ** 3 : 1024 ** 4;
     return new Intl.NumberFormat(locale, { style: "unit", unit, maximumFractionDigits: 1 }).format(bytes / scale);
 }

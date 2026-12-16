@@ -4,7 +4,7 @@
     "nameKey": "title",
     "version": "0.1.1",
     "apiVersion": "1",
-    "description": "Organize local files and folders with version history.",
+    "description": "Browse Yandex Disk and manage local files with version history.",
     "descriptionKey": "description",
     "entrypoints": {
         "backend": {
@@ -35,20 +35,11 @@
         ],
         "views": [
             {
-                "id": "pavlith.drive.home",
-                "title": "My Drive",
-                "titleKey": "home",
+                "id": "pavlith.drive.sidebar",
+                "title": "Drive",
+                "titleKey": "title",
                 "region": "primary",
-                "activity": "pavlith.drive.activity",
-                "navigation": { "action": "pavlith.drive.open", "resource": "root" }
-            },
-            {
-                "id": "pavlith.drive.trash-view",
-                "title": "Trash",
-                "titleKey": "trash",
-                "region": "primary",
-                "activity": "pavlith.drive.activity",
-                "navigation": { "action": "pavlith.drive.open", "resource": "trash" }
+                "activity": "pavlith.drive.activity"
             },
             {
                 "id": "pavlith.drive.inspector",
@@ -127,6 +118,12 @@
                 "title": "Make current",
                 "titleKey": "restore",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.drive.upload-dialog",
+                "title": "Upload files",
+                "titleKey": "uploadFiles",
+                "dialog": "pavlith.drive.upload-picker"
             }
         ],
         "dialogs": [
@@ -135,15 +132,30 @@
                 "title": "New folder",
                 "titleKey": "newFolder",
                 "compact": true
+            },
+            {
+                "id": "pavlith.drive.upload-picker",
+                "title": "Upload files",
+                "titleKey": "uploadFiles",
+                "compact": true
             }
         ],
         "sidebarActions": [
             {
                 "id": "pavlith.drive.sidebar-new-folder",
                 "title": "",
-                "target": "pavlith.drive.activity",
+                "target": "pavlith.drive.sidebar",
                 "action": "pavlith.drive.new-folder",
                 "placement": "create"
+            },
+            {
+                "id": "pavlith.drive.sidebar-upload",
+                "title": "Upload files",
+                "titleKey": "uploadFiles",
+                "target": "pavlith.drive.sidebar",
+                "action": "pavlith.drive.upload-dialog",
+                "placement": "create",
+                "order": 10
             }
         ],
         "searchProviders": [
@@ -152,6 +164,25 @@
                 "title": "Drive",
                 "titleKey": "title",
                 "scope": "pavlith.drive.directory"
+            }
+        ],
+        "settingsPages": [
+            {
+                "id": "pavlith.drive.settings",
+                "title": "Drive",
+                "titleKey": "title",
+                "icon": "folder",
+                "order": 20,
+                "description": "Manage Yandex Disk, transfers and file display.",
+                "descriptionKey": "settingsDescription"
+            }
+        ],
+        "panels": [
+            {
+                "id": "pavlith.drive.transfers",
+                "title": "Transfers",
+                "titleKey": "transfers",
+                "icon": "folder"
             }
         ]
     },

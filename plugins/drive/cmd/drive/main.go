@@ -10,7 +10,7 @@ import (
 )
 
 func main() {
-	if err := milo.Serve(context.Background(), backend.Handler()); err != nil {
+	if err := milo.Serve(context.Background(), backend.DesktopHandler()); err != nil {
 		fmt.Fprintln(os.Stderr, "drive plugin transport failed")
 		os.Exit(1)
 	}

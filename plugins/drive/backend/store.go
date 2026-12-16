@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -48,27 +49,40 @@ CREATE TABLE pending_chunks (
 );
 `
 
-type Store struct{ *sql.DB }
+type Store struct {
+	*sql.DB
+	desktop *desktopDrive
+}
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "drive.sqlite", []string{schema})
+	db, err := local.OpenSQLite(ctx, dir, "drive.sqlite", []string{schema, `
+ALTER TABLE entries ADD COLUMN created INTEGER NOT NULL DEFAULT 0;
+UPDATE entries SET created=coalesce((SELECT min(created) FROM versions WHERE entry=entries.id),updated);
+CREATE TRIGGER entries_created AFTER INSERT ON entries WHEN NEW.created=0
+BEGIN UPDATE entries SET created=NEW.updated WHERE id=NEW.id; END;
+CREATE TABLE desktop_preferences (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
+CREATE TABLE cloud_paths (id TEXT PRIMARY KEY, account TEXT NOT NULL, path TEXT NOT NULL);
+`})
 	if err != nil {
 		return nil, err
 	}
-	return &Store{db}, nil
+	return &Store{DB: db}, nil
 }
 
 type Entry struct {
-	ID       string `json:"id"`
-	Parent   string `json:"parent"`
-	Kind     string `json:"kind"`
-	Name     string `json:"name"`
-	Revision int    `json:"revision"`
-	Updated  int64  `json:"updated"`
-	Trashed  bool   `json:"trashed"`
-	Version  int    `json:"version"`
-	Size     int    `json:"size"`
-	MIME     string `json:"mime"`
+	ID        string `json:"id"`
+	Parent    string `json:"parent"`
+	Kind      string `json:"kind"`
+	Name      string `json:"name"`
+	Revision  int    `json:"revision"`
+	Updated   int64  `json:"updated"`
+	Trashed   bool   `json:"trashed"`
+	Version   int    `json:"version"`
+	Size      int    `json:"size"`
+	MIME      string `json:"mime"`
+	Created   int64  `json:"created,omitempty"`
+	Path      string `json:"path,omitempty"`
+	PublicURL string `json:"publicURL,omitempty"`
 }
 
 type PathItem struct {
@@ -83,11 +97,15 @@ type Directory struct {
 }
 
 type ListRequest struct {
-	Parent string `json:"parent"`
-	Search string `json:"search"`
-	After  string `json:"after"`
-	Trash  bool   `json:"trash,omitempty"`
-	Global bool   `json:"global,omitempty"`
+	Parent  string `json:"parent"`
+	Search  string `json:"search"`
+	After   string `json:"after"`
+	Trash   bool   `json:"trash,omitempty"`
+	Global  bool   `json:"global,omitempty"`
+	Desktop bool
+	Sort    string
+	Folders bool
+	Mixed   bool
 }
 
 const live = `WITH RECURSIVE live(id) AS (
@@ -106,7 +124,7 @@ const visibleEntry = `EXISTS(SELECT 1 FROM ancestors WHERE parent IS NULL)
  AND NOT EXISTS(SELECT 1 FROM ancestors WHERE trashed=1)`
 
 const entryCols = `e.id,coalesce(e.parent,''),e.kind,e.name,e.revision,e.updated,e.trashed,e.current_version,
- coalesce(v.size,0),coalesce(v.mime,'')`
+ coalesce(v.size,0),coalesce(v.mime,''),e.created`
 const entryJoin = ` FROM entries e LEFT JOIN versions v ON v.entry=e.id AND v.version=e.current_version `
 
 type queryer interface {
@@ -118,7 +136,7 @@ type scanner interface{ Scan(...any) error }
 
 func scanEntry(row scanner, entry *Entry, extra ...any) error {
 	return row.Scan(append([]any{&entry.ID, &entry.Parent, &entry.Kind, &entry.Name, &entry.Revision, &entry.Updated,
-		&entry.Trashed, &entry.Version, &entry.Size, &entry.MIME}, extra...)...)
+		&entry.Trashed, &entry.Version, &entry.Size, &entry.MIME, &entry.Created}, extra...)...)
 }
 
 func exists(ctx context.Context, db queryer, query string, args ...any) error {
@@ -161,7 +179,14 @@ func (s *Store) List(ctx context.Context, input ListRequest) (Directory, error) 
 	if !local.TextOK(input.Search, 192) {
 		return result, local.Invalid()
 	}
-	cursor, err := local.DecodeCursor(input.After)
+	var offset int
+	var cursor local.Cursor
+	var err error
+	if input.Desktop {
+		offset, err = pageOffset(input.After)
+	} else {
+		cursor, err = local.DecodeCursor(input.After)
+	}
 	if err != nil {
 		return result, err
 	}
@@ -203,19 +228,33 @@ func (s *Store) List(ctx context.Context, input ListRequest) (Directory, error) 
 	// The type prefix puts folders before files while keeping both branches
 	// addressable through the same keyset cursor.
 	key := "CASE e.kind WHEN 'folder' THEN '0' ELSE '1' END || e.name_key"
+	if input.Folders {
+		conditions = append(conditions, "e.kind='folder'")
+	}
+	order := key + ",e.id"
+	if input.Desktop {
+		order, err = localSort(input.Sort, input.Mixed)
+		if err != nil {
+			return result, err
+		}
+	}
 	if cursor.ID != "" {
 		conditions = append(conditions, "("+key+",e.id)>(?,?)")
 		args = append(args, cursor.Key, cursor.ID)
 	}
 	rows, err := tx.QueryContext(ctx, prefix+" SELECT "+entryCols+","+key+entryJoin+" WHERE "+
-		strings.Join(conditions, " AND ")+" ORDER BY "+key+",e.id LIMIT ?", append(args, pageSize+1)...)
+		strings.Join(conditions, " AND ")+" ORDER BY "+order+" LIMIT ? OFFSET ?", append(args, pageSize+1, offset)...)
 	if err != nil {
 		return result, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		if len(result.Items) == pageSize {
-			result.Next = cursor.Encode()
+			if input.Desktop {
+				result.Next = strconv.Itoa(offset + pageSize)
+			} else {
+				result.Next = cursor.Encode()
+			}
 			break
 		}
 		var item Entry

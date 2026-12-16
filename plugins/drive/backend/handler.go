@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	milo "github.com/pavlith/milo/sdk/go"
 	"github.com/pavlith/milo/sdk/go/local"
@@ -10,7 +11,15 @@ import (
 )
 
 func Handler() milo.Handler {
-	return local.Handler(ID, Open, local.Operations[*Store]{
+	return handler(Open, false)
+}
+
+func DesktopHandler() milo.Handler {
+	return handler(openDesktop, true)
+}
+
+func handler(open func(context.Context, string) (*Store, error), desktop bool) milo.Handler {
+	operations := local.Operations[*Store]{
 		Actions: map[string]func(*Store, context.Context, map[string]string) error{
 			"folder":        local.ActionJSON((*Store).Folder),
 			"move":          local.ActionJSON((*Store).Move),
@@ -45,10 +54,20 @@ func Handler() milo.Handler {
 					results = append(results, protocol.Result{ID: item.ID, Title: item.Name,
 						Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": item.ID}}})
 				}
+				if s.desktop != nil && len(results) < query.Limit && strings.TrimSpace(query.Query) != "" {
+					results = append(results, s.desktop.searchCloud(ctx, query.Query, query.Limit-len(results))...)
+				}
 				return results, nil
 			},
 		},
-	})
+	}
+	if desktop {
+		for _, name := range []string{"list", "entry", "account", "preferences", "auth-begin", "auth-finish", "disconnect",
+			"clear-cache", "operation", "operation-status", "transfer-begin", "transfers", "transfer-command", "preview", "open-file", "open-link"} {
+			operations.Data["desktop-"+name] = desktopData(name)
+		}
+	}
+	return local.Handler(ID, open, operations)
 }
 
 func exportRequest[T any](read func(*Store, context.Context, ReadRequest) (T, error)) func(*Store, context.Context, protocol.FileRequest) (T, error) {

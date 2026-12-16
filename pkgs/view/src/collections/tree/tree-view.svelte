@@ -21,7 +21,7 @@
     {@const controls = id + "-" + encodeURIComponent(String(keyOf(item)))}
     <section class={branchClass}>
         {@render header(item, open, controls)}
-        <div id={controls} class:indent hidden={!open}>
+        <div id={controls} data-tree-branch class:indent hidden={!open}>
             {#if open}
                 {@render branchChildren(item)}
             {/if}
