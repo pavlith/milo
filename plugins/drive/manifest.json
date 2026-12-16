@@ -74,7 +74,7 @@
             {
                 "id": "pavlith.drive.new-folder",
                 "title": "New folder",
-                ""titleKey": "newFolder",
+                "titleKey": "newFolder",
                 "icon": "folder",
                 "dialog": "pavlith.drive.new-folder-dialog"
             },
@@ -123,7 +123,7 @@
             {
                 "id": "pavlith.drive.upload-dialog",
                 "title": "Upload files",
-                ""titleKey": "uploadFiles",
+                "titleKey": "uploadFiles",
                 "icon": "file",
                 "dialog": "pavlith.drive.upload-picker"
             }
