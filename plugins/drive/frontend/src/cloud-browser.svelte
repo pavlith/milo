@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { untrack } from "svelte";
+    import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { createTableColumns, DataTable, TableText, TableToolbar, type ColumnStorage, type TableColumn } from "@milo-platform/view/table";
@@ -42,7 +42,13 @@
         const id = resource;
         if (id === cloudRoot) client.title(t("yandex"), "folder");
         else if (id === cloudTrash) client.title(t("trash"), "folder");
-        else void client.entry(id).then(entry => client.title(entry.name, "folder")).catch(() => {});
+        else {
+            const scope = new AbortController();
+            void client.entry(id, scope.signal).then(entry => {
+                if (!scope.signal.aborted) client.title(entry.name, "folder");
+            }).catch(() => {});
+            return () => scope.abort();
+        }
     });
     async function open(entry: Entry) {
         error = false;
@@ -51,6 +57,7 @@
             else await client.beginTransfer("download", entry.id);
         } catch { error = true; }
     }
+    onMount(() => bridge.onDataChanged(() => { void entries.refresh(); }));
     function refresh() { void entries.refresh(); }
 </script>
 
