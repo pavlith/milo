@@ -5,6 +5,14 @@
     --milo-font-size: var(--milo-text-compact);
     --milo-icon-size: var(--milo-icon-compact);
     --milo-search-clear: 26px;
+    --milo-sidebar-inset: var(--milo-space-2);
+    --milo-sidebar-row-padding: var(--milo-space-3);
+    --milo-sidebar-label-gap: var(--milo-space-3);
+    --milo-sidebar-row-gap: var(--milo-space-1);
+    --milo-sidebar-group-gap: var(--milo-space-2);
+    --milo-sidebar-indent: var(--milo-space-6);
+    --milo-sidebar-branch-min: 9rem;
+    --milo-sidebar-disclosure-size: calc(var(--milo-control) - var(--milo-space-2));
 }
 
 [data-density="comfortable"] {
@@ -14,6 +22,9 @@
     --milo-font-size: var(--milo-text-comfortable);
     --milo-icon-size: var(--milo-icon-compact);
     --milo-search-clear: 32px;
+    --milo-sidebar-disclosure-size: calc(var(--milo-control) - var(--milo-space-2));
+    --milo-sidebar-row-padding: var(--milo-space-4);
+    --milo-sidebar-group-gap: var(--milo-space-3);
 }
 
 [data-density="touch"] {
@@ -23,4 +34,9 @@
     --milo-font-size: var(--milo-text-touch);
     --milo-icon-size: var(--milo-icon-touch);
     --milo-search-clear: 44px;
+    --milo-sidebar-disclosure-size: calc(var(--milo-control) - var(--milo-space-2));
+    --milo-sidebar-row-padding: var(--milo-space-4);
+    --milo-sidebar-label-gap: var(--milo-space-4);
+    --milo-sidebar-group-gap: var(--milo-space-4);
+    --milo-sidebar-branch-min: 11rem;
 }

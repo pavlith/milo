@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Select } from "@milo-platform/ui/select";
     import Folder from "@lucide/svelte/icons/folder";
     import FileText from "@lucide/svelte/icons/file-text";
     import ContributedDialog from "@milo-platform/workbench/components/contributed-dialog.svelte";
@@ -21,6 +22,7 @@
 
     let secondaryOpen = $state(true);
     let active = $state(false);
+    let sampleWidth = $state("240");
 
     const actions = provideActions(new ActionRegistry(() => ({ layer: "workbench", flags: ["workbench"] }), () => {}));
     const registry = new ContributionRegistry(actions, new SearchRegistry());
@@ -77,7 +79,15 @@
 </script>
 
 {#if sample}
-    <div class="w-56 max-w-full">
+    <label class="flex items-center gap-2" for="playground-sidebar-width">Sidebar width
+        <Select id="playground-sidebar-width" value={sampleWidth} onchange={(event) => sampleWidth = event.currentTarget.value}>
+            <option value="160">160 px</option>
+            <option value="200">200 px</option>
+            <option value="240">240 px</option>
+            <option value="320">320 px</option>
+        </Select>
+    </label>
+    <div class="max-w-full" style:inline-size={sampleWidth + "px"}>
         <SidebarPart container={{ ...sample, location: "primary", views: sidebars.primary.get(sample.id) ?? [] }}
             open={true} state={viewState} moves={sidebars.moves} {updateState} {relocate} />
     </div>

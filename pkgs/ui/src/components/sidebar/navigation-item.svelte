@@ -76,13 +76,14 @@
     <button type="button" {...trigger} {...attributes} class={["ui-focus navigation-item", variant === "section" && "section", attributes.class]}
         aria-busy={busy || undefined} aria-current={selected ? "page" : undefined} aria-expanded={expanded} aria-controls={controls} title={attributes.title ?? label}
         aria-keyshortcuts={controlsForRow.map(action => action.shortcut).filter(Boolean).join(" ") || attributes["aria-keyshortcuts"]}
-        onkeydown={(event) => handleRowKey(event, trigger)} data-selected={selected || undefined}>
+        onkeydown={(event) => handleRowKey(event, trigger)} data-selected={selected || undefined}
+        data-disclosure-icon={expanded !== undefined && !!icon || undefined}>
         {#if expanded !== undefined}
             <span class="disclosure" aria-hidden="true"><ChevronRight /></span>
         {/if}
         {@render icon?.()}
         <span class="label">{label}</span>
-        {#if count !== undefined}<span class="count" aria-label={countLabel}>{count}</span>{/if}
+        {#if count !== undefined}<span class="count" aria-label={countLabel} title={countLabel ?? String(count)}>{count}</span>{/if}
         {#if badge}<span class="badge">{@render badge()}</span>{/if}
     </button>
 {/snippet}
@@ -142,17 +143,26 @@
         color: var(--sidebar-accent-foreground);
     }
     .row:is(:has(.row-actions), :has(.row-prefix))[data-selected] { background: var(--selection); color: var(--selection-foreground); }
-    .row > .navigation-item { flex: 1; }
+    .row > .navigation-item { flex: 1 1 0; inline-size: auto; }
     .row:is(:has(.row-actions), :has(.row-prefix)) > .navigation-item { background: transparent; color: inherit; }
-    .row-prefix { display: flex; align-items: center; flex: none; }
-    .row:has(.row-prefix) > .navigation-item { padding-inline-start: var(--milo-space-1); }
-    .row-actions { display: flex; flex: none; align-items: center; padding-inline-end: var(--milo-space-2); }
+    .row-prefix { display: flex; align-items: center; justify-content: center; flex: none; inline-size: var(--milo-sidebar-disclosure-size); }
+    .row-actions {
+        display: flex; flex: none; align-items: center;
+        gap: var(--milo-sidebar-row-gap);
+        padding-inline-end: var(--milo-space-1);
+    }
+    .row:has(.row-actions) > .navigation-item { padding-inline-end: var(--milo-space-1); }
+    .row[data-selected] .row-actions :global(.milo-ui-button-ghost:not(:disabled, [aria-disabled="true"])) {
+        --milo-button-hover: color-mix(in srgb, currentColor 10%, transparent);
+        --milo-button-hover-color: currentColor;
+    }
     .row, .navigation-item { display: flex; align-items: center; }
-    .navigation-item { gap: var(--milo-space-3); }
+    .navigation-item { gap: var(--milo-sidebar-label-gap); }
     .navigation-item {
+        box-sizing: border-box;
         inline-size: 100%;
         min-block-size: var(--milo-row);
-        padding: var(--milo-space-1) var(--milo-space-3);
+        padding: var(--milo-space-1) var(--milo-sidebar-row-padding);
         border: 0;
         border-radius: var(--milo-radius-control);
         background: transparent;
@@ -164,6 +174,12 @@
     .navigation-item:not(:disabled):hover { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
     .navigation-item[data-selected], .navigation-item[data-selected]:hover { background: var(--selection); color: var(--selection-foreground); }
     .section { font-weight: 600; }
+    /* A section with an icon occupies the same leading columns as a tree row. */
+    .navigation-item[data-disclosure-icon] { padding-inline-start: 0; }
+    .navigation-item[data-disclosure-icon] > .disclosure {
+        inline-size: var(--milo-sidebar-disclosure-size);
+        margin-inline-end: calc(var(--milo-sidebar-row-padding) - var(--milo-sidebar-label-gap));
+    }
     /* Rotate a real, scoped DOM element rather than the icon component. */
     .disclosure {
         display: grid;
@@ -177,9 +193,21 @@
     .navigation-item:disabled { opacity: var(--milo-disabled-opacity); cursor: default; }
     .navigation-item :global(svg) { flex-shrink: 0; inline-size: var(--milo-icon-size); block-size: var(--milo-icon-size); }
     .label { flex: 1; min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    .count { flex: none; font-size: var(--milo-text-caption); font-variant-numeric: tabular-nums; }
-    .badge { max-inline-size: 50%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--milo-text-caption); }
-    .nested { padding-block-start: var(--milo-space-1); padding-inline-start: var(--milo-space-6); }
+    .count, .badge {
+        flex: 0 1 auto;
+        min-inline-size: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: var(--milo-text-caption);
+    }
+    .count { max-inline-size: min(35%, 6em); font-variant-numeric: tabular-nums; }
+    .badge { max-inline-size: min(35%, 8rem); }
+    .nested {
+        min-inline-size: 0;
+        padding-block-start: var(--milo-sidebar-row-gap);
+        padding-inline-start: clamp(0px, calc(100% - var(--milo-sidebar-branch-min)), var(--milo-sidebar-indent));
+    }
     @media (prefers-reduced-motion: reduce) {
         .disclosure { transition: none; }
     }

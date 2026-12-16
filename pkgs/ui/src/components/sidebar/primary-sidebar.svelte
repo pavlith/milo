@@ -16,9 +16,12 @@
     .primary-sidebar {
         display: flex;
         flex-direction: column;
-        gap: var(--milo-space-2);
+        box-sizing: border-box;
+        container: milo-primary-sidebar / inline-size;
+        inline-size: 100%;
         min-inline-size: 0;
-        padding: var(--milo-space-2);
+        gap: var(--milo-sidebar-group-gap);
+        padding: var(--milo-sidebar-inset);
         color: var(--sidebar-foreground);
         font-size: var(--milo-font-size);
     }
@@ -30,14 +33,26 @@
     .primary-sidebar :global([data-slot="sidebar-menu"]) {
         display: flex;
         flex-direction: column;
-        gap: var(--milo-space-1);
+        gap: var(--milo-sidebar-row-gap);
         min-inline-size: 0;
         margin: 0;
         padding: 0;
         list-style: none;
     }
+    .primary-sidebar :global([data-slot="sidebar-menu"] > li) { min-inline-size: 0; }
     .primary-sidebar :global(.sidebar-feedback) {
-        padding: var(--milo-space-2) var(--milo-space-3);
+        min-inline-size: 0;
+        margin: 0;
+        padding: var(--milo-space-2) var(--milo-sidebar-row-padding);
+        font-size: var(--milo-text-caption);
         overflow-wrap: anywhere;
+    }
+    /* Respond to the actual pane width, not the desktop/window width. */
+    @container milo-primary-sidebar (max-width: 224px) {
+        .primary-sidebar > :global(*) {
+            --milo-sidebar-row-padding: var(--milo-space-2);
+            --milo-sidebar-label-gap: var(--milo-space-2);
+            --milo-sidebar-indent: var(--milo-space-4);
+        }
     }
 </style>

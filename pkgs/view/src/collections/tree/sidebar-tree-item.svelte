@@ -24,5 +24,5 @@
 </NavigationItem>
 
 <style>
-    .leaf-spacer { display: block; inline-size: calc(var(--milo-control) - var(--milo-space-2)); }
+    .leaf-spacer { display: block; inline-size: var(--milo-sidebar-disclosure-size); }
 </style>

@@ -36,5 +36,10 @@
 
 <style>
     section { min-inline-size: 0; }
-    .indent { padding-inline-start: var(--milo-space-6); }
+    section + section { margin-block-start: var(--milo-sidebar-row-gap); }
+    .indent {
+        min-inline-size: 0;
+        padding-block-start: var(--milo-sidebar-row-gap);
+        padding-inline-start: clamp(0px, calc(100% - var(--milo-sidebar-branch-min)), var(--milo-sidebar-indent));
+    }
 </style>

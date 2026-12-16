@@ -10,3 +10,9 @@ Desktop plugins use a Workbench-owned header and shared navigation primitives.
 - Keep provider queries, mutations, permissions, localization and resource resolution in each plugin. Mount expensive child queries only when needed. Preserve mobile presentation.
 
 References: Contacts (flat destinations + groups), Tasks (flat statuses), Mail (accounts, unread counts, drafts), Drive (storage roots, recursive file tree).
+
+## Visual contract
+
+- Row height and action hit areas follow the active density; label spacing, row padding, groups and branch indentation use `--milo-sidebar-*` tokens. Section disclosure and tree disclosure share the same leading columns when an icon is present. Disclosure alone never paints a selected background.
+- At content widths up to 224 px, compact the horizontal gaps and indentation, not the control hit area. Cap recursive indentation to preserve a readable row, and keep overflow actions in a reserved slot so labels do not jump on hover. Long titles, badges and counts truncate independently; their full accessible text remains available.
+- The sidebar playground has 160/200/240/320 px width presets, existing theme and density switches, long titles, counts, overflow actions and nested tree rows. Check both themes and compact/comfortable/touch density before changing the contract.

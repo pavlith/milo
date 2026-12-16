@@ -306,6 +306,10 @@
 {/snippet}
 
 <style>
-    .storage-tree { padding-inline-start: var(--milo-space-6); padding-block-start: var(--milo-space-1); }
+    .storage-tree {
+        min-inline-size: 0;
+        padding-block-start: var(--milo-sidebar-row-gap);
+        padding-inline-start: clamp(0px, calc(100% - var(--milo-sidebar-branch-min)), var(--milo-sidebar-indent));
+    }
     :global(.drive-drop-target) { outline: var(--milo-focus-width) solid var(--ring); outline-offset: -2px; }
 </style>
