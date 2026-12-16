@@ -23,7 +23,7 @@
     const schema = $derived<TableColumn[]>([
         { id: "name", title: t("name"), sortable: true, hideable: false },
         { id: "size", title: t("size"), sortable: true, align: "end" },
-        { id: "type", title: t("type"), sortable: true },
+        { id: "type", title: t("type") },
         { id: "created", title: t("created"), sortable: true },
         { id: "updated", title: t("updated"), sortable: true },
     ]);
