@@ -13,7 +13,9 @@
     import { focusActiveEditor } from "./focus";
     import { tabNavigationTarget } from "./tab-navigation.ts";
     import { EmptyState } from "@milo-platform/ui/empty-state";
-    import OpenEditorMenu from "./open-editor-menu.svelte";
+    import { Toolbar } from "@milo-platform/ui/toolbar";
+    import ShellAction from "../../../shared/components/shell-action.svelte";
+    import { Columns2, X } from "@lucide/svelte";
 
     interface Props {
         manager: EditorManager;
@@ -21,14 +23,13 @@
         choices: readonly EditorChoice[];
         focused: boolean;
         split: boolean;
-        maximized: boolean;
         index: number;
         dragging: string | undefined;
         ondragtab: (id: string | undefined) => void;
     }
 
     const dragType = "application/x-milo-editor-tab";
-    let { manager, group, choices, focused, split, maximized, index, dragging, ondragtab }: Props = $props();
+    let { manager, group, choices, focused, split, index, dragging, ondragtab }: Props = $props();
 
     const actions = useActions();
     let active = $derived(activeTab(group));
@@ -191,30 +192,19 @@
             {/each}
         </div>
 
-        <OpenEditorMenu
-            {choices}
-            tabs={group.tabs}
-            activeId={group.activeId}
-            onselecttab={(id) => void actions.invoke({ id: actionIDs.focusTab, args: { tab: id } })}
-            onopen={(choice) =>
-                void actions.invoke({ id: actionIDs.openEditor, args: { choice: choice.id, group: group.id } })}
-            onsplit={!split && index === 0
-                ? () => void actions.invoke({ id: actionIDs.split, args: { group: group.id } })
-                : undefined}
-            onfocusother={split
-                ? () => void actions.invoke({ id: actionIDs.focusOther, args: { group: group.id } })
-                : undefined}
-            {maximized}
-            onmaximize={split
-                ? () => void actions.invoke({ id: actionIDs.maximizeGroup, args: { group: group.id } })
-                : undefined}
-            onmerge={split
-                ? () => void actions.invoke({ id: actionIDs.mergeGroups, args: { group: group.id } })
-                : undefined}
-            onclosegroup={split
-                ? () => void actions.invoke({ id: actionIDs.closeGroup, args: { group: group.id } })
-                : undefined}
-        />
+        <Toolbar variant="chrome" class="shrink-0" aria-label={$t("workbench.editor.groupActions")}>
+            {#if split}
+                <ShellAction class="mx-0.5" label={$t("workbench.editor.closeGroup")} data-editor-actions
+                    onclick={() => void actions.invoke({ id: actionIDs.closeGroup, args: { group: group.id } })}>
+                    <X aria-hidden="true" />
+                </ShellAction>
+            {:else}
+                <ShellAction class="mx-0.5" label={$t("workbench.editor.split")} data-editor-actions
+                    onclick={() => void actions.invoke({ id: actionIDs.split, args: { group: group.id } })}>
+                    <Columns2 aria-hidden="true" />
+                </ShellAction>
+            {/if}
+        </Toolbar>
     </div>
 
     <div

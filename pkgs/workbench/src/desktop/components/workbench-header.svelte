@@ -23,11 +23,13 @@
     import type { HeaderAction } from "@milo-platform/workbench/contributions";
     import type { ResizableRegion } from "@milo-platform/workbench/state";
     import { layoutRegions } from "@milo-platform/workbench/actions/layout";
-    import { Check, Copy, Ellipsis, Minus, Search, Square, Terminal, X } from "@lucide/svelte";
+    import { Check, Ellipsis, Search, Terminal } from "@lucide/svelte";
     import type { WindowControls } from "@milo-platform/workbench/model/platform";
     import type { Snippet } from "svelte";
     import mark from "./milo-mark.svg";
     import { commandCenterWidth, splitHeaderActions } from "./header-actions.ts";
+
+    type WindowGlyph = "minimize" | "maximize" | "restore" | "close";
 
     interface Props {
         appName: string;
@@ -97,8 +99,9 @@
     disabled = false,
     destructive = false,
     accessibleLabel = label,
-    pane?: ResizableRegion
+    glyph?: ResizableRegion | WindowGlyph
 )}
+    {@const pane = glyph === "primary" || glyph === "panel" || glyph === "secondary" ? glyph : undefined}
     <Tooltip.Trigger tether={tooltip} payload={label}>
         {#snippet child({ props })}
             <Button
@@ -113,7 +116,7 @@
                     pane
                         ? "text-muted-foreground hover:text-foreground aria-pressed:bg-transparent"
                         : "aria-pressed:bg-selection aria-pressed:text-selection-foreground",
-                    Icon ? "size-7" : "h-7 w-auto px-2",
+                    Icon || glyph ? "size-7" : "h-7 w-auto px-2",
                     destructive && "hover:bg-destructive hover:text-destructive-foreground",
                 ]}
                 onclick={run}
@@ -126,6 +129,20 @@
                         <rect x="3" y="3" width="18" height="18" rx="2" />
                         <path d={glyph.divider} />
                     </svg>
+                {:else if glyph}
+                    <svg class="size-toolbar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="square" aria-hidden="true">
+                        {#if glyph === "minimize"}
+                            <path d="M4 19h16" />
+                        {:else if glyph === "maximize"}
+                            <rect x="4" y="4" width="16" height="16" />
+                        {:else if glyph === "restore"}
+                            <path d="M4 10v10h10" />
+                            <rect x="9" y="4" width="11" height="11" />
+                        {:else}
+                            <path d="m5 5 14 14m0-14L5 19" />
+                        {/if}
+                    </svg>
                 {:else if Icon}
                     <Icon class="size-toolbar-icon" aria-hidden="true" />
                 {:else}
@@ -134,6 +151,11 @@
             </Button>
         {/snippet}
     </Tooltip.Trigger>
+{/snippet}
+
+{#snippet windowControl(label: string, glyph: WindowGlyph, run: () => Promise<void>)}
+    {@render control(label, undefined, () => void run().catch(report),
+        undefined, undefined, false, glyph === "close", label, glyph)}
 {/snippet}
 
 <Tooltip.Provider>
@@ -256,25 +278,9 @@
                 {#if customTitlebar}
                     {@const maximizeLabel = $t(maximized ? "workbench.window.restore" : "workbench.window.maximize")}
                     <Toolbar variant="chrome" class="ms-2" style="--milo-toolbar-gap: 2px">
-                        {@render control(
-                            $t("workbench.window.minimize"),
-                            Minus,
-                            () => void windowControls.minimize().catch(report)
-                        )}
-                        {@render control(
-                            maximizeLabel,
-                            maximized ? Copy : Square,
-                            () => void windowControls.toggleMaximize().catch(report)
-                        )}
-                        {@render control(
-                            $t("workbench.window.close"),
-                            X,
-                            () => void windowControls.close().catch(report),
-                            undefined,
-                            undefined,
-                            false,
-                            true
-                        )}
+                        {@render windowControl($t("workbench.window.minimize"), "minimize", windowControls.minimize)}
+                        {@render windowControl(maximizeLabel, maximized ? "restore" : "maximize", windowControls.toggleMaximize)}
+                        {@render windowControl($t("workbench.window.close"), "close", windowControls.close)}
                     </Toolbar>
                 {/if}
             </Toolbar>

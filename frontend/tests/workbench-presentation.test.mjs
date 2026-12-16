@@ -176,12 +176,10 @@ test("editor group controls and command center reuse shared UI without bypassing
     assert.match(group, /actionIDs\.closeGroup/);
     assert.match(group, /actionIDs\.split/);
     assert.match(group, /<EmptyState/);
-    const menu = read(root + "editor-area/open-editor-menu.svelte");
-    assert.match(menu, /<Toolbar variant="chrome"/);
-    assert.match(menu, /<ShellAction/);
-    assert.match(menu, /data-editor-actions/);
-    assert.match(menu, /<MenuPrimitive.SubTrigger/);
-    assert.doesNotMatch(menu, /<Plus\b/);
+    assert.match(group, /<Toolbar variant="chrome"/);
+    assert.match(group, /<ShellAction/);
+    assert.match(group, /data-editor-actions/);
+    assert.doesNotMatch(group, /DropdownMenu|OpenEditorMenu|<Ellipsis\b/);
     const command = read(root + "command.svelte");
     for (const component of ["LoadingState", "EmptyState", "ErrorState"]) {
         assert.ok(command.includes("<" + component));

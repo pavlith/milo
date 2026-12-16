@@ -33,7 +33,6 @@
         ondragtab={(id) => (dragging = id)}
         focused={group.id === workspace.focusedGroupId}
         split={workspace.groups.length === 2}
-        maximized={workspace.maximizedGroupId === group.id}
     />
 {/snippet}
 

@@ -277,7 +277,6 @@
     "workbench.layout.focusNext": "Перейти к следующей области",
     "workbench.layout.focusPrevious": "Перейти к предыдущей области",
     "workbench.editor.groupActions": "Действия группы редакторов",
-    "workbench.editor.moreActions": "Другие действия редактора",
     "workbench.editor.maximizeGroup": "Развернуть группу редакторов",
     "workbench.editor.restoreGroup": "Восстановить группы редакторов",
     "workbench.editor.mergeGroups": "Объединить группы редакторов",
