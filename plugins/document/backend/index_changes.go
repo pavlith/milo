@@ -29,7 +29,7 @@ INSERT INTO knowledge_index_changes(document_id) SELECT id FROM documents ORDER 
 `
 
 // Migration 11 rotates the feed epoch and seeds every addressable type,
- // including inactive identities so previously indexed resources can be removed.
+// including inactive identities so previously indexed resources can be removed.
 const typedIndexChangesSchema = `
 CREATE TABLE knowledge_resource_changes (
  sequence INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -41,62 +41,104 @@ DROP TRIGGER document_index_insert;
 DROP TRIGGER document_index_update;
 DROP TABLE knowledge_index_changes;
 UPDATE knowledge_index_epoch SET epoch=lower(hex(randomblob(16)));
+INSERT INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'document',id FROM documents ORDER BY id;
+INSERT INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'block',id FROM document_blocks ORDER BY id;
+INSERT INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'collection',id FROM collections ORDER BY id;
+INSERT INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'record',id FROM collection_records ORDER BY id;
+INSERT INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'view',id FROM collection_views ORDER BY id;
+`
+
+// Migration 12 replaces conflict clauses that SQLite can override with the
+// outer write's conflict policy. Explicit UPSERT keeps the latest sequence
+// for each resource without changing the existing epoch or queued entries.
+const indexTriggerUpsertSchema = `
+DROP TRIGGER IF EXISTS knowledge_document_insert;
+DROP TRIGGER IF EXISTS knowledge_document_update;
+DROP TRIGGER IF EXISTS knowledge_document_delete;
+DROP TRIGGER IF EXISTS knowledge_block_insert;
+DROP TRIGGER IF EXISTS knowledge_block_update;
+DROP TRIGGER IF EXISTS knowledge_block_delete;
+DROP TRIGGER IF EXISTS knowledge_collection_insert;
+DROP TRIGGER IF EXISTS knowledge_collection_update;
+DROP TRIGGER IF EXISTS knowledge_collection_delete;
+DROP TRIGGER IF EXISTS knowledge_record_insert;
+DROP TRIGGER IF EXISTS knowledge_record_update;
+DROP TRIGGER IF EXISTS knowledge_record_delete;
+DROP TRIGGER IF EXISTS knowledge_view_insert;
+DROP TRIGGER IF EXISTS knowledge_view_update;
+DROP TRIGGER IF EXISTS knowledge_view_delete;
 CREATE TRIGGER knowledge_document_insert AFTER INSERT ON documents BEGIN
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('document',new.id);
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('document',new.id)
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
 CREATE TRIGGER knowledge_document_update AFTER UPDATE OF revision,deleted ON documents BEGIN
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('document',new.id);
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'block',id FROM document_blocks WHERE document_id=new.id AND active=1;
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('document',new.id)
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'block',id FROM document_blocks WHERE document_id=new.id AND active=1
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
 CREATE TRIGGER knowledge_document_delete AFTER DELETE ON documents BEGIN
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('document',old.id);
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('document',old.id)
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'document',id FROM documents ORDER BY id;
 CREATE TRIGGER knowledge_block_insert AFTER INSERT ON document_blocks BEGIN
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('block',new.id);
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('block',new.id)
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
 CREATE TRIGGER knowledge_block_update AFTER UPDATE ON document_blocks BEGIN
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('block',new.id);
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('block',new.id)
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
 CREATE TRIGGER knowledge_block_delete AFTER DELETE ON document_blocks BEGIN
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('block',old.id);
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('block',old.id)
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'block',id FROM document_blocks ORDER BY id;
 CREATE TRIGGER knowledge_collection_insert AFTER INSERT ON collections BEGIN
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('collection',new.id);
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('collection',new.id)
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
 CREATE TRIGGER knowledge_collection_update AFTER UPDATE OF revision,deleted ON collections BEGIN
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('collection',new.id);
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'record',id FROM collection_records WHERE collection_id=new.id AND deleted=0;
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'view',id FROM collection_views WHERE collection_id=new.id AND deleted=0;
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'block',id FROM document_blocks WHERE collection_id=new.id AND active=1 AND old.deleted<>new.deleted;
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('collection',new.id)
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'record',id FROM collection_records WHERE collection_id=new.id AND deleted=0
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'view',id FROM collection_views WHERE collection_id=new.id AND deleted=0
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'block',id FROM document_blocks WHERE collection_id=new.id AND active=1 AND old.deleted<>new.deleted
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
 CREATE TRIGGER knowledge_collection_delete AFTER DELETE ON collections BEGIN
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('collection',old.id);
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('collection',old.id)
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'collection',id FROM collections ORDER BY id;
 CREATE TRIGGER knowledge_record_insert AFTER INSERT ON collection_records BEGIN
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('record',new.id);
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('record',new.id)
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
 CREATE TRIGGER knowledge_record_update AFTER UPDATE OF revision,deleted ON collection_records BEGIN
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('record',new.id);
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('record',new.id)
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
 CREATE TRIGGER knowledge_record_delete AFTER DELETE ON collection_records BEGIN
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('record',old.id);
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('record',old.id)
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'record',id FROM collection_records ORDER BY id;
 CREATE TRIGGER knowledge_view_insert AFTER INSERT ON collection_views BEGIN
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('view',new.id);
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'block',id FROM document_blocks WHERE active=1 AND view_id=new.id AND collection_id=new.collection_id;
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('view',new.id)
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'block',id FROM document_blocks WHERE active=1 AND view_id=new.id AND collection_id=new.collection_id
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
 CREATE TRIGGER knowledge_view_update AFTER UPDATE OF revision,deleted ON collection_views BEGIN
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('view',new.id);
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'block',id FROM document_blocks WHERE view_id=new.id AND collection_id=new.collection_id AND active=1 AND old.deleted<>new.deleted;
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('view',new.id)
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'block',id FROM document_blocks WHERE view_id=new.id AND collection_id=new.collection_id AND active=1 AND old.deleted<>new.deleted
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
 CREATE TRIGGER knowledge_view_delete AFTER DELETE ON collection_views BEGIN
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) VALUES('view',old.id);
+ INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('view',old.id)
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
- INSERT OR REPLACE INTO knowledge_resource_changes(resource_type,resource_id) SELECT 'view',id FROM collection_views ORDER BY id;
 `
 
 func (s *Store) KnowledgeIndexChanges(ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
