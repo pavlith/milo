@@ -1,5 +1,6 @@
 <script lang="ts">
     import Pane from "$lib/components/pane/pane.svelte";
+    import { PaneHeader } from "$lib/components/pane/header";
     import { views } from "$lib/components/pane/views";
     import { Button } from "$lib/components/ui/button";
     import { ResizableHandle, ResizablePane, ResizablePaneGroup } from "$lib/components/ui/resizable";
@@ -107,11 +108,15 @@
                 collapsible
             >
                 {#if panes.panel.open}
-                    <section aria-labelledby="panel-title" class="h-full overflow-auto">
-                        <h2 id="panel-title" class="bg-muted/50 border-b px-3 py-2 text-xs font-semibold">
-                            {$t("workbench.panel")}
-                        </h2>
-                        <p class="text-muted-foreground px-3 py-3 text-sm">{$t("workbench.panel.empty")}</p>
+                    <section aria-labelledby="panel-title" class="bg-background flex h-full min-h-0 flex-col">
+                        <PaneHeader>
+                            <h2 id="panel-title" class="flex items-center px-3 text-xs font-semibold">
+                                {$t("workbench.panel")}
+                            </h2>
+                        </PaneHeader>
+                        <div class="min-h-0 flex-1 overflow-auto p-3">
+                            <p class="text-muted-foreground text-sm">{$t("workbench.panel.empty")}</p>
+                        </div>
                     </section>
                 {/if}
             </ResizablePane>
