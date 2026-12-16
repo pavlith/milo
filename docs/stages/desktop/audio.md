@@ -40,4 +40,8 @@ whisper.cpp and eSpeak NG provide CPU inference and broad language coverage with
 
 ## AU07 · Verification
 
-Full Linux verification is in progress. Native physical microphone, external provider and Windows/macOS acceptance are pending.
+Linux amd64 verification passed for Go unit and integration tests, the host and SDK race suites, all 383 Desktop frontend tests, localization, Svelte diagnostics, SDK and audio TypeScript checks, and the legacy and UI convention checks. Wails generation produced no binding drift. The frontend and production Desktop built, and the five first-party plugins were packaged. The `.deb` and `.tar.gz` passed the local package smoke and SHA‑256 verification. The system-wide APT install/remove smoke is reserved for a disposable hosted runner.
+
+An isolated native WebKitGTK launch started and stopped the Audio module. Chromium exercised all six settings sections, save feedback, credential masking and microphone-test disposal with simulated Wails responses. A second Chromium smoke exercised the built AudioWorklet and MediaRecorder with synthetic microphone input. Real eSpeak NG, FFmpeg and whisper.cpp transcribed a synthetic utterance offline using the verified multilingual tiny model.
+
+Standalone root `tsc` still reports implicit callback types in the existing plugin controller when invoked without Svelte processing. The Taskfile's Svelte TypeScript check and the focused audio `tsc` check passed. A physical microphone, playback on real output devices, an authenticated OpenAI session and Windows/macOS acceptance were outside the verified runs.
