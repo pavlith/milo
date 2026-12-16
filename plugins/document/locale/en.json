@@ -50,5 +50,8 @@
     "heading3": "Heading 3",
     "slashMenu": "Insert block",
     "slashEmpty": "No matching commands",
-    "address": "Resource address"
+    "address": "Resource address",
+    "blockAddress": "Block ID or address",
+    "jumpToBlock": "Go to block",
+    "blockMissing": "Block not found in this document."
 }

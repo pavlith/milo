@@ -20,6 +20,7 @@
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
     import { validReference } from "./extensions.ts";
+    import { validBlockID } from "@milo-platform/editor/blocks";
     import { matchSlash, filterSlash, moveSlash, executeSlash, executeSlashReference, type SlashMatch, type SlashCommandID } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { connectEditor, type EditorHandle } from "@milo-platform/editor/adapter";
@@ -100,6 +101,17 @@
     export function isEditable(): boolean { return editor?.isEditable ?? false; }
     export function getContent(): RichDocument { return handle?.getDocument() ?? parseDocument(serializeDocument(content)); }
     export function focus(): void { handle?.focus(); }
+    // Address lookup uses the current editor state, not HTML IDs or a
+    // selector constructed from a resource URI. It never changes content.
+    export function focusBlock(id: string): boolean {
+        if (!editor || !validBlockID(id)) return false;
+        let position: number | undefined;
+        editor.state.doc.descendants((node, pos) => {
+            if (node.isTextblock && node.attrs.blockId === id) position = pos + 1;
+            return position === undefined;
+        });
+        return position !== undefined && editor.commands.focus(position, { scrollIntoView: true });
+    }
     export function setContent(newContent: RichDocument): void { content = newContent; }
     export function clear(): void { content = emptyDocument(); }
 

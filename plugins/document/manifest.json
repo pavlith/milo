@@ -121,6 +121,10 @@
                     {
                         "name": "resolve",
                         "handler": "pavlith.document.knowledge-resolve"
+                    },
+                    {
+                        "name": "relations",
+                        "handler": "pavlith.document.knowledge-relations"
                     }
                 ]
             }

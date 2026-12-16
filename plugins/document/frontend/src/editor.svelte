@@ -8,7 +8,7 @@
     import { checkedContent } from "@milo-platform/editor/schema";
     import { emptyDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
     import { documentResource, type DocumentClient, type Ref } from "./client";
-    import { assignBlockIDs, hasUnassignedBlocks } from "@milo-platform/editor/blocks";
+    import { assignBlockIDs, hasUnassignedBlocks, validBlockID } from "@milo-platform/editor/blocks";
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import { translator, type Locale } from "./i18n";
 
@@ -39,6 +39,13 @@
     let persisted = false;
     let confirmDelete: ConfirmDialog;
     let confirmReload: ConfirmDialog;
+    let textEditor: ReturnType<typeof TextEditor> | undefined = $state();
+    let blockAddress = $state("");
+    let blockMissing = $state(false);
+    function jumpToBlock() {
+        const id = blockAddress.trim().replace(/^milo:\/\/pavlith\.document\/block\//, "");
+        blockMissing = !validBlockID(id) || !textEditor?.focusBlock(id);
+    }
     let dirty = $derived(!!ref && (ref.revision === 0 || JSON.stringify([title, content]) !== original));
     let canSave = $derived(dirty || hasUnassignedBlocks(content));
     let validTitle = $derived(!!title.trim() && new TextEncoder().encode(title.trim()).length <= 220 && !/\p{Cc}/u.test(title));
@@ -136,7 +143,12 @@
         </Toolbar>
         <label>{t("documentTitle")}<Input bind:value={title} disabled={busy} maxlength={220} /></label>
         <p class="address">{t("address")}: milo://pavlith.document/document/{ref.id}</p>
-        <TextEditor bind:content editable={!busy} {labels} />
+        {#if ref.revision > 0}
+            <label>{t("blockAddress")}<Input bind:value={blockAddress} disabled={busy} maxlength={96} /></label>
+            <Button size="sm" variant="outline" disabled={busy || !blockAddress.trim()} onclick={jumpToBlock}>{t("jumpToBlock")}</Button>
+            {#if blockMissing}<p role="alert">{t("blockMissing")}</p>{/if}
+        {/if}
+        <TextEditor bind:this={textEditor} bind:content editable={!busy} {labels} />
     {:else if status === "failed"}
         <Button size="sm" onclick={load}>{t("retry")}</Button>
     {/if}

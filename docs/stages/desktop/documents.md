@@ -139,6 +139,38 @@ identities, same-document restore, persistence, migration and projection
 privacy. The transfer roundtrip fixture includes an explicit block ID:
 allocation of a missing ID is a deliberate save-time normalization.
 
+## D02b.1 — outgoing relations and local block navigation
+
+The host-only provider now implements the existing complete relations
+snapshot contract. A document contains its identified text blocks; explicit
+resourceReference atoms belong to the nearest identified text block, or to
+the document if there is no such ID (including legacy bodies). Only canonical
+addresses are projected, with duplicate edges collapsed and self-edges
+omitted. Text, labels, marks and arbitrary extension attributes are not
+projected. The host still authorizes and resolves each target live.
+
+The provider reads the current committed body and, for block requests, its
+active identity in a single SQL query. No additional persistence or schema
+migration is introduced; stale/failed saves cannot publish draft changes.
+Deleted sources are unavailable, not empty snapshots. Empty live snapshots
+remove previous edges when refreshed. The existing limit of 64 distinct
+outgoing edges per source is retained: oversized snapshots fail explicitly,
+never truncate and replace the old cache. Large document traversal and
+paged/revision-bound snapshots remain follow-up work.
+
+Knowledge Inspector can traverse the published edges and verify backlinks
+using the existing host UI. Exact block URI discovery returns the canonical
+owning document's open action; the editor offers a local jump by block ID or
+URI, focusing the matching text block without editing it. This avoids
+duplicate editable tabs for one document. Automatic cross-document deep
+links, clickable reference atoms, block address copying, and browser
+acceptance of split/merge/paste/undo remain follow-up work. Index refresh is
+explicit and backlinks are not globally exhaustive.
+
+Tests cover nested blocks, duplicate and self references, privacy, stale
+writes, deletion, restoration, restart, legacy fallback and snapshot limits.
+Go and browser/CI execution must still be verified.
+
 ## Verification
 
 D01a adds store, persistence, stale revision, tombstone, pagination,
