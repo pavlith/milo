@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -31,14 +32,27 @@ CREATE TABLE documents (
 CREATE INDEX documents_title ON documents(deleted,title_key,id);
 `
 
-type Store struct{ *sql.DB }
+type Store struct {
+	*sql.DB
+	mu     sync.Mutex
+	drafts map[string]*draft
+	closed bool
+}
+
+func (s *Store) Close() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.closed = true
+	clear(s.drafts)
+	return s.DB.Close()
+}
 
 func Open(ctx context.Context, dir string) (*Store, error) {
 	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", []string{schema})
 	if err != nil {
 		return nil, err
 	}
-	return &Store{db}, nil
+	return &Store{DB: db, drafts: make(map[string]*draft)}, nil
 }
 
 type Ref struct {
@@ -104,12 +118,16 @@ func (s *Store) Metadata(ctx context.Context, id string) (*Summary, error) {
 	return &item, nil
 }
 
+func validSaveHeader(ref Ref, title string) bool {
+	return local.ValidID(ref.ID) && ref.Revision >= 0 && title != "" &&
+		local.TextOK(title, 220) && !strings.ContainsFunc(title, unicode.IsControl)
+}
+
 // Save is an atomic compare-and-swap. Revision zero means create only;
 // existing IDs (including deleted ones) can never be reused.
 func (s *Store) Save(ctx context.Context, request SaveRequest) error {
 	title := strings.TrimSpace(request.Title)
-	if !local.ValidID(request.ID) || request.Revision < 0 || title == "" ||
-		!local.TextOK(title, 220) || strings.ContainsFunc(title, unicode.IsControl) {
+	if !validSaveHeader(request.Ref, title) {
 		return local.Invalid()
 	}
 	if err := ValidateContent(request.Content); err != nil {

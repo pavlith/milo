@@ -46,6 +46,30 @@ D02 projects persistent document and block identities and authorized
 outgoing reference snapshots. D03 models typed collections and D04 embeds
 existing View components within documents. Do not copy SiYuan AGPL code.
 
+## D01b.1: bounded SDK transport
+
+The backend now exposes owner-scoped SDK handlers and a Linux subprocess
+entry point. Reads use a metadata header followed by 32 KiB byte chunks
+encoded as base64, each checked against the selected revision. Writes
+use begin/chunk/commit/cancel actions with 4 KiB decoded chunks, sequential
+offsets, exact retransmission support, declared length and SHA-256. A complete
+write is validated and committed with the original compare-and-swap revision.
+A lost commit reply requires reload rather than blind retry. The hash checks
+transfer integrity, not authorization.
+
+Staging is memory-only, capped at four 1 MiB transfers per backend activation.
+Expired drafts are pruned on transfer operations after ten minutes of
+inactivity; close/deactivation clears them. There is no background worker.
+Partial, failed or stale writes do not replace the live document. An
+incomplete commit can continue; a complete commit attempt consumes its draft.
+The existing 16 x 512 action argument and 64 KiB data reply limits are unchanged.
+
+Search returns metadata and canonical references. The prepared SDK handlers
+are not exposed until D01b.2 supplies the installable manifest and UI.
+No document body is sent to search, Knowledge or AI. Added transfer tests
+cover multilingual byte boundaries, retry, conflict, expiration, checksum
+and lifecycle. Full CI remains pending.
+
 ## Verification
 
 D01a adds store, persistence, stale revision, tombstone, pagination,

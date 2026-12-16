@@ -4,6 +4,8 @@
 
 ## Active work
 
+- D01b.1 adds bounded document read/write transfers and independent SDK subprocess handlers. Manifest, Huly UI and packaging remain D01b.2. [Documents stage](stages/desktop/documents.md#d01b1-bounded-sdk-transport)
+
 - D01a adds the independent Documents backend, versioned JSON validation, revision-checked SQLite persistence, metadata pagination and a minimal Knowledge lookup. Bounded IPC and the Huly editor surface remain D01b. [Documents stage](stages/desktop/documents.md)
 
 - E01b.2b adds localized slash-command matching, keyboard selection and guarded Tiptap transactions in the development editor. Browser acceptance and production distribution remain pending. [Editor foundation](stages/desktop/editor.md#e01b2b--slash-commands)
