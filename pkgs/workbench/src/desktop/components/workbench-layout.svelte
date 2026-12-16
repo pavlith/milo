@@ -168,10 +168,13 @@
         return panelReady;
     }
 
-    export function revealSecondaryView(id: string) {
+    export function revealSecondaryView(id: string, exclusive = false) {
         if (!secondaryViews.some((view) => view.id === id)) return;
-        if (viewState.collapsed.has(id)) {
+        if (exclusive || viewState.collapsed.has(id)) {
             const collapsed = new Set(viewState.collapsed);
+            if (exclusive) for (const view of secondaryViews) {
+                if (view.id !== id) collapsed.add(view.id);
+            }
             collapsed.delete(id);
             updateViewState({ ...viewState, collapsed });
         }
