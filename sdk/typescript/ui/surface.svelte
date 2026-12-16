@@ -28,7 +28,14 @@
                 const body = root.querySelector<HTMLElement>('[data-slot="modal-body"]');
                 const footer = root.querySelector<HTMLElement>('[data-slot="dialog-footer"]');
                 if (!body || !footer) return;
-                const preferred = Math.ceil(body.scrollHeight + footer.getBoundingClientRect().height);
+                const bodyRect = body.getBoundingClientRect();
+                const padding = getComputedStyle(body);
+                const contentBottom = Array.from(body.children).reduce(
+                    (bottom, child) => Math.max(bottom, child.getBoundingClientRect().bottom - bodyRect.top),
+                    0,
+                );
+                const contentHeight = contentBottom + (Number.parseFloat(padding.paddingBottom) || 0);
+                const preferred = Math.ceil(contentHeight + footer.getBoundingClientRect().height);
                 if (preferred >= 80 && preferred !== previous) {
                     previous = preferred;
                     connected.setDialogHeight(preferred);
