@@ -97,10 +97,16 @@ export function parseResourceDescriptor(value: unknown, expected?: ResourceRef):
 /** Host-only, revision-bound disclosure contract. Search results confer no access. */
 export type ResourceContentDependency = { ref: ResourceRef; revision: string };
 export type ResourceContentRequest = { version: 1; ref: ResourceRef; revision: string; maxBytes: number; maxFragments?: number; query?: string; dependencies?: ResourceContentDependency[] };
-export type ResourceContent = { version: 1; ref: ResourceRef; revision: string } & (
-    { supported: true; fragmentId: string; kind: "text"; text: string; partial: boolean; position?: number; heading?: string; additional?: ResourceContent[]; dependencies?: ResourceContentDependency[] } |
-    { supported: false; fragmentId?: never; kind?: never; text: ""; partial: false; position?: never; heading?: never; additional?: never; dependencies?: never }
-);
+type ResourceContentIdentity = { version: 1; ref: ResourceRef; revision: string };
+type ResourceContentFragment = ResourceContentIdentity & {
+    supported: true; fragmentId: string; kind: "text"; text: string; partial: boolean;
+    position?: number; heading?: string; dependencies?: ResourceContentDependency[];
+};
+type UnavailableResourceContent = ResourceContentIdentity & {
+    supported: false; fragmentId?: never; kind?: never; text: ""; partial: false;
+    position?: never; heading?: never; additional?: never; dependencies?: never;
+};
+export type ResourceContent = (ResourceContentFragment & { additional?: ResourceContentFragment[] }) | UnavailableResourceContent;
 
 export const maxResourceContentBytes = 8192;
 export const maxResourceContentDependencies = 8;
@@ -136,20 +142,25 @@ export function validResourceContentRequest(value: unknown): value is ResourceCo
 
 export function validResourceContent(value: unknown, request: ResourceContentRequest): value is ResourceContent {
     if (!validResourceContentRequest(request) || !object(value)) return false;
-    if (value.additional === undefined) return validContentPassage(value, request);
-    if (value.supported !== true || !Array.isArray(value.additional) || value.additional.length >= Math.max(1, request.maxFragments ?? 0)) return false;
+    const hasAdditional = Object.hasOwn(value, "additional");
     const { additional, ...first } = value;
-    const seen = new Set<string>();
-    let bytes = 0;
-    for (const fragment of [first, ...additional]) {
+    const fragments = hasAdditional ? additional : [];
+    if (!Array.isArray(fragments) || fragments.length >= Math.max(1, request.maxFragments ?? 0) ||
+        !validContentPassage(first, request)) return false;
+    if (!first.supported) return !hasAdditional;
+    const seen = new Set([first.fragmentId]);
+    const encoder = new TextEncoder();
+    let remaining = request.maxBytes - encoder.encode(first.text).length;
+    for (const fragment of fragments) {
         if (!validContentPassage(fragment, request) || !fragment.supported || seen.has(fragment.fragmentId)) return false;
         seen.add(fragment.fragmentId);
-        bytes += new TextEncoder().encode(fragment.text).length;
+        remaining -= encoder.encode(fragment.text).length;
+        if (remaining < 0) return false;
     }
-    return bytes <= request.maxBytes;
+    return true;
 }
 
-function validContentPassage(value: unknown, request: ResourceContentRequest): value is ResourceContent {
+function validContentPassage(value: unknown, request: ResourceContentRequest): value is ResourceContentFragment | UnavailableResourceContent {
     if (!object(value) ||
         !onlyKeys(value, ["version", "ref", "revision", "supported", "fragmentId", "kind", "text", "partial", "position", "heading", "dependencies"]) ||
         value.version !== request.version || !projectionRef(value.ref) || !sameRef(value.ref, request.ref) ||

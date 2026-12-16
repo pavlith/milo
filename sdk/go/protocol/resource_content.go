@@ -98,10 +98,20 @@ func (r ResourceContent) ValidFor(q ResourceContentRequest) bool {
 	if len(r.Additional) >= limit || (!r.Supported && len(r.Additional) != 0) {
 		return false
 	}
-	seen := map[string]bool{}
-	remaining := q.MaxBytes
-	for _, fragment := range r.Passages() {
-		if !fragment.validPassage(q) || fragment.Supported != r.Supported || seen[fragment.FragmentID] || len(fragment.Text) > remaining {
+	// Validate the root and every additional leaf against the same request.
+	// Validation does not need to allocate the flattened assembly slice.
+	first := r
+	first.Additional = nil
+	if !first.validPassage(q) {
+		return false
+	}
+	if len(r.Additional) == 0 {
+		return true
+	}
+	seen := map[string]bool{first.FragmentID: true}
+	remaining := q.MaxBytes - len(first.Text)
+	for _, fragment := range r.Additional {
+		if !fragment.validPassage(q) || !fragment.Supported || seen[fragment.FragmentID] || len(fragment.Text) > remaining {
 			return false
 		}
 		seen[fragment.FragmentID] = true

@@ -86,7 +86,7 @@ test("relation receipts require an independent opt-in", () => {
 });
 
 test("TypeScript and Go resource content contracts share wire fixtures", () => {
-    const { request, available, unavailable } = JSON.parse(readFileSync(
+    const { request, available, unavailable, multiple } = JSON.parse(readFileSync(
         new URL("../../sdk/go/protocol/testdata/resource-content-wire.json", import.meta.url), "utf8"));
     assert.equal(validResourceContentRequest(request), true);
     assert.equal(validResourceContent(available, request), true);
@@ -94,6 +94,11 @@ test("TypeScript and Go resource content contracts share wire fixtures", () => {
     assert.equal(validResourceContent({ ...available, text: "界界" }, request), false);
     assert.equal(validResourceContent({ ...available, revision: "r2" }, request), false);
     assert.equal(validResourceContent({ ...unavailable, kind: "text" }, request), false);
+    assert.equal(validResourceContentRequest(multiple.request), true);
+    assert.equal(validResourceContent(multiple.valid, multiple.request), true);
+    for (const [index, invalid] of multiple.invalid.entries()) {
+        assert.equal(validResourceContent(invalid, multiple.request), false, "invalid multi-fragment wire fixture " + index);
+    }
 });
 
 test("computed fragments must bind exactly to approved outgoing source revisions", () => {
