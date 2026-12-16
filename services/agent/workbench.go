@@ -264,7 +264,7 @@ func function(name, description string, properties map[string]any, required []st
 func tools(mode string) []map[string]any {
 	text := map[string]any{"type": "string"}
 	items := []map[string]any{
-		function("search_workspace", "Search Milo's registered search providers. Returns limited titles and opaque handles after the user approves sharing them.", map[string]any{"query": text}, []string{"query"}),
+		function("search_workspace", "Search live workspace resource titles. The user can also choose exact local content matches to include. Returns approved titles and opaque handles.", map[string]any{"query": text}, []string{"query"}),
 		function("get_resource_content", "Request separately approved excerpts of live owned resource text and related sources within the exact listed scope. Use a current-turn canContext search handle. The user must explicitly approve sending content. Results are bounded, may be incomplete, and are not retained as raw tool history.", map[string]any{"handle": text}, []string{"handle"}),
 		function("get_resource_context", "Request read-only metadata and verified relations for a canContext search handle from the current user turn. The user must approve the exact local resource scope. No document bodies or search snippets. Context is delivered once, not retained as raw tool history.", map[string]any{"handle": text}, []string{"handle"}),
 	}
