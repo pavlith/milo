@@ -5,6 +5,7 @@
     import { Button } from "@milo-platform/ui/button";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import ContactFields from "./contact-fields.svelte";
+    import { validChannels as channelsValid } from "./channel-validation";
     import type { Translate } from "./i18n";
     import type { Contact, ContactClient, Group } from "./client";
 
@@ -16,7 +17,6 @@
     const fingerprint = ({ avatar: _avatar, ...value }: Contact) => JSON.stringify(value);
     const encoder = new TextEncoder();
     const textOK = (value: string, limit: number) => encoder.encode(value).length <= limit && !/[\x00-\x08\x0b-\x1f\x7f-\x9f]/.test(value);
-    const email = /^[^\s@]+@[^\s@]+$/;
     const creating = untrack(() => !initial.revision);
 
     let draft = $state(untrack(() => structuredClone(initial)));
@@ -28,23 +28,14 @@
     let dirty = $derived(fingerprint(draft) !== baseline || (draft.avatar ?? "") !== baselineAvatar);
     let validText = $derived(textOK(draft.name.trim(), 192) && textOK(draft.jobTitle, 192) &&
         textOK(draft.address, 480) && textOK(draft.notes, 1200));
-    let validChannels = $derived.by(() => {
-        const used = new Set<string>();
-        return draft.channels.every(({ kind, value }) => {
-            const trimmed = value.trim();
-            const normalized = kind === "phone" ? trimmed.replace(/[^0-9]/g, "") : trimmed.toLowerCase();
-            const key = kind + ":" + normalized;
-            if (!trimmed) return true; // An untouched optional row is not a validation error.
-            if (!textOK(trimmed, 192) || used.has(key) || (kind === "email" && !email.test(trimmed))) return false;
-            used.add(key);
-            return true;
-        });
-    });
+    let validChannels = $derived(channelsValid(draft.channels));
+    let showChannelErrors = $state(false);
     let disabled = $derived(busy || readingImage || !draft.name.trim() || !validText || !validChannels || (!dirty && !!draft.revision));
     $effect(() => onStatus(dirty || readingImage, busy));
 
     async function save(event: SubmitEvent) {
         event.preventDefault();
+        if (!validChannels) { showChannelErrors = true; return; }
         if (disabled) return;
         const snapshot = $state.snapshot(draft);
         snapshot.channels = snapshot.channels.filter(({ value }) => value.trim().length > 0);
@@ -76,7 +67,7 @@
 
 {#snippet fields()}
     <ContactFields bind:contact={draft} {initialOrganization} {groups} {client} {t} {busy}
-        focusName={modal} onImagePending={(value) => { readingImage = value; }} />
+        focusName={modal} {showChannelErrors} onImagePending={(value) => { readingImage = value; }} />
     {#if !validText}<ErrorState message={t("invalidFields")} />{/if}
     {#if failed}<ErrorState message={t("saveFailed")} />{/if}
 {/snippet}
