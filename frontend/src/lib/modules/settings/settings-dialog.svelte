@@ -266,15 +266,19 @@
                             {/each}
                         {/if}
                     </SettingsContent>
-                {:else if page}
+                {:else if !page}
+                    {@render coreSettings()}
+                {/if}
+                {#if page}
                     {#key page}
                         {#key $selectedSection}
-                            <div class="flex min-h-0 flex-1 flex-col">
+                            <div class={searching ? "hidden" : "flex min-h-0 flex-1 flex-col"} inert={searching}>
                                 <ContributionContent entry={page} props={{ section: $selectedSection }} />
                             </div>
                         {/key}
                     {/key}
-                {:else}
+                {/if}
+                {#snippet coreSettings()}
                     <SettingsContent bind:ref={body}>
                         {#if $settings.status === "loading"}
                             <LoadingState class="py-2" message={$t("system.loading")} />
@@ -298,7 +302,7 @@
                             {/if}
                         {/if}
                     </SettingsContent>
-                {/if}
+                {/snippet}
             </section>
         </div>
         {/if}

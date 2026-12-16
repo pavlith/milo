@@ -85,6 +85,8 @@
     "compact": "Compact",
     "comfortable": "Comfortable",
     "densityFailed": "Could not update message list density.",
+    "densityLoadFailed": "Could not load message list density.",
+    "savingSettings": "Saving settings…",
     "demo": "Create demo mailbox",
     "demoHelp": "Adds a local example account with sample messages.",
     "demoDone": "Demo mailbox is ready.",

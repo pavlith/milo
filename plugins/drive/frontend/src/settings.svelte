@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount } from "svelte";
+    import { SvelteMap, SvelteSet } from "svelte/reactivity";
     import { Button } from "@milo-platform/ui/button";
     import { FormField } from "@milo-platform/ui/form-field";
     import { Input } from "@milo-platform/ui/input";
@@ -30,13 +31,24 @@
     let auth = $state(false);
     let failure = $state("");
     let notice = $state<Key>();
+    type PreferenceKey = keyof Preferences;
+    const saving = new SvelteSet<PreferenceKey>();
+    const saveErrors = new SvelteMap<PreferenceKey, { message: string; retry: () => void }>();
+    const scope = new AbortController();
+    let preferenceRevision = 0;
+    let writes = Promise.resolve();
     const layouts: readonly Layout[] = ["table", "list", "grid"];
 
-    async function refresh() {
-        const [status, prefs] = await Promise.all([client.account(), client.preferences()]);
-        account = status;
+    function acceptPreferences(prefs: Preferences, savedPath = false) {
+        if (savedPath || !settings || path === settings.downloadDir) path = prefs.downloadDir;
         settings = prefs;
-        path = prefs.downloadDir;
+    }
+    async function refresh() {
+        const revision = saving.size ? undefined : preferenceRevision;
+        const [status, prefs] = await Promise.all([client.account(scope.signal), client.preferences(scope.signal)]);
+        if (scope.signal.aborted) return;
+        account = status;
+        if (revision === preferenceRevision) acceptPreferences(prefs);
     }
     async function run(operation: () => Promise<void>) {
         if (busy) return;
@@ -47,8 +59,21 @@
         catch (error) { failure = errorLabel(error, t); }
         finally { busy = false; }
     }
-    function patch(value: Partial<Preferences>) {
-        return run(async () => { settings = await client.setPreferences(value); });
+    function patch<K extends PreferenceKey>(key: K, value: Preferences[K]) {
+        if (saving.has(key)) return;
+        saving.add(key);
+        saveErrors.delete(key);
+        preferenceRevision++;
+        // The API returns a complete preference snapshot, so apply writes in request order.
+        writes = writes.then(async () => {
+            try {
+                if (scope.signal.aborted) return;
+                const prefs = await client.setPreferences({ [key]: value });
+                if (!scope.signal.aborted) acceptPreferences(prefs, key === "downloadDir");
+            } catch (error) {
+                if (!scope.signal.aborted) saveErrors.set(key, { message: errorLabel(error, t), retry: () => patch(key, value) });
+            } finally { saving.delete(key); }
+        });
     }
     async function finish() {
         await client.finishAuth(code, clientSecret);
@@ -59,7 +84,7 @@
     function toggleColumn(id: DriveColumn, checked: boolean) {
         if (!settings || id === "name") return;
         const columns = settings.columns ?? defaultDriveColumns;
-        void patch({ columns: checked ? [...columns, id] : columns.filter(column => column !== id) });
+        patch("columns", checked ? [...columns, id] : columns.filter(column => column !== id));
     }
     function moveColumn(id: DriveColumn, delta: number) {
         if (!settings) return;
@@ -68,10 +93,9 @@
         const target = index + delta;
         if (index < 1 || target < 1 || target >= columns.length) return;
         [columns[index], columns[target]] = [columns[target], columns[index]];
-        void patch({ columns });
+        patch("columns", columns);
     }
     onMount(() => {
-        const scope = new AbortController();
         let pending = false;
         async function poll() {
             if (pending || document.hidden || account?.status !== "connected") return;
@@ -152,43 +176,52 @@
             </SettingsGroup>
         {/if}
         <SettingsGroup title={t("transfers")}>
-            <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); void patch({ downloadDir: path.trim() }); }}>
-                <FormField label={t("downloadFolder")} required disabled={busy}>
-                    {#snippet children(control)}<Input {...control} bind:value={path} maxlength={4096} />{/snippet}
+            <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); patch("downloadDir", path.trim()); }}>
+                <FormField label={t("downloadFolder")} required disabled={saving.has("downloadDir")}>
+                    {#snippet children(control)}
+                        <Input {...control} bind:value={path} maxlength={4096} oninput={() => saveErrors.delete("downloadDir")} />
+                    {/snippet}
                 </FormField>
-                <Button type="submit" variant="outline" disabled={busy || path.trim() === currentSettings.downloadDir}>{t("save")}</Button>
+                {@render preferenceFeedback("downloadDir")}
+                <Toolbar>
+                    <Button type="submit" variant="outline" disabled={!path.trim() || path.trim() === currentSettings.downloadDir}
+                        loading={saving.has("downloadDir")}>{t("save")}</Button>
+                </Toolbar>
             </form>
-            {@render option("askDownload", currentSettings.askDownload, (checked) => patch({ askDownload: checked }), !currentAccount.picker)}
+            {@render option("askDownload", currentSettings.askDownload, !currentAccount.picker)}
             {#if !currentAccount.picker}<InlineStatus message={t("pickerUnavailable")} />{/if}
         </SettingsGroup>
         <SettingsGroup title={t("display")}>
-            <SettingsChoice label={t("defaultView")} value={currentSettings.layout} disabled={busy}
-                options={layouts.map(value => ({ value, label: t(value) }))} change={layout => patch({ layout })} />
-            {@render option("foldersFirst", currentSettings.foldersFirst, (checked) => patch({ foldersFirst: checked }))}
-            {@render option("images", currentSettings.images, (checked) => patch({ images: checked }))}
-            {@render option("restoreFolder", currentSettings.restoreFolder, (checked) => patch({ restoreFolder: checked }))}
+            <SettingsChoice label={t("defaultView")} value={currentSettings.layout} disabled={saving.has("layout")}
+                options={layouts.map(value => ({ value, label: t(value) }))} change={layout => patch("layout", layout)}>
+                {#snippet feedback()}{@render preferenceFeedback("layout")}{/snippet}
+            </SettingsChoice>
+            {@render option("foldersFirst", currentSettings.foldersFirst)}
+            {@render option("images", currentSettings.images)}
+            {@render option("restoreFolder", currentSettings.restoreFolder)}
         </SettingsGroup>
         <SettingsGroup title={t("columns")}>
             {@const visible = currentSettings.columns ?? defaultDriveColumns}
             {#each [...visible, ...driveColumns.filter(id => !visible.includes(id))] as id (id)}
                 <SettingsRow>
-                    <label class="plugin-row"><Checkbox checked={visible.includes(id)} disabled={busy || id === "name"}
+                    <label class="plugin-row"><Checkbox checked={visible.includes(id)} disabled={saving.has("columns") || id === "name"}
                         onchange={(event) => toggleColumn(id, event.currentTarget.checked)} />{t(id)}</label>
                     {#snippet actions()}
                         {#if id !== "name" && visible.includes(id)}
-                            <Button size="icon-sm" variant="ghost" disabled={busy || visible.indexOf(id) <= 1} aria-label={t("moveColumn") + " · " + t(id) + " ↑"} onclick={() => moveColumn(id, -1)}><ArrowUp /></Button>
-                            <Button size="icon-sm" variant="ghost" disabled={busy || visible.indexOf(id) === visible.length - 1} aria-label={t("moveColumn") + " · " + t(id) + " ↓"} onclick={() => moveColumn(id, 1)}><ArrowDown /></Button>
+                            <Button size="icon-sm" variant="ghost" disabled={saving.has("columns") || visible.indexOf(id) <= 1} aria-label={t("moveColumn") + " · " + t(id) + " ↑"} onclick={() => moveColumn(id, -1)}><ArrowUp /></Button>
+                            <Button size="icon-sm" variant="ghost" disabled={saving.has("columns") || visible.indexOf(id) === visible.length - 1} aria-label={t("moveColumn") + " · " + t(id) + " ↓"} onclick={() => moveColumn(id, 1)}><ArrowDown /></Button>
                         {/if}
                     {/snippet}
                 </SettingsRow>
             {/each}
             <SettingsRow>
                 {t("resetColumns")}
-                {#snippet actions()}<Button variant="outline" disabled={busy} onclick={() => patch({ columns: [...defaultDriveColumns] })}>{t("resetColumns")}</Button>{/snippet}
+                {@render preferenceFeedback("columns")}
+                {#snippet actions()}<Button variant="outline" disabled={saving.has("columns")} onclick={() => patch("columns", [...defaultDriveColumns])}>{t("resetColumns")}</Button>{/snippet}
             </SettingsRow>
         </SettingsGroup>
         <SettingsGroup title={t("advanced")}>
-            {@render option("confirmTrash", currentSettings.confirmTrash, (checked) => patch({ confirmTrash: checked }))}
+            {@render option("confirmTrash", currentSettings.confirmTrash)}
             <SettingsRow>
                 {t("clearCache")}
                 {#snippet actions()}
@@ -201,6 +234,19 @@
     {/if}
 </SettingsContent>
 
-{#snippet option(label: Key, checked: boolean, update: (value: boolean) => void, disabled = false)}
-    <SettingsToggle label={t(label)} {checked} disabled={disabled || busy} change={update} />
+{#snippet option(key: "askDownload" | "foldersFirst" | "images" | "restoreFolder" | "confirmTrash", checked: boolean, disabled = false)}
+    <SettingsToggle label={t(key)} {checked} disabled={disabled || saving.has(key)} change={value => patch(key, value)}>
+        {#snippet feedback()}{@render preferenceFeedback(key)}{/snippet}
+    </SettingsToggle>
+{/snippet}
+
+{#snippet preferenceFeedback(key: PreferenceKey)}
+    {@const failed = saveErrors.get(key)}
+    {#if failed}
+        <ErrorState message={failed.message}>
+            {#snippet retry()}<Button variant="outline" size="sm" onclick={failed.retry}>{t("retry")}</Button>{/snippet}
+        </ErrorState>
+    {:else if saving.has(key)}
+        <InlineStatus message={t("savingSettings")} />
+    {/if}
 {/snippet}

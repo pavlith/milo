@@ -25,7 +25,9 @@
     let available = $state(false);
     let density = $state<Density>();
     let densityPending = $state(false);
-    let densityFailed = $state(false);
+    let densityLoadFailed = $state(false);
+    let densityRetry = $state<Density>();
+    let densityRevision = 0;
     let demo = $state<"" | "running" | "done" | "failed">("");
     let invalidPassword = $state("");
     let addForm = $state(untrack(() => section === "add"));
@@ -52,21 +54,26 @@
     );
 
     async function loadDensity() {
+        if (densityPending) return;
+        const request = ++densityRevision;
         try {
-            density = await client.density();
+            const value = await client.density();
+            if (request === densityRevision) { density = value; densityLoadFailed = false; }
         } catch {
-            densityFailed = true;
+            if (request === densityRevision && !density) densityLoadFailed = true;
         }
     }
 
     async function saveDensity(value: Density) {
+        if (densityPending) return;
+        densityRevision++;
         densityPending = true;
-        densityFailed = false;
+        densityRetry = undefined;
         try {
             await client.setDensity(value);
             density = value;
         } catch {
-            densityFailed = true;
+            densityRetry = value;
         } finally {
             densityPending = false;
         }
@@ -223,10 +230,20 @@
         {/each}
     </SettingsGroup>
     <SettingsGroup title={t("appearance")}>
-        {#if densityFailed}<ErrorState class="mail-error" message={t("densityFailed")} />{/if}
         <SettingsChoice label={t("density")} value={density ?? "compact"} disabled={!density || densityPending}
             options={[{ value: "compact", label: t("compact") }, { value: "comfortable", label: t("comfortable") }]}
-            change={saveDensity} />
+            change={saveDensity}>
+            {#snippet feedback()}
+                {#if densityLoadFailed || densityRetry}
+                    {@const next = densityRetry}
+                    <ErrorState class="mail-error" message={t(next ? "densityFailed" : "densityLoadFailed")}>
+                        {#snippet retry()}<Button variant="outline" size="sm" onclick={() => next ? saveDensity(next) : loadDensity()}>{t("retry")}</Button>{/snippet}
+                    </ErrorState>
+                {:else if densityPending}
+                    <InlineStatus message={t("savingSettings")} />
+                {/if}
+            {/snippet}
+        </SettingsChoice>
     </SettingsGroup>
     <SettingsGroup title={t("developers")}>
         <SettingsRow>

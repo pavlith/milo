@@ -17,8 +17,10 @@
     let picker = $state<HTMLInputElement | null>(null);
     let token = "";
     let count = $state(0);
-    let busy = $state(false);
-    let failed = $state(false);
+    type Transfer = "preview" | "import" | "export";
+    let active = $state<Transfer>();
+    let failure = $state<{ transfer: Transfer; retry: () => void }>();
+    const busy = $derived(!!active);
     let imported = $state(false);
     let exported = $state(false);
     let filename = $state("");
@@ -31,7 +33,7 @@
 
     async function read(file?: File) {
         if (!file || busy) return;
-        busy = true; failed = false; imported = false; exported = false;
+        active = "preview"; failure = undefined; imported = false;
         try {
             await cancel();
             if (file.size === 0 || file.size > 4 * 1024 * 1024) throw new Error("file size");
@@ -48,26 +50,26 @@
             }
             const result = await client.vcardImport({ command: "preview", token }, scope.signal);
             count = result.count; filename = file.name;
-        } catch { if (!scope.signal.aborted) { failed = true; await cancel(); } }
-        finally { if (!scope.signal.aborted) busy = false; }
+        } catch { if (!scope.signal.aborted) { failure = { transfer: "preview", retry: () => void read(file) }; await cancel(); } }
+        finally { if (!scope.signal.aborted) active = undefined; }
     }
     async function commit() {
         if (!token || !count || busy) return;
-        busy = true; failed = false;
+        active = "import"; failure = undefined;
         try {
             await client.vcardImport({ command: "commit", token }, scope.signal);
             token = ""; count = 0; filename = ""; imported = true; onChanged?.();
-        } catch { if (!scope.signal.aborted) failed = true; }
-        finally { if (!scope.signal.aborted) busy = false; }
+        } catch { if (!scope.signal.aborted) failure = { transfer: "import", retry: commit }; }
+        finally { if (!scope.signal.aborted) active = undefined; }
     }
     async function exportContacts() {
         if (!saveVCard || busy) return;
-        busy = true; failed = false; exported = false;
+        active = "export"; failure = undefined; exported = false;
         try {
             const result = await client.prepareVCard(scope.signal);
             exported = await saveVCard(result.token, scope.signal);
-        } catch { if (!scope.signal.aborted) failed = true; }
-        finally { if (!scope.signal.aborted) busy = false; }
+        } catch { if (!scope.signal.aborted) failure = { transfer: "export", retry: exportContacts }; }
+        finally { if (!scope.signal.aborted) active = undefined; }
     }
 </script>
 
@@ -79,6 +81,10 @@
             <p class="milo-settings-description">{t("vcardImportHelp")}</p>
             <input type="file" accept=".vcf,text/vcard,text/x-vcard" hidden bind:this={picker}
                 onchange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void read(file); }} />
+            {#if !mobile}
+                {@render transferFeedback("preview")}
+                {#if imported}<InlineStatus message={t("vcardImported")} />{/if}
+            {/if}
             {#snippet actions()}
                 <Button variant="outline" disabled={busy || !picker} onclick={() => picker?.click()}>{t("vcardChoose")}</Button>
             {/snippet}
@@ -88,8 +94,9 @@
                 <strong>{filename}</strong>
                 <p>{t("vcardCount")}: {count}</p>
                 <p class="milo-settings-description">{t("vcardNoOverwrite")}</p>
+                {#if !mobile}{@render transferFeedback("import")}{/if}
                 {#snippet actions()}
-                    <Button variant="outline" disabled={busy} onclick={cancel}>{t("cancel")}</Button>
+                    <Button variant="outline" disabled={busy} onclick={() => { failure = undefined; void cancel(); }}>{t("cancel")}</Button>
                     <Button disabled={busy} onclick={commit}>{t("vcardImport")}</Button>
                 {/snippet}
             </SettingsRow>
@@ -98,12 +105,27 @@
             <SettingsRow>
                 <strong>{t("vcardExport")}</strong>
                 <p class="milo-settings-description">{t("vcardExportHelp")}</p>
+                {#if !mobile}
+                    {@render transferFeedback("export")}
+                    {#if exported}<InlineStatus message={t("vcardExported")} />{/if}
+                {/if}
                 {#snippet actions()}<Button variant="outline" disabled={busy} onclick={exportContacts}>{t("vcardExport")}</Button>{/snippet}
             </SettingsRow>
         {/if}
-        {#if busy}<InlineStatus message={t("loading")} />{/if}
-        {#if failed}<ErrorState message={t("vcardFailed")} />{/if}
-        {#if imported}<InlineStatus message={t("vcardImported")} />{/if}
-        {#if exported}<InlineStatus message={t("vcardExported")} />{/if}
+        {#if mobile}
+            {#if busy}<InlineStatus message={t("loading")} />{/if}
+            {#if failure}<ErrorState message={t("vcardFailed")} />{/if}
+            {#if imported}<InlineStatus message={t("vcardImported")} />{/if}
+            {#if exported}<InlineStatus message={t("vcardExported")} />{/if}
+        {/if}
     </SettingsGroup>
 </SettingsContent>
+
+{#snippet transferFeedback(transfer: Transfer)}
+    {#if active === transfer}<InlineStatus message={t("loading")} />{/if}
+    {#if failure?.transfer === transfer}
+        <ErrorState message={t("vcardFailed")}>
+            {#snippet retry()}<Button size="sm" variant="outline" disabled={busy} onclick={failure?.retry}>{t("retry")}</Button>{/snippet}
+        </ErrorState>
+    {/if}
+{/snippet}
