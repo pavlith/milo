@@ -69,49 +69,44 @@ func validResourceContentDependencies(source ResourceRef, dependencies []Resourc
 	return true
 }
 
+// ResourceContent is the provider response for one exact resource revision.
+// Every supported response has one or more flat fragments; unsupported
+// responses contain an explicit empty array, never source text.
 type ResourceContent struct {
-	Version   int         `json:"version"`
-	Ref       ResourceRef `json:"ref"`
-	Revision  string      `json:"revision"`
-	Supported bool        `json:"supported"`
-	// FragmentID is a provider-chosen address local to Ref. The enclosing
-	// Revision identifies the exact version of the cited fragment.
-	FragmentID string `json:"fragmentId,omitempty"`
-	Kind       string `json:"kind,omitempty"`
+	Version   int                `json:"version"`
+	Ref       ResourceRef        `json:"ref"`
+	Revision  string             `json:"revision"`
+	Supported bool               `json:"supported"`
+	Fragments []ResourceFragment `json:"fragments"`
+}
+
+// ResourceFragment is a provider-chosen address and text within the
+// enclosing resource revision. Position is a structural ordinal, not a byte offset.
+type ResourceFragment struct {
+	FragmentID string `json:"fragmentId"`
+	Kind       string `json:"kind"`
 	Text       string `json:"text"`
 	Partial    bool   `json:"partial"`
-	// Position is a provider-owned structural ordinal, not a byte offset.
-	Position *int   `json:"position,omitempty"`
-	Heading  string `json:"heading,omitempty"`
-	// Additional contains other passages of this exact resource and revision.
-	// Children must be leaves; the aggregate text and count share the request budget.
-	Additional []ResourceContent `json:"additional,omitempty"`
+	Position   *int   `json:"position,omitempty"`
+	Heading    string `json:"heading,omitempty"`
 	// Dependencies records only revisions actually represented in Text.
 	Dependencies []ResourceContentDependency `json:"dependencies,omitempty"`
 }
 
 func (r ResourceContent) ValidFor(q ResourceContentRequest) bool {
-	if !q.Valid() {
+	if !q.Valid() || r.Version != q.Version || r.Ref != q.Ref || r.Revision != q.Revision || r.Fragments == nil {
 		return false
 	}
-	limit := max(1, q.MaxFragments)
-	if len(r.Additional) >= limit || (!r.Supported && len(r.Additional) != 0) {
+	if !r.Supported {
+		return len(r.Fragments) == 0
+	}
+	if len(r.Fragments) == 0 || len(r.Fragments) > max(1, q.MaxFragments) {
 		return false
 	}
-	// Validate the root and every additional leaf against the same request.
-	// Validation does not need to allocate the flattened assembly slice.
-	first := r
-	first.Additional = nil
-	if !first.validPassage(q) {
-		return false
-	}
-	if len(r.Additional) == 0 {
-		return true
-	}
-	seen := map[string]bool{first.FragmentID: true}
-	remaining := q.MaxBytes - len(first.Text)
-	for _, fragment := range r.Additional {
-		if !fragment.validPassage(q) || !fragment.Supported || seen[fragment.FragmentID] || len(fragment.Text) > remaining {
+	seen := make(map[string]bool, len(r.Fragments))
+	remaining := q.MaxBytes
+	for _, fragment := range r.Fragments {
+		if !fragment.validFor(q) || seen[fragment.FragmentID] || len(fragment.Text) > remaining {
 			return false
 		}
 		seen[fragment.FragmentID] = true
@@ -120,21 +115,24 @@ func (r ResourceContent) ValidFor(q ResourceContentRequest) bool {
 	return true
 }
 
-// Passages returns a flat copy for assembly. Call only after ValidFor.
-func (r ResourceContent) Passages() []ResourceContent {
-	additional := r.Additional
-	r.Additional = nil
-	return append([]ResourceContent{r}, additional...)
+// ResourceExcerpt is one admitted fragment bound to its exact source.
+// Unlike a provider response it cannot contain other fragments. Knowledge
+// uses this flat representation for ranked model context and local receipts.
+type ResourceExcerpt struct {
+	Version   int         `json:"version"`
+	Ref       ResourceRef `json:"ref"`
+	Revision  string      `json:"revision"`
+	Supported bool        `json:"supported"`
+	ResourceFragment
 }
 
-func (r ResourceContent) validPassage(q ResourceContentRequest) bool {
-	if len(r.Additional) != 0 || r.Version != q.Version || r.Ref != q.Ref || r.Revision != q.Revision {
-		return false
-	}
-	if !r.Supported {
-		return r.Text == "" && !r.Partial && r.FragmentID == "" && r.Kind == "" && len(r.Dependencies) == 0 && r.Position == nil && r.Heading == ""
-	}
-	if !validResourceContentDependencies(r.Ref, r.Dependencies) {
+func (r ResourceExcerpt) ValidFor(q ResourceContentRequest) bool {
+	return q.Valid() && r.Supported && r.Version == q.Version && r.Ref == q.Ref &&
+		r.Revision == q.Revision && r.ResourceFragment.validFor(q)
+}
+
+func (r ResourceFragment) validFor(q ResourceContentRequest) bool {
+	if !validResourceContentDependencies(q.Ref, r.Dependencies) {
 		return false
 	}
 	for _, dependency := range r.Dependencies {
@@ -148,17 +146,26 @@ func (r ResourceContent) validPassage(q ResourceContentRequest) bool {
 		validProjectionText(r.Heading, MaxResourceContentHeadingBytes)
 }
 
-// BoundResourceContent bounds provider-selected plain text at a UTF-8 rune
-// boundary. It is not a sanitizer, an authorization check, or a wire budget.
-func BoundResourceContent(q ResourceContentRequest, value string, partial bool) (ResourceContent, bool) {
-	return BoundResourceFragment(q, "body", value, partial)
+// BoundResourceContent is the single-fragment provider convenience function.
+// It uses the same response contract as multi-fragment providers.
+func BoundResourceContent(q ResourceContentRequest, fragmentID, value string, partial bool) (ResourceContent, bool) {
+	fragment, ok := BoundResourceFragment(q, fragmentID, value, partial)
+	if !ok {
+		return ResourceContent{}, false
+	}
+	r := ResourceContent{
+		Version: q.Version, Ref: q.Ref, Revision: q.Revision, Supported: true,
+		Fragments: []ResourceFragment{fragment},
+	}
+	return r, r.ValidFor(q)
 }
 
-// BoundResourceFragment preserves a stable, provider-defined fragment
-// address when the projection is shortened to the requested budget.
-func BoundResourceFragment(q ResourceContentRequest, fragmentID, value string, partial bool) (ResourceContent, bool) {
+// BoundResourceFragment bounds provider-selected plain text at a UTF-8 rune
+// boundary while preserving its stable address. It is not a sanitizer,
+// an authorization check, or a wire budget.
+func BoundResourceFragment(q ResourceContentRequest, fragmentID, value string, partial bool) (ResourceFragment, bool) {
 	if !q.Valid() || !utf8.ValidString(value) {
-		return ResourceContent{}, false
+		return ResourceFragment{}, false
 	}
 	if len(value) > q.MaxBytes {
 		value = value[:q.MaxBytes]
@@ -167,9 +174,6 @@ func BoundResourceFragment(q ResourceContentRequest, fragmentID, value string, p
 		}
 		partial = true
 	}
-	r := ResourceContent{
-		Version: q.Version, Ref: q.Ref, Revision: q.Revision, Supported: true,
-		FragmentID: fragmentID, Kind: ResourceContentTextKind, Text: value, Partial: partial,
-	}
-	return r, r.ValidFor(q)
+	r := ResourceFragment{FragmentID: fragmentID, Kind: ResourceContentTextKind, Text: value, Partial: partial}
+	return r, r.validFor(q)
 }

@@ -24,7 +24,7 @@ func TestResourceContentApprovalAndLiveRevision(t *testing.T) {
 	calls := 0
 	if err := owner.AttachContent(func(_ context.Context, req protocol.ResourceContentRequest) (protocol.ResourceContent, error) {
 		calls++
-		r, _ := protocol.BoundResourceContent(req, "owned text", false)
+		r, _ := protocol.BoundResourceContent(req, "body", "owned text", false)
 		return r, nil
 	}); err != nil {
 		t.Fatal(err)
@@ -51,7 +51,7 @@ func TestResourceContentApprovalAndLiveRevision(t *testing.T) {
 		t.Fatal("unauthorized provider call")
 	}
 	got, err := s.ReadResourceContent(a, q, allow)
-	if err != nil || got.Text != "owned text" {
+	if err != nil || got.Fragments[0].Text != "owned text" {
 		t.Fatalf("%+v %v", got, err)
 	}
 	copy := *a
@@ -95,8 +95,8 @@ func TestResourceContentDependenciesCheckedBeforeAndAfterProviderRead(t *testing
 	changeDuringRead := false
 	if err := owner.AttachContent(func(_ context.Context, q protocol.ResourceContentRequest) (protocol.ResourceContent, error) {
 		calls++
-		content, _ := protocol.BoundResourceContent(q, "rollup", false)
-		content.Dependencies = []protocol.ResourceContentDependency{dependency}
+		content, _ := protocol.BoundResourceContent(q, "body", "rollup", false)
+		content.Fragments[0].Dependencies = []protocol.ResourceContentDependency{dependency}
 		if changeDuringRead {
 			targetRevision = "stale"
 		}
@@ -134,11 +134,10 @@ func TestResourceContentDependenciesCheckedBeforeAndAfterProviderRead(t *testing
 	targetRevision = dependency.Revision
 	changeDuringRead = false
 	content, err := s.ReadResourceContent(newGrant(), q, allow)
-	if err != nil || len(content.Dependencies) != 1 || content.Dependencies[0] != dependency {
+	if err != nil || len(content.Fragments[0].Dependencies) != 1 || content.Fragments[0].Dependencies[0] != dependency {
 		t.Fatal("valid dependency lost from content", content, err)
 	}
 }
-
 
 // Even a successful provider callback is not sufficient authorization.
 // Exercise invalidations during the read, not only before it starts.
@@ -172,9 +171,9 @@ func TestContentReadRejectsProviderResultAfterInvalidation(t *testing.T) {
 			calls := 0
 			if err := owner.AttachContent(func(_ context.Context, req protocol.ResourceContentRequest) (protocol.ResourceContent, error) {
 				calls++
-				first, _ := protocol.BoundResourceFragment(req, "first", "private text", false)
+				first, _ := protocol.BoundResourceContent(req, "first", "private text", false)
 				second, _ := protocol.BoundResourceFragment(req, "second", "private tail", false)
-				first.Additional = []protocol.ResourceContent{second}
+				first.Fragments = append(first.Fragments, second)
 				switch name {
 				case "revoked":
 					grant.Revoke()
@@ -204,7 +203,7 @@ func TestContentReadRejectsProviderResultAfterInvalidation(t *testing.T) {
 			}
 			authorize := func(r protocol.ResourceRef) bool { return allowed && r == ref }
 			got, err := s.ReadResourceContent(grant, q, authorize)
-			if err == nil || got.Supported || got.Text != "" || len(got.Additional) != 0 || calls != 1 {
+			if err == nil || got.Supported || len(got.Fragments) != 0 || calls != 1 {
 				t.Fatalf("invalidated content escaped: %+v, %v, calls=%d", got, err, calls)
 			}
 			if _, err := s.ReadResourceContent(grant, q, authorize); !errors.Is(err, ErrAIContextAccess) {
@@ -214,8 +213,8 @@ func TestContentReadRejectsProviderResultAfterInvalidation(t *testing.T) {
 	}
 }
 
-func TestContentReadRejectsMalformedAdditionalPassages(t *testing.T) {
-	for _, name := range []string{"foreign", "stale", "duplicate", "nested", "overflow", "unsupported", "dependency", "position"} {
+func TestContentReadRejectsMalformedFragments(t *testing.T) {
+	for _, name := range []string{"foreign", "stale", "duplicate", "kind", "overflow", "unsupported", "dependency", "position"} {
 		t.Run(name, func(t *testing.T) {
 			s, _ := startService(t, t.TempDir())
 			ref := protocol.ResourceRef{Owner: "example.docs", Type: "block", ID: "a"}
@@ -229,28 +228,28 @@ func TestContentReadRejectsMalformedAdditionalPassages(t *testing.T) {
 				t.Fatal(err)
 			}
 			if err := owner.AttachContent(func(_ context.Context, req protocol.ResourceContentRequest) (protocol.ResourceContent, error) {
-				first, _ := protocol.BoundResourceFragment(req, "first", "allowed", false)
+				first, _ := protocol.BoundResourceContent(req, "first", "allowed", false)
 				second, _ := protocol.BoundResourceFragment(req, "second", "private", false)
 				switch name {
 				case "foreign":
-					second.Ref.ID = "unapproved"
+					first.Ref.ID = "unapproved"
 				case "stale":
-					second.Revision = "old"
+					first.Revision = "old"
 				case "duplicate":
-					second.FragmentID = first.FragmentID
-				case "nested":
-					second.Additional = []protocol.ResourceContent{first}
+					second.FragmentID = first.Fragments[0].FragmentID
+				case "kind":
+					second.Kind = "html"
 				case "overflow":
 					second.Text = "界界界界界界界界界界"
 				case "unsupported":
-					second.Supported = false
+					first.Supported = false
 				case "dependency":
 					second.Dependencies = []protocol.ResourceContentDependency{{Ref: protocol.ResourceRef{Owner: ref.Owner, Type: ref.Type, ID: "unapproved"}, Revision: "r1"}}
 				case "position":
 					position := -1
 					second.Position = &position
 				}
-				first.Additional = []protocol.ResourceContent{second}
+				first.Fragments = append(first.Fragments, second)
 				return first, nil
 			}); err != nil {
 				t.Fatal(err)
@@ -261,7 +260,7 @@ func TestContentReadRejectsMalformedAdditionalPassages(t *testing.T) {
 			}
 			defer grant.Revoke()
 			got, err := s.ReadResourceContent(grant, q, func(r protocol.ResourceRef) bool { return r == ref })
-			if !errors.Is(err, ErrInvalid) || got.Supported || got.Text != "" || len(got.Additional) != 0 {
+			if !errors.Is(err, ErrInvalid) || got.Supported || len(got.Fragments) != 0 {
 				t.Fatalf("malformed provider response escaped: %+v, %v", got, err)
 			}
 		})

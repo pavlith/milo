@@ -26,8 +26,8 @@ func TestKnowledgeContactContent(t *testing.T) {
 	must(t, err)
 	var content protocol.ResourceContent
 	must(t, protocol.Decode(reply.Value, &content))
-	if !content.ValidFor(request) || content.FragmentID != "contact" || content.Partial ||
-		content.Text != "name: Анна\nrole: Engineer\nnotes:\nPlanning lead" {
+	if !content.ValidFor(request) || content.Fragments[0].FragmentID != "contact" || content.Fragments[0].Partial ||
+		content.Fragments[0].Text != "name: Анна\nrole: Engineer\nnotes:\nPlanning lead" {
 		t.Fatalf("unexpected contact content: %+v", content)
 	}
 	other := Contact{ID: newID(), Kind: Person, Name: "Destination"}

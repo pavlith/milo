@@ -53,8 +53,8 @@ INSERT INTO messages(folder_id,uid,subject,sender,received_at,unread,text_body)
 	}
 	reply, err := knowledgeContent(func() (*Store, error) { return store, nil })(ctx, raw)
 	var content protocol.ResourceContent
-	if err != nil || protocol.Decode(reply.Value, &content) != nil || !content.ValidFor(q) || !content.Partial ||
-		!strings.Contains(content.Text, "cached plain-text body: unavailable") || strings.Contains(content.Text, body) {
+	if err != nil || protocol.Decode(reply.Value, &content) != nil || !content.ValidFor(q) || !content.Fragments[0].Partial ||
+		!strings.Contains(content.Fragments[0].Text, "cached plain-text body: unavailable") || strings.Contains(content.Fragments[0].Text, body) {
 		t.Fatalf("old body remained available after migration: %s %v", reply.Value, err)
 	}
 }
@@ -81,8 +81,8 @@ func TestMailContentRevision(t *testing.T) {
 	raw, _ := json.Marshal(q)
 	reply, err := knowledgeContent(current)(ctx, raw)
 	var content protocol.ResourceContent
-	if err != nil || protocol.Decode(reply.Value, &content) != nil || !content.ValidFor(q) || !content.Partial ||
-		!strings.Contains(content.Text, "cached plain-text body: unavailable") || strings.Contains(content.Text, "Private body") {
+	if err != nil || protocol.Decode(reply.Value, &content) != nil || !content.ValidFor(q) || !content.Fragments[0].Partial ||
+		!strings.Contains(content.Fragments[0].Text, "cached plain-text body: unavailable") || strings.Contains(content.Fragments[0].Text, "Private body") {
 		t.Fatalf("old cache projection: %s %v", reply.Value, err)
 	}
 
@@ -112,7 +112,7 @@ func TestMailContentRevision(t *testing.T) {
 	reply, err = knowledgeContent(current)(ctx, raw)
 	want := "subject: Subject\nsender: new-sender@example.invalid\nreceived: 1970-01-01T00:00:02Z\nto: reader@example.invalid\nattachments: none\ncached plain-text body:\nChanged"
 	if err != nil || protocol.Decode(reply.Value, &content) != nil || !content.ValidFor(q) ||
-		content.FragmentID != "message" || content.Text != want || !content.Partial {
+		content.Fragments[0].FragmentID != "message" || content.Fragments[0].Text != want || !content.Fragments[0].Partial {
 		t.Fatalf("current cache projection: %s %v", reply.Value, err)
 	}
 	refRaw, _ := json.Marshal(ref)

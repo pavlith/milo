@@ -35,7 +35,7 @@ func knowledgeContent(s *Store, ctx context.Context, input json.RawMessage) (pro
 	if notes != "" {
 		fields = append(fields, "notes:\n"+notes)
 	}
-	r, ok := protocol.BoundResourceFragment(q, "contact", strings.Join(fields, "\n"), false)
+	r, ok := protocol.BoundResourceContent(q, "contact", strings.Join(fields, "\n"), false)
 	if !ok {
 		return protocol.IntegrationResult{}, invalid()
 	}

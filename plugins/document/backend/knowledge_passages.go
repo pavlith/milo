@@ -92,14 +92,14 @@ func documentPassages(ctx context.Context, req protocol.ResourceContentRequest, 
 		blocks = append(blocks,candidate)
 	}
 	if len(passages) == 0 {
-		r, ok := protocol.BoundResourceContent(req,"",omitted)
+		r, ok := protocol.BoundResourceContent(req,"body","",omitted)
 		if !ok { return protocol.ResourceContent{},local.Invalid() }
 		return r,nil
 	}
 	indices, err := local.SelectTextPassages(ctx,req.Query,passages,max(1,req.MaxFragments))
 	if err != nil { return protocol.ResourceContent{},err }
 	remaining := req.MaxBytes
-	result := make([]protocol.ResourceContent,0,len(indices))
+	result := make([]protocol.ResourceFragment,0,len(indices))
 	for i,index := range indices {
 		budget := remaining / (len(indices)-i)
 		if budget < 1 { omitted = true; break }
@@ -114,13 +114,12 @@ func documentPassages(ctx context.Context, req protocol.ResourceContentRequest, 
 		remaining -= len(r.Text)
 	}
 	if len(result) == 0 {
-		r, ok := protocol.BoundResourceContent(req,"",true)
+		r, ok := protocol.BoundResourceContent(req,"body","",true)
 		if !ok { return protocol.ResourceContent{},local.Invalid() }
 		return r,nil
 	}
-	first := result[0]
-	first.Partial = first.Partial || omitted || len(result) < len(passages)
-	first.Additional = result[1:]
-	if !first.ValidFor(req) { return protocol.ResourceContent{},local.Invalid() }
-	return first,nil
+	result[0].Partial = result[0].Partial || omitted || len(result) < len(passages)
+	content := protocol.ResourceContent{Version: req.Version, Ref: req.Ref, Revision: req.Revision, Supported: true, Fragments: result}
+	if !content.ValidFor(req) { return protocol.ResourceContent{},local.Invalid() }
+	return content,nil
 }

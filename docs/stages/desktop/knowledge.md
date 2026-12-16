@@ -885,3 +885,20 @@ package using the exact committed source and fixture. The committed
 TypeScript resource module passed standalone strict type checking, and the
 shared fixture assertions passed with Node. Full repository checks, bindings
 and Linux production builds are not covered by these isolated checks.
+
+### Flat provider response
+
+LC13a replaces the first-passage-plus-additional wire shape with one
+`fragments` array. The resource identity and exact revision belong to the
+response; each fragment contains its stable ID, kind, bounded text, partial
+state, optional position/heading and approved dependency revisions.
+Unsupported responses use an explicit empty array. Old recursive responses
+are not accepted. The document provider uses the same passage selection
+path for one or multiple fragments; the full-text indexing projection
+remains independent. Knowledge binds admitted fragments to the exact
+resource identity in a distinct flat excerpt model, preserving the existing
+model payload and receipt citation format.
+
+Shared Go/TypeScript wire fixtures and provider/receipt regressions are
+updated. Full repository checks and Linux production acceptance remain
+pending.

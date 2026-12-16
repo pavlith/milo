@@ -35,7 +35,7 @@ func TestContentRetrievalScopeRankAndBudget(t *testing.T) {
 	}
 	if err := owner.AttachContent(func(_ context.Context, q protocol.ResourceContentRequest) (protocol.ResourceContent, error) {
 		calls = append(calls, q.Ref)
-		r, ok := protocol.BoundResourceFragment(q, "notes", strings.Repeat("<界", 400), false)
+		r, ok := protocol.BoundResourceContent(q, "notes", strings.Repeat("<界", 400), false)
 		if !ok {
 			t.Fatal("invalid fixture")
 		}
@@ -140,10 +140,10 @@ func TestMultiPassageAssemblyDeduplicatesContainedBlock(t *testing.T) {
 	if err != nil {t.Fatal(err)}
 	if err := owner.AttachContent(func(_ context.Context,q protocol.ResourceContentRequest)(protocol.ResourceContent,error){
 		if q.Query != "match" || q.MaxFragments != protocol.MaxResourceContentFragments {t.Fatal("missing bounded passage request")}
-		r,_ := protocol.BoundResourceFragment(q,"block","match from block",false)
+		r,_ := protocol.BoundResourceContent(q,"block","match from block",false)
 		if q.Ref == doc {
-			r2,_ := protocol.BoundResourceFragment(q,"another","additional match",false)
-			r.Additional = []protocol.ResourceContent{r2}
+			r2,_ := protocol.BoundResourceContent(q,"another","additional match",false)
+			r.Fragments = append(r.Fragments, r2.Fragments...)
 		}
 		return r,nil
 	});err != nil {t.Fatal(err)}
@@ -157,5 +157,5 @@ func TestMultiPassageAssemblyDeduplicatesContainedBlock(t *testing.T) {
 	got,err := s.AssembleContentContext(access,assembly,"match",grants,2048)
 	if err != nil {t.Fatal(err)}
 	if len(got.Result.Contents) != 2 || got.Result.Contents[0].Ref != doc || got.Result.Contents[1].FragmentID != "another" ||
-		len(got.Result.Contents[0].Additional) != 0 || got.Bytes != len(got.JSON) {t.Fatalf("unexpected assembly: %+v",got)}
+		got.Bytes != len(got.JSON) {t.Fatalf("unexpected assembly: %+v",got)}
 }

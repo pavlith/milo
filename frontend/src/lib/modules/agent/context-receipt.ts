@@ -1,9 +1,9 @@
-import { parseResourceRef, resourceURI, validResourceContent, maxResourceContentDependencies, maxResourceContentFragments, type ResourceProjection, type ResourceContent } from "@milo-platform/plugin-ui/resource";
+import { parseResourceRef, resourceURI, validResourceExcerpt, maxResourceContentDependencies, maxResourceContentFragments, type ResourceProjection, type ResourceExcerpt } from "@milo-platform/plugin-ui/resource";
 import { parseAIContext, type AIContextRequest, type AIContextResult } from "../knowledge/ai-context.ts";
 import { decodeReply, type Completion, type Message } from "./protocol.ts";
 import { contextBudget, type ContextBudgetUsage } from "./context-budget.ts";
 
-export type ContentExcerpt = Extract<ResourceContent, { supported: true }>;
+export type ContentExcerpt = ResourceExcerpt;
 export type ContextReceipt = {
     callId: string; graph: AIContextResult; bytes: number; estimatedTokens: number; budget: ContextBudgetUsage;
     content?: { excerpts: ContentExcerpt[]; truncated: boolean; incomplete: boolean };
@@ -55,7 +55,7 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
         for (const item of content.excerpts) {
             const address = resourceURI(item?.ref);
             const resource = nodes.get(address);
-            if (!resource || !object(item) || Object.hasOwn(item, "additional")) throw Error("Invalid content source");
+            if (!resource || !object(item)) throw Error("Invalid content source");
             const outgoing = new Set(graph.edges
                 .filter(edge => resourceURI(edge.source) === address && edge.target.owner === resource.ref.owner)
                 .map(edge => resourceURI(edge.target)));
@@ -63,9 +63,9 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
                 const dependency = nodes.get(target);
                 return dependency?.revision ? [{ ref: dependency.ref, revision: dependency.revision }] : [];
             }).slice(0, maxResourceContentDependencies);
-            if (!validResourceContent(item, {
+            if (!validResourceExcerpt(item, {
                 version: 1, ref: resource.ref, revision: resource.revision, maxBytes: contextBudget.excerptBytes, dependencies,
-            }) || !item.supported) throw Error("Invalid content excerpt");
+            })) throw Error("Invalid content excerpt");
             const key = address + "#" + item.fragmentId;
             const total = totals.get(address) ?? { bytes: 0, count: 0 };
             total.bytes += new TextEncoder().encode(item.text).length;

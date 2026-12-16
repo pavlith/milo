@@ -66,11 +66,11 @@ func TestKnowledgeRollupsRequireAllCurrentDependencies(t *testing.T) {
 	must(t, err)
 	var schema protocol.ResourceContent
 	must(t, protocol.Decode(schemaResult.Value, &schema))
-	if !schema.ValidFor(schemaReq) || !schema.Partial ||
-		!strings.Contains(schema.Text, "Related work (relation many)") ||
-		!strings.Contains(schema.Text, "Total hours (rollup sum)") ||
-		strings.Contains(schema.Text, target.ID) || strings.Contains(schema.Text, "Project row") ||
-		strings.Contains(schema.Text, "hidden-contact") {
+	if !schema.ValidFor(schemaReq) || !schema.Fragments[0].Partial ||
+		!strings.Contains(schema.Fragments[0].Text, "Related work (relation many)") ||
+		!strings.Contains(schema.Fragments[0].Text, "Total hours (rollup sum)") ||
+		strings.Contains(schema.Fragments[0].Text, target.ID) || strings.Contains(schema.Fragments[0].Text, "Project row") ||
+		strings.Contains(schema.Fragments[0].Text, "hidden-contact") {
 		t.Fatalf("unexpected collection schema: %+v", schema)
 	}
 
@@ -98,7 +98,7 @@ func TestKnowledgeRollupsRequireAllCurrentDependencies(t *testing.T) {
 	}
 	checkOmitted := func(got protocol.ResourceContent) {
 		t.Helper()
-		if got.Text != "Project row" || len(got.Dependencies) != 0 || !got.Partial {
+		if got.Fragments[0].Text != "Project row" || len(got.Fragments[0].Dependencies) != 0 || !got.Fragments[0].Partial {
 			t.Fatalf("unauthorized or unbudgeted rollup was included: %+v", got)
 		}
 	}
@@ -107,7 +107,7 @@ func TestKnowledgeRollupsRequireAllCurrentDependencies(t *testing.T) {
 	checkOmitted(read(256, a))
 	checkOmitted(read(24, a, b))
 	got := read(256, a, b)
-	if got.Text != "Project row\nTotal hours (rollup sum): 21" || len(got.Dependencies) != 2 || got.Dependencies[0] != a || got.Dependencies[1] != b {
+	if got.Fragments[0].Text != "Project row\nTotal hours (rollup sum): 21" || len(got.Fragments[0].Dependencies) != 2 || got.Fragments[0].Dependencies[0] != a || got.Fragments[0].Dependencies[1] != b {
 		t.Fatalf("approved rollup or provenance missing: %+v", got)
 	}
 
@@ -120,7 +120,7 @@ func TestKnowledgeRollupsRequireAllCurrentDependencies(t *testing.T) {
 	checkOmitted(read(256, a, b))
 	checkOmitted(read(256, dependency(first), b))
 	got = read(256, dependency(first), dependency(second))
-	if !strings.HasSuffix(got.Text, "rollup sum): 60") {
+	if !strings.HasSuffix(got.Fragments[0].Text, "rollup sum): 60") {
 		t.Fatalf("new approvals did not produce current rollup: %+v", got)
 	}
 }

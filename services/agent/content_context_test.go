@@ -90,14 +90,14 @@ func TestContentNativeEgressAndHistory(t *testing.T) {
 	reads := 0
 	if err := owner.AttachContent(func(_ context.Context, q protocol.ResourceContentRequest) (protocol.ResourceContent, error) {
 		reads++
-		r, _ := protocol.BoundResourceFragment(q, "notes", injection, false)
+		r, _ := protocol.BoundResourceContent(q, "notes", injection, false)
 		return r, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := taskOwner.AttachContent(func(_ context.Context, q protocol.ResourceContentRequest) (protocol.ResourceContent, error) {
 		reads++
-		r, _ := protocol.BoundResourceContent(q, "TASK-EXCERPT", false)
+		r, _ := protocol.BoundResourceContent(q, "body", "TASK-EXCERPT", false)
 		return r, nil
 	}); err != nil {
 		t.Fatal(err)
@@ -231,8 +231,7 @@ func TestContentNativeEgressAndHistory(t *testing.T) {
 	}
 }
 
-
-// A malformed additional passage must never reach either the outbound
+// A malformed provider fragment must never reach either the outbound
 // request or the native receipt, even when the primary passage was valid.
 func TestMalformedProviderPassageNeverLeavesNativeContext(t *testing.T) {
 	s := knowledge.New(t.TempDir())
@@ -262,10 +261,10 @@ func TestMalformedProviderPassageNeverLeavesNativeContext(t *testing.T) {
 	}
 	const private = "PRIVATE-MALFORMED-PASSAGE"
 	if err := owner.AttachContent(func(_ context.Context, q protocol.ResourceContentRequest) (protocol.ResourceContent, error) {
-		first, _ := protocol.BoundResourceFragment(q, "first", "VALID-BUT-REJECTED-PASSAGE", false)
+		first, _ := protocol.BoundResourceContent(q, "first", "VALID-BUT-REJECTED-PASSAGE", false)
 		second, _ := protocol.BoundResourceFragment(q, "second", private, false)
-		second.Ref.ID = "unapproved"
-		first.Additional = []protocol.ResourceContent{second}
+		second.Dependencies = []protocol.ResourceContentDependency{{Ref: protocol.ResourceRef{Owner: q.Ref.Owner, Type: q.Ref.Type, ID: "unapproved"}, Revision: "r1"}}
+		first.Fragments = append(first.Fragments, second)
 		return first, nil
 	}); err != nil {
 		t.Fatal(err)

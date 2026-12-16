@@ -98,15 +98,16 @@ export function parseResourceDescriptor(value: unknown, expected?: ResourceRef):
 export type ResourceContentDependency = { ref: ResourceRef; revision: string };
 export type ResourceContentRequest = { version: 1; ref: ResourceRef; revision: string; maxBytes: number; maxFragments?: number; query?: string; dependencies?: ResourceContentDependency[] };
 type ResourceContentIdentity = { version: 1; ref: ResourceRef; revision: string };
-type ResourceContentFragment = ResourceContentIdentity & {
-    supported: true; fragmentId: string; kind: "text"; text: string; partial: boolean;
+export type ResourceFragment = {
+    fragmentId: string; kind: "text"; text: string; partial: boolean;
     position?: number; heading?: string; dependencies?: ResourceContentDependency[];
 };
-type UnavailableResourceContent = ResourceContentIdentity & {
-    supported: false; fragmentId?: never; kind?: never; text: ""; partial: false;
-    position?: never; heading?: never; additional?: never; dependencies?: never;
-};
-export type ResourceContent = (ResourceContentFragment & { additional?: ResourceContentFragment[] }) | UnavailableResourceContent;
+export type ResourceContent = ResourceContentIdentity & (
+    { supported: true; fragments: ResourceFragment[] } |
+    { supported: false; fragments: [] }
+);
+/** One admitted, revision-bound fragment in the model context and local receipt. */
+export type ResourceExcerpt = ResourceContentIdentity & ResourceFragment & { supported: true };
 
 export const maxResourceContentBytes = 8192;
 export const maxResourceContentDependencies = 8;
@@ -141,18 +142,17 @@ export function validResourceContentRequest(value: unknown): value is ResourceCo
 }
 
 export function validResourceContent(value: unknown, request: ResourceContentRequest): value is ResourceContent {
-    if (!validResourceContentRequest(request) || !object(value)) return false;
-    const hasAdditional = Object.hasOwn(value, "additional");
-    const { additional, ...first } = value;
-    const fragments = hasAdditional ? additional : [];
-    if (!Array.isArray(fragments) || fragments.length >= Math.max(1, request.maxFragments ?? 0) ||
-        !validContentPassage(first, request)) return false;
-    if (!first.supported) return !hasAdditional;
-    const seen = new Set([first.fragmentId]);
+    if (!validResourceContentRequest(request) || !object(value) ||
+        !onlyKeys(value, ["version", "ref", "revision", "supported", "fragments"]) ||
+        !validContentIdentity(value, request) || !Array.isArray(value.fragments)) return false;
+    if (value.supported === false) return value.fragments.length === 0;
+    if (value.supported !== true || value.fragments.length === 0 ||
+        value.fragments.length > Math.max(1, request.maxFragments ?? 0)) return false;
+    const seen = new Set<string>();
     const encoder = new TextEncoder();
-    let remaining = request.maxBytes - encoder.encode(first.text).length;
-    for (const fragment of fragments) {
-        if (!validContentPassage(fragment, request) || !fragment.supported || seen.has(fragment.fragmentId)) return false;
+    let remaining = request.maxBytes;
+    for (const fragment of value.fragments) {
+        if (!validContentFragment(fragment, request) || seen.has(fragment.fragmentId)) return false;
         seen.add(fragment.fragmentId);
         remaining -= encoder.encode(fragment.text).length;
         if (remaining < 0) return false;
@@ -160,19 +160,25 @@ export function validResourceContent(value: unknown, request: ResourceContentReq
     return true;
 }
 
-function validContentPassage(value: unknown, request: ResourceContentRequest): value is ResourceContentFragment | UnavailableResourceContent {
-    if (!object(value) ||
-        !onlyKeys(value, ["version", "ref", "revision", "supported", "fragmentId", "kind", "text", "partial", "position", "heading", "dependencies"]) ||
-        value.version !== request.version || !projectionRef(value.ref) || !sameRef(value.ref, request.ref) ||
-        value.revision !== request.revision || !projectionText(value.text, request.maxBytes)) return false;
-    if (value.supported === false) {
-        return !Object.hasOwn(value, "fragmentId") && !Object.hasOwn(value, "kind") && !Object.hasOwn(value, "dependencies") && !Object.hasOwn(value, "position") && !Object.hasOwn(value, "heading") &&
-            value.text === "" && value.partial === false;
-    }
-    return value.supported === true && matches(value.fragmentId, fragmentIdPattern, 64) &&
-        value.kind === "text" && typeof value.partial === "boolean" &&
+export function validResourceExcerpt(value: unknown, request: ResourceContentRequest): value is ResourceExcerpt {
+    if (!validResourceContentRequest(request) || !object(value) ||
+        !validContentIdentity(value, request) || value.supported !== true) return false;
+    const { version, ref, revision, supported, ...fragment } = value;
+    return validContentFragment(fragment, request);
+}
+
+function validContentIdentity(value: Record<string, unknown>, request: ResourceContentRequest): boolean {
+    return value.version === request.version && projectionRef(value.ref) &&
+        sameRef(value.ref, request.ref) && value.revision === request.revision;
+}
+
+function validContentFragment(value: unknown, request: ResourceContentRequest): value is ResourceFragment {
+    return object(value) &&
+        onlyKeys(value, ["fragmentId", "kind", "text", "partial", "position", "heading", "dependencies"]) &&
+        matches(value.fragmentId, fragmentIdPattern, 64) && value.kind === "text" &&
+        projectionText(value.text, request.maxBytes) && typeof value.partial === "boolean" &&
         (value.position === undefined || (typeof value.position === "number" && Number.isInteger(value.position) && value.position >= 0 && value.position <= 1000000)) &&
-        (value.heading === undefined || projectionText(value.heading, 256)) && validContentDependencies(value.dependencies, value.ref) &&
+        (value.heading === undefined || projectionText(value.heading, 256)) && validContentDependencies(value.dependencies, request.ref) &&
         (value.dependencies?.every(dependency => request.dependencies?.some(pinned =>
             sameRef(dependency.ref, pinned.ref) && dependency.revision === pinned.revision)) ?? true);
 }

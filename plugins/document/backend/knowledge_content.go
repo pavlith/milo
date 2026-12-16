@@ -18,7 +18,7 @@ func (s *Store) KnowledgeContent(ctx context.Context, input json.RawMessage) (pr
 	if protocol.Decode(input, &req) != nil || !req.Valid() || req.Ref.Owner != ID || !local.ValidID(req.Ref.ID) {
 		return protocol.IntegrationResult{}, local.Invalid()
 	}
-	if req.Ref.Type == "document" && req.MaxFragments > 0 {
+	if req.Ref.Type == "document" {
 		result, err := s.ownedDocumentPassages(ctx, req)
 		if err != nil {
 			return protocol.IntegrationResult{}, err
@@ -31,7 +31,7 @@ func (s *Store) KnowledgeContent(ctx context.Context, input json.RawMessage) (pr
 	var dependencies []protocol.ResourceContentDependency
 	var err error
 	switch req.Ref.Type {
-	case "document", "block":
+	case "block":
 		text, partial, err = s.ownedDocumentText(ctx, req.Ref, req.Revision, true, req.MaxBytes)
 	case "record":
 		text, partial, dependencies, err = s.ownedRecordContent(ctx, req)
@@ -47,9 +47,12 @@ func (s *Store) KnowledgeContent(ctx context.Context, input json.RawMessage) (pr
 	}
 	fragmentID := "body"
 	if req.Ref.Type == "block" { fragmentID = req.Ref.ID }
-	result, ok := protocol.BoundResourceFragment(req, fragmentID, text, partial)
-	result.Dependencies = dependencies
-	if !ok || !result.ValidFor(req) {
+	result, ok := protocol.BoundResourceContent(req, fragmentID, text, partial)
+	if !ok {
+		return protocol.IntegrationResult{}, local.Invalid()
+	}
+	result.Fragments[0].Dependencies = dependencies
+	if !result.ValidFor(req) {
 		return protocol.IntegrationResult{}, local.Invalid()
 	}
 	value, err := json.Marshal(result)

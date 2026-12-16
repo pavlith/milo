@@ -13,7 +13,7 @@ import (
 // approved, revision-pinned excerpts from the supplied graph may be included.
 type ContentContext struct {
 	Graph      AIContextResult            `json:"graph"`
-	Contents   []protocol.ResourceContent `json:"contents"`
+	Contents   []protocol.ResourceExcerpt `json:"contents"`
 	Truncated  bool                       `json:"truncated"`
 	Incomplete bool                       `json:"incomplete"`
 }
@@ -130,7 +130,7 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 		return ok && access.Allows(ref, AIContextMetadata) && grants[ref].Context().Err() == nil
 	}
 	ctx := access.retrievalContext()
-	result := ContentContext{Graph: graph.Result, Contents: []protocol.ResourceContent{}, Truncated: graph.Result.Truncated, Incomplete: graph.Result.Incomplete || len(approved) != len(nodes)}
+	result := ContentContext{Graph: graph.Result, Contents: []protocol.ResourceExcerpt{}, Truncated: graph.Result.Truncated, Incomplete: graph.Result.Incomplete || len(approved) != len(nodes)}
 	rank := map[protocol.ResourceRef]int{}
 	if query != "" && len(approved) != 0 {
 		hits, err := s.searchFullText(ctx, query, MaxSearchResults, scope, allow)
@@ -216,7 +216,7 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 	if _, ok := encode(result); !ok {
 		return ContentContextAssembly{}, ErrAIContextBudget
 	}
-	excerpts := make([]protocol.ResourceContent, 0, MaxContentContextSources*protocol.MaxResourceContentFragments)
+	excerpts := make([]protocol.ResourceExcerpt, 0, MaxContentContextSources*protocol.MaxResourceContentFragments)
 	attempts := 0
 	for _, node := range nodes {
 		ref := node.Resource.Ref
@@ -238,9 +238,12 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 			}
 			continue
 		}
-		for _, fragment := range content.Passages() {
+		for _, fragment := range content.Fragments {
 			if fragment.Text != "" {
-				excerpts = append(excerpts, fragment)
+				excerpts = append(excerpts, protocol.ResourceExcerpt{
+					Version: content.Version, Ref: content.Ref, Revision: content.Revision,
+					Supported: true, ResourceFragment: fragment,
+				})
 			}
 		}
 	}
@@ -270,7 +273,7 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 	})
 	// Admit one passage per resource before a second passage from the same
 	// resource. Keep ranking deterministic and preserve the seed's priority.
-	var first, rest []protocol.ResourceContent
+	var first, rest []protocol.ResourceExcerpt
 	sources := map[protocol.ResourceRef]bool{}
 	for _, excerpt := range excerpts {
 		if sources[excerpt.Ref] { rest = append(rest,excerpt) } else {

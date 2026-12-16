@@ -61,14 +61,14 @@ func TestDriveKnowledgeContent(t *testing.T) {
 	file, err := readContent(request)
 	must(t, err)
 	want := "name: Notes.txt\nkind: file\nsize: 13 bytes\nMIME: text/plain\n\n" + body
-	if !file.Supported || file.FragmentID != "file-text" || file.Partial || file.Text != want {
+	if !file.Supported || file.Fragments[0].FragmentID != "file-text" || file.Fragments[0].Partial || file.Fragments[0].Text != want {
 		t.Fatalf("unexpected file projection: %+v", file)
 	}
 	boundedRequest := request
 	boundedRequest.MaxBytes = 16
 	bounded, err := readContent(boundedRequest)
 	must(t, err)
-	if !bounded.Partial || len(bounded.Text) > boundedRequest.MaxBytes {
+	if !bounded.Fragments[0].Partial || len(bounded.Fragments[0].Text) > boundedRequest.MaxBytes {
 		t.Fatalf("unbounded file excerpt: %+v", bounded)
 	}
 	must(t, store.Move(ctx, Location{Ref: Ref{ID: fileID, Revision: 1}, Parent: folderID, Name: "Moved.txt"}))
@@ -76,7 +76,7 @@ func TestDriveKnowledgeContent(t *testing.T) {
 	request.Revision = "2"
 	file, err = readContent(request)
 	must(t, err)
-	if !strings.Contains(file.Text, "Moved.txt") {
+	if !strings.Contains(file.Fragments[0].Text, "Moved.txt") {
 		t.Fatalf("current revision missing: %+v", file)
 	}
 
@@ -85,13 +85,13 @@ func TestDriveKnowledgeContent(t *testing.T) {
 	folderRequest.Revision = "1"
 	folder, err := readContent(folderRequest)
 	must(t, err)
-	if !folder.Supported || folder.FragmentID != "entry-metadata" || folder.Partial || folder.Text != "name: Проекты\nkind: folder" {
+	if !folder.Supported || folder.Fragments[0].FragmentID != "entry-metadata" || folder.Fragments[0].Partial || folder.Fragments[0].Text != "name: Проекты\nkind: folder" {
 		t.Fatalf("unexpected folder projection: %+v", folder)
 	}
 	folderRequest.MaxBytes = len("name: П") + 1
 	folder, err = readContent(folderRequest)
 	must(t, err)
-	if !folder.Partial || !utf8.ValidString(folder.Text) || folder.Text != "name: П" {
+	if !folder.Fragments[0].Partial || !utf8.ValidString(folder.Fragments[0].Text) || folder.Fragments[0].Text != "name: П" {
 		t.Fatalf("invalid truncated folder: %+v", folder)
 	}
 

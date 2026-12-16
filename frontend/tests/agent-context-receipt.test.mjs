@@ -91,7 +91,7 @@ test("TypeScript and Go resource content contracts share wire fixtures", () => {
     assert.equal(validResourceContentRequest(request), true);
     assert.equal(validResourceContent(available, request), true);
     assert.equal(validResourceContent(unavailable, request), true);
-    assert.equal(validResourceContent({ ...available, text: "界界" }, request), false);
+    assert.equal(validResourceContent({ ...available, fragments: [{ ...available.fragments[0], text: "界界" }] }, request), false);
     assert.equal(validResourceContent({ ...available, revision: "r2" }, request), false);
     assert.equal(validResourceContent({ ...unavailable, kind: "text" }, request), false);
     assert.equal(validResourceContentRequest(multiple.request), true);
@@ -140,7 +140,10 @@ test("distinct same-resource passages retain their exact citation and aggregate 
     assert.throws(() => decodeCompletion(envelope([a, a]), approved));
     assert.throws(() => decodeCompletion(envelope([{ ...a, text: "x".repeat(600) }, { ...b, text: "x".repeat(600) }]), approved));
     assert.throws(() => decodeCompletion(envelope([{ ...a, additional: [b] }]), approved));
-    assert.equal(validResourceContent({ ...a, additional: [b] }, { version: 1, ref, revision: "r1", maxBytes: 16, maxFragments: 2 }), true);
+    const { version, ref: source, revision, supported, ...first } = a;
+    const { version: _version, ref: _source, revision: _revision, supported: _supported, ...second } = b;
+    assert.equal(validResourceContent({ version, ref: source, revision, supported, fragments: [first, second] },
+        { version: 1, ref, revision: "r1", maxBytes: 16, maxFragments: 2 }), true);
 });
 
 test("fragment citations select the exact historical receipt and reject ambiguous reused markers", () => {
@@ -191,7 +194,6 @@ test("source explorer groups only actual excerpts and opens verified block ancho
     assert.equal(fragmentNavigationAddress(receipt, other), blockAddress);
     assert.ok(!readFileSync(new URL("../src/lib/modules/agent/context-inspector.svelte", import.meta.url), "utf8").includes("{@html"));
 });
-
 
 test("context budget receipt rejects impossible counts and unapproved reads", () => {
     const budget = { providerCalls: 2, contentReads: 0, elapsedMillis: 0 };

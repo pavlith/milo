@@ -63,7 +63,7 @@ func TestKnowledgeTaskContent(t *testing.T) {
 	var content protocol.ResourceContent
 	must(t, protocol.Decode(reply.Value, &content))
 	want := "title: Check build\nstatus: todo\npriority: high\ndue: 2026-12-10\ndescription:\nReview Linux"
-	if !content.ValidFor(request) || content.FragmentID != "task" || content.Text != want || content.Partial {
+	if !content.ValidFor(request) || content.Fragments[0].FragmentID != "task" || content.Fragments[0].Text != want || content.Fragments[0].Partial {
 		t.Fatalf("unexpected task content: %+v", content)
 	}
 	must(t, store.SetStatus(ctx, StatusChange{Ref: Ref{ID: task.ID, Revision: 1}, Status: "done"}))

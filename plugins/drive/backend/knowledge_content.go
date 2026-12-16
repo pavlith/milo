@@ -51,7 +51,7 @@ func knowledgeContent(s *Store, ctx context.Context, input json.RawMessage) (pro
 	if after != entry || ctx.Err() != nil {
 		return protocol.IntegrationResult{}, local.Unavailable()
 	}
-	result, ok := protocol.BoundResourceFragment(request, fragmentID, text, partial)
+	result, ok := protocol.BoundResourceContent(request, fragmentID, text, partial)
 	if !ok {
 		return protocol.IntegrationResult{}, local.Invalid()
 	}

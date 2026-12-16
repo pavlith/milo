@@ -116,7 +116,7 @@ func (s *Service) readResourceContent(parent context.Context,a *ContentApproval,
 	if !result.ValidFor(q) {
 		return protocol.ResourceContent{}, ErrInvalid
 	}
-	for _, fragment := range result.Passages() {
+	for _, fragment := range result.Fragments {
 		if err := s.verifyContentDependencies(ctx, fragment.Dependencies, authorize); err != nil {
 			return protocol.ResourceContent{}, err
 		}

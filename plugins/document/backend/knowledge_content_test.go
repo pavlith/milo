@@ -65,32 +65,32 @@ func TestKnowledgeContentProjectsOnlyOwnedResources(t *testing.T) {
 	}
 	document, err := read("document", doc, "1", 256)
 	must(t, err)
-	if document.Text != "Heading: Итог\nUnrelated paragraph" || !document.Partial {
+	if document.Fragments[0].Text != "Heading: Итог" || !document.Fragments[0].Partial {
 		t.Fatalf("document content: %+v", document)
 	}
 	block, err := read("block", heading, "1", 256)
 	must(t, err)
-	if block.Text != "Heading: Итог" || block.Partial {
+	if block.Fragments[0].Text != "Heading: Итог" || block.Fragments[0].Partial {
 		t.Fatalf("block content: %+v", block)
 	}
 	bounded, err := read("block", heading, "1", 12)
 	must(t, err)
-	if bounded.Text != "Heading: И" || !bounded.Partial || !utf8.ValidString(bounded.Text) {
+	if bounded.Fragments[0].Text != "Heading: И" || !bounded.Fragments[0].Partial || !utf8.ValidString(bounded.Fragments[0].Text) {
 		t.Fatalf("bounded UTF-8 content: %+v", bounded)
 	}
 	row, err := read("record", record, "6", 256)
 	must(t, err)
-	if row.Text != "Selected\nScore (number): 42" || !row.Partial {
+	if row.Fragments[0].Text != "Selected\nScore (number): 42" || !row.Fragments[0].Partial {
 		t.Fatalf("record content: %+v", row)
 	}
 	schema, err := read("collection", collection, "6", 256)
 	must(t, err)
-	if schema.Text != "Collection\nScore (number)\nLink (reference)" || !schema.Partial {
+	if schema.Fragments[0].Text != "Collection\nScore (number)\nLink (reference)" || !schema.Fragments[0].Partial {
 		t.Fatalf("collection content: %+v", schema)
 	}
 	saved, err := read("view", view, "1", 256)
 	must(t, err)
-	if saved.Text != "Saved view\nLayout: grid\nColumn count: 1\nSort fields: 0\nGrouped: false\nFiltered: true" || !saved.Partial {
+	if saved.Fragments[0].Text != "Saved view\nLayout: grid\nColumn count: 1\nSort fields: 0\nGrouped: false\nFiltered: true" || !saved.Fragments[0].Partial {
 		t.Fatalf("view content: %+v", saved)
 	}
 	if _, err := read("record", record, "5", 256); err == nil {
@@ -121,8 +121,8 @@ func TestDocumentPassagesSelectPersistentBlocks(t *testing.T) {
 	must(t,err)
 	var got protocol.ResourceContent
 	must(t,protocol.Decode(response.Value,&got))
-	if !got.ValidFor(q) || got.FragmentID != body || got.Position == nil || *got.Position != 2 ||
-		!strings.Contains(got.Text,"Итог") || len(got.Additional) != 1 || got.Additional[0].FragmentID != heading ||
+	if !got.ValidFor(q) || got.Fragments[0].FragmentID != body || got.Fragments[0].Position == nil || *got.Fragments[0].Position != 2 ||
+		!strings.Contains(got.Fragments[0].Text,"Итог") || len(got.Fragments) != 2 || got.Fragments[1].FragmentID != heading ||
 		strings.Contains(string(response.Value),"Private label") || strings.Contains(string(response.Value),"hidden-target") {
 		t.Fatalf("unexpected passages: %+v",got)
 	}
@@ -131,7 +131,6 @@ func TestDocumentPassagesSelectPersistentBlocks(t *testing.T) {
 	must(t,err)
 	if _,err := store.KnowledgeContent(ctx,input); err == nil { t.Fatal("stale revision accepted") }
 }
-
 
 // The Documents package already registers the SQLite driver. Exercise the
 // actual ephemeral FTS5 ranker rather than introducing a driver into the SDK.

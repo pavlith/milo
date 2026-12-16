@@ -164,7 +164,7 @@ func knowledgeContent(current func() (*Store, error)) func(context.Context, json
 		} else {
 			fields = append(fields, "cached plain-text body:\n"+body)
 		}
-		r, ok := protocol.BoundResourceFragment(q, "message", strings.Join(fields, "\n"), true)
+		r, ok := protocol.BoundResourceContent(q, "message", strings.Join(fields, "\n"), true)
 		if !ok {
 			return protocol.IntegrationResult{}, invalidInput()
 		}
