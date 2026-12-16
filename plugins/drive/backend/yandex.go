@@ -391,8 +391,7 @@ func (y *yandexProvider) apply(ctx context.Context, op fileOperation, ref Ref) (
 }
 
 func (y *yandexProvider) destination(ctx context.Context, parent, name string) (string, error) {
-	name = strings.TrimSpace(name)
-	if !nameOK(name) {
+	if name != strings.TrimSpace(name) || !nameOK(name) {
 		return "", failure("invalidName")
 	}
 	folder, err := y.resolve(ctx, parent)
