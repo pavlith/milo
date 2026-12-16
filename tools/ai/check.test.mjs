@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { changes, classify, git } from "./changes.mjs";
 import { checks } from "./checks.mjs";
 import { linkErrors } from "./validate.mjs";
+import { inventory } from "./legacy.mjs";
 
 function temporary(t) {
     const root = mkdtempSync(join(tmpdir(), "milo-ai-test-"));
@@ -165,4 +166,28 @@ test("compact runner retains bounded diagnostics, redacts credentials and preser
         .find(content => content.includes("Exit 0"));
     assert.match(successLog, /\nhidden success details\n/);
     assert.doesNotMatch(ok.stdout, /\nhidden success details\n/);
+});
+
+test("legacy inventory preserves entrypoints, recognizes literal references and separates test-only files", () => {
+    const files = {
+        "pkgs/ui/package.json": JSON.stringify({ name: "@milo-platform/ui", exports: {
+            "./button": "./src/button.svelte", "./wild/*": "./src/wild/*.ts", "./future": "./src/future.ts",
+        }, dependencies: { "bits-ui": "1", unused: "1" } }),
+        "pkgs/ui/src/button.svelte": '<script>import { Button } from "bits-ui"; import "./used";</script><style>@import "./style.css";</style>',
+        "pkgs/ui/src/used.ts": "",
+        "pkgs/ui/src/style.css": "",
+        "pkgs/ui/src/wild/item.ts": "",
+        "pkgs/ui/src/future.ts": "",
+        "pkgs/ui/src/orphan.ts": "",
+        "pkgs/ui/src/tested.ts": "",
+        "frontend/package.json": JSON.stringify({ name: "@milo-platform/frontend", dependencies: { "@milo-platform/ui": "workspace:*" } }),
+        "frontend/src/main.ts": 'import "@milo-platform/ui/button"; import("$lib/active");',
+        "frontend/src/lib/active.ts": "",
+        "frontend/tests/demo.test.mjs": 'import "../../pkgs/ui/src/tested.ts";',
+    };
+    const result = inventory(Object.keys(files), path => files[path]);
+    assert.deepEqual(result.unreferenced, ["pkgs/ui/src/orphan.ts"]);
+    assert.deepEqual(result.testOnly, ["pkgs/ui/src/tested.ts"]);
+    assert.deepEqual(result.unusedEntrypoints, ["@milo-platform/ui:./future"]);
+    assert.deepEqual(result.unusedDependencies, ["@milo-platform/ui -> unused"]);
 });

@@ -21,6 +21,12 @@ tasks:
     cmds:
       - node tools/ai/main.mjs status
 
+  ai:legacy:
+    desc: List potential unused frontend sources, entrypoints and dependencies (read-only)
+    silent: true
+    cmds:
+      - node tools/ai/legacy.mjs
+
   ai:changed:
     desc: Classify working tree changes and optionally commits since BASE
     silent: true

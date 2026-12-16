@@ -4,6 +4,8 @@ Start a fresh session for independent tasks. Select the skills for the areas bei
 
 ## Verification
 
+- `task ai:legacy` reports possible unreferenced frontend sources, test-only sources, package entrypoints and runtime dependencies using static quoted references. It includes tracked and non-ignored untracked sources, protects declared entrypoints (including wildcard exports), and never deletes files. This is an advisory inventory, not proof of dead code: check dynamic registrations, generated inputs, CSS/build usage, external SDK consumers and actual builds before removing a candidate. Go analysis and full module reachability are outside its scope.
+
 - `task ai:status` shows Git state and active stages. `task ai:changed BASE=origin/dev` adds committed changes since the specified ref to staged, unstaged, and untracked files. Leave `BASE` unset for working tree changes alone.
 - `task ai:check [BASE=<ref>]` defaults to quick, which selects checks for the detected changes. `MODE=full` also runs the shared host, Workbench, and SDK checks and tests. Both modes use existing dependencies. Check failures retain a bounded excerpt and a private log under `logs/ai/`. Use `task --exit-code ai:check` to receive the failing command's exit code.
 - Shared binding changes include a Wails dry run and desktop consumer checks. Use `task linux:verify` in a disposable checkout for byte-level binding drift and a production build. See platform commands for APKs and artifacts. [Taskfile](../Taskfile.yml) · [CI/CD](CI.md)

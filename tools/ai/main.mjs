@@ -28,8 +28,8 @@ function context() {
     console.log(`Repository
   desktop/, core/, services/  Go host, lifecycle and built-in services
   frontend/              Host composition, native adapters and bindings
-  pkgs/                  Shared theme, UI, view and Workbench packages
-  sdk/, plugins/, examples/  Public plugin contracts and implementations
+  pkgs/                  Shared theme, UI, view, editor and Workbench packages
+  sdk/, plugins/          Public plugin contracts and implementations
   mobile/, host_android.go, build/android/  Android host and packaging
   build/plugins/         Shared plugin build tasks and package validation
   build/linux/, wails.yaml, .github/          Linux packaging and platform CI
@@ -43,6 +43,7 @@ Documentation
   docs/ROADMAP.md, docs/stages/, docs/DEVELOPMENT.md`);
     showStages();
     console.log(`Verification
+  task ai:legacy (advisory source inventory)
   task ai:changed [BASE=<ref>]
   task ai:check [BASE=<ref>] [MODE=quick|full]
   task frontend:check | task frontend:test
