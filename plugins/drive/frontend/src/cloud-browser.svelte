@@ -341,8 +341,8 @@
             {#if layout === "grid"}
                 <GridView items={rows} keyOf={entry => entry.id} aria-label={t("title")}>
                     {#snippet tile(entry)}
-                        <GridTile selected={selected.includes(entry.id)}>
-                            {#snippet leading()}{#if selectMode}{@render selectionCell(entry)}{/if}{/snippet}
+                        <GridTile selected={selected.includes(entry.id)} leading={selectMode ? tileSelection : undefined}>
+                            {#snippet tileSelection()}{@render selectionCell(entry)}{/snippet}
                             {#snippet media()}
                                 {#if entry.trashed}
                                     <Thumbnail {client} {entry} enabled={false} />
@@ -448,7 +448,6 @@
     .drive-directory.drop-target { outline-offset: -2px; }
     .drive-filter-scope { display: flex; align-items: center; gap: var(--milo-space-3); min-block-size: var(--milo-control); }
     .drive-selection { padding: var(--milo-space-3); border-radius: var(--milo-radius-control); background: var(--muted); }
-        border: var(--milo-border-width) solid var(--border); border-radius: var(--milo-radius-control); }
     .drive-tile-preview { display: block; inline-size: 100%; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
     .drive-tile-preview:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
     .drop-target { outline: 2px solid var(--ring); outline-offset: 2px; }
