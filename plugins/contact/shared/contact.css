@@ -209,14 +209,22 @@
 .contact-channels { display: grid; justify-items: start; gap: var(--milo-space-2); }
 .contact-group-fields { display: flex; flex-wrap: wrap; gap: var(--milo-space-3); }
 .contact-editor legend { margin-block-end: var(--milo-space-2); }
-.contact-channel-field {
+.contact-channel-list { display: grid; gap: var(--milo-space-2); inline-size: 100%; }
+.contact-channel-item {
     display: grid;
-    grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) auto;
+    align-items: start;
     gap: var(--milo-space-2);
-    align-items: center;
     inline-size: 100%;
 }
-.contact-avatar-editor .field > label, .contact-channel-field .field > label {
+.contact-channel-value { min-inline-size: 0; }
+.contact-channel-error { margin: var(--milo-space-1) 0 0; color: var(--destructive); font-size: var(--milo-text-caption); }
+.contact-add-channel { justify-self: start; }
+@container (max-width: 25rem) {
+    .contact-channel-item { grid-template-columns: minmax(0, 1fr) auto; }
+    .contact-channel-item > select { grid-column: 1 / -1; }
+}
+.contact-avatar-editor .field > label {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
