@@ -4,6 +4,8 @@
 
 ## Active work
 
+- E01b.1 adds the isolated EPL-2.0 Huly TextEditor port, local Tiptap 2.26.3 kit and development playground consumer. Frozen-lockfile, browser and full Linux verification pending. [Editor foundation](stages/desktop/editor.md#e01b1--local-huly-port)
+
 - E01a adds the shared editor document and engine lifecycle contracts, with bounded Tiptap JSON transport and a pinned Huly extraction plan. Runtime Huly integration remains E01b. [Editor foundation](stages/desktop/editor.md)
 
 - K03c.2 adds search-based resource selection and live verification of indexed backlinks in the Knowledge inspector. Verification pending. [Knowledge foundation](stages/desktop/knowledge.md#k03c2--resource-discovery-and-verified-backlinks)

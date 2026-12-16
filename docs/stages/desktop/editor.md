@@ -57,6 +57,25 @@ E01c: expose the component to the first consumer through the shared package
 and validate migration of any existing plain-text field separately. Documents
 will use the same component, block IDs and embedded collection node views.
 
+## E01b.1 — local Huly port
+
+`pkgs/editor-huly` is an isolated EPL-2.0 workspace package containing the
+adapted upstream TextEditor.svelte, copyright notice, license and provenance.
+It uses Milo's editor contract and UI toolbar, with StarterKit and normal
+Tiptap tables. Tiptap 2.26.3 is pinned to the upstream audited core lockfile;
+only its dependency closure was imported. No Huly platform dependencies,
+remote services, collaboration, attachments or link extensions are enabled.
+Schema checks reject unknown extensions rather than dropping their data,
+and bound document-changing transactions. Ordinary schema-based clipboard
+handling is used; browser paste and focus acceptance remain pending.
+
+The development UI playground is the first consumer. Existing production
+plugin editors and storage are unchanged. No durable block IDs or linked
+collection node views are implemented in this increment. E01b.2 should
+finish the toolbar and browser acceptance, then E01c can integrate a real
+domain consumer. Before production distribution, include the EPL license
+and modified source with the relevant distribution and verify notices.
+
 ## Verification
 
 E01a contract tests cover transport round trips, malformed data and limits,

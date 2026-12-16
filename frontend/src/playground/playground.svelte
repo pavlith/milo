@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { TextEditor } from "@milo-platform/editor-huly/rich-text";
+    import { emptyDocument } from "@milo-platform/editor/document";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
     import { SearchInput } from "@milo-platform/ui/search-input";
@@ -29,6 +31,8 @@
     type Status = "todo" | "done";
     const columns = [{ value: "todo" as const, label: "To do" }, { value: "done" as const, label: "Done" }];
     const tableColumns = [{ id: "title", title: "Title" }, { id: "status", title: "Status" }];
+    let richDocument = $state.raw(emptyDocument());
+    const editorLabels = { editor: "Rich text", toolbar: "Text formatting", bold: "Bold", italic: "Italic", heading: "Heading", bullets: "Bullets", ordered: "Numbered list", quote: "Quote", code: "Code", table: "Table", addRow: "Add row", deleteTable: "Delete table", undo: "Undo", redo: "Redo", invalid: "Unsupported or oversized document" };
     let dark = $state(false);
     let density = $state<Density>("compact");
     let width = $state("auto");
@@ -59,6 +63,7 @@
 </script>
 
 <main bind:this={surface} tabindex="-1" class="playground">
+    <section><h2>Huly rich-text editor</h2><TextEditor bind:content={richDocument} labels={editorLabels} /></section>
     <header>
         <h1>Milo UI Playground</h1>
         <p>Development-only fixture. All data and actions are local.</p>

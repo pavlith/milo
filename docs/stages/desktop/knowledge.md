@@ -188,7 +188,8 @@ discovery and mutation-driven indexing remain follow-ups.
 | --- | --- |
 | K03c.3 | Mail-only discovery, alias reconciliation and indexing lifecycle |
 | E01a | Shared editor document and adapter foundation (see [Editor foundation](editor.md)) |
-| E01b | Port the selected Huly Svelte editor and kit with license notices and verified dependency lock |
+| E01b.1 | Isolated Huly Svelte editor port and local kit (playground; verification pending) |
+| E01b.2 | Browser acceptance, toolbar and production integration readiness |
 | D01–D04 | Documents plugin, durable block identity, typed collections and embedded views using existing View components |
 | K04–K06 | Local graph view, full-text and optional vector indexing with explicit source scopes and deletion |
 | AI06+ | Opt-in persistent chat and memory, bounded knowledge retrieval with provenance and existing approval flow |

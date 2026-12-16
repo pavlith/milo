@@ -1,0 +1,28 @@
+{
+    "name": "@milo-platform/editor-huly",
+    "version": "0.0.1",
+    "private": true,
+    "type": "module",
+    "license": "EPL-2.0",
+    "exports": {
+        "./rich-text": "./src/index.ts",
+        "./schema": "./src/schema.ts"
+    },
+    "dependencies": {
+        "@milo-platform/editor": "workspace:*",
+        "@milo-platform/ui": "workspace:*",
+        "@tiptap/core": "2.26.3",
+        "@tiptap/extension-table": "2.26.3",
+        "@tiptap/extension-table-cell": "2.26.3",
+        "@tiptap/extension-table-header": "2.26.3",
+        "@tiptap/extension-table-row": "2.26.3",
+        "@tiptap/pm": "2.26.3",
+        "@tiptap/starter-kit": "2.26.3"
+    },
+    "peerDependencies": {
+        "svelte": "^5.0.0"
+    },
+    "devDependencies": {
+        "svelte": "5.59.1"
+    }
+}

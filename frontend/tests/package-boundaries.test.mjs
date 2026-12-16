@@ -124,7 +124,7 @@ test("package boundary detection covers host aliases, package names, SDK paths a
 
 test("shared packages, plugins and host composition preserve source boundaries and declare imports", () => {
     const violations = [];
-    const explicitExports = new Map(["theme", "ui", "view", "editor"].map(area => {
+    const explicitExports = new Map(["theme", "ui", "view", "editor", "editor-huly"].map(area => {
         const { name, exports } = manifests.get("pkgs/" + area);
         return [name, exports];
     }));
