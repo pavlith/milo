@@ -15,8 +15,9 @@
 -->
 <!-- Modified for Milo: local kit, JSON ownership, abort-bound lifecycle and toolbar. -->
 <script lang="ts">
+    import { Braces, Database, Heading1, Heading2, Heading3, Link, List, ListOrdered, Pilcrow, Quote, Table } from "@lucide/svelte";
     import { Editor } from "@tiptap/core";
-    import { NodeSelection } from "@tiptap/pm/state";
+    import { NodeSelection, TextSelection } from "@tiptap/pm/state";
     import { onMount, untrack, type Snippet } from "svelte";
     import type { EditorState, Transaction } from "@tiptap/pm/state";
     import { Button } from "@milo-platform/ui/button";
@@ -28,7 +29,7 @@
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
     import { hostedResourceReference, type ResourceReferenceMount } from "./reference-node-view.ts";
     import { isAddressableBlock, validBlockID } from "@milo-platform/editor/blocks";
-    import { matchSlash, filterSlash, moveSlash, executeSlash, executeSlashReference, insertCollectionAtParagraph, type SlashMatch, type SlashCommandID } from "./slash-commands.ts";
+    import { matchSlash, filterSlash, moveSlash, slashCommands, slashGroups, executeSlash, executeSlashReference, insertCollectionAtParagraph, type SlashMatch, type SlashCommandID, type SlashGroup } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { connectEditor, type EditorHandle } from "./adapter";
     import { emptyDocument, parseDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
@@ -39,6 +40,7 @@
         editable?: boolean;
         onOpenReference?: (uri: string) => void;
         openReferenceLabel?: string;
+        slashLabels?: Record<SlashGroup, string>;
         tableLabels?: Record<"addColumn" | "deleteColumn" | "deleteRow" | "toggleHeader", string>;
         blockLabels?: Record<BlockAction | "blockActions" | "placeholder" | "toParagraph" | "toHeading" | "selectBlock", string>;
         onReady?: () => void;
@@ -48,14 +50,19 @@
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker }: Props = $props();
     let element: HTMLElement;
     let body: HTMLDivElement;
+    let slashMenuElement = $state<HTMLDivElement>();
+    let formatPosition = $state<{ x: number; y: number }>();
+    let editingBodyFocused = $state(false);
     let blockMenu = $state(false);
     let blockTop = $state(0);
     let dropTop = $state<number>();
     let dragging: EditorState | undefined;
     const dragType = "application/x-milo-editor-blocks";
+    const commandIcons = { paragraph: Pilcrow, heading1: Heading1, heading2: Heading2, heading3: Heading3,
+        bullets: List, ordered: ListOrdered, quote: Quote, code: Braces, table: Table, reference: Link, collection: Database };
     const menuActions = ["duplicateBlock", "moveBlockUp", "moveBlockDown", "deleteBlock"] as const;
     let blockRange = $derived.by(() => {
         void transaction;
@@ -78,7 +85,19 @@
         if (!editor || !body) return;
         const block = editor.view.nodeDOM(selectedBlocks(editor.state).from);
         const target = block instanceof Element ? block.getBoundingClientRect() : undefined;
-        if (target) blockTop = target.top - body.getBoundingClientRect().top;
+        const bounds = body.getBoundingClientRect();
+        if (target) blockTop = target.top - bounds.top;
+        const selection = editor.state.selection;
+        if (!editor.isEditable || !(selection instanceof TextSelection) || selection.empty) {
+            formatPosition = undefined;
+            return;
+        }
+        const anchor = editor.view.coordsAtPos(selection.from);
+        const head = editor.view.coordsAtPos(selection.to);
+        formatPosition = {
+            x: (anchor.top === head.top ? (anchor.left + head.right) / 2 : anchor.left) - bounds.left,
+            y: anchor.top - bounds.top,
+        };
     }
 
     function applyBlockTransaction(tr: Transaction | undefined): boolean {
@@ -168,6 +187,21 @@
         (id !== "collection" || !!collectionPicker && !!labels.collection)) : []);
     let slashOpen = $derived(!!slash && slash.key !== dismissed);
     let selectionIndex = $derived(Math.min(slashIndex, Math.max(0, slashOptions.length - 1)));
+    let groupedCommands = $derived(slashGroups.map(group => ({
+        group,
+        commands: slashCommands.filter(item => item.group === group && slashOptions.includes(item.id)),
+    })).filter(group => group.commands.length));
+    let showFormatting = $derived(editable && editingBodyFocused && !!formatPosition && !slashOpen && !blockMenu && !showReference && !pendingCollection);
+
+    $effect(() => {
+        void selectionIndex;
+        const active = slashMenuElement?.querySelector('[aria-current="true"]');
+        if (!(active instanceof HTMLElement) || !slashMenuElement) return;
+        const top = active.offsetTop;
+        const lower = top + active.offsetHeight - slashMenuElement.clientHeight;
+        if (top < slashMenuElement.scrollTop) slashMenuElement.scrollTop = top;
+        else if (lower > slashMenuElement.scrollTop) slashMenuElement.scrollTop = lower;
+    });
 
     function updateSlash() {
         const next = editor ? matchSlash(editor.state) : undefined;
@@ -448,11 +482,17 @@
     }
 </script>
 
+{#snippet formattingButtons()}
+    <Button size="sm" variant={active("bold") ? "secondary" : "ghost"} aria-pressed={active("bold")} disabled={!editor}
+        onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => editor?.chain().focus().toggleBold().run()}>{labels.bold}</Button>
+    <Button size="sm" variant={active("italic") ? "secondary" : "ghost"} aria-pressed={active("italic")} disabled={!editor}
+        onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => editor?.chain().focus().toggleItalic().run()}>{labels.italic}</Button>
+{/snippet}
+
 <div class="rich-editor">
     {#if editable}
         <Toolbar aria-label={labels.toolbar}>
-            <Button size="sm" variant={active("bold") ? "secondary" : "ghost"} disabled={!editor} onclick={() => editor?.chain().focus().toggleBold().run()}>{labels.bold}</Button>
-            <Button size="sm" variant={active("italic") ? "secondary" : "ghost"} disabled={!editor} onclick={() => editor?.chain().focus().toggleItalic().run()}>{labels.italic}</Button>
+            {#if !formatPosition}{@render formattingButtons()}{/if}
             <Button size="sm" variant={active("heading", { level: 2 }) ? "secondary" : "ghost"} disabled={!editor} onclick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}>{labels.heading}</Button>
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().toggleBulletList().run()}>{labels.bullets}</Button>
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().toggleOrderedList().run()}>{labels.ordered}</Button>
@@ -502,7 +542,9 @@
         {/if}
     {/if}
     {#if failed}<p role="alert" class="error">{labels.invalid}</p>{/if}
-    <div class="editor-body" class:with-block-actions={editable && !!blockLabels} bind:this={body}>
+    <div class="editor-body" class:with-block-actions={editable && !!blockLabels} bind:this={body} role="group"
+        onfocusin={() => { editingBodyFocused = true; }}
+        onfocusout={(event) => { if (!(event.relatedTarget instanceof Node) || !body.contains(event.relatedTarget)) editingBodyFocused = false; }}>
         {#if editable && blockLabels && editor && blockRange}
             <div class="block-actions" style:top={`${blockTop}px`}>
                 <Button variant="ghost" size="icon-xs" aria-label={blockLabels.addBlock} title={blockLabels.addBlock}
@@ -540,24 +582,34 @@
         <div class="editor-surface" role="group" data-placeholder={showPlaceholder ? blockLabels?.placeholder : undefined} bind:this={element}
             ondragovercapture={overBlocks} ondropcapture={dropBlocks}
             ondragleave={(event) => { if (!(event.relatedTarget instanceof Node) || !element.contains(event.relatedTarget)) dropTop = undefined; }}></div>
+        {#if showFormatting && formatPosition}
+            <div class="formatting-menu" style:--format-x={`${formatPosition.x}px`} style:top={`${formatPosition.y}px`}>
+                <Toolbar aria-label={labels.toolbar}>
+                    {@render formattingButtons()}
+                </Toolbar>
+            </div>
+        {/if}
+        {#if slashOpen}
+            <div class="slash-menu" role="group" aria-label={labels.slashMenu} style:top={`${blockTop}px`} bind:this={slashMenuElement}>
+                {#if !slashOptions.length}
+                    <p role="status">{labels.slashEmpty}</p>
+                {:else}
+                    <span class="sr-only" role="status">{labels[slashOptions[selectionIndex]]}</span>
+                    {#each groupedCommands as { group, commands } (group)}
+                        {#if slashLabels}<p class="slash-heading">{slashLabels[group]}</p>{/if}
+                        {#each commands as { id } (id)}
+                            {@const Icon = commandIcons[id]}
+                            {@const selected = id === slashOptions[selectionIndex]}
+                            <Button size="sm" variant={selected ? "secondary" : "ghost"} aria-current={selected ? "true" : undefined}
+                                onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => chooseSlash(id)}>
+                                <Icon aria-hidden="true" />{labels[id]}
+                            </Button>
+                        {/each}
+                    {/each}
+                {/if}
+            </div>
+        {/if}
     </div>
-    {#if slashOpen}
-        <div class="slash-menu" role="group" aria-label={labels.slashMenu}>
-            <p class="slash-heading">{labels.slashMenu}</p>
-            {#if !slashOptions.length}
-                <p role="status">{labels.slashEmpty}</p>
-            {:else}
-                <span class="sr-only" role="status">{labels[slashOptions[selectionIndex]]}</span>
-                {#each slashOptions as id, index (id)}
-                    <Button size="sm" variant={index === selectionIndex ? "secondary" : "ghost"}
-                        aria-current={index === selectionIndex ? "true" : undefined}
-                        onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => chooseSlash(id)}>
-                        {labels[id]}
-                    </Button>
-                {/each}
-            {/if}
-        </div>
-    {/if}
 </div>
 
 <style>
@@ -587,8 +639,11 @@
     .editor-surface :global(td), .editor-surface :global(th) { border: 1px solid var(--border); min-width: 4rem; padding: .35rem; position: relative; }
     .editor-surface :global(th) { background: var(--muted); font-weight: 600; }
     .editor-surface :global(.selectedCell::after) { content: ""; position: absolute; inset: 0; background: var(--accent); opacity: .35; pointer-events: none; }
-    .slash-menu { display: grid; gap: var(--milo-space-1); max-height: 16rem; overflow: auto; padding: var(--milo-space-2); border-top: 1px solid var(--border); background: var(--background); }
-    .slash-heading { color: var(--muted-foreground); font-size: .85em; }
+    .formatting-menu, .slash-menu { position: absolute; z-index: 3; color: var(--popover-foreground); background: var(--popover); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-md); }
+    .formatting-menu { left: clamp(5rem, var(--format-x), calc(100% - 5rem)); transform: translate(-50%, calc(-100% - .25rem)); }
+    .slash-menu { inset-inline-start: .75rem; margin-block-start: 1.65rem; width: min(17rem, calc(100% - 1.5rem)); display: grid; gap: var(--milo-space-1); max-height: 16rem; overflow: auto; padding: var(--milo-space-2); }
+    .with-block-actions .slash-menu { inset-inline-start: 3.25rem; width: min(17rem, calc(100% - 4rem)); }
+    .slash-heading { padding-inline: var(--milo-space-2); color: var(--muted-foreground); font-size: .85em; }
     .slash-menu :global([data-slot="button"]) { justify-content: flex-start; }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     .reference-fields { display: grid; gap: var(--milo-space-2); padding: var(--milo-space-2); border-top: 1px solid var(--border); }

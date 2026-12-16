@@ -12,6 +12,7 @@
         "./slash-commands": "./src/slash-commands.ts"
     },
     "dependencies": {
+        "@lucide/svelte": "catalog:",
         "@milo-platform/plugin-ui": "workspace:*",
         "@milo-platform/ui": "workspace:*",
         "@tiptap/core": "catalog:",

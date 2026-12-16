@@ -3,18 +3,21 @@ import { closeHistory } from "@tiptap/pm/history";
 import type { EditorState } from "@tiptap/pm/state";
 import { validReference, validCollectionEmbed } from "./extensions.ts";
 
+export const slashGroups = ["text", "structure", "resources"] as const;
+export type SlashGroup = typeof slashGroups[number];
+
 export const slashCommands = [
-    { id: "paragraph", keywords: "paragraph text" },
-    { id: "heading1", keywords: "heading h1 title" },
-    { id: "heading2", keywords: "heading h2 subtitle" },
-    { id: "heading3", keywords: "heading h3" },
-    { id: "bullets", keywords: "bullet list unordered" },
-    { id: "ordered", keywords: "numbered ordered list" },
-    { id: "quote", keywords: "quote blockquote" },
-    { id: "code", keywords: "code block" },
-    { id: "table", keywords: "table rows columns" },
-    { id: "reference", keywords: "reference link resource" },
-    { id: "collection", keywords: "collection embed database коллекция коллекцию база данных" },
+    { id: "paragraph", group: "text", keywords: "paragraph text" },
+    { id: "heading1", group: "text", keywords: "heading h1 title" },
+    { id: "heading2", group: "text", keywords: "heading h2 subtitle" },
+    { id: "heading3", group: "text", keywords: "heading h3" },
+    { id: "bullets", group: "structure", keywords: "bullet list unordered" },
+    { id: "ordered", group: "structure", keywords: "numbered ordered list" },
+    { id: "quote", group: "structure", keywords: "quote blockquote" },
+    { id: "code", group: "structure", keywords: "code block" },
+    { id: "table", group: "structure", keywords: "table rows columns" },
+    { id: "reference", group: "resources", keywords: "reference link resource" },
+    { id: "collection", group: "resources", keywords: "collection embed database коллекция коллекцию база данных" },
 ] as const;
 
 export type SlashCommandID = typeof slashCommands[number]["id"];

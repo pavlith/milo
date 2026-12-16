@@ -1,4 +1,4 @@
-import { matchSlash, insertCollectionAtParagraph } from "../src/slash-commands.ts";
+import { filterSlash, matchSlash, moveSlash, slashCommands, slashGroups, insertCollectionAtParagraph } from "../src/slash-commands.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getSchema } from "@tiptap/core";
@@ -206,4 +206,14 @@ test("table width validation supports unmeasured merged columns and preserves ch
         invalid.content[0].content[0].content[0].attrs = {...cell.attrs, colwidth: widths};
         assert.throws(() => checkedContent({version: 1, content: invalid}));
     }
+});
+
+test("slash commands keep a shared order for category display, search and keyboard selection", () => {
+    const labels = Object.fromEntries(slashCommands.map(item => [item.id, item.id === "heading2" ? "Заголовок 2" : item.id]));
+    const grouped = slashGroups.flatMap(group => slashCommands.filter(item => item.group === group).map(item => item.id));
+    const all = filterSlash("", labels);
+    assert.deepEqual(grouped, all);
+    assert.deepEqual(filterSlash("заголовок 2", labels), ["heading2"]);
+    assert.deepEqual(filterSlash("база данных", labels), ["collection"]);
+    assert.equal(all[moveSlash(0, -1, all.length)], "collection");
 });

@@ -336,6 +336,9 @@ importers:
 
   pkgs/editor:
     dependencies:
+      '@lucide/svelte':
+        specifier: 'catalog:'
+        version: 1.93.0(svelte@5.61.1)
       '@milo-platform/plugin-ui':
         specifier: workspace:*
         version: link:../../sdk/typescript

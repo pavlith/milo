@@ -52,3 +52,9 @@ Editor tests cover copied nested blocks, fresh IDs, references, embeds, invalid 
 The shared editor enables ProseMirror column resizing. Pages adds column insertion, row and column deletion, and header-row toggling. The readonly editor displays persisted widths and excludes resize interactions. The Go and TypeScript validators agree on table-cell spans, alignment and bounded column widths, including zero for an unmeasured column in a merged cell.
 
 Pages Go vet, Go tests, Svelte diagnostics, editor lifecycle tests, localization validation and Linux package assembly passed. Chromium exercised resizing a column with pointer input and adding a column in packaged Pages with a simulated host bridge. Native WebKitGTK acceptance remains pending.
+
+### P01b.3 — Slash menu and floating formatting
+
+The shared editor anchors slash commands near the active block and groups them into text, structure and resources. Existing search matches localized labels and command keywords. Visible options include Lucide icons, and keyboard navigation follows the displayed order and scrolls the active command into view. Bold and italic appear beside a text selection and remain available in the main toolbar at a collapsed cursor.
+
+The root frozen-lockfile install, Pages package assembly, EN/RU checks and Workbench Svelte checks passed. The editor tests cover grouped ordering, localized search and keyboard wrap. Chromium exercised categorized commands and applying bold from the floating toolbar in packaged Pages with a simulated host bridge.
