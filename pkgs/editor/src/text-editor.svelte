@@ -23,9 +23,9 @@
     import { Button } from "@milo-platform/ui/button";
     import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@milo-platform/ui/dropdown-menu";
     import { BlockClipboard } from "./block-clipboard.ts";
-    import { blockAction, blockAt, moveBlocks, selectedBlocks, setBlockBackground, turnBlocksInto, type BlockAction, type BlockType } from "./block-actions.ts";
+    import { blockAction, blockAt, moveBlocks, selectedBlocks, setBlockBackground, setAttachmentLayout, turnBlocksInto, type BlockAction, type BlockType } from "./block-actions.ts";
     import { Input } from "@milo-platform/ui/input";
-    import { backgroundBlockTypes, editorColors, validReference, validCollectionEmbed, type EditorColor } from "./extensions.ts";
+    import { backgroundBlockTypes, editorColors, validReference, validCollectionEmbed, attachmentLayout, type AttachmentLayout, type EditorColor } from "./extensions.ts";
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
     import { hostedResourceReference, hostedResourceAttachment, type ResourceReferenceMount } from "./reference-node-view.ts";
     import { isAddressableBlock, validBlockID } from "@milo-platform/editor/blocks";
@@ -52,12 +52,13 @@
         mountCollectionEmbed?: CollectionEmbedMount;
         mountResourceReference?: ResourceReferenceMount;
         mountResourceAttachment?: ResourceReferenceMount;
+        attachmentLabels?: Record<"width" | "align" | "left" | "center" | "right" | "caption", string>;
         collectionPicker?: Snippet<[(collectionId: string, viewId: string | null) => boolean, () => void]>;
         attachmentPicker?: Snippet<[(uri: string, label: string) => boolean, () => void, "attachment" | "image" | "file", File | undefined]>;
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string; attachment?: string; image?: string; file?: string; transferSingle?: string; transferPosition?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, collectionPicker, attachmentPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, attachmentLabels, collectionPicker, attachmentPicker }: Props = $props();
     let element: HTMLElement;
     let body: HTMLDivElement;
     let slashMenuElement = $state<HTMLDivElement>();
@@ -291,6 +292,21 @@
             return true;
         }
         return false;
+    }
+
+    let selectedAttachment = $derived.by(() => {
+        void transaction;
+        const selection = editor?.state.selection;
+        return selection instanceof NodeSelection && selection.node.type.name === "resourceAttachment"
+            ? { position: selection.from, id: selection.node.attrs.blockId, ...attachmentLayout(selection.node.attrs) } : undefined;
+    });
+    function updateAttachment(expected: NonNullable<typeof selectedAttachment>, changes: Partial<AttachmentLayout>) {
+        if (!editor?.isEditable || !editable) return;
+        const selection = editor.state.selection;
+        if (!(selection instanceof NodeSelection) || selection.node.type.name !== "resourceAttachment" ||
+            selection.from !== expected.position || selection.node.attrs.blockId !== expected.id) return;
+        const tr = setAttachmentLayout(editor.state, changes);
+        if (tr) editor.view.dispatch(tr);
     }
 
     function selectedReference(): string | undefined {
@@ -660,6 +676,30 @@
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().undo().run()}>{labels.undo}</Button>
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().redo().run()}>{labels.redo}</Button>
         </Toolbar>
+        {#if attachmentLabels && selectedAttachment && !pendingPicker}
+            {@const selected = selectedAttachment}
+            {#key selected.id ?? selected.position}
+                <div class="attachment-layout">
+                    <label>{attachmentLabels.width}
+                        <input type="range" min="25" max="100" step="1" value={selected.width}
+                            onchange={(event) => updateAttachment(selected, { width: event.currentTarget.valueAsNumber })} />
+                        <small>{selected.width}%</small>
+                    </label>
+                    <div class="attachment-align" role="group" aria-label={attachmentLabels.align}>
+                        {#each ["left", "center", "right"] as align}
+                            <Button size="sm" variant={selected.align === align ? "secondary" : "outline"}
+                                aria-pressed={selected.align === align}
+                                onmousedown={(event: MouseEvent) => event.preventDefault()}
+                                onclick={() => updateAttachment(selected, { align: align as AttachmentLayout["align"] })}>{attachmentLabels[align as AttachmentLayout["align"]]}</Button>
+                        {/each}
+                    </div>
+                    <label>{attachmentLabels.caption}
+                        <Input value={selected.caption} maxlength={512}
+                            onchange={(event) => updateAttachment(selected, { caption: event.currentTarget.value })} />
+                    </label>
+                </div>
+            {/key}
+        {/if}
         {#if pendingPicker?.kind === "collection" && collectionPicker}
             {@render collectionPicker(chooseCollection, cancelPicker)}
         {:else if pendingPicker && pendingPicker.kind !== "collection" && attachmentPicker}
@@ -758,6 +798,10 @@
     .with-block-actions { padding-inline-start: 2.5rem; }
     .block-actions { position: absolute; inset-inline-start: var(--milo-space-1); display: flex; z-index: 1; }
     .block-actions :global(.block-handle) { cursor: grab; }
+    .attachment-layout { display: flex; flex-wrap: wrap; align-items: end; gap: var(--milo-space-2); padding: var(--milo-space-2); }
+    .attachment-layout label { display: grid; gap: var(--milo-space-1); min-width: 0; }
+    .attachment-align { display: flex; gap: var(--milo-space-1); }
+    .editor-surface :global(.milo-attachment-caption) { color: var(--muted-foreground); overflow-wrap: anywhere; white-space: pre-wrap; font-size: .875em; }
     .block-drop-line { position: absolute; inset-inline: 3.25rem .75rem; border-block-start: 2px solid var(--ring); pointer-events: none; z-index: 1; }
     .editor-surface[data-placeholder]::after { content: attr(data-placeholder); position: absolute; inset-block-start: 1.1rem; inset-inline-start: 3.25rem; color: var(--muted-foreground); pointer-events: none; }
     .editor-surface { padding: .75rem; overflow: auto; }

@@ -6,7 +6,7 @@ import { Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import { columnResizing } from "@tiptap/pm/tables";
 import { blockIDs } from "@milo-platform/editor/blocks";
-import { BlockIdentity, ResourceReference, ResourceAttachment, CollectionEmbed, Callout, Column, ColumnLayout, Details, DetailsContent, DetailsSummary, TextColor, Highlight, BlockBackground, validEditorColor, validReference, validCollectionEmbed } from "./extensions.ts";
+import { BlockIdentity, ResourceReference, ResourceAttachment, CollectionEmbed, Callout, Column, ColumnLayout, Details, DetailsContent, DetailsSummary, TextColor, Highlight, BlockBackground, validEditorColor, validReference, validCollectionEmbed, validAttachmentLayout } from "./extensions.ts";
 import { parseDocument, serializeDocument, type Node, type RichDocument, type Attributes } from "@milo-platform/editor/document";
 
 const cellMinWidth = 64;
@@ -55,7 +55,7 @@ function inspect(node: Node, schema: Schema) {
     if (node.type === "resourceReference" && !validReference(attrs.uri, attrs.label)) invalid();
     if (["callout", "horizontalRule", "columnLayout", "column", "details", "detailsSummary", "detailsContent", "resourceAttachment"].includes(node.type) && node.marks !== undefined) invalid();
     if (node.type === "resourceAttachment" &&
-        (node.content?.length !== 1 || node.content[0].type !== "resourceReference" ||
+        (!validAttachmentLayout(attrs) || node.content?.length !== 1 || node.content[0].type !== "resourceReference" ||
             node.content[0].marks !== undefined)) invalid();
     if (node.type === "horizontalRule" && node.content !== undefined) invalid();
     if (node.type === "collectionEmbed" &&

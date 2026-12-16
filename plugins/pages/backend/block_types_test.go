@@ -179,3 +179,17 @@ func TestResourceAttachmentValidationAndRelations(t *testing.T) {
 		}
 	}
 }
+
+func TestResourceAttachmentLayout(t *testing.T) {
+	atom := `{"type":"resourceReference","attrs":{"uri":"milo://pavlith.drive/entry/file","label":"File"}}`
+	body := func(attrs string) json.RawMessage {
+		return json.RawMessage(`{"version":1,"content":{"type":"doc","content":[{"type":"resourceAttachment","attrs":` + attrs + `,"content":[` + atom + `]}]}}`)
+	}
+	for _, attrs := range []string{`{}`, `{"width":75,"align":"center","caption":"Diagram"}`, `{"width":25,"align":"right","caption":""}`} {
+		if err := ValidateContent(body(attrs)); err != nil { t.Fatalf("valid layout rejected: %s: %v", attrs, err) }
+	}
+	for _, attrs := range []string{`{"width":24}`, `{"width":101}`, `{"width":50.5}`, `{"width":"50%"}`,
+		`{"align":"url(x)"}`, `{"align":[]}`, `{"caption":null}`, `{"caption":"bad\u0000"}`, `{"caption":"` + strings.Repeat("x", 513) + `"}`} {
+		if err := ValidateContent(body(attrs)); err == nil { t.Fatalf("invalid layout accepted: %s", attrs) }
+	}
+}

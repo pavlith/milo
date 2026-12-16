@@ -54,6 +54,21 @@ export const ResourceReference = Node.create({
 
 // The block reuses the inline reference atom and its host-owned live preview.
 // It is not a file store, does not fetch bytes, and never imports IDs from HTML.
+export type AttachmentLayout = { width: number; align: "left" | "center" | "right"; caption: string };
+export function validAttachmentLayout(attrs: Record<string, unknown>): boolean {
+    const { width, align, caption } = attrs;
+    return (width === undefined || typeof width === "number" && Number.isInteger(width) && width >= 25 && width <= 100) &&
+        (align === undefined || align === "left" || align === "center" || align === "right") &&
+        (caption === undefined || typeof caption === "string" && caption.length <= 512 &&
+            !/[\p{Cc}\p{Cs}]/u.test(caption));
+}
+
+export function attachmentLayout(attrs: Record<string, unknown>): AttachmentLayout {
+    if (!validAttachmentLayout(attrs)) throw Error("Invalid attachment layout");
+    return { width: (attrs.width ?? 100) as number, align: (attrs.align ?? "left") as AttachmentLayout["align"],
+        caption: (attrs.caption ?? "") as string };
+}
+
 export const ResourceAttachment = Node.create({
     name: "resourceAttachment",
     group: "block",
@@ -63,8 +78,15 @@ export const ResourceAttachment = Node.create({
     isolating: true,
     marks: "",
     parseHTML() { return []; },
+    addAttributes() {
+        return {
+            width: { default: 100, rendered: false },
+            align: { default: "left", rendered: false },
+            caption: { default: "", rendered: false },
+        };
+    },
     renderHTML() { return ["div", { "data-milo-attachment": "", contenteditable: "false" }, 0]; },
-    renderText({ node }) { return node.firstChild?.attrs.label as string ?? ""; },
+    renderText({ node }) { return [node.firstChild?.attrs.label ?? "", node.attrs.caption ?? ""].filter(Boolean).join("\\n"); },
 });
 
 // Embedded collections reference the domain store; they never contain records

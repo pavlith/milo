@@ -1,4 +1,4 @@
-import { backgroundBlockTypes, type EditorColor } from "./extensions.ts";
+import { backgroundBlockTypes, attachmentLayout, validAttachmentLayout, type AttachmentLayout, type EditorColor } from "./extensions.ts";
 import { Fragment, type Node } from "@tiptap/pm/model";
 import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
@@ -112,4 +112,18 @@ export function setBlockBackground(state: EditorState, background: EditorColor |
         position += node.nodeSize;
     }
     if (tr.docChanged) return tr;
+}
+
+/** Change only presentation attributes on a selected attachment. */
+export function setAttachmentLayout(state: EditorState, changes: Partial<AttachmentLayout>): Transaction | undefined {
+    const { selection } = state;
+    if (!(selection instanceof NodeSelection) || selection.node.type.name !== "resourceAttachment" ||
+        Object.keys(changes).some(key => !["width", "align", "caption"].includes(key))) return;
+    const attrs = { ...attachmentLayout(selection.node.attrs), ...changes };
+    if (!validAttachmentLayout(attrs)) return;
+    const previous = attachmentLayout(selection.node.attrs);
+    if (previous.width === attrs.width && previous.align === attrs.align && previous.caption === attrs.caption) return;
+    const tr = closeHistory(state.tr).setNodeMarkup(selection.from, undefined, { ...selection.node.attrs, ...attrs });
+    tr.setSelection(NodeSelection.create(tr.doc, selection.from));
+    return tr;
 }

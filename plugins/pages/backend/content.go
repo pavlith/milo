@@ -194,8 +194,23 @@ func validTaskContent(kind string, node, attrs map[string]any) bool {
 // Attachments contain exactly one existing reference atom. They must not
 // introduce a second resource address, executable content or file payload.
 func validResourceAttachment(node, attrs map[string]any) bool {
-	if !only(attrs, "blockId") {
+	if !only(attrs, "blockId", "width", "align", "caption") {
 		return false
+	}
+	if width, exists := attrs["width"]; exists && !contentInteger(width, 25, 100) {
+		return false
+	}
+	if raw, exists := attrs["align"]; exists {
+		align, ok := raw.(string)
+		if !ok || (align != "left" && align != "center" && align != "right") {
+			return false
+		}
+	}
+	if raw, exists := attrs["caption"]; exists {
+		caption, ok := raw.(string)
+		if !ok || !utf8.ValidString(caption) || len(utf16.Encode([]rune(caption))) > 512 || strings.IndexFunc(caption, unicode.IsControl) >= 0 {
+			return false
+		}
 	}
 	if _, marked := node["marks"]; marked {
 		return false

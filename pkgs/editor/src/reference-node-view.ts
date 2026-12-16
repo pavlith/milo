@@ -1,5 +1,5 @@
 import type { NodeViewRenderer } from "@tiptap/core";
-import { ResourceReference, ResourceAttachment, validReference } from "./extensions.ts";
+import { ResourceReference, ResourceAttachment, validReference, attachmentLayout } from "./extensions.ts";
 
 export type ResourceReferenceMount = (element: HTMLElement, uri: string, label: string) => () => void;
 
@@ -38,15 +38,31 @@ export function attachmentNodeView(mount: ResourceReferenceMount): NodeViewRende
         dom.dataset.miloAttachment = "";
         dom.contentEditable = "false";
         const { uri, label } = node.firstChild?.attrs ?? {};
+        const content = document.createElement("div");
+        content.className = "milo-attachment-content";
+        const caption = document.createElement("div");
+        caption.className = "milo-attachment-caption";
+        dom.append(content, caption);
+        function applyLayout(value: typeof node) {
+            const layout = attachmentLayout(value.attrs);
+            dom.style.width = layout.width + "%";
+            dom.style.marginLeft = layout.align === "left" ? "0" : "auto";
+            dom.style.marginRight = layout.align === "right" ? "0" : "auto";
+            caption.textContent = layout.caption;
+            caption.hidden = !layout.caption;
+        }
+        applyLayout(node);
         let dispose: (() => void) | undefined;
         try {
             if (!validReference(uri, label)) throw Error("Invalid attachment");
-            dispose = mount(dom, uri, label);
-        } catch { dom.textContent = typeof label === "string" ? label : ""; }
+            dispose = mount(content, uri, label);
+        } catch { content.textContent = typeof label === "string" ? label : ""; }
         return {
             dom,
             update(next) {
-                return next.type === node.type && next.firstChild?.attrs.uri === uri && next.firstChild?.attrs.label === label;
+                if (next.type !== node.type || next.firstChild?.attrs.uri !== uri || next.firstChild?.attrs.label !== label) return false;
+                applyLayout(next);
+                return true;
             },
             selectNode() { dom.classList.add("ProseMirror-selectednode"); },
             deselectNode() { dom.classList.remove("ProseMirror-selectednode"); },

@@ -34,6 +34,7 @@
         insertReference: t("insertReference"), paragraph: t("paragraph"), heading1: t("heading1"), heading2: t("heading2"),
         heading3: t("heading3"), collection: t("embedInsert"), attachment: t("editorAttachment"), image: t("editorImage"), file: t("editorFile"), transferSingle: t("editorTransferSingle"), transferPosition: t("editorTransferPosition"), slashMenu: t("slashMenu"), slashEmpty: t("slashEmpty"), cancel: t("cancel"),
     });
+    let attachmentLabels = $derived({ width: t("editorAttachmentWidth"), align: t("editorAttachmentAlign"), left: t("editorAttachmentLeft"), center: t("editorAttachmentCenter"), right: t("editorAttachmentRight"), caption: t("editorAttachmentCaption") });
     let colorLabels = $derived({
         colors: t("editorColors"), textColor: t("editorTextColor"), highlight: t("editorHighlight"), background: t("editorBackground"),
         blue: t("editorBlue"), green: t("editorGreen"), amber: t("editorAmber"), red: t("editorRed"), clear: t("editorColorDefault"),
@@ -387,7 +388,7 @@
                     retry: t("retry"), cancel: t("cancel") }}
                 disabled={!canMoveBlock} onPick={moveToTarget} onCancel={() => { movePicker = undefined; }} />
         {/if}
-        <TextEditor {mountCollectionEmbed} {mountResourceReference} {mountResourceAttachment} bind:this={textEditor} bind:content editable={!busy && !embedDrafts} {labels} {blockLabels} {tableLabels} {slashLabels} {colorLabels}
+        <TextEditor {mountCollectionEmbed} {mountResourceReference} {mountResourceAttachment} bind:this={textEditor} bind:content editable={!busy && !embedDrafts} {labels} {blockLabels} {tableLabels} {slashLabels} {colorLabels} {attachmentLabels}
             moveToPage={{ label: t("moveBlockToPage"), enabled: canMoveBlock, run: selectMoveTarget }} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
             {#snippet collectionPicker(choose, cancel)}
                 <CollectionPicker client={collections} {locale} {choose} {cancel} />

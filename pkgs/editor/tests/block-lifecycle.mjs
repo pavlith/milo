@@ -5,7 +5,7 @@ import { getSchema } from "@tiptap/core";
 import { AllSelection, EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { history, undo, redo } from "@tiptap/pm/history";
 import { editorKit, checkedContent } from "../src/schema.ts";
-import { blockAction, moveBlocks, selectedBlocks, setBlockBackground, turnBlocksInto } from "../src/block-actions.ts";
+import { blockAction, moveBlocks, selectedBlocks, setBlockBackground, setAttachmentLayout, turnBlocksInto } from "../src/block-actions.ts";
 import { serializeBlocks, deserializeBlocks, pasteBlocks } from "../src/block-clipboard.ts";
 import { BlockIdentity } from "../src/extensions.ts";
 import { assignBlockIDs, blockIDs } from "../src/blocks.ts";
@@ -357,4 +357,36 @@ test("attachment insertion preserves an existing paragraph ID and reuses the can
     assert.equal(copied.firstChild.attrs.uri, uri);
     saved.content.content[1].content = [];
     assert.throws(() => checkedContent(saved));
+});
+
+test("attachment layout changes preserve identity, target, history and copy semantics", () => {
+    const uri = "milo://pavlith.drive/entry/" + third;
+    const atom = schema.nodes.resourceReference.create({ uri, label: "Diagram" });
+    const attachment = schema.nodes.resourceAttachment.create({ blockId: first }, atom);
+    let state = stateFor(attachment);
+    state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 0)));
+    const change = setAttachmentLayout(state, { width: 65, align: "center", caption: "Architecture" });
+    assert.ok(change);
+    state = state.apply(change);
+    assert.deepEqual(ids(state), [first]);
+    assert.equal(state.doc.firstChild.firstChild.attrs.uri, uri);
+    assert.equal(state.doc.firstChild.attrs.width, 65);
+    assert.equal(state.doc.firstChild.attrs.caption, "Architecture");
+    assert.equal(setAttachmentLayout(state, { width: 200 }), undefined);
+    assert.equal(setAttachmentLayout(state, { blockId: second }), undefined);
+    const copy = deserializeBlocks(serializeBlocks(state), schema).firstChild;
+    assert.equal(copy.attrs.blockId, null);
+    assert.equal(copy.attrs.width, 65);
+    assert.equal(copy.attrs.caption, "Architecture");
+    assert.ok(undo(state, tr => { state = state.apply(tr); }));
+    assert.equal(state.doc.firstChild.attrs.width, 100);
+    assert.ok(redo(state, tr => { state = state.apply(tr); }));
+    assert.equal(state.doc.firstChild.attrs.width, 65);
+    const json = { version: 1, content: state.doc.toJSON() };
+    checkedContent(json);
+    for (const attrs of [{width: 20}, {align: "bad"}, {caption: "x".repeat(513)}, {caption: null}]) {
+        const bad = structuredClone(json);
+        Object.assign(bad.content.content[0].attrs, attrs);
+        assert.throws(() => checkedContent(bad));
+    }
 });

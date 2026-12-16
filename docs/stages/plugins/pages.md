@@ -130,3 +130,9 @@ Folder destination choice, larger imports, cloud import, drag/drop, paste, resiz
 A shared editor capture path recognizes native File objects from clipboard and drag/drop, never URLs, HTML or Milo block clipboard formats. A single file pre-fills the existing attachment import panel; provider selection and Import and attach remain explicit. Drops resolve the target paragraph; readonly, unsupported positions, multiple files and pending pickers cannot start another import. The existing document/selection snapshot prevents stale attachment insertion. No new transport, persistence or permissions.
 
 Initial scope: one file at a time, supported paragraph containers, current 1 MiB import limit. Desktop native clipboard and drag/drop acceptance, multiple-file batching, resize and captions remain pending.
+
+### P01c.8–P01c.9d.4 — Attachment layout controls (verification pending)
+
+Selected attachments expose a width slider (25–100%), left/center/right alignment and a plain-text caption (512 UTF-16 code units). Attributes are validated by the shared editor and Go backend. Each committed edit is undoable, preserves the existing block ID and reference target, and updates the node view without remounting the media loader. Clipboard copies retain layout but receive a fresh block ID. Existing attachments use 100% width, left alignment and empty caption. No CSS strings, URLs or markup enter layout attributes.
+
+Direct pointer handles on images and native acceptance remain pending.
