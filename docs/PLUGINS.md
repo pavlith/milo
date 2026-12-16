@@ -106,7 +106,7 @@ Menus can contribute sections, groups, submenus, items and separators. A child c
 
 Build the backend as a separate executable using [the Go SDK](../sdk/go/). When building against this checkout, use `github.com/pavlith/milo/sdk/go` with a local Go module replacement pointing to `sdk/go`. The Go SDK uses the standard library. In this repository the root pnpm workspace supplies the TypeScript SDK via `workspace:*`; use the single root lockfile and `task deps` for pinned dependencies. See the [standalone Contacts package](stages/plugins/contact.md) for a buildable consumer.
 
-The Go SDK package `local` binds a private store to owned action, query and search handlers on both transports. Plugins supply their SQLite driver. Call `OpenSQLite(ctx, dir, file, baseline, schema, migrations...)` with the initial release schema and an ordered list of subsequent migrations. The helper enables foreign keys and WAL, initializes an empty database or advances a supported version in a transaction, and rejects incompatible versions without deleting data. Mail retains its separate credential and SMTP recovery lifecycle. [SQLite baselines](stages/desktop/lc13.md#sqlite-baselines)
+The Go SDK package `local` binds a private store to owned action, query and search handlers on both transports. Plugins supply their SQLite driver. Call `OpenSQLite(ctx, dir, file, schema, migrations...)` with the release schema at version 1 and an ordered list of subsequent migrations. The helper enables foreign keys and WAL, initializes an empty database or advances a supported version in a transaction, and rejects incompatible versions without deleting data. Mail retains its separate credential and SMTP recovery lifecycle. [SQLite baselines](stages/desktop/lc13.md#sqlite-baselines)
 
 The process communicates via UTF-8 JSON-RPC 2.0 over stdin and stdout, with one JSON object per line, positive integer request IDs and a 256 KiB frame limit. Reserve stdout for protocol messages. Stderr is diagnostic output and the host does not ingest it as authorized Logger messages. The host sends `extension/initialize` with its API version, assigned session, package ID, granted permissions and data directory. The backend echoes the API version and session. After registering the native catalogs, the host sends `extension/activate`. Desktop and Android Workbench surfaces are published only after the backend commit succeeds; if UI registration then fails, the host rejects and tears down the activation. The host dispatches `action/invoke`, `search/query` and `task/run` to SDK handlers. `$/cancelRequest` forwards cancellation to a handler context. Handshake, invocation, query and graceful shutdown have deadlines. On shutdown the host sends `extension/shutdown` and terminates the Linux process group if it remains running.
 
@@ -282,7 +282,7 @@ budget before transmission.
 
 A resource reference provider can declare `presentation` with a literal
 `title`, optional `titleKey` in its existing locale dictionaries and optional
-`icon` token (standard contribution icons or `table`). Titles are bounded
+`icon` token from the standard contribution icon set, which includes `table`. Titles are bounded
 plain text (160 UTF-8 bytes). The host resolves English/Russian labels with
 English fallback and returns them with owner/type and supported operations
 in discovery. These are public presentation hints, never authorization.
@@ -341,7 +341,7 @@ its input validation, storage and editor actions.
 
 ## Initial release profiles
 
-The first public release uses the canonical `plugins` directory in the assigned data root. Pre-release `extensions` directories and retired first-party grants are not migrated or recognized. Use a fresh profile and current plugin builds. The Tasks schema creates canonical resource links directly; pre-release databases with the old provider-specific version-8 link table are not upgraded (activation fails without deleting the data). Existing canonical version-9 Tasks databases remain supported. Milo does not rename, merge or delete old profiles automatically.
+The first public release uses the canonical `plugins` directory in the assigned data root. Incompatible SQLite profile versions stop plugin activation with a schema diagnostic. Use a separate data root for current plugin builds and retain the original profile with the release that created it. [Supported SQLite baselines](stages/desktop/lc13.md#sqlite-baselines)
 
 The runtime management action is `milo.plugins.manage`, the catalog event is `milo:plugins-changed`, and the SDK package is `@milo-platform/plugin-ui`. The canonical isolated UI stylesheet is `@milo-platform/ui/plugin.css`.
 

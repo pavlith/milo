@@ -4,14 +4,44 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
+
+func TestDesktopActivationReportsPreReleaseSchema(t *testing.T) {
+	ctx, dir := t.Context(), t.TempDir()
+	const file = "contacts.sqlite"
+	const previous = schema + cardDAVSchema
+	db, err := local.OpenSQLite(ctx, dir, file, previous)
+	must(t, err)
+	_, err = db.ExecContext(ctx, "INSERT INTO contact_groups (id,name,name_key,revision) VALUES ('g','Saved','saved',1); PRAGMA application_id=0; PRAGMA user_version=2")
+	must(t, err)
+	must(t, db.Close())
+
+	err = DesktopHandler().Activate(ctx, nil, protocol.Init{ID: ID, DataDir: dir})
+	var failure *protocol.Error
+	if !errors.As(err, &failure) || failure.Code != protocol.Incompatible ||
+		!strings.Contains(failure.Message, "schema version 2 (missing release database identifier)") {
+		t.Fatalf("expected a safe schema diagnostic, got %v", err)
+	}
+
+	db, err = sql.Open("sqlite", filepath.Join(dir, file))
+	must(t, err)
+	defer db.Close()
+	var name string
+	must(t, db.QueryRowContext(ctx, "SELECT name FROM contact_groups WHERE id='g'").Scan(&name))
+	if name != "Saved" {
+		t.Fatalf("rejected profile changed: %q", name)
+	}
+}
 
 func TestSQLiteMigrationRollbackAndJournalMode(t *testing.T) {
 	ctx := t.Context()
@@ -19,7 +49,7 @@ func TestSQLiteMigrationRollbackAndJournalMode(t *testing.T) {
 	const baseline = "CREATE TABLE sample (id INTEGER PRIMARY KEY)"
 	const upgrade = "ALTER TABLE sample ADD COLUMN label TEXT NOT NULL DEFAULT ''"
 	open := func(migrations ...string) (*sql.DB, error) {
-		return local.OpenSQLite(ctx, dir, "test #.sqlite", 3, baseline, migrations...)
+		return local.OpenSQLite(ctx, dir, "test #.sqlite", baseline, migrations...)
 	}
 	if db, err := open(upgrade, "INVALID SQL"); err == nil {
 		db.Close()
@@ -44,7 +74,7 @@ func TestSQLiteMigrationRollbackAndJournalMode(t *testing.T) {
 	must(t, db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
 	must(t, db.QueryRowContext(ctx, "PRAGMA journal_mode").Scan(&mode))
 	must(t, db.QueryRowContext(ctx, "PRAGMA foreign_keys").Scan(&foreignKeys))
-	if id != 7 || version != 3 || mode != "wal" || foreignKeys != 1 {
+	if id != 7 || version != 1 || mode != "wal" || foreignKeys != 1 {
 		t.Fatalf("reopened row %d, schema %d, journal %s, foreign keys %d", id, version, mode, foreignKeys)
 	}
 	must(t, db.Close())
@@ -54,7 +84,7 @@ func TestSQLiteMigrationRollbackAndJournalMode(t *testing.T) {
 	var label string
 	must(t, db.QueryRowContext(ctx, "SELECT label FROM sample WHERE id=7").Scan(&label))
 	must(t, db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
-	if version != 4 || label != "" {
+	if version != 2 || label != "" {
 		t.Fatalf("upgraded schema %d with label %q", version, label)
 	}
 }

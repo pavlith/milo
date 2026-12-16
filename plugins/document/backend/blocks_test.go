@@ -1,7 +1,9 @@
 package backend
 
 import (
+	"database/sql"
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -84,18 +86,18 @@ func TestBlockAllocationAndIdentityLifecycle(t *testing.T) {
 func TestPreReleaseDocumentProfileIsRejected(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", 1, schema)
+	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema)
 	must(t, err)
 	id := strings.Repeat("a", 32)
 	body := `{"version":1,"content":{"type":"doc","content":[{"type":"paragraph"}]}}`
-	_, err = db.ExecContext(ctx, "INSERT INTO documents(id,title,title_key,content,revision,created,updated) VALUES(?,?,?,?,7,1,2)", id, "Old", "old", body)
+	_, err = db.ExecContext(ctx, "INSERT INTO documents(id,title,title_key,content,revision,created,updated) VALUES(?,?,?,?,7,1,2); PRAGMA application_id=0", id, "Old", "old", body)
 	must(t, err)
 	must(t, db.Close())
 	if store, err := Open(ctx, dir); err == nil {
 		store.Close()
 		t.Fatal("pre-release profile accepted")
 	}
-	db, err = local.OpenSQLite(ctx, dir, "documents.sqlite", 1, schema)
+	db, err = sql.Open("sqlite", filepath.Join(dir, "documents.sqlite"))
 	must(t, err)
 	defer db.Close()
 	var saved string

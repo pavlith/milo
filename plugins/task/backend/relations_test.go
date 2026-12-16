@@ -1,7 +1,9 @@
 package backend
 
 import (
+	"database/sql"
 	"fmt"
+	"path/filepath"
 	"testing"
 
 	"github.com/pavlith/milo/sdk/go/local"
@@ -99,7 +101,7 @@ func TestCanonicalResourceLinksReopen(t *testing.T) {
 	}
 	var version int
 	must(t, s.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
-	if version != 10 {
+	if version != 1 {
 		t.Fatal(version)
 	}
 	var oldColumns int
@@ -119,19 +121,21 @@ CREATE TABLE task_links(
 );
 `
 	oldSchema := schema + oldLinks + indexChangesSchema
-	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", 8, oldSchema)
+	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", oldSchema)
 	must(t, err)
 	id := fmt.Sprintf("%032x", 1)
 	s := &Store{db}
 	must(t, s.Save(ctx, Task{Ref: Ref{ID: id}, Title: "Task", Status: "todo", Priority: "normal"}))
 	_, err = db.ExecContext(ctx, "INSERT INTO task_links(id,task_id,kind,target,title) VALUES(?,?,?,?,?)", fmt.Sprintf("%032x", 2), id, "mail", "42", "Subject")
 	must(t, err)
+	_, err = db.ExecContext(ctx, "PRAGMA application_id=0; PRAGMA user_version=8")
+	must(t, err)
 	must(t, db.Close())
 	if store, err := Open(ctx, dir); err == nil {
 		store.Close()
 		t.Fatal("pre-release link schema accepted")
 	}
-	db, err = local.OpenSQLite(ctx, dir, "tasks.sqlite", 8, oldSchema)
+	db, err = sql.Open("sqlite", filepath.Join(dir, "tasks.sqlite"))
 	must(t, err)
 	defer db.Close()
 	var version int

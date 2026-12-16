@@ -14,6 +14,16 @@ Run `task i18n:check` after changing Core or first-party plugin translations. It
 
 Changes to shared plugin UI or build tooling select checks for all first-party plugins. Shared Go SDK changes also select desktop plugin checks. Use `task linux:verify` to build the host and all five plugins and check binding drift. For plugin-only packaging, run `task deps` once after checkout or dependency changes, then `task plugins:package` or an individual plugin package task.
 
+To run the current workspace plugins on X11 with a separate data profile, use an alternate `XDG_DATA_HOME` and keep pnpm on its regular store:
+
+```bash
+milo_data_home=${XDG_DATA_HOME:-"$HOME/.local/share"}
+PNPM_HOME=${PNPM_HOME:-"$milo_data_home/pnpm"} \
+  XDG_DATA_HOME="$milo_data_home/milo-dev-release" task dev:x11
+```
+
+Milo creates its data under `milo-dev-release/milo-platform`. Use a profile that has the [current SQLite baselines](stages/desktop/lc13.md#sqlite-baselines).
+
 ## Token baseline
 
 For a future comparison, choose one concrete task each for a small Workbench edit, a Go module change, an Android UI adaptation, and a CI failure diagnosis. Use equivalent clean worktrees, identical prompts and acceptance checks, and the same CLI version, model, reasoning level and toolchain. Start each run independently.

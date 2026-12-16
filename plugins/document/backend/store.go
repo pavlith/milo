@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/pavlith/milo/sdk/go/local"
+	"github.com/pavlith/milo/sdk/go/protocol"
 	_ "modernc.org/sqlite"
 )
 
@@ -49,7 +50,7 @@ func (s *Store) Close() error {
 }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", 12, schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema)
+	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +61,7 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 	}
 	if missingBlocks {
 		_ = db.Close()
-		return nil, errors.New("unsupported document profile with unindexed blocks")
+		return nil, &protocol.Error{Code: protocol.Incompatible, Message: "unsupported document profile with unindexed blocks"}
 	}
 	return &Store{DB: db, drafts: make(map[string]*draft)}, nil
 }

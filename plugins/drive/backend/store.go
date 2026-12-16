@@ -62,7 +62,7 @@ type Store struct {
 }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "drive.sqlite", 5, schema+indexChangesSchema)
+	db, err := local.OpenSQLite(ctx, dir, "drive.sqlite", schema+indexChangesSchema)
 	if err != nil {
 		return nil, err
 	}

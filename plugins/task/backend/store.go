@@ -21,7 +21,7 @@ var priorities = []string{"low", "normal", "high"}
 type Store struct{ *sql.DB }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", 10, schema+labelSchema+viewsSchema+relationsSchema+resourceLinksSchema+indexChangesSchema)
+	db, err := local.OpenSQLite(ctx, dir, "tasks.sqlite", schema+labelSchema+viewsSchema+relationsSchema+resourceLinksSchema+indexChangesSchema)
 	if err != nil {
 		return nil, err
 	}

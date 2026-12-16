@@ -52,7 +52,7 @@ CREATE TABLE contact_aliases(old_id TEXT PRIMARY KEY, contact TEXT NOT NULL REFE
 `
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "contacts.sqlite", 3, schema+cardDAVSchema+indexChangesSchema)
+	db, err := local.OpenSQLite(ctx, dir, "contacts.sqlite", schema+cardDAVSchema+indexChangesSchema)
 	if err != nil {
 		return nil, err
 	}

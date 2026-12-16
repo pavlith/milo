@@ -14,19 +14,23 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
-// OpenSQLite initializes a private WAL database at the release baseline.
-// Existing databases must be at the baseline or a known later version.
-func OpenSQLite(ctx context.Context, dir, file string, baseline int, schema string, migrations ...string) (*sql.DB, error) {
-	if baseline < 1 || schema == "" {
-		return nil, errors.New("invalid database schema baseline")
+const sqliteApplicationID = 0x4d494c4f // MILO
+
+// OpenSQLite initializes a private WAL database with the release schema at
+// version 1. Each migration advances the version by one.
+func OpenSQLite(ctx context.Context, dir, file, schema string, migrations ...string) (*sql.DB, error) {
+	if schema == "" {
+		return nil, errors.New("empty database schema")
 	}
 	db, err := openSQLite(ctx, dir, file)
 	if err != nil {
 		return nil, err
 	}
-	if err := migrateSQLite(ctx, db, baseline, schema, migrations); err != nil {
+	if err := migrateSQLite(ctx, db, schema, migrations); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -42,31 +46,46 @@ func OpenSQLite(ctx context.Context, dir, file string, baseline int, schema stri
 	return db, nil
 }
 
-func migrateSQLite(ctx context.Context, db *sql.DB, baseline int, schema string, migrations []string) error {
+func migrateSQLite(ctx context.Context, db *sql.DB, schema string, migrations []string) error {
 	return Transaction(ctx, db, func(tx *sql.Tx) error {
-		var version int
+		var version, applicationID int
 		if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
 		}
-		latest := baseline + len(migrations)
-		if version == 0 {
+		if err := tx.QueryRowContext(ctx, "PRAGMA application_id").Scan(&applicationID); err != nil {
+			return err
+		}
+		latest := 1 + len(migrations)
+		switch {
+		case version == 0 && applicationID == 0:
 			var empty bool
 			if err := tx.QueryRowContext(ctx, "SELECT NOT EXISTS(SELECT 1 FROM sqlite_schema)").Scan(&empty); err != nil {
 				return err
 			}
 			if !empty {
-				return errors.New("unsupported unversioned database schema")
+				return &protocol.Error{Code: protocol.Incompatible, Message: "unsupported unversioned SQLite database"}
 			}
 			if _, err := tx.ExecContext(ctx, schema); err != nil {
 				return err
 			}
-		} else if version < baseline || version > latest {
-			return fmt.Errorf("unsupported database schema version %d (supported %d–%d)", version, baseline, latest)
+			if _, err := tx.ExecContext(ctx, "PRAGMA application_id="+strconv.Itoa(sqliteApplicationID)); err != nil {
+				return err
+			}
+		case applicationID != sqliteApplicationID:
+			return &protocol.Error{
+				Code:    protocol.Incompatible,
+				Message: fmt.Sprintf("unsupported SQLite profile with schema version %d (missing release database identifier)", version),
+			}
+		case version < 1 || version > latest:
+			return &protocol.Error{
+				Code:    protocol.Incompatible,
+				Message: fmt.Sprintf("unsupported SQLite schema version %d (supported versions 1 through %d)", version, latest),
+			}
 		}
 		if version == latest {
 			return nil
 		}
-		for _, migration := range migrations[max(0, version-baseline):] {
+		for _, migration := range migrations[max(0, version-1):] {
 			if _, err := tx.ExecContext(ctx, migration); err != nil {
 				return err
 			}

@@ -538,7 +538,7 @@ are deferred.
 
 ## LC13 — release schema and shared pickers
 
-New SQLite profiles start at the complete schema version 12. Incompatible
+New SQLite profiles start at the complete schema version 1. Incompatible
 pre-release schemas and incomplete block projections cause explicit open
 errors. Saves maintain block IDs, tombstones, collection embeds and their
 index feed within the write transaction. Saved collection views require an
