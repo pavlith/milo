@@ -6,6 +6,15 @@
 import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
 /**
+ * KnowledgeInspect is a trusted Workbench-only operation. The local user
+ * selects a canonical resource and optionally authorizes reading its direct
+ * outgoing domain links. No plugin RPC or agent action delegates to this.
+ */
+export function KnowledgeInspect(uri: string, includeRelations: boolean): $CancellablePromise<string> {
+    return $Call.ByID(836099813, uri, includeRelations);
+}
+
+/**
  * ResolveWindowClose resumes a native close only for the current request.
  */
 export function ResolveWindowClose(request: number, approved: boolean): $CancellablePromise<void> {

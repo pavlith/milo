@@ -4,6 +4,8 @@
 
 ## Active work
 
+- K03c.1 adds a trusted Desktop Knowledge inspector with explicit resource selection, local live outgoing snapshots and refresh of indexed links. Backlink verification and discovery remain follow-ups; verification pending. [Knowledge foundation](stages/desktop/knowledge.md#k03c1--desktop-resource-inspector)
+
 - K03b.2 adds on-demand outgoing task relation snapshots, Contacts/Mail/local Drive resource providers and bounded native reconciliation. No automatic index scan or UI/AI disclosure; verification pending. [Knowledge foundation](stages/desktop/knowledge.md#k03b2--domain-relation-snapshots)
 
 - K03b.1 connects Knowledge provider leases to the Desktop plugin host and adds a host-only resource lookup in My Tasks. Trusted callers can refresh one projection and reconcile authoritative deletion; relation snapshots, cross-plugin links and UI remain later work. Verification pending. [Knowledge foundation](stages/desktop/knowledge.md#k03b1--host-provider-adapter)

@@ -138,11 +138,33 @@ Verification: reconciliation and task snapshot tests added; full Go, provider
 transport and Linux acceptance remain pending. No background scan, graph UI
 or automatic mutation-triggered refresh has been added.
 
+## K03c.1 — desktop resource inspector
+
+The trusted Workbench registers a Knowledge secondary view and a header action.
+Enter a canonical resource URI and choose Inspect for minimal metadata or
+Refresh links to authorize direct outgoing provider-declared resources and
+reconcile their local index. Clicking a linked resource selects and inspects
+that resource. The native method does not enumerate every plugin object.
+It is not a plugin RPC, delegated agent action or model tool. No source body
+or model disclosure is added; the trust boundary is the local Desktop user
+and isolated plugin frames, not a multi-user ACL.
+
+Inspect returns live results from the same authorized refresh operation,
+never cached candidates, and distinguishes resolve-only providers from
+unloaded or empty snapshots. Unavailable targets cause an error rather
+than exposing stale edges. Missing targets are omitted. Cross-provider
+reads remain non-atomic. Incoming/backlink validation, resource discovery
+and mutation-triggered refresh remain future work.
+
+The committed Wails binding uses the existing method-ID convention; the
+repository generator must verify its exact output. Added inspection tests;
+Linux build, frontend check and native acceptance remain pending.
+
 ## Subsequent increments (proposed)
 
 | Stage | Scope |
 | --- | --- |
-| K03c | Authorized user-facing refresh and graph reads, alias reconciliation and indexing lifecycle |
+| K03c.2 | Resource discovery, live backlink verification, alias reconciliation and indexing lifecycle |
 | E01 | Shared editor package using selected Huly/Tiptap patterns, after dependency and license review |
 | D01–D04 | Documents plugin, durable block identity, typed collections and embedded views using existing View components |
 | K04–K06 | Local graph view, full-text and optional vector indexing with explicit source scopes and deletion |
