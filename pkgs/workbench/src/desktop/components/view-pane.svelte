@@ -36,7 +36,7 @@
             {#if view.refresh}<ViewRefreshButton refresh={view.refresh} title={view.title} />{/if}
         </Toolbar>
     {/if}
-    <div id={bodyId} hidden={!expanded} class={!hasHeader ? "min-h-0 flex-1" : undefined}>
+    <div id={bodyId} hidden={!expanded} class={!hasHeader ? "flex min-h-0 flex-1 flex-col" : undefined}>
         {#if mounted}<ContributionContent entry={view} props={{}} />{/if}
     </div>
 </section>
