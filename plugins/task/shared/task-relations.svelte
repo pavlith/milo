@@ -111,7 +111,7 @@
                 <ListItem interactive>
                     {#snippet leading()}<small>{t(relation.kind)}</small>{/snippet}
                     {#if relation.kind === "references"}
-                        <ResourceLink label={relation.title} address={relation.target} open={() => void open(relation)} />
+                        <ResourceLink label={relation.title} address={relation.target} subscribe={client.subscribeResource} {locale} open={() => void open(relation)} />
                     {:else}<EntityLink onclick={() => open(relation)}>{relation.title}</EntityLink>{/if}
                     {#snippet trailing()}
                         {#if !readOnly}<Button variant="ghost" size="xs" disabled={busy || disabled} aria-label={t("removeRelation") + " · " + relation.title}

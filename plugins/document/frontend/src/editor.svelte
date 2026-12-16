@@ -12,7 +12,7 @@
     import { emptyDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
     import { documentResource, owner, type DocumentClient, type Ref } from "./client";
     import { referenceProviderKey, parseReferenceProvider, type ReferenceProviderKey } from "@milo-platform/plugin-ui/integrations";
-    import { ResourcePicker, type ResourcePickerSelection } from "@milo-platform/view/resources";
+    import { ResourceLink, ResourcePicker, type ResourcePickerSelection } from "@milo-platform/view/resources";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
     import { assignBlockIDs, blockIDs, hasUnassignedBlocks, validBlockID } from "@milo-platform/editor/blocks";
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
@@ -241,6 +241,13 @@
         for (const listener of embedListeners) listener();
         onChanged();
     }
+    function mountResourceReference(element: HTMLElement, uri: string, label: string) {
+        const component = mount(ResourceLink, {
+            target: element, context: embedContext,
+            props: { address: uri, label, subscribe: client.subscribeResource, get locale() { return locale; }, inline: true },
+        });
+        return () => { void unmount(component); };
+    }
     function mountCollectionEmbed(element: HTMLElement, target: { collectionId: string; viewId: string | null }) {
         let dirtyEmbed = false, disposed = false;
         function setDirty(value: boolean) {
@@ -251,7 +258,7 @@
         const component = mount(EmbeddedCollection, {
             target: element,
             context: embedContext,
-            props: { client: collections, get locale() { return locale; }, get disabled() { return busy; }, ...target, onChanged: notifyEmbed, onDataChanged: subscribeEmbed, onDirty: setDirty },
+            props: { client: collections, documents: client, get locale() { return locale; }, get disabled() { return busy; }, ...target, onChanged: notifyEmbed, onDataChanged: subscribeEmbed, onDirty: setDirty },
         });
         return () => { setDirty(false); disposed = true; void unmount(component); };
     }
@@ -299,7 +306,7 @@
                 disabled={busy || referenceBusy} onPick={chooseReference} onCancel={togglePicker} />
         {/if}
         {#if referenceFailed}<p role="alert">{t("referenceFailed")}</p>{/if}
-        <TextEditor {mountCollectionEmbed} bind:this={textEditor} bind:content editable={!busy && !embedDrafts} {labels} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
+        <TextEditor {mountCollectionEmbed} {mountResourceReference} bind:this={textEditor} bind:content editable={!busy && !embedDrafts} {labels} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
             {#snippet collectionPicker(choose, cancel)}
                 <CollectionPicker client={collections} {locale} {choose} {cancel} />
             {/snippet}

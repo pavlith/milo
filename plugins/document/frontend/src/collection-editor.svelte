@@ -9,6 +9,7 @@
     import EmbedLocations from "./collection-embed-locations.svelte";
     import ViewOptions from "./collection-view-options.svelte";
     import CollectionRenderer from "./collection-renderer.svelte";
+    import { ResourceLink } from "@milo-platform/view/resources";
     import { resourceID, validResourceID } from "@milo-platform/plugin-ui/workspace";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
     import { owner, type DocumentClient, type Summary } from "./client";
@@ -218,6 +219,10 @@
             draft = {mode:"links",row,relation,targetIds}; invalid = false;
         } catch { if (alive && !request.signal.aborted) failed = true; }
         finally { if (alive && scope === request) busy = false; }
+    }
+    async function openCellReference(uri: string) {
+        navigationFailed = false;
+        try { await documents.openReference(uri); } catch { if (alive) navigationFailed = true; }
     }
     async function openRecord(id: string) {
         navigationFailed = false;
@@ -502,7 +507,15 @@
     <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"record",record:{id:row.id,revision:row.revision,title:row.title,blockId:row.blockId}})}>{row.title}</Button>
 {/snippet}
 {#snippet propertyValue(row: CollectionRow, property: CollectionProperty)}
-    <Button size="sm" variant="ghost" disabled={locked} aria-label={row.title + " · " + property.name + ": " + label(row.values[property.id])} onclick={() => editCell(row,property)}>{label(row.values[property.id])}</Button>
+    {@const value = row.values[property.id]}
+    {#if property.kind === "reference" && typeof value === "string" && value}
+        <div class="controls">
+            <ResourceLink label={value} address={value} subscribe={documents.subscribeResource} {locale} open={() => void openCellReference(value)} />
+            <Button size="xs" variant="ghost" disabled={locked} aria-label={row.title + " · " + property.name + " · " + t("edit")} onclick={() => editCell(row,property)}>{t("edit")}</Button>
+        </div>
+    {:else}
+        <Button size="sm" variant="ghost" disabled={locked} aria-label={row.title + " · " + property.name + ": " + label(value)} onclick={() => editCell(row,property)}>{label(value)}</Button>
+    {/if}
 {/snippet}
 {#snippet relationValue(row: CollectionRow, relation: CollectionRelation, linked = false)}
     <Button size="sm" variant="ghost" disabled={locked} aria-label={row.title+" · "+relation.name+" · "+t("relationCount")} onclick={() => editLinks(row,relation)}>{(linked ? linkedCounts : counts)[row.id+":"+relation.id] ?? 0} · {t("relationCount")}</Button>

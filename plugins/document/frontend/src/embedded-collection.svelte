@@ -4,6 +4,8 @@
     import { Input } from "@milo-platform/ui/input";
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import CollectionRenderer from "./collection-renderer.svelte";
+    import { ResourceLink } from "@milo-platform/view/resources";
+    import type { DocumentClient } from "./client";
     import RelationPicker from "./relation-picker.svelte";
     import type { CollectionClient, CollectionProperty, CollectionRelation, CellValue } from "./collections";
     import type { CollectionRow } from "./collection-page";
@@ -11,8 +13,8 @@
     import { readEmbeddedCollection } from "./embedded-collection";
     import { translator, type Locale } from "./i18n";
 
-    let { client, collectionId, viewId, locale, disabled = false, onDirty, onChanged, onDataChanged }: {
-        client: CollectionClient; collectionId: string; viewId: string | null; locale: Locale; disabled?: boolean;
+    let { client, documents, collectionId, viewId, locale, disabled = false, onDirty, onChanged, onDataChanged }: {
+        client: CollectionClient; documents: DocumentClient; collectionId: string; viewId: string | null; locale: Locale; disabled?: boolean;
         onDirty: (value: boolean) => void; onChanged: () => void; onDataChanged: (listener: () => void) => () => void;
     } = $props();
     let t = $derived(translator(locale));
@@ -97,6 +99,10 @@
         if (saving || blocked) return;
         draft = undefined; invalid = false; onDirty(false);
     }
+    async function openCellReference(uri: string) {
+        navigationFailed = false;
+        try { await documents.openReference(uri); } catch { if (alive) navigationFailed = true; }
+    }
     async function openCollection() {
         navigationFailed = false;
         try { await client.open(collectionId); } catch { if (alive) navigationFailed = true; }
@@ -165,7 +171,17 @@
                 <CollectionRenderer collection={ready.collection} rows={ready.page.rows} config={ready.config}
                     relations={ready.relations} rollups={ready.rollups.definitions} {counts} {computed} {locale} compact>
                     {#snippet renderTitle(row)}<Button size="sm" variant="ghost" disabled={locked} onclick={() => editTitle(row)}>{row.title}</Button>{/snippet}
-                    {#snippet renderProperty(row, property)}<Button size="sm" variant="ghost" disabled={locked} aria-label={row.title+" · "+property.name} onclick={() => editCell(row,property)}>{label(row.values[property.id])}</Button>{/snippet}
+                    {#snippet renderProperty(row, property)}
+                        {@const value = row.values[property.id]}
+                        {#if property.kind === "reference" && typeof value === "string" && value}
+                            <div class="actions">
+                                <ResourceLink label={value} address={value} subscribe={documents.subscribeResource} {locale} open={() => void openCellReference(value)} />
+                                <Button size="xs" variant="ghost" disabled={locked} aria-label={row.title+" · "+property.name+" · "+t("edit")} onclick={() => editCell(row,property)}>{t("edit")}</Button>
+                            </div>
+                        {:else}
+                            <Button size="sm" variant="ghost" disabled={locked} aria-label={row.title+" · "+property.name} onclick={() => editCell(row,property)}>{label(value)}</Button>
+                        {/if}
+                    {/snippet}
                     {#snippet renderRelation(row, relation)}<Button size="sm" variant="ghost" disabled={locked} onclick={() => editLinks(row,relation)}>{counts[row.id+":"+relation.id] ?? 0} · {t("relationCount")}</Button>{/snippet}
                     {#snippet rowActions(row)}<Button size="xs" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",row})}>{t("recordDelete")}</Button>{/snippet}
                 </CollectionRenderer>

@@ -1,0 +1,30 @@
+import type { NodeViewRenderer } from "@tiptap/core";
+import { ResourceReference, validReference } from "./extensions.ts";
+
+export type ResourceReferenceMount = (element: HTMLElement, uri: string, label: string) => () => void;
+
+/** Runtime presentation only: never dispatch a transaction or change attributes. */
+export function referenceNodeView(mount: ResourceReferenceMount): NodeViewRenderer {
+    return ({ node }) => {
+        const dom = document.createElement("span");
+        dom.className = "milo-resource-reference";
+        dom.contentEditable = "false";
+        const { uri, label } = node.attrs;
+        let dispose: (() => void) | undefined;
+        try {
+            if (!validReference(uri, label)) throw Error("Invalid reference");
+            dispose = mount(dom, uri, label);
+        } catch { dom.textContent = typeof label === "string" ? label : ""; }
+        return {
+            dom,
+            update(next) { return next.type === node.type && next.attrs.uri === uri && next.attrs.label === label; },
+            selectNode() { dom.classList.add("ProseMirror-selectednode"); },
+            deselectNode() { dom.classList.remove("ProseMirror-selectednode"); },
+            ignoreMutation() { return true; },
+            destroy() { const cleanup = dispose; dispose = undefined; cleanup?.(); },
+        };
+    };
+}
+export function hostedResourceReference(mount: ResourceReferenceMount) {
+    return ResourceReference.extend({ addNodeView() { return referenceNodeView(mount); } });
+}

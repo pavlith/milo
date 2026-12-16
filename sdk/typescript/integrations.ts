@@ -177,3 +177,80 @@ export async function resolveResources(api: PluginIntegrations | undefined, refs
 export async function resolveResource(api: PluginIntegrations | undefined, ref: ResourceRef, signal?: AbortSignal): Promise<ResourceDescriptor> {
     return (await resolveResources(api, [ref], signal))[0];
 }
+
+
+export type LiveResourcePresentation = { status: ResourceDescriptor["status"]; title?: string; icon?: string };
+export type LiveResourceSubscription = (uri: string, receive: (value: LiveResourcePresentation) => void) => () => void;
+
+/** Ephemeral metadata, scoped to a caller transport, never persisted. */
+export function liveResourceLinks(api: PluginIntegrations | undefined, interval = 15000): LiveResourceSubscription {
+    type Entry = { ref: ResourceRef; listeners: Set<(value: LiveResourcePresentation) => void>; value?: LiveResourcePresentation };
+    const entries = new Map<string, Entry>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let active: AbortController | undefined;
+    let pending = false;
+    function schedule(delay: number) {
+        if (timer !== undefined) clearTimeout(timer);
+        timer = undefined;
+        if (entries.size && !active) timer = setTimeout(() => { timer = undefined; void refresh(); }, delay);
+    }
+    function wake() { if (active) pending = true; else schedule(0); }
+    async function refresh() {
+        if (!entries.size || active) return;
+        const request = new AbortController();
+        active = request; pending = false;
+        const snapshot = [...entries.entries()];
+        function publish(key: string, entry: Entry, value: LiveResourcePresentation) {
+            if (request.signal.aborted || entries.get(key) !== entry) return;
+            entry.value = value;
+            for (const listener of [...entry.listeners]) if (entry.listeners.has(listener)) listener(value);
+        }
+        try {
+            const providers = await discoverResourceReferences(api, request.signal).catch(() => []);
+            request.signal.throwIfAborted();
+            const icons = new Map(providers.map(p => [referenceProviderKey(p), p.presentation?.icon]));
+            for (let i = 0; i < snapshot.length; i += maxResourceResolveBatch) {
+                request.signal.throwIfAborted();
+                const batch = snapshot.slice(i, i + maxResourceResolveBatch).filter(([key, entry]) => entries.get(key) === entry);
+                if (!batch.length) continue;
+                try {
+                    const values = await resolveResources(api, batch.map(([, entry]) => entry.ref), request.signal);
+                    batch.forEach(([key, entry], index) => {
+                        const item = values[index];
+                        publish(key, entry, item.status === "available"
+                            ? { status: item.status, title: item.resource.title, icon: icons.get(referenceProviderKey(entry.ref)) }
+                            : { status: item.status });
+                    });
+                } catch {
+                    for (const [key, entry] of batch) publish(key, entry, { status: "unavailable" });
+                }
+            }
+        } catch { /* Aborted refresh. */ }
+        finally {
+            if (active === request) { active = undefined; schedule(pending ? 0 : interval); }
+        }
+    }
+    return (uri, receive) => {
+        const ref = parseResourceRef(uri);
+        if (!ref) { receive({ status: "unavailable" }); return () => {}; }
+        const first = entries.size === 0;
+        let entry = entries.get(uri);
+        const fresh = !entry;
+        if (!entry) { entry = { ref, listeners: new Set() }; entries.set(uri, entry); }
+        const listener = (value: LiveResourcePresentation) => receive(value);
+        entry.listeners.add(listener);
+        if (entry.value) listener(entry.value);
+        if (first && typeof window !== "undefined") window.addEventListener("focus", wake);
+        if (fresh) wake();
+        const subscribed = entry;
+        return () => {
+            subscribed.listeners.delete(listener);
+            if (!subscribed.listeners.size && entries.get(uri) === subscribed) entries.delete(uri);
+            if (!entries.size) {
+                if (timer !== undefined) clearTimeout(timer);
+                timer = undefined; active?.abort(); active = undefined; pending = false;
+                if (typeof window !== "undefined") window.removeEventListener("focus", wake);
+            }
+        };
+    };
+}

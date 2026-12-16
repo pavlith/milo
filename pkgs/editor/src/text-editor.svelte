@@ -23,6 +23,7 @@
     import { Input } from "@milo-platform/ui/input";
     import { validReference, validCollectionEmbed } from "./extensions.ts";
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
+    import { hostedResourceReference, type ResourceReferenceMount } from "./reference-node-view.ts";
     import { isAddressableBlock, validBlockID } from "@milo-platform/editor/blocks";
     import { matchSlash, filterSlash, moveSlash, executeSlash, executeSlashReference, insertCollectionAtParagraph, type SlashMatch, type SlashCommandID } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
@@ -37,11 +38,12 @@
         openReferenceLabel?: string;
         onReady?: () => void;
         mountCollectionEmbed?: CollectionEmbedMount;
+        mountResourceReference?: ResourceReferenceMount;
         collectionPicker?: Snippet<[(collectionId: string, viewId: string | null) => boolean, () => void]>;
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, onReady, mountCollectionEmbed, collectionPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, onReady, mountCollectionEmbed, mountResourceReference, collectionPicker }: Props = $props();
     let element: HTMLElement;
     let editor = $state.raw<Editor>();
     let handle = $state.raw<EditorHandle>();
@@ -234,7 +236,8 @@
                 // Validate before destroying the current editor. Unknown
                 // extension data is rejected, not silently stripped.
                 const mount = untrack(() => mountCollectionEmbed);
-                const extensions = [...editorKit(mount ? hostedCollectionEmbed(mount) : undefined), boundedTransactions(() => { failed = true; })];
+                const mountReference = untrack(() => mountResourceReference);
+                const extensions = [...editorKit(mount ? hostedCollectionEmbed(mount) : undefined, mountReference ? hostedResourceReference(mountReference) : undefined), boundedTransactions(() => { failed = true; })];
                 const json = checkedContent(document);
                 instance?.destroy();
                 pendingCollection = undefined;
@@ -254,6 +257,7 @@
                             if (!direct || !onOpenReference || node.type.name !== "resourceReference" ||
                                 (editable && !event.ctrlKey && !event.metaKey) ||
                                 !validReference(node.attrs.uri, node.attrs.label)) return false;
+                            if (event.target instanceof Element && event.target.closest('[data-resource-status="missing"], [data-resource-status="unavailable"]')) return true;
                             onOpenReference(node.attrs.uri as string);
                             return true;
                         },

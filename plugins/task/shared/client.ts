@@ -1,5 +1,5 @@
 import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
-import { searchResourceReferences, openResourceReference, discoverResourceReferences, parseReferenceProvider, type ReferenceProviderKey } from "@milo-platform/plugin-ui/integrations";
+import { liveResourceLinks, searchResourceReferences, openResourceReference, discoverResourceReferences, parseReferenceProvider, type ReferenceProviderKey } from "@milo-platform/plugin-ui/integrations";
 import { parseResourceRef, resourceURI } from "@milo-platform/plugin-ui/resource";
 
 export const owner = "pavlith.task";
@@ -102,8 +102,10 @@ export function taskResource(resource: string): { id: string; fresh?: boolean; p
 
 export function taskClient(transport: OwnedTransport) {
     const { query, mutate, open } = ownedClient(owner, transport);
+    const subscribeResource = liveResourceLinks(transport.integrations);
     const ref = ({ id, revision }: Ref) => ({ id, revision });
     return {
+        subscribeResource,
         preferences: (signal?: AbortSignal) => query<{ layout: "list" | "board" }>("preferences", {}, signal),
         setPreferences: (layout: "list" | "board") => query<{ layout: "list" | "board" }>("preferences", { layout }),
         list: (input: Filters, after = "", signal?: AbortSignal) =>
