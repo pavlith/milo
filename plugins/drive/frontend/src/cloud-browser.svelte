@@ -35,7 +35,6 @@
     let foldersFirst = $state(true);
     let search = $state("");
     let global = $state(false);
-    const layout = $derived<Layout>(prefs?.layout ?? "table");
     let path = $state.raw<PathItem[]>([]);
     const cloud = $derived(isCloud(resource));
     const trash = $derived(resource === "trash" || resource === cloudTrash);
@@ -43,7 +42,9 @@
     let operations: FileOperation;
     let selected = $state.raw<string[]>([]);
     let dropFolder = $state("");
+    let dropCurrent = $state(false);
     let prefs = $state.raw<Preferences>();
+    const layout = $derived<Layout>(prefs?.layout ?? "table");
     const writable = $derived(!trash && resource !== cloudShared && resource !== cloudRecent);
     const cloudSearch = $derived(cloud && writable && global && !!search.trim());
     const tableId = $derived(cloud ? "drive.cloud" : "drive.local");
@@ -92,7 +93,7 @@
 
     async function checkExternalChanges() {
         if (document.hidden || !cloud || cloudSearch || entries.loading || !entries.loaded || probe ||
-            dropFolder || !snapshots.size) return;
+            dropFolder || dropCurrent || !snapshots.size) return;
         const request = new AbortController();
         probe = request;
         const epoch = viewEpoch;
@@ -111,6 +112,10 @@
     const rows = $derived(cloud && !cloudSearch && search.trim() ? entries.items.filter(entry =>
         entry.name.toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale))) : entries.items);
     const selectedEntries = $derived(resolveSelection(rows, selected, entry => entry.id));
+    $effect(() => {
+        bridge.setViewSelection(selectedEntries.length === 1 ? selectedEntries[0].id : undefined);
+        return () => bridge.setViewSelection(undefined);
+    });
     const canMutate = $derived(selectedEntries.length > 0 && selectedEntries.every(entry => !entry.trashed));
     const canRestore = $derived(selectedEntries.length > 0 && selectedEntries.every(entry => entry.trashed));
     $effect(() => {
@@ -166,7 +171,11 @@
             startDriveDrag(event, (selected.includes(item.id) ? selectedEntries : [item]).filter(value => !value.trashed).map(value => value.id));
         };
         const over = (event: DragEvent) => {
-            if (item.kind === "folder" && !item.trashed && acceptDriveDrag(event)) dropFolder = item.id;
+            if (item.kind === "folder" && !item.trashed && acceptDriveDrag(event)) {
+                dropCurrent = false;
+                dropFolder = item.id;
+                event.stopPropagation();
+            }
         };
         const leave = (event: DragEvent) => {
             if (event.relatedTarget instanceof Node && node.contains(event.relatedTarget)) return;
@@ -187,6 +196,35 @@
         node.addEventListener("dragend", end);
         return { update, destroy() {
             node.removeEventListener("dragstart", start);
+            node.removeEventListener("dragover", over);
+            node.removeEventListener("dragleave", leave);
+            node.removeEventListener("drop", drop);
+            node.removeEventListener("dragend", end);
+        } };
+    }
+    // The directory itself is a drop target, including an empty directory.
+    function currentDropTarget(node: HTMLElement) {
+        const over = (event: DragEvent) => {
+            if (!writable || cloudSearch || event.defaultPrevented || !acceptDriveDrag(event)) return;
+            dropFolder = "";
+            dropCurrent = true;
+        };
+        const leave = (event: DragEvent) => {
+            if (!(event.relatedTarget instanceof Node) || !node.contains(event.relatedTarget)) dropCurrent = false;
+        };
+        const drop = (event: DragEvent) => {
+            dropCurrent = false;
+            if (!writable || cloudSearch || event.defaultPrevented || !acceptDriveDrag(event)) return;
+            event.stopPropagation();
+            const ids = readDriveDrag(event.dataTransfer);
+            if (ids.length) void moveDropped(ids, resource, event.ctrlKey);
+        };
+        const end = () => { dropCurrent = false; };
+        node.addEventListener("dragover", over);
+        node.addEventListener("dragleave", leave);
+        node.addEventListener("drop", drop);
+        node.addEventListener("dragend", end);
+        return { destroy() {
             node.removeEventListener("dragover", over);
             node.removeEventListener("dragleave", leave);
             node.removeEventListener("drop", drop);
@@ -229,7 +267,7 @@
     function togglePage() { selected = allSelected ? [] : selectPage(rows, entry => entry.id, batchLimit); }
 </script>
 
-<section class="plugin-page plugin-stack" aria-label={t("title")}>
+<section class="plugin-page plugin-stack drive-directory" class:drop-target={dropCurrent} use:currentDropTarget aria-label={t("title")}>
     <Breadcrumbs label={t("title")} collapseAfter={4} collapsedLabel={t("showPath")} items={[
         { id: rootFor(resource), label: t(cloud ? "yandex" : "localFiles"), current: resource === rootFor(resource),
             navigate: () => { void client.open(rootFor(resource)); } },
@@ -357,6 +395,8 @@
     {#if writable}<FilterButton label={t("searchAll")} active={global} onclick={() => { global = !global; }} />{/if}
 {/snippet}
 <style>
+    .drive-directory { min-block-size: 100%; }
+    .drive-directory.drop-target { outline-offset: -2px; }
     .drive-search { display: flex; align-items: center; flex: 1; justify-content: flex-end; gap: var(--milo-space-2); min-inline-size: 0; flex-wrap: wrap; }
     .drive-select { display: flex; align-items: center; gap: var(--milo-space-2); }
     .drive-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: var(--milo-space-3); }

@@ -215,6 +215,9 @@ importers:
 
   plugins/drive/frontend:
     dependencies:
+      '@lucide/svelte':
+        specifier: ^1.80.0
+        version: 1.80.0(svelte@5.59.1(@typescript-eslint/types@8.58.1))
       '@milo-platform/plugin-ui':
         specifier: workspace:*
         version: link:../../../sdk/typescript
@@ -255,6 +258,9 @@ importers:
 
   plugins/mail/frontend:
     dependencies:
+      '@lucide/svelte':
+        specifier: ^1.80.0
+        version: 1.80.0(svelte@5.59.1(@typescript-eslint/types@8.58.1))
       '@milo-platform/plugin-ui':
         specifier: workspace:*
         version: link:../../../sdk/typescript
@@ -295,6 +301,9 @@ importers:
 
   plugins/task/frontend:
     dependencies:
+      '@lucide/svelte':
+        specifier: ^1.80.0
+        version: 1.80.0(svelte@5.59.1(@typescript-eslint/types@8.58.1))
       '@milo-platform/plugin-ui':
         specifier: workspace:*
         version: link:../../../sdk/typescript

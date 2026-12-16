@@ -48,3 +48,20 @@ func TestOperationValidationRejectsInvalidInputsBeforeDispatch(t *testing.T) {
 		})
 	}
 }
+
+func TestDriveColumnPreferences(t *testing.T) {
+	for _, columns := range [][]string{
+		{"name"}, {"name", "updated", "size"}, {"name", "size", "type", "created", "updated"},
+	} {
+		if !validDriveColumns(columns) {
+			t.Fatalf("valid columns rejected: %v", columns)
+		}
+	}
+	for _, columns := range [][]string{
+		nil, {}, {"size"}, {"size", "name"}, {"name", "name"}, {"name", "unknown"},
+	} {
+		if validDriveColumns(columns) {
+			t.Fatalf("invalid columns accepted: %v", columns)
+		}
+	}
+}

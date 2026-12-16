@@ -11,7 +11,7 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { sizeLabel } from "../../shared/client";
-    import { driveColumns, defaultDriveColumns, type DriveColumn, type SyncStatus, type Account, type Bridge, type DesktopClient, type Layout, type Preferences } from "../../shared/desktop-client";
+    import { DriveError, driveColumns, defaultDriveColumns, type DriveColumn, type SyncStatus, type Account, type Bridge, type DesktopClient, type Layout, type Preferences } from "../../shared/desktop-client";
     import { errorLabel } from "../../shared/desktop-presentation";
     import { translator, type Key, type Locale } from "../../shared/i18n";
 
@@ -146,7 +146,7 @@
                     <p>{t("syncPages")}: {syncStatus.pages}</p>
                     {#if syncStatus.capped}<p>{t("syncCapped")}</p>{/if}
                     {#if syncStatus.lastComplete}<p>{t("syncLastComplete")}: {new Date(syncStatus.lastComplete).toLocaleString(locale)}</p>{/if}
-                    {#if syncStatus.error}<p>{syncStatus.error}</p>{/if}
+                    {#if syncStatus.error}<p>{errorLabel(new DriveError(syncStatus.error), t)}</p>{/if}
                 </SettingsRow>
             </SettingsGroup>
         {/if}
