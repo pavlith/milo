@@ -5,12 +5,10 @@ import type { ContributionRegistry } from "@milo-platform/workbench/contribution
 
 export const knowledgeViewID = "milo.knowledge.view";
 const openID = "milo.knowledge.open";
-export const graphEditorID = "milo.knowledge.graph";
-export const openGraphID = "milo.knowledge.open-graph";
-export const globalGraphEditorID = "milo.knowledge.global-graph";
-export const openGlobalGraphID = "milo.knowledge.open-global-graph";
+import { graphEditorID, openGraphID, globalGraphEditorID, openGlobalGraphID } from "./navigation";
+export { graphEditorID, openGraphID, globalGraphEditorID, openGlobalGraphID } from "./navigation";
 
-export function registerKnowledge(registry: ContributionRegistry, open: () => void, openGraph: (address: string) => void | Promise<void>, openGlobalGraph: () => void | Promise<void>) {
+export function registerKnowledge(registry: ContributionRegistry, open: () => void, openGraph: (address?: string) => void | Promise<void>) {
     return registry.activate("milo.knowledge", (add) => {
         add("view", { id: knowledgeViewID, title: "knowledge.title", kind: "custom", region: "secondary", order: -90 }, {
             icon: Network,
@@ -30,7 +28,7 @@ export function registerKnowledge(registry: ContributionRegistry, open: () => vo
         add("action", { id: openGlobalGraphID, title: "knowledge.globalGraph" }, {
             icon: Network,
             available: ({ layer }) => layer !== "modal",
-            run: openGlobalGraph,
+            run: () => openGraph(),
         });
         add("action", { id: openGraphID, title: "knowledge.graph", listed: false }, {
             icon: Network,

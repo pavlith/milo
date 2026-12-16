@@ -16,12 +16,13 @@
     import { graphNodes, graphEdges, parseGraph, parseGlobalGraph, graphNeighbors, composeGraph, maxGlobalPageNodes, maxGlobalPageEdges, maxExpansions, maxLocalNodes, maxLocalEdges, type GraphDirection, type TypePresentation, type KnowledgeGraphResult } from "./graph-data";
     import GraphFilterMenu from "./graph-filter-menu.svelte";
     import { filterGraph, graphFilterOptions, pruneGraphFilters, type GraphFilters } from "./graph-filters";
-    import { globalGraphEditorID, openGraphID } from "./contributions";
+    import { globalGraphEditorID, graphNavigation } from "./navigation";
     import { createGraphSession, type GraphSession } from "./graph-session";
 
     let { tab, context }: EditorRendererProps = $props();
     const session = untrack(() => (context.session as GraphSession | undefined) ?? createGraphSession());
     const actions = useActions();
+    const graphRoute = graphNavigation(actions);
     const resourceAPI = knowledgeResources(actions);
     const subscribe = liveResourceLinks(resourceAPI);
     const preview = (address: string, signal: AbortSignal) => previewResource(resourceAPI, address, signal);
@@ -45,9 +46,7 @@
             if (!ref) throw Error("Invalid resource address");
             await openResourceReference(resourceAPI, ref, signal);
         },
-        graph: async (address, signal) => {
-            if (!await actions.invoke({ id: openGraphID, args: { resource: address } }, "milo.knowledge", { signal })) throw Error("Graph unavailable");
-        },
+        graph: graphRoute.local,
     };
     let filters = $state.raw(session.filters);
     let selectedNode = $state(session.selected);
@@ -256,9 +255,25 @@
         }
     }
 
+    async function navigateGraph(address?: string) {
+        if (busy || opening) return;
+        const request = new AbortController();
+        navigation = request;
+        opening = true;
+        openFailed = false;
+        try {
+            if (address === undefined) await graphRoute.global(request.signal);
+            else await graphRoute.local(address, request.signal);
+        } catch {
+            if (!request.signal.aborted) openFailed = true;
+        } finally {
+            if (navigation === request) { navigation = undefined; opening = false; }
+        }
+    }
+
     function focusGraph() {
         if (!selected || selectedPresentation?.status !== "available" || selectedNode === seed || opening || busy) return;
-        void actions.invoke({ id: openGraphID, args: { resource: selectedNode } }, "milo.knowledge");
+        void navigateGraph(selectedNode);
     }
 
     function nextPage() {
@@ -280,6 +295,7 @@
 <div class="graph-editor">
     <header>
         <div><h2>{$t(global ? "knowledge.globalGraph" : "knowledge.graph")}</h2>{#if !global}<p class="hint address">{seed}</p>{/if}</div>
+        {#if !global}<Button size="sm" variant="outline" disabled={busy || opening} onclick={() => void navigateGraph()}>{$t("knowledge.globalGraph")}</Button>{/if}
         <Button size="sm" variant="outline" disabled={busy || opening} onclick={() => void loadGraph()}>{$t("knowledge.graphRefresh")}</Button>
         {#if busy}<Button size="sm" variant="ghost" onclick={cancel}>{$t("system.cancel")}</Button>{/if}
     </header>
@@ -309,6 +325,7 @@
     <p class="hint">{$t(global ? "knowledge.globalScope" : "knowledge.graphScope")}</p>
     {#if busy}<p role="status">{$t("pane.loading")}</p>{/if}
     {#if failed}<p role="alert">{$t("knowledge.unavailable")}</p>{/if}
+    {#if openFailed}<p role="alert">{$t("knowledge.openFailed")}</p>{/if}
     {#if graph}
         <p class="hint">{visibleIDs.size}/{nodes.length} {$t("knowledge.graphNodes")} · {edges.length}/{graph.edges.length} {$t("knowledge.graphEdges")} · {$t("knowledge.filterLoadedLimits")}: {global ? maxGlobalPageNodes : maxLocalNodes}/{global ? maxGlobalPageEdges : maxLocalEdges}{#if !global} · {expansions.size}/{maxExpansions} {$t("knowledge.graphExpansions")}{/if}</p>
         {#if global && !nodes.length}<p role="status" class="hint">{$t("knowledge.globalEmpty")}</p>{/if}
@@ -354,7 +371,6 @@
                         {/if}
                     </div>
                     {#if opening}<p role="status">{$t("pane.loading")}</p>{/if}
-                    {#if openFailed}<p role="alert">{$t("knowledge.openFailed")}</p>{/if}
                     <p class="hint">{$t("knowledge.graphNeighborScope")}</p>
                     {#snippet links(title: string, items: typeof neighbors.incoming, direction: "incoming" | "outgoing")}
                         <section class="relations">

@@ -7,7 +7,7 @@
     import { List, Query } from "../../../../bindings/github.com/pavlith/milo/services/search/workbench";
     import { resourceAddress } from "./discovery";
     import { useActions } from "@milo-platform/workbench/actions/context";
-    import { openGlobalGraphID, openGraphID } from "./contributions";
+    import { graphNavigation } from "./navigation";
     import { loadResourceRelations } from "./resources";
     import { ResourceRelations, type RelationOptions } from "@milo-platform/view/resources";
     import { KnowledgeInspect } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
@@ -34,14 +34,17 @@
 
     let relationPresentation = $state.raw<RelationCatalog>(new Map());
     let resourceIcons = $state.raw(new Map<string, string>());
+    const actions = useActions();
+    const graphRoute = graphNavigation(actions);
+    let navigating = $state(false);
+    let navigationFailed = $state(false);
+    let navigation: AbortController | undefined;
     const relations: RelationOptions = {
         load: loadResourceRelations,
         label: (item, direction, locale) => relationLabel(relationPresentation, item.sourceOwner, item.kind, direction, locale),
         icon: item => resourceIcons.get(item.resourceType),
         open: target => { address = target; void inspect(false); },
-        graph: async (target, signal) => {
-            if (!await actions.invoke({ id: openGraphID, args: { resource: target } }, "milo.knowledge", { signal })) throw Error("Graph unavailable");
-        },
+        graph: graphRoute.local,
     };
     async function refreshPresentation(signal: AbortSignal) {
         try {
@@ -63,11 +66,24 @@
         } catch { /* Optional metadata; retain canonical kinds on failure. */ }
     }
     const uri = resourceURI;
-    const actions = useActions();
+    async function navigateGraph(resource?: string) {
+        if (busy || searching || navigating) return;
+        const request = new AbortController();
+        navigation = request;
+        navigating = true;
+        navigationFailed = false;
+        try {
+            if (resource === undefined) await graphRoute.global(request.signal);
+            else await graphRoute.local(resource, request.signal);
+        } catch {
+            if (!request.signal.aborted) navigationFailed = true;
+        } finally {
+            if (navigation === request) { navigation = undefined; navigating = false; }
+        }
+    }
     function loadGraph() {
         const resource = address.trim();
-        if (parseResourceRef(resource) && !busy && !searching)
-            void actions.invoke({ id: openGraphID, args: { resource } }, "milo.knowledge");
+        if (parseResourceRef(resource)) void navigateGraph(resource);
     }
 
     async function inspect(includeRelations: boolean) {
@@ -148,7 +164,7 @@
         result = undefined;
     }
 
-    onDestroy(() => { cancelSearch(); cancel(); });
+    onDestroy(() => { cancelSearch(); cancel(); navigation?.abort(); });
 </script>
 
 <div class="knowledge-inspector">
@@ -173,13 +189,14 @@
     <div class="buttons">
         <Button size="sm" variant="outline" disabled={busy || searching || !address.trim()} onclick={() => void inspect(false)}>{$t("knowledge.inspect")}</Button>
         <Button size="sm" disabled={busy || searching || !address.trim()} onclick={() => void inspect(true)}>{$t("knowledge.refreshLinks")}</Button>
-        <Button size="sm" variant="outline" disabled={busy || searching || !parseResourceRef(address.trim())} onclick={loadGraph}>{$t("knowledge.graph")}</Button>
+        <Button size="sm" variant="outline" disabled={busy || searching || navigating || !parseResourceRef(address.trim())} onclick={loadGraph}>{$t("knowledge.graph")}</Button>
         {#if busy}<Button size="sm" variant="ghost" onclick={cancel}>{$t("system.cancel")}</Button>{/if}
     </div>
-    <Button size="sm" variant="outline" onclick={() => void actions.invoke({ id: openGlobalGraphID }, "milo.knowledge")}>{$t("knowledge.globalGraph")}</Button>
+    <Button size="sm" variant="outline" disabled={busy || searching || navigating} onclick={() => void navigateGraph()}>{$t("knowledge.globalGraph")}</Button>
     <p class="hint">{$t("knowledge.localScope")}</p>
     {#if busy}<p role="status">{$t("pane.loading")}</p>{/if}
     {#if failed}<p role="alert">{$t("knowledge.unavailable")}</p>{/if}
+    {#if navigationFailed}<p role="alert">{$t("knowledge.openFailed")}</p>{/if}
     {#if result}
         <section>
             <h3>{result.resource.title}</h3>
