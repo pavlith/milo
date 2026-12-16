@@ -28,6 +28,14 @@
 
     const registry = useAgentRegistry();
     const { entries, current } = chatHistory;
+    let now = $state(Date.now());
+    const relativeTime = $derived(new Intl.RelativeTimeFormat($language, { numeric: "auto", style: "short" }));
+    function chatAge(updatedAt: number, currentTime: number) {
+        const minutes = Math.max(0, Math.floor((currentTime - updatedAt) / 60_000));
+        if (minutes < 60) return relativeTime.format(-minutes, "minute");
+        const hours = Math.floor(minutes / 60);
+        return hours < 24 ? relativeTime.format(-hours, "hour") : relativeTime.format(-Math.floor(hours / 24), "day");
+    }
     let showAll = $state(false);
     let historyVisible = $state(true);
     let visibleChats = $derived(showAll ? $entries : $entries.slice(0, 3));
@@ -134,12 +142,15 @@
         chatId = id;
         restore(chatHistory.read(id));
         chatHistory.setCurrent(id);
-        showAll = false;
         historyVisible = true;
     }
 
     restore(chatHistory.read(chatId));
-    onMount(() => { if (!$providerLoaded) void refreshProviders(); });
+    onMount(() => {
+        if (!$providerLoaded) void refreshProviders();
+        const timer = setInterval(() => { now = Date.now(); }, 60_000);
+        return () => clearInterval(timer);
+    });
 
     onDestroy(() => {
         if (active) stop();
@@ -396,7 +407,7 @@
                     disabled={active && $current !== item.id} onclick={() => switchChat(item.id)}>
                     <span class="min-w-0 flex-1 truncate text-start">{item.title}</span>
                     <time datetime={new Date(item.updatedAt).toISOString()} class="shrink-0 text-xs text-muted-foreground">
-                        {new Intl.DateTimeFormat($language, { hour: "numeric", minute: "2-digit" }).format(item.updatedAt)}
+                        {chatAge(item.updatedAt, now)}
                     </time>
                 </Button>
             {/each}
