@@ -22,11 +22,11 @@ export const slashCommands = [
     { id: "columns", group: "structure", keywords: "columns layout split" },
     { id: "code", group: "structure", keywords: "code block" },
     { id: "table", group: "structure", keywords: "table rows columns" },
+    { id: "toc", group: "structure", keywords: "toc table of contents outline headings оглавление содержание навигация" },
     { id: "reference", group: "resources", keywords: "reference link resource" },
     { id: "attachment", group: "resources", keywords: "attachment attach resource card вложение" },
     { id: "image", group: "resources", keywords: "image picture photo изображение фото" },
     { id: "file", group: "resources", keywords: "file document attachment файл" },
-    { id: "toc", group: "structure", keywords: "toc table of contents outline headings оглавление содержание навигация" },
     { id: "bookmark", group: "resources", keywords: "bookmark website web link закладка сайт" },
     { id: "collection", group: "resources", keywords: "collection embed database коллекция коллекцию база данных" },
 ] as const;
