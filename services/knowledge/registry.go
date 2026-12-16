@@ -21,6 +21,7 @@ type Owner struct {
 	pages RelationPageResolver
 	snapshotGate chan struct{}
 	searchContent SearchContentResolver
+	content ContentResolver
 	indexChanges IndexChangesResolver
 }
 

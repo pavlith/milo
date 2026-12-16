@@ -9,10 +9,10 @@ import (
 )
 
 func validKnowledgeProvider(provider protocol.CapabilityProvider) bool {
-	if provider.Version != 1 || len(provider.Operations) < 1 || len(provider.Operations) > 4 {
+	if provider.Version != 1 || len(provider.Operations) < 1 || len(provider.Operations) > 5 {
 		return false
 	}
-	resolve, relations, content, changes := false, false, false, false
+	resolve, relations, content, changes, resourceContent := false, false, false, false, false
 	for _, op := range provider.Operations {
 		if op.Action != "" {
 			return false
@@ -30,6 +30,8 @@ func validKnowledgeProvider(provider protocol.CapabilityProvider) bool {
 			relations = true
 		case "search-content":
 			if content { return false }; content = true
+		case "resource-content":
+			if resourceContent { return false }; resourceContent = true
 		case "index-changes":
 			if changes { return false }; changes = true
 		default:
@@ -51,7 +53,7 @@ func (h *Host) registerKnowledge(a *session) error {
 		if !validKnowledgeProvider(provider) {
 			return knowledge.ErrInvalid
 		}
-		var resolveHandler, relationHandler, pageHandler, contentHandler, changesHandler string
+		var resolveHandler, relationHandler, pageHandler, contentHandler, changesHandler, resourceContentHandler string
 		for _, op := range provider.Operations {
 			if !owns(a.Manifest.ID, op.Handler) {
 				return knowledge.ErrInvalid
@@ -60,6 +62,8 @@ func (h *Host) registerKnowledge(a *session) error {
 				resolveHandler = op.Handler
 			} else if op.Name == "index-changes" {
 				changesHandler = op.Handler
+			} else if op.Name == "resource-content" {
+				resourceContentHandler = op.Handler
 			} else if op.Name == "search-content" {
 				contentHandler = op.Handler
 			} else if op.Name == "relations-page" {
@@ -83,6 +87,13 @@ func (h *Host) registerKnowledge(a *session) error {
 				}); err != nil {
 					return err
 				}
+			}
+			if resourceContentHandler != "" {
+				if err := owner.AttachContent(func(ctx context.Context, req protocol.ResourceContentRequest) (protocol.ResourceContent, error) {
+					var result protocol.ResourceContent
+					err := callKnowledgeInput(ctx, a, resourceContentHandler, req.Ref, req, &result)
+					return result, err
+				}); err != nil { return err }
 			}
 			if changesHandler != "" {
 				return owner.AttachIndexChanges(func(ctx context.Context, req protocol.IndexChangesRequest) (protocol.IndexChangesPage, error) {
