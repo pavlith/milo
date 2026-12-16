@@ -1,4 +1,5 @@
 import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
+import { referenceProviders, searchResourceReferences, openResourceReference } from "@milo-platform/plugin-ui/integrations";
 
 export const owner = "pavlith.task";
 export const statuses = ["todo", "doing", "done"] as const;
@@ -16,7 +17,7 @@ export const relationKinds = ["blocks", "blockedBy", "related", "contact", "mail
 export type RelationKind = typeof relationKinds[number];
 export type Relation = { id: string; kind: RelationKind; target: string; title: string; status?: string };
 export type RelationTarget = { id: string; name: string };
-const relationCapabilities = { contact: { id: "contacts.directory", version: 1 }, mail: { id: "mail.references", version: 1 }, drive: { id: "drive.references", version: 1 } };
+const relationCapabilities = { contact: referenceProviders.contact, mail: referenceProviders.message, drive: referenceProviders.entry };
 function externalCapability(kind: RelationKind) { return kind === "contact" || kind === "mail" || kind === "drive" ? relationCapabilities[kind] : undefined; }
 function linkTitle(name: string, id: string) {
     const clean = name.replace(/\p{Cc}/gu, " ").trim() || id;
@@ -139,17 +140,15 @@ export function taskClient(transport: OwnedTransport) {
                 const page = await query<{ items: Task[] }>("list", { ...filters(), search }, signal);
                 return page.items.map(item => ({ id: item.id, name: item.title }));
             }
-            const api = transport.integrations;
-            if (!api || !await api.available(capability, "search", signal)) throw Error("Provider unavailable");
-            return api.call<RelationTarget[]>(capability, "search", { search }, signal);
+            const matches = await searchResourceReferences(transport.integrations, capability, search, signal);
+            return matches.map(item => ({ id: item.ref.id, name: item.label }));
         },
         addRelation: (taskId: string, kind: RelationKind, target: RelationTarget) => mutate("relation-add", { taskId, id: resourceID(), kind, target: target.id, title: linkTitle(target.name, target.id) }),
         removeRelation: (taskId: string, id: string) => mutate("relation-remove", { taskId, id }),
         async openRelation(relation: Relation) {
             const capability = externalCapability(relation.kind);
             if (!capability) { await open("open", relation.target); return; }
-            const api = transport.integrations;
-            if (!api || !await api.available(capability, "open") || !await api.open(capability, "open", { id: relation.target })) throw Error("Resource unavailable");
+            await openResourceReference(transport.integrations, { owner: capability.owner, type: capability.type, id: relation.target });
         },
         remove: (task: Ref) => mutate("delete", ref(task)),
         open: (id: string) => open("open", id),

@@ -1,7 +1,8 @@
 import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
 import { parseDocument, serializeDocument, maxDocumentBytes, type RichDocument } from "@milo-platform/editor/document";
 import { checksum } from "./checksum";
-import { parseResourceRef, resourceURI } from "@milo-platform/plugin-ui/resource";
+import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
+import { referenceProviders, referenceMatches, searchResourceReferences, openResourceReference } from "@milo-platform/plugin-ui/integrations";
 
 export const owner = "pavlith.document";
 export type Ref = { id: string; revision: number };
@@ -12,20 +13,8 @@ type Chunk = Ref & { offset: number; size: number; data: string };
 export type Page = { items: Summary[]; next: string };
 const readBytes = 32768, writeBytes = 4096;
 
-export const referenceProviders = {
-    task: { owner: "pavlith.task", type: "task", id: "tasks.references", version: 1 },
-    contact: { owner: "pavlith.contact", type: "contact", id: "contacts.directory", version: 1 },
-    message: { owner: "pavlith.mail", type: "message", id: "mail.references", version: 1 },
-    entry: { owner: "pavlith.drive", type: "entry", id: "drive.references", version: 1 },
-} as const;
 export type ReferenceKind = "document" | "block" | keyof typeof referenceProviders;
 export type ReferenceMatch = { uri: string; label: string };
-export function referenceMatch(owner: string, type: string, id: string, name: string): ReferenceMatch | undefined {
-    const uri = resourceURI({ owner, type, id });
-    if (!uri || typeof name !== "string") return;
-    const label = name.replace(/\p{Cc}/gu, " ").trim().slice(0, 256).replace(/[\uD800-\uDBFF]$/, "").trim() || id.slice(0, 256);
-    return { uri, label };
-}
 
 export function documentResource(value: string) {
     const fresh = value.startsWith("new:");
@@ -76,18 +65,9 @@ export function documentClient(transport: OwnedTransport) {
                 targetOwner = owner;
                 type = "document";
             } else {
-                const cap = referenceProviders[kind], api = transport.integrations;
-                if (!cap || !api || !await api.available(cap, "search", signal)) throw Error("Provider unavailable");
-                items = await api.call<typeof items>(cap, "search", { search: term }, signal);
-                targetOwner = cap.owner;
-                type = cap.type;
+                return searchResourceReferences(transport.integrations, referenceProviders[kind], term, signal);
             }
-            const unique = new Map<string, ReferenceMatch>();
-            for (const item of items.slice(0, 24)) {
-                const match = referenceMatch(targetOwner, type, item.id, item.name);
-                if (match) unique.set(match.uri, match);
-            }
-            return [...unique.values()];
+            return referenceMatches(targetOwner, type, items);
         },
         async openReference(uri: string, signal?: AbortSignal) {
             const ref = parseResourceRef(uri);
@@ -99,10 +79,7 @@ export function documentClient(transport: OwnedTransport) {
                 await open("open", ref.id);
                 return;
             }
-            const cap = Object.values(referenceProviders).find(item => item.owner === ref.owner && item.type === ref.type);
-            const api = transport.integrations;
-            if (!cap || !api || !await api.available(cap, "open", signal) ||
-                !await api.open(cap, "open", { id: ref.id }, signal)) throw Error("Resource unavailable");
+            await openResourceReference(transport.integrations, ref, signal);
         },
         async read(id: string, signal?: AbortSignal): Promise<Document | null> {
             const header = await query<Header | null>("read-header", { id }, signal);

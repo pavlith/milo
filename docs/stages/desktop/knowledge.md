@@ -205,3 +205,19 @@ discovery and mutation-driven indexing remain follow-ups.
 Linux Desktop is the active target; Android remains frozen. Keep new contracts
 additive and provider-owned, and avoid copying AGPL SiYuan implementation into
 MIT code. Huly-derived code requires a separate applicable license review.
+
+## LC08a — shared peer resource reference directory
+
+Documents and My Tasks now share the first-party peer reference directory and
+search/open helpers in the TypeScript SDK integrations module. Provider results
+are bounded, deduplicated and validated as canonical ResourceRef identities;
+labels are presentation-only. Search and open still use the caller's declared
+capability grants and provider-owned operations, never the reserved host-only
+Knowledge capability. Documents retains its local document/block resolution;
+My Tasks retains its domain dependency semantics and current storage contract.
+
+This is the first increment of LC08. Canonicalizing persisted task external
+references and extending provider coverage are separate changes. No new graph
+database, permissions, dependencies or schema migrations are introduced.
+Frontend regression tests cover canonical matches, malformed provider replies,
+cancellation and rejected open requests; runtime/build verification is pending.
