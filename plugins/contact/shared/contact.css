@@ -207,7 +207,8 @@
 .contact-org-trigger { flex: 1; min-inline-size: 0; justify-content: flex-start; }
 .contact-org-trigger span { overflow: hidden; text-overflow: ellipsis; }
 .contact-channels { display: grid; min-inline-size: 0; justify-items: stretch; gap: var(--milo-space-3); }
-.contact-group-fields { display: flex; min-inline-size: 0; flex-wrap: wrap; column-gap: var(--milo-space-4); row-gap: var(--milo-space-2); }\n.contact-group-fields .contact-inline { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; cursor: pointer; }
+.contact-group-fields { display: flex; min-inline-size: 0; flex-wrap: wrap; column-gap: var(--milo-space-4); row-gap: var(--milo-space-2); }
+.contact-group-fields .contact-inline { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; cursor: pointer; }
 .contact-editor legend { margin-block-end: var(--milo-space-2); color: var(--muted-foreground); font-weight: 500; }
 .contact-channel-list { display: grid; gap: var(--milo-space-2); inline-size: 100%; }
 .contact-channel-item {
