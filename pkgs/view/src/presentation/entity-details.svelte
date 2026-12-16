@@ -18,6 +18,9 @@
     } = $props();
     let value = $state.raw<T | null>();
     let error = $state(false);
+    let busy = $state(false);
+    let viewport = $state<HTMLDivElement | null>(null);
+    let previousResource: string | undefined;
     let version = $state(0);
     let pending: Promise<void> | undefined;
     function reload() { version++; }
@@ -34,43 +37,62 @@
         version;
         const id = resource;
         error = false;
-        value = id ? undefined : null;
-        if (!id) return;
+        const changed = id !== previousResource;
+        previousResource = id;
+        if (changed) {
+            value = id ? undefined : null;
+            untrack(() => { if (viewport) viewport.scrollTop = 0; });
+        }
+        busy = !!id;
+        if (!id) { pending = undefined; value = null; return; }
         const request = new AbortController();
         const read = untrack(() => load);
         pending = read(id, request.signal).then(result => {
             if (!request.signal.aborted) value = result ?? null;
         }).catch(() => {
             if (!request.signal.aborted) error = true;
+        }).finally(() => {
+            if (!request.signal.aborted) busy = false;
         });
         return () => request.abort();
     });
 </script>
 
-<div class="details">
+<div class="details" data-slot="entity-details" aria-busy={busy} bind:this={viewport}>
     {#if error}
         <ErrorState message={failed}>
             {#snippet retry()}<Button variant="outline" size="sm" onclick={() => { version++; }}>{retry}</Button>{/snippet}
         </ErrorState>
-    {:else if value === undefined && resource}
-        <LoadingState message={loading} />
-        <Skeleton rows={2} />
-    {:else if value == null}
-        <EmptyState message={empty} />
-    {:else}
+    {/if}
+    {#if value != null}
         {@render children(value)}
+    {:else if !error}
+        {#if busy && resource}
+            <LoadingState message={loading} />
+            <Skeleton rows={2} />
+        {:else}
+            <EmptyState message={empty} />
+        {/if}
     {/if}
 </div>
 
 <style>
     .details {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         align-content: start;
+        min-inline-size: 0;
+        container: milo-inspector / inline-size;
+        color: var(--sidebar-foreground);
+        font-size: var(--milo-font-size);
         gap: var(--milo-space-4);
         box-sizing: border-box;
         block-size: 100dvh;
         overflow: hidden auto;
         padding: var(--milo-space-4);
         scrollbar-width: var(--milo-scrollbar-width);
+    }
+    @container milo-inspector (max-width: 224px) {
+        .details > :global(*) { min-inline-size: 0; overflow-wrap: anywhere; }
     }
 </style>

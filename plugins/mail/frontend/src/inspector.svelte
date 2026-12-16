@@ -1,5 +1,7 @@
 <script lang="ts">
     import type { ActiveResource, connect } from "@milo-platform/plugin-ui";
+    import MailIcon from "@lucide/svelte/icons/mail";
+    import FolderIcon from "@lucide/svelte/icons/folder";
     import { ContentHeader } from "@milo-platform/ui/section";
     import { AttributePresenter, DateValue, EntityBadge, EntityDetails, PropertyList, PropertySection } from "@milo-platform/view/presentation";
     import { inboxId, messageId, type Locale, type MailClient } from "../../shared/client";
@@ -26,7 +28,8 @@
         loading={t("loading")} empty={t("selectDetails")} failed={t("openFailed")} retry={t("retry")}>
         {#snippet children({ folder, message })}
             {#if message}
-                <ContentHeader label={t("metadata.message")} title={message.Subject || t("noSubject")}>
+                <ContentHeader variant="inspector" label={t("metadata.message")} title={message.Subject || t("noSubject")}>
+                    {#snippet icon()}<MailIcon aria-hidden="true" />{/snippet}
                     {#snippet summary()}<EntityBadge label={t(message.Unread ? "unread" : "read")} />{/snippet}
                 </ContentHeader>
                 <PropertySection title={t("details")}>
@@ -40,7 +43,10 @@
                 </PropertyList>
                 </PropertySection>
             {:else if folder}
-                <ContentHeader label={t("folder")} title={folderLabel(t, folder)} />
+                <ContentHeader variant="inspector" label={t("folder")} title={folderLabel(t, folder)}>
+                    {#snippet icon()}<FolderIcon aria-hidden="true" />{/snippet}
+                    {#snippet summary()}<EntityBadge label={t("folder")} />{/snippet}
+                </ContentHeader>
                 <PropertySection title={t("details")}>
                 <PropertyList stacked>
                     <AttributePresenter label={t("cachedUnread")} text={folder.unread ?? 0} />

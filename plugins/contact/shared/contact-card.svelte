@@ -9,9 +9,9 @@
     import OrganizationPresenter from "./organization-presenter.svelte";
     import type { Contact } from "./client";
     import type { Locale, Translate } from "./i18n";
-    let { contact, t, organization, groupNames = [], write, writing = false, edit, modal = false, mobile = false, stacked = false, locale }: {
+    let { contact, t, organization, groupNames = [], write, writing = false, edit, modal = false, mobile = false, stacked = false, inspector = false, locale }: {
         contact: Contact; t: Translate; organization?: string; groupNames?: string[]; write?: (email: string) => void; edit?: () => void;
-        writing?: boolean; modal?: boolean; mobile?: boolean; stacked?: boolean; locale?: Locale;
+        writing?: boolean; modal?: boolean; mobile?: boolean; stacked?: boolean; inspector?: boolean; locale?: Locale;
     } = $props();
     const dateFormat = $derived(new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }));
 </script>
@@ -28,7 +28,7 @@
         </header>
     {:else}
         <div class="contact-entity-heading">
-            <ContentHeader label={contact.name} title={contact.name} actions={edit || contact.favorite ? identityActions : undefined}>
+            <ContentHeader variant={inspector ? "inspector" : "default"} label={inspector ? t(contact.kind) : contact.name} title={contact.name} actions={edit || contact.favorite ? identityActions : undefined}>
                 {#snippet icon()}<ContactAvatar name={contact.name} image={contact.avatar} kind={contact.kind} />{/snippet}
                 {#snippet summary()}{contact.jobTitle || t(contact.kind)}{/snippet}
             </ContentHeader>

@@ -19,7 +19,7 @@
     import { cloudRecent, cloudRoot, cloudShared, cloudTrash, isCloud, rootFor,
         type Account, type Bridge, type DesktopClient, type Preferences } from "../../shared/desktop-client";
     import { errorLabel, entryActions } from "../../shared/desktop-presentation";
-    import { readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
+    import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
     import { translator, type Key, type Locale } from "../../shared/i18n";
 
     let { bridge, client, locale, active }: { bridge: Bridge; client: DesktopClient; locale: Locale; active?: string } = $props();
@@ -36,6 +36,7 @@
     // Keep storage-section disclosure independent of folder expansion and old saved IDs.
     let storagesOpen = $state(saved.expanded.includes(storageSection));
     let scroll = $state(saved.scrollTop);
+    const sidebarScroll = createSidebarScroll(saved.scrollTop);
     let reveal = $state.raw<readonly string[]>([]);
     let version = $state(0);
     let failed = $state("");
@@ -232,8 +233,10 @@
             finally { syncPending = false; }
         }
         const syncTimer = setInterval(() => { void pollSync(); }, 5000);
-        const oldScroll = scroll;
-        void refresh().then(async () => { await tick(); if (scroller) scroller.scrollTop = oldScroll; });
+        void refresh().then(async () => {
+            await tick();
+            sidebarScroll.restore(scroller);
+        });
         const release = bridge.onRefresh(refresh);
         const changed = bridge.onDataChanged(refresh);
         const timer = setInterval(async () => {
@@ -249,8 +252,8 @@
     });
 </script>
 
-<PrimarySidebar standalone aria-label={t("title")} bind:ref={scroller}
-    onscroll={(event) => { if (account) scroll = event.currentTarget.scrollTop; }}>
+<PrimarySidebar standalone aria-label={t("title")} aria-busy={!account && !failed} bind:ref={scroller}
+    onscroll={(event) => { scroll = sidebarScroll.capture(event.currentTarget) ?? scroll; }}>
     {#if account?.status === "connected"}
         <SidebarMenu>
             <li><NavigationItem label={t("recent")} selected={selected === cloudRecent} onclick={() => browse(cloudRecent)}>

@@ -2,6 +2,8 @@
     import TaskRelations from "../../shared/task-relations.svelte";
     import LabelChips from "../../shared/label-chips.svelte";
     import type { connect } from "@milo-platform/plugin-ui";
+    import ListTodo from "@lucide/svelte/icons/list-todo";
+    import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
     import { Button } from "@milo-platform/ui/button";
     import { ContentHeader } from "@milo-platform/ui/section";
     import { AttributePresenter, DateValue, EntityBadge, EntityDetails, EntityLink, PropertyList, PropertySection } from "@milo-platform/view/presentation";
@@ -34,12 +36,13 @@
 <EntityDetails {resource} {load} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
     loading={t("loading")} empty={t("selectDetails")} failed={t("failed")} retry={t("retry")}>
     {#snippet children({ task, parent, definitions, labels })}
-        <ContentHeader label={task.title} title={task.title}>
+        <ContentHeader variant="inspector" label={t("task")} title={task.title}>
+            {#snippet icon()}<ListTodo aria-hidden="true" />{/snippet}
             {#snippet summary()}<EntityBadge label={statusLabel(task.status, definitions, t)} />{/snippet}
-            {#snippet actions()}<Button variant="outline" size="sm" onclick={() => open(task.id)}>{t("open")}</Button>{/snippet}
+            {#snippet actions()}<Button variant="ghost" size="icon" aria-label={t("open")} title={t("open")} onclick={() => open(task.id)}><ArrowUpRight aria-hidden="true" /></Button>{/snippet}
         </ContentHeader>
         <small class="saved-caption">{t("savedSnapshot")}</small>
-        <PropertySection title={t("properties")}>
+        <PropertySection title={t("details")}>
         <PropertyList stacked>
             <AttributePresenter label={t("status")} text={statusLabel(task.status, definitions, t)} />
             <AttributePresenter label={t("priority")} text={t(task.priority)} />

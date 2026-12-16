@@ -39,3 +39,18 @@ export function sidebarStateJSON(state: { selected?: string; expanded: Iterable<
         scrollTop: scroll(state.scrollTop),
     });
 }
+
+/** Ignore scroll events until the initial navigation content has been rendered. */
+export function createSidebarScroll(initialScrollTop: number) {
+    let restored = false;
+    return {
+        restore(element: Pick<HTMLElement, "scrollTop"> | null) {
+            if (!element || restored) return;
+            element.scrollTop = scroll(initialScrollTop);
+            restored = true;
+        },
+        capture(element: Pick<HTMLElement, "scrollTop">): number | undefined {
+            return restored ? scroll(element.scrollTop) : undefined;
+        },
+    };
+}

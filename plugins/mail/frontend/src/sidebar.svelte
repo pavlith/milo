@@ -11,7 +11,7 @@
     import { jobLabel, translator } from "../../shared/i18n";
     import { paged } from "@milo-platform/view/pagination";
     import { TreeView } from "@milo-platform/view/tree";
-    import { readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
+    import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
     import { observeStatus } from "../../shared/status.svelte";
     import DraftNavigation from "../../shared/draft-navigation.svelte";
     import FolderPicker from "../../shared/folder-picker.svelte";
@@ -36,8 +36,8 @@
     let accountsOpen = $state(saved.expanded.includes("accounts"));
     let draftsOpen = $state(saved.expanded.includes("drafts"));
     let scroll = $state(saved.scrollTop);
+    const sidebarScroll = createSidebarScroll(saved.scrollTop);
     let scroller = $state<HTMLElement | null>(null);
-    let restored = false;
     let initialized = untrack(() => !!initialState);
     let selection = $state(saved.selected);
     let folderID = $derived(selection?.startsWith("folder:") ? selection.slice(7) : undefined);
@@ -147,8 +147,7 @@
     onMount(() => {
         void list.refresh().then(async () => {
             await tick();
-            if (scroller) scroller.scrollTop = scroll;
-            restored = true;
+            sidebarScroll.restore(scroller);
         });
         void refreshUnified();
         const unsubscribe = subscribeRefresh?.(refreshLocal);
@@ -161,7 +160,7 @@
 </script>
 
 <PrimarySidebar standalone aria-label={t("mail")} aria-busy={list.loading} bind:ref={scroller}
-    onscroll={(event) => { if (restored) scroll = event.currentTarget.scrollTop; }}>
+    onscroll={(event) => { scroll = sidebarScroll.capture(event.currentTarget) ?? scroll; }}>
     {#if error}<SidebarFeedback state="error" message={t("openFailed")} />{/if}
     {#if unified && list.items.length}
         {@const folder = unified}

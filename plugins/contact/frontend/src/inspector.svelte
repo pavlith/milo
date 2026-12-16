@@ -27,7 +27,7 @@
 <EntityDetails {resource} {load} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
     loading={t("loading")} empty={t("selectDetails")} failed={t("viewFailed")} retry={t("retry")}>
     {#snippet children({ contact, organization, groupNames })}
-        <ContactCard {contact} {organization} {groupNames} {t} {locale} stacked
+        <ContactCard {contact} {organization} {groupNames} {t} {locale} stacked inspector
             edit={() => void client.edit(contact.kind, contact.id).catch(() => bridge.notify({ severity: "error", title: t("actionFailed") }).catch(() => {}))} />
     {/snippet}
 </EntityDetails>

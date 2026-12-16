@@ -9,7 +9,7 @@
     import ContactsTabs from "../../shared/contacts-tabs.svelte";
     import { sectionResource, type ContactClient, type Group } from "../../shared/client";
     import type { PresentationState } from "../../shared/navigation-state";
-    import { readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
+    import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
     import { translator, type Locale } from "../../shared/i18n";
 
     let { client, locale, active, onRefresh, onDataChanged, onGroupRemoved, presentation }: {
@@ -22,6 +22,7 @@
     let lastSection = $state(sectionResource(saved.selected) ? saved.selected : "all");
     let expanded = $state(saved.expanded.includes("groups"));
     let scroll = $state(saved.scrollTop);
+    const sidebarScroll = createSidebarScroll(saved.scrollTop);
     let scroller = $state<HTMLElement | null>(null);
     let groups = $state.raw<Group[]>([]);
     let loadState = $state<"loading" | "ready" | "failed">("loading");
@@ -120,7 +121,7 @@
     onMount(() => {
         void refresh().then(async () => {
             await tick();
-            if (scroller) scroller.scrollTop = scroll;
+            sidebarScroll.restore(scroller);
         });
         const release = onRefresh(refresh);
         const unsubscribe = onDataChanged(refresh);
@@ -128,8 +129,8 @@
     });
 </script>
 
-<PrimarySidebar standalone aria-label={t("contacts")} bind:ref={scroller}
-    onscroll={(event) => { if (loadState === "ready") scroll = event.currentTarget.scrollTop; }}>
+<PrimarySidebar standalone aria-label={t("contacts")} aria-busy={loadState === "loading"} bind:ref={scroller}
+    onscroll={(event) => { scroll = sidebarScroll.capture(event.currentTarget) ?? scroll; }}>
     <ContactsTabs active={lastSection} {t} change={browse} />
     <SidebarSection label={t("groups")} {expanded} controls={groupList}
         toggle={() => { expanded = !expanded; }}>

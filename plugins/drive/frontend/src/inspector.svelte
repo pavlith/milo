@@ -33,7 +33,7 @@
     {#snippet children({ entry, parentName, parentID })}
         {@const Icon = fileIcon(entry)}
         {@const created = entry.created}
-        <ContentHeader label={entry.name} title={entry.name}>
+        <ContentHeader variant="inspector" label={t(entry.kind)} title={entry.name}>
             {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
             {#snippet summary()}<EntityBadge label={t(entry.kind)} />{/snippet}
         </ContentHeader>

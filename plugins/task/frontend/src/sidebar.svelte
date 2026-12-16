@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount, tick, untrack } from "svelte";
     import { NavigationItem, PrimarySidebar, SidebarMenu, SidebarSection, SidebarFeedback } from "@milo-platform/ui/sidebar/navigation";
-    import { readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
+    import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
     import { latestRequest } from "@milo-platform/view/pagination";
     import Bookmark from "@lucide/svelte/icons/bookmark";
     import ListTodo from "@lucide/svelte/icons/list-todo";
@@ -30,6 +30,7 @@
     let projects = $state.raw<Project[]>([]);
     let views = $state.raw<SavedView[]>([]);
     let scroll = $state(saved.scrollTop);
+    const sidebarScroll = createSidebarScroll(saved.scrollTop);
     let scroller = $state<HTMLElement | null>(null);
     let failed = $state<string>();
     let loadState = $state<"loading" | "ready" | "failed">("loading");
@@ -85,7 +86,7 @@
     onMount(() => {
         void refresh().then(async () => {
             await tick();
-            if (scroller) scroller.scrollTop = scroll;
+            sidebarScroll.restore(scroller);
         });
         const release = onDataChanged?.(refresh);
         const releaseRefresh = onRefresh?.(refresh);
@@ -93,8 +94,8 @@
     });
 </script>
 
-<PrimarySidebar standalone aria-label={t("title")} bind:ref={scroller}
-    onscroll={(event) => { if (loadState === "ready") scroll = event.currentTarget.scrollTop; }}>
+<PrimarySidebar standalone aria-label={t("title")} aria-busy={loadState === "loading"} bind:ref={scroller}
+    onscroll={(event) => { scroll = sidebarScroll.capture(event.currentTarget) ?? scroll; }}>
     <SidebarMenu>
         {#each systemResources as resource (resource)}
             {@const Icon = icons[resource]}
