@@ -1,15 +1,19 @@
 <script lang="ts">
     import { FormField } from "@milo-platform/ui/form-field";
-    import { NavigationItem } from "@milo-platform/ui/sidebar/navigation";
+    import { NavigationItem, SidebarMenu } from "@milo-platform/ui/sidebar/navigation";
     import { PageStatus } from "@milo-platform/view/page-status";
     import { Select } from "@milo-platform/ui/select";
     import type { Folder, MailClient } from "./client";
     import { folderLabel, type Translate } from "./i18n";
     import { paged } from "@milo-platform/view/pagination";
     import { Button } from "@milo-platform/ui/button";
-    import Icon from "./sidebar-icon.svelte";
+    import FolderIcon from "@lucide/svelte/icons/folder";
+    import InboxIcon from "@lucide/svelte/icons/inbox";
+    import SentIcon from "@lucide/svelte/icons/send";
+    import TrashIcon from "@lucide/svelte/icons/trash-2";
     import { folderIcon } from "./folder-icon";
-    import { ListView, ListItem } from "@milo-platform/view/list";
+
+    const icons = { folder: FolderIcon, inbox: InboxIcon, sent: SentIcon, trash: TrashIcon };
 
     let {
         client,
@@ -59,8 +63,8 @@
 </script>
 
 <PageStatus page={{ loaded: list.loaded, failed: list.failed, loading: list.loading, operation: list.operation, items: options }}
-    loading={t("loading")} failed={t("foldersFailed")} empty={t("noFolders")} class="mail-chrome">
-    {#snippet retry()}<Button variant="outline" onclick={list.retry}>{t("retry")}</Button>{/snippet}
+    loading={t("loading")} failed={t("foldersFailed")} empty={t("noFolders")} class={mobile ? "mail-chrome" : "sidebar-feedback"}>
+    {#snippet retry()}<Button variant="outline" size={mobile ? "default" : "xs"} onclick={list.retry}>{t("retry")}</Button>{/snippet}
 </PageStatus>
 
 {#if mobile && options.length}
@@ -78,21 +82,22 @@
         </Select>{/snippet}
     </FormField>
 {:else if options.length}
-    <ListView items={options} keyOf={(folder) => folder.id}>
-        {#snippet row(folder)}
-            <ListItem>
+    <SidebarMenu>
+        {#each options as folder (folder.id)}
+            {@const Icon = icons[folderIcon(folder)]}
+            <li>
                 <NavigationItem label={folderLabel(t, folder)} selected={accountFolder?.id === folder.id}
                     count={folder.unread || undefined} countLabel={t("cachedUnread") + ": " + folder.unread} onclick={() => choose(folder)}>
-                    {#snippet icon()}<Icon name={folderIcon(folder)} />{/snippet}
+                    {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
                 </NavigationItem>
-            </ListItem>
-        {/snippet}
-    </ListView>
+            </li>
+        {/each}
+    </SidebarMenu>
 {/if}
 {#if list.next}
     {#if mobile}
         <div><Button variant="ghost" disabled={list.loading} onclick={list.more}>{t("moreFolders")}</Button></div>
     {:else}
-        <button class="mail-sidebar-link mail-sidebar-more-folders" type="button" disabled={list.loading} onclick={list.more}>{t("moreFolders")}</button>
+        <NavigationItem label={t("moreFolders")} disabled={list.loading} onclick={list.more} />
     {/if}
 {/if}

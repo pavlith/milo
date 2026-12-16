@@ -18,7 +18,7 @@
     let client = $state.raw<MailClient>();
     let surface = $state.raw<Pluginsurface>();
     let resources = $state.raw<readonly ActiveResource[]>([]);
-    let subscribeRefresh = $state.raw<(listener: () => void) => () => void>();
+    let subscribeRefresh = $state.raw<(listener: () => Promise<void>) => () => void>();
     let setResourceDirty = $state.raw<((value: boolean) => void) | undefined>();
     let setResourceTitle: ((title: { en: string; ru?: string }, icon?: ResourceIcon) => void) | undefined;
     let folder = $state.raw<Folder | null>();
@@ -62,7 +62,8 @@
         {@const t = translator(locale)}
         {#if client && surface}
             {#if surface.kind === "view"}
-                <Sidebar {client} {locale} {subscribeRefresh} activeFolder={activeMailboxFolder(resources, inboxId, messageId)} />
+                <Sidebar {client} {locale} {subscribeRefresh} activeFolder={activeMailboxFolder(resources, inboxId, messageId)}
+                    activeDraft={resources.find(({ id }) => id === composerId)?.resource} />
             {:else if surface.kind === "settings"}
                 <Accounts {client} {locale} section={surface.section} />
             {:else if surface.kind === "statusItem"}

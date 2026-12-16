@@ -18,8 +18,9 @@
     import { sizeLabel, maxBytes, type DriveClient, type Entry, type PathItem } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource, mobile = false, onTitle }: {
+    let { client, locale, resource, mobile = false, onTitle, onDataChanged }: {
         client: DriveClient; locale: Locale; resource: string; mobile?: boolean; onTitle?: (value: { en: string; ru: string }) => void;
+        onDataChanged?: (refresh: () => void) => () => void;
     } = $props();
     let t = $derived(translator(locale));
     let trash = $derived(resource === "trash");
@@ -68,6 +69,9 @@
         onTitle?.(label && parent ? { en: label, ru: label } : trash ? { en: "Trash", ru: "Корзина" } : { en: "My Drive", ru: "Мой диск" });
     });
     onMount(() => () => currentTransfer?.abort());
+    onMount(() => onDataChanged?.(() => {
+        if (!trash && (!parent || global)) void entries.refresh();
+    }));
 
     async function run(operation: () => Promise<void>, reload = true) {
         if (busy) return;

@@ -179,23 +179,6 @@
 .contact-text small, .contact-secondary, .contact-attributes dt { color: var(--muted-foreground); }
 .contact-avatar { flex: none; inline-size: 36px; block-size: 36px; object-fit: cover; border-radius: var(--milo-radius-pill); }
 .milo-ui-avatar svg { inline-size: var(--milo-icon-size); block-size: var(--milo-icon-size); }
-.contact-sidebar.plugin-page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--milo-space-2);
-    box-sizing: border-box;
-    block-size: 100dvh;
-    overflow: hidden auto;
-    scrollbar-width: var(--milo-scrollbar-width);
-    padding: var(--milo-space-2);
-    color: var(--sidebar-foreground);
-}
-.contact-sidebar :is(.contact-tabs, .contact-sidebar-rows) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--milo-space-1);
-}
-.contact-sidebar-status { padding: var(--milo-space-2) var(--milo-space-3); color: var(--muted-foreground); overflow-wrap: anywhere; }
 .contact-group-form {
     display: grid;
     gap: var(--milo-space-3);

@@ -74,6 +74,12 @@
                 "acceptsArguments": true
             },
             {
+                "id": "pavlith.drive.new-folder",
+                "title": "New folder",
+                "titleKey": "newFolder",
+                "dialog": "pavlith.drive.new-folder-dialog"
+            },
+            {
                 "id": "pavlith.drive.move",
                 "title": "Move",
                 "titleKey": "move",
@@ -114,6 +120,23 @@
                 "title": "Make current",
                 "titleKey": "restore",
                 "acceptsArguments": true
+            }
+        ],
+        "dialogs": [
+            {
+                "id": "pavlith.drive.new-folder-dialog",
+                "title": "New folder",
+                "titleKey": "newFolder",
+                "compact": true
+            }
+        ],
+        "sidebarActions": [
+            {
+                "id": "pavlith.drive.sidebar-new-folder",
+                "title": "",
+                "target": "pavlith.drive.activity",
+                "action": "pavlith.drive.new-folder",
+                "placement": "create"
             }
         ],
         "searchProviders": [

@@ -92,6 +92,8 @@ Drive declares two navigation entries for its root and trash. Both reference the
 
 Declare `sidebarActions` to place existing actions next to an owned activity or view. Each entry supplies its own ID, `target`, `action` and `placement` (`header`, `create`, `inline` or `overflow`). Optional `args` use the action's existing reference contract. Use `order` for menu ordering and `title`, `titleKey` and `icon` to override the action presentation. `visibility: "hover-focus"` applies to header and inline items. Use `destructive` for destructive controls. Inline entries target navigation views. Inside a custom isolated surface, compose NavigationItem with typed row actions that use the same UI controls and invoke the plugin's owned actions.
 
+On desktop, a Create action can end its `args.resource` with `{newId}`. Workbench substitutes a fresh 32-character hexadecimal ID on each invocation, preserving any plugin-defined prefix.
+
 ### Menu contributions
 
 Menus can contribute sections, groups, submenus, items and separators. A child can attach to `milo.workbench.file`, `milo.workbench.edit`, `milo.workbench.view`, `milo.workbench.help` or an eligible earlier item in its own manifest. Menu items and header actions reference an action declared by the same plugin. The Workbench may place header actions in its overflow menu to fit the window. An action can open an owned editor with an `editor` reference or be handled in Go. Set `acceptsArguments` for resource editor actions and backend actions that take string arguments. Search providers require a backend. Search results and notification buttons can reference the plugin's own actions. [Contribution Registry](WORKBENCH.md#contribution-registry)

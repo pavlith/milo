@@ -46,6 +46,7 @@ export interface ViewContext {
 export interface SidebarAction {
     id: string;
     action: Reference;
+    resolveAction?: () => Reference;
     placement: "header" | "create" | "inline" | "overflow";
     title?: DisplayText;
     icon?: ActionIcon;

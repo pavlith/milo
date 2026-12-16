@@ -18,7 +18,7 @@ export function sidebarControls(items: readonly { owner: string; actions?: reado
             visibility: item.visibility,
             destructive: item.destructive,
             disabled: registry.status(item.action, owner, context) !== "enabled",
-            run: () => { void registry.invoke(item.action, owner); },
+            run: () => { void registry.invoke(item.resolveAction?.() ?? item.action, owner); },
         }];
     });
 }

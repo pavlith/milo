@@ -5,7 +5,7 @@
     import { Button } from "@milo-platform/ui/button";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
-    import { NavigationItem, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
+    import { NavigationItem, PrimarySidebar, SidebarMenu, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
     import { latestRequest } from "@milo-platform/view/pagination";
     import PencilIcon from "@lucide/svelte/icons/pencil";
     import TrashIcon from "@lucide/svelte/icons/trash-2";
@@ -25,7 +25,7 @@
     let lastSection = $state(sectionResource(saved.section) ? saved.section : "all");
     let expanded = $state(saved.expanded !== false);
     let scroll = $state(scrollPosition(saved.scroll));
-    let scroller = $state<HTMLElement>();
+    let scroller = $state<HTMLElement | null>(null);
     let groups = $state.raw<Group[]>([]);
     let loadState = $state<"loading" | "ready" | "failed">("loading");
     let failedSection = $state<string>();
@@ -131,41 +131,41 @@
     });
 </script>
 
-<nav class="plugin-page contact-sidebar" aria-label={t("contacts")} bind:this={scroller}
+<PrimarySidebar standalone aria-label={t("contacts")} bind:ref={scroller}
     onscroll={(event) => { if (loadState === "ready") scroll = event.currentTarget.scrollTop; }}>
     <ContactsTabs active={lastSection} {t} change={browse} />
     <NavigationItem label={t("groups")} variant="section" {expanded} controls={groupList}
         onclick={() => { expanded = !expanded; }}>
         {#snippet children()}
             {#if loadState === "loading"}
-                <LoadingState class="contact-sidebar-status" message={t("loading")} />
+                <LoadingState class="sidebar-feedback" message={t("loading")} />
             {:else if loadState === "failed"}
-                <ErrorState class="contact-sidebar-status" message={t("groupsFailed")}>
+                <ErrorState class="sidebar-feedback" message={t("groupsFailed")}>
                     {#snippet retry()}<Button variant="outline" size="xs" onclick={refresh}>{t("retry")}</Button>{/snippet}
                 </ErrorState>
             {:else if !groups.length}
-                <EmptyState class="contact-sidebar-status" message={t("emptyGroups")} />
+                <EmptyState class="sidebar-feedback" message={t("emptyGroups")} />
             {/if}
-            <ul class="contact-sidebar-rows">
+            <SidebarMenu>
                 {#each groups as group (group.id)}
                     {@const section = "group:" + group.id}
                     <li>
                         <NavigationItem label={group.name} selected={lastSection === section}
-                            actionItems={groupActions(group)} onclick={() => browse(section)}>
+                            actionItems={groupActions(group)} contextMenu onclick={() => browse(section)}>
                             {#snippet icon()}<FolderIcon aria-hidden="true" />{/snippet}
                         </NavigationItem>
                     </li>
                 {/each}
-            </ul>
+            </SidebarMenu>
         {/snippet}
     </NavigationItem>
     {#if failedSection}
-        <ErrorState class="contact-sidebar-status" message={t("sectionOpenFailed")}>
+        <ErrorState class="sidebar-feedback" message={t("sectionOpenFailed")}>
             {#snippet retry()}<Button variant="outline" size="xs" onclick={() => failedSection && browse(failedSection)}>{t("retry")}</Button>{/snippet}
         </ErrorState>
     {/if}
-    {#if actionFailed}<ErrorState class="contact-sidebar-status" message={t("actionFailed")} />{/if}
-</nav>
+    {#if actionFailed}<ErrorState class="sidebar-feedback" message={t("actionFailed")} />{/if}
+</PrimarySidebar>
 <ConfirmDialog bind:this={confirm} title={t("deleteGroup")} description={deleting && t("confirmNamedGroup", deleting.name)}
     confirmLabel={t("deleteGroup")} cancelLabel={t("cancel")} errorMessage={t("actionFailed")}
     confirm={remove} destructive fallback={groupTrigger} />

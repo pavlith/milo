@@ -12,6 +12,7 @@ import type { Component } from "svelte";
 import { derived, get } from "svelte/store";
 import type { LocalizedText } from "$lib/i18n";
 import type { ActiveResource, Surface } from "@milo-platform/plugin-ui";
+import { resourceID } from "@milo-platform/plugin-ui/workspace";
 import type { Activation } from "../../../../bindings/github.com/pavlith/milo/services/plugins/models";
 import type { Entry, Menu, SidebarAction as ManifestSidebarAction } from "../../../../bindings/github.com/pavlith/milo/sdk/go/protocol/models";
 import { workbenchOwner } from "@milo-platform/workbench/actions/ids";
@@ -36,9 +37,14 @@ function sidebarAction(
     item: ManifestSidebarAction, titleOf: (entry: Entry) => LocalizedText
 ): SidebarAction {
     const { id, action, placement, visibility, icon, order, args, destructive } = item;
+    const reference = { id: action, args: args ? { ...args } as Reference["args"] : undefined };
+    const resource = reference.args?.resource;
     return {
         id,
-        action: { id: action, args: args ? { ...args } as Reference["args"] : undefined },
+        action: reference,
+        resolveAction: placement === "create" && resource?.endsWith("{newId}")
+            ? () => ({ id: action, args: { ...reference.args, resource: resource.replace(/\{newId\}$/, resourceID()) } })
+            : undefined,
         title: item.title || item.titleKey ? titleOf(item) : undefined,
         placement: placement as SidebarAction["placement"],
         visibility: visibility as SidebarAction["visibility"],

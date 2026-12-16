@@ -2,7 +2,11 @@
 @import "@milo-platform/theme/plugin.css";
 @import "@milo-platform/ui/controls.css";
 @import "@milo-platform/ui/settings.css";
+@import "@milo-platform/ui/tailwind.css";
 @import "../../shared/mail.css";
+
+@source "../../../../pkgs/ui/src/components/context-menu";
+@source "../../../../pkgs/ui/src/components/tooltip";
 
 html,
 body,

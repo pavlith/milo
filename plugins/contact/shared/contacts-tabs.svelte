@@ -1,7 +1,7 @@
 <script lang="ts">
     import { buttonVariants } from "@milo-platform/ui/button";
     import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@milo-platform/ui/dropdown-menu";
-    import { NavigationItem } from "@milo-platform/ui/sidebar/navigation";
+    import { NavigationItem, SidebarMenu } from "@milo-platform/ui/sidebar/navigation";
     import ContactRoundIcon from "@lucide/svelte/icons/contact-round";
     import StarIcon from "@lucide/svelte/icons/star";
     import UserRoundIcon from "@lucide/svelte/icons/user-round";
@@ -36,7 +36,7 @@
         </DropdownMenuContent>
     </DropdownMenu>
 {:else}
-    <ul class="contact-tabs">
+    <SidebarMenu>
         {#each desktopSections as section (section)}
             {@const Icon = icons[sectionIcons[section]]}
             <li>
@@ -45,5 +45,5 @@
                 </NavigationItem>
             </li>
         {/each}
-    </ul>
+    </SidebarMenu>
 {/if}

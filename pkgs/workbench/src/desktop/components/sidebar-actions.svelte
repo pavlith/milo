@@ -25,7 +25,9 @@
 {#each primary as action (action.id)}
     <SidebarIconAction {action} />
 {/each}
-{#if create.length}
+{#if create.length === 1 && create[0]}
+    <SidebarIconAction action={{ ...create[0], icon: Plus }} />
+{:else if create.length}
     <SidebarActionMenu label={$t("workbench.view.create", title)} icon={Plus} actions={create} />
 {/if}
 {#if overflow.length}

@@ -8,9 +8,10 @@
     import type { DriveClient, Entry } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource = "root", mobile = false, onTitle, saveCopy, shareCopy }: {
+    let { client, locale, resource = "root", mobile = false, onTitle, onDataChanged, saveCopy, shareCopy }: {
         client: DriveClient; locale: Locale; resource?: string; mobile?: boolean;
         onTitle?: (value: { en: string; ru: string }) => void;
+        onDataChanged?: (refresh: () => void) => () => void;
         saveCopy?: import("svelte").ComponentProps<typeof FileView>["saveCopy"];
         shareCopy?: import("svelte").ComponentProps<typeof FileView>["shareCopy"];
     } = $props();
@@ -40,7 +41,7 @@
 </script>
 
 {#if resource === "root" || resource === "trash" || entry?.kind === "folder"}
-    <Directory {client} {locale} {resource} {mobile} {onTitle} />
+    <Directory {client} {locale} {resource} {mobile} {onTitle} {onDataChanged} />
 {:else if entry?.kind === "file"}
     <FileView {client} {locale} {entry} {mobile} {saveCopy} {shareCopy} reload={() => load(resource)} />
 {:else if failed || !validResourceID(resource)}

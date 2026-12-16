@@ -159,6 +159,17 @@
                 "titleKey": "sendMail"
             }
         ],
+        "sidebarActions": [
+            {
+                "id": "pavlith.mail.sidebar-compose",
+                "title": "New message",
+                "titleKey": "compose",
+                "target": "pavlith.mail.sidebar",
+                "action": "pavlith.mail.open-draft",
+                "args": { "resource": "{newId}" },
+                "placement": "create"
+            }
+        ],
         "settingsPages": [
             {
                 "id": "pavlith.mail.settings",

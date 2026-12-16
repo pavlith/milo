@@ -3,12 +3,13 @@
     import Ellipsis from "@lucide/svelte/icons/ellipsis";
     import SidebarActionMenu from "./sidebar-action-menu.svelte";
     import SidebarIconAction from "./sidebar-icon-action.svelte";
+    import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "../context-menu/index.ts";
     import type { SidebarControl } from "./sidebar-actions.ts";
     import type { Snippet } from "svelte";
     import type { HTMLButtonAttributes } from "svelte/elements";
 
     let { label, selected, expanded, controls, icon, count, countLabel, badge, actions, actionItems = [], actionPolicy = "hover-focus",
-        overflowLabel, busy, variant = "item", children, ...attributes }: HTMLButtonAttributes & {
+        overflowLabel, busy, variant = "item", contextMenu, lazy, children, ...attributes }: HTMLButtonAttributes & {
         label: string;
         selected?: boolean;
         expanded?: boolean;
@@ -23,34 +24,75 @@
         overflowLabel?: string;
         busy?: boolean;
         variant?: "item" | "section";
+        contextMenu?: boolean;
+        lazy?: boolean;
         children?: Snippet;
     } = $props();
     let menuOpen = $state(false);
+    let contextOpen = $state(false);
+    let contextTrigger = $state<HTMLElement | null>(null);
+    let pendingAction: SidebarControl | undefined;
     let controlsForRow = $derived(actionItems.map((action) => ({
         ...action,
         visibility: action.visibility ?? (actionPolicy === "overflow" ? "always" as const : actionPolicy),
         disabled: action.disabled || !!attributes.disabled || busy,
     })));
+
+    function finishContextAction(event: Event) {
+        const action = pendingAction;
+        pendingAction = undefined;
+        if (!action || !contextTrigger) return;
+        event.preventDefault();
+        contextTrigger.focus();
+        action.run(contextTrigger);
+    }
+
+    function openContextMenu(event: KeyboardEvent) {
+        if (!(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) || !contextTrigger) return;
+        const bounds = contextTrigger.getBoundingClientRect();
+        event.preventDefault();
+        contextTrigger.dispatchEvent(new MouseEvent("contextmenu", {
+            bubbles: true, cancelable: true, clientX: bounds.left, clientY: bounds.bottom,
+        }));
+    }
 </script>
 
-{#snippet item()}
-    <button type="button" {...attributes} class={["ui-focus navigation-item", variant === "section" && "section", attributes.class]}
+{#snippet item(trigger?: HTMLButtonAttributes)}
+    <button type="button" {...trigger} {...attributes} class={["ui-focus navigation-item", variant === "section" && "section", attributes.class]}
         aria-busy={busy || undefined} aria-current={selected ? "page" : undefined} aria-expanded={expanded} aria-controls={controls} title={attributes.title ?? label}
         data-selected={selected || undefined}>
-        {#if icon}{@render icon()}
-        {:else if variant === "section" && expanded !== undefined}
+        {#if expanded !== undefined}
             <span class="disclosure" aria-hidden="true"><ChevronRight /></span>
         {/if}
+        {@render icon?.()}
         <span class="label">{label}</span>
         {#if count !== undefined}<span class="count" aria-label={countLabel}>{count}</span>{/if}
-        {@render badge?.()}
+        {#if badge}<span class="badge">{@render badge()}</span>{/if}
     </button>
 {/snippet}
 
 {#if actions || actionItems.length || children}
     <div class="node">
-        <div class="row" data-sidebar-action-scope data-menu-open={menuOpen} data-selected={selected || undefined}>
-            {@render item()}
+        <div class="row" data-sidebar-action-scope data-menu-open={menuOpen || contextOpen} data-selected={selected || undefined}>
+            {#if contextMenu && controlsForRow.length}
+                <ContextMenu bind:open={contextOpen}>
+                    <ContextMenuTrigger bind:ref={contextTrigger} disabled={!!attributes.disabled} tabindex={attributes.tabindex ?? 0}
+                        aria-haspopup="menu" onkeydown={openContextMenu}>
+                        {#snippet child({ props })}{@render item(props)}{/snippet}
+                    </ContextMenuTrigger>
+                    <ContextMenuContent onCloseAutoFocus={finishContextAction}>
+                        {#each controlsForRow as action (action.id)}
+                            <ContextMenuItem disabled={action.disabled || action.loading} variant={action.destructive ? "destructive" : "default"}
+                                onSelect={() => { pendingAction = action; }}>
+                                {#if action.icon}<action.icon aria-hidden="true" />{/if}
+                                <span class="min-w-0 truncate" title={action.label}>{action.label}</span>
+                            </ContextMenuItem>
+                        {/each}
+                    </ContextMenuContent>
+                </ContextMenu>
+            {:else}
+                {@render item()}
+            {/if}
             {#if actions || actionItems.length}
                 <div class="row-actions">
                     {@render actions?.()}
@@ -62,7 +104,11 @@
                 </div>
             {/if}
         </div>
-        {#if children}<div id={controls} class="nested" hidden={expanded === false}>{@render children()}</div>{/if}
+        {#if children}
+            <div id={controls} class="nested" hidden={expanded === false}>
+                {#if !lazy || expanded !== false}{@render children()}{/if}
+            </div>
+        {/if}
     </div>
 {:else}
     {@render item()}
@@ -74,17 +120,17 @@
         gap: 0;
         border-radius: var(--milo-radius-control);
     }
-    .row:has(.row-actions):is(:hover, :focus-within, [data-menu-open="true"]) {
+    .row:has(.row-actions):is(:hover, :focus-within, [data-menu-open="true"]):not(:has(.navigation-item:disabled)) {
         background: var(--sidebar-accent);
         color: var(--sidebar-accent-foreground);
     }
     .row:has(.row-actions)[data-selected] { background: var(--selection); color: var(--selection-foreground); }
+    .row > .navigation-item { flex: 1; }
     .row:has(.row-actions) > .navigation-item { background: transparent; color: inherit; }
     .row-actions { display: flex; flex: none; align-items: center; padding-inline-end: var(--milo-space-2); }
     .row, .navigation-item { display: flex; align-items: center; }
     .navigation-item { gap: var(--milo-space-3); }
     .navigation-item {
-        flex: 1;
         inline-size: 100%;
         min-block-size: var(--milo-row);
         padding: var(--milo-space-1) var(--milo-space-3);
@@ -113,5 +159,9 @@
     .navigation-item :global(svg) { flex-shrink: 0; inline-size: var(--milo-icon-size); block-size: var(--milo-icon-size); }
     .label { flex: 1; min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .count { flex: none; font-size: var(--milo-text-caption); font-variant-numeric: tabular-nums; }
-    .nested { padding-inline-start: var(--milo-space-6); }
+    .badge { max-inline-size: 50%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--milo-text-caption); }
+    .nested { padding-block-start: var(--milo-space-1); padding-inline-start: var(--milo-space-6); }
+    @media (prefers-reduced-motion: reduce) {
+        .disclosure { transition: none; }
+    }
 </style>

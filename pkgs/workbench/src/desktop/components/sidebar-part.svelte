@@ -104,20 +104,19 @@
     </Sidebar.SidebarHeader>
     <Sidebar.Content class="scrollbar-thin">
         {#if navigation.length}
-            <Sidebar.Group role="navigation" aria-labelledby={titleId}>
-                <Sidebar.GroupContent>
-                    <Sidebar.Menu>
-                        {#each navigation as item (item.id)}
-                            {@const isActive = item.isActive?.(activeTab) ?? false}
-                            <Sidebar.MenuItem>
-                                <Sidebar.NavigationItem label={$t(item.title)} selected={isActive} disabled={actionDisabled(item)} actionItems={inlineActions(item)} onclick={() => void registry.invoke(item.action, item.owner)}>
-                                    {#snippet icon()}{#if item.icon}<item.icon class="size-toolbar-icon" aria-hidden="true" />{/if}{/snippet}
-                                </Sidebar.NavigationItem>
-                            </Sidebar.MenuItem>
-                        {/each}
-                    </Sidebar.Menu>
-                </Sidebar.GroupContent>
-            </Sidebar.Group>
+            <Sidebar.PrimarySidebar aria-labelledby={titleId}>
+                <Sidebar.Menu>
+                    {#each navigation as item (item.id)}
+                        {@const isActive = item.isActive?.(activeTab) ?? false}
+                        <Sidebar.MenuItem>
+                            <Sidebar.NavigationItem label={$t(item.title)} selected={isActive} disabled={actionDisabled(item)}
+                                actionItems={inlineActions(item)} contextMenu onclick={() => void registry.invoke(item.action, item.owner)}>
+                                {#snippet icon()}{#if item.icon}<item.icon aria-hidden="true" />{/if}{/snippet}
+                            </Sidebar.NavigationItem>
+                        </Sidebar.MenuItem>
+                    {/each}
+                </Sidebar.Menu>
+            </Sidebar.PrimarySidebar>
         {/if}
         {#each panes as view, index (view.id)}
             <ViewPane {view} hasHeader={!single} expanded={!!single || !state.collapsed.has(view.id)} {open}

@@ -104,7 +104,7 @@ The active activity forms the primary container. Available secondary contributio
 
 Container and view actions reference the shared ActionRegistry. A container can put actions in its header, the Create menu or the overflow menu. Navigation views can also declare inline actions. The renderer uses action availability and ownership at dispatch, with metadata for order, label, icon, visibility and destructive intent. An activity contributes to the container header, and the sole view's header actions join it when there is one pane.
 
-Header controls reserve their width. Refresh is revealed on header hover or keyboard focus within the header and stays visible while its handler is running. It ignores repeat activation until the handler settles. Create is always visible for a header with Create actions. Its compact menu follows the declared order and restores focus to the trigger when dismissed.
+Header controls reserve their width. Refresh is revealed on header hover or keyboard focus within the header and stays visible while its handler is running. It ignores repeat activation until the handler settles. The plus button runs a sole Create action directly or opens a menu in declared order. The menu restores focus to the trigger when dismissed.
 
 External UI runs in the isolated plugin iframe. The host adapts its validated manifest entry into a custom view and chooses the container. Typed data renderers such as list, table, tree and board are available inside that surface. [Plugin UI](PLUGINS.md#standard-collection-ui)
 

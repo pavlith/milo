@@ -8,11 +8,16 @@
     import { translator } from "./i18n";
     import { observeStatus } from "./status.svelte";
     import { Button } from "@milo-platform/ui/button";
+    import { NavigationItem, SidebarMenu } from "@milo-platform/ui/sidebar/navigation";
+    import FileText from "@lucide/svelte/icons/file-text";
 
-    let { client, locale, mobile = false }: { client: MailClient; locale: Locale; mobile?: boolean } = $props();
+    let { client, locale, mobile = false, activeDraft }: {
+        client: MailClient; locale: Locale; mobile?: boolean; activeDraft?: string;
+    } = $props();
     let t = $derived(translator(locale));
     let open = $state(false);
     let openFailed = $state(false);
+    const controls = $props.id();
     const pageSize = 20;
     const drafts = paged(
         async (after, signal) => {
@@ -27,6 +32,10 @@
         if (open) void drafts.refresh();
     });
     onMount(() => () => drafts.invalidate());
+
+    $effect(() => {
+        if (activeDraft && !mobile) untrack(() => { if (!open) toggleDrafts(); });
+    });
 
     function toggleDrafts() {
         open = !open;
@@ -45,27 +54,55 @@
     }
 </script>
 
-<div class={["mail-draft-navigation", mobile && "mail-stack"]}>
-    <Button variant="primary" onclick={() => launch()}>+ {t("compose")}</Button>
-    <button type="button" class="mail-sidebar-link" aria-expanded={open} onclick={toggleDrafts}>{t("drafts")}</button>
-    {#if openFailed}<ErrorState class="mail-error" message={t("draftOpenFailed")} />{/if}
-    {#if open}
-        <PageStatus page={drafts} class={drafts.failed ? "mail-error" : "mail-muted"} loading={t("loading")} failed={t("draftListFailed")} empty={t("draftEmpty")}>
-            {#snippet retry()}<Button variant="outline" onclick={drafts.retry}>{t("retry")}</Button>{/snippet}
-        </PageStatus>
-        {#if drafts.items.length}
-            <ListView class="mail-draft-list" items={drafts.items} keyOf={(draft) => draft.id}>
-                {#snippet row(draft)}
-                    {@const subject = draft.subject || t("noSubject")}
-                    <ListItem>
-                        <button type="button" class="mail-folder mail-draft-item" onclick={() => launch(draft.id)} title={subject}>
-                            <span class="mail-clip">{subject}</span>
-                            <span class="mail-muted">{t(draft.state === "sent" ? "sentLocal" : draft.state === "sending" ? "sending" : draft.state === "uncertain" ? "uncertain" : "draft")}</span>
-                        </button>
-                    </ListItem>
-                {/snippet}
-            </ListView>
+{#snippet status()}
+    <PageStatus page={drafts} class={mobile ? (drafts.failed ? "mail-error" : "mail-muted") : "sidebar-feedback"}
+        loading={t("loading")} failed={t("draftListFailed")} empty={t("draftEmpty")}>
+        {#snippet retry()}<Button variant="outline" size={mobile ? "default" : "xs"} onclick={drafts.retry}>{t("retry")}</Button>{/snippet}
+    </PageStatus>
+{/snippet}
+
+{#if mobile}
+    <div class="mail-draft-navigation mail-stack">
+        <Button variant="primary" onclick={() => launch()}>+ {t("compose")}</Button>
+        <button type="button" class="mail-sidebar-link" aria-expanded={open} onclick={toggleDrafts}>{t("drafts")}</button>
+        {#if openFailed}<ErrorState class="mail-error" message={t("draftOpenFailed")} />{/if}
+        {#if open}
+            {@render status()}
+            {#if drafts.items.length}
+                <ListView class="mail-draft-list" items={drafts.items} keyOf={(draft) => draft.id}>
+                    {#snippet row(draft)}
+                        {@const subject = draft.subject || t("noSubject")}
+                        <ListItem>
+                            <button type="button" class="mail-folder mail-draft-item" onclick={() => launch(draft.id)} title={subject}>
+                                <span class="mail-clip">{subject}</span>
+                                <span class="mail-muted">{t(draft.state === "sent" ? "sentLocal" : draft.state === "sending" ? "sending" : draft.state === "uncertain" ? "uncertain" : "draft")}</span>
+                            </button>
+                        </ListItem>
+                    {/snippet}
+                </ListView>
+            {/if}
+            {#if drafts.next}<Button variant="outline" disabled={drafts.loading} onclick={drafts.more}>{t("draftMore")}</Button>{/if}
         {/if}
-        {#if drafts.next}<Button variant="outline" disabled={drafts.loading} onclick={drafts.more}>{t("draftMore")}</Button>{/if}
-    {/if}
-</div>
+    </div>
+{:else}
+    <NavigationItem label={t("drafts")} variant="section" expanded={open} {controls} lazy onclick={toggleDrafts}>
+        {#snippet children()}
+            {@render status()}
+            {#if drafts.items.length}
+                <SidebarMenu>
+                    {#each drafts.items as draft (draft.id)}
+                        {@const state = t(draft.state === "sent" ? "sentLocal" : draft.state === "sending" ? "sending" : draft.state === "uncertain" ? "uncertain" : "draft")}
+                        <li>
+                            <NavigationItem label={draft.subject || t("noSubject")} selected={activeDraft === draft.id} onclick={() => launch(draft.id)}>
+                                {#snippet icon()}<FileText aria-hidden="true" />{/snippet}
+                                {#snippet badge()}<span title={state}>{state}</span>{/snippet}
+                            </NavigationItem>
+                        </li>
+                    {/each}
+                </SidebarMenu>
+            {/if}
+            {#if drafts.next}<NavigationItem label={t("draftMore")} disabled={drafts.loading} onclick={drafts.more} />{/if}
+        {/snippet}
+    </NavigationItem>
+    {#if openFailed}<ErrorState class="sidebar-feedback" message={t("draftOpenFailed")} />{/if}
+{/if}

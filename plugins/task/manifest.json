@@ -91,6 +91,17 @@
                 "acceptsArguments": true
             }
         ],
+        "sidebarActions": [
+            {
+                "id": "pavlith.task.sidebar-new-task",
+                "title": "New task",
+                "titleKey": "new",
+                "target": "pavlith.task.sidebar",
+                "action": "pavlith.task.open",
+                "args": { "resource": "new:{newId}" },
+                "placement": "create"
+            }
+        ],
         "searchProviders": [
             {
                 "id": "pavlith.task.search",
