@@ -41,9 +41,13 @@
             <div class="contact-dialog milo-form flex h-dvh min-h-0 flex-col overflow-hidden bg-popover text-popover-foreground">
                 <ModalHeader>
                     {#snippet title()}
-                        {locale === "ru"
-                            ? (bridge.surface.id.includes("group") ? (bridge.surface.resource ? "Изменить группу" : "Новая группа") : bridge.surface.id.includes("organization") ? (bridge.surface.resource ? "Изменить организацию" : "Новая организация") : (bridge.surface.resource ? "Изменить контакт" : "Новый контакт"))
-                            : (bridge.surface.id.includes("group") ? (bridge.surface.resource ? "Edit group" : "New group") : bridge.surface.id.includes("organization") ? (bridge.surface.resource ? "Edit organization" : "New organization") : (bridge.surface.resource ? "Edit contact" : "New contact"))}
+                        {translator(locale)(
+                            bridge.surface.id.endsWith("-group-dialog")
+                                ? (bridge.surface.resource ? "editGroup" : "newGroup")
+                                : bridge.surface.id.endsWith("-organization-dialog")
+                                    ? (bridge.surface.resource ? "editOrganization" : "createOrg")
+                                    : (bridge.surface.resource ? "editContact" : "create")
+                        )}
                     {/snippet}
                     {#snippet actions()}
                         <Button variant="ghost" size="icon-xs" aria-label={locale === "ru" ? "Закрыть" : "Close"} title={locale === "ru" ? "Закрыть" : "Close"} onclick={bridge.requestDialogClose}>
@@ -51,8 +55,8 @@
                         </Button>
                     {/snippet}
                 </ModalHeader>
-                <div class="min-h-0 flex-1">
-                <EditorDialog {client} {locale} surface={bridge.surface} onStatus={bridge.setDialogStatus}
+                <div class="min-h-0 min-w-0 flex-1">
+                    <EditorDialog {client} {locale} surface={bridge.surface} onStatus={bridge.setDialogStatus}
                     saved={(id, name, group) => {
                         bridge.updateResourceTitles(group ? "pavlith.contact.browser" : "pavlith.contact.editor",
                             group ? "group:" + id : id, contactTitle(name), group ? sectionIcons.groups : undefined);
