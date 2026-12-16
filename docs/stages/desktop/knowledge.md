@@ -667,3 +667,24 @@ or RPC is registered. Candidate JSON can exceed the requested byte budget
 until the later context assembly stage; the guarded encoder remains
 mandatory and rejects oversized output. Final recipient binding and
 egress checks still belong to agent integration.
+
+## LC10f.4 — context assembly and estimated token budget
+
+The acquired access handle assembles a trusted traversal candidate after
+checking its complete scope. It first tries the complete canonical graph;
+otherwise it retains the unchanged seed, ranks nodes by depth and canonical
+URI, and admits each node only with a direction-compatible predecessor
+edge already connected to the seed. Additional original predicates and
+cycles are admitted after nodes, within the remaining budget. No invented
+edges, rewritten titles, disconnected nodes or input mutation. Omitted
+items set truncated; original incomplete and incoming-index flags survive.
+
+Every trial is measured as escaped UTF-8 JSON. The approved byte limit is
+hard; a separate trusted caller limit of 1–4096 estimated tokens uses the
+provider-neutral heuristic ceil(JSON bytes / 3) + 32 envelope tokens.
+This is not a tokenizer, billing estimate guarantee or total model context
+limit. If the seed itself cannot fit, assembly returns a budget error and
+no payload. The final guarded encoder rechecks scope, shape and grant
+lifetime; the returned exact JSON and byte/token counts are local only.
+The caller must bind the actual recipient and recheck authorization before
+egress. No new transport, content access, dependencies or schema changes.
