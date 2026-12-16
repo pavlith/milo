@@ -18,11 +18,11 @@
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import { translator, type Locale } from "./i18n";
 
-    let { client, collections, locale, resource, onResourceAnchor, onDirty, onTitle, onChanged, onCanonicalize, onClose }: {
+    let { client, collections, locale, resource, onResourceAnchor, onDirty, onTitle, onChanged, onDataChanged, onCanonicalize, onClose }: {
         client: DocumentClient; collections: CollectionClient; locale: Locale; resource: string;
         onResourceAnchor: (listener: (value: string, acknowledge: () => void) => void) => () => void;
         onDirty: (value: boolean) => void; onTitle: (value: {en: string; ru: string}) => void;
-        onChanged: () => void; onCanonicalize: (id: string) => Promise<boolean>; onClose: (resource: string) => Promise<boolean>;
+        onChanged: () => void; onDataChanged: (listener: () => void) => () => void; onCanonicalize: (id: string) => Promise<boolean>; onClose: (resource: string) => Promise<boolean>;
     } = $props();
     let t = $derived(translator(locale));
     let labels = $derived({
@@ -39,6 +39,7 @@
     let original = $state("");
     let loading = $state(true);
     let busy = $state(false);
+    let embedDrafts = $state(0);
     let blocked = $state(false);
     let status = $state<"missing" | "failed" | "unsupported" | "saveFailed" | "deleteFailed" | "saved">();
     let scope: AbortController | undefined;
@@ -139,7 +140,7 @@
     let dirty = $derived(!!ref && (ref.revision === 0 || JSON.stringify([title, content]) !== original));
     let canSave = $derived(dirty || hasUnassignedBlocks(content));
     let validTitle = $derived(!!title.trim() && new TextEncoder().encode(title.trim()).length <= 220 && !/\p{Cc}/u.test(title));
-    $effect(() => onDirty(dirty || busy));
+    $effect(() => onDirty(dirty || busy || embedDrafts > 0));
 
     function assign(next: Ref, name: string, body: RichDocument) {
         ref = next;
@@ -168,6 +169,7 @@
     }
 
     async function load() {
+        if (embedDrafts) return;
         scope?.abort();
         const request = new AbortController();
         scope = request;
@@ -195,7 +197,7 @@
     }
 
     async function save() {
-        if (!ref || busy || blocked || !canSave || !validTitle) return;
+        if (!ref || busy || embedDrafts || blocked || !canSave || !validTitle) return;
         const expected = ref;
         const name = title.trim();
         let body: RichDocument;
@@ -222,7 +224,7 @@
         } finally { if (alive) busy = false; }
     }
     async function remove() {
-        if (!ref || ref.revision < 1 || busy || blocked) return;
+        if (!ref || ref.revision < 1 || busy || embedDrafts || blocked) return;
         busy = true;
         try {
             await client.remove(ref);
@@ -236,13 +238,29 @@
         finally { if (alive) busy = false; }
     }
     const embedContext = getAllContexts();
+    const embedListeners = new Set<() => void>();
+    function subscribeEmbed(listener: () => void) {
+        embedListeners.add(listener);
+        const release = onDataChanged(listener);
+        return () => { embedListeners.delete(listener); release(); };
+    }
+    function notifyEmbed() {
+        for (const listener of embedListeners) listener();
+        onChanged();
+    }
     function mountCollectionEmbed(element: HTMLElement, target: { collectionId: string; viewId: string | null }) {
+        let dirtyEmbed = false, disposed = false;
+        function setDirty(value: boolean) {
+            if (disposed || value === dirtyEmbed) return;
+            dirtyEmbed = value;
+            embedDrafts += value ? 1 : -1;
+        }
         const component = mount(EmbeddedCollection, {
             target: element,
             context: embedContext,
-            props: { client: collections, locale, ...target },
+            props: { client: collections, get locale() { return locale; }, get disabled() { return busy; }, ...target, onChanged: notifyEmbed, onDataChanged: subscribeEmbed, onDirty: setDirty },
         });
-        return () => { void unmount(component); };
+        return () => { setDirty(false); disposed = true; void unmount(component); };
     }
 
     onMount(() => {
@@ -256,10 +274,10 @@
     {#if loading}<p role="status">{t("loading")}</p>
     {:else if ref}
         <Toolbar aria-label={t("title")}>
-            <Button size="sm" disabled={busy || blocked || !canSave || !validTitle} onclick={save}>{t("save")}</Button>
-            <Button size="sm" variant="outline" disabled={busy} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmReload.show(event.currentTarget)}>{t("reload")}</Button>
+            <Button size="sm" disabled={busy || !!embedDrafts || blocked || !canSave || !validTitle} onclick={save}>{t("save")}</Button>
+            <Button size="sm" variant="outline" disabled={busy || !!embedDrafts} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmReload.show(event.currentTarget)}>{t("reload")}</Button>
             {#if ref.revision > 0}
-                <Button size="sm" variant="outline" disabled={busy || blocked} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("remove")}</Button>
+                <Button size="sm" variant="outline" disabled={busy || !!embedDrafts || blocked} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("remove")}</Button>
             {/if}
             <span role="status">{busy ? t("saving") : dirty ? t("unsaved") : t("saved")}</span>
         </Toolbar>
@@ -288,7 +306,7 @@
                 disabled={busy || referenceBusy} onPick={chooseReference} onCancel={togglePicker} />
         {/if}
         {#if referenceFailed}<p role="alert">{t("referenceFailed")}</p>{/if}
-        <TextEditor {mountCollectionEmbed} bind:this={textEditor} bind:content editable={!busy} {labels} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
+        <TextEditor {mountCollectionEmbed} bind:this={textEditor} bind:content editable={!busy && !embedDrafts} {labels} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
             {#snippet collectionPicker(choose, cancel)}
                 <CollectionPicker client={collections} {locale} {choose} {cancel} />
             {/snippet}

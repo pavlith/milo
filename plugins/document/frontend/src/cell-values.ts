@@ -79,3 +79,14 @@ export function normalizeCellChanges(
         return { propertyId: change.propertyId, value: normalizeCellValue(kind, change.value) };
     });
 }
+
+// Convert a form value without bypassing the domain's typed cell validator.
+export function cellInputValue(kind: PropertyKind, value: string): CellValue {
+    if (kind === "checkbox") {
+        if (value === "") return null;
+        if (value === "true" || value === "false") return value === "true";
+        throw new TypeError("Invalid checkbox");
+    }
+    if (kind === "number") return value.trim() === "" ? null : Number(value);
+    return value === "" && kind !== "text" ? null : value;
+}

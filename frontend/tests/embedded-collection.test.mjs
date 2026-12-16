@@ -73,3 +73,16 @@ test("shared column projection respects order, hidden and removed properties", (
     assert.deepEqual(visibleProperties(properties,{columns:["removed","c","c"],hidden:["b"]}).map(p=>p.id),["c","a"]);
     assert.deepEqual(visibleProperties(properties,{columns:[],hidden:[]}),properties);
 });
+
+test("embedded cursor is used only for the matching collection and saved view revision", async () => {
+    const {client} = fixture();
+    const cursors = [];
+    client.getView = async () => ({id:viewId,revision:7,valid:true,config});
+    client.viewRecords = async (_collection, _query, after) => { cursors.push(after); return {items:[],next:""}; };
+    const signal = new AbortController().signal;
+    const valid = await readEmbeddedCollection(client,id,viewId,signal,{after:"cursor",revision:1,viewRevision:7});
+    assert.equal(valid.after,"cursor");
+    const stale = await readEmbeddedCollection(client,id,viewId,signal,{after:"cursor",revision:1,viewRevision:6});
+    assert.equal(stale.after,"");
+    assert.deepEqual(cursors,["cursor",""]);
+});

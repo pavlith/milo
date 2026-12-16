@@ -1,65 +1,180 @@
 <script lang="ts">
+    import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
+    import { Input } from "@milo-platform/ui/input";
+    import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import CollectionRenderer from "./collection-renderer.svelte";
-    import type { CollectionClient } from "./collections";
+    import RelationPicker from "./relation-picker.svelte";
+    import type { CollectionClient, CollectionProperty, CollectionRelation, CellValue } from "./collections";
+    import type { CollectionRow } from "./collection-page";
+    import { applyRecordMutation, recordCellValue, type RecordMutation } from "./collection-mutations";
     import { readEmbeddedCollection } from "./embedded-collection";
     import { translator, type Locale } from "./i18n";
 
-    let { client, collectionId, viewId, locale }: { client: CollectionClient; collectionId: string; viewId: string | null; locale: Locale } = $props();
+    let { client, collectionId, viewId, locale, disabled = false, onDirty, onChanged, onDataChanged }: {
+        client: CollectionClient; collectionId: string; viewId: string | null; locale: Locale; disabled?: boolean;
+        onDirty: (value: boolean) => void; onChanged: () => void; onDataChanged: (listener: () => void) => () => void;
+    } = $props();
     let t = $derived(translator(locale));
     type Snapshot = Awaited<ReturnType<typeof readEmbeddedCollection>>;
     let snapshot = $state.raw<Snapshot>();
-    let failed = $state(false);
-    let navigationFailed = $state(false);
-    let loading = $state(true);
-    let refresh = $state(0);
-    $effect(() => {
-        void refresh;
-        const request = new AbortController();
-        const source = client, id = collectionId, view = viewId;
-        loading = true; failed = false; snapshot = undefined;
-        void readEmbeddedCollection(source, id, view, request.signal).then(result => {
-            if (!request.signal.aborted) snapshot = result;
-        }).catch(() => {
-            if (!request.signal.aborted) failed = true;
-        }).finally(() => {
-            if (!request.signal.aborted) loading = false;
-        });
-        return () => request.abort();
-    });
+    let failed = $state(false), navigationFailed = $state(false), loading = $state(true);
+    let saving = $state(false), blocked = $state(false), invalid = $state(false);
+    let draft = $state<RecordMutation>();
+    let refreshPending = $state(false);
+    let alive = true;
+    let scope: AbortController | undefined;
     let ready = $derived(snapshot?.status === "ready" ? snapshot : undefined);
+    let locked = $derived(disabled || loading || saving || blocked || !!draft || failed || !ready);
     let counts = $derived(Object.fromEntries(ready?.counts.map(c => [c.recordId+":"+c.relationId,c.count]) ?? []));
     let computed = $derived(Object.fromEntries(ready?.rollups.values.map(c => [c.recordId+":"+c.rollupId,c.value]) ?? []));
+    $effect(() => { const dirty = !!draft || saving; untrack(() => onDirty(dirty)); });
+    $effect(() => {
+        if (refreshPending && !disabled && !loading && !saving && !draft && !blocked) {
+            refreshPending = false;
+            untrack(() => { void load(); });
+        }
+    });
+    async function load(after = "", discard = false) {
+        if (saving || (draft && !discard)) return;
+        if (discard) { draft = undefined; blocked = false; invalid = false; }
+        refreshPending = false;
+        scope?.abort();
+        const request = new AbortController(); scope = request;
+        const cursor = ready && after ? {after,revision:ready.collection.revision,viewRevision:ready.saved?.revision ?? 0} : undefined;
+        loading = true; failed = false; snapshot = undefined;
+        try {
+            const result = await readEmbeddedCollection(client,collectionId,viewId,request.signal,cursor);
+            if (alive && !request.signal.aborted) snapshot = result;
+        } catch { if (alive && !request.signal.aborted) failed = true; }
+        finally { if (alive && scope === request) loading = false; }
+    }
+    function label(value: CellValue | undefined) {
+        return value == null ? t("unset") : typeof value === "boolean" ? t(value ? "yes" : "no") : String(value);
+    }
+    function start(value: RecordMutation) {
+        if (!locked) { invalid = false; draft = value; onDirty(true); }
+    }
+    function editTitle(row: CollectionRow) {
+        start({mode:"record",record:{id:row.id,revision:row.revision,title:row.title,blockId:row.blockId}});
+    }
+    function editCell(row: CollectionRow, property: CollectionProperty) {
+        const value = row.values[property.id];
+        start({mode:"cell",row,property,value:value == null ? "" : String(value)});
+    }
+    async function editLinks(row: CollectionRow, relation: CollectionRelation) {
+        if (locked || !ready) return;
+        const item = ready.collection;
+        scope?.abort();
+        const request = new AbortController(); scope = request; loading = true;
+        try {
+            const targetIds = await client.relationLinks(item,row.id,relation.id,request.signal);
+            if (alive && !request.signal.aborted) {
+                draft = {mode:"links",row,relation,targetIds}; onDirty(true);
+            }
+        } catch { if (alive && !request.signal.aborted) failed = true; }
+        finally { if (alive && scope === request) loading = false; }
+    }
+    async function save(clear = false) {
+        if (!ready || !draft || loading || saving || blocked || disabled) return;
+        const item = ready.collection, change = draft;
+        invalid = false;
+        try {
+            if (change.mode === "cell") recordCellValue(change.property,change.value,clear);
+            if (change.mode === "record" && (!change.record.title.trim() || new TextEncoder().encode(change.record.title.trim()).length > 220 || /\p{Cc}/u.test(change.record.title.trim()))) throw Error("Invalid title");
+        } catch { invalid = true; return; }
+        saving = true; onDirty(true);
+        try {
+            await applyRecordMutation(client,item,change,clear);
+            // Notify other surfaces only after the backend commits.
+            onChanged();
+            if (!alive) return;
+            draft = undefined; saving = false; onDirty(false);
+            await load();
+        } catch { if (alive) { blocked = true; saving = false; } }
+    }
+    function cancel() {
+        if (saving || blocked) return;
+        draft = undefined; invalid = false; onDirty(false);
+    }
     async function openCollection() {
         navigationFailed = false;
-        try { await client.open(collectionId); } catch { navigationFailed = true; }
+        try { await client.open(collectionId); } catch { if (alive) navigationFailed = true; }
     }
+    onMount(() => {
+        const release = onDataChanged(() => { refreshPending = true; });
+        void load();
+        return () => { alive = false; release(); scope?.abort(); onDirty(false); };
+    });
 </script>
 
-<section class="embed" aria-label={t("embedPreview")} aria-busy={loading}>
+<section class="embed" aria-label={t("embedPreview")} aria-busy={loading || saving}>
     <header>
         <div>
             <strong>{snapshot && snapshot.status !== "missing" ? snapshot.collection.title : t("embedPreview")}</strong>
-            {#if ready?.saved}<small>{ready.saved.title} · {t("embedPreview")}</small>{/if}
+            {#if ready?.saved}<small>{ready.saved.title}</small>{/if}
         </div>
         <div class="actions">
-            <Button size="xs" variant="ghost" disabled={loading} onclick={() => refresh++}>{t("reload")}</Button>
+            <Button size="xs" variant="ghost" disabled={loading || saving || disabled || (!!draft && !blocked)} onclick={() => load("",true)}>{blocked ? t("collectionReload") : t("reload")}</Button>
+            <Button size="xs" disabled={locked} onclick={() => start({mode:"record",record:{id:resourceID(),revision:0,title:"",blockId:""}})}>{t("recordNew")}</Button>
             <Button size="xs" variant="outline" disabled={!snapshot || snapshot.status === "missing"} onclick={openCollection}>{t("collectionOpen")}</Button>
         </div>
     </header>
-    {#if loading}<p role="status">{t("loading")}</p>
-    {:else if failed}<p role="alert">{t("collectionFailed")}</p>
+    {#if loading}<p role="status">{t("loading")}</p>{/if}
+    {#if failed}<p role="alert">{t("collectionFailed")}</p>
     {:else if snapshot?.status === "missing"}<p role="status">{t("collectionMissing")}</p>
     {:else if snapshot?.status === "viewMissing"}<p role="alert">{t("embedViewMissing")}</p>
     {:else if ready}
+        {#if blocked}<p role="alert">{t("collectionWriteFailed")}</p>{/if}
+        {#if draft}
+            <section class="draft" aria-label={t("edit")}>
+                {#if draft.mode === "record"}
+                    <label>{t("recordTitle")}<Input bind:value={draft.record.title} disabled={saving || blocked || disabled} maxlength={220} /></label>
+                {:else if draft.mode === "cell"}
+                    <p>{draft.row.title} · {draft.property.name}</p>
+                    <label>{t("cellValue")}
+                        {#if draft.property.kind === "checkbox"}
+                            <select bind:value={draft.value} disabled={saving || blocked || disabled}>
+                                <option value="">{t("unset")}</option><option value="true">{t("yes")}</option><option value="false">{t("no")}</option>
+                            </select>
+                        {:else if draft.property.kind === "text"}
+                            <textarea bind:value={draft.value} disabled={saving || blocked || disabled} maxlength={2048}></textarea>
+                        {:else if draft.property.kind === "date"}
+                            <input type="date" bind:value={draft.value} disabled={saving || blocked || disabled} />
+                        {:else}
+                            <input type="text" inputmode={draft.property.kind === "number" ? "decimal" : "text"} bind:value={draft.value} disabled={saving || blocked || disabled} />
+                        {/if}
+                    </label>
+                    <Button size="sm" variant="outline" disabled={saving || blocked || disabled} onclick={() => save(true)}>{t("clear")}</Button>
+                {:else if draft.mode === "links"}
+                    <RelationPicker {client} {locale} target={draft.relation.targetCollectionId} single={draft.relation.cardinality === "one"}
+                        selected={draft.targetIds} disabled={saving || blocked || disabled}
+                        onChange={ids => { if (draft?.mode === "links") draft.targetIds = ids; }} />
+                {:else}
+                    <p>{t("confirmRemove")}: {draft.row.title}</p>
+                {/if}
+                {#if invalid}<p role="alert">{t("collectionInvalid")}</p>{/if}
+                <div class="actions">
+                    <Button size="sm" disabled={saving || blocked || disabled} onclick={() => save()}>{draft.mode === "delete" ? t("confirmRemove") : t("save")}</Button>
+                    <Button size="sm" variant="outline" disabled={saving || blocked} onclick={cancel}>{t("cancel")}</Button>
+                </div>
+            </section>
+        {/if}
         {#if ready.page.rows.length || ready.config.layout === "board"}
             <div class="preview">
                 <CollectionRenderer collection={ready.collection} rows={ready.page.rows} config={ready.config}
-                    relations={ready.relations} rollups={ready.rollups.definitions} {counts} {computed} {locale} compact />
-
+                    relations={ready.relations} rollups={ready.rollups.definitions} {counts} {computed} {locale} compact>
+                    {#snippet renderTitle(row)}<Button size="sm" variant="ghost" disabled={locked} onclick={() => editTitle(row)}>{row.title}</Button>{/snippet}
+                    {#snippet renderProperty(row, property)}<Button size="sm" variant="ghost" disabled={locked} aria-label={row.title+" · "+property.name} onclick={() => editCell(row,property)}>{label(row.values[property.id])}</Button>{/snippet}
+                    {#snippet renderRelation(row, relation)}<Button size="sm" variant="ghost" disabled={locked} onclick={() => editLinks(row,relation)}>{counts[row.id+":"+relation.id] ?? 0} · {t("relationCount")}</Button>{/snippet}
+                    {#snippet rowActions(row)}<Button size="xs" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",row})}>{t("recordDelete")}</Button>{/snippet}
+                </CollectionRenderer>
             </div>
         {:else}<p role="status">{t("viewNoResults")}</p>{/if}
-        {#if ready.page.next}<p>{t("embedMore")}</p>{/if}
+        <div class="actions pagination">
+            <Button size="xs" variant="outline" disabled={locked || !ready.after} onclick={() => load()}>{t("previous")}</Button>
+            <Button size="xs" variant="outline" disabled={locked || !ready.page.next} onclick={() => load(ready?.page.next)}>{t("nextPage")}</Button>
+        </div>
     {/if}
     {#if navigationFailed}<p role="alert">{t("referenceFailed")}</p>{/if}
 </section>
@@ -71,6 +186,10 @@
     small, p { color: var(--muted-foreground); }
     p { padding: var(--milo-space-2); }
     .actions { display: flex; gap: var(--milo-space-1); flex-wrap: wrap; }
+    .pagination, .draft { padding: var(--milo-space-2); }
+    .draft { display: grid; gap: var(--milo-space-2); border-top: 1px solid var(--border); }
+    label { display: grid; gap: var(--milo-space-1); }
+    select, textarea, input { border: 1px solid var(--border); background: var(--background); color: var(--foreground); padding: var(--milo-space-2); min-width: 0; }
     .preview { max-width: 100%; max-height: 22rem; overflow: auto; }
     [role="alert"] { color: var(--destructive); }
 </style>

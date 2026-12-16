@@ -26,14 +26,14 @@
         {:else if bridge.surface.id === owner + ".collection-editor" && bridge.surface.resource}
             {#key bridge.surface.resource}
                 <CollectionEditor client={collections} documents={client} {locale} resource={bridge.surface.resource} onResourceAnchor={bridge.onResourceAnchor}
-                    onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle} onChanged={bridge.dataChanged}
+                    onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle} onChanged={bridge.dataChanged} onDataChanged={bridge.onDataChanged}
                     onCanonicalize={bridge.canonicalizeResource} onClose={(current) => bridge.closeResource(owner + ".collection-editor", current)} />
             {/key}
         {:else if bridge.surface.resource}
             {@const resource = bridge.surface.resource}
             {#key resource}
                 <Editor {client} {collections} {locale} {resource} onResourceAnchor={bridge.onResourceAnchor} onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle}
-                    onChanged={bridge.dataChanged} onCanonicalize={bridge.canonicalizeResource}
+                    onChanged={bridge.dataChanged} onDataChanged={bridge.onDataChanged} onCanonicalize={bridge.canonicalizeResource}
                     onClose={(current) => bridge.closeResource(owner + ".editor", current)} />
             {/key}
         {/if}

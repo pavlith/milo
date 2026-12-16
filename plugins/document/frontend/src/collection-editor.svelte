@@ -11,15 +11,16 @@
     import { resourceID, validResourceID } from "@milo-platform/plugin-ui/workspace";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
     import { owner, type DocumentClient, type Summary } from "./client";
-    import { propertyKinds, validCellValue, type Collection, type CollectionClient, type CollectionProperty, type PropertyKind, type CellValue, type RecordWrite, type CollectionViewConfig, type CollectionRelation, type RelationCount, type Rollup, type RollupDefinition, type RollupValue } from "./collections";
+    import { propertyKinds, type Collection, type CollectionClient, type CollectionProperty, type PropertyKind, type CellValue, type RecordWrite, type CollectionViewConfig, type CollectionRelation, type RelationCount, type Rollup, type RollupDefinition, type RollupValue } from "./collections";
+    import { recordCellValue, applyRecordMutation } from "./collection-mutations";
     import { readCollectionPage, readReferencedRecord, type CollectionRow } from "./collection-page";
     import { translator, type Locale } from "./i18n";
 
-    let { client, documents, locale, resource, onResourceAnchor, onDirty, onTitle, onChanged, onCanonicalize, onClose }: {
+    let { client, documents, locale, resource, onResourceAnchor, onDirty, onTitle, onChanged, onDataChanged, onCanonicalize, onClose }: {
         client: CollectionClient; documents: DocumentClient; locale: Locale; resource: string;
         onResourceAnchor: (listener: (value: string, acknowledge: () => void) => void) => () => void;
         onDirty: (value: boolean) => void; onTitle: (value: {en: string; ru: string}) => void;
-        onChanged: () => void; onCanonicalize: (id: string) => Promise<boolean>; onClose: (resource: string) => Promise<boolean>;
+        onChanged: () => void; onDataChanged: (listener: () => void) => () => void; onCanonicalize: (id: string) => Promise<boolean>; onClose: (resource: string) => Promise<boolean>;
     } = $props();
     let t = $derived(translator(locale));
     const initial = untrack(() => resource);
@@ -72,8 +73,15 @@
         | { mode: "delete"; target: "collection" | "record" | "property" | "view" | "relation" | "rollup"; rollup?: Rollup; relation?: CollectionRelation; row?: CollectionRow; property?: CollectionProperty; saved?: Summary };
     let draft = $state<Draft>();
     let kindLabels = $derived({text:t("cellText"), number:t("cellNumber"), checkbox:t("cellCheckbox"), date:t("cellDate"), reference:t("cellReference")});
+    let refreshPending = $state(false);
     let locked = $derived(busy || blocked || !!draft || failed || missing || canonicalFailed);
-    $effect(() => onDirty(!!draft));
+    $effect(() => { const dirty = !!draft || busy && !!collection; untrack(() => onDirty(dirty)); });
+    $effect(() => {
+        if (refreshPending && !busy && !draft && !blocked && !canonicalFailed) {
+            refreshPending = false;
+            untrack(() => { void load(""); });
+        }
+    });
     $effect(() => {
         const target = linkedRecordID, item = collection;
         linkedRow = undefined; linkedCounts = {}; linkedRollups = []; linkedComputed = {}; linkedFailed = false; linkedLoading = false;
@@ -213,19 +221,13 @@
         const value = row.values[property.id];
         start({mode:"cell",row,property,value:value == null ? "" : String(value)});
     }
-    function typed(kind: PropertyKind, value: string): CellValue {
-        if (kind === "checkbox") return value === "" ? null : value === "true";
-        if (kind === "number") return value.trim() === "" ? null : Number(value);
-        return value === "" && kind !== "text" ? null : value;
-    }
     async function save(clear = false) {
         if (!draft || busy || blocked || failed || missing) return;
         const change = draft, item = collection;
-        let cell: CellValue = null;
         let blockId = "";
         if (change.mode === "cell") {
-            cell = clear ? null : typed(change.property.kind, change.value);
-            if (!validCellValue(change.property.kind, cell)) { invalid = true; return; }
+            try { recordCellValue(change.property, change.value, clear); }
+            catch { invalid = true; return; }
         }
         if (change.mode === "record") {
             const raw = change.record.blockId.trim(), parsed = parseResourceRef(raw);
@@ -242,14 +244,14 @@
             else if (item) {
                 if (change.mode === "rollup") await client.saveRollup(item,{...change.rollup,name:change.rollup.name.trim()});
                 else if (change.mode === "relation") await client.saveRelation(item,{...change.relation,name:change.relation.name.trim()});
-                else if (change.mode === "links") await client.saveRelationLinks(item,change.row,change.relation.id,[...change.targetIds]);
+                else if (change.mode === "links") await applyRecordMutation(client,item,change);
                 else if (change.mode === "view") {
                     await client.saveView(item,change.item,change.title.trim(),change.config);
                     if (!alive) return;
                     selectedView = change.item.id; baseView = undefined; viewModified = false; viewBroken = false;
                 } else if (change.mode === "property") await client.saveProperty(item,change,change.create);
-                else if (change.mode === "record") await client.saveRecord(item,{...change.record,blockId,title:change.record.title.trim()});
-                else if (change.mode === "cell") await client.saveRecord(item,change.row,[{propertyId:change.property.id,value:cell}]);
+                else if (change.mode === "record") await applyRecordMutation(client,item,{mode:"record",record:{...change.record,blockId}});
+                else if (change.mode === "cell") await applyRecordMutation(client,item,change,clear);
                 else if (change.target === "view" && change.saved) {
                     await client.removeView(item,change.saved);
                     if (!alive) return;
@@ -258,7 +260,7 @@
                 else if (change.target === "rollup" && change.rollup) await client.removeRollup(item,change.rollup);
                 else if (change.target === "relation" && change.relation) await client.removeRelation(item,change.relation);
                 else if (change.target === "record" && change.row) {
-                    await client.removeRecord(item,change.row);
+                    await applyRecordMutation(client,item,{mode:"delete",row:change.row});
                     if (linkedRecordID === change.row.id) linkedRecordID = "";
                 }
                 else if (change.target === "property" && change.property) await client.removeProperty(item,change.property.id);
@@ -289,8 +291,9 @@
     }
     onMount(() => {
         const stopAnchor = onResourceAnchor((value, acknowledge) => { linkedRecordID = value; acknowledge(); });
+        const release = onDataChanged(() => { refreshPending = true; });
         void load();
-        return () => { alive = false; stopAnchor(); scope?.abort(); };
+        return () => { alive = false; release(); stopAnchor(); scope?.abort(); };
     });
 </script>
 <div class="collection-page" aria-busy={busy}>
