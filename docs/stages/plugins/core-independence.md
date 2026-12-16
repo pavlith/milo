@@ -22,7 +22,7 @@ The audit covered Core, services, frontend, shared packages, SDKs, standalone pl
 
 ## Contracts and upgrades
 
-See the SDK guide for manifest declarations, deterministic provider selection, result routing, export and migration. Mail 0.1.2 and Contacts 0.1.1 declare versioned recipient and draft operations. Drive 0.1.1 declares a bounded export source. Existing first-party packages using retired grants need to be replaced after upgrade. The storage move preserves packages, settings and owner data. [Plugin SDK and host](../../PLUGINS.md)
+See the SDK guide for manifest declarations, deterministic provider selection, result routing, export and migration. Mail 0.1.2 and Contacts 0.1.1 declare versioned recipient and draft operations. Drive 0.1.1 declares a bounded export source. Existing first-party packages using retired grants need to be replaced after upgrade. At this historical stage the storage move preserved packages, settings and owner data; the first-release baseline has since retired this migration. [Plugin SDK and host](../../PLUGINS.md)
 
 ## Verification
 
