@@ -13,4 +13,5 @@
 <style>
     .filters { display: flex; flex: 1 1 12rem; min-inline-size: 0; align-items: center; flex-wrap: wrap; gap: var(--milo-space-2); }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--milo-space-2); margin-inline-start: auto; }
+    .actions > :global([data-slot="button"]) { --milo-button-min: var(--milo-toolbar-control); }
 </style>

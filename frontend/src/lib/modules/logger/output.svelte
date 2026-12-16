@@ -1,7 +1,7 @@
 <script lang="ts">
     import { PanelFeedback, PanelToolbar, PanelFilter, PanelAction } from "@milo-platform/ui/panel";
     import { Checkbox } from "@milo-platform/ui/checkbox";
-    import { Input } from "@milo-platform/ui/input";
+    import { SearchInput } from "@milo-platform/ui/search-input";
     import { DataTable } from "@milo-platform/view/table";
     import type { TableColumn } from "@milo-platform/view/table";
     import type { PanelProps } from "@milo-platform/workbench/contributions";
@@ -23,7 +23,7 @@
         severityClass,
         type LogLevel,
     } from "./records";
-    import type { Snapshot } from "../../../../bindings/github.com/pavlith/milo/services/logger/models";
+    import type { Record as LogRecord, Snapshot } from "../../../../bindings/github.com/pavlith/milo/services/logger/models";
     import type { ProjectionState } from "../projection";
     import { useSystemState } from "$lib/modules/system-state";
     const { output } = useSystemState();
@@ -39,6 +39,7 @@
     let listHeight = $state(0);
     let listWidth = $state(0);
     let scrollTop = 0;
+    let positionedList: HTMLDivElement | undefined;
     const selected = new SvelteSet<number>();
     let snapshot = $state.raw<ProjectionState<Snapshot>>({ status: "loading" });
     // The Go logger retains its bounded history while this view is hidden.
@@ -64,21 +65,32 @@
     });
 
     $effect(() => {
-        if (!visible || snapshot.status !== "ready" || !list || !listHeight || !listWidth) return;
+        if (!visible || snapshot.status !== "ready" || !list) return;
+        const viewport = list;
+        listHeight;
+        listWidth;
         matching;
-        if (following) list.scrollTop = list.scrollHeight;
-        else list.scrollTop = scrollTop;
+        const follow = following;
+        const frame = requestAnimationFrame(() => {
+            viewport.scrollTop = follow ? viewport.scrollHeight : scrollTop;
+            positionedList = viewport;
+        });
+        return () => cancelAnimationFrame(frame);
     });
 
     function onScroll(event: Event & { currentTarget: HTMLDivElement }) {
         if (!visible || snapshot.status !== "ready") return;
+        if (event.currentTarget !== positionedList) return;
         scrollTop = event.currentTarget.scrollTop;
         following = atLogBottom(event.currentTarget);
     }
 
     function scrollToBottom() {
         following = true;
-        if (list) list.scrollTop = list.scrollHeight;
+        if (list) {
+            list.scrollTop = list.scrollHeight;
+            positionedList = list;
+        }
     }
 
     async function copy() {
@@ -91,22 +103,25 @@
     }
     let logTime = $derived(logTimeFormatter($language));
     let columns = $derived<TableColumn[]>([
-        { id: "select", title: $t("output.column.select"), width: "3.5rem", cellClass: "px-2 py-1 text-start" },
-        { id: "time", title: $t("output.column.time"), width: "16ch", cellClass: "px-1 py-1 text-start" },
-        { id: "level", title: $t("output.column.level"), width: "8ch", cellClass: "px-1 py-1 text-start" },
-        { id: "message", title: $t("output.column.message"), cellClass: "px-2 py-1 text-start" },
+        { id: "time", title: $t("output.column.time"), width: "8rem" },
+        { id: "level", title: $t("output.column.level"), width: "5rem", align: "center" },
+        { id: "message", title: $t("output.column.message") },
     ]);
 </script>
 
 {#if visible}
     <div class="flex h-full min-h-0 flex-col">
         {#if error}<PanelFeedback kind="error" inset message={error} />{/if}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard access to the named scroll region) -->
         <div
             bind:this={list}
             bind:clientHeight={listHeight}
             bind:clientWidth={listWidth}
             onscroll={onScroll}
             class="min-h-0 flex-1 overflow-auto [overflow-anchor:none]"
+            role="region"
+            tabindex="0"
+            aria-label={$t("output.title")}
         >
             {#if snapshot.status === "loading"}
                 <PanelFeedback kind="loading" inset message={$t("system.loading")} />
@@ -119,34 +134,29 @@
                     items={matching}
                     {columns}
                     scroll={false}
+                    sticky
+                    variant="panel"
                     keyOf={(record) => record.id}
                     selected={(record) => selected.has(record.id)}
-                    rowClass={() => "align-baseline"}
-                    class="w-full table-fixed border-collapse font-mono text-xs"
+                    selection={{ label: $t("output.column.select"), render: selectRecord, header: selectionHeading, width: "4rem" }}
+                    class="table-fixed"
+                    minWidth="24rem"
                     aria-label={$t("output.title")}
                 >
                     {#snippet cell(record, column)}
-                        {#if column.id === "select"}
-                            <Checkbox
-                                checked={selected.has(record.id)}
-                                aria-label={$t("output.select", record.id)}
-                                onchange={(event) =>
-                                    event.currentTarget.checked ? selected.add(record.id) : selected.delete(record.id)}
-                            />
-                        {:else if column.id === "time"}
-                            <time datetime={record.time} title={record.time} class="text-muted-foreground tabular-nums">
+                        {#if column.id === "time"}
+                            <time datetime={record.time} title={record.time} class="font-mono text-muted-foreground tabular-nums">
                                 {logTime(record)}
                             </time>
                         {:else if column.id === "level"}
-                            <span class="block rounded-sm text-center font-semibold uppercase {severityClass(record.level)}">
+                            <span class="inline-block min-w-[5ch] rounded-sm px-1 font-mono font-semibold uppercase {severityClass(record.level)}">
                                 {record.level}
                             </span>
                         {:else}
                             {@const fields = fieldsText(record)}
-                            <div class="min-w-0 wrap-anywhere whitespace-pre-wrap">
-                                <span class="text-muted-foreground">{record.owner}</span>
-                                {record.message}
-                                {#if fields}<span class="text-muted-foreground">{fields}</span>{/if}
+                            <div class="font-mono whitespace-pre-wrap">
+                                <span class="me-2 text-muted-foreground">{record.owner}</span>{record.message}
+                                {#if fields}<span class="ms-2 text-muted-foreground">{fields}</span>{/if}
                             </div>
                         {/if}
                     {/snippet}
@@ -169,13 +179,16 @@
                     {#if owner && !owners.includes(owner)}<option value={owner}>{owner}</option>{/if}
                     {#each owners as item (item)}<option value={item}>{item}</option>{/each}
                 </PanelFilter>
-                <Input
-                    bind:value={query}
-                    type="search"
-                    class="milo-panel-field milo-panel-search"
-                    aria-label={$t("output.filter")}
-                    placeholder={$t("output.filter")}
-                />
+                <div class="milo-panel-search">
+                    <SearchInput
+                        value={query}
+                        change={(value) => (query = value)}
+                        label={$t("output.filter")}
+                        clearLabel={$t("output.clearFilter")}
+                        maxlength={null}
+                        class="milo-panel-field"
+                    />
+                </div>
                 {#snippet actions()}
                     <PanelAction
                         iconOnly
@@ -207,3 +220,13 @@
         </Portal>
     {/if}
 {/if}
+
+{#snippet selectionHeading()}{$t("output.column.select")}{/snippet}
+
+{#snippet selectRecord(record: LogRecord)}
+    <Checkbox
+        checked={selected.has(record.id)}
+        aria-label={$t("output.select", record.id)}
+        onchange={(event) => event.currentTarget.checked ? selected.add(record.id) : selected.delete(record.id)}
+    />
+{/snippet}

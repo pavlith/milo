@@ -156,6 +156,7 @@
     "freeSpace": "Free space",
     "transfers": "Transfers",
     "transferStatus": "Transfer status",
+    "transferProgress": "Progress",
     "allTransferStatuses": "All statuses",
     "noMatchingTransfers": "No transfers match this status.",
     "downloadFolder": "Download folder",

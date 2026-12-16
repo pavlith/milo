@@ -1,17 +1,16 @@
 <script lang="ts">
-    import { Select } from "@milo-platform/ui/select";
+    import { Segmented } from "@milo-platform/ui/segmented";
     import { Switch } from "@milo-platform/ui/switch";
-    import { Button } from "@milo-platform/ui/button";
-    import { EmptyState } from "@milo-platform/ui/empty-state";
-    import { ErrorState } from "@milo-platform/ui/error-state";
-    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { buttonVariants } from "@milo-platform/ui/button";
+    import { PanelAction, PanelFeedback, PanelFilter, PanelToolbar } from "@milo-platform/ui/panel";
     import * as Popover from "@milo-platform/ui/popover";
     import { Toaster } from "@milo-platform/ui/sonner";
+    import { ListView } from "@milo-platform/view/list";
     import { useActions } from "@milo-platform/workbench/actions/context";
     import { actionIDs } from "@milo-platform/workbench/actions/ids";
     import { titleOf } from "@milo-platform/workbench/actions/registry";
     import { dateTime, t } from "$lib/i18n";
-    import { Bell, Check, CircleAlert, CircleCheck, Info, TriangleAlert, X } from "@lucide/svelte";
+    import { Bell, Check, CheckCheck, CircleAlert, CircleCheck, Info, Trash2, TriangleAlert, X } from "@lucide/svelte";
     import { onDestroy } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
     import { runGuarded } from "../operation-guard";
@@ -29,13 +28,19 @@
     });
     let failed = $state(false);
     let items = $derived($notifications.status === "ready" ? ($notifications.value.items ?? []) : []);
-    let unreadOnly = $state(false);
+    type ReadFilter = "all" | "unread";
+    let readFilter = $state<ReadFilter>("all");
+    let readFilters = $derived<{ value: ReadFilter; label: string }[]>([
+        { value: "all", label: $t("notify.all") },
+        { value: "unread", label: $t("notify.new") },
+    ]);
     let severity = $state("");
-    let visibleItems = $derived(filterNotifications(items, unreadOnly, severity));
+    let visibleItems = $derived(filterNotifications(items, readFilter === "unread", severity));
     let toasts = $derived(preference($settings, toastsID));
     const pending = new SvelteSet<string>();
     const bulkKey = "";
     let unread = $derived(items.reduce((count, item) => count + Number(!item.read), 0));
+    let bellLabel = $derived(unread ? $t("notify.unread", unread) : $t("notify.title"));
     const { theme } = usePlatform();
     const icons = { info: Info, success: CircleCheck, warning: TriangleAlert, error: CircleAlert };
 
@@ -76,46 +81,26 @@
     }
 >
     <Popover.Trigger
-        aria-label={unread ? $t("notify.unread", unread) : $t("notify.title")}
-        title={unread ? $t("notify.unread", unread) : $t("notify.title")}
-        class="ui-focus hover:bg-accent active:bg-pressed aria-expanded:bg-selection aria-expanded:text-selection-foreground flex h-5 items-center gap-1 rounded-sm px-1.5"
+        aria-label={bellLabel}
+        title={bellLabel}
+        class={buttonVariants({ variant: "ghost", size: "xs", class: "notification-trigger" })}
     >
-        <Bell class="size-toolbar-icon" />
-        {#if unread}<span
-                class="bg-selection text-selection-foreground min-w-4 rounded-sm px-1 text-center text-[10px] leading-4 tabular-nums"
-            >
+        <Bell aria-hidden="true" class="size-toolbar-icon" />
+        {#if unread}
+            <span class="bg-selection text-selection-foreground rounded-sm px-1 leading-4 tabular-nums" aria-hidden="true">
                 {unread > 99 ? "99+" : unread}
-            </span>{/if}
+            </span>
+        {/if}
     </Popover.Trigger>
     <Popover.Content
         side="top"
         align="end"
-        class="w-[min(27rem,calc(100vw-1.5rem))] gap-0 p-0"
+        class="notification-center gap-0 overflow-auto p-0"
         aria-label={$t("notify.title")}
     >
-        <div class="flex flex-wrap items-center justify-between gap-1 border-b px-3 py-2">
+        <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
             <Popover.Title class="font-semibold">{$t("notify.title")}</Popover.Title>
-            <div class="flex gap-1">
-                <Button
-                    size="xs"
-                    variant="ghost"
-                    disabled={!unread || !!pending.size}
-                    onclick={() => mutate(bulkKey, (api) => api.MarkAllRead())}
-                >
-                    {$t("notify.markAll")}
-                </Button>
-                <Button
-                    size="xs"
-                    variant="ghost"
-                    disabled={!items.length || !!pending.size}
-                    onclick={() => mutate(bulkKey, (api) => api.Clear())}
-                >
-                    {$t("notify.clear")}
-                </Button>
-            </div>
-        </div>
-        <div class="flex flex-wrap items-center gap-2 border-b px-3 py-2 text-xs">
-            <label for="notify-dnd" class="flex items-center gap-2">
+            <label for="notify-dnd" class="text-muted-foreground flex items-center gap-2 text-xs">
                 <Switch
                     id="notify-dnd"
                     size="sm"
@@ -134,122 +119,141 @@
                 />
                 {$t("notify.dnd")}
             </label>
-            <div class="ms-auto flex items-center gap-1">
-                <Button
-                    size="xs"
-                    variant="ghost"
-                    aria-pressed={!unreadOnly}
-                    class={!unreadOnly ? "bg-selection text-selection-foreground" : undefined}
-                    onclick={() => (unreadOnly = false)}
-                >
-                    {$t("notify.all")}
-                </Button>
-                <Button
-                    size="xs"
-                    variant="ghost"
-                    aria-pressed={unreadOnly}
-                    class={unreadOnly ? "bg-selection text-selection-foreground" : undefined}
-                    onclick={() => (unreadOnly = true)}
-                >
-                    {$t("notify.new")}
-                </Button>
-                <Select
-                    class="px-1 text-xs"
-                    aria-label={$t("notify.severityFilter")}
-                    bind:value={severity}
-                >
+        </div>
+        <div class="milo-panel-toolbar-surface shrink-0 text-xs">
+            <PanelToolbar label={$t("notify.title")}>
+                <Segmented options={readFilters} value={readFilter} label={$t("notify.statusFilter")} change={(value) => (readFilter = value)} />
+                <PanelFilter label={$t("notify.severityFilter")} bind:value={severity}>
                     <option value="">{$t("notify.allSeverities")}</option>
                     {#each notificationSeverities as option (option)}
                         <option value={option}>{$t("notify.severity." + option)}</option>
                     {/each}
-                </Select>
-            </div>
+                </PanelFilter>
+                {#snippet actions()}
+                    <PanelAction
+                        iconOnly
+                        label={$t("notify.markAll")}
+                        disabled={!unread || !!pending.size}
+                        onclick={() => mutate(bulkKey, (api) => api.MarkAllRead())}
+                    >
+                        <CheckCheck aria-hidden="true" />
+                    </PanelAction>
+                    <PanelAction
+                        iconOnly
+                        label={$t("notify.clear")}
+                        disabled={!items.length || !!pending.size}
+                        onclick={() => mutate(bulkKey, (api) => api.Clear())}
+                    >
+                        <Trash2 aria-hidden="true" />
+                    </PanelAction>
+                {/snippet}
+            </PanelToolbar>
         </div>
-        {#if failed}<ErrorState class="px-3 py-2 text-xs" message={$t("notify.operationFailed")} />{/if}
-        {#if $notifications.status === "loading"}
-            <LoadingState class="px-3 py-3 text-xs" message={$t("system.loading")} />
-        {:else if $notifications.status === "error"}
-            <ErrorState class="px-3 py-3 text-xs" message={$t($notifications.error)} />
-        {:else}
-            <ul class="max-h-[min(26rem,60vh)] divide-y overflow-auto">
-                {#each visibleItems as item (item.id)}
-                    {@const content = notificationContent(item, $notificationSources)}
-                    {@const Icon = icons[content.severity]}
-                    <li class="flex items-start gap-2 px-3 py-2 {item.read ? '' : 'bg-muted/60'}">
-                        <Icon aria-hidden="true" class="mt-0.5 size-4 shrink-0 {severityStyles[content.severity]}" />
-                        <div class="min-w-0 flex-1">
-                            <p class="text-sm font-semibold wrap-anywhere">{$t(content.title)}</p>
-                            {#if content.description}<p
-                                    class="text-muted-foreground text-xs wrap-anywhere whitespace-pre-wrap"
-                                >
-                                    {$t(content.description)}
-                                </p>{/if}
-                            <div class="text-muted-foreground flex flex-wrap gap-x-2 pt-1 text-xs">
-                                <span class={severityStyles[content.severity]}>
-                                    {$t("notify.severity." + content.severity)}
-                                </span>
-                                <span class="wrap-anywhere" title={item.owner}>{$t(content.source)}</span>
-                                <time datetime={item.time} class="tabular-nums">
-                                    {timeLabel.format(new Date(item.time))}
-                                </time>
-                                {#if !item.read}<span class="font-medium">{$t("notify.new")}</span>{/if}
-                            </div>
-                            {#if item.actions?.length}
-                                <div class="flex flex-wrap gap-1 pt-1">
-                                    {#each item.actions as wire}
-                                        {@const ref = actionReference(wire)}
-                                        {@const action = lookup(ref.id)}
-                                        {@const disabled = !action || actions.status(ref, item.owner) !== "enabled"}
-                                        <Button
-                                            size="xs"
-                                            variant="outline"
-                                            {disabled}
-                                            title={disabled ? $t("notify.actionUnavailable") : undefined}
-                                            onclick={() => {
-                                                $notificationCenterOpen = false;
-                                                void change(() => openNotificationAction(item, wire));
-                                            }}
-                                        >
-                                            {action ? titleOf(action.title, $t) : $t("notify.actionUnavailable")}
-                                        </Button>
-                                    {/each}
+        <div class="inbox">
+            {#if failed}<PanelFeedback kind="error" inset message={$t("notify.operationFailed")} />{/if}
+            {#if $notifications.status === "loading"}
+                <PanelFeedback kind="loading" inset message={$t("system.loading")} />
+            {:else if $notifications.status === "error"}
+                <PanelFeedback kind="error" inset message={$t($notifications.error)} />
+            {:else if !visibleItems.length}
+                <PanelFeedback kind="empty" inset message={$t(
+                    !items.length ? "notify.empty" : readFilter === "unread" && !severity ? "notify.noUnread" : "notify.noMatches"
+                )} />
+            {:else}
+                <ListView items={visibleItems} keyOf={(item) => item.id} class="divide-y">
+                    {#snippet row(item)}
+                        {@const content = notificationContent(item, $notificationSources)}
+                        {@const Icon = icons[content.severity]}
+                        <li class={["notification-row", !item.read && "bg-muted/60"]}>
+                            <Icon aria-hidden="true" class={["mt-0.5 size-toolbar-icon", severityStyles[content.severity]]} />
+                            <div class="min-w-0">
+                                <p class="font-semibold wrap-anywhere">{$t(content.title)}</p>
+                                {#if content.description}<p
+                                        class="text-muted-foreground text-xs wrap-anywhere whitespace-pre-wrap"
+                                    >
+                                        {$t(content.description)}
+                                    </p>{/if}
+                                <div class="text-muted-foreground flex flex-wrap gap-x-2 pt-1 text-xs">
+                                    <span class={severityStyles[content.severity]}>
+                                        {$t("notify.severity." + content.severity)}
+                                    </span>
+                                    <span class="wrap-anywhere" title={item.owner}>{$t(content.source)}</span>
+                                    <time datetime={item.time} class="tabular-nums">
+                                        {timeLabel.format(new Date(item.time))}
+                                    </time>
+                                    {#if !item.read}<span class="font-medium">{$t("notify.new")}</span>{/if}
                                 </div>
-                            {/if}
-                        </div>
-                        <Button
-                            size="icon-xs"
-                            variant="ghost"
-                            disabled={item.read || pending.has(bulkKey) || pending.has(item.id)}
-                            title={$t("notify.markRead")}
-                            aria-label={$t("notify.markReadNamed", $t(content.title))}
-                            onclick={() => mutate(item.id, (api) => api.MarkRead(item.id))}
-                        >
-                            <Check />
-                        </Button>
-                        <Button
-                            size="icon-xs"
-                            variant="ghost"
-                            disabled={pending.has(bulkKey) || pending.has(item.id)}
-                            title={$t("notify.dismiss")}
-                            aria-label={$t("notify.dismissNamed", $t(content.title))}
-                            onclick={() => mutate(item.id, (api) => api.Dismiss(item.id))}
-                        >
-                            <X />
-                        </Button>
-                    </li>
-                {:else}
-                    <li>
-                        <EmptyState class="px-3 py-4 text-xs" message={$t(
-                            !items.length
-                                ? "notify.empty"
-                                : unreadOnly && !severity
-                                  ? "notify.noUnread"
-                                  : "notify.noMatches"
-                        )} />
-                    </li>
-                {/each}
-            </ul>
-        {/if}
+                                {#if item.actions?.length}
+                                    <div class="flex flex-wrap gap-1 pt-1">
+                                        {#each item.actions as wire}
+                                            {@const ref = actionReference(wire)}
+                                            {@const action = lookup(ref.id)}
+                                            {@const disabled = !action || actions.status(ref, item.owner) !== "enabled"}
+                                            <PanelAction
+                                                label={action ? titleOf(action.title, $t) : $t("notify.actionUnavailable")}
+                                                {disabled}
+                                                title={disabled ? $t("notify.actionUnavailable") : undefined}
+                                                onclick={() => {
+                                                    $notificationCenterOpen = false;
+                                                    void change(() => openNotificationAction(item, wire));
+                                                }}
+                                            />
+                                        {/each}
+                                    </div>
+                                {/if}
+                            </div>
+                            <div class="flex gap-1">
+                                <PanelAction
+                                    iconOnly
+                                    label={$t("notify.markRead")}
+                                    disabled={item.read || pending.has(bulkKey) || pending.has(item.id)}
+                                    aria-label={$t("notify.markReadNamed", $t(content.title))}
+                                    onclick={() => mutate(item.id, (api) => api.MarkRead(item.id))}
+                                >
+                                    <Check aria-hidden="true" />
+                                </PanelAction>
+                                <PanelAction
+                                    iconOnly
+                                    label={$t("notify.dismiss")}
+                                    disabled={pending.has(bulkKey) || pending.has(item.id)}
+                                    aria-label={$t("notify.dismissNamed", $t(content.title))}
+                                    onclick={() => mutate(item.id, (api) => api.Dismiss(item.id))}
+                                >
+                                    <X aria-hidden="true" />
+                                </PanelAction>
+                            </div>
+                        </li>
+                    {/snippet}
+                </ListView>
+            {/if}
+        </div>
     </Popover.Content>
 </Popover.Root>
 <Toaster theme={$theme} closeButton position="bottom-right" />
+
+<style>
+    :global(.notification-trigger) {
+        --milo-button-min: calc(var(--milo-workbench-status-bar) - 2 * var(--milo-space-1));
+        --milo-button-size: var(--milo-button-min);
+        padding: 0 var(--milo-space-3);
+    }
+
+    :global(.notification-center) {
+        inline-size: min(27rem, calc(100vw - 1.5rem));
+        max-block-size: min(34rem, var(--bits-popover-content-available-height, 80vh));
+        font-size: var(--milo-font-size);
+        line-height: var(--milo-leading-body);
+    }
+
+    .inbox { min-block-size: 0; overflow-y: auto; }
+
+    .notification-row {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: start;
+        gap: var(--milo-space-4);
+        padding: var(--milo-space-4) var(--milo-space-6);
+    }
+
+    .notification-row :global([data-slot="button"]) { white-space: normal; overflow-wrap: anywhere; }
+</style>

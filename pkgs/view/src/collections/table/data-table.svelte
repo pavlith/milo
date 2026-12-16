@@ -25,7 +25,7 @@
     import CollectionView from "../../layout/collection-view.svelte";
 
     let { tableId, page, items, columns, keyOf, cell, rowClass, selected, selection, actions, sort, sortBy,
-        scroll = true, sticky, minWidth, ...attributes }: Omit<HTMLTableAttributes, "children"> & {
+        scroll = true, sticky, minWidth, variant, ...attributes }: Omit<HTMLTableAttributes, "children"> & {
         items: readonly T[];
         tableId?: string;
         page?: Omit<ComponentProps<typeof CollectionView>, "children">;
@@ -34,13 +34,14 @@
         cell: Snippet<[T, TableColumn]>;
         rowClass?: (item: T) => string | undefined;
         selected?: (item: T) => boolean;
-        selection?: { label: string; render: Snippet<[T]>; header?: Snippet };
+        selection?: { label: string; render: Snippet<[T]>; header?: Snippet; width?: string };
         actions?: { label: string; render: Snippet<[T]>; header?: Snippet; width?: string };
         sort?: TableSort;
         sortBy?: (sort: TableSort) => void;
         scroll?: boolean;
         sticky?: boolean;
         minWidth?: string;
+        variant?: "panel";
     } = $props();
 
     function sortColumn(column: string) {
@@ -49,10 +50,10 @@
 </script>
 
 {#snippet table()}
-    <table {...attributes} data-table-id={tableId} class={["data-table", attributes.class]} class:sticky
+    <table {...attributes} data-table-id={tableId} class={["data-table", attributes.class]} class:sticky class:panel={variant === "panel"}
         aria-busy={attributes["aria-busy"] ?? (page?.page.loading || undefined)} style:min-inline-size={minWidth}>
         <colgroup>
-            {#if selection}<col class="selection-col" />{/if}
+            {#if selection}<col class="selection-col" style:width={selection.width} />{/if}
             {#each columns as column (column.id)}
                 <col data-column-id={column.id} style:width={column.width} />
             {/each}
@@ -134,6 +135,15 @@
     th { overflow-wrap: normal; }
     .control :global(button) { white-space: nowrap; }
     .sticky th { position: sticky; inset-block-start: 0; z-index: 1; background: var(--muted); }
+    .panel { font-family: var(--milo-font-sans); font-size: var(--milo-font-size); line-height: var(--milo-leading-body); }
+    .panel :is(th, td) { padding-inline: var(--milo-space-4); vertical-align: middle; }
+    .panel th { block-size: var(--milo-toolbar-control); font-size: var(--milo-text-caption); }
+    .panel .selection-control :global(input[type="checkbox"]) {
+        display: block;
+        inline-size: var(--milo-icon-size);
+        block-size: var(--milo-icon-size);
+        margin: 0 auto;
+    }
     th :global(.sort-button) { justify-content: flex-start; min-inline-size: 0; padding-inline: var(--milo-space-2); }
     .sort-title { min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .sort-indicator { flex: none; font-size: var(--milo-font-size); }

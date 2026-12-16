@@ -51,9 +51,13 @@ Use `@milo-platform/ui/ai` for shared Chat, Message/Bubble, PromptInput, Confirm
 
 ### Bottom panel composition
 
-The Workbench owns the tab rail, toolbar slot, resize, maximize and close behavior. Use `ui/panel` PanelFeedback for compact loading, error and empty states, and `OperationRow` for task and transfer lists. OperationRow composes metadata, optional actions, optional leading status, details and determinate or indeterminate Progress; consumers retain domain state, labels and callbacks. Use `milo-panel-body` for inset list content and keep Output tables full-width with inset feedback. Host and isolated plugin surfaces share theme tokens and the same component entrypoint. Use `PanelToolbar`, `PanelFilter` and `PanelAction` for wrapping compact controls, accessible filter labels and consistent icon or text actions. Use `OperationStatus` for localized task/transfer states (completed and succeeded share the same presentation); keep logger severity distinct from operation state. Isolated plugin panels render the same toolbar surface inside their document; trusted panels render into the Workbench toolbar slot.
+The Workbench owns the tab rail, toolbar slot, resize, maximize and close behavior. Output, Tasks and Transfers use the full-width `@milo-platform/view/table` DataTable with `variant="panel"` and sticky headings, plus inset `PanelFeedback` for loading, errors and empty results. The panel variant uses density tokens for text, heading height and checkbox size. Cells are vertically centered, and the selection column centers its checkbox horizontally. Consumers supply columns, filtered rows, selection and actions. Use `OperationStatus` and `Progress` in cells for operation state and progress. Completed and succeeded share the same status presentation. Output uses monospace for log values and manages follow mode in its scroll container.
 
-Desktop panel search and native select triggers share the toolbar control height. Workbench menu rows start at 24 CSS px in compact density and 32 px in comfortable density, and grow for wrapped text. Native select popups use the platform's picker behavior.
+Use `PanelToolbar`, `PanelFilter` and `PanelAction` from `@milo-platform/ui/panel` for wrapping compact controls, accessible filter labels and consistent icon or text actions. Isolated plugin panels render the same toolbar surface inside their document. Trusted panels render into the Workbench toolbar slot.
+
+Desktop panel toolbars use SearchInput for text filters. Search, native select triggers and toolbar actions share the toolbar control height. Select triggers truncate long labels before the arrow and use the platform's native picker. Workbench menu rows start at 24 CSS px in compact density and 32 px in comfortable density, and grow for wrapped text.
+
+The desktop Notification Center uses the Status Bar button style for its bell. Its popover reuses PanelToolbar, PanelFilter, PanelAction and PanelFeedback. Use Segmented for the read filter and keep notification details and their actions together in a scrollable ListView below the toolbar.
 
 ### Sidebar and modal composition
 

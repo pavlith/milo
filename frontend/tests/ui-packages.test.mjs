@@ -135,21 +135,19 @@ test("shared forms preserve native label and validation associations", () => {
 });
 
 
-test("bottom panels share compact feedback and operation rows", () => {
+test("bottom panels share DataTable with sticky headers and inset feedback", () => {
     const entry = exportedSource("@milo-platform/ui/panel");
     assert.match(entry, /PanelFeedback/);
-    assert.match(entry, /OperationRow/);
     const feedback = read("pkgs/ui/src/composites/panel/panel-feedback.svelte");
     for (const component of ["LoadingState", "ErrorState", "EmptyState"]) assert.ok(feedback.includes(component));
-    const operation = read("pkgs/ui/src/composites/panel/operation-row.svelte");
-    assert.match(operation, /indeterminate=\{progress.value === undefined\}/);
-    assert.match(operation, /<li class="operation">/);
     for (const path of ["frontend/src/lib/modules/logger/output.svelte", "frontend/src/lib/modules/task/panel.svelte", "plugins/drive/frontend/src/transfers.svelte"]) {
         const source = read(path);
-        assert.match(source, /<PanelFeedback/);
+        const table = source.match(/<DataTable\b[\s\S]*?<\/DataTable>/)?.[0] ?? "";
+        assert.match(table, /^\s*sticky\s*$/m);
+        assert.match(table, /variant="panel"/);
+        assert.match(source, /<PanelFeedback\b[^>]*\binset\b/);
         if (!path.includes("logger/")) {
-            assert.match(source, /<OperationRow/);
-            assert.match(source, /milo-panel-body/);
+            assert.match(source, /<Progress\b[\s\S]*?indeterminate=/);
         }
     }
 });

@@ -61,6 +61,8 @@ The Bottom Panel saves its selected contribution and owner, restores the normal 
 
 Comprehensive native testing, performance measurements, and further polling and virtualization work are deferred to Stage 10.3.6.
 
+Output, Tasks and Drive Transfers now share the DataTable panel variant. The frontend check and 384 tests passed, along with Drive verification and localization validation. A GTK4/WebKit fixture with mock data verified shared table typography and heading heights in both desktop densities, Output follow mode on opening, and checkbox alignment and selection in a wrapped log row. End-to-end verification with a live Drive account remains pending.
+
 
 ## Stage 10.3.4 verification
 
@@ -72,6 +74,8 @@ Settings retains the last category and applies committed preferences through the
 | `task test` | All 62 frontend tests and all Go packages passed. The added coverage exercises category persistence and highlighting, owner operation guards, stale refresh results, notification filters, and toast suppression and deduplication. |
 | `task build` | Built the Linux amd64 executable and rebuilt it after correcting stale command availability when a dialog closed. |
 | Focused Chromium check | With simulated Wails responses, verified highlighted search, category restoration, immediate theme changes, the shared Do Not Disturb setting, toast dismissal, continued inbox delivery, severity filtering, and the directory chooser request and returned path. |
+
+The refreshed Notification Center uses the shared panel controls and a scrollable notification list. The frontend check, 384 tests and localization validation passed. A GTK4/WebKit fixture at 360×340 with mock data verified the pinned bell and unread counter, popover bounds, list scrolling, filters, Do Not Disturb, and individual and bulk inbox actions.
 
 Comprehensive native testing and performance measurements are deferred to Stage 10.3.6.
 

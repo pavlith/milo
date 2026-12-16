@@ -156,6 +156,7 @@
     "freeSpace": "Доступно",
     "transfers": "Передачи",
     "transferStatus": "Статус передачи",
+    "transferProgress": "Прогресс",
     "allTransferStatuses": "Все статусы",
     "noMatchingTransfers": "Нет передач с выбранным статусом.",
     "downloadFolder": "Папка скачивания",

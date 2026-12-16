@@ -1,8 +1,9 @@
 <script lang="ts">
-    import { PanelFeedback, OperationRow, PanelToolbar, PanelFilter, PanelAction, OperationStatus } from "@milo-platform/ui/panel";
+    import { PanelFeedback, PanelToolbar, PanelFilter, PanelAction, OperationStatus } from "@milo-platform/ui/panel";
+    import { Progress } from "@milo-platform/ui/progress";
     import { onMount } from "svelte";
     import { RotateCcw, X } from "@lucide/svelte";
-    import { ListView } from "@milo-platform/view/list";
+    import { DataTable, type TableColumn } from "@milo-platform/view/table";
     import { sizeLabel } from "../../shared/client";
     import { type DesktopClient, type Transfer, DriveError } from "../../shared/desktop-client";
     import { errorLabel } from "../../shared/desktop-presentation";
@@ -14,6 +15,12 @@
     const statuses = ["queued", "running", "completed", "failed", "cancelled"] as const;
     let filter = $state<Transfer["state"] | "">("");
     let matching = $derived(jobs?.filter((job) => !filter || job.state === filter));
+    let columns = $derived<TableColumn[]>([
+        { id: "name", title: t("name") },
+        { id: "type", title: t("type"), width: "7rem" },
+        { id: "status", title: t("transferStatus"), width: "8rem" },
+        { id: "progress", title: t("transferProgress"), width: "9rem" },
+    ]);
     let failed = $state("");
     let pending = false;
     const lifetime = new AbortController();
@@ -36,59 +43,71 @@
     });
 </script>
 
-<div class="milo-panel-toolbar-surface">
-    <PanelToolbar label={t("transferStatus")}>
-        <PanelFilter bind:value={filter} label={t("transferStatus")}>
-            <option value="">{t("allTransferStatuses")}</option>
-            {#each statuses as status (status)}
-                <option value={status}>{t(status === "failed" ? "transferFailed" : status)}</option>
-            {/each}
-        </PanelFilter>
-    </PanelToolbar>
-</div>
-
-<div class="milo-panel-body" aria-label={t("transfers")}>
-    {#if failed}<PanelFeedback kind="error" class="pb-2" message={failed} />{/if}
+<div class="flex h-dvh flex-col">
+    <div class="milo-panel-toolbar-surface shrink-0">
+        <PanelToolbar label={t("transferStatus")}>
+            <PanelFilter bind:value={filter} label={t("transferStatus")}>
+                <option value="">{t("allTransferStatuses")}</option>
+                {#each statuses as status (status)}
+                    <option value={status}>{t(status === "failed" ? "transferFailed" : status)}</option>
+                {/each}
+            </PanelFilter>
+        </PanelToolbar>
+    </div>
+    {#if failed}<PanelFeedback kind="error" inset message={failed} />{/if}
     {#if !jobs && !failed}
-        <PanelFeedback kind="loading" message={t("loading")} />
+        <PanelFeedback kind="loading" inset message={t("loading")} />
     {:else if jobs?.length === 0}
-        <PanelFeedback kind="empty" message={t("empty")} />
+        <PanelFeedback kind="empty" inset message={t("empty")} />
     {:else if matching?.length === 0}
-        <PanelFeedback kind="empty" message={t("noMatchingTransfers")} />
+        <PanelFeedback kind="empty" inset message={t("noMatchingTransfers")} />
     {:else if matching}
-        <ListView items={matching} keyOf={(job) => job.id} class="divide-y">
-            {#snippet row(job)}
-                <OperationRow
-                    progress={job.state === "running"
-                        ? { label: job.name, max: job.total > 0 ? job.total : 100, value: job.total > 0 ? Math.min(job.done, job.total) : undefined }
-                        : undefined}
-                >
-                    <p class="text-sm font-medium wrap-anywhere">{job.name}</p>
-                    {#snippet metadata()}
-                        <span>{t(job.direction === "pdf" ? "preview" : job.direction)}</span>
-                        <OperationStatus state={job.state} label={t(job.state === "failed" ? "transferFailed" : job.state)} />
-                        {#if job.total > 0}
-                            <span class="tabular-nums">{sizeLabel(job.done, locale)} / {sizeLabel(job.total, locale)}</span>
-                        {/if}
-                    {/snippet}
-                    {#snippet details()}
-                        {#if job.error}
-                            <PanelFeedback kind="error" class="mt-1" message={errorLabel(new DriveError(job.error), t)} />
-                        {/if}
-                    {/snippet}
-                    {#snippet actions()}
-                        {#if job.state === "queued" || job.state === "running"}
-                            <PanelAction label={t("cancel")} onclick={() => command(job, "cancel")}>
-                                <X aria-hidden="true" data-icon="inline-start" />
-                            </PanelAction>
-                        {:else if job.state === "failed" && job.error !== "copyPartial" && job.direction !== "move"}
-                            <PanelAction label={t("retry")} onclick={() => command(job, "retry")}>
-                                <RotateCcw aria-hidden="true" data-icon="inline-start" />
-                            </PanelAction>
-                        {/if}
-                    {/snippet}
-                </OperationRow>
+        <DataTable
+            items={matching}
+            {columns}
+            keyOf={(job) => job.id}
+            actions={{ label: t("actions"), render: transferActions }}
+            aria-label={t("transfers")}
+            minWidth="38rem"
+            sticky
+            variant="panel"
+        >
+            {#snippet cell(job, column)}
+                {#if column.id === "name"}
+                    <p class="font-medium">{job.name}</p>
+                    {#if job.error}
+                        <PanelFeedback kind="error" message={errorLabel(new DriveError(job.error), t)} />
+                    {/if}
+                {:else if column.id === "type"}
+                    {t(job.direction === "pdf" ? "preview" : job.direction)}
+                {:else if column.id === "status"}
+                    <OperationStatus state={job.state} label={t(job.state === "failed" ? "transferFailed" : job.state)} />
+                {:else}
+                    {#if job.total > 0}
+                        <span class="text-muted-foreground tabular-nums">{sizeLabel(job.done, locale)} / {sizeLabel(job.total, locale)}</span>
+                    {/if}
+                    {#if job.state === "running"}
+                        <Progress
+                            aria-label={job.name}
+                            max={job.total > 0 ? job.total : 100}
+                            value={job.total > 0 ? Math.min(job.done, job.total) : undefined}
+                            indeterminate={job.total <= 0}
+                        />
+                    {/if}
+                {/if}
             {/snippet}
-        </ListView>
+        </DataTable>
     {/if}
 </div>
+
+{#snippet transferActions(job: Transfer)}
+    {#if job.state === "queued" || job.state === "running"}
+        <PanelAction label={t("cancel")} onclick={() => command(job, "cancel")}>
+            <X aria-hidden="true" data-icon="inline-start" />
+        </PanelAction>
+    {:else if job.state === "failed" && job.error !== "copyPartial" && job.direction !== "move"}
+        <PanelAction label={t("retry")} onclick={() => command(job, "retry")}>
+            <RotateCcw aria-hidden="true" data-icon="inline-start" />
+        </PanelAction>
+    {/if}
+{/snippet}

@@ -19,7 +19,6 @@
 .plugin-tabs { display: grid; gap: var(--milo-space-3); }
 
 /* Compact bottom-panel content, shared by host and isolated plugin surfaces. */
-.milo-panel-body { min-inline-size: 0; padding: var(--milo-space-4) var(--milo-space-6); font-size: var(--milo-text-caption); }
 
 /* Shared compact panel controls; toolbar groups wrap in narrow panes. */
 .milo-panel-toolbar-surface { background: var(--sidebar); border-block-end: var(--milo-border-width) solid var(--border); padding: var(--milo-space-2) var(--milo-space-4); }
@@ -30,5 +29,9 @@
     padding-block: 0;
     font-size: var(--milo-text-caption);
 }
-.milo-panel-toolbar select.milo-panel-field { max-inline-size: min(100%, 12rem); }
-.milo-panel-toolbar .milo-panel-search { flex: 1 1 8rem; min-inline-size: min(100%, 5rem); }
+.milo-panel-toolbar select.milo-panel-field {
+    max-inline-size: min(100%, 12rem);
+    padding-inline-end: calc(var(--milo-space-8) + var(--milo-space-4));
+    text-overflow: ellipsis;
+}
+.milo-panel-toolbar .milo-panel-search { flex: 1 1 8rem; min-inline-size: min(100%, 8rem); }
