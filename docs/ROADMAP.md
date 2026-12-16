@@ -4,6 +4,8 @@
 
 ## Active work
 
+- AI04 adds bounded provider SSE streaming, cumulative Wails IPC snapshots, partial-response display and cancellation. Tool proposals still require a complete validated reply. Verification pending. [AI assistant](stages/desktop/agent.md#ai04--streaming-through-wails)
+
 - AI03 introduces Ask / Plan / Agent with a mode-specific Go tool allowlist, structured read-only plan cards and an editable handoff draft. Tool permissions and confirmations remain enforced. Verification pending. [AI assistant](stages/desktop/agent.md#ai03--ask--plan--agent)
 
 - AI02 integrates upstream shadcn-svelte Message, Bubble and Trace primitives and adapted Chat, Prompt Input, Confirmation and Tool patterns in the shared UI package. No runtime or dependency migration. New frontend/CI and visual acceptance pending. [AI assistant](stages/desktop/agent.md#ai02--shared-ai-elements)

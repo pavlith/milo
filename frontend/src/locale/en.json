@@ -360,5 +360,7 @@
     "agent.executePlan": "Execute the following proposed plan where supported. Ask me to confirm each workspace operation:",
     "agent.modeHint.ask": "Answers and approved workspace searches. No changes.",
     "agent.modeHint.plan": "Creates a plan without executing it.",
-    "agent.modeHint.agent": "Performs supported operations after confirmation."
+    "agent.modeHint.agent": "Performs supported operations after confirmation.",
+    "agent.streaming": "Receiving response…",
+    "agent.incompleteReply": "Incomplete response · not included in model history"
 }

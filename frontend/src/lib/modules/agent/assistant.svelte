@@ -21,6 +21,8 @@
     let audit = $state.raw<Record<number, { title: string; detail: string }>>({});
     let outcomes = $state.raw<Record<number, ToolResult>>({});
     let plans = $state.raw<Record<number, Plan>>({});
+    let streamText = $state("");
+    let interrupted = $state.raw<Record<number, string>>({});
     let active = $state(false);
     let busy = $state(false);
     let pending = $state.raw<{ call: ToolCall; proposal: Proposal }>();
@@ -69,7 +71,14 @@
         }
     }
 
+    function preservePartial() {
+        // Incomplete model text stays visible, but is never sent as conversation history.
+        if (streamText && messages.length) interrupted = { ...interrupted, [messages.length - 1]: streamText };
+        streamText = "";
+    }
+
     function finish() {
+        streamText = "";
         controller = undefined;
         active = false;
         busy = false;
@@ -83,13 +92,19 @@
             return;
         }
         busy = true;
+        streamText = "";
         try {
             const reply = await agentAPI.complete({
                 messages,
                 mode,
                 actions: mode !== "ask" ? availableActions(registry.actions, $t) : [],
-            }, run.signal);
+            }, run.signal, (text) => {
+                if (controller !== run || run.signal.aborted) return;
+                streamText = text;
+                scrollToLatest();
+            });
             if (controller !== run) return;
+            streamText = "";
             append(reply);
             const call = reply.tool_calls?.[0];
             if (!call) { finish(); return; }
@@ -129,6 +144,7 @@
             scrollToLatest();
         } catch {
             if (controller !== run) return;
+            preservePartial();
             failure = "agent.failed";
             finish();
         }
@@ -189,6 +205,7 @@
     function stop() {
         if (!active) return;
         controller?.abort();
+        preservePartial();
         if (pending) appendResult(pending.call, { ok: false, status: "cancelled_effect_not_confirmed" });
         feedback = "agent.stopped";
         finish();
@@ -208,6 +225,8 @@
         audit = {};
         outcomes = {};
         plans = {};
+        interrupted = {};
+        streamText = "";
         tools.reset();
         failure = "";
         feedback = "";
@@ -276,7 +295,23 @@
             {:else if message.role === "tool" && outcomes[index] && !audit[index - 1]}
                 <p class="notice">{resultLabel(outcomes[index])}</p>
             {/if}
+            {#if interrupted[index]}
+                <ChatMessage>
+                    <MessageContent class="gap-1" role="group" aria-label={$t("agent.assistant")}>
+                        <p class="whitespace-pre-wrap wrap-anywhere">{interrupted[index]}</p>
+                        <p class="notice">{$t("agent.incompleteReply")}</p>
+                    </MessageContent>
+                </ChatMessage>
+            {/if}
         {/each}
+        {#if streamText}
+            <ChatMessage>
+                <MessageContent class="gap-1" role="group" aria-label={$t("agent.assistant")}>
+                    <p class="whitespace-pre-wrap wrap-anywhere" aria-live="off">{streamText}</p>
+                    <p class="notice" role="status">{$t("agent.streaming")}</p>
+                </MessageContent>
+            </ChatMessage>
+        {/if}
         {#if pending}
             <Confirmation
                 label={$t("agent.approval")}
@@ -288,7 +323,7 @@
                 {busy} {approve} {reject}
             />
         {/if}
-        {#if busy}<PanelFeedback kind="loading" message={$t("agent.thinking")} />{/if}
+        {#if busy && !streamText}<PanelFeedback kind="loading" message={$t("agent.thinking")} />{/if}
         {#if feedback}<p class="notice" role="status">{$t(feedback)}</p>{/if}
         {#if failure}<PanelFeedback kind="error" message={$t(failure)} />{/if}
     </Chat>

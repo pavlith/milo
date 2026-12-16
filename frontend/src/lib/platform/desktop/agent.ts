@@ -1,12 +1,22 @@
-import { Configured, Complete } from "../../../../bindings/github.com/pavlith/milo/services/agent/workbench";
+import { Configured, Complete, PollStream } from "../../../../bindings/github.com/pavlith/milo/services/agent/workbench";
 import { decodeReply, maxRequestBytes, type Completion } from "$lib/modules/agent/protocol";
+
+import { followStream } from "$lib/modules/agent/stream";
 
 export const agentAPI = {
     configured: () => Configured(),
-    async complete(request: Completion, signal: AbortSignal) {
-        const payload = JSON.stringify(request);
+    async complete(request: Completion, signal: AbortSignal, onText: (text: string) => void) {
+        const streamId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+        const payload = JSON.stringify({ ...request, streamId });
         if (new TextEncoder().encode(payload).length > maxRequestBytes) throw new Error("Agent history too large");
         signal.throwIfAborted();
-        return decodeReply(await Complete(payload).cancelOn(signal), request.mode);
+        const result = await followStream(
+            Complete(payload).cancelOn(signal),
+            () => PollStream(streamId).cancelOn(signal),
+            signal,
+            onText
+        );
+        signal.throwIfAborted();
+        return decodeReply(result, request.mode);
     },
 };

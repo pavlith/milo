@@ -15,6 +15,7 @@
 </script>
 
 <div class="chat" data-slot="message-scroller">
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable transcript must be reachable by keyboard.) -->
     <div bind:this={viewport} class="viewport scrollbar-thin" data-slot="message-scroller-viewport"
         role="log" aria-label={label} tabindex="0"
         onscroll={(event) => {

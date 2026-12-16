@@ -3,6 +3,7 @@ import test from "node:test";
 import { ActionRegistry } from "@milo-platform/workbench/actions/registry";
 import { SearchRegistry } from "@milo-platform/workbench/search/registry";
 import { availableActions, createToolSession } from "../src/lib/modules/agent/tools.ts";
+import { followStream } from "../src/lib/modules/agent/stream.ts";
 import { decodeReply, parsePlan, allowsTool } from "../src/lib/modules/agent/protocol.ts";
 
 const t = (value) => typeof value === "string" ? value : value.en;
@@ -82,4 +83,42 @@ test("plans are bounded proposed steps, not execution instructions", () => {
     assert.throws(() => decodeReply(reply, "ask"));
     assert.throws(() => decodeReply(reply, "agent"));
     assert.equal(allowsTool("plan", "run_action"), false);
+});
+
+test("stream snapshots are cumulative and late polls cannot replace the final reply", async () => {
+    const controller = new AbortController();
+    const seen = [];
+    let finish;
+    const completion = new Promise((resolve) => { finish = resolve; });
+    const snapshots = ["A", "A", "AB", "A", "", "ABC"];
+    let late;
+    const poll = () => snapshots.length ? Promise.resolve(snapshots.shift()) : new Promise((resolve) => { late = resolve; });
+    const reply = followStream(completion, poll, controller.signal, (text) => seen.push(text), 1);
+    // Wait for the in-flight poll; stop waiting if the implementation regresses.
+    const deadline = Date.now() + 2000;
+    while (!late && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
+    finish("final");
+    assert.equal(await reply, "final");
+    assert.ok(late);
+    late("ABCD");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.deepEqual(seen, ["A", "AB", "ABC"]);
+});
+
+test("cancelled stream ignores subsequent snapshots", async () => {
+    const controller = new AbortController();
+    let finish;
+    let deliver;
+    const completion = new Promise((resolve) => { finish = resolve; });
+    const seen = [];
+    const reply = followStream(completion, () => new Promise((resolve) => { deliver = resolve; }), controller.signal, (text) => seen.push(text), 1);
+    const deadline = Date.now() + 2000;
+    while (!deliver && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
+    controller.abort();
+    finish("stopped");
+    assert.equal(await reply, "stopped");
+    assert.ok(deliver);
+    deliver("late");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.deepEqual(seen, []);
 });

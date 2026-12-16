@@ -12,3 +12,7 @@ export function Complete(request: string): $CancellablePromise<string> {
 export function Configured(): $CancellablePromise<boolean> {
     return $Call.ByID(1352243706);
 }
+
+export function PollStream(id: string): $CancellablePromise<string> {
+    return $Call.ByID(3358457411, id);
+}

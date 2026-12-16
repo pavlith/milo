@@ -1,4 +1,4 @@
-# Desktop AI assistant — AI01 / AI02 / AI03
+# Desktop AI assistant — AI01 / AI02 / AI03 / AI04
 
 ## Scope
 
@@ -8,7 +8,7 @@ AI01 adds an optional trusted AI Assistant view in the Secondary Sidebar, with a
 
 The UI package adopts shadcn-svelte's MIT Message, Bubble and Trace primitives from revision `78a393c93e3cdff2c8ea3a3b0d243092031c09e0`, using Milo utility imports, palette and density. Chat, PromptInput, Confirmation and ToolTrace are compositions adapted from the upstream AI Elements patterns. PromptInput uses the existing Milo Input Group with the upstream textarea adapter, moves mode selection to the composer and supports Enter to send / Shift+Enter for a newline (IME-safe). Chat retains scroll position when the user reads older messages and provides a jump-to-latest button. ToolTrace groups approved/rejected/completed operations and exact arguments with their result in a collapsible row. Pending approval remains a separate visible card.
 
-The full upstream Message Scroller requires an additional primitive package, so AI02 uses a local native-scroll adaptation, not the upstream scroller implementation. At AI02 the model transport, approval callbacks, plain-text rendering and in-memory history were unchanged. AI03 adds Ask/Plan/Agent. Markdown, streaming, provider selector and attachments remain later increments. No new runtime dependencies or lockfile changes. Upstream license: `pkgs/ui/licenses/shadcn-svelte-ai.md`. Reference: https://shadcn-svelte.com/docs/ai-elements.
+The full upstream Message Scroller requires an additional primitive package, so AI02 uses a local native-scroll adaptation, not the upstream scroller implementation. At AI02 the model transport, approval callbacks, plain-text rendering and in-memory history were unchanged. AI03 adds Ask/Plan/Agent. AI04 adds streaming. Markdown, provider selector and attachments remain later increments. No new runtime dependencies or lockfile changes. Upstream license: `pkgs/ui/licenses/shadcn-svelte-ai.md`. Reference: https://shadcn-svelte.com/docs/ai-elements.
 
 ## AI03 — Ask / Plan / Agent
 
@@ -16,6 +16,14 @@ The full upstream Message Scroller requires an additional primitive package, so 
 - The Go transport validates the mode, exposes only the matching tools, rejects out-of-mode model calls (including unlisted action IDs) and checks tool history in the current turn. The Workbench checks the mode again when constructing a proposal and when approving it. Existing live registry and plugin authorization remain the actual execution boundary; the transport does not execute tools and is not a standalone permissions service.
 - The Plan card follows the upstream Trace composition. All steps are proposed, never marked completed by the model. Publishing is a local presentation operation and terminates that turn; it has no workspace effect. "Prepare in Agent" changes mode and fills an editable draft, without sending it or executing anything. Sending the draft starts a new turn, and every search or action still requires confirmation. Previous plans and tool results stay in the in-memory conversation.
 - Go and frontend tests cover mode allowlists, malformed plan payloads, current-turn restrictions and action proposals. The UI contract test checks the draft-only handoff. No new dependencies or binding signature changes. Provider integration and UI acceptance remain pending.
+
+## AI04 — streaming through Wails
+
+The Go provider uses OpenAI-compatible SSE chat completions. It accumulates visible assistant text and exposes bounded cumulative snapshots through the existing trusted Wails IPC boundary. The frontend polls every 100 ms while Complete is in flight, with one poll outstanding; missed snapshots do not lose text. The final validated completion remains authoritative. No Node server, event broadcast or new dependencies are required. Providers that return a normal JSON completion are supported; set `MILO_AI_STREAM=off` before launch for providers that reject streaming. Requests are never automatically repeated.
+
+Only completed SSE responses with an accepted finish reason and DONE marker can produce a tool proposal. Tool argument fragments and provider reasoning are not sent as snapshots. Existing Go mode policy, action catalog validation and explicit confirmations still apply. The native stream table is bounded, keyed by random per-request IDs, and cleared when Complete returns or is cancelled. Stop cancels the HTTP request and suppresses late snapshots. Interrupted text is labeled and retained locally for review but is excluded from subsequent model history. The transcript follows the live edge unless the user scrolls away.
+
+Go tests cover SSE parsing, fragmented tool arguments, interruption, cancellation and JSON compatibility. Frontend tests cover cumulative snapshots and stale/cancelled polls. Generated Wails binding verification and native streaming acceptance are pending.
 
 ## Configure and run
 
@@ -29,7 +37,7 @@ export MILO_AI_BASE_URL='https://your-provider.example/v1'
 task dev:x11
 ```
 
-For a compatible local model server, set MILO_AI_BASE_URL to e.g. http://127.0.0.1:11434/v1 and MILO_AI_MODEL to a model available on that server; a loopback endpoint can omit the key. Chat completions and, for Agent mode, function tool calling must be supported. The provider must accept the request's max_tokens parameter and, in Agent mode, parallel_tool_calls=false. Credentials remain in the native process and are never included in the Workbench response, settings or log history. The Linux plugin launcher removes MILO_AI_* from its inherited environment; this is not a full sandbox against a malicious same-user process. Configure the provider outside the app for this increment.
+For a compatible local model server, set MILO_AI_BASE_URL to e.g. http://127.0.0.1:11434/v1 and MILO_AI_MODEL to a model available on that server; a loopback endpoint can omit the key. Chat completions and, for Agent mode, function tool calling must be supported. The provider must accept the request's max_tokens parameter and parallel_tool_calls=false; streaming uses stream=true by default. Credentials remain in the native process and are never included in the Workbench response, settings or log history. The Linux plugin launcher removes MILO_AI_* from its inherited environment; this is not a full sandbox against a malicious same-user process. Configure the provider outside the app for this increment.
 
 ## Execution and trust
 
@@ -43,4 +51,4 @@ For a compatible local model server, set MILO_AI_BASE_URL to e.g. http://127.0.0
 
 Go transport tests cover endpoint validation, chat/agent routing and invalid histories. Frontend contract tests cover explicit delegation, proposal-only execution, stale actions, and bounded search projections. My Tasks tests cover insert-only behavior and invalid arguments. Run `task go:test`, `task frontend:check`, `task frontend:test`, `task bindings`, and the Task plugin verification path, then verify the desktop UI with a configured model in both modes. Actual build, generated binding drift check, provider and native UI acceptance are pending.
 
-Next increments: streaming responses, persistent opt-in conversation history, model settings and OS keyring integration, previewable mail drafts, typed plugin tool schemas and scoped capabilities, task-based long-running agent runs with cancellation, and undo/transaction support where the domain permits it. Do not expose arbitrary shell commands or unrestricted mutation tools.
+Next increments: Markdown, model selector, persistent opt-in conversation history, model settings and OS keyring integration, previewable mail drafts, typed plugin tool schemas and scoped capabilities, task-based long-running agent runs with cancellation, and undo/transaction support where the domain permits it. Do not expose arbitrary shell commands or unrestricted mutation tools.
