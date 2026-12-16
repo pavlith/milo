@@ -91,6 +91,14 @@ func (s *Store) ownedDocumentText(ctx context.Context, ref protocol.ResourceRef,
 	return extractOwnedText(json.RawMessage(raw), blockID, structure, maxBytes)
 }
 
+func taskMarker(node map[string]any) string {
+	attrs, _ := attributes(node)
+	if attrs["checked"] == true {
+		return "[x] "
+	}
+	return "[ ] "
+}
+
 func extractOwnedText(raw json.RawMessage, blockID string, structure bool, maxBytes int) (string, bool, error) {
 	envelope, err := validatedContent(raw)
 	if err != nil {
@@ -107,7 +115,7 @@ func extractOwnedText(raw json.RawMessage, blockID string, structure bool, maxBy
 		kind := node["type"].(string)
 		if blockID != "" && addressableBlock(kind) {
 			attrs, _ := attributes(node)
-			selected = attrs["blockId"] == blockID
+			selected = selected || attrs["blockId"] == blockID
 			found = found || selected
 		}
 		if selected {
@@ -131,8 +139,13 @@ func extractOwnedText(raw json.RawMessage, blockID string, structure bool, maxBy
 						text.append(" ")
 					}
 				}
-				if structure && kind == "heading" {
-					text.append("Heading: ")
+				if structure {
+					switch kind {
+					case "heading":
+						text.append("Heading: ")
+					case "taskItem":
+						text.append(taskMarker(node))
+					}
 				}
 			}
 		}

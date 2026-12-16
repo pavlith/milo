@@ -268,3 +268,19 @@ test("callout and nested paragraph identities survive movement and clear togethe
     checkedContent({version: 1, content: copy.doc.toJSON()});
     assert.throws(() => checkedContent({version: 1, content: {type: "doc", content: [{type: "callout", content: [{type: "text", text: "Loose text"}]}]}}));
 });
+
+test("nested task lists persist checked state without changing task or paragraph identities", () => {
+    const child = schema.nodes.taskItem.create({ checked: false, blockId: third }, paragraph(null, "Nested"));
+    const item = schema.nodes.taskItem.create({ checked: false, blockId: second }, [
+        paragraph(null, "Top level"), schema.nodes.taskList.create(null, child),
+    ]);
+    const base = stateFor(schema.nodes.taskList.create({ blockId: first }, item));
+    const checked = base.apply(base.tr.setNodeMarkup(1, undefined, { ...item.attrs, checked: true }));
+    assert.deepEqual(ids(checked), [first, second, third]);
+    const json = checkedContent({ version: 1, content: checked.doc.toJSON() });
+    const outer = json.content[0].content[0];
+    assert.equal(outer.attrs.checked, true);
+    assert.equal(outer.content[1].content[0].attrs.checked, false);
+    outer.attrs = { ...outer.attrs, checked: "true" };
+    assert.throws(() => checkedContent({ version: 1, content: json }));
+});

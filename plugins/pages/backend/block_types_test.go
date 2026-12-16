@@ -3,10 +3,12 @@ package backend
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/pavlith/milo/sdk/go/local"
+	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
 func TestBlockKindMigrationPreservesReferencesAndSupportsNewKinds(t *testing.T) {
@@ -56,5 +58,39 @@ func TestCalloutAndDividerValidation(t *testing.T) {
 		if err := ValidateContent(body); err == nil {
 			t.Errorf("invalid block accepted: %s", node)
 		}
+	}
+}
+
+func TestTaskBlocksExposeCheckboxStateAndNestedContent(t *testing.T) {
+	ctx := t.Context()
+	s, err := Open(ctx, t.TempDir())
+	must(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+	page, item, paragraph := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32)
+	body := json.RawMessage(fmt.Sprintf(`{"version":1,"content":{"type":"doc","content":[{"type":"taskList","content":[{"type":"taskItem","attrs":{"blockId":%q,"checked":true},"content":[{"type":"paragraph","attrs":{"blockId":%q},"content":[{"type":"text","text":"Ship Pages"}]}]}]}]}}`, item, paragraph))
+	must(t, s.Save(ctx, SaveRequest{Ref: Ref{ID: page}, Title: "Tasks", Content: body}))
+	metadata, err := s.BlockMetadata(ctx, item)
+	must(t, err)
+	if metadata == nil || metadata.Kind != "taskItem" {
+		t.Fatalf("task identity was not projected: %+v", metadata)
+	}
+	pageRef := protocol.ResourceRef{Owner: ID, Type: "document", ID: page}
+	taskRef := protocol.ResourceRef{Owner: ID, Type: "block", ID: item}
+	if !slices.Contains(readDocumentRelations(t, s, pageRef).Edges, protocol.ResourceEdge{Target: taskRef, Kind: "contains"}) {
+		t.Fatal("page is missing its containment edge to the task")
+	}
+	projection, _, err := extractOwnedText(body, item, true, 256)
+	must(t, err)
+	if !strings.Contains(projection, "[x]") || !strings.Contains(projection, "Ship Pages") {
+		t.Fatalf("task projection omitted status or text: %q", projection)
+	}
+	request := protocol.ResourceContentRequest{Version: protocol.ResourceContentVersion, Ref: protocol.ResourceRef{Owner: ID, Type: "document", ID: page}, Revision: "1", MaxBytes: 256}
+	content, err := s.ownedDocumentPassages(ctx, request)
+	must(t, err)
+	if len(content.Fragments) != 1 || content.Fragments[0].FragmentID != paragraph || content.Fragments[0].Text != "[x] Ship Pages" {
+		t.Fatalf("task passage lacks status or its paragraph citation: %+v", content.Fragments)
+	}
+	if ValidateContent(json.RawMessage(strings.Replace(string(body), `"checked":true`, `"checked":"true"`, 1))) == nil {
+		t.Fatal("accepted a non-boolean checkbox state")
 	}
 }

@@ -1,6 +1,6 @@
 import type { ChainedCommands, Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
-import type { Node } from "@tiptap/pm/model";
+import type { Attrs } from "@tiptap/pm/model";
 import type { EditorState } from "@tiptap/pm/state";
 import { validReference, validCollectionEmbed } from "./extensions.ts";
 
@@ -13,6 +13,7 @@ export const slashCommands = [
     { id: "heading2", group: "text", keywords: "heading h2 subtitle" },
     { id: "heading3", group: "text", keywords: "heading h3" },
     { id: "bullets", group: "structure", keywords: "bullet list unordered" },
+    { id: "taskList", group: "structure", keywords: "task checklist checkbox to do" },
     { id: "ordered", group: "structure", keywords: "numbered ordered list" },
     { id: "quote", group: "structure", keywords: "quote blockquote" },
     { id: "callout", group: "structure", keywords: "callout note aside" },
@@ -73,6 +74,7 @@ function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<Sla
         case "heading2": return commands.setNode("heading", { level: 2, blockId });
         case "heading3": return commands.setNode("heading", { level: 3, blockId });
         case "bullets": return commands.toggleBulletList();
+        case "taskList": return commands.toggleTaskList();
         case "ordered": return commands.toggleOrderedList();
         case "quote": return commands.toggleBlockquote();
         case "callout": return commands.wrapIn("callout");
@@ -85,7 +87,7 @@ function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<Sla
 // the chain first; actual deletion and formatting share one transaction.
 export function executeSlash(editor: Editor, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection">): boolean {
     if (!current(editor, match)) return false;
-    if (id === "divider") return insertBlockAtParagraph(editor, editor.state.schema.nodes.horizontalRule.create(), match);
+    if (id === "divider") return insertBlockAtParagraph(editor, "horizontalRule", match);
     const blockId = editor.state.selection.$from.parent.attrs.blockId ?? null;
     // Do not silently discard a persistent text block ID to create a table.
     if (id === "table" && blockId !== null) return false;
@@ -104,15 +106,15 @@ export function executeSlashReference(editor: Editor, match: SlashMatch, uri: st
 // retained even when the slash query is the paragraph's entire content.
 export function insertCollectionAtParagraph(editor: Editor, collectionId: string, viewId: string | null, match?: SlashMatch): boolean {
     if (!validCollectionEmbed(collectionId, viewId)) return false;
-    const node = editor.state.schema.nodes.collectionEmbed.create({ collectionId, viewId });
-    return insertBlockAtParagraph(editor, node, match);
+    return insertBlockAtParagraph(editor, "collectionEmbed", match, { collectionId, viewId });
 }
 
-function insertBlockAtParagraph(editor: Editor, node: Node, match?: SlashMatch): boolean {
+function insertBlockAtParagraph(editor: Editor, type: "collectionEmbed" | "horizontalRule", match?: SlashMatch, attrs?: Attrs): boolean {
     if (!editor.isEditable || (match && !current(editor, match))) return false;
     const { selection } = editor.state;
     const { $from } = selection;
     if (!selection.empty || $from.depth !== 1 || $from.parent.type.name !== "paragraph") return false;
+    const node = editor.state.schema.nodes[type].create(attrs);
     const from = $from.before(), to = $from.after();
     const before = editor.state.doc;
     const accepted = editor.commands.command(({ tr, dispatch }) => {

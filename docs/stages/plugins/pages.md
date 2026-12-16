@@ -78,3 +78,9 @@ Go and editor tests cover palette validation, persistent IDs, mark preservation 
 Slash commands insert Callout and Divider. A callout wraps editable blocks and has its own persistent address. A divider inserted at a saved paragraph keeps the paragraph's identity and receives its own address on save. Both types use existing block commands, cross-page transfer and resource projection.
 
 Schema v3 updates the block-kind column in place. The migration preserves block IDs, record foreign keys and collection embed indexing. Go validates callout children and divider shape alongside the editor schema. SQLite tests opened a v2 profile with a record bound to a block and verified referential integrity and new kinds after the upgrade. Editor tests cover insertion, identity preservation, duplication and invalid children. Workbench and Pages Svelte checks, EN/RU checks and the Linux package passed. Chromium exercised both slash commands in packaged Pages.
+
+### P01c.4 — Task lists
+
+The shared editor inserts Tiptap task lists from slash commands. Checkboxes persist as boolean values, and task items can nest using Tab and Shift+Tab. Lists, items and their text blocks have stable addresses. Readonly checkboxes preserve the stored state. Knowledge content includes the checkbox state with the task's text and retains citation addresses for the text block.
+
+The frozen pnpm lockfile install, Pages Go and editor tests, EN/RU checks, Workbench Svelte checks, Workbench frontend tests (398 passed), and Linux Pages packaging passed. Chromium exercised task list insertion and toggling a checkbox in packaged Pages.

@@ -16,6 +16,7 @@
         "@milo-platform/plugin-ui": "workspace:*",
         "@milo-platform/ui": "workspace:*",
         "@tiptap/core": "catalog:",
+        "@tiptap/extension-list": "catalog:",
         "@tiptap/extension-table": "catalog:",
         "@tiptap/pm": "catalog:",
         "@tiptap/starter-kit": "catalog:"

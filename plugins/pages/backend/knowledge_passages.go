@@ -38,8 +38,8 @@ func documentPassages(ctx context.Context, req protocol.ResourceContentRequest, 
 	}
 	var candidates []*documentPassage
 	position, omitted := 0, false
-	var walk func(map[string]any,*documentPassage)
-	walk = func(node map[string]any, active *documentPassage) {
+	var walk func(map[string]any,*documentPassage,string)
+	walk = func(node map[string]any, active *documentPassage, prefix string) {
 		if ctx.Err() != nil { return }
 		kind := node["type"].(string)
 		if addressableBlock(kind) {
@@ -55,6 +55,7 @@ func documentPassages(ctx context.Context, req protocol.ResourceContentRequest, 
 			active = &documentPassage{id:id,kind:kind,position:p,projectionText:projectionText{preserveLines:true,maxBytes:MaxContentBytes}}
 			candidates = append(candidates, active)
 			if kind == "heading" { active.append("Heading: ") }
+			if prefix != "" { active.append(prefix) }
 		}
 		switch kind {
 		case "resourceReference":
@@ -69,9 +70,15 @@ func documentPassages(ctx context.Context, req protocol.ResourceContentRequest, 
 			return
 		}
 		children, _ := node["content"].([]any)
-		for _, child := range children { walk(child.(map[string]any), active) }
+		for index, child := range children {
+			prefix := ""
+			if kind == "taskItem" && index == 0 {
+				prefix = taskMarker(node)
+			}
+			walk(child.(map[string]any), active, prefix)
+		}
 	}
-	walk(envelope["content"].(map[string]any),nil)
+	walk(envelope["content"].(map[string]any),nil,"")
 	if err := ctx.Err(); err != nil { return protocol.ResourceContent{},err }
 	var passages []local.TextPassage
 	var blocks []*documentPassage

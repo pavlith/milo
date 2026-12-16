@@ -195,6 +195,9 @@ catalogs:
     '@tiptap/core':
       specifier: 3.35.2
       version: 3.35.2
+    '@tiptap/extension-list':
+      specifier: 3.35.2
+      version: 3.35.2
     '@tiptap/extension-table':
       specifier: 3.35.2
       version: 3.35.2
@@ -348,6 +351,9 @@ importers:
       '@tiptap/core':
         specifier: 'catalog:'
         version: 3.35.2(@tiptap/pm@3.35.2)
+      '@tiptap/extension-list':
+        specifier: 'catalog:'
+        version: 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
       '@tiptap/extension-table':
         specifier: 'catalog:'
         version: 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)

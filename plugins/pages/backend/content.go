@@ -151,11 +151,44 @@ func validEditorColor(value any) bool {
 
 func validWorkspaceBlock(kind string) bool {
 	switch kind {
-	case "paragraph", "heading", "blockquote", "bulletList", "orderedList", "codeBlock", "horizontalRule", "table", "collectionEmbed", "callout":
+	case "paragraph", "heading", "blockquote", "bulletList", "orderedList", "codeBlock", "horizontalRule", "table", "collectionEmbed", "callout", "taskList":
 		return true
 	default:
 		return false
 	}
+}
+
+func validTaskContent(kind string, node, attrs map[string]any) bool {
+	if _, marked := node["marks"]; marked {
+		return false
+	}
+	if kind == "taskList" {
+		if !only(attrs, "blockId") {
+			return false
+		}
+	} else {
+		if !only(attrs, "blockId", "checked") {
+			return false
+		}
+		if checked, present := attrs["checked"]; present {
+			if _, ok := checked.(bool); !ok {
+				return false
+			}
+		}
+	}
+	children, ok := node["content"].([]any)
+	if !ok || len(children) == 0 {
+		return false
+	}
+	for index, child := range children {
+		block, _ := child.(map[string]any)
+		childKind, _ := block["type"].(string)
+		if kind == "taskList" && childKind != "taskItem" ||
+			kind == "taskItem" && (index == 0 && childKind != "paragraph" || !validWorkspaceBlock(childKind)) {
+			return false
+		}
+	}
+	return true
 }
 
 func validateNode(value any, root bool, ids map[string]bool) error {
@@ -184,6 +217,9 @@ func validateNode(value any, root bool, ids map[string]bool) error {
 		}
 	}
 	if (kind == "tableCell" || kind == "tableHeader") && !validTableCell(attrs) {
+		return local.Invalid()
+	}
+	if (kind == "taskItem" || kind == "taskList") && !validTaskContent(kind, node, attrs) {
 		return local.Invalid()
 	}
 	if kind == "horizontalRule" || kind == "callout" {

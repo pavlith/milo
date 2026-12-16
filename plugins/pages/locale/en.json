@@ -68,6 +68,8 @@
     "heading": "Heading",
     "bullets": "Bulleted list",
     "ordered": "Numbered list",
+    "editorTaskList": "Task list",
+    "editorTaskItem": "Task",
     "callout": "Callout",
     "divider": "Divider",
     "quote": "Quote",

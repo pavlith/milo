@@ -1,5 +1,6 @@
 import { Extension, getSchema } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Table, TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
 import { Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
@@ -17,7 +18,7 @@ const ResizableTable = Table.extend({
     },
 }).configure({ cellMinWidth, resizable: false });
 
-export function editorKit(collectionEmbed = CollectionEmbed, resourceReference = ResourceReference) {
+export function editorKit(collectionEmbed = CollectionEmbed, resourceReference = ResourceReference, taskLabel = () => "Task") {
     return [
         StarterKit.configure({
             heading: { levels: [1, 2, 3] },
@@ -26,7 +27,12 @@ export function editorKit(collectionEmbed = CollectionEmbed, resourceReference =
             trailingNode: false,
             listKeymap: false,
         }),
-        ResizableTable,
+        ResizableTable, TaskList,
+        TaskItem.configure({
+            nested: true,
+            HTMLAttributes: { "data-type": "taskItem" },
+            a11y: { checkboxLabel: node => node.firstChild?.textContent.trim() || taskLabel() },
+        }),
         TableRow, TableHeader, TableCell, BlockIdentity, Callout, BlockBackground, TextColor, Highlight, resourceReference, collectionEmbed,
     ];
 }
@@ -51,6 +57,8 @@ function inspect(node: Node, schema: Schema) {
     if (node.type === "collectionEmbed" &&
         (!validCollectionEmbed(attrs.collectionId, attrs.viewId) || node.content !== undefined || node.marks !== undefined)) invalid();
     // Prevent arbitrary CSS/DOM values in table widths and numeric attributes.
+    if (node.type === "taskItem" && attrs.checked !== undefined && typeof attrs.checked !== "boolean") invalid();
+    if ((node.type === "taskItem" || node.type === "taskList") && node.marks !== undefined) invalid();
     if (node.type === "heading" && attrs.level !== undefined && ![1, 2, 3].includes(attrs.level as number)) invalid();
     if (node.type === "orderedList") {
         if (attrs.start !== undefined && (typeof attrs.start !== "number" || !Number.isSafeInteger(attrs.start) ||
