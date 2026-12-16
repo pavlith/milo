@@ -87,3 +87,22 @@ func TestKnowledgeCapabilityIsHostOnly(t *testing.T) {
 		t.Fatal("invalid knowledge operation accepted")
 	}
 }
+
+func TestPagedKnowledgeProviderDeclaration(t *testing.T) {
+	m := basicManifest()
+	m.Permissions = []string{integrationProvide}
+	m.Capabilities = knowledgeProvider(m.ID)
+	provider := &m.Capabilities.Provides[0]
+	provider.Operations = append(provider.Operations, protocol.CapabilityOperation{
+		Name: "relations-page", Handler: m.ID + ".knowledge-relations-page",
+	})
+	if err := validateContributions(m, true, true); err != nil {
+		t.Fatal(err)
+	}
+	provider.Operations = append(provider.Operations, protocol.CapabilityOperation{
+		Name: "relations", Handler: m.ID + ".knowledge-relations",
+	})
+	if err := validateContributions(m, true, true); err == nil {
+		t.Fatal("ambiguous relation contract accepted")
+	}
+}
