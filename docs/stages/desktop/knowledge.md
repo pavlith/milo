@@ -544,3 +544,25 @@ verified index results with existing Search Service discovery by canonical
 URI. The global command palette registration, automatic body indexing and
 graph-aware ranking remain later work. No new dependencies or agent access.
 FTS driver/migration and generated bindings require CI verification.
+
+## LC10f.1 — host-only AI resource context contract
+
+Version one defines a metadata-only, single-seed, directed neighborhood
+request with explicit limits: depth 0–2, 1–32 nodes, 1–64 edges and
+1024–12000 UTF-8 JSON bytes. Each source is the existing canonical resource
+reference and opaque revision; no secondary identity or content database.
+Results preserve directed predicates, depth, truncation, incomplete results
+and index-limited incoming discovery. Validation rejects duplicate nodes or
+edges, foreign endpoints, disconnected nodes, invalid direction/depth and
+oversized wire results. The Go encoder measures the actual escaped JSON;
+the Workbench parser checks the original received bytes.
+
+This is a contract, not an exposed service or an authorization decision.
+No peer method, agent tool, manifest permission, document body/snippet or
+model transport change. A later policy must bind user approval to exact
+scope and recheck every endpoint before and during retrieval, then enforce
+the disclosure budget before transmission. The existing verified graph
+traversal is the intended underlying reader; indexed content is not
+automatically eligible for AI disclosure. All titles and future content
+remain untrusted data rather than instructions. Byte limits are not model
+token limits; token budgeting belongs to context assembly.
