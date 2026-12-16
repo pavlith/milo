@@ -40,3 +40,9 @@ Verification passed for the shared editor lifecycle tests, Pages Go vet and test
 The block handle moves the current block range to a top-level boundary in the same editor. The drop indicator previews valid targets. A stale selection or changed document cancels the move. The context menu converts paragraphs and headings in a selection while retaining their IDs, inline marks and references.
 
 Pages Go, Svelte, TypeScript lifecycle and localization checks passed. The Workbench frontend and Linux Pages package built. Chromium with a simulated host bridge exercised the conversion menu and dragged a heading across two blocks with real pointer input. Cross-document transfer, additional clipboard actions, nested block targeting and floating formatting remain pending.
+
+### P01b.2 — Whole-block clipboard
+
+Select Block in the menu or Alt+Shift+A selects a single top-level block. Native copy and cut on a whole-block or whole-document selection include validated Tiptap JSON alongside plain text and HTML. Pages imports the JSON using the existing editor schema and allocates fresh IDs on save. Resource references and collection embed targets survive the copy. A paste at a paragraph with content inserts after that block. A selected block or an empty draft paragraph is replaced.
+
+Editor tests cover copied nested blocks, fresh IDs, references, embeds, invalid input and insertion. Pages Go checks, Pages and Workbench Svelte checks, EN/RU dictionaries and the Linux package layout passed. Chromium exercised selecting, cutting and pasting a heading with native keyboard input. WebKitGTK clipboard verification remains pending.

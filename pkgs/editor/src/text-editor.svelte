@@ -21,6 +21,7 @@
     import type { EditorState, Transaction } from "@tiptap/pm/state";
     import { Button } from "@milo-platform/ui/button";
     import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@milo-platform/ui/dropdown-menu";
+    import { BlockClipboard } from "./block-clipboard.ts";
     import { blockAction, blockAt, moveBlocks, selectedBlocks, turnBlocksInto, type BlockAction, type BlockType } from "./block-actions.ts";
     import { Input } from "@milo-platform/ui/input";
     import { validReference, validCollectionEmbed } from "./extensions.ts";
@@ -38,7 +39,7 @@
         editable?: boolean;
         onOpenReference?: (uri: string) => void;
         openReferenceLabel?: string;
-        blockLabels?: Record<BlockAction | "blockActions" | "placeholder" | "toParagraph" | "toHeading", string>;
+        blockLabels?: Record<BlockAction | "blockActions" | "placeholder" | "toParagraph" | "toHeading" | "selectBlock", string>;
         onReady?: () => void;
         mountCollectionEmbed?: CollectionEmbedMount;
         mountResourceReference?: ResourceReferenceMount;
@@ -93,6 +94,11 @@
 
     function turnSelectionInto(type: BlockType) {
         if (editor?.isEditable) applyBlockTransaction(turnBlocksInto(editor.state, type));
+    }
+
+    function selectBlock(): boolean {
+        if (!editor || !blockRange || blockRange.first.index !== blockRange.last.index) return false;
+        return editor.chain().setNodeSelection(blockRange.from).focus().scrollIntoView().run();
     }
 
     function startBlockDrag(event: DragEvent) {
@@ -334,6 +340,7 @@
                 const mount = untrack(() => mountCollectionEmbed);
                 const mountReference = untrack(() => mountResourceReference);
                 const extensions = [...editorKit(mount ? hostedCollectionEmbed(mount) : undefined, mountReference ? hostedResourceReference(mountReference) : undefined), boundedTransactions(() => { failed = true; })];
+                if (untrack(() => blockLabels)) extensions.push(BlockClipboard);
                 const json = checkedContent(document);
                 instance?.destroy();
                 blockMenu = false;
@@ -366,6 +373,7 @@
                                 return true;
                             }
                             if (blockLabels && editable && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey) {
+                                if (event.code === "KeyA") return selectBlock();
                                 if (event.key === "ArrowUp") return performBlockAction("moveBlockUp");
                                 if (event.key === "ArrowDown") return performBlockAction("moveBlockDown");
                             }
@@ -494,6 +502,9 @@
                         {/snippet}
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start">
+                        <DropdownMenuItem disabled={blockRange.first.index !== blockRange.last.index} onSelect={selectBlock}>
+                            {blockLabels.selectBlock}
+                        </DropdownMenuItem>
                         {#each menuActions as action (action)}
                             <DropdownMenuItem
                                 disabled={action === "moveBlockUp" && blockRange.from === 0 || action === "moveBlockDown" && blockRange.to === editor.state.doc.content.size}

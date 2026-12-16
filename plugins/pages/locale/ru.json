@@ -1,5 +1,6 @@
 {
     "blockActions": "Действия с блоком",
+    "selectBlock": "Выделить блок",
     "addBlock": "Добавить блок",
     "duplicateBlock": "Дублировать",
     "moveBlockUp": "Переместить вверх",

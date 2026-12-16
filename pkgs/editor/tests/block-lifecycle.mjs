@@ -6,6 +6,7 @@ import { AllSelection, EditorState, NodeSelection, TextSelection } from "@tiptap
 import { history, undo, redo } from "@tiptap/pm/history";
 import { editorKit, checkedContent } from "../src/schema.ts";
 import { blockAction, moveBlocks, selectedBlocks, turnBlocksInto } from "../src/block-actions.ts";
+import { serializeBlocks, deserializeBlocks, pasteBlocks } from "../src/block-clipboard.ts";
 import { BlockIdentity } from "../src/extensions.ts";
 import { assignBlockIDs, blockIDs } from "../src/blocks.ts";
 
@@ -160,4 +161,36 @@ test("turning text blocks into headings preserves IDs, marks, references and sel
     assert.ok(headings.apply(turnBlocksInto(headings, "paragraph")).doc.eq(state.doc));
     const embed = schema.nodes.collectionEmbed.create({ collectionId: third, blockId: second });
     assert.equal(turnBlocksInto(stateFor(embed), "heading"), undefined);
+});
+
+test("whole-block clipboard preserves references and embeds while allocating fresh identities", () => {
+    const reference = schema.nodes.resourceReference.create({ uri: `milo://pavlith.document/document/${third}`, label: "Page" });
+    const quote = schema.nodes.blockquote.create(null, schema.nodes.paragraph.create({ blockId: first }, reference));
+    const embed = schema.nodes.collectionEmbed.create({ collectionId: third, blockId: second });
+    let source = stateFor(quote, embed);
+    assert.equal(serializeBlocks(source), undefined);
+    source = source.apply(source.tr.setSelection(new AllSelection(source.doc)));
+    const blocks = deserializeBlocks(serializeBlocks(source), schema);
+    let target = stateFor(paragraph(first, "Existing"));
+    target = target.apply(pasteBlocks(target, blocks));
+    assert.equal(target.doc.childCount, 3);
+    assert.deepEqual(ids(target), [first]);
+    assert.equal(target.doc.child(1).firstChild.firstChild.attrs.uri, reference.attrs.uri);
+    assert.equal(target.doc.child(2).attrs.collectionId, third);
+    const allocated = [second, third];
+    const saved = assignBlockIDs({ version: 1, content: target.doc.toJSON() }, () => allocated.shift());
+    assert.deepEqual([...blockIDs(saved)], [first, second, third]);
+});
+
+test("whole-block paste replaces a selected block or an empty draft paragraph", () => {
+    let state = stateFor(paragraph(first, "first"), paragraph(second, "second"));
+    state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 0)));
+    const blocks = deserializeBlocks(serializeBlocks(state), schema);
+    const pasted = state.apply(pasteBlocks(state, blocks));
+    assert.equal(pasted.doc.childCount, 2);
+    assert.equal(pasted.doc.firstChild.textContent, "first");
+    assert.deepEqual(ids(pasted), [second]);
+    const empty = stateFor(schema.nodes.paragraph.create());
+    assert.equal(empty.apply(pasteBlocks(empty, blocks)).doc.childCount, 1);
+    assert.throws(() => deserializeBlocks('{"version":1,"content":{"type":"doc","content":[{"type":"resourceReference","attrs":{"uri":"javascript:bad","label":"Bad"}}]}}', schema));
 });

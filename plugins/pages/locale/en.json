@@ -1,5 +1,6 @@
 {
     "blockActions": "Block actions",
+    "selectBlock": "Select block",
     "addBlock": "Add block",
     "duplicateBlock": "Duplicate",
     "moveBlockUp": "Move up",

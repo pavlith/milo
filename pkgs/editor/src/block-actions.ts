@@ -22,7 +22,7 @@ export function selectedBlocks(state: EditorState) {
     return { first, last, from: first.start, to: last.start + last.node.nodeSize };
 }
 
-function draftCopy(node: Node): Node {
+export function draftCopy(node: Node): Node {
     if (node.isText) return node;
     const attrs = Object.hasOwn(node.attrs, "blockId") ? { ...node.attrs, blockId: null } : node.attrs;
     const children: Node[] = [];

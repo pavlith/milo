@@ -34,7 +34,7 @@
         heading3: t("heading3"), collection: t("embedInsert"), slashMenu: t("slashMenu"), slashEmpty: t("slashEmpty"), cancel: t("cancel"),
     });
     let blockLabels = $derived({
-        blockActions: t("blockActions"), addBlock: t("addBlock"), duplicateBlock: t("duplicateBlock"),
+        blockActions: t("blockActions"), selectBlock: t("selectBlock"), addBlock: t("addBlock"), duplicateBlock: t("duplicateBlock"),
         moveBlockUp: t("moveBlockUp"), moveBlockDown: t("moveBlockDown"), deleteBlock: t("deleteBlock"),
         placeholder: t("blockPlaceholder"), toParagraph: t("blockToParagraph"), toHeading: t("blockToHeading"),
     });
