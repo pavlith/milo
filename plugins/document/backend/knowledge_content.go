@@ -122,6 +122,32 @@ func (s *Store) ownedCollectionContent(ctx context.Context, req protocol.Resourc
 	for _, field := range collection.Properties {
 		out.append(fmt.Sprintf("\n%s (%s)", field.Name, field.Kind))
 	}
+	// Relation and rollup definitions are owned schema, not linked values.
+	// Pin both reads to the same collection revision; do not resolve target
+	// collections or expose their IDs, property values or filter contents.
+	ref := Ref{ID: req.Ref.ID, Revision: collection.Revision}
+	relations, err := s.ListRelations(ctx, ref)
+	if err != nil {
+		return "", false, err
+	}
+	for _, relation := range relations {
+		out.append(fmt.Sprintf("\n%s (relation %s)", relation.Name, relation.Cardinality))
+	}
+	tx, err := s.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return "", false, err
+	}
+	defer tx.Rollback()
+	if err := checkCollectionRevision(ctx, tx, ref); err != nil {
+		return "", false, err
+	}
+	rollups, err := listRollupDefinitions(ctx, tx, req.Ref.ID)
+	if err != nil {
+		return "", false, err
+	}
+	for _, rollup := range rollups {
+		out.append(fmt.Sprintf("\n%s (rollup %s)", rollup.Name, rollup.Operation))
+	}
 	text, _ := out.result()
 	// Collection membership and values belong to separately addressable records.
 	return text, true, nil

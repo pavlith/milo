@@ -54,6 +54,26 @@ func TestKnowledgeRollupsRequireAllCurrentDependencies(t *testing.T) {
 	}}))
 	source.Revision++
 
+	// Collection content includes its own schema but never the related rows,
+	// target collection identity or computed record values.
+	schemaReq := protocol.ResourceContentRequest{
+		Version: protocol.ResourceContentVersion, Ref: protocol.ResourceRef{Owner: ID, Type: "collection", ID: source.ID},
+		Revision: strconv.Itoa(source.Revision), MaxBytes: 1024,
+	}
+	schemaRaw, err := json.Marshal(schemaReq)
+	must(t, err)
+	schemaResult, err := store.KnowledgeContent(ctx, schemaRaw)
+	must(t, err)
+	var schema protocol.ResourceContent
+	must(t, protocol.Decode(schemaResult.Value, &schema))
+	if !schema.ValidFor(schemaReq) || !schema.Partial ||
+		!strings.Contains(schema.Text, "Related work (relation many)") ||
+		!strings.Contains(schema.Text, "Total hours (rollup sum)") ||
+		strings.Contains(schema.Text, target.ID) || strings.Contains(schema.Text, "Project row") ||
+		strings.Contains(schema.Text, "hidden-contact") {
+		t.Fatalf("unexpected collection schema: %+v", schema)
+	}
+
 	dependency := func(record string) protocol.ResourceContentDependency {
 		return protocol.ResourceContentDependency{
 			Ref: protocol.ResourceRef{Owner: ID, Type: "record", ID: record}, Revision: strconv.Itoa(target.Revision),
