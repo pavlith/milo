@@ -20,7 +20,7 @@ export const cloudRoot = "yandex";
 export const cloudTrash = "yandex-trash";
 export const cloudShared = "yandex-shared";
 export const cloudRecent = "yandex-recent";
-export const isCloud = (id: string) => id === cloudRoot || id.startsWith("yandex-") || id.startsWith("yd:");
+export const isCloud = (id: string) => id === cloudRoot || id === cloudTrash || id === cloudShared || id === cloudRecent || id.startsWith("yd:");
 export const isCloudEntry = (id: string) => id.startsWith("yd:");
 export const rootFor = (id: string) => isCloud(id) ? cloudRoot : "root";
 
