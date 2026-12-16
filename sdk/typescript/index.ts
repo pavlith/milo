@@ -31,7 +31,7 @@ export interface Appearance {
 }
 
 export interface Surface {
-    kind: "view" | "editor" | "panel" | "statusItem" | "settings";
+    kind: "view" | "editor" | "panel" | "statusItem" | "settings" | "dialog";
     id: string;
     theme: "light" | "dark";
     locale: Locale;
@@ -64,6 +64,14 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     onRefresh: (listener: () => void) => () => void;
     /** Ask a primary view in the same activation to reload its data. */
     refreshView: (id: string) => void;
+    /** Refresh this activation's subscribed surfaces after a durable data change. */
+    dataChanged: () => void;
+    onDataChanged: (listener: () => void) => () => void;
+    /** Report close protection for the current dialog. */
+    setDialogStatus: (dirty: boolean, saving: boolean) => void;
+    requestDialogClose: () => void;
+    /** Close the current dialog after a successful operation. */
+    completeDialog: () => void;
     /** In-memory presentation state for this view or tab, up to 2,048 characters. */
     surfaceState: string | undefined;
     setSurfaceState: (value: string) => void;
@@ -102,6 +110,7 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     let resources: readonly ActiveResource[] = [];
     const resourceListeners = new Set<(resources: readonly ActiveResource[]) => void>();
     const refreshListeners = new Set<() => void>();
+    const dataListeners = new Set<() => void>();
     let connected = false;
     let closed = false;
     let next = 0;
@@ -113,7 +122,18 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
         listeners.clear();
         resourceListeners.clear();
         refreshListeners.clear();
+        dataListeners.clear();
+        window.removeEventListener("keydown", dialogKey);
     };
+    function dialogMessage(type: string, detail?: object) {
+        if (!closed) port.postMessage({ type, ...detail });
+    }
+    function dialogKey(event: KeyboardEvent) {
+        if (event.key !== "Escape" || event.defaultPrevented ||
+            document.querySelector('dialog[open], [data-state="open"][data-slot$="-content"]')) return;
+        event.preventDefault();
+        dialogMessage("milo.dialog.close");
+    }
     const call = <T>(method: string, params: unknown, requestTimeout = timeoutMS, signal?: AbortSignal) =>
         new Promise<T>((resolve, reject) => {
             signal?.throwIfAborted();
@@ -162,6 +182,8 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                     theme: event.data.surface.theme, locale: event.data.surface.locale, colors: {},
                 });
                 resources = event.data.resources ?? [];
+                const dialog = event.data.surface.kind === "dialog";
+                if (dialog) window.addEventListener("keydown", dialogKey);
                 resolve({
                     surface: { ...event.data.surface, locale: appearance.locale },
                     onAppearance,
@@ -188,6 +210,23 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                             if (!refreshListeners.delete(listener) || closed) return;
                             if (!refreshListeners.size) port.postMessage({ type: "milo.refresh.ready", ready: false });
                         };
+                    },
+                    dataChanged() {
+                        dialogMessage("milo.data.changed");
+                    },
+                    onDataChanged(listener) {
+                        if (closed) return () => {};
+                        dataListeners.add(listener);
+                        return () => dataListeners.delete(listener);
+                    },
+                    setDialogStatus(dirty, saving) {
+                        if (dialog) dialogMessage("milo.dialog.status", { dirty, saving });
+                    },
+                    requestDialogClose() {
+                        if (dialog) dialogMessage("milo.dialog.close");
+                    },
+                    completeDialog() {
+                        if (dialog) dialogMessage("milo.dialog.complete");
                     },
                     surfaceState: typeof event.data.surfaceState === "string" ? event.data.surfaceState : undefined,
                     refreshView(id) {
@@ -225,6 +264,10 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
             }
             if (event.data?.type === "milo.refresh") {
                 for (const listener of refreshListeners) listener();
+                return;
+            }
+            if (event.data?.type === "milo.data.changed") {
+                for (const listener of dataListeners) listener();
                 return;
             }
             if (event.data?.type === "milo.resources") {

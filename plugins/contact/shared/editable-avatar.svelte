@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onDestroy } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { FormField } from "@milo-platform/ui/form-field";
@@ -6,14 +7,17 @@
     import type { Kind } from "./client";
     import ContactAvatar from "./contact-avatar.svelte";
     import type { Translate } from "./i18n";
-    let { name, image, kind, change, t }: { name: string; image?: string; kind: Kind; change: (image: string) => void; t: Translate } = $props();
+    let { name, image, kind, change, t, pending }: { name: string; image?: string; kind: Kind; change: (image: string) => void; t: Translate; pending?: (busy: boolean) => void } = $props();
     let input: HTMLInputElement;
     let failed = $state(false);
     let request = 0;
 
+    onDestroy(() => { request++; });
+
     async function read(file: File) {
         const current = ++request;
         failed = false;
+        pending?.(true);
         try {
             if (file.size > 12_000_000) throw new Error("Image too large");
             const picture = await createImageBitmap(file);
@@ -37,6 +41,8 @@
             }
         } catch {
             if (current === request) failed = true;
+        } finally {
+            if (current === request) pending?.(false);
         }
     }
 </script>
@@ -55,6 +61,6 @@
             </Button>
         {/snippet}
     </FormField>
-    {#if image}<Button variant="ghost" onclick={() => { request++; change(""); }}>{t("removeAvatar")}</Button>{/if}
+    {#if image}<Button variant="ghost" onclick={() => { request++; pending?.(false); change(""); }}>{t("removeAvatar")}</Button>{/if}
     {#if failed}<ErrorState message={t("imageFailed")} />{/if}
 </div>

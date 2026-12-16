@@ -21,11 +21,12 @@ func BundledManifest() protocol.Manifest {
 	manifest.Entrypoints = protocol.EntryPoints{}
 	manifest.Contributes.Activities = nil
 	manifest.Contributes.Views = nil
+	manifest.Contributes.Dialogs = nil
 	manifest.Contributes.Editors = slices.DeleteFunc(manifest.Contributes.Editors, func(item protocol.Editor) bool {
 		return item.ID == manifest.ID+".browser"
 	})
 	manifest.Contributes.Actions = slices.DeleteFunc(manifest.Contributes.Actions, func(item protocol.Action) bool {
-		return item.Editor == manifest.ID+".browser"
+		return item.Editor == manifest.ID+".browser" || item.Dialog != ""
 	})
 	return manifest
 }

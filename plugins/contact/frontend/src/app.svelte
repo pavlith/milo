@@ -7,6 +7,7 @@
     import ContactEditor from "../../shared/contact-editor.svelte";
     import { contactClient, contactTitle } from "../../shared/client";
     import { translator } from "../../shared/i18n";
+    import EditorDialog from "./editor-dialog.svelte";
     import Sidebar from "./sidebar.svelte";
 
     let resources = $state.raw<readonly ActiveResource[]>([]);
@@ -37,9 +38,14 @@
 
 <Surface onConnected={initialize}>
     {#snippet children(bridge, locale)}
-        {@const client = contactClient(bridge)}
-        {#if bridge.surface.kind === "view"}
-            <Sidebar {client} {locale} onRefresh={bridge.onRefresh}
+        {@const client = contactClient(bridge, bridge.dataChanged)}
+        {#if bridge.surface.kind === "dialog"}
+            <div class="h-dvh bg-popover text-popover-foreground">
+                <EditorDialog {client} {locale} surface={bridge.surface} onStatus={bridge.setDialogStatus}
+                    saved={bridge.completeDialog} cancel={bridge.requestDialogClose} />
+            </div>
+        {:else if bridge.surface.kind === "view"}
+            <Sidebar {client} {locale} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
                 presentation={{ initial: bridge.surfaceState, save: bridge.setSurfaceState }}
                 active={resources.find((item) => item.id === "pavlith.contact.browser")?.resource} />
         {:else if bridge.surface.id === "pavlith.contact.browser"}
@@ -47,9 +53,10 @@
                 presentation={{ initial: bridge.surfaceState, save: bridge.setSurfaceState }}
                 onGroupsChanged={() => bridge.refreshView("pavlith.contact.sidebar")}
                 onGroupTitle={(name) => bridge.setResourceTitle(contactTitle(name), "folder")}
-                onReturn={(refresh) => onReturn(bridge, refresh)} />
+                onDataChanged={bridge.onDataChanged} onReturn={(refresh) => onReturn(bridge, refresh)} />
         {:else if bridge.surface.resource}
-            <ContactEditor {client} {locale} resource={bridge.surface.resource} onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle} />
+            <ContactEditor {client} {locale} resource={bridge.surface.resource} onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle}
+                edit={(contact) => client.edit(contact.kind, contact.id)} onDataChanged={bridge.onDataChanged} />
         {/if}
     {/snippet}
     {#snippet failed()}<ErrorState class="plugin-page" message={translator("en")("failed")} />{/snippet}

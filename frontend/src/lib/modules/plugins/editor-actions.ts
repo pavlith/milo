@@ -12,11 +12,13 @@ export const validEditorResource = (resource: string) => resource.length > 0 && 
 export function registerPluginEditorActions(
     add: RegisterContribution,
     { manifest, session, dictionaries }: Activation,
-    open: (input: EditorInput, beside: boolean) => void | Promise<void>
+    open: (input: EditorInput, beside: boolean) => void | Promise<void>,
+    openDialog?: (id: string, resource?: string) => boolean
 ) {
-    for (const { id, title, titleKey, order, icon, editor, editorPlacement, acceptsArguments } of manifest.contributes.actions ??
+    for (const { id, title, titleKey, order, icon, editor, dialog, editorPlacement, acceptsArguments } of manifest.contributes.actions ??
         []) {
-        if (!editor) continue; // Backend actions arrive through the native catalog.
+        const surface = editor || (openDialog && dialog);
+        if (!surface) continue; // Backend actions arrive through the native catalog.
         add(
             "action",
             { id, title: pluginText(dictionaries, titleKey, title), order, listed: !acceptsArguments },
@@ -28,10 +30,12 @@ export function registerPluginEditorActions(
                     const resource = acceptsArguments ? args.resource : undefined;
                     const server = await nativePlugins.connect();
                     const result = await withSignal(signal, () =>
-                        server.Call(manifest.id, session, "surface.open", JSON.stringify({ id: editor, args }))
+                        server.Call(manifest.id, session, "surface.open", JSON.stringify({ id: surface, args }))
                     );
                     if (result.error) throw new Error(result.error.message);
-                    if (!signal.aborted) await open({ editorTypeId: editor, resource }, editorPlacement === "beside");
+                    if (signal.aborted) return;
+                    if (editor) await open({ editorTypeId: editor, resource }, editorPlacement === "beside");
+                    else if (!openDialog?.(surface, resource)) throw new Error("Plugin dialog unavailable");
                 },
             }
         );

@@ -40,9 +40,13 @@ export function resourceContact(resource: string): { id: string; fresh?: Kind } 
 
 const compose = { id: "mail.compose", version: 1 };
 
-export function contactClient(bridge: OwnedTransport) {
+export function contactClient(bridge: OwnedTransport, dataChanged?: () => void) {
     const integrations = bridge.integrations;
-    const { query, mutate, open } = ownedClient(owner, bridge);
+    const { query, mutate: write, open, invoke } = ownedClient(owner, bridge);
+    async function mutate(operation: string, value: object) {
+        await write(operation, value);
+        dataChanged?.();
+    }
     const ref = ({ id, revision }: Ref) => ({ id, revision });
     return {
         list: (view: View, after = "", signal?: AbortSignal) =>
@@ -59,7 +63,11 @@ export function contactClient(bridge: OwnedTransport) {
         merge: (keep: Ref, remove: Ref) => mutate("merge", { keep: ref(keep), remove: ref(remove) }),
         browse: (resource = "all") => open("browse", resource),
         open: (resource: string) => open("open", resource),
-        create: (kind: Kind) => open("open", kind + ":" + newID()),
+        create: (kind: Kind) => dataChanged ? invoke(kind === "person" ? "new-contact" : "new-organization")
+            : open("open", kind + ":" + newID()),
+        edit: (kind: Kind, id: string) => open(kind === "person" ? "edit-contact" : "edit-organization", id),
+        createGroup: () => invoke("new-group"),
+        editGroup: (id: string) => open("edit-group", id),
         contactMail: integrations && {
             available: () => integrations.available(compose, "draft"),
             compose: (email: string) => integrations.open(compose, "draft", { email }),

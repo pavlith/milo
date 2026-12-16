@@ -29,7 +29,7 @@ func (a *session) reference(ref protocol.Reference) bool {
 		if item.ID != ref.ID {
 			return false
 		}
-		if item.Editor != "" {
+		if item.Editor != "" || item.Dialog != "" {
 			return validEditorArguments(item.AcceptsArguments, ref.Args)
 		}
 		return item.AcceptsArguments || len(ref.Args) == 0
@@ -46,7 +46,7 @@ func validEditorArguments(resource bool, args map[string]string) bool {
 func (h *Host) register(a *session) error {
 	owner := a.Manifest.ID
 	for _, item := range a.Manifest.Contributes.Actions {
-		if item.Editor != "" {
+		if item.Editor != "" || item.Dialog != "" {
 			continue
 		}
 		title, titleRU := metadataText(a.Manifest, item.TitleKey, item.Title)
@@ -246,6 +246,8 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 		var req protocol.Reference
 		if protocol.Decode(params, &req) != nil || !action.ValidArguments(req.Args) ||
 			!slices.ContainsFunc(a.Manifest.Contributes.Editors, func(item protocol.Editor) bool {
+				return item.ID == req.ID && validEditorArguments(item.Resource, req.Args)
+			}) && !slices.ContainsFunc(a.Manifest.Contributes.Dialogs, func(item protocol.Dialog) bool {
 				return item.ID == req.ID && validEditorArguments(item.Resource, req.Args)
 			}) {
 			return nil, invalid()

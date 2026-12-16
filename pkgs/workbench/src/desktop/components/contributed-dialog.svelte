@@ -1,0 +1,50 @@
+<script lang="ts">
+    import { onDestroy } from "svelte";
+    import * as AlertDialog from "@milo-platform/ui/alert-dialog";
+    import * as Dialog from "@milo-platform/ui/dialog";
+    import { Button } from "@milo-platform/ui/button";
+    import { dialogFocus } from "@milo-platform/ui/dialog-focus";
+    import type { ContributedDialog } from "../../runtime/shared/contributed-dialog.ts";
+    import { useWorkbenchPresentation } from "../../shared/components/context.ts";
+    import ContributionContent from "../../shared/components/contribution-content.svelte";
+
+    let { dialog }: { dialog: ContributedDialog } = $props();
+    const { translate: t } = useWorkbenchPresentation();
+    const confirming = { subscribe: (run: (value: boolean) => void) => dialog.confirming.subscribe(run) };
+    const focus = dialogFocus("[data-workbench-focus]");
+    const confirmFocus = dialogFocus(() => content?.querySelector("iframe"));
+    let content = $state<HTMLElement | null>(null);
+    focus.capture();
+    onDestroy(() => focus.restore());
+
+    function dismiss(event: Event) {
+        event.preventDefault();
+        void dialog.requestClose();
+    }
+</script>
+
+<Dialog.Root open onOpenChange={(open) => { if (!open) void dialog.requestClose(); }}>
+    <Dialog.Content bind:ref={content} class={["flex flex-col gap-0 overflow-hidden p-0", !dialog.entry.compact && "sm:max-w-2xl"]}
+        aria-describedby={undefined} onCloseAutoFocus={(event) => event.preventDefault()}
+        onEscapeKeydown={dismiss} onInteractOutside={(event) => event.preventDefault()}>
+        <Dialog.Header class="border-b px-5 py-4 pe-12">
+            <Dialog.Title tabindex={-1}>{$t(dialog.entry.title)}</Dialog.Title>
+        </Dialog.Header>
+        <div class={["flex min-h-0 flex-col", dialog.entry.compact ? "h-[min(13rem,65dvh)]" : "h-[min(37rem,75dvh)]"]}>
+            <ContributionContent entry={dialog.entry} props={dialog.props} />
+        </div>
+
+        <AlertDialog.Root open={$confirming} onOpenChange={(open) => { if (!open) dialog.decide(false); }}>
+            <AlertDialog.Content onOpenAutoFocus={() => confirmFocus.capture()} onCloseAutoFocus={confirmFocus.restore}>
+                <AlertDialog.Header>
+                    <AlertDialog.Title>{$t("workbench.editor.unsaved")}</AlertDialog.Title>
+                    <AlertDialog.Description>{$t("workbench.editor.confirmDiscard", $t(dialog.entry.title))}</AlertDialog.Description>
+                </AlertDialog.Header>
+                <AlertDialog.Footer>
+                    <AlertDialog.Cancel>{$t("workbench.editor.cancel")}</AlertDialog.Cancel>
+                    <Button variant="destructive" onclick={() => dialog.decide(true)}>{$t("workbench.editor.discard")}</Button>
+                </AlertDialog.Footer>
+            </AlertDialog.Content>
+        </AlertDialog.Root>
+    </Dialog.Content>
+</Dialog.Root>

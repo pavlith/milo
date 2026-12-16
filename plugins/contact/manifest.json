@@ -108,6 +108,45 @@
                 "title": "Save avatar",
                 "titleKey": "avatar",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.contact.new-contact",
+                "title": "New contact",
+                "titleKey": "create",
+                "dialog": "pavlith.contact.new-contact-dialog"
+            },
+            {
+                "id": "pavlith.contact.new-organization",
+                "title": "New organization",
+                "titleKey": "createOrg",
+                "dialog": "pavlith.contact.new-organization-dialog"
+            },
+            {
+                "id": "pavlith.contact.new-group",
+                "title": "New group",
+                "titleKey": "newGroup",
+                "dialog": "pavlith.contact.new-group-dialog"
+            },
+            {
+                "id": "pavlith.contact.edit-contact",
+                "title": "Edit contact",
+                "titleKey": "editContact",
+                "dialog": "pavlith.contact.edit-contact-dialog",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.contact.edit-organization",
+                "title": "Edit organization",
+                "titleKey": "editOrganization",
+                "dialog": "pavlith.contact.edit-organization-dialog",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.contact.edit-group",
+                "title": "Edit group",
+                "titleKey": "editGroup",
+                "dialog": "pavlith.contact.edit-group-dialog",
+                "acceptsArguments": true
             }
         ],
         "searchProviders": [
@@ -116,6 +155,43 @@
                 "title": "Contacts",
                 "titleKey": "contacts",
                 "scope": "pavlith.contact.directory"
+            }
+        ],
+        "dialogs": [
+            {
+                "id": "pavlith.contact.new-contact-dialog",
+                "title": "New contact",
+                "titleKey": "create"
+            },
+            {
+                "id": "pavlith.contact.new-organization-dialog",
+                "title": "New organization",
+                "titleKey": "createOrg"
+            },
+            {
+                "id": "pavlith.contact.new-group-dialog",
+                "title": "New group",
+                "titleKey": "newGroup",
+                "compact": true
+            },
+            {
+                "id": "pavlith.contact.edit-contact-dialog",
+                "title": "Edit contact",
+                "titleKey": "editContact",
+                "resource": true
+            },
+            {
+                "id": "pavlith.contact.edit-organization-dialog",
+                "title": "Edit organization",
+                "titleKey": "editOrganization",
+                "resource": true
+            },
+            {
+                "id": "pavlith.contact.edit-group-dialog",
+                "title": "Edit group",
+                "titleKey": "editGroup",
+                "resource": true,
+                "compact": true
             }
         ]
     },

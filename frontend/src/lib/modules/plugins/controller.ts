@@ -1,5 +1,5 @@
 import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
-import type { ContributionRegistry, PanelProps, RegisterContribution, SettingsPageProps } from "@milo-platform/workbench/contributions";
+import type { ContributionRegistry, DialogProps, PanelProps, RegisterContribution, SettingsPageProps } from "@milo-platform/workbench/contributions";
 import type { EditorManager } from "@milo-platform/workbench/editors/manager";
 import { openObjectEditor } from "@milo-platform/workbench/editors/object-editor";
 import { activeTab, type EditorTab } from "@milo-platform/workbench/editors/model";
@@ -78,13 +78,15 @@ export function connectPlugins(
         const documentSource = createDocumentLoader(() => api().then((server) => server.Document(owner, session)));
         const viewStates = new Map<string, string>();
         const viewRefreshers = new Map<string, () => void>();
+        const dataListeners = new Set<() => void>();
         const tabStates = new WeakMap<object, string>();
         function component<Props extends Record<string, unknown> = Record<string, never>>(
             kind: Surface["kind"],
             entry: Entry,
             details?: (props: Props) => Pick<Surface, "resource" | "section">,
             attachRefresh?: (handler: () => void) => () => void,
-            resourceTab?: (props: Props) => EditorTab
+            resourceTab?: (props: Props) => EditorTab,
+            dialogProps?: (props: Props) => DialogProps
         ): Component<Props> {
             return (anchor, props) => {
                 const tab = resourceTab?.(props);
@@ -118,6 +120,14 @@ export function connectPlugins(
                                   })
                             : undefined,
                     documentSource,
+                    dialog: dialogProps?.(props),
+                    subscribeData: (listener) => {
+                        dataListeners.add(listener);
+                        return () => { dataListeners.delete(listener); };
+                    },
+                    dataChanged: () => {
+                        for (const listener of dataListeners) listener();
+                    },
                     attachRefresh,
                     refreshView: (id) => viewRefreshers.get(id)?.(),
                     surfaceState,
@@ -231,11 +241,17 @@ export function connectPlugins(
                     add("editor", { ...definition, kind: "singleton" }, runtime);
                 }
             }
+            for (const entry of c.dialogs ?? []) {
+                add("dialog", { ...metadata(entry), compact: entry.compact }, {
+                    component: component<DialogProps>("dialog", entry, ({ resource }) => ({ resource }),
+                        undefined, undefined, (props) => props),
+                });
+            }
             registerPluginEditorActions(add, { manifest, session, dictionaries }, async (input, beside) => {
                 const opened = openObjectEditor(manager, owner, input, beside ? "beside" : "reuse-resource");
                 if (!opened) throw new Error("Plugin editor unavailable");
                 await focusActiveEditor(manager);
-            });
+            }, (id, resource) => registry.openDialog(owner, id, resource));
             for (const entry of c.menus ?? []) addMenu(add, entry, titleOf(entry), !!(entry.title || entry.titleKey));
             for (const entry of c.headerActions ?? []) {
                 add(

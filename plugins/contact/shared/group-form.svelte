@@ -1,48 +1,63 @@
 <script lang="ts">
-    import { onMount } from "svelte";
+    import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { ErrorState } from "@milo-platform/ui/error-state";
-    import { FormField } from "@milo-platform/ui/form-field";
+    import { FormField, ModalForm } from "@milo-platform/ui/form-field";
     import { Input } from "@milo-platform/ui/input";
     import type { ContactClient, Group } from "./client";
     import type { Translate } from "./i18n";
 
-    let { client, group, t, saved, cancel }: {
+    let { client, group, t, saved, cancel, onStatus }: {
         client: ContactClient; group: Group; t: Translate; saved: (id: string) => void; cancel: () => void;
+        onStatus?: (dirty: boolean, busy: boolean) => void;
     } = $props();
-    let name = $state("");
+    let name = $state(untrack(() => group.name));
     let busy = $state(false);
     let failed = $state(false);
     let input = $state<HTMLInputElement | null>(null);
+    const encoder = new TextEncoder();
+    let validLength = $derived(encoder.encode(name.trim()).length <= 120);
+    let dirty = $derived(name !== group.name);
+    let disabled = $derived(busy || !name.trim() || !validLength || (!!onStatus && !dirty));
 
-    onMount(() => {
-        name = group.name;
-        input?.focus();
-    });
+    onMount(() => input?.focus());
+    $effect(() => onStatus?.(dirty, busy));
 
     async function save(event: SubmitEvent) {
         event.preventDefault();
-        const value = name.trim();
-        if (!value || busy) return;
+        if (disabled) return;
         failed = false;
         busy = true;
+        onStatus?.(dirty, true);
         try {
-            await client.saveGroup({ ...group, name: value });
+            await client.saveGroup({ ...group, name: name.trim() });
             saved(group.id);
         } catch { failed = true; }
         finally { busy = false; }
     }
 </script>
 
-<form class="contact-group-form" onsubmit={save}>
+{#snippet fields()}
     <FormField label={t("groupName")} required disabled={busy}>
         {#snippet children(control)}
             <Input {...control} maxlength={120} bind:ref={input} bind:value={name} />
         {/snippet}
     </FormField>
+    {#if !validLength}<ErrorState message={t("invalidFields")} />{/if}
     {#if failed}<ErrorState message={t("groupSaveFailed")} />{/if}
-    <div class="contact-group-form-actions">
-        <Button type="submit" variant="primary" size="sm" disabled={busy || !name.trim()}>{t("saveGroup")}</Button>
-        <Button variant="ghost" size="sm" disabled={busy} onclick={cancel}>{t("cancel")}</Button>
-    </div>
-</form>
+{/snippet}
+
+{#if onStatus}
+    <ModalForm submit={save} {cancel} saveLabel={t(group.revision ? "saveChanges" : "createEntry")}
+        cancelLabel={t("cancel")} {disabled} {busy}>
+        {@render fields()}
+    </ModalForm>
+{:else}
+    <form class="contact-group-form" onsubmit={save}>
+        {@render fields()}
+        <div class="contact-group-form-actions">
+            <Button type="submit" variant="primary" size="sm" {disabled}>{t("saveGroup")}</Button>
+            <Button variant="ghost" size="sm" disabled={busy} onclick={cancel}>{t("cancel")}</Button>
+        </div>
+    </form>
+{/if}

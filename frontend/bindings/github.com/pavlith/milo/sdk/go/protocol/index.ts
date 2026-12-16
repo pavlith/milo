@@ -8,6 +8,7 @@ export type {
     CapabilityProvider,
     CapabilityUse,
     Contributions,
+    Dialog,
     Dictionaries,
     Editor,
     Entry,

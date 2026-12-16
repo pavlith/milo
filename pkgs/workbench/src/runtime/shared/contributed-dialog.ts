@@ -1,0 +1,60 @@
+import { writable } from "svelte/store";
+import type { DialogContribution, DialogProps } from "../contributions.ts";
+
+export function createContributedDialog(
+    entry: DialogContribution, resource: string | undefined, dismiss: () => void
+) {
+    const confirming = writable(false);
+    let resolve: ((discard: boolean) => void) | undefined;
+    let pending: Promise<boolean> | undefined;
+    let dirty = false;
+    let saving = false;
+    let closed = false;
+
+    function respond(discard: boolean) {
+        const done = resolve;
+        resolve = undefined;
+        pending = undefined;
+        confirming.set(false);
+        done?.(discard);
+    }
+    function close() {
+        if (closed) return;
+        closed = true;
+        respond(true);
+        dismiss();
+    }
+    function requestClose(): Promise<boolean> {
+        if (closed) return Promise.resolve(true);
+        if (saving) return Promise.resolve(false);
+        if (!dirty) {
+            close();
+            return Promise.resolve(true);
+        }
+        if (!pending) {
+            pending = new Promise((done) => { resolve = done; });
+            confirming.set(true);
+        }
+        return pending;
+    }
+
+    const props: DialogProps = {
+        resource,
+        setStatus(nextDirty, nextSaving) {
+            dirty = nextDirty;
+            saving = nextSaving;
+        },
+        requestClose: () => { void requestClose(); },
+        complete: close,
+    };
+
+    return {
+        entry, props, confirming, requestClose, close,
+        decide(discard: boolean) {
+            if (discard && !saving) close();
+            else respond(false);
+        },
+    };
+}
+
+export type ContributedDialog = ReturnType<typeof createContributedDialog>;

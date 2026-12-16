@@ -1,10 +1,11 @@
 import type { Component } from "svelte";
-import { writable } from "svelte/store";
+import { get, readonly, writable } from "svelte/store";
 import type { EditorManager } from "./editors/manager.ts";
 import type { EditorTab } from "./editors/model.ts";
 import { EditorRegistry, type EditorRegistration } from "./editors/registry.ts";
 import type { DisplayText } from "./model/text.ts";
 import type { ViewRefresh } from "./shared/view-refresh.ts";
+import { createContributedDialog, type ContributedDialog } from "./shared/contributed-dialog.ts";
 import { MenuRegistry, type MenuRegistration } from "./menu.ts";
 import {
     validID,
@@ -84,6 +85,14 @@ export type ContributionComponent<Props extends Record<string, unknown> = Record
     | { component: Component<Props>; load?: never }
     | { component?: never; load: () => Promise<{ default: Component<Props> }> };
 
+export type DialogProps = {
+    resource?: string;
+    setStatus: (dirty: boolean, saving: boolean) => void;
+    requestClose: () => void;
+    complete: () => void;
+};
+export type DialogContribution = Labeled & { compact?: boolean } & ContributionComponent<DialogProps>;
+
 export type MobileDestination = Labeled & {
     placement: "primary" | "screen";
 } & ContributionComponent;
@@ -115,6 +124,7 @@ type Definitions = {
     activity: Activity;
     view: View;
     editor: Editor;
+    dialog: DialogContribution;
     menu: MenuRegistration;
     headerAction: HeaderAction;
     mobileDestination: MobileDestination;
@@ -188,6 +198,9 @@ export class ContributionRegistry {
     readonly activities = orderedRegistry<Activity>();
     #views = orderedRegistry<ViewDescriptor>();
     readonly views: ViewRegistry = this.#views;
+    #dialogs = orderedRegistry<DialogContribution>();
+    #activeDialog = writable<ContributedDialog | undefined>(undefined);
+    readonly activeDialog = readonly(this.#activeDialog);
     readonly editors = new EditorRegistry();
     readonly menus = new MenuRegistry();
     readonly headerActions = orderedRegistry<HeaderAction>();
@@ -206,6 +219,21 @@ export class ContributionRegistry {
     constructor(actions: ActionRegistry, searches: SearchRegistry) {
         this.actions = actions;
         this.searches = searches;
+    }
+
+    openDialog(owner: string, id: string, resource?: string): boolean {
+        if (this.#unmounted || this.#busy.has(owner) || get(this.activeDialog)) return false;
+        const entry = get(this.#dialogs).find((item) => item.id === id && item.owner === owner);
+        if (!entry) return false;
+        const dialog = createContributedDialog(entry, resource, () => {
+            if (get(this.activeDialog) === dialog) this.#activeDialog.set(undefined);
+        });
+        this.#activeDialog.set(dialog);
+        return true;
+    }
+
+    requestDialogClose(): Promise<boolean> {
+        return get(this.activeDialog)?.requestClose() ?? Promise.resolve(true);
     }
 
     bindEditorManager(manager: EditorManager) {
@@ -260,6 +288,7 @@ export class ContributionRegistry {
     releaseOnUnmount(): void {
         if (this.#unmounted) return;
         this.#unmounted = true;
+        get(this.activeDialog)?.close();
         const handles = [...this.#owners.values()].flatMap((owned) => [...owned]);
         for (const owned of this.#owners.values()) owned.clear();
         this.#owners.clear();
@@ -285,6 +314,10 @@ export class ContributionRegistry {
         const editors = new Set(live.filter(({ kind }) => kind === "editor").map(({ id }) => id));
         this.#busy.add(owner);
         try {
+            const dialog = get(this.activeDialog);
+            if (dialog?.entry.owner === owner && live.some(({ kind, id }) => kind === "dialog" && id === dialog.entry.id)) {
+                if (!(await dialog.requestClose())) return false;
+            }
             if (editors.size && this.#editorManager) {
                 const matches = (tab: EditorTab) => tab.ownerId === owner && editors.has(tab.editorTypeId);
                 return await this.#editorManager.closeMatching(matches, release);
@@ -323,6 +356,8 @@ export class ContributionRegistry {
                     refresh: "refresh" in runtime ? runtime.refresh : undefined,
                 });
             }
+            case "dialog":
+                return this.#dialogs.register({ ...metadata, ...runtime, owner } as DialogContribution);
             case "editor":
                 return this.editors.register({ ...metadata, ...runtime, ownerId: owner } as EditorRegistration);
             case "menu":

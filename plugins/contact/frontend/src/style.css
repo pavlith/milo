@@ -9,3 +9,5 @@
 @source "../../../../pkgs/ui/src/components/context-menu";
 @source "../../../../pkgs/ui/src/components/popover";
 @source "../../shared";
+@source "../../../../pkgs/ui/src/composites/form-field/modal-form.svelte";
+@source "../../../../pkgs/ui/src/components/dialog/dialog-footer.svelte";

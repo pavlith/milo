@@ -11,6 +11,7 @@ export interface Action {
     "order"?: number;
     "editorPlacement"?: string;
     "editor"?: string;
+    "dialog"?: string;
     "acceptsArguments"?: boolean;
 }
 
@@ -40,6 +41,7 @@ export interface CapabilityUse {
 export interface Contributions {
     "activities"?: Entry[] | null;
     "views"?: View[] | null;
+    "dialogs"?: Dialog[] | null;
     "editors"?: Editor[] | null;
     "menus"?: Menu[] | null;
     "headerActions"?: HeaderAction[] | null;
@@ -48,6 +50,18 @@ export interface Contributions {
     "statusItems"?: Entry[] | null;
     "actions"?: Action[] | null;
     "searchProviders"?: SearchProvider[] | null;
+}
+
+export interface Dialog {
+    "id": string;
+    "title": string;
+    "titleKey"?: string;
+    "description"?: string;
+    "descriptionKey"?: string;
+    "icon"?: string;
+    "order"?: number;
+    "resource"?: boolean;
+    "compact"?: boolean;
 }
 
 export type Dictionaries = { [_ in string]?: { [_ in string]?: string } | null } | null;

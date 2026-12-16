@@ -185,3 +185,50 @@ test("the sidebar projects contextual views without eager loading", async () => 
     assert.equal(await dispose(), true);
     assert.deepEqual(get(registry.views), []);
 });
+
+test("owner dialog protects dirty and saving forms during close and deactivation", async () => {
+    const registry = createRegistry();
+    const dialogID = id("editor-dialog");
+    const dispose = registry.register(owner, "dialog", { id: dialogID, title }, { component });
+
+    assert.equal(registry.openDialog("fixture.other", dialogID), false);
+    assert.equal(registry.openDialog(owner, dialogID, "object"), true);
+    assert.equal(registry.openDialog(owner, dialogID), false);
+    const dialog = get(registry.activeDialog);
+    assert.equal(dialog.props.resource, "object");
+
+    dialog.props.setStatus(true, true);
+    assert.equal(await registry.requestDialogClose(), false);
+    assert.equal(await dispose(), false);
+    dialog.props.setStatus(true, false);
+    const closing = dispose();
+    assert.equal(get(dialog.confirming), true);
+    dialog.decide(false);
+    assert.equal(await closing, false);
+    assert.equal(get(registry.activeDialog), dialog);
+
+    dialog.props.requestClose();
+    assert.equal(get(dialog.confirming), true);
+    const dropping = dispose();
+    dialog.decide(true);
+    assert.equal(await dropping, true);
+    assert.equal(get(registry.activeDialog), undefined);
+    assert.equal(registry.openDialog(owner, dialogID), false);
+});
+
+test("successful completion closes only its current dialog", () => {
+    const registry = createRegistry();
+    const dialogID = id("editor-dialog");
+    registry.register(owner, "dialog", { id: dialogID, title }, { component });
+    registry.openDialog(owner, dialogID);
+    const first = get(registry.activeDialog);
+    first.props.setStatus(true, true);
+    first.props.complete();
+    assert.equal(get(registry.activeDialog), undefined);
+    registry.openDialog(owner, dialogID);
+    const second = get(registry.activeDialog);
+    first.props.complete();
+    assert.equal(get(registry.activeDialog), second);
+    registry.releaseOnUnmount();
+    assert.equal(get(registry.activeDialog), undefined);
+});

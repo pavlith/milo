@@ -2,6 +2,7 @@
     import { tick } from "svelte";
     import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
     import { Toolbar } from "@milo-platform/ui/toolbar";
+    import { ErrorState } from "@milo-platform/ui/error-state";
     import { EmptyState } from "@milo-platform/ui/empty-state";
     import { ListView, ListItem } from "@milo-platform/view/list";
     import { NavigationItem } from "@milo-platform/ui/sidebar/navigation";
@@ -21,9 +22,15 @@
     let surface: HTMLDivElement;
     let editing = $state<Group>();
     let busy = $state(false);
+    let failed = $state(false);
     let formOrigin: HTMLElement | undefined;
 
     function edit(group: Group, origin: HTMLElement) {
+        if (!mobile) {
+            failed = false;
+            void (group.revision ? client.editGroup(group.id) : client.createGroup()).catch(() => { failed = true; });
+            return;
+        }
         formOrigin = origin;
         editing = group;
     }
@@ -54,6 +61,7 @@
             <PlusIcon aria-hidden="true" />{t("newGroup")}
         </Button>
     </Toolbar>
+    {#if failed}<ErrorState message={t("actionFailed")} />{/if}
     {#if editing}
         <GroupForm {client} {t} group={editing} saved={() => { void closeForm(); refresh(); }} cancel={closeForm} />
     {/if}

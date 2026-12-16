@@ -21,6 +21,9 @@
         surfaceState,
         setResourceTitle,
         setResourceDirty,
+        dialog,
+        subscribeData,
+        dataChanged,
         call,
     }: {
         title: DisplayText;
@@ -33,6 +36,9 @@
         surfaceState?: { read: () => string | undefined; write: (value: string) => void };
         setResourceDirty?: (value: unknown) => boolean;
         setResourceTitle?: (value: unknown, icon?: unknown) => boolean;
+        dialog?: import("@milo-platform/workbench/contributions").DialogProps;
+        subscribeData?: (listener: () => void) => () => void;
+        dataChanged?: () => void;
         call: (method: string, params: unknown, signal: AbortSignal) => Promise<unknown>;
     } = $props();
 
@@ -84,6 +90,9 @@
             resources = next;
             port?.postMessage({ type: "milo.resources", resources });
         });
+        const stopData = subscribeData?.(() => {
+            if (!lifetime.signal.aborted) port?.postMessage({ type: "milo.data.changed" });
+        });
         const root = document.documentElement;
         function appearance(): Appearance {
             const style = getComputedStyle(root);
@@ -129,6 +138,23 @@
                 if (lifetime.signal.aborted) return;
                 if (data?.type === "milo.request.cancel") {
                     if (Number.isSafeInteger(data.id)) inflight.get(data.id)?.abort();
+                    return;
+                }
+                if (data?.type === "milo.data.changed") {
+                    dataChanged?.();
+                    return;
+                }
+                if (data?.type === "milo.dialog.status") {
+                    if (typeof data.dirty === "boolean" && typeof data.saving === "boolean")
+                        dialog?.setStatus(data.dirty, data.saving);
+                    return;
+                }
+                if (data?.type === "milo.dialog.close") {
+                    dialog?.requestClose();
+                    return;
+                }
+                if (data?.type === "milo.dialog.complete") {
+                    dialog?.complete();
                     return;
                 }
                 // UI-only metadata: identity is captured by the host, never sent by the frame.
@@ -225,6 +251,7 @@
             lifetime.abort();
             clearTimeout(handshakeTimer);
             stopResources?.();
+            stopData?.();
             detachRefresh?.();
             detachRefresh = undefined;
             observer.disconnect();
@@ -269,7 +296,7 @@
             "border-0",
             surface.kind === "view" && "min-h-40 flex-1",
             surface.kind === "statusItem" ? "h-5 w-28" : "w-full",
-            (surface.kind === "editor" || surface.kind === "panel" || surface.kind === "settings") && "h-full min-h-0",
+            (surface.kind === "editor" || surface.kind === "panel" || surface.kind === "settings" || surface.kind === "dialog") && "h-full min-h-0",
         ]}
     ></iframe>
 {/if}

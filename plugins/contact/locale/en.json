@@ -107,5 +107,12 @@
     "mergeCopied": "Copied from the duplicate",
     "mergeDuplicateValue": "Duplicate value:",
     "unavailableOrganization": "Linked organization unavailable",
-    "mailDraftFailed": "Could not open a draft. Check that you have an account configured in Mail."
+    "mailDraftFailed": "Could not open a draft. Check that you have an account configured in Mail.",
+    "editContact": "Edit contact",
+    "editOrganization": "Edit organization",
+    "editGroup": "Edit group",
+    "saveChanges": "Save",
+    "createEntry": "Create",
+    "invalidChannel": "Enter a valid, unique value for each channel.",
+    "invalidFields": "One or more fields exceed the allowed length or contain unsupported characters."
 }

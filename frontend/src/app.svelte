@@ -11,6 +11,7 @@
     } from "@milo-platform/workbench/components/layout-visibility";
     import ContributionContent from "@milo-platform/workbench/components/contribution-content.svelte";
     import type { ComponentView } from "@milo-platform/workbench/contributions";
+    import ContributedDialog from "@milo-platform/workbench/components/contributed-dialog.svelte";
     import Command from "@milo-platform/workbench/components/command.svelte";
     import CloseDialog, { EditorCloseDialog } from "@milo-platform/workbench/components/editor-area/close-dialog.svelte";
     import WorkbenchLayout from "@milo-platform/workbench/components/workbench-layout.svelte";
@@ -90,7 +91,7 @@
     const system = createSystemState(platform.system, runtime);
     provideSystemState(system);
     const { settings } = system;
-    const { activities, views, menus: menu, headerActions, panels, statusItems } = contributions;
+    const { activities, views, menus: menu, headerActions, panels, statusItems, activeDialog } = contributions;
     let panelView = $derived(selectedPanel($panels, panelPreference));
     function setPanelPreference(entry?: ContributionSelection) {
         panelPreference = entry && { id: entry.id, owner: entry.owner };
@@ -106,7 +107,7 @@
     let editor = $state.raw(manager.state);
     let groupIndex = $derived(editor.groups.findIndex(({ id }) => id === editor.focusedGroupId));
     let active = $derived(activeTab(editor.groups[groupIndex]));
-    let modal = $derived($settingsOpen || !!(dialog.prompt || dialog.failure));
+    let modal = $derived($settingsOpen || !!$activeDialog || !!(dialog.prompt || dialog.failure));
 
     const isRegionOpen = (region: ResizableRegion) => layout?.isOpen(region) ?? false;
     const isFocusMode = () => layout?.isFocusMode() ?? false;
@@ -230,10 +231,13 @@
         lifetime.add(() => document.removeEventListener("focusout", settleFocus));
         const disconnectDesktop = lifecycle.connect(
             (titlebar) => (customTitlebar = titlebar),
-            (approve) => manager.requestShutdown(() => {
-                persistence.flush(manager.state);
-                return approve();
-            })
+            async (approve) => {
+                if (!(await contributions.requestDialogClose())) return false;
+                return manager.requestShutdown(() => {
+                    persistence.flush(manager.state);
+                    return approve();
+                });
+            }
         );
         lifetime.add(disconnectDesktop);
         const disconnect = connectCommandBackend(contributions, platform.system, () => {
@@ -277,7 +281,7 @@
 <SettingsTheme />
 <SettingsLanguage />
 
-<div class="contents" inert={paletteOpen}>
+<div class="contents" inert={paletteOpen || !!$activeDialog}>
     <WorkbenchHeader {appName} {customTitlebar} {windowControls} items={$headerActions} {isRegionOpen} {isFocusMode}>
         {#snippet applicationMenu()}<AppMenu {menu} />{/snippet}
     </WorkbenchHeader>
@@ -303,3 +307,7 @@
 {/each}
 
 <CloseDialog {dialog} />
+
+{#if $activeDialog}
+    {#key $activeDialog}<ContributedDialog dialog={$activeDialog} />{/key}
+{/if}

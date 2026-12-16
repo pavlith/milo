@@ -11,14 +11,13 @@
     import PlusIcon from "@lucide/svelte/icons/plus";
     import SettingsIcon from "@lucide/svelte/icons/settings-2";
     import ContactsTabs from "../../shared/contacts-tabs.svelte";
-    import GroupForm from "../../shared/group-form.svelte";
-    import { newID, sectionResource, type ContactClient, type Group } from "../../shared/client";
+    import { sectionResource, type ContactClient, type Group } from "../../shared/client";
     import { readPresentationState, scrollPosition, type PresentationState } from "../../shared/navigation-state";
     import { translator, type Locale } from "../../shared/i18n";
 
-    let { client, locale, active, onRefresh, presentation }: {
+    let { client, locale, active, onRefresh, onDataChanged, presentation }: {
         client: ContactClient; locale: Locale; active?: string; onRefresh: (fn: () => void) => () => void;
-        presentation: PresentationState;
+        presentation: PresentationState; onDataChanged: (fn: () => void) => () => void;
     } = $props();
 
     const saved = untrack(() => readPresentationState(presentation.initial));
@@ -28,9 +27,7 @@
     let query = $state(typeof saved.query === "string" ? saved.query.slice(0, 64) : "");
     let scroll = $state(scrollPosition(saved.scroll));
     let scroller = $state<HTMLDivElement>();
-    let addButton = $state<HTMLButtonElement | null>(null);
     let groups = $state.raw<Group[]>([]);
-    let editing = $state<Group>();
     let loadState = $state<"loading" | "ready" | "failed">("loading");
     let failedSection = $state<string>();
     let groupRequest: AbortController | undefined;
@@ -85,24 +82,14 @@
         } catch { if (current()) failedSection = section; }
     }
 
-    async function finishForm(id?: string) {
-        editing = undefined;
-        await tick();
-        addButton?.focus();
-        if (id) {
-            query = "";
-            await refresh();
-            await browse("group:" + id);
-        }
-    }
-
     onMount(() => {
         void refresh().then(async () => {
             await tick();
             if (scroller) scroller.scrollTop = scroll;
         });
         const release = onRefresh(refresh);
-        return () => { groupRequest?.abort(); navigationRequest.invalidate(); release(); };
+        const unsubscribe = onDataChanged(refresh);
+        return () => { groupRequest?.abort(); navigationRequest.invalidate(); release(); unsubscribe(); };
     });
 </script>
 
@@ -110,21 +97,16 @@
     <ContactsTabs active={lastSection} {t} change={browse} />
     <section class="contact-sidebar-groups" aria-label={t("groups")}>
         <div class="contact-sidebar-heading">
-            <NavigationItem label={t("groups")} expanded={expanded || !!editing} controls={groupList}
-                aria-disabled={editing ? true : undefined}
-                onclick={() => { if (!editing) expanded = !expanded; }}>
+            <NavigationItem label={t("groups")} {expanded} controls={groupList}
+                onclick={() => { expanded = !expanded; }}>
                 {#snippet icon()}<ChevronDownIcon class="contact-sidebar-chevron" aria-hidden="true" />{/snippet}
             </NavigationItem>
             <Button variant="ghost" size="icon-xs" aria-label={t("newGroup")} title={t("newGroup")}
-                bind:ref={addButton} disabled={!!editing}
-                onclick={() => { expanded = true; editing = { id: newID(), revision: 0, name: "" }; }}>
+                onclick={() => void client.createGroup().catch(() => { failedSection = "groups"; })}>
                 <PlusIcon aria-hidden="true" />
             </Button>
         </div>
         <div id={groupList} class="contact-sidebar-body" hidden={!expanded}>
-            {#if editing}
-                <GroupForm {client} {t} group={editing} saved={finishForm} cancel={() => void finishForm()} />
-            {/if}
             <NavigationItem label={t("manageGroups")} selected={lastSection === "groups"} onclick={() => browse("groups")}>
                 {#snippet icon()}<SettingsIcon aria-hidden="true" />{/snippet}
             </NavigationItem>

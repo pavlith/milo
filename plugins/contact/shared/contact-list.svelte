@@ -37,10 +37,10 @@
     import { viewFor, type BatchOperation, type ContactClient, type Group, type Summary, type View } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource = "all", mobile = false, onGroupTitle, onReturn, onGroupsChanged, presentation }: {
+    let { client, locale, resource = "all", mobile = false, onGroupTitle, onReturn, onGroupsChanged, onDataChanged, presentation }: {
         client: ContactClient; locale: Locale; resource?: string; mobile?: boolean; onGroupTitle?: (name: string) => void;
         onReturn?: (refresh: () => void) => () => void;
-        onGroupsChanged?: () => void; presentation?: PresentationState;
+        onGroupsChanged?: () => void; onDataChanged?: (refresh: () => void) => () => void; presentation?: PresentationState;
     } = $props();
     const restored = untrack(() => directoryState(resource, mobile, presentation?.initial));
     let t = $derived(translator(locale));
@@ -115,7 +115,8 @@
         }
         scrollTarget?.addEventListener("scroll", scroll, { passive: true });
         const release = onReturn?.(refresh);
-        return () => { scrollTarget?.removeEventListener("scroll", scroll); release?.(); };
+        const unsubscribe = onDataChanged?.(refresh);
+        return () => { scrollTarget?.removeEventListener("scroll", scroll); release?.(); unsubscribe?.(); };
     });
 
     $effect(() => {

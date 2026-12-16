@@ -197,16 +197,25 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 		}
 		editors[item.ID] = item
 	}
+	dialogs := make(map[string]protocol.Dialog)
+	for _, item := range c.Dialogs {
+		if err := check(item.Entry, true); err != nil {
+			return err
+		}
+		dialogs[item.ID] = item
+	}
 	actions := make(map[string]protocol.Action)
 	for _, item := range c.Actions {
 		if err := check(item.Entry, true); err != nil {
 			return err
 		}
 		editor, owned := editors[item.Editor]
-		if !grants["action.register"] || (item.Editor == "" && !backend) ||
+		dialog, ownDialog := dialogs[item.Dialog]
+		if !grants["action.register"] || (item.Editor == "" && item.Dialog == "" && !backend) ||
+			(item.Dialog != "" && (!ownDialog || item.Editor != "" || item.AcceptsArguments != dialog.Resource)) ||
 			(item.Editor != "" && (!owned || item.AcceptsArguments != editor.Resource)) ||
 			(item.EditorPlacement != "" && (item.EditorPlacement != "beside" || !editor.Resource)) {
-			return fmt.Errorf("action requires a grant and a backend or owned editor: %s", item.ID)
+			return fmt.Errorf("action requires a grant and a backend or owned surface: %s", item.ID)
 		}
 		actions[item.ID] = item
 	}
@@ -230,7 +239,7 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 			}
 		}
 	}
-	if !frontend && len(c.Editors)+len(c.Views)+len(c.Panels)+len(c.StatusItems)+len(c.SettingsPages) > 0 {
+	if !frontend && len(c.Dialogs)+len(c.Editors)+len(c.Views)+len(c.Panels)+len(c.StatusItems)+len(c.SettingsPages) > 0 {
 		return errors.New("UI contributions require a frontend")
 	}
 	for _, items := range [][]protocol.Entry{c.Panels, c.StatusItems, c.SettingsPages} {

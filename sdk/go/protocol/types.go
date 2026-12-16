@@ -65,6 +65,7 @@ type Action struct {
 	Entry
 	EditorPlacement  string `json:"editorPlacement,omitempty"`
 	Editor           string `json:"editor,omitempty"`
+	Dialog           string `json:"dialog,omitempty"`
 	AcceptsArguments bool   `json:"acceptsArguments,omitempty"`
 }
 
@@ -91,6 +92,12 @@ type Editor struct {
 	Resource bool `json:"resource,omitempty"`
 }
 
+type Dialog struct {
+	Entry
+	Resource bool `json:"resource,omitempty"`
+	Compact  bool `json:"compact,omitempty"`
+}
+
 type Menu struct {
 	Entry
 	Kind   string `json:"kind"`
@@ -106,6 +113,7 @@ type HeaderAction struct {
 type Contributions struct {
 	Activities      []Entry          `json:"activities,omitempty"`
 	Views           []View           `json:"views,omitempty"`
+	Dialogs         []Dialog         `json:"dialogs,omitempty"`
 	Editors         []Editor         `json:"editors,omitempty"`
 	Menus           []Menu           `json:"menus,omitempty"`
 	HeaderActions   []HeaderAction   `json:"headerActions,omitempty"`

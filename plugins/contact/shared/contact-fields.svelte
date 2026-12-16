@@ -1,0 +1,85 @@
+<script lang="ts">
+    import { Input } from "@milo-platform/ui/input";
+    import { Textarea } from "@milo-platform/ui/textarea";
+    import { FormField } from "@milo-platform/ui/form-field";
+    import { Button, buttonVariants } from "@milo-platform/ui/button";
+    import * as Popover from "@milo-platform/ui/popover";
+    import XIcon from "@lucide/svelte/icons/x";
+    import { onMount, untrack } from "svelte";
+    import type { Contact, ContactClient, Group } from "./client";
+    import type { Translate } from "./i18n";
+    import ChannelsEditor from "./channels-editor.svelte";
+    import ContactPicker from "./contact-picker.svelte";
+    import EditableAvatar from "./editable-avatar.svelte";
+
+    let { contact = $bindable(), initialOrganization, groups, client, t, busy, focusName, onImagePending }: {
+        contact: Contact; initialOrganization: string; groups: readonly Group[]; client: ContactClient;
+        t: Translate; busy: boolean; focusName: boolean; onImagePending: (busy: boolean) => void;
+    } = $props();
+    let organization = $state(untrack(() => initialOrganization));
+    let nameInput: HTMLInputElement | null = $state(null);
+    let pickerOpen = $state(false);
+    onMount(() => { if (focusName) nameInput?.focus(); });
+</script>
+
+<fieldset class="contact-form-fields" disabled={busy}>
+    <div class="contact-form-wide">
+        <EditableAvatar name={contact.name} image={contact.avatar} kind={contact.kind} {t}
+            pending={onImagePending} change={(image) => { contact.avatar = image; }} />
+    </div>
+    <div class="contact-form-wide">
+        <FormField label={t(contact.kind === "person" ? "name" : "orgName")} required>
+            {#snippet children(field)}<Input {...field} bind:ref={nameInput} bind:value={contact.name} maxlength={192} />{/snippet}
+        </FormField>
+    </div>
+    {#if contact.kind === "person"}
+        <div class="contact-organizer">
+            <span class="contact-field-label">{t("organization")}</span>
+            <div class="contact-organization-control">
+                <Popover.Root bind:open={pickerOpen}>
+                    <Popover.Trigger class={buttonVariants({ variant: "outline", class: "contact-org-trigger" })}>
+                        <span>{organization || t("searchOrg")}</span>
+                    </Popover.Trigger>
+                    <Popover.Content align="start" class="contact-popover" aria-label={t("organization")}>
+                        <ContactPicker {client} {t} kind="organization" select={(item) => {
+                            contact.organization = item.id;
+                            organization = item.name;
+                            pickerOpen = false;
+                        }} />
+                    </Popover.Content>
+                </Popover.Root>
+                {#if contact.organization}
+                    <Button variant="ghost" size="icon" aria-label={t("remove") + " · " + t("organization")}
+                        title={t("remove")} onclick={() => { contact.organization = ""; organization = ""; }}>
+                        <XIcon aria-hidden="true" />
+                    </Button>
+                {/if}
+            </div>
+        </div>
+        <FormField label={t("jobTitle")}>
+            {#snippet children(field)}<Input {...field} bind:value={contact.jobTitle} maxlength={192} />{/snippet}
+        </FormField>
+    {/if}
+    <ChannelsEditor bind:channels={contact.channels} {t} />
+    <FormField label={t("address")}>
+        {#snippet children(field)}<Textarea {...field} bind:value={contact.address} maxlength={480} rows={2}></Textarea>{/snippet}
+    </FormField>
+    {#if contact.kind === "person"}
+        <FormField label={t("birthday")}>
+        {#snippet children(field)}<Input {...field} type="date" bind:value={contact.birthday}/>{/snippet}
+    </FormField>
+    {/if}
+    <div class="contact-form-wide">
+        <FormField label={t("notes")}>
+            {#snippet children(field)}<Textarea {...field} bind:value={contact.notes} maxlength={1200} rows={3}></Textarea>{/snippet}
+        </FormField>
+    </div>
+    {#if groups.length}
+        <fieldset class="contact-form-wide contact-group-fields">
+            <legend>{t("groups")}</legend>
+            {#each groups as group (group.id)}
+                <label class="contact-inline"><input type="checkbox" value={group.id} bind:group={contact.groups} /> {group.name}</label>
+            {/each}
+        </fieldset>
+    {/if}
+</fieldset>
