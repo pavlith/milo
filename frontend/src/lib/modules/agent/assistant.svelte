@@ -2,16 +2,17 @@
     import { onDestroy, onMount, tick } from "svelte";
     import { get } from "svelte/store";
     import { chatHistory, historyVisible, type ChatSnapshot } from "./chat-history";
-    import { Bot, MessageSquare, Settings, SquarePen, Mic, Square, X, LoaderCircle } from "@lucide/svelte";
+    import { Bot, MessageSquare, Settings, SquarePen, Mic, Square, X, LoaderCircle, Volume2 } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Checkbox } from "@milo-platform/ui/checkbox";
-    import { Chat, Message as ChatMessage, MessageContent, Bubble, BubbleContent, PromptInput, AccessSwitcher, Confirmation, ToolTrace, Plan as PlanCard } from "@milo-platform/ui/ai";
+    import { Chat, Message as ChatMessage, MessageContent, MessageFooter, AudioPlayer, Bubble, BubbleContent, PromptInput, AccessSwitcher, Confirmation, ToolTrace, Plan as PlanCard } from "@milo-platform/ui/ai";
     import { Select } from "@milo-platform/ui/select";
     import { PanelFeedback } from "@milo-platform/ui/panel";
     import { NavigationItem, PrimarySidebar, SidebarMenu, SidebarFeedback } from "@milo-platform/ui/sidebar/navigation";
     import { agentAPI } from "$lib/platform/desktop/agent";
     import { audioAPI } from "$lib/platform/desktop/audio";
     import { microphoneAvailable, recordMicrophone, encodeRecording, appendTranscript } from "../audio/recording";
+    import { createSpeechSession, spokenText, type SpeechState } from "../audio/speech";
     import ContextInspector from "./context-inspector.svelte";
     import { citationParts, turnSources, type ContextReceipt } from "./context-receipt";
     import { contextBudget } from "./context-budget";
@@ -87,6 +88,17 @@
     let prompt = $state("");
     let microphoneReady = $state(false);
     let transcriptionReady = $state(false);
+    let speechReady = $state(false);
+    let speechState = $state.raw<SpeechState>({ phase: "idle" });
+    const speech = createSpeechSession(audioAPI.speak, state => { speechState = state; });
+
+    function speakMessage(index: number) {
+        if (!speechReady || active || dictationPhase !== "idle") return;
+        const message = messages[index];
+        if (message?.role !== "assistant" || !message.content || message.tool_calls?.length) return;
+        const text = spokenText(citationParts(message.content, turnSources(messages, receipts, index)));
+        void speech.start(index, text);
+    }
     let dictationPhase = $state<"idle" | "permission" | "recording" | "transcribing">("idle");
     let dictationError = $state("");
     let dictation: { cancel: AbortController; finish: AbortController } | undefined;
@@ -101,6 +113,7 @@
 
     async function startDictation() {
         if (!configured || active || dictation || !microphoneReady || !transcriptionReady) return;
+        speech.stop();
         dictationError = "";
         const run = { cancel: new AbortController(), finish: new AbortController() };
         dictation = run;
@@ -197,6 +210,7 @@
     function switchChat(id: string) {
         if (active || chatId === id) return;
         cancelDictation();
+        speech.stop();
         saveCurrent();
         chatId = id;
         restore(chatHistory.read(id));
@@ -210,11 +224,15 @@
         microphoneReady = microphoneAvailable();
         let mounted = true;
         void audioAPI.canTranscribe().then(ready => { if (mounted) transcriptionReady = ready; }).catch(() => {});
+        if (typeof Audio !== "undefined" && new Audio().canPlayType("audio/mpeg")) {
+            void audioAPI.canSpeak().then(ready => { if (mounted) speechReady = ready; }).catch(() => {});
+        }
         const timer = setInterval(() => { now = Date.now(); }, 60_000);
         return () => { mounted = false; clearInterval(timer); };
     });
 
     onDestroy(() => {
+        speech.stop();
         cancelDictation();
         if (active) stop();
         saveCurrent();
@@ -346,6 +364,7 @@
         const value = prompt.trim();
         if (!configured || active || dictationPhase !== "idle" || !value) return;
         if (messages.length >= maxMessages - 2) { failure = "agent.historyLimit"; return; }
+        speech.stop();
         failure = "";
         feedback = "";
         prompt = "";
@@ -507,6 +526,39 @@
                                         if (target.kind === "fragment") citationSelection = { index: target.fragment.receiptIndex, key: target.fragment.key };
                                         else void openSource(target.source.address);
                                     }}>{part.text}</button>{:else}{part.text}{/if}{/each}</p>
+                            {#if !message.tool_calls?.length && speechReady}
+                                {#if speechState.phase !== "idle" && speechState.index === index}
+                                    {#if speechState.phase === "ready"}
+                                        {#key speechState.url}
+                                            <AudioPlayer src={speechState.url} label={$t("agent.audioPlayer")}
+                                                playLabel={$t("agent.audioPlay")} pauseLabel={$t("agent.audioPause")}
+                                                stopLabel={$t("agent.audioStop")} seekLabel={$t("agent.audioSeek")}
+                                                loadingLabel={$t("agent.audioLoading")} errorLabel={$t("agent.audioPlaybackFailed")}
+                                                onStop={speech.stop} />
+                                        {/key}
+                                    {:else if speechState.phase === "loading"}
+                                        <MessageFooter>
+                                            <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+                                            <span class="notice" role="status">{$t("agent.audioSynthesizing")}</span>
+                                            <Button size="icon-xs" variant="ghost" aria-label={$t("agent.audioStop")} title={$t("agent.audioStop")} onclick={speech.stop}>
+                                                <X aria-hidden="true" />
+                                            </Button>
+                                        </MessageFooter>
+                                    {:else}
+                                        <p class="notice text-destructive" role="alert">{$t("agent.audioSynthesisFailed")}</p>
+                                        <Button size="xs" variant="ghost" onclick={() => speakMessage(index)} disabled={active || dictationPhase !== "idle"}>
+                                            <Volume2 aria-hidden="true" />{$t("agent.audioRetry")}
+                                        </Button>
+                                    {/if}
+                                {:else}
+                                    <MessageFooter>
+                                        <Button size="icon-xs" variant="ghost" title={$t("agent.audioReadAloud")} aria-label={$t("agent.audioReadAloud")}
+                                            disabled={active || dictationPhase !== "idle"} onclick={() => speakMessage(index)}>
+                                            <Volume2 aria-hidden="true" />
+                                        </Button>
+                                    </MessageFooter>
+                                {/if}
+                            {/if}
                         {/if}
                     </MessageContent>
                 </ChatMessage>
