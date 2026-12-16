@@ -168,3 +168,9 @@ The outline extraction is reusable for a future secondary sidebar. Native accept
 #### Draft heading navigation
 
 New H1–H3 blocks are visible immediately, even before the save transaction assigns their permanent block IDs. A draft entry uses a short-lived current position guarded by its heading type, level, text and missing ID; saved entries always resolve the latest position using their permanent Block ID. No temporary identifier or position is written into document JSON.
+
+### P01c.12a — Bounded MathML preview and Math nodes (verification pending)
+
+The shared editor schema supports atomic `inlineMath` (in a paragraph) and addressable `blockMath` (with persistent block ID). Both store a bounded, plain-text LaTeX source (1–512 UTF-16 code units). A dependency-free safe renderer recognizes fractions, roots, scripts, Greek symbols and common operators, constructing only namespaced MathML using DOM APIs. Unsupported syntax remains visible as source text; no arbitrary HTML, URLs, scripts, CSS, macro expansion or network requests are evaluated. Go validates the same source bounds and includes raw LaTeX in owned Knowledge projections. Block math has ordinary clipboard/undo identity semantics. This is intentionally a *restricted LaTeX subset*, not full KaTeX/TeX. Full LaTeX fidelity can be added later with a pinned, licensed renderer and updated lockfile.
+
+Inline and block editor controls, accessibility, test verification and native WebView rendering are tracked separately.

@@ -10,7 +10,7 @@ const binary = join("dist/backend/linux-amd64", manifest.asset);
 const editorSource = process.argv.includes("--editor-source");
 const editorFiles = ["licenses/EPL-2.0.txt", "licenses/MIT.txt", "NOTICE.md", "package.json", "src/document.ts", "src/adapter.ts", "src/blocks.ts", "src/index.ts", "src/schema.ts",
     "src/extensions.ts", "src/slash-commands.ts", "src/block-actions.ts", "src/block-clipboard.ts", "src/collection-node-view.ts",
-    "src/reference-node-view.ts", "src/outline.ts", "src/text-editor.svelte"];
+    "src/reference-node-view.ts", "src/outline.ts", "src/math-render.ts", "src/math.ts", "src/text-editor.svelte"];
 const editorSourcePath = file => join("licenses/editor/source", file);
 
 async function verify(directory) {

@@ -123,6 +123,11 @@ func extractOwnedText(raw json.RawMessage, blockID string, structure bool, maxBy
 				omitted = true
 				return
 			}
+			if kind == "inlineMath" || kind == "blockMath" {
+				attrs, _ := attributes(node)
+				text.append(" " + attrs["latex"].(string) + " ")
+				return
+			}
 			if kind == "tableOfContents" { return }
 			if kind == "bookmark" {
 				attrs, _ := attributes(node)

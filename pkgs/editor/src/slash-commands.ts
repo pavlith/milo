@@ -3,6 +3,7 @@ import { closeHistory } from "@tiptap/pm/history";
 import type { Attrs, Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection, Selection, type EditorState } from "@tiptap/pm/state";
 import { validReference, validCollectionEmbed, validBookmark, type BookmarkData } from "./extensions.ts";
+import { validMathLatex } from "./math-render.ts";
 
 export const slashGroups = ["text", "structure", "resources"] as const;
 export type SlashGroup = typeof slashGroups[number];
@@ -22,6 +23,7 @@ export const slashCommands = [
     { id: "columns", group: "structure", keywords: "columns layout split" },
     { id: "code", group: "structure", keywords: "code block" },
     { id: "table", group: "structure", keywords: "table rows columns" },
+    { id: "math", group: "structure", keywords: "math equation latex formula математика уравнение формула" },
     { id: "toc", group: "structure", keywords: "toc table of contents outline headings оглавление содержание навигация" },
     { id: "reference", group: "resources", keywords: "reference link resource" },
     { id: "attachment", group: "resources", keywords: "attachment attach resource card вложение" },
@@ -75,7 +77,7 @@ function begin(chain: ChainedCommands, match: SlashMatch): ChainedCommands {
         .deleteRange({ from: match.from, to: match.to });
 }
 
-function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection" | "attachment" | "image" | "file" | "bookmark" | "toc" | "divider" | "columns" | "toggle">, blockId: unknown) {
+function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection" | "attachment" | "image" | "file" | "bookmark" | "toc" | "math" | "divider" | "columns" | "toggle">, blockId: unknown) {
     const commands = begin(chain, match);
     // Keep an existing text-block ID on text-type changes. A table insertion
     // replaces the draft paragraph; document-level deletion policy is D02.
@@ -129,12 +131,17 @@ export function insertResourceAttachmentAtParagraph(editor: Editor, uri: string,
     return insertBlockAtParagraph(editor, "resourceAttachment", match, undefined, reference);
 }
 
+export function insertMathBlockAtParagraph(editor: Editor, latex: string, match?: SlashMatch): boolean {
+    if (!validMathLatex(latex)) return false;
+    return insertBlockAtParagraph(editor, "blockMath", match, { latex });
+}
+
 export function insertBookmarkAtParagraph(editor: Editor, data: BookmarkData, match?: SlashMatch): boolean {
     if (!validBookmark(data)) return false;
     return insertBlockAtParagraph(editor, "bookmark", match, { url: data.url, title: data.title, description: data.description, siteName: data.siteName ?? "" });
 }
 
-function insertBlockAtParagraph(editor: Editor, type: "collectionEmbed" | "horizontalRule" | "columnLayout" | "details" | "resourceAttachment" | "bookmark" | "tableOfContents", match?: SlashMatch, attrs?: Attrs, content?: PMNode): boolean {
+function insertBlockAtParagraph(editor: Editor, type: "collectionEmbed" | "horizontalRule" | "columnLayout" | "details" | "resourceAttachment" | "bookmark" | "tableOfContents" | "blockMath", match?: SlashMatch, attrs?: Attrs, content?: PMNode): boolean {
     if (!editor.isEditable || (match && !current(editor, match))) return false;
     const { selection } = editor.state;
     const { $from } = selection;
@@ -155,7 +162,7 @@ function insertBlockAtParagraph(editor: Editor, type: "collectionEmbed" | "horiz
                 tr.insert(insertion, node);
             }
             if (type === "columnLayout" || type === "details") tr.setSelection(Selection.near(tr.doc.resolve(insertion + 1)));
-            if (type === "resourceAttachment" || type === "bookmark" || type === "tableOfContents") tr.setSelection(NodeSelection.create(tr.doc, insertion));
+            if (type === "resourceAttachment" || type === "bookmark" || type === "tableOfContents" || type === "blockMath") tr.setSelection(NodeSelection.create(tr.doc, insertion));
             tr.scrollIntoView();
         }
         return true;

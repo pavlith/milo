@@ -10,7 +10,9 @@
         "./rich-text": "./src/index.ts",
         "./schema": "./src/schema.ts",
         "./slash-commands": "./src/slash-commands.ts",
-        "./outline": "./src/outline.ts"
+        "./outline": "./src/outline.ts",
+        "./math": "./src/math.ts",
+        "./math-render": "./src/math-render.ts"
     },
     "dependencies": {
         "@lucide/svelte": "catalog:",

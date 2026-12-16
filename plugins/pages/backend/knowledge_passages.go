@@ -66,6 +66,12 @@ func documentPassages(ctx context.Context, req protocol.ResourceContentRequest, 
 				active.append(attrs["title"].(string) + " " + attrs["description"].(string))
 			}
 			return
+		case "inlineMath", "blockMath":
+			if active != nil {
+				attrs, _ := attributes(node)
+				active.append(attrs["latex"].(string))
+			}
+			return
 		case "resourceReference":
 			omitted = true
 			if active != nil { active.omitted = true }

@@ -151,11 +151,21 @@ func validEditorColor(value any) bool {
 
 func validWorkspaceBlock(kind string) bool {
 	switch kind {
-	case "paragraph", "heading", "blockquote", "bulletList", "orderedList", "codeBlock", "horizontalRule", "table", "collectionEmbed", "callout", "taskList", "columnLayout", "details", "resourceAttachment", "bookmark", "tableOfContents":
+	case "paragraph", "heading", "blockquote", "bulletList", "orderedList", "codeBlock", "horizontalRule", "table", "collectionEmbed", "callout", "taskList", "columnLayout", "details", "resourceAttachment", "bookmark", "tableOfContents", "blockMath":
 		return true
 	default:
 		return false
 	}
+}
+
+func validMathContent(kind string, node, attrs map[string]any) bool {
+	if kind == "blockMath" {
+		if !only(attrs, "blockId", "latex") { return false }
+	} else if !only(attrs, "latex") { return false }
+	if hasNodeKey(node, "content") || hasNodeKey(node, "marks") { return false }
+	latex, ok := attrs["latex"].(string)
+	return ok && utf8.ValidString(latex) && strings.TrimSpace(latex) != "" &&
+		len(utf16.Encode([]rune(latex))) <= 512 && strings.IndexFunc(latex, unicode.IsControl) < 0
 }
 
 func validTaskContent(kind string, node, attrs map[string]any) bool {
@@ -352,6 +362,12 @@ func validateNode(value any, parent string, ids map[string]bool) error {
 		return local.Invalid()
 	}
 	if (kind == "taskItem" || kind == "taskList") && !validTaskContent(kind, node, attrs) {
+		return local.Invalid()
+	}
+	if kind == "inlineMath" && parent != "paragraph" && parent != "heading" {
+		return local.Invalid()
+	}
+	if (kind == "inlineMath" || kind == "blockMath") && !validMathContent(kind, node, attrs) {
 		return local.Invalid()
 	}
 	if kind == "tableOfContents" && (!only(attrs, "blockId") || hasNodeKey(node, "content") || hasNodeKey(node, "marks")) {
