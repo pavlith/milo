@@ -13,6 +13,7 @@
     import ContactDetailDialog from "./contact-detail-dialog.svelte";
     import Inspector from "./inspector.svelte";
     import Sidebar from "./sidebar.svelte";
+    import ContactSettings from "../../shared/contact-settings.svelte";
 
     let resources = $state.raw<readonly ActiveResource[]>([]);
 
@@ -37,7 +38,10 @@
 <Surface onConnected={initialize}>
     {#snippet children(bridge, locale)}
         {@const client = contactClient(bridge, bridge.dataChanged)}
-        {#if bridge.surface.kind === "dialog"}
+        {#if bridge.surface.kind === "settings"}
+            <ContactSettings {client} {locale} onChanged={bridge.dataChanged}
+                saveVCard={(token, signal) => bridge.saveFile("pavlith.contact.vcard", bridge.surface.id, { token }, signal)} />
+        {:else if bridge.surface.kind === "dialog"}
             <ModalLayout embedded class="contact-dialog milo-form">
                 {#if bridge.surface.id === "pavlith.contact.view-dialog"}
                     <ContactDetailDialog {client} {locale} resource={bridge.surface.resource ?? ""}

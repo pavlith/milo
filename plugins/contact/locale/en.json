@@ -138,5 +138,18 @@
     "confirmNamedContact": "Delete “{0}” from Contacts? This action cannot be undone.",
     "confirmContactCount": "Delete the selected contacts ({0})? This action cannot be undone.",
     "selectDetails": "Open a contact to see its details.",
-    "filterInView": "Filter this view"
+    "filterInView": "Filter this view",
+    "settingsDescription": "Import and export contacts.",
+    "vcardTitle": "vCard (.vcf)",
+    "vcardHelp": "Exchange contact details with other address books. Not a complete Milo backup.",
+    "vcardImport": "Import contacts",
+    "vcardImportHelp": "UTF-8 vCard 3.0 or 4.0, up to 4 MiB and 1000 contacts. Basic fields only; photos, groups and organization links are not imported.",
+    "vcardChoose": "Choose .vcf",
+    "vcardCount": "Contacts found",
+    "vcardNoOverwrite": "Import adds new contacts. Existing records are not overwritten; duplicates are possible.",
+    "vcardExport": "Export contacts",
+    "vcardExportHelp": "Save names, phone numbers, emails, websites and basic details as vCard 4.0. Photos, groups and social channels are not included.",
+    "vcardFailed": "Could not process the vCard file. Check its format and limits.",
+    "vcardImported": "Contacts imported.",
+    "vcardExported": "vCard exported."
 }

@@ -216,9 +216,12 @@ export function connectPlugins(
                         const payload = JSON.stringify(params ?? null);
                         if (payload.length > 16_384) throw new Error("Plugin request too large");
                         if (method === "file.save") {
-                            if (kind !== "editor" || !tab?.resource || tab.ownerId !== owner || tab.editorTypeId !== entry.id) return false;
+                            // Settings exports are scoped to the contributed page itself; editor exports retain their resource check.
+                            const allowedResource = kind === "settings" ? entry.id :
+                                kind === "editor" && tab?.ownerId === owner && tab.editorTypeId === entry.id ? tab.resource : undefined;
+                            if (!allowedResource) return false;
                             const { source, resource, options } = JSON.parse(payload) ?? {};
-                            if (resource !== tab.resource || typeof source !== "string" ||
+                            if (resource !== allowedResource || typeof source !== "string" ||
                                 !options || typeof options !== "object" || Array.isArray(options)) return false;
                             return withSignal(signal, () => server.SaveFile(owner, session, resource, source, JSON.stringify(options)));
                         }

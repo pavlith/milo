@@ -19,7 +19,8 @@
         "notify.publish",
         "search.register",
         "integration.call",
-        "integration.provide"
+        "integration.provide",
+        "file.save"
     ],
     "localization": {
         "en": "locale/en.json",
@@ -242,6 +243,17 @@
                 "placement": "create",
                 "order": 20
             }
+        ],
+        "settingsPages": [
+            {
+                "id": "pavlith.contact.settings",
+                "title": "Contacts",
+                "titleKey": "contacts",
+                "icon": "users",
+                "order": 30,
+                "description": "Import and export contacts.",
+                "descriptionKey": "settingsDescription"
+            }
         ]
     },
     "capabilities": {
@@ -295,5 +307,12 @@
                 ]
             }
         ]
-    }
+    },
+    "fileSources": [
+        {
+            "id": "pavlith.contact.vcard",
+            "info": "pavlith.contact.vcard-info",
+            "read": "pavlith.contact.vcard-read"
+        }
+    ]
 }

@@ -18,6 +18,9 @@ type Store struct {
 	db       *sql.DB
 	avatarMu sync.Mutex
 	avatars  map[string]stagedAvatar
+	vcardMu sync.Mutex
+	vcardImport vcardBuffer
+	vcardExport vcardBuffer
 }
 
 const schema = `

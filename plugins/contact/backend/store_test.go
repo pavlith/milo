@@ -251,3 +251,44 @@ func TestContactDraftCommitsAvatarWithRevisionCheckedFields(t *testing.T) {
 		t.Fatalf("stale draft changed fields or avatar: %+v", saved)
 	}
 }
+
+func TestVCardInterchange(t *testing.T) {
+	ctx := t.Context()
+	s, err := Open(ctx,t.TempDir())
+	must(t,err)
+	defer s.Close()
+	raw := "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Иван Иванов\r\nEMAIL:ivan@example.test\r\nTEL:+31 123456\r\nNOTE:Line one\\nLine two\r\nEND:VCARD\r\n"
+	token:=newID()
+	_,err=s.ImportVCard(ctx,vcardRequest{Command:"begin",Token:token})
+	must(t,err)
+	_,err=s.ImportVCard(ctx,vcardRequest{Command:"write",Token:token,Data:base64.StdEncoding.EncodeToString([]byte(raw))})
+	must(t,err)
+	preview,err:=s.ImportVCard(ctx,vcardRequest{Command:"preview",Token:token})
+	must(t,err)
+	if preview.Count!=1 { t.Fatal(preview) }
+	p,err:=s.List(ctx,ListRequest{})
+	must(t,err)
+	if len(p.Items)!=0 { t.Fatal("preview modified address book") }
+	_,err=s.ImportVCard(ctx,vcardRequest{Command:"commit",Token:token})
+	must(t,err)
+	p,err=s.List(ctx,ListRequest{})
+	must(t,err)
+	if len(p.Items)!=1 || p.Items[0].Name!="Иван Иванов" { t.Fatal(p) }
+	c,err:=s.Contact(ctx,p.Items[0].ID)
+	must(t,err)
+	if c.Notes!="Line one\nLine two" || len(c.Channels)!=2 { t.Fatal(c) }
+	prepared,err:=s.PrepareVCard(ctx,struct{}{})
+	must(t,err)
+	req:=protocol.FileRequest{Resource:ID+".settings",Options:[]byte(`{"token":"`+prepared.Token+`"}`)}
+	info,err:=s.VCardInfo(ctx,req)
+	must(t,err)
+	if info.Name!="contacts.vcf" { t.Fatal(info) }
+	block,err:=s.VCardRead(ctx,req)
+	must(t,err)
+	data,err:=base64.StdEncoding.DecodeString(block.Data)
+	must(t,err)
+	cards,err:=parseVCards(string(data))
+	must(t,err)
+	if len(cards)!=1 || cards[0].Name!=c.Name || cards[0].Notes!=c.Notes { t.Fatal(cards) }
+	if _,err:=parseVCards(raw+"BEGIN:VCARD\nVERSION:4.0\n");err==nil { t.Fatal("incomplete card accepted") }
+}

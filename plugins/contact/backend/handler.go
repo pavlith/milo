@@ -50,6 +50,10 @@ func handler(search func(*Store, context.Context, protocol.Query) ([]protocol.Re
 		Integrations: contactIntegrations(),
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
 			"list": local.DataJSON((*Store).List),
+			"vcard-import": local.DataJSON((*Store).ImportVCard),
+			"vcard-prepare": local.DataJSON((*Store).PrepareVCard),
+			"vcard-info": local.DataJSON((*Store).VCardInfo),
+			"vcard-read": local.DataJSON((*Store).VCardRead),
 			"get": local.DataJSON(func(s *Store, ctx context.Context, input reference) (*Contact, error) {
 				return s.Contact(ctx, input.ID)
 			}),

@@ -1,0 +1,107 @@
+<script lang="ts">
+    import { onMount } from "svelte";
+    import { SettingsContent, SettingsGroup, SettingsRow } from "@milo-platform/ui/settings";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { InlineStatus } from "@milo-platform/ui/inline-status";
+    import { Button } from "@milo-platform/ui/button";
+    import { newID, type ContactClient } from "./client";
+    import { translator, type Locale } from "./i18n";
+
+    let { client, locale, mobile = false, onChanged, saveVCard }: {
+        client: ContactClient; locale: Locale; mobile?: boolean; onChanged?: () => void;
+        saveVCard?: (token: string, signal: AbortSignal) => Promise<boolean>;
+    } = $props();
+    const t = $derived(translator(locale));
+    const scope = new AbortController();
+    let picker: HTMLInputElement;
+    let token = "";
+    let count = $state(0);
+    let busy = $state(false);
+    let failed = $state(false);
+    let imported = $state(false);
+    let exported = $state(false);
+    let filename = $state("");
+    async function cancel() {
+        const previous = token;
+        token = ""; count = 0; filename = "";
+        if (previous) await client.vcardImport({ command: "cancel", token: previous }).catch(() => {});
+    }
+    onMount(() => () => { scope.abort(); void cancel(); });
+
+    async function read(file?: File) {
+        if (!file || busy) return;
+        busy = true; failed = false; imported = false; exported = false;
+        try {
+            await cancel();
+            if (file.size === 0 || file.size > 4 * 1024 * 1024) throw new Error("file size");
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            scope.signal.throwIfAborted();
+            token = newID();
+            await client.vcardImport({ command: "begin", token }, scope.signal);
+            for (let offset = 0; offset < bytes.length;) {
+                const end = Math.min(offset + 4096, bytes.length);
+                const result = await client.vcardImport({ command: "write", token, offset,
+                    data: btoa(String.fromCharCode(...bytes.subarray(offset, end))) }, scope.signal);
+                if (result.next !== end) throw new Error("invalid upload offset");
+                offset = end;
+            }
+            const result = await client.vcardImport({ command: "preview", token }, scope.signal);
+            count = result.count; filename = file.name;
+        } catch { if (!scope.signal.aborted) { failed = true; await cancel(); } }
+        finally { if (!scope.signal.aborted) busy = false; }
+    }
+    async function commit() {
+        if (!token || !count || busy) return;
+        busy = true; failed = false;
+        try {
+            await client.vcardImport({ command: "commit", token }, scope.signal);
+            token = ""; count = 0; filename = ""; imported = true; onChanged?.();
+        } catch { if (!scope.signal.aborted) failed = true; }
+        finally { if (!scope.signal.aborted) busy = false; }
+    }
+    async function exportContacts() {
+        if (!saveVCard || busy) return;
+        busy = true; failed = false; exported = false;
+        try {
+            const result = await client.prepareVCard(scope.signal);
+            exported = await saveVCard(result.token, scope.signal);
+        } catch { if (!scope.signal.aborted) failed = true; }
+        finally { if (!scope.signal.aborted) busy = false; }
+    }
+</script>
+
+<SettingsContent {mobile}>
+    <SettingsGroup title={t("vcardTitle")} description={t("vcardHelp")}>
+        <SettingsRow>
+            <strong>{t("vcardImport")}</strong>
+            <p class="milo-settings-description">{t("vcardImportHelp")}</p>
+            <input type="file" accept=".vcf,text/vcard,text/x-vcard" hidden bind:this={picker}
+                onchange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void read(file); }} />
+            {#snippet actions()}
+                <Button variant="outline" disabled={busy} onclick={() => picker.click()}>{t("vcardChoose")}</Button>
+            {/snippet}
+        </SettingsRow>
+        {#if count}
+            <SettingsRow>
+                <strong>{filename}</strong>
+                <p>{t("vcardCount")}: {count}</p>
+                <p class="milo-settings-description">{t("vcardNoOverwrite")}</p>
+                {#snippet actions()}
+                    <Button variant="outline" disabled={busy} onclick={cancel}>{t("cancel")}</Button>
+                    <Button disabled={busy} onclick={commit}>{t("vcardImport")}</Button>
+                {/snippet}
+            </SettingsRow>
+        {/if}
+        {#if saveVCard}
+            <SettingsRow>
+                <strong>{t("vcardExport")}</strong>
+                <p class="milo-settings-description">{t("vcardExportHelp")}</p>
+                {#snippet actions()}<Button variant="outline" disabled={busy} onclick={exportContacts}>{t("vcardExport")}</Button>{/snippet}
+            </SettingsRow>
+        {/if}
+        {#if busy}<InlineStatus message={t("loading")} />{/if}
+        {#if failed}<ErrorState message={t("vcardFailed")} />{/if}
+        {#if imported}<InlineStatus message={t("vcardImported")} />{/if}
+        {#if exported}<InlineStatus message={t("vcardExported")} />{/if}
+    </SettingsGroup>
+</SettingsContent>

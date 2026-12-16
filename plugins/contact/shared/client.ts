@@ -49,6 +49,9 @@ export function contactClient(bridge: OwnedTransport, dataChanged?: () => void) 
     }
     const ref = ({ id, revision }: Ref) => ({ id, revision });
     return {
+        vcardImport: (input: { command: "begin" | "write" | "preview" | "commit" | "cancel"; token: string; offset?: number; data?: string }, signal?: AbortSignal) =>
+            query<{ count: number; next: number }>("vcard-import", input, signal),
+        prepareVCard: (signal?: AbortSignal) => query<{ token: string; count: number }>("vcard-prepare", {}, signal),
         list: (view: View, after = "", signal?: AbortSignal) =>
             query<{ items: Summary[]; next: string }>("list", { ...view, after }, signal),
         get: (id: string, signal?: AbortSignal) => query<Contact | null>("get", { id }, signal),
