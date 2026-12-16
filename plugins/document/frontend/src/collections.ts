@@ -1,8 +1,9 @@
 import { ownedClient, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
 import { owner, type Ref, type Summary } from "./client";
 
-export const propertyKinds = ["text", "number", "checkbox", "date", "reference"] as const;
-export type PropertyKind = typeof propertyKinds[number];
+import type { PropertyKind } from "./cell-values";
+export { propertyKinds, validCellValue, normalizeCellValue, normalizeCellChanges } from "./cell-values";
+export type { PropertyKind, CellValue, CellChange } from "./cell-values";
 export type CollectionProperty = { id: string; name: string; kind: PropertyKind; position: number };
 export type Collection = Summary & { properties: CollectionProperty[] };
 export type CollectionPage = { items: Summary[]; next: string };

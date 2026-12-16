@@ -283,6 +283,28 @@ block bindings; D03d renders the collection using the existing
 embedded views will reference one collection ID, not duplicate its data.
 No UI, filtering, rollups or embedded collection node is delivered here.
 
+## D03b — typed scalar cells
+
+The cell contract is a JSON scalar whose type is determined by the live
+property definition. Text is preserved (2,048 UTF-8 bytes, newline and tab
+allowed, other controls and unpaired surrogates rejected). Number means a
+finite IEEE-754 value with magnitude at most 2^53-1, not exact decimal
+accounting; negative zero normalizes to zero. Checkbox is a JSON boolean.
+Date is a real Gregorian calendar day from 0001-01-01 through 9999-12-31,
+without timezone or timestamp. Reference is a canonical Milo URI, not a
+label, executable action or authorization. All kinds allow explicit null
+to clear a value; omitted properties remain unchanged. No type coercion
+or implicit conversion occurs.
+
+A sparse patch identifies each property by ID. Both Go and TypeScript
+reject unknown or duplicate IDs and invalid values as a whole; the Go
+normalizer is authoritative. The next storage increment must load live
+schema and validate inside the same revision-checked write transaction.
+Raw scalar JSON is bounded at 8 KiB on the backend, independent of the
+transport's own payload limits. Bulk record transfer is not added here.
+Shared test fixtures exercise both runtimes. This stage does not persist
+records, cells or graph edges and does not resolve references live.
+
 ## Verification
 
 D01a adds store, persistence, stale revision, tombstone, pagination,
