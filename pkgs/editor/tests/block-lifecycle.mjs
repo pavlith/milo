@@ -1,4 +1,4 @@
-import { executeSlash, filterSlash, matchSlash, moveSlash, slashCommands, slashGroups, insertCollectionAtParagraph, insertResourceAttachmentAtParagraph, insertBookmarkAtParagraph } from "../src/slash-commands.ts";
+import { executeSlash, filterSlash, matchSlash, moveSlash, slashCommands, slashGroups, insertCollectionAtParagraph, insertResourceAttachmentAtParagraph, insertBookmarkAtParagraph, insertMathBlockAtParagraph } from "../src/slash-commands.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getSchema } from "@tiptap/core";
@@ -7,6 +7,7 @@ import { history, undo, redo } from "@tiptap/pm/history";
 import { editorKit, checkedContent } from "../src/schema.ts";
 import { blockAction, moveBlocks, selectedBlocks, setBlockBackground, setAttachmentLayout, updateBookmark, turnBlocksInto } from "../src/block-actions.ts";
 import { serializeBlocks, deserializeBlocks, pasteBlocks } from "../src/block-clipboard.ts";
+import { MathInline, MathBlock, changeMath, insertInlineMath } from "../src/math.ts";
 import { documentOutline, navigateToHeading, navigateToOutlineHeading } from "@milo-platform/editor/outline";
 import { BlockIdentity } from "../src/extensions.ts";
 import { assignBlockIDs, blockIDs } from "../src/blocks.ts";
@@ -481,4 +482,41 @@ test("table of contents is an addressable atom without copied heading snapshots"
     assert.throws(()=>checkedContent({version:1,content:bad}));
     const noHeading = state.apply(state.tr.delete(toc.nodeSize, state.doc.content.size));
     assert.deepEqual(documentOutline(noHeading.doc),[]);
+});
+
+test("inline and block formulas persist source, reject bad structure, and undo edits", () => {
+    const inline = schema.nodes.inlineMath.create({latex:"x^2"});
+    const block = schema.nodes.blockMath.create({blockId:second,latex:"\\\\frac{a}{b}"});
+    let state = stateFor(schema.nodes.paragraph.create({blockId:first},[schema.text("Equation: "),inline]),block);
+    checkedContent({version:1,content:state.doc.toJSON()});
+    const inlinePosition=state.doc.firstChild.nodeSize-2;
+    state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc,inlinePosition)));
+    const change=changeMath(state,"y_1");
+    assert.ok(change);
+    state=state.apply(change);
+    assert.deepEqual(ids(state),[first,second]);
+    assert.equal(state.selection.node.attrs.latex,"y_1");
+    assert.equal(undo(state,tr=>{state=state.apply(tr)}),true);
+    assert.equal(state.doc.firstChild.lastChild.attrs.latex,"x^2");
+    const rejected=state.doc.toJSON();
+    rejected.content[1].attrs.latex="x\n2";
+    assert.throws(()=>checkedContent({version:1,content:rejected}));
+    const untrusted=state.doc.toJSON();
+    untrusted.content[1].content=[{type:"text",text:"evil"}];
+    assert.throws(()=>checkedContent({version:1,content:untrusted}));
+    const copied=deserializeBlocks(serializeBlocks(state.apply(state.tr.setSelection(NodeSelection.create(state.doc,state.doc.firstChild.nodeSize)))),schema);
+    assert.equal(copied.firstChild.attrs.blockId,null);
+    assert.equal(copied.firstChild.attrs.latex,block.attrs.latex);
+});
+
+test("inline formula insertion preserves parent block identity", () => {
+    let state = stateFor(paragraph(first,"ax"));
+    state=state.apply(state.tr.setSelection(TextSelection.create(state.doc,2,3)));
+    const tr=insertInlineMath(state,"\\alpha");
+    assert.ok(tr);
+    state=state.apply(tr);
+    assert.deepEqual(ids(state),[first]);
+    assert.equal(state.doc.firstChild.child(1).type.name,"inlineMath");
+    assert.equal(state.doc.firstChild.child(1).attrs.latex,"\\alpha");
+    assert.equal(insertInlineMath(state,""),undefined);
 });

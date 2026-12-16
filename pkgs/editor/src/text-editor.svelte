@@ -15,7 +15,7 @@
 -->
 <!-- Modified for Milo: local kit, JSON ownership, abort-bound lifecycle and toolbar. -->
 <script lang="ts">
-    import { Braces, ChevronRight, Columns2, Database, Paperclip, Bookmark as BookmarkIcon, Image, File as FileIcon, Heading1, Heading2, Heading3, Link, List, ListChecks, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
+    import { Sigma, Braces, ChevronRight, Columns2, Database, Paperclip, Bookmark as BookmarkIcon, Image, File as FileIcon, Heading1, Heading2, Heading3, Link, List, ListChecks, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
     import { Editor } from "@tiptap/core";
     import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
     import { onMount, untrack, type Snippet } from "svelte";
@@ -29,8 +29,9 @@
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
     import { hostedResourceReference, hostedResourceAttachment, hostedBookmark, type ResourceReferenceMount } from "./reference-node-view.ts";
     import { hostedTableOfContents } from "./outline.ts";
+    import { HostedMathInline, HostedMathBlock, insertInlineMath, changeMath, validMathLatex } from "./math.ts";
     import { isAddressableBlock, validBlockID } from "@milo-platform/editor/blocks";
-    import { matchSlash, filterSlash, moveSlash, allowsSlashParagraph, slashCommands, slashGroups, executeSlash, executeSlashReference, insertCollectionAtParagraph, insertResourceAttachmentAtParagraph, insertBookmarkAtParagraph, transferredFiles, hasExternalFiles, transferredFileKind, type SlashMatch, type SlashCommandID, type SlashGroup } from "./slash-commands.ts";
+    import { matchSlash, filterSlash, moveSlash, allowsSlashParagraph, slashCommands, slashGroups, executeSlash, executeSlashReference, insertCollectionAtParagraph, insertResourceAttachmentAtParagraph, insertBookmarkAtParagraph, insertMathBlockAtParagraph, transferredFiles, hasExternalFiles, transferredFileKind, type SlashMatch, type SlashCommandID, type SlashGroup } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { connectEditor, type EditorHandle } from "./adapter";
     import { emptyDocument, parseDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
@@ -55,15 +56,16 @@
         mountResourceAttachment?: ResourceReferenceMount;
         attachmentLabels?: Record<"width" | "align" | "left" | "center" | "right" | "caption", string>;
         outlineLabels?: { title: string; empty: string; untitled: string };
+        mathLabels?: { inline: string; block: string; latex: string; save: string; hint: string; edit: string };
         bookmarkLabels?: Record<"url" | "title" | "description" | "save" | "copy" | "copied" | "copyFailed", string> & { open?: string; openFailed?: string; fetch?: string; fetching?: string; fetchFailed?: string; siteName?: string };
         onOpenExternal?: (url: string, signal: AbortSignal) => Promise<boolean>;
         onFetchBookmarkMetadata?: (url: string, signal: AbortSignal) => Promise<{ title: string; description: string; siteName: string } | null>;
         collectionPicker?: Snippet<[(collectionId: string, viewId: string | null) => boolean, () => void]>;
         attachmentPicker?: Snippet<[(uri: string, label: string) => boolean, () => void, "attachment" | "image" | "file", File | undefined]>;
-        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { toc?: string; collection?: string; attachment?: string; image?: string; file?: string; bookmark?: string; transferSingle?: string; transferPosition?: string };
+        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { toc?: string; collection?: string; attachment?: string; image?: string; file?: string; bookmark?: string; math?: string; transferSingle?: string; transferPosition?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, attachmentLabels, outlineLabels, bookmarkLabels, onOpenExternal, onFetchBookmarkMetadata, collectionPicker, attachmentPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, attachmentLabels, outlineLabels, mathLabels, bookmarkLabels, onOpenExternal, onFetchBookmarkMetadata, collectionPicker, attachmentPicker }: Props = $props();
     let element: HTMLElement;
     let body: HTMLDivElement;
     let slashMenuElement = $state<HTMLDivElement>();
@@ -77,7 +79,7 @@
     let dragging: EditorState | undefined;
     const dragType = "application/x-milo-editor-blocks";
     const commandIcons = { paragraph: Pilcrow, heading1: Heading1, heading2: Heading2, heading3: Heading3,
-        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, toggle: ChevronRight, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, attachment: Paperclip, image: Image, file: FileIcon, bookmark: BookmarkIcon, toc: List, collection: Database };
+        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, toggle: ChevronRight, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, attachment: Paperclip, image: Image, file: FileIcon, bookmark: BookmarkIcon, toc: List, math: Sigma, collection: Database };
     const menuActions = ["duplicateBlock", "moveBlockUp", "moveBlockDown", "deleteBlock"] as const;
     let blockRange = $derived.by(() => {
         void transaction;
@@ -229,11 +231,13 @@
     let dismissed = $state("");
     let slashIndex = $state(0);
     let pendingReference = $state.raw<SlashMatch>();
-    type PickerKind = "collection" | "attachment" | "image" | "file" | "bookmark";
+    type PickerKind = "collection" | "attachment" | "image" | "file" | "bookmark" | "math";
     let pendingPicker = $state.raw<{ kind: PickerKind; instance: Editor; state: EditorState; match?: SlashMatch; file?: File }>();
     let transferError = $state<"transferSingle" | "transferPosition">();
     let bookmarkDraft = $state<BookmarkData>({ url: "", title: "", description: "", siteName: "" });
     let bookmarkEdit = $state.raw<{ instance: Editor; state: EditorState }>();
+    let mathDraft = $state("x^2");
+    let mathEdit = $state.raw<{ instance: Editor; state: EditorState }>();
     let metadataRequest: AbortController | undefined;
     let metadataBusy = $state(false);
     let metadataFailed = $state(false);
@@ -278,14 +282,15 @@
         (id !== "table" || editor?.state.selection.$from.parent.attrs.blockId == null) &&
         (id !== "collection" || !!collectionPicker && !!labels.collection) &&
         ((id !== "attachment" && id !== "image" && id !== "file") || !!attachmentPicker && !!labels[id]) &&
-        (id !== "bookmark" || !!bookmarkLabels && !!labels.bookmark)) : []);
+        (id !== "bookmark" || !!bookmarkLabels && !!labels.bookmark) &&
+        (id !== "math" || !!mathLabels && !!labels.math)) : []);
     let slashOpen = $derived(!!slash && slash.key !== dismissed);
     let selectionIndex = $derived(Math.min(slashIndex, Math.max(0, slashOptions.length - 1)));
     let groupedCommands = $derived(slashGroups.map(group => ({
         group,
         commands: slashCommands.filter(item => item.group === group && slashOptions.includes(item.id)),
     })).filter(group => group.commands.length));
-    let showFormatting = $derived(editable && (editingBodyFocused || colorMenu) && !!formatPosition && !slashOpen && !blockMenu && !showReference && !pendingPicker);
+    let showFormatting = $derived(editable && (editingBodyFocused || colorMenu) && !!formatPosition && !slashOpen && !blockMenu && !showReference && !pendingPicker && !mathEdit);
 
     $effect(() => {
         void selectionIndex;
@@ -306,7 +311,7 @@
     function chooseSlash(id: SlashCommandID) {
         if (!editor || !slash || slash.key === dismissed || !slashOptions.includes(id)) return;
         const match = slash;
-        if (id === "collection" || id === "attachment" || id === "image" || id === "file" || id === "bookmark") { openPicker(id, match); return; }
+        if (id === "collection" || id === "attachment" || id === "image" || id === "file" || id === "bookmark" || id === "math") { openPicker(id, match); return; }
         if (id === "reference") {
             pendingReference = match;
             showReference = true;
@@ -381,6 +386,46 @@
             closeBookmark();
         } else {
             finishPicker("bookmark", (instance, match) => insertBookmarkAtParagraph(instance, bookmarkDraft, match));
+        }
+    }
+
+    let selectedMath = $derived.by(() => {
+        void transaction;
+        const selection = editor?.state.selection;
+        return selection instanceof NodeSelection && ["inlineMath", "blockMath"].includes(selection.node.type.name)
+            ? { latex: selection.node.attrs.latex as string } : undefined;
+    });
+    function openInlineMath() {
+        if (!editor?.isEditable || !editable || mathEdit || pendingPicker || showReference) return;
+        const selection = editor.state.selection;
+        if (selection instanceof NodeSelection) {
+            if (!selectedMath) return;
+            mathDraft = selectedMath.latex;
+        } else {
+            if (!selection.$from.sameParent(selection.$to) || !["paragraph", "heading"].includes(selection.$from.parent.type.name)) return;
+            const source = editor.state.doc.textBetween(selection.from, selection.to);
+            mathDraft = validMathLatex(source) ? source : "x^2";
+        }
+        mathEdit = { instance: editor, state: editor.state };
+    }
+    function cancelMath() {
+        mathEdit = undefined;
+        if (pendingPicker?.kind === "math") cancelPicker();
+        else editor?.commands.focus();
+    }
+    function saveMath() {
+        if (!editor?.isEditable || !validMathLatex(mathDraft)) return;
+        const edit = mathEdit;
+        if (edit) {
+            if (edit.instance !== editor || edit.state.doc !== editor.state.doc ||
+                !edit.state.selection.eq(editor.state.selection)) { mathEdit = undefined; return; }
+            const tr = editor.state.selection instanceof NodeSelection
+                ? changeMath(editor.state, mathDraft) : insertInlineMath(editor.state, mathDraft);
+            if (tr) editor.view.dispatch(tr);
+            mathEdit = undefined;
+            editor.commands.focus();
+        } else {
+            finishPicker("math", (instance, match) => insertMathBlockAtParagraph(instance, mathDraft, match));
         }
     }
 
@@ -466,11 +511,13 @@
     }
     function openPicker(kind: PickerKind, match?: SlashMatch, file?: File) {
         if (!editor || pendingPicker || !canPickBlock() ||
-            (kind === "collection" ? !collectionPicker : kind === "bookmark" ? !bookmarkLabels : !attachmentPicker)) return;
+            (kind === "collection" ? !collectionPicker : kind === "bookmark" ? !bookmarkLabels : kind === "math" ? !mathLabels : !attachmentPicker)) return;
         showReference = false;
         pendingReference = undefined;
         transferError = undefined;
         bookmarkEdit = undefined;
+        mathEdit = undefined;
+        if (kind === "math") mathDraft = "x^2";
         if (kind === "bookmark") bookmarkDraft = { url: "", title: "", description: "", siteName: "" };
         pendingPicker = { kind, instance: editor, state: editor.state, match, file };
     }
@@ -520,7 +567,7 @@
     }
     function chooseAttachment(uri: string, label: string): boolean {
         const kind = pendingPicker?.kind;
-        if (!kind || kind === "collection" || kind === "bookmark") return false;
+        if (!kind || kind === "collection" || kind === "bookmark" || kind === "math") return false;
         return finishPicker(kind, (instance, match) => insertResourceAttachmentAtParagraph(instance, uri, label, match));
     }
 
@@ -568,7 +615,8 @@
                     toggleLabel: () => labels.toggle,
                 }, mountAttachment ? hostedResourceAttachment(mountAttachment) : undefined,
                     hostedBookmark(() => bookmarkLabels ?? { copy: "Copy link", copied: "Copied", copyFailed: "Copy failed" }, untrack(() => onOpenExternal)),
-                    hostedTableOfContents(() => outlineLabels ?? { title: "Table of contents", empty: "No headings", untitled: "Untitled heading" })), boundedTransactions(() => { failed = true; })];
+                    hostedTableOfContents(() => outlineLabels ?? { title: "Table of contents", empty: "No headings", untitled: "Untitled heading" }),
+                    HostedMathInline, HostedMathBlock), boundedTransactions(() => { failed = true; })];
                 if (untrack(() => blockLabels)) extensions.push(BlockClipboard);
                 const json = checkedContent(document);
                 instance?.destroy();
@@ -577,6 +625,7 @@
                 endBlockDrag();
                 pendingPicker = undefined;
                 bookmarkEdit = undefined;
+                mathEdit = undefined;
                 transferError = undefined;
                 pendingReference = undefined;
                 showReference = false;
@@ -669,6 +718,7 @@
             endBlockDrag();
             pendingPicker = undefined;
             bookmarkEdit = undefined;
+            mathEdit = undefined;
             pendingReference = undefined;
             showReference = false;
         }
@@ -720,6 +770,12 @@
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().toggleOrderedList().run()}>{labels.ordered}</Button>
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().toggleBlockquote().run()}>{labels.quote}</Button>
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().toggleCodeBlock().run()}>{labels.code}</Button>
+            {#if mathLabels}
+                <Button size="sm" variant="ghost" disabled={!editor || !!pendingPicker || !!mathEdit || !!showReference}
+                    onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={openInlineMath}>{mathLabels.inline}</Button>
+                <Button size="sm" variant="ghost" disabled={!canPickBlock() || !!pendingPicker || !!mathEdit || !!showReference}
+                    onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => openPicker("math")}>{mathLabels.block}</Button>
+            {/if}
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>{labels.table}</Button>
             {#if active("table")}
                 <Button size="sm" variant="ghost" onclick={() => editor?.chain().focus().addRowAfter().run()}>{labels.addRow}</Button>
@@ -757,6 +813,17 @@
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().undo().run()}>{labels.undo}</Button>
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().redo().run()}>{labels.redo}</Button>
         </Toolbar>
+        {#if mathLabels && selectedMath && !pendingPicker && !mathEdit}
+            <Button size="sm" variant="outline" onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={openInlineMath}>{mathLabels.edit}</Button>
+        {/if}
+        {#if mathLabels && (mathEdit || pendingPicker?.kind === "math")}
+            <div class="math-fields">
+                <label>{mathLabels.latex}<Input bind:value={mathDraft} maxlength={512} placeholder="\\frac{a}{b}" /></label>
+                <small>{mathLabels.hint}</small>
+                <Button size="sm" disabled={!validMathLatex(mathDraft)} onclick={saveMath}>{mathLabels.save}</Button>
+                <Button size="sm" variant="ghost" onclick={cancelMath}>{labels.cancel}</Button>
+            </div>
+        {/if}
         {#if attachmentLabels && selectedAttachment && !pendingPicker}
             {@const selected = selectedAttachment}
             {#key selected.id ?? selected.position}
@@ -802,7 +869,7 @@
         {/if}
         {#if pendingPicker?.kind === "collection" && collectionPicker}
             {@render collectionPicker(chooseCollection, cancelPicker)}
-        {:else if pendingPicker && pendingPicker.kind !== "collection" && pendingPicker.kind !== "bookmark" && attachmentPicker}
+        {:else if pendingPicker && pendingPicker.kind !== "collection" && pendingPicker.kind !== "bookmark" && pendingPicker.kind !== "math" && attachmentPicker
             {@render attachmentPicker(chooseAttachment, cancelPicker, pendingPicker.kind, pendingPicker.file)}
         {/if}
         {#if transferError && labels[transferError]}<p role="alert">{labels[transferError]}</p>{/if}
@@ -898,6 +965,12 @@
     .with-block-actions { padding-inline-start: 2.5rem; }
     .block-actions { position: absolute; inset-inline-start: var(--milo-space-1); display: flex; z-index: 1; }
     .block-actions :global(.block-handle) { cursor: grab; }
+    .math-fields { display: flex; flex-wrap: wrap; align-items: end; gap: var(--milo-space-2); padding: var(--milo-space-2); }
+    .math-fields label { display: grid; gap: var(--milo-space-1); min-width: min(100%, 22rem); flex: 1; }
+    .math-fields small { color: var(--muted-foreground); }
+    .editor-surface :global(.milo-math-inline) { display: inline-flex; vertical-align: middle; max-width: 100%; }
+    .editor-surface :global(.milo-math-block) { display: block; overflow-x: auto; padding: var(--milo-space-3); text-align: center; border: 1px solid var(--border); border-radius: var(--radius); }
+    .editor-surface :global(.milo-math-inline code), .editor-surface :global(.milo-math-block code) { white-space: pre-wrap; overflow-wrap: anywhere; }
     .editor-surface :global(.milo-toc) { display: grid; gap: var(--milo-space-2); padding: var(--milo-space-3); border: 1px solid var(--border); border-radius: var(--radius); }
     .editor-surface :global(.milo-toc-list) { margin: 0; padding: 0; display: grid; list-style: none; gap: var(--milo-space-1); }
     .editor-surface :global(.milo-toc-level-2) { padding-inline-start: 1.25em; }
