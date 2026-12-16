@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchSlash, filterSlash, moveSlash, slashCommands, executeSlash, executeSlashReference } from "@milo-platform/editor/slash-commands";
+import { matchSlash, filterSlash, moveSlash, slashCommands, executeSlash, executeSlashReference, insertCollectionAtParagraph } from "@milo-platform/editor/slash-commands";
 
 const state = (text, { empty = true, depth = 1, type = "paragraph", offset = text.length } = {}) => ({
     selection: { empty, $from: {
@@ -31,4 +31,13 @@ test("slash execution rejects stale matches, read-only state and invalid referen
     assert.equal(executeSlash(editor, match, "code"), false);
     assert.equal(executeSlash({ isEditable: false, state: state("/") }, match, "code"), false);
     assert.equal(executeSlashReference({ isEditable: true, state: state("/") }, match, "https://example.test", "x"), false);
+});
+
+test("collection slash discovery and early rejection", () => {
+    assert.deepEqual(filterSlash("collection", labels), ["collection"]);
+    assert.deepEqual(filterSlash("коллекция", {...labels, collection:"Коллекция"}), ["collection"]);
+    const match = matchSlash(state("/collection"));
+    assert.equal(insertCollectionAtParagraph({isEditable:true,state:state("/other")}, "a".repeat(32), null, match), false);
+    assert.equal(insertCollectionAtParagraph({isEditable:false,state:state("/collection")}, "a".repeat(32), null, match), false);
+    assert.equal(insertCollectionAtParagraph({isEditable:true,state:state("/collection")}, "bad", null, match), false);
 });

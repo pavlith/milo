@@ -197,5 +197,9 @@
     "rollupCountUnique": "COUNT UNIQUE",
     "embedPreview": "Collection preview",
     "embedViewMissing": "Saved view is unavailable",
-    "embedMore": "More records are available in the collection"
+    "embedMore": "More records are available in the collection",
+    "embedInsert": "Embed collection",
+    "embedChoose": "Choose collection",
+    "embedChooseView": "Choose view",
+    "embedInsertFailed": "Could not insert. Cancel and select the insertion point again."
 }

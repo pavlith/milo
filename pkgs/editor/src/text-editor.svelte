@@ -17,13 +17,14 @@
 <script lang="ts">
     import { Editor } from "@tiptap/core";
     import { NodeSelection } from "@tiptap/pm/state";
-    import { onMount, untrack } from "svelte";
+    import { onMount, untrack, type Snippet } from "svelte";
+    import type { EditorState } from "@tiptap/pm/state";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
     import { validReference, validCollectionEmbed } from "./extensions.ts";
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
     import { validBlockID } from "@milo-platform/editor/blocks";
-    import { matchSlash, filterSlash, moveSlash, executeSlash, executeSlashReference, type SlashMatch, type SlashCommandID } from "./slash-commands.ts";
+    import { matchSlash, filterSlash, moveSlash, executeSlash, executeSlashReference, insertCollectionAtParagraph, type SlashMatch, type SlashCommandID } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { connectEditor, type EditorHandle } from "@milo-platform/editor/adapter";
     import { emptyDocument, parseDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
@@ -36,10 +37,11 @@
         openReferenceLabel?: string;
         onReady?: () => void;
         mountCollectionEmbed?: CollectionEmbedMount;
-        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string>;
+        collectionPicker?: Snippet<[(collectionId: string, viewId: string | null) => boolean, () => void]>;
+        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, onReady, mountCollectionEmbed }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, onReady, mountCollectionEmbed, collectionPicker }: Props = $props();
     let element: HTMLElement;
     let editor = $state.raw<Editor>();
     let handle = $state.raw<EditorHandle>();
@@ -53,12 +55,14 @@
     let dismissed = $state("");
     let slashIndex = $state(0);
     let pendingReference = $state.raw<SlashMatch>();
+    let pendingCollection = $state.raw<{ instance: Editor; state: EditorState; match?: SlashMatch }>();
     let slash = $derived.by(() => {
         void transaction;
-        return editable && focused && !showReference && editor ? matchSlash(editor.state) : undefined;
+        return editable && focused && !showReference && !pendingCollection && editor ? matchSlash(editor.state) : undefined;
     });
     let slashOptions = $derived(slash && slash.key !== dismissed ? filterSlash(slash.query, labels).filter(id =>
-        id !== "table" || editor?.state.selection.$from.parent.attrs.blockId == null) : []);
+        (id !== "table" || editor?.state.selection.$from.parent.attrs.blockId == null) &&
+        (id !== "collection" || !!collectionPicker && !!labels.collection)) : []);
     let slashOpen = $derived(!!slash && slash.key !== dismissed);
     let selectionIndex = $derived(Math.min(slashIndex, Math.max(0, slashOptions.length - 1)));
 
@@ -71,6 +75,7 @@
     function chooseSlash(id: SlashCommandID) {
         if (!editor || !slash || slash.key === dismissed || !slashOptions.includes(id)) return;
         const match = slash;
+        if (id === "collection") { openCollectionPicker(match); return; }
         if (id === "reference") {
             pendingReference = match;
             showReference = true;
@@ -159,6 +164,35 @@
         }).run();
     }
 
+    function canPickCollection() {
+        void transaction;
+        const selection = editor?.state.selection;
+        return !!editor?.isEditable && !!selection?.empty && selection.$from.depth === 1 &&
+            selection.$from.parent.type.name === "paragraph";
+    }
+    function openCollectionPicker(match?: SlashMatch) {
+        if (!editor || !collectionPicker || !canPickCollection()) return;
+        showReference = false;
+        pendingReference = undefined;
+        pendingCollection = { instance: editor, state: editor.state, match };
+    }
+    function cancelCollectionPicker() {
+        if (pendingCollection?.match) dismissed = pendingCollection.match.key;
+        pendingCollection = undefined;
+        editor?.commands.focus();
+    }
+    function chooseCollection(collectionId: string, viewId: string | null): boolean {
+        const pending = pendingCollection;
+        if (!pending || !editor || pending.instance !== editor || pending.state.doc !== editor.state.doc ||
+            !pending.state.selection.eq(editor.state.selection)) return false;
+        const inserted = insertCollectionAtParagraph(editor, collectionId, viewId, pending.match);
+        if (inserted) {
+            pendingCollection = undefined;
+            editor.commands.focus();
+        }
+        return inserted;
+    }
+
     function cancelReference() {
         if (pendingReference) dismissed = pendingReference.key;
         pendingReference = undefined;
@@ -197,6 +231,7 @@
                 const extensions = [...editorKit(mount ? hostedCollectionEmbed(mount) : undefined), boundedTransactions(() => { failed = true; })];
                 const json = checkedContent(document);
                 instance?.destroy();
+                pendingCollection = undefined;
                 pendingReference = undefined;
                 showReference = false;
                 dismissed = "";
@@ -273,6 +308,7 @@
     $effect(() => {
         handle?.setEditable(editable);
         if (!editable) {
+            pendingCollection = undefined;
             pendingReference = undefined;
             showReference = false;
         }
@@ -300,13 +336,20 @@
                 <Button size="sm" variant="ghost" onclick={() => editor?.chain().focus().addRowAfter().run()}>{labels.addRow}</Button>
                 <Button size="sm" variant="ghost" onclick={() => editor?.chain().focus().deleteTable().run()}>{labels.deleteTable}</Button>
             {/if}
-            <Button size="sm" variant="ghost" disabled={!editor} aria-expanded={showReference} onclick={() => { if (showReference) cancelReference(); else { pendingReference = undefined; showReference = true; } }}>{labels.reference}</Button>
+            <Button size="sm" variant="ghost" disabled={!editor || !!pendingCollection} aria-expanded={showReference} onclick={() => { if (showReference) cancelReference(); else { pendingReference = undefined; showReference = true; } }}>{labels.reference}</Button>
+            {#if collectionPicker && labels.collection}
+                <Button size="sm" variant="ghost" disabled={!canPickCollection() || showReference} aria-expanded={!!pendingCollection}
+                    onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => pendingCollection ? cancelCollectionPicker() : openCollectionPicker()}>{labels.collection}</Button>
+            {/if}
             {#if onOpenReference && openReferenceLabel}
                 <Button size="sm" variant="ghost" disabled={!selectedReference()} onclick={openSelectedReference}>{openReferenceLabel}</Button>
             {/if}
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().undo().run()}>{labels.undo}</Button>
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().redo().run()}>{labels.redo}</Button>
         </Toolbar>
+        {#if pendingCollection && collectionPicker}
+            {@render collectionPicker(chooseCollection, cancelCollectionPicker)}
+        {/if}
         {#if showReference}
             <div class="reference-fields">
                 <label>{labels.referenceAddress}<Input bind:value={referenceAddress} placeholder="milo://owner/type/id" maxlength={419} /></label>

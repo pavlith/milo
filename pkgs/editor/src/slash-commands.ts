@@ -1,7 +1,7 @@
 import type { ChainedCommands, Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import type { EditorState } from "@tiptap/pm/state";
-import { validReference } from "./extensions.ts";
+import { validReference, validCollectionEmbed } from "./extensions.ts";
 
 export const slashCommands = [
     { id: "paragraph", keywords: "paragraph text" },
@@ -14,6 +14,7 @@ export const slashCommands = [
     { id: "code", keywords: "code block" },
     { id: "table", keywords: "table rows columns" },
     { id: "reference", keywords: "reference link resource" },
+    { id: "collection", keywords: "collection embed database коллекция коллекцию база данных" },
 ] as const;
 
 export type SlashCommandID = typeof slashCommands[number]["id"];
@@ -35,10 +36,10 @@ export function matchSlash(state: Pick<EditorState, "selection">): SlashMatch | 
     return { from, to, query: match[1], key: from + ":" + to + ":" + text };
 }
 
-export function filterSlash(query: string, labels: Record<SlashCommandID, string>): SlashCommandID[] {
+export function filterSlash(query: string, labels: Record<Exclude<SlashCommandID, "collection">, string> & { collection?: string }): SlashCommandID[] {
     const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
     return slashCommands.filter(item => {
-        const haystack = (item.keywords + " " + labels[item.id]).toLocaleLowerCase();
+        const haystack = (item.keywords + " " + (labels[item.id] ?? "")).toLocaleLowerCase();
         return terms.every(term => haystack.includes(term));
     }).map(item => item.id);
 }
@@ -56,7 +57,7 @@ function begin(chain: ChainedCommands, match: SlashMatch): ChainedCommands {
         .deleteRange({ from: match.from, to: match.to });
 }
 
-function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<SlashCommandID, "reference">, blockId: unknown) {
+function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection">, blockId: unknown) {
     const commands = begin(chain, match);
     // Keep an existing text-block ID on text-type changes. A table insertion
     // replaces the draft paragraph; document-level deletion policy is D02.
@@ -75,7 +76,7 @@ function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<Sla
 
 // Recheck the live selection rather than executing an old UI range. Dry-run
 // the chain first; actual deletion and formatting share one transaction.
-export function executeSlash(editor: Editor, match: SlashMatch, id: Exclude<SlashCommandID, "reference">): boolean {
+export function executeSlash(editor: Editor, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection">): boolean {
     if (!current(editor, match)) return false;
     const blockId = editor.state.selection.$from.parent.attrs.blockId ?? null;
     // Do not silently discard a persistent text block ID to create a table.
@@ -89,4 +90,30 @@ export function executeSlashReference(editor: Editor, match: SlashMatch, uri: st
     const node = { type: "resourceReference", attrs: { uri, label } };
     if (!begin(editor.can().chain(), match).insertContent(node).run()) return false;
     return begin(editor.chain(), match).insertContent(node).run();
+}
+
+// Insert at a top-level paragraph boundary. An existing text identity is
+// retained even when the slash query is the paragraph's entire content.
+export function insertCollectionAtParagraph(editor: Editor, collectionId: string, viewId: string | null, match?: SlashMatch): boolean {
+    if (!editor.isEditable || !validCollectionEmbed(collectionId, viewId) || (match && !current(editor, match))) return false;
+    const { selection, schema } = editor.state;
+    const { $from } = selection;
+    if (!selection.empty || $from.depth !== 1 || $from.parent.type.name !== "paragraph") return false;
+    const node = schema.nodes.collectionEmbed.create({ collectionId, viewId });
+    const from = $from.before(), to = $from.after();
+    const before = editor.state.doc;
+    const accepted = editor.commands.command(({ tr, dispatch }) => {
+        if (dispatch) {
+            closeHistory(tr);
+            if ($from.parent.attrs.blockId == null && (match || !$from.parent.content.size)) {
+                tr.replaceWith(from, to, node);
+            } else {
+                if (match) tr.delete(match.from, match.to);
+                tr.insert(tr.mapping.map(to), node);
+            }
+            tr.scrollIntoView();
+        }
+        return true;
+    });
+    return accepted && !editor.state.doc.eq(before);
 }

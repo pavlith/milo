@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount, untrack, mount, unmount, getAllContexts } from "svelte";
     import EmbeddedCollection from "./embedded-collection.svelte";
+    import CollectionPicker from "./collection-picker.svelte";
     import type { CollectionClient } from "./collections";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
@@ -29,7 +30,7 @@
         addRow: t("addRow"), deleteTable: t("deleteTable"), undo: t("undo"), redo: t("redo"), invalid: t("invalid"),
         reference: t("reference"), referenceAddress: t("referenceAddress"), referenceLabel: t("referenceLabel"),
         insertReference: t("insertReference"), paragraph: t("paragraph"), heading1: t("heading1"), heading2: t("heading2"),
-        heading3: t("heading3"), slashMenu: t("slashMenu"), slashEmpty: t("slashEmpty"), cancel: t("cancel"),
+        heading3: t("heading3"), collection: t("embedInsert"), slashMenu: t("slashMenu"), slashEmpty: t("slashEmpty"), cancel: t("cancel"),
     });
     let ref = $state.raw<Ref>();
     let title = $state("");
@@ -319,7 +320,11 @@
             </div>
         {/if}
         {#if referenceFailed}<p role="alert">{t("referenceFailed")}</p>{/if}
-        <TextEditor {mountCollectionEmbed} bind:this={textEditor} bind:content editable={!busy} {labels} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")} />
+        <TextEditor {mountCollectionEmbed} bind:this={textEditor} bind:content editable={!busy} {labels} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
+            {#snippet collectionPicker(choose, cancel)}
+                <CollectionPicker client={collections} {locale} {choose} {cancel} />
+            {/snippet}
+        </TextEditor>
     {:else if status === "failed"}
         <Button size="sm" onclick={load}>{t("retry")}</Button>
     {/if}

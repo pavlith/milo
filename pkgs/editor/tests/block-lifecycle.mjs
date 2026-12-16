@@ -1,7 +1,8 @@
+import { matchSlash, insertCollectionAtParagraph } from "../src/slash-commands.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getSchema } from "@tiptap/core";
-import { EditorState } from "@tiptap/pm/state";
+import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { history, undo, redo } from "@tiptap/pm/history";
 import { editorKit, checkedContent } from "../src/schema.ts";
 import { BlockIdentity } from "../src/extensions.ts";
@@ -59,4 +60,29 @@ test("a draft copy without HTML identity receives a new ID at save", () => {
     assert.deepEqual([...blockIDs(copied)], [first, third]);
     checkedContent(copied);
     assert.throws(() => checkedContent({ version: 1, content: stateFor(paragraph(first, "original"), paragraph(first, "copy")).doc.toJSON() }));
+});
+
+
+test("collection slash preserves persistent text identity and removes only the query", () => {
+    for (const blockId of [null, first]) {
+        const node = paragraph(blockId, "/collection");
+        const doc = schema.nodes.doc.create(null, [node]);
+        let current = EditorState.create({schema,doc,selection:TextSelection.create(doc,node.nodeSize-1)});
+        const editor = {
+            isEditable:true,
+            get state() { return current; },
+            commands:{command(fn) {
+                const tr = current.tr;
+                const result = fn({tr,dispatch:()=>{}});
+                if (result) current = current.apply(tr);
+                return result;
+            }},
+        };
+        assert.equal(insertCollectionAtParagraph(editor,second,null,matchSlash(current)),true);
+        assert.equal(current.doc.lastChild.type.name,"collectionEmbed");
+        assert.equal(current.doc.lastChild.attrs.collectionId,second);
+        assert.equal(current.doc.textContent,"");
+        assert.equal(current.doc.childCount,blockId ? 2 : 1);
+        if (blockId) assert.equal(current.doc.firstChild.attrs.blockId,blockId);
+    }
 });
