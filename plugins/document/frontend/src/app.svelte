@@ -22,7 +22,7 @@
         {@const collections = collectionClient(bridge)}
         {#if bridge.surface.kind === "view"}
             <Sidebar {client} {collections} {locale} activeCollection={resources.find(item => item.id === owner + ".collection-editor")?.resource} active={resources.find(item => item.id === owner + ".editor")?.resource}
-                onDataChanged={bridge.onDataChanged} onRefresh={bridge.onRefresh} />
+                onDataChanged={bridge.onDataChanged} onRefresh={bridge.onRefresh} onChanged={bridge.dataChanged} />
         {:else if bridge.surface.id === owner + ".collection-editor" && bridge.surface.resource}
             {#key bridge.surface.resource}
                 <CollectionEditor client={collections} documents={client} {locale} resource={bridge.surface.resource} onResourceAnchor={bridge.onResourceAnchor}
