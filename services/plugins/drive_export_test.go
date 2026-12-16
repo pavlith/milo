@@ -75,3 +75,37 @@ func TestDriveExportAndBundledRegistration(t *testing.T) {
 		t.Fatal("export from inactive session accepted")
 	}
 }
+
+func TestTaskCatalogQueriesThroughWorkbench(t *testing.T) {
+	bundle := testBundle()
+	bundle.Manifest.ID = taskBackend.ID
+	bundle.Manifest.Permissions = []string{"data.query"}
+	bundle.Backend = taskBackend.Handler
+	host, _ := testHost(t, func(dir string, services Services) *Host {
+		host, err := newBundled(dir, services, nil, "android-arm64", []Bundle{bundle})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return host
+	})
+	bridge := NewWorkbench(host)
+	lease, err := bridge.Prepare(t.Context(), taskBackend.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bridge.Commit(t.Context(), taskBackend.ID, lease.Session); err != nil {
+		t.Fatal(err)
+	}
+	for _, query := range []string{"project-catalog", "status-catalog", "label-catalog", "saved-views", "status-counts", "get-view"} {
+		t.Run(query, func(t *testing.T) {
+			input := "{}"
+			if query == "get-view" {
+				input = `{"id":"00000000000000000000000000000001"}`
+			}
+			payload := fmt.Sprintf(`{"id":%q,"input":%s}`, taskBackend.ID+"."+query, input)
+			if response := bridge.Call(t.Context(), taskBackend.ID, lease.Session, "data.query", payload); response.Error != nil {
+				t.Fatal(response.Error)
+			}
+		})
+	}
+}

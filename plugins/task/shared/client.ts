@@ -100,11 +100,11 @@ export function taskClient(transport: OwnedTransport) {
         setPreferences: (layout: "list" | "board") => query<{ layout: "list" | "board" }>("preferences", { layout }),
         list: (input: Filters, after = "", signal?: AbortSignal) =>
             query<{ items: Task[]; next: string }>("list", { ...input, after, today: input.scope ? localDate() : "" }, signal),
-        statusCounts: (input: Filters, signal?: AbortSignal) => query<Record<string, number>>("statusCounts", { ...input, today: input.scope ? localDate() : "" }, signal),
+        statusCounts: (input: Filters, signal?: AbortSignal) => query<Record<string, number>>("status-counts", { ...input, today: input.scope ? localDate() : "" }, signal),
         get: (id: string, signal?: AbortSignal) => query<Task | null>("get", { id }, signal),
         projects: () => query<string[]>("projects"),
-        projectCatalog: (signal?: AbortSignal) => query<Project[]>("projectCatalog", {}, signal),
-        statusCatalog: (signal?: AbortSignal) => query<StatusDefinition[]>("statusCatalog", {}, signal),
+        projectCatalog: (signal?: AbortSignal) => query<Project[]>("project-catalog", {}, signal),
+        statusCatalog: (signal?: AbortSignal) => query<StatusDefinition[]>("status-catalog", {}, signal),
         createProject: (name: string) => mutate("project-create", { id: resourceID(), name }),
         renameProject: (project: Project, name: string) => mutate("project-rename", { id: project.id, expectedName: project.name, name }),
         deleteProject: (project: Project) => mutate("project-delete", project),
@@ -112,13 +112,13 @@ export function taskClient(transport: OwnedTransport) {
         editStatus: (status: StatusDefinition, name: string, category: StatusCategory) => mutate("status-edit",
             { id: status.id, name, category, expectedName: status.name, expectedCategory: status.category }),
         deleteStatus: (status: StatusDefinition) => mutate("status-delete", { id: status.id, name: status.name, category: status.category }),
-        labelCatalog: (signal?: AbortSignal) => query<Label[]>("labelCatalog", {}, signal),
+        labelCatalog: (signal?: AbortSignal) => query<Label[]>("label-catalog", {}, signal),
         createLabel: (name: string, color: LabelColor) => mutate("label-create", { id: resourceID(), name, color }),
         editLabel: (label: Label, name: string, color: LabelColor) => mutate("label-edit",
             { id: label.id, name, color, expectedName: label.name, expectedColor: label.color }),
         deleteLabel: (label: Label) => mutate("label-delete", label),
-        savedViews: (signal?: AbortSignal) => query<SavedView[]>("savedViews", {}, signal),
-        getView: (id: string, signal?: AbortSignal) => query<SavedView | null>("getView", { id }, signal),
+        savedViews: (signal?: AbortSignal) => query<SavedView[]>("saved-views", {}, signal),
+        getView: (id: string, signal?: AbortSignal) => query<SavedView | null>("get-view", { id }, signal),
         createView: async (name: string, config: ViewConfig) => {
             const id = resourceID();
             await mutate("view-save", { id, revision: 0, name, config });

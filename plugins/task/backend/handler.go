@@ -16,46 +16,46 @@ type taskID struct {
 func Handler() milo.Handler {
 	return local.Handler(ID, Open, local.Operations[*Store]{
 		Actions: map[string]func(*Store, context.Context, map[string]string) error{
-			"save":           local.ActionJSON((*Store).Save),
-			"status":         local.ActionJSON((*Store).SetStatus),
-			"delete":         local.ActionJSON((*Store).Delete),
-			"project-create": local.ActionJSON((*Store).CreateProject),
-			"project-rename": local.ActionJSON((*Store).RenameProject),
-			"project-delete": local.ActionJSON((*Store).DeleteProject),
-			"status-create":  local.ActionJSON((*Store).CreateStatus),
-			"status-edit":    local.ActionJSON((*Store).EditStatus),
-			"status-delete":  local.ActionJSON((*Store).DeleteStatus),
-			"label-create":   local.ActionJSON((*Store).CreateLabel),
-			"label-edit":     local.ActionJSON((*Store).EditLabel),
-			"label-delete":   local.ActionJSON((*Store).DeleteLabel),
-			"move":           local.ActionJSON((*Store).Move),
-			"view-save":      local.ActionJSON((*Store).SaveView),
-			"view-delete":    local.ActionJSON((*Store).DeleteView),
-			"patch":          local.ActionJSON((*Store).PatchTasks),
-			"relation-add":   local.ActionJSON((*Store).AddRelation),
+			"save":            local.ActionJSON((*Store).Save),
+			"status":          local.ActionJSON((*Store).SetStatus),
+			"delete":          local.ActionJSON((*Store).Delete),
+			"project-create":  local.ActionJSON((*Store).CreateProject),
+			"project-rename":  local.ActionJSON((*Store).RenameProject),
+			"project-delete":  local.ActionJSON((*Store).DeleteProject),
+			"status-create":   local.ActionJSON((*Store).CreateStatus),
+			"status-edit":     local.ActionJSON((*Store).EditStatus),
+			"status-delete":   local.ActionJSON((*Store).DeleteStatus),
+			"label-create":    local.ActionJSON((*Store).CreateLabel),
+			"label-edit":      local.ActionJSON((*Store).EditLabel),
+			"label-delete":    local.ActionJSON((*Store).DeleteLabel),
+			"move":            local.ActionJSON((*Store).Move),
+			"view-save":       local.ActionJSON((*Store).SaveView),
+			"view-delete":     local.ActionJSON((*Store).DeleteView),
+			"patch":           local.ActionJSON((*Store).PatchTasks),
+			"relation-add":    local.ActionJSON((*Store).AddRelation),
 			"relation-remove": local.ActionJSON((*Store).RemoveRelation),
 		},
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
-			"list":        local.DataJSON((*Store).List),
-			"statusCounts": local.DataJSON((*Store).StatusCounts),
-			"relations": local.DataJSON(func(s *Store, ctx context.Context, req taskID) ([]Relation, error) { return s.Relations(ctx, req.ID) }),
-			"preferences": local.DataJSON((*Store).Preferences),
+			"list":          local.DataJSON((*Store).List),
+			"status-counts": local.DataJSON((*Store).StatusCounts),
+			"relations":     local.DataJSON(func(s *Store, ctx context.Context, req taskID) ([]Relation, error) { return s.Relations(ctx, req.ID) }),
+			"preferences":   local.DataJSON((*Store).Preferences),
 			"get": local.DataJSON(func(s *Store, ctx context.Context, request taskID) (*Task, error) {
 				return s.Get(ctx, request.ID)
 			}),
-			"projectCatalog": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]Project, error) {
+			"project-catalog": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]Project, error) {
 				return s.ProjectCatalog(ctx)
 			}),
-			"statusCatalog": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]Status, error) {
+			"status-catalog": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]Status, error) {
 				return s.StatusCatalog(ctx)
 			}),
-			"labelCatalog": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]Label, error) {
+			"label-catalog": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]Label, error) {
 				return s.LabelCatalog(ctx)
 			}),
-			"savedViews": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]SavedView, error) {
+			"saved-views": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]SavedView, error) {
 				return s.SavedViews(ctx)
 			}),
-			"getView": local.DataJSON(func(s *Store, ctx context.Context, request taskID) (*SavedView, error) {
+			"get-view": local.DataJSON(func(s *Store, ctx context.Context, request taskID) (*SavedView, error) {
 				return s.GetView(ctx, request.ID)
 			}),
 			"projects": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]string, error) {
