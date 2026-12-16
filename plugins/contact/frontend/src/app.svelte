@@ -11,6 +11,7 @@
     import { translator } from "../../shared/i18n";
     import EditorDialog from "./editor-dialog.svelte";
     import ContactDetailDialog from "./contact-detail-dialog.svelte";
+    import Inspector from "./inspector.svelte";
     import Sidebar from "./sidebar.svelte";
 
     let resources = $state.raw<readonly ActiveResource[]>([]);
@@ -41,7 +42,7 @@
                 {#if bridge.surface.id === "pavlith.contact.view-dialog"}
                     <ContactDetailDialog {client} {locale} resource={bridge.surface.resource ?? ""}
                         onStatus={bridge.setDialogStatus} cancel={bridge.requestDialogClose}
-                        onDataChanged={bridge.onDataChanged}
+                        onDataChanged={bridge.onDataChanged} notify={bridge.notify}
                         saved={(id, name) => bridge.updateResourceTitles("pavlith.contact.editor", id, contactTitle(name))} />
                 {:else}
                     <EditorDialog {client} {locale} surface={bridge.surface} onStatus={bridge.setDialogStatus}
@@ -52,12 +53,15 @@
                         }} cancel={bridge.requestDialogClose} />
                 {/if}
             </ModalLayout>
+        {:else if bridge.surface.kind === "view" && bridge.surface.id === "pavlith.contact.inspector"}
+            <Inspector {bridge} {client} {locale} resource={resources[0]?.resource} />
         {:else if bridge.surface.kind === "view"}
             <Sidebar onGroupRemoved={(id) => bridge.closeResource("pavlith.contact.browser", "group:" + id, "all")} {client} {locale} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
                 presentation={{ initial: bridge.surfaceState, save: bridge.setSurfaceState }}
                 active={resources.find((item) => item.id === "pavlith.contact.browser")?.resource} />
         {:else if bridge.surface.id === "pavlith.contact.browser"}
             <ContactList {client} {locale} resource={bridge.surface.resource} columnStorage={bridge.columnStorage}
+                onSelectEntity={bridge.setViewSelection}
                 presentation={{ initial: bridge.surfaceState, save: bridge.setSurfaceState }}
                 onGroupRemoved={(id) => bridge.closeResource("pavlith.contact.browser", "group:" + id, "all")}
                 onContactsRemoved={async (ids) => {

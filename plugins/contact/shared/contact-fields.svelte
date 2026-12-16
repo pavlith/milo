@@ -37,6 +37,13 @@
     {#if contact.kind === "person"}
         <FormField label={t("organization")} disabled={busy}>
             {#snippet children(field)}
+            {#if focusName}
+                <ContactPicker {client} {t} kind="organization"
+                    trigger={{ id: field.id, text: organization || t("searchOrg"), disabled: busy,
+                        clearLabel: t("remove") + " · " + t("organization"),
+                        clear: contact.organization ? () => { contact.organization = ""; organization = ""; } : undefined }}
+                    select={(item) => { contact.organization = item.id; organization = item.name; }} />
+            {:else}
             <div class="contact-organization-control">
                 <Popover.Root bind:open={pickerOpen}>
                     <Popover.Trigger id={field.id} disabled={focusName && busy} aria-haspopup="dialog" class={buttonVariants({ variant: "outline", class: "contact-org-trigger" })}>
@@ -57,6 +64,7 @@
                     </Button>
                 {/if}
             </div>
+            {/if}
             {/snippet}
         </FormField>
         <FormField label={t("jobTitle")} disabled={busy}>

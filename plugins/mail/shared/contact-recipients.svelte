@@ -6,8 +6,8 @@
     import type { Translate } from "./i18n";
     import { recipientText, replaceRecipient } from "./recipients";
 
-    let { api, t, value, change, active }: {
-        api: ContactRecipients; t: Translate; value: string; change: (value: string) => void; active: boolean;
+    let { api, t, value, change, active, mobile = false }: {
+        api: ContactRecipients; t: Translate; value: string; change: (value: string) => void; active: boolean; mobile?: boolean;
     } = $props();
     let picker = $state(false);
     let completed = $state("");
@@ -36,18 +36,24 @@
 {#if picker}
     <div class="mail-stack">
         <ObjectSearchBox label={t("searchContacts")} clearLabel={t("clearSearch")} minimum={2} {load} {keyOf}
+            selection={mobile ? undefined : {
+                items: selected, label: (item) => item.name, removeLabel: (item) => t("removeRecipient") + " " + item.name,
+                remove: (item) => { selected = selected.filter((current) => current !== item); },
+            }}
+            loading={mobile ? undefined : t("loading")}
+            retry={mobile ? undefined : t("retry")}
             empty={t("noContactsFound")} failed={t("contactsUnavailable")} select={(item) => {
                 if (!selected.some((current) => current.email.toLowerCase() === item.email.toLowerCase()))
                     selected = [...selected, item];
             }}>
             {#snippet result(item)}{item.name} · {item.email}{/snippet}
         </ObjectSearchBox>
-        <div class="mail-flex">
+        {#if mobile}<div class="mail-flex">
             {#each selected as item (keyOf(item))}
                 <Button variant="outline" aria-label={t("removeRecipient") + " " + item.name}
                     onclick={() => { selected = selected.filter((current) => current !== item); }}>{item.name} ×</Button>
             {/each}
-        </div>
+        </div>{/if}
         <Button variant="outline" disabled={!selected.length} onclick={() => apply(recipientText(value, selected.map((item) => item.email)))}>
             {t("addRecipients")}
         </Button>

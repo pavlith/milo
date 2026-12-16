@@ -51,16 +51,16 @@
         saveViewState(preferences, next);
     }
 
+    const selectedTab = $derived(activeTab(editor.groups.find(({ id }) => id === editor.focusedGroupId)));
     const sidebars = $derived.by(() => {
         $actions;
-        return sidebarLayout(views, activities, viewState, actions.context());
+        return sidebarLayout(views, activities, viewState, actions.context(), selectedTab);
     });
     let selection = $state.raw(loadContributionSelection(activityStorageKey, preferences));
     let activity = $derived(selectedActivity(activities, selection));
     const firstWithViews = $derived(activities.find(({ id }) => sidebars.primary.has(id)));
     const primaryViews = $derived(activity ? sidebars.primary.get(activity.id) ?? [] : []);
     const secondaryViews = $derived(sidebars.secondary);
-    const selectedTab = $derived(activeTab(editor.groups.find(({ id }) => id === editor.focusedGroupId)));
 
     function locationFor(id: string): SidebarLocation | undefined {
         if (sidebars.primary.has(id)) return "primary";

@@ -136,5 +136,7 @@
     "mergeWarning": "The duplicate will be removed. Review the changes before merging.",
     "savedChanges": "Changes saved.",
     "confirmNamedContact": "Delete “{0}” from Contacts? This action cannot be undone.",
-    "confirmContactCount": "Delete the selected contacts ({0})? This action cannot be undone."
+    "confirmContactCount": "Delete the selected contacts ({0})? This action cannot be undone.",
+    "selectDetails": "Open a contact to see its details.",
+    "filterInView": "Filter this view"
 }

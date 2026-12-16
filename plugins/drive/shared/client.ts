@@ -19,7 +19,7 @@ export function driveClient(transport: OwnedTransport, exportDrive?: (id: string
     return {
         list: (input: { parent: string; search: string; trash: boolean; global?: boolean }, after = "", signal?: AbortSignal) =>
             query<Directory>("list", { ...input, after }, signal),
-        entry: (id: string) => query<Entry>("entry", { id }),
+        entry: (id: string, signal?: AbortSignal) => query<Entry>("entry", { id }, signal),
         versions: (id: string, before = 0, signal?: AbortSignal) =>
             query<{ items: Version[]; next: number }>("versions", { id, before }, signal),
         read: async (id: string, version: number, size: number, signal: AbortSignal) => {

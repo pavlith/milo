@@ -16,6 +16,7 @@
         "action.register",
         "action.invoke",
         "data.query",
+        "notify.publish",
         "search.register",
         "integration.call",
         "integration.provide"
@@ -40,6 +41,12 @@
                 "titleKey": "contacts",
                 "region": "primary",
                 "activity": "pavlith.contact.activity"
+            },
+            {
+                "id": "pavlith.contact.inspector",
+                "title": "Details",
+                "titleKey": "details",
+                "region": "secondary"
             }
         ],
         "editors": [

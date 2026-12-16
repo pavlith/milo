@@ -1,7 +1,13 @@
+export interface TableSort {
+    column: string;
+    direction: "ascending" | "descending";
+}
+
 export interface ColumnState {
     version: 1;
     order: string[];
     hidden: string[];
+    sort?: TableSort;
 }
 
 export interface ColumnStorage {
@@ -16,8 +22,13 @@ function ids(value: unknown): value is string[] {
 
 export function parseColumnState(value: unknown): ColumnState | undefined {
     if (!value || typeof value !== "object") return;
-    const { version, order, hidden } = value as Partial<ColumnState>;
-    if (version === 1 && ids(order) && ids(hidden)) return { version, order, hidden };
+    const { version, order, hidden, sort } = value as Partial<ColumnState>;
+    if (version !== 1 || !ids(order) || !ids(hidden)) return;
+    if (sort && typeof sort.column === "string" && sort.column &&
+        (sort.direction === "ascending" || sort.direction === "descending")) {
+        return { version, order, hidden, sort: { column: sort.column, direction: sort.direction } };
+    }
+    return { version, order, hidden };
 }
 
 export function loadColumns(storage: ColumnStorage | undefined, tableId: string) {

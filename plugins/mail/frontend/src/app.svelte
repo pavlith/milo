@@ -6,6 +6,7 @@
     import { composerId, inboxId, mailClient, messageId, type Folder, type Locale, type MailClient, type Message as MailMessage } from "../../shared/client";
     import { folderLabel, translator } from "../../shared/i18n";
     import { folderIcon } from "../../shared/folder-icon";
+    import Inspector from "./inspector.svelte";
     import Sidebar from "./sidebar.svelte";
     import { activeMailboxFolder } from "../../shared/sidebar-selection";
     import StatusBar from "./status-bar.svelte";
@@ -58,10 +59,12 @@
 </script>
 
 <Surface onConnected={initialize}>
-    {#snippet children(_bridge, locale)}
+    {#snippet children(bridge, locale)}
         {@const t = translator(locale)}
         {#if client && surface}
-            {#if surface.kind === "view"}
+            {#if surface.id === "pavlith.mail.inspector"}
+                <Inspector {bridge} {client} {locale} active={resources[0]} />
+            {:else if surface.kind === "view"}
                 <Sidebar {client} {locale} {subscribeRefresh} activeFolder={activeMailboxFolder(resources, inboxId, messageId)}
                     activeDraft={resources.find(({ id }) => id === composerId)?.resource} />
             {:else if surface.kind === "settings"}
@@ -69,11 +72,12 @@
             {:else if surface.kind === "statusItem"}
                 <StatusBar {client} {locale} />
             {:else if surface.id === composerId && surface.resource}
-                <Composer {client} {locale} id={surface.resource} onDirty={setResourceDirty} onTitle={(subject) => setResourceTitle?.({en:subject || translator("en")("compose"),ru:subject || translator("ru")("compose")},"mail")} />
+                <Composer {client} {locale} id={surface.resource} onDirty={setResourceDirty}
+                    onDelivery={(ok, title) => { bridge.dataChanged(); void bridge.notify({ severity: ok ? "success" : "error", title }).catch(() => {}); }} onTitle={(subject) => setResourceTitle?.({en:subject || translator("en")("compose"),ru:subject || translator("ru")("compose")},"mail")} />
             {:else if surface.id === messageId}
-                <Message {client} {locale} resource={surface.resource} onLoaded={titleMessage} />
+                <Message {client} {locale} resource={surface.resource} onLoaded={titleMessage} onDataChanged={bridge.dataChanged} />
             {:else if folder}
-                <Inbox {client} {locale} {folder} selectedMessage={resources.find(({ id }) => id === messageId)?.resource} />
+                <Inbox {client} {locale} {folder} onDataChanged={bridge.dataChanged} selectedMessage={resources.find(({ id }) => id === messageId)?.resource} />
             {:else if folderFailed || folder === null}
                 <div class="mail-ui milo-form mail-chrome mail-stack">
                     <ErrorState class="mail-error" message={t(folderFailed ? "foldersFailed" : "folderMissing")}>

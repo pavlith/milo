@@ -9,15 +9,16 @@
     import { PageStatus } from "@milo-platform/view/page-status";
     import { Textarea } from "@milo-platform/ui/textarea";
     import { Button } from "@milo-platform/ui/button";
-    import { FormField } from "@milo-platform/ui/form-field";
+    import { FormField, FormRow, FormSection, ModalForm } from "@milo-platform/ui/form-field";
     import { ValueSelector } from "@milo-platform/view/filters";
     import { ListView, ListItem } from "@milo-platform/view/list";
     import { paged } from "@milo-platform/view/pagination";
     import { filters, newTask, priorities, statuses, taskResource, type Task, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource, mobile = false, onDirty, onTitle }: {
+    let { client, locale, resource, mobile = false, onDirty, onTitle, onDataChanged, notify }: {
         client: TaskClient; locale: Locale; resource: string; mobile?: boolean;
+        onDataChanged?: () => void; notify?: (ok: boolean) => void;
         onDirty: (value: boolean) => void; onTitle: (value: { en: string; ru: string }) => void;
     } = $props();
     let t = $derived(translator(locale));
@@ -29,6 +30,7 @@
     let warning = $state(false);
     let revision = 0;
     let confirm: ConfirmDialog;
+    let discard = $state<ConfirmDialog>();
     let surface: HTMLElement;
     const children = paged(
         (after, signal) => client.list({ ...filters(), parent: task?.id ?? "" }, after, signal),
@@ -87,8 +89,15 @@
             const saved = await client.get(value.id);
             if (current !== revision || !saved) return;
             assign(saved);
+            onDataChanged?.();
+            notify?.(true);
             void children.refresh();
-        } catch { if (current === revision) warning = true; }
+        } catch {
+            if (current === revision) {
+                warning = true;
+                notify?.(false);
+            }
+        }
         finally { if (current === revision) busy = false; }
     }
     async function remove() {
@@ -101,6 +110,7 @@
             if (current !== revision) return;
             assign(undefined);
             onDirty(false);
+            onDataChanged?.();
         } finally { if (current === revision) busy = false; }
     }
     async function open(id: string, fresh = false) {
@@ -121,31 +131,29 @@
     {:else}
         {@const current = task}
         {#if warning}<ErrorState message={t("actionFailed")} />{/if}
-        <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); void save(); }}>
-            <fieldset class="plugin-stack" disabled={busy}>
-                <FormField label={t("name")} required>
-                    {#snippet children(field)}<Input {...field} type="text" maxlength={220} bind:value={current.title} />{/snippet}
-                </FormField>
-                <Toolbar aria-label={t("task")}>
-                    <ValueSelector label={t("status")} value={current.status} options={statusOptions} change={(value) => { current.status = value; }} />
-                    <ValueSelector label={t("priority")} value={current.priority} options={priorityOptions} change={(value) => { current.priority = value; }} />
-                    <FormField label={t("due")}>
-                    {#snippet children(field)}<Input {...field} type="date" bind:value={current.due} />{/snippet}
-                    </FormField>
+        {#if mobile}
+            <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); void save(); }}>
+                <fieldset class="plugin-stack" disabled={busy}>
+                    {@render fields(current)}
+                </fieldset>
+                <Toolbar aria-label={t("actions")}>
+                    <Button type="submit" variant="primary" disabled={busy || (!dirty && !!current.revision)}>{t("save")}</Button>
+                    {#if dirty && current.revision}<Button variant="outline" disabled={busy} onclick={load}>{t("discard")}</Button>{/if}
+                    {#if current.revision}<Button variant="outline" disabled={busy} aria-haspopup="dialog" onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirm.show(event.currentTarget)}>{t("remove")}</Button>{/if}
                 </Toolbar>
-                <FormField label={t("project")}>
-                    {#snippet children(field)}<Input {...field} type="text" maxlength={120} bind:value={current.project} />{/snippet}
-                </FormField>
-                <FormField label={t("notes")}>
-                    {#snippet children(field)}<Textarea {...field} maxlength={3800} rows={6} bind:value={current.notes}></Textarea>{/snippet}
-                </FormField>
-            </fieldset>
-            <Toolbar aria-label={t("actions")}>
-                <Button type="submit" variant="primary" disabled={busy || (!dirty && !!current.revision)}>{t("save")}</Button>
-                {#if dirty && current.revision}<Button variant="outline" disabled={busy} onclick={load}>{t("discard")}</Button>{/if}
-                {#if current.revision}<Button variant="outline" disabled={busy} aria-haspopup="dialog" onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirm.show(event.currentTarget)}>{t("remove")}</Button>{/if}
-            </Toolbar>
-        </form>
+            </form>
+        {:else}
+            <ModalForm variant="editor" submit={(event) => { event.preventDefault(); void save(); }}
+                saveLabel={t("save")} cancelLabel={t("discard")}
+                cancel={dirty && current.revision ? (event) => discard?.show(event.currentTarget) : undefined}
+                disabled={!dirty && !!current.revision} {busy}>
+                <FormSection disabled={busy}>{@render fields(current)}</FormSection>
+                {#snippet actions()}
+                    {#if current.revision}<Button variant="outline" class="text-destructive" disabled={busy} aria-haspopup="dialog"
+                        onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirm.show(event.currentTarget)}>{t("remove")}</Button>{/if}
+                {/snippet}
+            </ModalForm>
+        {/if}
         {#if current.parent}<Button variant="ghost" onclick={() => open(current.parent)}>{t("parent")}</Button>{/if}
         {#if current.revision}
             <section class="plugin-stack" aria-label={t("subtasks")}>
@@ -169,4 +177,33 @@
     <ConfirmDialog bind:this={confirm} title={t("remove")} description={t("confirmRemove")}
         confirmLabel={t("remove")} cancelLabel={t("cancel")} errorMessage={t("actionFailed")}
         confirm={remove} destructive sheet={mobile} fallback={() => surface} />
+    {#if !mobile}
+        <ConfirmDialog bind:this={discard} title={t("discard")} description={t("discardConfirm")}
+            confirmLabel={t("discard")} cancelLabel={t("cancel")} errorMessage={t("actionFailed")}
+            confirm={load} destructive fallback={() => surface} />
+    {/if}
 </section>
+
+{#snippet fields(current: Task)}
+    <FormField label={t("name")} required>
+        {#snippet children(field)}<Input {...field} type="text" maxlength={220} bind:value={current.title} />{/snippet}
+    </FormField>
+    {#if mobile}
+        <Toolbar aria-label={t("task")}>{@render options()}</Toolbar>
+    {:else}
+        <FormRow>{@render options()}</FormRow>
+    {/if}
+    {#snippet options()}
+        <ValueSelector label={t("status")} value={current.status} options={statusOptions} change={(value) => { current.status = value; }} />
+        <ValueSelector label={t("priority")} value={current.priority} options={priorityOptions} change={(value) => { current.priority = value; }} />
+        <FormField label={t("due")}>
+        {#snippet children(field)}<Input {...field} type="date" bind:value={current.due} />{/snippet}
+        </FormField>
+    {/snippet}
+    <FormField label={t("project")}>
+        {#snippet children(field)}<Input {...field} type="text" maxlength={120} bind:value={current.project} />{/snippet}
+    </FormField>
+    <FormField label={t("notes")}>
+        {#snippet children(field)}<Textarea {...field} maxlength={3800} rows={6} bind:value={current.notes}></Textarea>{/snippet}
+    </FormField>
+{/snippet}

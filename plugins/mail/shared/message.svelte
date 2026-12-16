@@ -3,6 +3,7 @@
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { FormField } from "@milo-platform/ui/form-field";
+    import { ContentHeader } from "@milo-platform/ui/section";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { Select } from "@milo-platform/ui/select";
     import { onMount, untrack } from "svelte";
@@ -21,11 +22,13 @@
         locale,
         mobile = false,
         onLoaded,
+        onDataChanged,
     }: {
         client: MailClient;
         resource?: string;
         locale: Locale;
         mobile?: boolean;
+        onDataChanged?: () => void;
         onLoaded?: (message: Message) => void;
     } = $props();
 
@@ -50,6 +53,13 @@
         if (message && !loading && !moved && !(job.current?.kind === "move" && job.current.id === job.lastStarted)) void load(false);
     });
     let ownJob = $derived(job.lastStarted && job.current?.id === job.lastStarted && (job.current.kind === "seen" || job.current.kind === "favorite" || job.current.kind === "move") ? job.current : undefined);
+    let reported: string | undefined;
+    $effect(() => {
+        if (ownJob?.state === "done" && ownJob.id && ownJob.id !== reported) {
+            reported = ownJob.id;
+            onDataChanged?.();
+        }
+    });
     let sender = $derived(senderParts(message?.From ?? ""));
     let body = $state<HTMLParagraphElement>();
     let senderText = $state<HTMLElement>();
@@ -227,18 +237,15 @@
 
 <div class={["mail-ui milo-form mail-reading", mobile && "mail-touch"]}>
     {#if message}
-        <Toolbar class="mail-reader-toolbar" aria-label={t("messageActions")}>
-            <Button variant="ghost" size="icon" class={message.Flagged ? "mail-starred" : ""} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-pressed={!!message.Flagged} disabled={job.busy || moved || failed} onclick={favorite}><Star filled={!!message.Flagged} /></Button>
-            <Button variant="ghost" disabled={job.busy || moved || failed} onclick={() => mark(!message!.Unread)}>{t(message.Unread ? "markRead" : "markUnread")}</Button>
-            <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse(false)}>{t("reply")}</Button>
-            <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse(true)}>{t("forward")}</Button>
-            <Button variant="ghost" disabled={job.busy || moved || failed} onclick={() => chooseDestination()}>{t("move")}</Button>
-            {#if contactAvailable}
-                <Button variant="ghost" disabled={contactBusy} onclick={openContact}>{t(contactFound ? "openContact" : "addContact")}</Button>
-            {/if}
-            <Button variant="ghost" onclick={() => selectText(senderText)} disabled={!message.From}>{t("selectSender")}</Button>
-            <Button variant="ghost" onclick={() => selectText(body)} disabled={!message.TextBody}>{t("selectText")}</Button>
-        </Toolbar>
+        {#if mobile}
+            <Toolbar class="mail-reader-toolbar" aria-label={t("messageActions")}>{@render messageActions(message)}</Toolbar>
+        {:else}
+            <div class="mail-reader-toolbar">
+                <ContentHeader label={t("messageActions")}>
+                    {#snippet actions()}{@render messageActions(message!)}{/snippet}
+                </ContentHeader>
+            </div>
+        {/if}
         {#if contactFailed}<ErrorState class="mail-chrome mail-error" message={t("contactsUnavailable")} />{/if}
         {#if moving && !moved}
             <div class="mail-chrome mail-stack mail-move-picker">
@@ -274,25 +281,16 @@
             </div>
         {/if}
         <article>
-            <header>
-                <h1>{message.Subject || t("noSubject")}</h1>
-                <div class="mail-reader-meta">
-                    <Avatar initials={senderInitials(message.From)} />
-                    <div class="mail-reader-sender">
-                        {#if sender.name && sender.address}
-                            <span class="mail-reader-name">{sender.name}</span>
-                            <span bind:this={senderText} class="mail-muted">{sender.address}</span>
-                        {:else}
-                            <span bind:this={senderText} class="mail-reader-name">{sender.name || sender.address || t("unknownSender")}</span>
-                        {/if}
-                    </div>
-                    {#if message.ReceivedAt}
-                        <time class="mail-muted" datetime={new Date(message.ReceivedAt * 1000).toISOString()}>
-                            {date(message.ReceivedAt)}
-                        </time>
-                    {/if}
-                </div>
-            </header>
+            {#if mobile}
+                <header>
+                    <h1>{message.Subject || t("noSubject")}</h1>
+                    {@render messageMetadata(message)}
+                </header>
+            {:else}
+                <ContentHeader label={t("metadata.message")}>
+                    {#snippet summary()}{@render messageMetadata(message!)}{/snippet}
+                </ContentHeader>
+            {/if}
             <p bind:this={body} class="mail-body">{message.TextBody || t("emptyBody")}</p>
         </article>
     {:else if failed}
@@ -304,3 +302,35 @@
         <LoadingState class="mail-chrome mail-muted" message={t("loading")} />
     {/if}
 </div>
+
+{#snippet messageActions(message: Message)}
+    <Button variant="ghost" size="icon" class={message.Flagged ? "mail-starred" : ""} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-pressed={!!message.Flagged} disabled={job.busy || moved || failed} onclick={favorite}><Star filled={!!message.Flagged} /></Button>
+    <Button variant="ghost" disabled={job.busy || moved || failed} onclick={() => mark(!message!.Unread)}>{t(message.Unread ? "markRead" : "markUnread")}</Button>
+    <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse(false)}>{t("reply")}</Button>
+    <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse(true)}>{t("forward")}</Button>
+    <Button variant="ghost" disabled={job.busy || moved || failed} onclick={() => chooseDestination()}>{t("move")}</Button>
+    {#if contactAvailable}
+        <Button variant="ghost" disabled={contactBusy} onclick={openContact}>{t(contactFound ? "openContact" : "addContact")}</Button>
+    {/if}
+    <Button variant="ghost" onclick={() => selectText(senderText)} disabled={!message.From}>{t("selectSender")}</Button>
+    <Button variant="ghost" onclick={() => selectText(body)} disabled={!message.TextBody}>{t("selectText")}</Button>
+{/snippet}
+
+{#snippet messageMetadata(message: Message)}
+    <div class="mail-reader-meta">
+        <Avatar initials={senderInitials(message.From)} />
+        <div class="mail-reader-sender">
+            {#if sender.name && sender.address}
+                <span class="mail-reader-name">{sender.name}</span>
+                <span bind:this={senderText} class="mail-muted">{sender.address}</span>
+            {:else}
+                <span bind:this={senderText} class="mail-reader-name">{sender.name || sender.address || t("unknownSender")}</span>
+            {/if}
+        </div>
+        {#if message.ReceivedAt}
+            <time class="mail-muted" datetime={new Date(message.ReceivedAt * 1000).toISOString()}>
+                {date(message.ReceivedAt)}
+            </time>
+        {/if}
+    </div>
+{/snippet}

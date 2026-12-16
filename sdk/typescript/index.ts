@@ -79,6 +79,8 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     /** In-memory presentation state for this view or tab, up to 2,048 characters. */
     surfaceState: string | undefined;
     setSurfaceState: (value: string) => void;
+    /** Publish the selected entity in this editor to its plugin's desktop inspector. */
+    setViewSelection: (resource?: string) => void;
     /** Profile-backed table layouts scoped to this plugin. */
     columnStorage: ColumnStorage;
     /** Update the current resource tab title and optional icon; no other tab can be addressed. */
@@ -260,6 +262,9 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                     setSurfaceState(value) {
                         if (!closed && value.length <= 2048)
                             port.postMessage({ type: "milo.surface.state", value });
+                    },
+                    setViewSelection(resource) {
+                        if (event.data.surface.kind === "editor") surfaceMessage("milo.editor.selection", { resource });
                     },
                     setResourceDirty(dirty) {
                         if (!closed && event.data.surface.kind === "editor" && event.data.surface.resource)

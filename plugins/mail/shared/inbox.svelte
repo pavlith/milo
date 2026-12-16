@@ -11,9 +11,15 @@
 
 <script lang="ts">
     import { CollectionView } from "@milo-platform/plugin-ui/view";
+    import { ContentHeader } from "@milo-platform/ui/section";
+    import Ellipsis from "@lucide/svelte/icons/ellipsis";
+    import RefreshIcon from "@lucide/svelte/icons/refresh-cw";
+    import MailIcon from "@lucide/svelte/icons/mail";
+    import MailOpenIcon from "@lucide/svelte/icons/mail-open";
+    import type { HTMLButtonAttributes } from "svelte/elements";
     import { Toolbar, ToolbarGroup } from "@milo-platform/ui/toolbar";
     import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
-    import { ActionMenu, type ActionGroup } from "@milo-platform/ui/action-menu";
+    import { ActionMenu, EntityActionMenu, type LocalAction } from "@milo-platform/ui/action-menu";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { Checkbox } from "@milo-platform/ui/checkbox";
@@ -38,12 +44,14 @@
         mobile = false,
         memory,
         selectedMessage,
+        onDataChanged,
     }: {
         client: MailClient;
         locale: Locale;
         folder: Folder;
         mobile?: boolean;
         memory?: InboxView;
+        onDataChanged?: () => void;
         selectedMessage?: string;
     } = $props();
 
@@ -61,21 +69,20 @@
     let selectionMode = $state(false);
     let checked = $state<number[]>([]);
     let menuItem = $state.raw<Summary>();
-    let menu: ActionMenu;
+    let menu = $state<ActionMenu>();
     let surface: HTMLElement;
-    let menuGroups = $derived.by((): ActionGroup[] => {
-        const message = menuItem;
-        if (!message) return [];
-        return [{ id: "message", actions: [
+    function actionsFor(message: Summary, icons = true): LocalAction[] {
+        return [
             { id: "read", label: t(message.Unread ? "markRead" : "markUnread"), disabled: job.busy,
+                glyph: icons ? (message.Unread ? MailOpenIcon : MailIcon) : undefined,
                 run: () => mark([message.ID], !message.Unread, message.FolderID) },
-            { id: "open", label: t("openMessage"), run: () => open(message) },
-        ] }];
-    });
+            { id: "open", label: t("openMessage"), glyph: icons ? MailOpenIcon : undefined, run: () => open(message) },
+        ];
+    }
 
     function showMenu(message: Summary, origin: HTMLElement) {
         menuItem = message;
-        menu.show(origin);
+        menu?.show(origin);
     }
     const maxSelection = 20;
     let selected = $state<number | undefined>(untrack(() => memory?.selectedId));
@@ -103,6 +110,14 @@
     );
 
     let ownJob = $derived(job.lastStarted && job.current?.id === job.lastStarted && (job.current.kind === "seen" || job.current.kind === "favorite") ? job.current : undefined);
+
+    let reported: string | undefined;
+    $effect(() => {
+        if (ownJob?.state === "done" && ownJob.id && ownJob.id !== reported) {
+            reported = ownJob.id;
+            onDataChanged?.();
+        }
+    });
 
     function clearSelection() {
         checked = clearChecked();
@@ -234,25 +249,15 @@
     aria-label={folderLabel(t, folder)} tabindex="-1" bind:this={surface}
 >
     <header class="mail-toolbar">
-        <Toolbar aria-label={t("messageActions")}>
-            <Segmented options={filters} value={filter} label={t("messageFilter")} change={changeFilter} />
-            <ToolbarGroup label={t("messageActions")}>
-                {#if !unified}<Button variant="ghost" aria-pressed={selectionMode} disabled={job.busy} onclick={() => selectionMode ? clearSelection() : selectionMode = true}>{t(selectionMode ? "clearSelection" : "selectMessages")}</Button>{/if}
-                <Button variant="ghost" size="icon" title={t("refresh")} aria-label={t("refresh")} disabled={messages.loading} onclick={refresh}>
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 7A5.5 5.5 0 0 0 4 3.8L2 6m0 0V2m0 4h4m-3.5 3A5.5 5.5 0 0 0 12 12.2l2-2.2m0 0v4m0-4h-4"/></svg>
-                </Button>
-                {#if folder.remote}
-                    {#if job.current?.kind === "sync" && job.current.accountId === folder.accountId && job.current.state === "running"}
-                        <Button variant="outline" disabled={!!job.pending} onclick={job.cancel}>{t("cancelSync")}</Button>
-                    {:else}
-                        <Button variant="outline" disabled={job.busy} onclick={() => job.start("sync", { account: folder.accountId, folder: folder.id })}>
-                            {t("syncFolder")}
-                        </Button>
-                    {/if}
-                {/if}
-            </ToolbarGroup>
-        </Toolbar>
-        <SearchInput value={search} label={t("search")} clearLabel={t("clearSearch")} change={searchFor} />
+        {#if mobile}
+            <Toolbar aria-label={t("messageActions")}>
+                {@render messageFilters()}
+                <ToolbarGroup label={t("messageActions")}>{@render commands()}</ToolbarGroup>
+            </Toolbar>
+        {:else}
+            <ContentHeader label={t("messageActions")} summary={messageFilters} actions={commands} />
+        {/if}
+        <SearchInput value={search} label={t(mobile ? "search" : "filterInFolder")} clearLabel={t("clearSearch")} change={searchFor} />
         {#if selectionMode}
             <SelectionToolbar label={t("selectMessages")} count={selectedCount(checked)} limit={maxSelection}
                 selectedLabel={(count) => t("selectedMessages", count)} selectLabel={t("selectPage")} clearLabel={t("clearSelection")}
@@ -297,18 +302,34 @@
                                     <Checkbox checked={checked.includes(message.ID)} disabled={job.busy || (!checked.includes(message.ID) && checked.length >= maxSelection)} aria-label={t("selectMessage") + ": " + (message.Subject || t("noSubject"))} onchange={() => toggleChecked(message.ID)} />
                                 </label>
                             {/if}
-                            <MessageRow {message} {locale} {active} comfortable={density === "comfortable"} time={listDate(message.ReceivedAt)} {t} onclick={() => selectionMode ? toggleChecked(message.ID) : open(message)} onkeydown={(event) => {
-                                if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
-                                    event.preventDefault();
-                                    showMenu(message, event.currentTarget);
-                                } else navigate(event);
-                            }} oncontextmenu={(event) => { event.preventDefault(); showMenu(message, event.currentTarget); }} />
+                            {#if mobile}
+                                <MessageRow {message} {locale} {active} comfortable={density === "comfortable"} time={listDate(message.ReceivedAt)} {t} onclick={() => selectionMode ? toggleChecked(message.ID) : open(message)} onkeydown={(event) => {
+                                    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+                                        event.preventDefault();
+                                        showMenu(message, event.currentTarget);
+                                    } else navigate(event);
+                                }} oncontextmenu={(event) => { event.preventDefault(); showMenu(message, event.currentTarget); }} />
+                            {:else}
+                                {#snippet target(props: HTMLButtonAttributes)}
+                                    <MessageRow button={props} {message} {locale} {active} comfortable={density === "comfortable"}
+                                        time={listDate(message.ReceivedAt)} {t} onclick={() => selectionMode ? toggleChecked(message.ID) : open(message)}
+                                        onkeydown={(event) => {
+                                            props.onkeydown?.(event);
+                                            if (!event.defaultPrevented) navigate(event);
+                                        }} />
+                                {/snippet}
+                                <EntityActionMenu label={t("messageActions")} actions={actionsFor(message)} {target} />
+                            {/if}
                             <Button variant="ghost" size="icon" class={["mail-message-menu", message.Flagged && "mail-starred"].filter(Boolean).join(" ")} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd") + ": " + (message.Subject || t("noSubject"))} aria-pressed={!!message.Flagged} disabled={job.busy} onclick={() => favorite(message)}>
                                 <Star filled={!!message.Flagged} />
                             </Button>
-                            <Button variant="ghost" size="icon" class="mail-message-menu" title={t("messageActions")} aria-label={t("messageActions") + ": " + (message.Subject || t("noSubject"))} aria-haspopup="dialog" onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => showMenu(message, event.currentTarget)}>
-                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/></svg>
-                            </Button>
+                            {#if mobile}
+                                <Button variant="ghost" size="icon" class="mail-message-menu" title={t("messageActions")} aria-label={t("messageActions") + ": " + (message.Subject || t("noSubject"))} aria-haspopup="dialog" onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => showMenu(message, event.currentTarget)}>
+                                    <Ellipsis aria-hidden="true" />
+                                </Button>
+                            {:else}
+                                <EntityActionMenu class="mail-message-menu" label={t("messageActions") + " · " + (message.Subject || t("noSubject"))} actions={actionsFor(message)} />
+                            {/if}
                         </div>
                     </ListItem>
                 {/snippet}
@@ -322,9 +343,28 @@
             {/snippet}
         </CollectionView>
     </div>
-    <ActionMenu bind:this={menu} label={t("messageActions")} context={menuItem?.Subject || t("noSubject")}
-        closeLabel={t("closeActions")} groups={menuGroups} sheet={mobile} fallback={() => surface} onError={(_error, action) => {
+    {#if mobile}<ActionMenu bind:this={menu} label={t("messageActions")} context={menuItem?.Subject || t("noSubject")}
+        closeLabel={t("closeActions")} groups={menuItem ? [{ id: "message", actions: actionsFor(menuItem, false) }] : []} sheet={mobile} fallback={() => surface} onError={(_error, action) => {
             if (action.id === "open") openingFailed = true;
             else actionFailed = "seenFailed";
-        }} />
+        }} />{/if}
 </section>
+
+{#snippet messageFilters()}
+    <Segmented options={filters} value={filter} label={t("messageFilter")} change={changeFilter} />
+{/snippet}
+{#snippet commands()}
+    {#if !unified}<Button variant="ghost" aria-pressed={selectionMode} disabled={job.busy} onclick={() => selectionMode ? clearSelection() : selectionMode = true}>{t(selectionMode ? "clearSelection" : "selectMessages")}</Button>{/if}
+    <Button variant="ghost" size="icon" title={t("refresh")} aria-label={t("refresh")} disabled={messages.loading} onclick={refresh}>
+        <RefreshIcon aria-hidden="true" />
+    </Button>
+    {#if folder.remote}
+        {#if job.current?.kind === "sync" && job.current.accountId === folder.accountId && job.current.state === "running"}
+            <Button variant="outline" disabled={!!job.pending} onclick={job.cancel}>{t("cancelSync")}</Button>
+        {:else}
+            <Button variant="outline" disabled={job.busy} onclick={() => job.start("sync", { account: folder.accountId, folder: folder.id })}>
+                {t("syncFolder")}
+            </Button>
+        {/if}
+    {/if}
+{/snippet}

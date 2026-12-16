@@ -1,7 +1,9 @@
 <script lang="ts">
+    import { ContentHeader } from "@milo-platform/ui/section";
+    import { EntityLink } from "@milo-platform/view/presentation";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { ErrorState } from "@milo-platform/ui/error-state";
-    import { untrack } from "svelte";
+    import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { SearchInput } from "@milo-platform/ui/search-input";
     import { ListView, ListItem } from "@milo-platform/view/list";
@@ -13,7 +15,8 @@
     import { filters, statuses, priorities, type Filters, type Status, type Task, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource = "all", mobile = false, onTitle }: {
+    let { client, locale, resource = "all", mobile = false, onTitle, onDataChanged }: {
+        onDataChanged?: (refresh: () => void) => () => void;
         client: TaskClient; locale: Locale; resource?: string; mobile?: boolean; onTitle?: (value: { en: string; ru: string }) => void;
     } = $props();
     let t = $derived(translator(locale));
@@ -39,6 +42,8 @@
         return () => { alive = false; };
     });
 
+    onMount(() => onDataChanged?.(() => { void tasks.refresh(); }));
+
     async function run(operation: () => Promise<void>, refresh = false) {
         if (acting) return;
         acting = true;
@@ -56,11 +61,11 @@
     <CollectionView page={tasks} loading={t("loading")} failed={t("failed")} empty={t("empty")} searching={!!query.search.trim()} noResults={t("noResults")}
         next={tasks.next ? { label: t("more"), load: tasks.more } : undefined}>
         {#snippet toolbar()}
-            <Toolbar aria-label={t("title")}>
-                <Button variant="primary" onclick={() => run(() => client.create())}>{t("new")}</Button>
-                {#snippet search()}<SearchInput value={query.search} label={t("search")} clearLabel={t("clear")} maxlength={192} change={(value) => { query.search = value; }} />{/snippet}
-                <Button variant="ghost" disabled={tasks.loading} onclick={() => tasks.refresh()}>{t("refresh")}</Button>
-            </Toolbar>
+            {#if mobile}
+                <Toolbar aria-label={t("title")} search={filterInput}>{@render commands()}</Toolbar>
+            {:else}
+                <ContentHeader label={t("actions")} summary={filterInput} actions={commands} />
+            {/if}
             <FilterBar label={t("search")}>
                 <ValueSelector label={t("status")} value={query.status} change={(value) => { query.status = value; }}
                     options={[{ value: "", label: t("all") }, ...statusOptions]} />
@@ -93,7 +98,20 @@
     </CollectionView>
 </section>
 {#snippet item(task: Task)}
-    <Button class="plugin-grow" variant="ghost" onclick={() => run(() => client.open(task.id))}>{task.title}</Button>
+    {#if mobile}
+        <Button class="plugin-grow" variant="ghost" onclick={() => run(() => client.open(task.id))}>{task.title}</Button>
+    {:else}
+        <EntityLink class="plugin-grow" onclick={() => run(() => client.open(task.id))}>{task.title}</EntityLink>
+    {/if}
     <small>{[task.project, t(task.priority), task.due ? new Intl.DateTimeFormat(locale, { timeZone: "UTC" }).format(new Date(task.due)) : ""].filter(Boolean).join(" · ")}</small>
     <ValueSelector label={t("status")} value={task.status} options={statusOptions} disabled={acting} change={(status) => change(task, status)} />
+{/snippet}
+
+{#snippet filterInput()}
+    <SearchInput value={query.search} label={t(mobile ? "search" : "filterInView")} clearLabel={t("clear")} maxlength={192}
+        change={(value) => { query.search = value; }} />
+{/snippet}
+{#snippet commands()}
+    <Button variant="primary" onclick={() => run(() => client.create())}>{t("new")}</Button>
+    <Button variant="ghost" disabled={tasks.loading} onclick={() => tasks.refresh()}>{t("refresh")}</Button>
 {/snippet}

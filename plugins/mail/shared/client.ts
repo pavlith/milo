@@ -98,7 +98,7 @@ export function mailClient(transport: Transport) {
             }, signal),
         folders: (account: string, after = "", signal?: AbortSignal) =>
             query<{ folders: Folder[]; next: string }>("folders", { account, after, limit: 20 }, signal),
-        folder: (id: string) => query<Folder | null>("folder", { id }),
+        folder: (id: string, signal?: AbortSignal) => query<Folder | null>("folder", { id }, signal),
         async messages(folderId: string, search: string, beforeId: number, unreadOnly = false, favoriteOnly = false, signal?: AbortSignal) {
             const page = await query<{ Messages: Summary[]; NextBeforeID: number }>("messages", {
                 folderId,
@@ -110,7 +110,7 @@ export function mailClient(transport: Transport) {
             }, signal);
             return { items: page.Messages, next: page.NextBeforeID };
         },
-        message: (resource: string | undefined) => query<Message>("message", messageQuery(resource)),
+        message: (resource: string | undefined, signal?: AbortSignal) => query<Message>("message", messageQuery(resource), signal),
         status: () => query<Status>("imap-status"),
         density: () => query<Density>("density"),
         setDensity: (density: Density) => invoke("density-set", { density }),

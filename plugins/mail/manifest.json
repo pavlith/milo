@@ -13,6 +13,7 @@
         "action.register",
         "action.invoke",
         "data.query",
+        "notify.publish",
         "integration.call",
         "integration.provide"
     ],
@@ -32,6 +33,12 @@
                 "region": "primary",
                 "activity": "pavlith.mail.activity",
                 "titleKey": "metadata.title"
+            },
+            {
+                "id": "pavlith.mail.inspector",
+                "title": "Details",
+                "titleKey": "details",
+                "region": "secondary"
             }
         ],
         "editors": [

@@ -1,10 +1,12 @@
 <script module lang="ts">
-    import type { Snippet } from "svelte";
+    import type { Component, Snippet } from "svelte";
+    import type { LucideProps } from "@lucide/svelte";
 
     export interface LocalAction {
         id: string;
         label: string;
         icon?: Snippet;
+        glyph?: Component<LucideProps>;
         disabled?: boolean;
         destructive?: boolean;
         shortcut?: string;
@@ -58,7 +60,7 @@
             {#each group.actions as action (action.id)}
                 <Button variant={action.destructive ? "destructive" : "outline"} disabled={action.disabled}
                     aria-pressed={action.pressed} onclick={() => invoke(action)}>
-                    {@render action.icon?.()}
+                    {#if action.glyph}<action.glyph aria-hidden="true" />{:else}{@render action.icon?.()}{/if}
                     <span>{action.label}</span>
                     {#if action.shortcut}<kbd>{action.shortcut}</kbd>{/if}
                 </Button>

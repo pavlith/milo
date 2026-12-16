@@ -16,6 +16,7 @@
         "action.register",
         "action.invoke",
         "data.query",
+        "notify.publish",
         "search.register",
         "file.save"
     ],
@@ -48,6 +49,12 @@
                 "region": "primary",
                 "activity": "pavlith.drive.activity",
                 "navigation": { "action": "pavlith.drive.open", "resource": "trash" }
+            },
+            {
+                "id": "pavlith.drive.inspector",
+                "title": "Details",
+                "titleKey": "details",
+                "region": "secondary"
             }
         ],
         "editors": [

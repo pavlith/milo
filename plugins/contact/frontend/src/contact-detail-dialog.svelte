@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { Notification } from "@milo-platform/plugin-ui";
     import { onMount, tick } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
@@ -18,10 +19,11 @@
     import ContactPresenter from "../../shared/contact-presenter.svelte";
     import MergeComparer from "../../shared/merge-comparer.svelte";
 
-    let { resource, client, locale, onStatus, cancel, saved, onDataChanged }: {
+    let { resource, client, locale, onStatus, cancel, saved, onDataChanged, notify }: {
         resource: string; client: ContactClient; locale: Locale;
         onStatus: (dirty: boolean, busy: boolean) => void; cancel: () => void;
         saved: (id: string, name: string) => void;
+        notify: (message: Notification) => Promise<string>;
         onDataChanged: (refresh: () => void) => () => void;
     } = $props();
 
@@ -40,7 +42,6 @@
     let comparing = $state<string>();
     let mailPending = $state(false);
     let message = $state<Key>();
-    let success = $state(false);
     let alive = true;
     let request: AbortController | undefined;
     let comparison: AbortController | undefined;
@@ -88,7 +89,6 @@
         if (busy || loading || mailPending || comparing || !contact) return;
         request?.abort();
         message = undefined;
-        success = false;
         editing = true;
     }
 
@@ -109,7 +109,7 @@
     async function afterSave(value: Contact) {
         saved(value.id, value.name);
         editing = false;
-        success = true;
+        void notify({ severity: "success", title: t("savedChanges") }).catch(() => {});
         status(false, false);
         await load();
         await tick();
@@ -124,7 +124,6 @@
         comparison = controller;
         comparing = item.id;
         message = undefined;
-        success = false;
         try {
             const result = await client.get(item.id, controller.signal);
             if (!result) throw new Error("Contact unavailable");
@@ -147,7 +146,7 @@
             await client.merge(contact, duplicate);
             if (!alive) return;
             duplicate = undefined;
-            success = true;
+            void notify({ severity: "success", title: t("savedChanges") }).catch(() => {});
             await load();
             await tick();
             editButton?.focus({ preventScroll: true });
@@ -197,7 +196,6 @@
             </div>
         {:else}
             <div class="contact-detail-content">
-                {#if success}<InlineStatus message={t("savedChanges")} />{/if}
                 <ContactCard modal {contact} {t} {locale} {organization} groupNames={groups.filter((group) => contact?.groups.includes(group.id)).map((group) => group.name)}
                     write={client.contactMail ? write : undefined} writing={mailPending} />
                 {#if duplicates.length}

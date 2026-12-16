@@ -1,24 +1,25 @@
 <script lang="ts">
     import { CollectionView } from "@milo-platform/plugin-ui/view";
     import { Toolbar } from "@milo-platform/ui/toolbar";
-    import { ActionMenu, type ActionGroup } from "@milo-platform/ui/action-menu";
+    import { ActionMenu, EntityActionMenu, type ActionGroup, type LocalAction } from "@milo-platform/ui/action-menu";
     import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
     import { ErrorState } from "@milo-platform/ui/error-state";
-    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { LoadingState, Skeleton } from "@milo-platform/ui/loading-state";
     import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
     import { clearSelection, reconcileSelection, resolveSelection, selectedCount, selectPage } from "@milo-platform/view/selection";
     import { onMount, tick, untrack } from "svelte";
+    import type { HTMLButtonAttributes } from "svelte/elements";
     import { Button, buttonVariants } from "@milo-platform/ui/button";
     import { Checkbox } from "@milo-platform/ui/checkbox";
     import { SearchInput } from "@milo-platform/ui/search-input";
     import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@milo-platform/ui/dropdown-menu";
-    import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@milo-platform/ui/context-menu";
     import * as Popover from "@milo-platform/ui/popover";
     import { Segmented } from "@milo-platform/ui/segmented";
-    import { ColumnManager, createTableColumns, DataTable, type ColumnStorage, type TableColumn, type TableSort } from "@milo-platform/view/table";
+    import { createTableColumns, DataTable, TableText, TableToolbar, type ColumnStorage, type TableColumn, type TableSort } from "@milo-platform/view/table";
     import { FilterButton, ValueSelector } from "@milo-platform/view/filters";
     import { GroupedList, ListView, ListItem } from "@milo-platform/view/list";
     import { EmptyState } from "@milo-platform/ui/empty-state";
+    import { loadColumns } from "@milo-platform/view/column-storage";
     import { paged } from "@milo-platform/view/pagination";
     import ContactRoundIcon from "@lucide/svelte/icons/contact-round";
     import BuildingIcon from "@lucide/svelte/icons/building-2";
@@ -39,7 +40,8 @@
     import { viewFor, type BatchOperation, type ContactClient, type Group, type Summary, type View } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource = "all", mobile = false, onGroupTitle, onReturn, onGroupRemoved, onContactsRemoved, onDataChanged, presentation, columnStorage }: {
+    let { client, locale, resource = "all", mobile = false, onGroupTitle, onReturn, onGroupRemoved, onContactsRemoved, onDataChanged, presentation, columnStorage, onSelectEntity }: {
+        onSelectEntity?: (id: string) => void;
         client: ContactClient; locale: Locale; resource?: string; mobile?: boolean; onGroupTitle?: (name: string) => void;
         onReturn?: (refresh: () => void) => () => void;
         onGroupRemoved?: (id: string) => Promise<boolean>;
@@ -47,9 +49,14 @@
         onDataChanged?: (refresh: () => void) => () => void; presentation?: PresentationState; columnStorage?: ColumnStorage;
     } = $props();
     const restored = untrack(() => directoryState(resource, mobile, presentation?.initial));
+    function tableKey(section: string) { return "contacts." + (section === "persons" ? "people" : section); }
     let t = $derived(translator(locale));
     let section = $state(restored.section);
-    let view = $state<View>(restored.view);
+    let view = $state<View>(untrack(() => {
+        if (mobile || presentation?.initial) return restored.view;
+        const order = loadColumns(columnStorage, tableKey(restored.section))?.sort;
+        return { ...restored.view, sort: order?.column === "updated" ? "updated" : order?.direction === "descending" ? "reverse" : "name" };
+    }));
     let layout = $state<"list" | "table">(restored.layout);
     let grouped = $state(restored.grouped);
     let position = $state(restored.scroll);
@@ -97,6 +104,14 @@
             { id: "delete", label: t("delete"), destructive: true, disabled: busy, run: (origin) => askDelete([item], origin) },
         ] }];
     });
+    function desktopActions(item: Summary): LocalAction[] {
+        return [
+            { id: "open", label: t("open"), glyph: ContactRoundIcon, run: () => openDetails(item) },
+            { id: "edit", label: t("edit"), glyph: PencilIcon, disabled: busy, run: () => { onSelectEntity?.(item.id); return launch(() => client.edit(item.kind, item.id)); } },
+            { id: "favorite", label: t(item.favorite ? "unfavorite" : "favorite"), glyph: StarIcon, disabled: busy, run: () => toggleFavorite(item) },
+            { id: "delete", label: t("delete"), glyph: TrashIcon, disabled: busy, destructive: true, run: (origin) => askDelete([item], origin) },
+        ];
+    }
     let groupsRequest: AbortController | undefined;
     const list = paged((after, signal) => client.list($state.snapshot(view), after, signal), "", (item: Summary) => item.id);
     let searching = $derived(!!view.search.trim() || filters.length > 0);
@@ -108,7 +123,7 @@
     let optionsTrigger = $state<HTMLButtonElement | null>(null);
     let tableSort = $derived<TableSort | undefined>(view.sort === "updated" ? undefined
         : { column: "name", direction: view.sort === "reverse" ? "descending" : "ascending" });
-    const tableId = $derived("contacts." + (section === "persons" ? "people" : section));
+    const tableId = $derived(tableKey(section));
     const schema = $derived<TableColumn[]>([
         { id: "name", title: t(scope.kind === "organization" ? "orgName" : "name"), cellClass: "contact-table-name",
             sortable: true, hideable: false },
@@ -120,6 +135,11 @@
         ]),
     ]);
     const columns = $derived(createTableColumns(tableId, () => schema, columnStorage));
+
+    function setSort(sort: View["sort"]) {
+        view.sort = sort;
+        if (!mobile) columns.sortBy({ column: sort === "updated" ? "updated" : "name", direction: sort === "name" ? "ascending" : "descending" });
+    }
 
     function cellText(item: Summary, id: string) {
         return id === "email" || id === "phone" || id === "organization" || id === "jobTitle" ? item[id] : "";
@@ -272,6 +292,10 @@
         });
         busy = false;
     }
+    function openDetails(item: Summary) {
+        onSelectEntity?.(item.id);
+        return launch(() => client.open(item.id));
+    }
     function askDelete(items: Summary[], origin?: HTMLElement) {
         if (!items.length || busy) return;
         deletion = items;
@@ -368,12 +392,13 @@
         {/if}
         <CollectionView class="contact-status" page={list} loading={t("loading")} failed={t("failed")} empty={t("empty")}
             {searching} noResults={t("noResults")} feedback={empty ? directoryEmpty : undefined} feedbackAfter={desktopTable}
+            skeleton={desktopTable ? directorySkeleton : undefined}
             next={list.next ? { label: t("more"), load: list.more, class: "contact-load-more" } : undefined}>
             {#snippet retry()}<Button variant="outline" onclick={list.retry}>{t("retry")}</Button>{/snippet}
             {#if desktopTable}
-                <DataTable items={list.items} columns={columns.visible} keyOf={(item) => item.id} minWidth="0" class="contact-table" aria-label={t("contacts")}
+                <DataTable {tableId} items={list.items} columns={columns.visible} keyOf={(item) => item.id} minWidth="0" class="contact-table" aria-label={t("contacts")}
                     scroll={false} sticky aria-busy={list.loading}
-                    sort={tableSort} sortBy={({ direction }) => { view.sort = direction === "ascending" ? "name" : "reverse"; }}
+                    sort={tableSort} sortBy={({ direction }) => setSort(direction === "ascending" ? "name" : "reverse")}
                     selected={(item) => selection.includes(item.id)}
                     selection={selectMode ? { label: t("select"), render: selectItem } : undefined}
                     actions={{ label: t("actions"), render: itemActions, header: directoryActions }}>
@@ -381,8 +406,7 @@
                         {#if column.id === "name"}{@render openItem(item)}
                         {:else}
                             {@const value = cellText(item, column.id)}
-                            <span class={["contact-cell-text", !value && "contact-cell-empty"]} title={value || undefined}
-                                aria-label={value ? undefined : t("none")}>{value || "—"}</span>
+                            <TableText {value} emptyLabel={t("none")} />
                         {/if}
                     {/snippet}
                 </DataTable>
@@ -406,7 +430,7 @@
 
 {#snippet searchControl()}
     <div class="contact-search">
-        <SearchInput bind:ref={searchInput} value={view.search} label={t(mobile ? "filterContacts" : "search")} clearLabel={t("clearSearch")} maxlength={192}
+        <SearchInput bind:ref={searchInput} value={view.search} label={t(mobile ? "filterContacts" : "filterInView")} clearLabel={t("clearSearch")} maxlength={192}
             change={(value) => { view.search = value; }} />
     </div>
 {/snippet}
@@ -416,7 +440,20 @@
 {/snippet}
 
 {#snippet directoryActions()}
-    <div class="contact-directory-actions">
+    {#if mobile}
+        <div class="contact-directory-actions">
+            {@render directoryFilters()}
+            {@render directoryOptions()}
+            {@render newContact()}
+        </div>
+    {:else}
+        <TableToolbar label={t("actions")} filters={directoryFilters} actions={directoryOptions}
+            columns={desktopTable ? { columns, title: t("columns"), resetLabel: t("resetColumns"),
+                moveLabel: (title) => t("moveColumn", title), hint: t("moveColumnHint") } : undefined} />
+    {/if}
+{/snippet}
+
+{#snippet directoryFilters()}
         {#if !scope.kind || !scope.favorite || canGroup || (!mobile && scope.kind !== "organization")}
             <Popover.Root bind:open={filtersOpen}>
                 <Popover.Trigger bind:ref={filterTrigger} class={buttonVariants({ variant: "ghost", size: "icon", class: "contact-filter-trigger" })}
@@ -456,10 +493,9 @@
                 </Popover.Content>
             </Popover.Root>
         {/if}
-        {#if desktopTable}
-            <ColumnManager {columns} title={t("columns")} resetLabel={t("resetColumns")}
-                moveLabel={(title) => t("moveColumn", title)} hint={t("moveColumnHint")} />
-        {/if}
+{/snippet}
+
+{#snippet directoryOptions()}
         <Popover.Root bind:open={optionsOpen}>
             <Popover.Trigger bind:ref={optionsTrigger} class={buttonVariants({ variant: "ghost", size: "icon" })} aria-label={t("options")} title={t("options")}>
                 <SettingsIcon aria-hidden="true" />
@@ -470,7 +506,7 @@
                         options={[{ value: "list", label: t("list") }, { value: "table", label: t("table") }]}
                         change={changeLayout} />
                 {/if}
-                <ValueSelector label={t("sort")} value={view.sort} change={(sort) => { view.sort = sort; }}
+                <ValueSelector label={t("sort")} value={view.sort} change={setSort}
                     options={[{ value: "name", label: t("byName") }, { value: "reverse", label: t("reverse") }, { value: "updated", label: t("updated") }]} />
                 {#if (mobile || layout === "list") && !view.kind}
                     <label class="contact-toggle"><Checkbox bind:checked={grouped} /> {t("grouped")}</label>
@@ -482,8 +518,6 @@
                 <Button variant="ghost" disabled={list.loading} onclick={() => { refresh(); optionsOpen = false; }}>{t("reload")}</Button>
             </Popover.Content>
         </Popover.Root>
-        {#if mobile}{@render newContact()}{/if}
-    </div>
 {/snippet}
 
 {#snippet newContact()}
@@ -513,9 +547,9 @@
 {/snippet}
 
 {#snippet openItem(item: Summary)}
-    {#snippet rowButton()}
-        <button class="ui-focus contact-open" type="button" title={mobile ? undefined : item.name} onclick={() => launch(() => client.open(item.id))}>
-            <ContactPresenter value={item} showDetails={!desktopTable} secondary={mobile ? item.email || item.phone : undefined} />
+    {#snippet rowButton(props: HTMLButtonAttributes = {})}
+        <button {...props} class="ui-focus contact-open" type="button" title={mobile ? undefined : item.name} onclick={() => openDetails(item)}>
+            <ContactPresenter value={item} desktop={!mobile} showDetails={!desktopTable} secondary={mobile ? item.email || item.phone : undefined} />
             {#if desktopTable}
                 <span class="contact-compact-details">
                     {#each columns.visible as column (column.id)}
@@ -529,21 +563,7 @@
     {#if mobile}
         {@render rowButton()}
     {:else}
-        <ContextMenu>
-            <ContextMenuTrigger>{@render rowButton()}</ContextMenuTrigger>
-            <ContextMenuContent class="contact-menu">
-                <ContextMenuItem onSelect={() => launch(() => client.open(item.id))}>{t("open")}</ContextMenuItem>
-                <ContextMenuItem disabled={busy} onSelect={() => launch(() => client.edit(item.kind, item.id))}>
-                    <PencilIcon aria-hidden="true" />{t("edit")}
-                </ContextMenuItem>
-                <ContextMenuItem disabled={busy} onSelect={() => toggleFavorite(item)}>
-                    <StarIcon aria-hidden="true" />{t(item.favorite ? "unfavorite" : "favorite")}
-                </ContextMenuItem>
-                <ContextMenuItem variant="destructive" disabled={busy} onSelect={() => askDelete([item])}>
-                    <TrashIcon aria-hidden="true" />{t("delete")}
-                </ContextMenuItem>
-            </ContextMenuContent>
-        </ContextMenu>
+        <EntityActionMenu label={t("actions")} actions={desktopActions(item)} target={rowButton} />
     {/if}
 {/snippet}
 {#snippet selectItem(item: Summary)}
@@ -561,25 +581,7 @@
                 <EllipsisIcon aria-hidden="true" />
             </Button>
         {:else}
-            <DropdownMenu>
-                <DropdownMenuTrigger class={buttonVariants({ variant: "ghost", size: "icon" })} aria-label={label} title={label}>
-                    <EllipsisIcon aria-hidden="true" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" class="contact-menu">
-                    <DropdownMenuItem onSelect={() => launch(() => client.open(item.id))}>
-                        <ContactRoundIcon aria-hidden="true" />{t("open")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem disabled={busy} onSelect={() => launch(() => client.edit(item.kind, item.id))}>
-                        <PencilIcon aria-hidden="true" />{t("edit")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem disabled={busy} onSelect={() => toggleFavorite(item)}>
-                        <StarIcon aria-hidden="true" />{t(item.favorite ? "unfavorite" : "favorite")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive" disabled={busy} onSelect={() => askDelete([item])}>
-                        <TrashIcon aria-hidden="true" />{t("delete")}
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
+            <EntityActionMenu {label} actions={desktopActions(item)} />
         {/if}
     </div>
 {/snippet}
@@ -598,3 +600,4 @@
         {#snippet icon()}<ContactRoundIcon aria-hidden="true" />{/snippet}
     </EmptyState>
 {/snippet}
+{#snippet directorySkeleton()}<Skeleton />{/snippet}

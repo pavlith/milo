@@ -147,7 +147,7 @@
             <MergeComparer keep={contact} remove={mergeWith} {organization} {duplicateOrganization} {t} {busy}
                 confirm={() => void merge()} cancel={() => { comparison.invalidate(); mergeWith = undefined; }} />
         {:else}
-            <ContactCard {contact} {t} {organization} groupNames={groups.filter((group) => current.groups.includes(group.id)).map((group) => group.name)}
+            <ContactCard {contact} {t} {mobile} {locale} {organization} groupNames={groups.filter((group) => current.groups.includes(group.id)).map((group) => group.name)}
                 write={client.contactMail ? write : undefined} writing={mailPending} edit={() => {
                     if (edit) void edit(current).catch(() => { message = "actionFailed"; });
                     else if (mobile) editing = true;

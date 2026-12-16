@@ -1,4 +1,7 @@
 <script lang="ts" module>
+    import type { TableSort } from "./column-storage.ts";
+    export type { TableSort } from "./column-storage.ts";
+
     export interface TableColumn {
         id: string;
         title: string;
@@ -12,26 +15,26 @@
         previousIds?: readonly string[];
     }
 
-    export interface TableSort {
-        column: string;
-        direction: "ascending" | "descending";
-    }
 </script>
 
 <script lang="ts" generics="T">
-    import type { Snippet } from "svelte";
+    import type { ComponentProps, Snippet } from "svelte";
     import type { HTMLTableAttributes } from "svelte/elements";
     import { Button } from "@milo-platform/ui/button";
+    import { Skeleton } from "@milo-platform/ui/loading-state";
+    import CollectionView from "../../layout/collection-view.svelte";
 
-    let { items, columns, keyOf, cell, rowClass, selected, selection, actions, sort, sortBy,
+    let { tableId, page, items, columns, keyOf, cell, rowClass, selected, selection, actions, sort, sortBy,
         scroll = true, sticky, minWidth, ...attributes }: Omit<HTMLTableAttributes, "children"> & {
         items: readonly T[];
+        tableId?: string;
+        page?: Omit<ComponentProps<typeof CollectionView>, "children">;
         columns: readonly TableColumn[];
         keyOf: (item: T) => string | number;
         cell: Snippet<[T, TableColumn]>;
         rowClass?: (item: T) => string | undefined;
         selected?: (item: T) => boolean;
-        selection?: { label: string; render: Snippet<[T]> };
+        selection?: { label: string; render: Snippet<[T]>; header?: Snippet };
         actions?: { label: string; render: Snippet<[T]>; header?: Snippet };
         sort?: TableSort;
         sortBy?: (sort: TableSort) => void;
@@ -46,7 +49,8 @@
 </script>
 
 {#snippet table()}
-    <table {...attributes} class={["data-table", attributes.class]} class:sticky style:min-inline-size={minWidth}>
+    <table {...attributes} data-table-id={tableId} class={["data-table", attributes.class]} class:sticky
+        aria-busy={attributes["aria-busy"] ?? (page?.page.loading || undefined)} style:min-inline-size={minWidth}>
         <colgroup>
             {#if selection}<col />{/if}
             {#each columns as column (column.id)}
@@ -56,7 +60,11 @@
         </colgroup>
         <thead>
             <tr>
-                {#if selection}<th scope="col" class="control selection-control">{selection.label}</th>{/if}
+                {#if selection}
+                    <th scope="col" class="control selection-control" aria-label={selection.header ? selection.label : undefined}>
+                        {#if selection.header}{@render selection.header()}{:else}{selection.label}{/if}
+                    </th>
+                {/if}
                 {#each columns as column (column.id)}
                     {@const direction = sort?.column === column.id ? sort.direction : undefined}
                     <th scope="col" class={column.cellClass} style:text-align={column.align} aria-sort={direction}>
@@ -91,6 +99,7 @@
     </table>
 {/snippet}
 
+{#snippet content()}
 {#if scroll}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard access to the named scroll region) -->
     <div class="scroll" role={attributes["aria-label"] ? "region" : undefined} aria-label={attributes["aria-label"]}
@@ -100,6 +109,15 @@
 {:else}
     {@render table()}
 {/if}
+{/snippet}
+
+{#if page}
+    <CollectionView {...page} skeleton={page.skeleton ?? tableSkeleton}>{@render content()}</CollectionView>
+{:else}
+    {@render content()}
+{/if}
+
+{#snippet tableSkeleton()}<Skeleton />{/snippet}
 
 <style>
     .scroll { min-inline-size: 0; max-inline-size: 100%; max-block-size: 100%; overflow: auto; }

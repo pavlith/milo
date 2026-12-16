@@ -52,5 +52,13 @@
     "exportUnavailable": "This device does not offer a save or share action.",
     "tooLarge": "Each file must be at most 16 MiB.",
     "searchAll": "Search all files",
-    "prepare": "Preparing the file…"
+    "prepare": "Preparing the file…",
+    "details": "Details",
+    "selectDetails": "Open a file or folder to see its details.",
+    "folderCreated": "Folder created.",
+    "filterInView": "Filter this folder",
+    "columns": "Columns",
+    "resetColumns": "Reset columns",
+    "moveColumn": "Move column",
+    "moveColumnHint": "Drag a handle or use the Up and Down arrow keys."
 }

@@ -1,12 +1,12 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
-    import { EmptyState } from "@milo-platform/ui/empty-state";
+    import { EmptyState, NoResultsState } from "@milo-platform/ui/empty-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { pagePhase, type PageProgress } from "./page-phase";
 
     let { page, loading, failed, empty, retry, retryMore, searching, noResults, refreshing, loadingMore,
-        refreshFailed, moreFailed, class: className }: {
+        refreshFailed, moreFailed, skeleton, class: className }: {
         page: PageProgress;
         loading: string;
         failed: string;
@@ -19,6 +19,7 @@
         loadingMore?: string;
         refreshFailed?: string;
         moreFailed?: string;
+        skeleton?: Snippet;
         class?: string;
     } = $props();
 
@@ -32,6 +33,9 @@
 {:else if phase === "initial" || phase === "refreshing" || phase === "more"}
     <LoadingState class={className}
         message={(phase === "refreshing" ? refreshing : phase === "more" ? loadingMore : undefined) ?? loading} />
-{:else if phase === "empty" || phase === "no-results"}
-    <EmptyState class={className} message={phase === "no-results" ? noResults ?? empty : empty} />
+    {#if phase === "initial"}{@render skeleton?.()}{/if}
+{:else if phase === "no-results"}
+    <NoResultsState class={className} message={noResults ?? empty} />
+{:else if phase === "empty"}
+    <EmptyState class={className} message={empty} />
 {/if}

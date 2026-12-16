@@ -1,4 +1,4 @@
-import type { TableColumn } from "./data-table.svelte";
+import type { TableColumn, TableSort } from "./data-table.svelte";
 import { moveColumn, restoreColumns, type ColumnEntry } from "./column-state.ts";
 import { loadColumns, saveColumns, type ColumnStorage } from "./column-storage.ts";
 
@@ -7,12 +7,12 @@ export function createTableColumns(tableId: string, schema: () => readonly Table
     const entries = $derived(restoreColumns(schema(), saved));
     const visible = $derived(entries.filter(entry => entry.visible).map(entry => entry.column));
 
-    function commit(next: readonly ColumnEntry[]) {
-        if (next === entries) return;
+    function commit(next: readonly ColumnEntry[], sort = saved?.sort) {
         saved = {
             version: 1,
             order: next.map(entry => entry.column.id),
             hidden: next.filter(entry => !entry.visible).map(entry => entry.column.id),
+            ...(sort ? { sort } : {}),
         };
         saveColumns(storage, tableId, saved);
     }
@@ -25,6 +25,8 @@ export function createTableColumns(tableId: string, schema: () => readonly Table
         tableId,
         get entries() { return entries; },
         get visible() { return visible; },
+        get sort() { return saved?.sort; },
+        sortBy(sort: TableSort) { commit(entries, sort); },
         canToggle,
         toggle(id: string) {
             const current = entries.find(entry => entry.column.id === id);
@@ -32,9 +34,14 @@ export function createTableColumns(tableId: string, schema: () => readonly Table
             commit(entries.map(entry => entry === current ? { ...entry, visible: !entry.visible } : entry));
         },
         move(id: string, target: string) {
-            commit(moveColumn(entries, id, target));
+            const next = moveColumn(entries, id, target);
+            if (next !== entries) commit(next);
         },
         reset() {
+            if (saved?.sort) {
+                commit(restoreColumns(schema()), saved.sort);
+                return;
+            }
             saved = undefined;
             saveColumns(storage, tableId, null);
         },

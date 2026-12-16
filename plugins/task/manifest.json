@@ -16,6 +16,7 @@
         "action.register",
         "action.invoke",
         "data.query",
+        "notify.publish",
         "search.register"
     ],
     "localization": {
@@ -39,6 +40,12 @@
                 "region": "primary",
                 "activity": "pavlith.task.activity",
                 "movable": true
+            },
+            {
+                "id": "pavlith.task.inspector",
+                "title": "Details",
+                "titleKey": "details",
+                "region": "secondary"
             }
         ],
         "editors": [

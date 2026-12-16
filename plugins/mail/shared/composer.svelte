@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { FormField } from "@milo-platform/ui/form-field";
+    import { FormField, FormRow } from "@milo-platform/ui/form-field";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
@@ -13,7 +13,7 @@
     import { observeStatus } from "./status.svelte";
     import ContactRecipients from "./contact-recipients.svelte";
     import { Button } from "@milo-platform/ui/button";
-    let { client, locale, id, mobile=false, onTitle, onDirty }: {client:MailClient;locale:Locale;id:string;mobile?:boolean;onTitle?:(subject:string)=>void;onDirty?:(value:boolean)=>void}=$props();
+    let { client, locale, id, mobile=false, onTitle, onDirty, onDelivery }: {client:MailClient;locale:Locale;id:string;mobile?:boolean;onTitle?:(subject:string)=>void;onDirty?:(value:boolean)=>void;onDelivery?:(ok:boolean,title:string)=>void}=$props();
     let t=$derived(translator(locale));
     let draft=$state<Draft>();
     let contactPickerAvailable = $state(false);
@@ -79,6 +79,7 @@
     $effect(()=>{
         if(own&&own.state!=="running"&&own.id!==handled){
             handled=own.id??"";
+            if (own.state === "done" || own.state === "failed") onDelivery?.(own.state === "done", t(jobLabel(own)));
             untrack(()=>void (async()=>{try{await load();}finally{sending=false;}})());
         }
     });
@@ -126,15 +127,11 @@
             {#snippet children(control)}<Input {...control} bind:value={current.to} oninput={() => { edited(); recipientEdited = true; }} maxlength={512} />{/snippet}
         </FormField>
         {#if contactPickerAvailable && client.contactMail && !locked}
-            <ContactRecipients api={client.contactMail} {t} value={draft.to} active={recipientEdited}
+            <ContactRecipients api={client.contactMail} {t} value={draft.to} {mobile} active={recipientEdited}
                 change={(value) => { if (draft) draft.to = value; recipientEdited = false; edited(); }} />
         {/if}
-        <FormField label={t("cc")} disabled={locked}>
-            {#snippet children(control)}<Input {...control} bind:value={current.cc} oninput={edited} maxlength={512}/>{/snippet}
-        </FormField>
-        <FormField label={t("bcc")} disabled={locked}>
-            {#snippet children(control)}<Input {...control} bind:value={current.bcc} oninput={edited} maxlength={512}/>{/snippet}
-        </FormField>
+        {#if mobile}{@render copyFields(current)}
+        {:else}<FormRow>{@render copyFields(current)}</FormRow>{/if}
         <FormField label={t("subject")} disabled={locked}>
             {#snippet children(control)}<Input {...control} bind:value={current.subject} oninput={edited} maxlength={512}/>{/snippet}
         </FormField>
@@ -146,3 +143,12 @@
         <p class="mail-muted">{t("draftCloseHint")}</p>
     {/if}
 </div>
+
+{#snippet copyFields(current: Draft)}
+    <FormField label={t("cc")} disabled={locked}>
+        {#snippet children(control)}<Input {...control} bind:value={current.cc} oninput={edited} maxlength={512}/>{/snippet}
+    </FormField>
+    <FormField label={t("bcc")} disabled={locked}>
+        {#snippet children(control)}<Input {...control} bind:value={current.bcc} oninput={edited} maxlength={512}/>{/snippet}
+    </FormField>
+{/snippet}

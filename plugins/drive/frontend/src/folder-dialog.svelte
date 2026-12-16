@@ -10,7 +10,7 @@
         client: DriveClient;
         t: Translate;
         onStatus: (dirty: boolean, busy: boolean) => void;
-        saved: () => void;
+        saved: () => Promise<void>;
         cancel: () => void;
     } = $props();
     let name = $state("");
@@ -30,7 +30,7 @@
         onStatus(true, true);
         try {
             await client.folder("", name.trim());
-            saved();
+            await saved();
         } catch { failed = true; }
         finally { busy = false; }
     }

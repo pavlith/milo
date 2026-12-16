@@ -8,6 +8,7 @@
     import CircleCheck from "@lucide/svelte/icons/circle-check";
     import type { connect, ActiveResource } from "@milo-platform/plugin-ui";
     import Surface from "@milo-platform/plugin-ui/ui/surface.svelte";
+    import Inspector from "./inspector.svelte";
     import TaskList from "../../shared/task-list.svelte";
     import TaskEditor from "../../shared/task-editor.svelte";
     import { statuses, taskClient } from "../../shared/client";
@@ -24,7 +25,9 @@
     {#snippet children(bridge, locale)}
         {@const client = taskClient(bridge)}
         {@const t = translator(locale)}
-        {#if bridge.surface.kind === "view"}
+        {#if bridge.surface.id === "pavlith.task.inspector"}
+            <Inspector {bridge} {locale} resource={resources[0]?.resource} />
+        {:else if bridge.surface.kind === "view"}
             {@const active = resources.find(({ id }) => id === "pavlith.task.browser")?.resource}
             <PrimarySidebar standalone aria-label={t("title")}>
                 <SidebarMenu>
@@ -44,10 +47,11 @@
                 </SidebarMenu>
             </PrimarySidebar>
         {:else if bridge.surface.id === "pavlith.task.browser"}
-            <TaskList {client} {locale} resource={bridge.surface.resource} onTitle={bridge.setResourceTitle} />
+            <TaskList {client} {locale} resource={bridge.surface.resource} onTitle={bridge.setResourceTitle} onDataChanged={bridge.onDataChanged} />
         {:else if bridge.surface.resource}
             <TaskEditor {client} {locale} resource={bridge.surface.resource}
-                onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle} />
+                onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle} onDataChanged={bridge.dataChanged}
+                notify={(ok) => { void bridge.notify({ severity: ok ? "success" : "error", title: t(ok ? "saved" : "actionFailed") }).catch(() => {}); }} />
         {/if}
     {/snippet}
     {#snippet loading()}<LoadingState class="plugin-page" message={translator("en")("loading")} />{/snippet}

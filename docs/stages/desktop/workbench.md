@@ -102,6 +102,7 @@ VS Code informed the distinction between shell layout, container, pane and contr
 | WUI10 | Drive and My Tasks use CollectionView with existing table, list and board renderers. Drive’s folder picker uses the shared clear and retry interactions. Drive declares its navigation in the manifest, while My Tasks uses NavigationItem in its movable sidebar. Both reflect the active resource. | Exercise transfers, versions, task editing, grouping and sorting natively. |
 | WUI11 | View preferences persist collapse, order and opted-in movement between sidebars. The layout menu supports keyboard operation and restores focus after relocation. My Tasks opts in through the manifest. | X11 covered relocation in both directions, keyboard focus, reactivation after restart, persisted width and Reset Layout. Wayland remains outside this run. |
 | WUI12 | Real sidebar, tree, collection and presenter examples in the dev-only playground. CollectionView is exported from the SDK. | Add remaining form/editor/inspector examples and review unused exports after migrations. |
+| WUI13 | Contacts and Drive share table controls and saved preferences. All four desktop plugins use shared entity presentation and contextual inspectors. TypeScript checks passed for the SDK and Svelte checks passed for Workbench and all four plugin frontends. | Verify the new table, inspector and form interactions in native Linux. |
 
 Android work is frozen. Linux and the default diff-driven checks exclude Android builds and tests. The Android workflow keeps manual dispatch.
 

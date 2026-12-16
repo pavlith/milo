@@ -203,5 +203,11 @@
     "removeRecipient": "Remove recipient",
     "addRecipients": "Add recipients",
     "openContact": "Open contact",
-    "addContact": "Add to Contacts"
+    "addContact": "Add to Contacts",
+    "details": "Details",
+    "selectDetails": "Open a message or folder to see its details.",
+    "sender": "Sender",
+    "received": "Received",
+    "filterInFolder": "Filter this mailbox",
+    "read": "Read"
 }

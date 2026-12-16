@@ -2,6 +2,7 @@
     import { tick } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
+    import { FormSection } from "@milo-platform/ui/form-field";
     import { Select } from "@milo-platform/ui/select";
     import PlusIcon from "@lucide/svelte/icons/plus";
     import XIcon from "@lucide/svelte/icons/x";
@@ -38,8 +39,16 @@
     }
 </script>
 
-<fieldset class="contact-form-wide contact-channels" disabled={busy}>
-    <legend>{t("channels")}</legend>
+{#if manageFocus}
+    <FormSection label={t("channels")} class="contact-form-wide contact-channels" disabled={busy}>{@render fields()}</FormSection>
+{:else}
+    <fieldset class="contact-form-wide contact-channels" disabled={busy}>
+        <legend>{t("channels")}</legend>
+        {@render fields()}
+    </fieldset>
+{/if}
+
+{#snippet fields()}
     <div class="contact-channel-list" bind:this={list}>
         {#each channels as channel, index (channel)}
             <div class="contact-channel-item" role="group" aria-label={t("channel") + " " + (index + 1)}>
@@ -67,4 +76,4 @@
         disabled={busy || channels.length >= 16} onclick={() => void addChannel()}>
         <PlusIcon aria-hidden="true" />{t("addChannel")}
     </Button>
-</fieldset>
+{/snippet}

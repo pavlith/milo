@@ -1,3 +1,10 @@
 export { default as ObjectPresenter } from "./object-presenter.svelte";
 export { default as AttributePresenter } from "./attribute-presenter.svelte";
 export { default as AttributeEditor } from "./attribute-editor.svelte";
+export { default as PropertyList } from "./property-list.svelte";
+export { default as PropertySection } from "./property-section.svelte";
+export { default as EntityLabel } from "./entity-label.svelte";
+export { default as EntityBadge } from "./entity-badge.svelte";
+export { default as EntityLink } from "./entity-link.svelte";
+export { default as DateValue } from "./date-value.svelte";
+export { default as EntityDetails } from "./entity-details.svelte";

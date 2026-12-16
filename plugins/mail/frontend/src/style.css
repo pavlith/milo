@@ -13,3 +13,5 @@ body,
 #milo-plugin {
     height: 100%;
 }
+
+@source "../../../../pkgs/ui/src/components/dropdown-menu";

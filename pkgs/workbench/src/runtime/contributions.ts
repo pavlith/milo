@@ -41,6 +41,7 @@ export interface ViewContext {
     location: ViewLocation;
     activity?: string;
     actionContext: ActionContext;
+    activeTab?: EditorTab;
 }
 
 export interface SidebarAction {

@@ -25,7 +25,7 @@ export function taskClient(transport: OwnedTransport) {
     return {
         list: (input: Filters, after = "", signal?: AbortSignal) =>
             query<{ items: Task[]; next: string }>("list", { ...input, after }, signal),
-        get: (id: string) => query<Task | null>("get", { id }),
+        get: (id: string, signal?: AbortSignal) => query<Task | null>("get", { id }, signal),
         projects: () => query<string[]>("projects"),
         save: (task: Task) => mutate("save", task),
         status: (task: Ref, status: Status) => mutate("status", { ...ref(task), status }),

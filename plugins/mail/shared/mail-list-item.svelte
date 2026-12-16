@@ -1,16 +1,19 @@
 <script lang="ts">
+    import type { HTMLButtonAttributes } from "svelte/elements";
     import type { Locale, Summary } from "./client";
     import { dateFormatter, type Translate } from "./i18n";
     import { senderParts } from "./presentation";
 
-    let { message, locale, active, comfortable, time, t, onclick, onkeydown, oncontextmenu }: {
+    let { message, locale, active, comfortable, time, t, onclick, onkeydown, oncontextmenu, button }: {
         message: Summary; locale: Locale; active: boolean; comfortable: boolean; time: string; t: Translate;
-        onclick: () => void; onkeydown: (event: KeyboardEvent & { currentTarget: HTMLButtonElement }) => void; oncontextmenu?: (event: MouseEvent & { currentTarget: HTMLButtonElement }) => void;
+        onclick: () => void; onkeydown: (event: KeyboardEvent & { currentTarget: HTMLButtonElement }) => void;
+        oncontextmenu?: HTMLButtonAttributes["oncontextmenu"];
+        button?: HTMLButtonAttributes;
     } = $props();
     let sender = $derived(senderParts(message.From));
 </script>
-<button class="mail-row" data-unread={message.Unread || undefined} data-selected={active || undefined}
-    aria-current={active ? "true" : undefined} {onclick} {onkeydown} {oncontextmenu}>
+<button type="button" {...button} class="mail-row" data-unread={message.Unread || undefined} data-selected={active || undefined}
+    aria-current={active ? "true" : undefined} {onclick} {onkeydown} oncontextmenu={oncontextmenu ?? button?.oncontextmenu}>
     <span class="mail-sender">
         <span class="mail-dot" aria-hidden="true"></span>
         {#if message.Unread}<span class="mail-sr-only">{t("unread")}</span>{/if}

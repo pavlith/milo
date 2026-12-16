@@ -145,14 +145,13 @@
     padding: var(--milo-space-1) 0;
 }
 .contact-table .contact-open:hover .contact-text > span:first-child { text-decoration: underline; text-underline-offset: 2px; }
-.contact-cell-text, .contact-directory .contact-text > small,
+.contact-directory .contact-text > small,
 .contact-table .contact-text > span:first-child, .contact-compact-details > span {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.contact-cell-empty { color: var(--muted-foreground); }
 .contact-directory .contact-presenter { max-inline-size: 100%; }
 .contact-table .contact-row-actions { min-inline-size: 0; }
 .contact-compact-details {

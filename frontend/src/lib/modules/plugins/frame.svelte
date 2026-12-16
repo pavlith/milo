@@ -22,6 +22,7 @@
         columnPreferences,
         setResourceTitle,
         setResourceDirty,
+        setViewSelection,
         dialog,
         onDialogHeight,
         subscribeData,
@@ -39,6 +40,7 @@
         columnPreferences: ReturnType<typeof import("./column-preferences").pluginColumnPreferences>;
         surfaceState?: { read: () => string | undefined; write: (value: string) => void };
         setResourceDirty?: (value: unknown) => boolean;
+        setViewSelection?: (resource: unknown) => void;
         setResourceTitle?: (value: unknown, icon?: unknown) => boolean;
         dialog?: import("@milo-platform/workbench/contributions").DialogProps;
         onDialogHeight?: (height: number) => void;
@@ -181,6 +183,10 @@
                 }
                 if (data?.type === "milo.editor.title") {
                     if (surface.kind === "editor") setResourceTitle?.(data.title, data.icon);
+                    return;
+                }
+                if (data?.type === "milo.editor.selection") {
+                    if (surface.kind === "editor") setViewSelection?.(data.resource);
                     return;
                 }
                 if (data?.type === "milo.table.columns") {

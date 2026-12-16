@@ -12,6 +12,8 @@ Import `CollectionView` from `@milo-platform/plugin-ui/view` when building a Sve
 
 Declare host sidebar placement through the validated v1 manifest. Set `movable: true` on a primary view to let users move it to Secondary and return it to its owning activity. My Tasks opts in. A package that uses this field requires a Core that recognizes it. The SDK component runs inside the existing isolated surface and has no access to the host contribution registry or action authorization. [Workbench view containers](WORKBENCH.md#view-containers)
 
+A desktop secondary view with the ID `<plugin-id>.inspector` follows that plugin's focused editor. Its `onResources` subscription receives the focused resource or the selection published by that editor via `setViewSelection`. Compose the view with `EntityDetails` and supply the plugin's loader and property snippets.
+
 ### Configurable table columns
 
 Use `@milo-platform/view/table` for both the table and its column manager. Pass the plugin translator, row renderer and bridge from the surrounding surface. Place the manager in a toolbar or the table’s `actions.header` snippet. Include the shared Popover and Tooltip sources in the plugin’s Tailwind scan.

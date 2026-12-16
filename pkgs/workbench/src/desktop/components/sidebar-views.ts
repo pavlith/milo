@@ -1,4 +1,5 @@
 import { validID, type ActionContext } from "../../runtime/actions/registry.ts";
+import type { EditorTab } from "../../runtime/editors/model.ts";
 import type { Activity, ViewDescriptor } from "../../runtime/contributions.ts";
 import type { PreferenceStorage } from "../../runtime/model/platform.ts";
 
@@ -65,7 +66,8 @@ export function sidebarLayout(
     views: readonly ViewDescriptor[],
     activities: readonly Activity[],
     state: ViewState,
-    actionContext: ActionContext
+    actionContext: ActionContext,
+    activeTab?: EditorTab
 ) {
     const owners = new Map(activities.filter(({ action }) => !action).map(({ id, owner }) => [id, owner]));
     const primary = new Map<string, ViewDescriptor[]>();
@@ -78,10 +80,10 @@ export function sidebarLayout(
         if (view.region === "overlay" || (view.activity && !owners.has(view.activity))) continue;
         const movable = view.region === "primary" && view.movable && owners.get(view.activity) === view.owner;
         const location = movable && state.secondary.has(view.id) ? "secondary" : view.region ?? "primary";
-        if (view.when?.({ location, activity: view.activity, actionContext }) === false) continue;
+        if (view.when?.({ location, activity: view.activity, actionContext, activeTab }) === false) continue;
         if (movable) {
             const target = location === "primary" ? "secondary" : "primary";
-            if (view.when?.({ location: target, activity: view.activity, actionContext }) !== false) {
+            if (view.when?.({ location: target, activity: view.activity, actionContext, activeTab }) !== false) {
                 moves.set(view.id, target);
             }
         }

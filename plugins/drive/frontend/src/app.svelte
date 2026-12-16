@@ -1,21 +1,33 @@
 <script lang="ts">
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
+    import type { ActiveResource, connect } from "@milo-platform/plugin-ui";
     import Surface from "@milo-platform/plugin-ui/ui/surface.svelte";
+    import Inspector from "./inspector.svelte";
     import Browser from "../../shared/browser.svelte";
     import FolderDialog from "./folder-dialog.svelte";
     import { driveClient, owner } from "../../shared/client";
     import { translator } from "../../shared/i18n";
+    let resources = $state.raw<readonly ActiveResource[]>([]);
+    function onConnected(bridge: Awaited<ReturnType<typeof connect>>) {
+        if (bridge.surface.id === owner + ".inspector") bridge.onResources(items => { resources = items; });
+    }
 </script>
 
-<Surface>
+<Surface {onConnected}>
     {#snippet children(bridge, locale)}
-        {#if bridge.surface.kind === "editor"}
+        {#if bridge.surface.id === owner + ".inspector"}
+            <Inspector {bridge} {locale} resource={resources[0]?.resource} />
+        {:else if bridge.surface.kind === "editor"}
             {@const client = driveClient(bridge, (id, version, signal) => bridge.saveFile(owner + ".version-file", id, { version }, signal))}
-            <Browser {client} {locale} resource={bridge.surface.resource} onTitle={bridge.setResourceTitle} onDataChanged={bridge.onDataChanged} />
+            <Browser {client} {locale} resource={bridge.surface.resource} onTitle={bridge.setResourceTitle} onDataChanged={bridge.onDataChanged} columnStorage={bridge.columnStorage} />
         {:else if bridge.surface.kind === "dialog" && bridge.surface.id === owner + ".new-folder-dialog"}
             <FolderDialog client={driveClient(bridge)} t={translator(locale)} onStatus={bridge.setDialogStatus}
-                cancel={bridge.requestDialogClose} saved={() => { bridge.dataChanged(); bridge.completeDialog(); }} />
+                cancel={bridge.requestDialogClose} saved={async () => {
+                    bridge.dataChanged();
+                    await bridge.notify({ severity: "success", title: translator(locale)("folderCreated") }).catch(() => {});
+                    bridge.completeDialog();
+                }} />
         {/if}
     {/snippet}
     {#snippet loading()}<LoadingState class="plugin-page" message={translator("en")("loading")} />{/snippet}

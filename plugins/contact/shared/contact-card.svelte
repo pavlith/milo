@@ -2,55 +2,54 @@
     import { Button } from "@milo-platform/ui/button";
     import PencilIcon from "@lucide/svelte/icons/pencil";
     import StarIcon from "@lucide/svelte/icons/star";
-    import { AttributePresenter } from "@milo-platform/view/presentation";
+    import { ContentHeader } from "@milo-platform/ui/section";
+    import { AttributePresenter, DateValue, PropertyList, PropertySection } from "@milo-platform/view/presentation";
     import ContactAvatar from "./contact-avatar.svelte";
     import ContactChannelPresenter from "./contact-channel-presenter.svelte";
     import OrganizationPresenter from "./organization-presenter.svelte";
     import type { Contact } from "./client";
     import type { Locale, Translate } from "./i18n";
-    let { contact, t, organization, groupNames = [], write, writing = false, edit, modal = false, locale }: {
+    let { contact, t, organization, groupNames = [], write, writing = false, edit, modal = false, mobile = false, stacked = false, locale }: {
         contact: Contact; t: Translate; organization?: string; groupNames?: string[]; write?: (email: string) => void; edit?: () => void;
-        writing?: boolean; modal?: boolean; locale?: Locale;
+        writing?: boolean; modal?: boolean; mobile?: boolean; stacked?: boolean; locale?: Locale;
     } = $props();
-    function birthdayLabel(value: string) {
-        if (!modal || !locale) return value;
-        const date = new Date(value + "T00:00:00Z");
-        return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(date);
-    }
+    const dateFormat = $derived(new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }));
 </script>
 
 <section class="contact-card" class:contact-card-modal={modal} aria-label={contact.name}>
-    <header class="contact-identity">
-        <ContactAvatar name={contact.name} image={contact.avatar} kind={contact.kind} />
-        <div class="contact-identity-name">
-            <h2>{contact.name}</h2>
-            <p>{contact.jobTitle || t(contact.kind)}</p>
+    {#if mobile}
+        <header class="contact-identity">
+            <ContactAvatar name={contact.name} image={contact.avatar} kind={contact.kind} />
+            <div class="contact-identity-name">
+                <h2>{contact.name}</h2>
+                <p>{contact.jobTitle || t(contact.kind)}</p>
+            </div>
+            {@render identityActions()}
+        </header>
+    {:else}
+        <div class="contact-entity-heading">
+            <ContentHeader label={contact.name} title={contact.name} actions={edit || contact.favorite ? identityActions : undefined}>
+                {#snippet icon()}<ContactAvatar name={contact.name} image={contact.avatar} kind={contact.kind} />{/snippet}
+                {#snippet summary()}{contact.jobTitle || t(contact.kind)}{/snippet}
+            </ContentHeader>
         </div>
-        {#if contact.favorite}<StarIcon class="contact-star" role="img" aria-label={t("favorites")} />{/if}
-        {#if edit}
-            <Button variant="ghost" size="icon" aria-label={t("edit")} title={t("edit")} onclick={edit}>
-                <PencilIcon aria-hidden="true" />
-            </Button>
-        {/if}
-    </header>
-    {#if modal}
-        <section class="contact-detail-section" aria-label={t("channels")}>
-            <h3>{t("channels")}</h3>
+    {/if}
+    {#if !mobile}
+        <PropertySection title={t("channels")}>
             {#if contact.channels.length}
-                <dl class="contact-attributes">
+                <PropertyList {stacked}>
                     {#each contact.channels as channel (channel.kind + ":" + channel.value)}
                         <ContactChannelPresenter {channel} {t} {write} {writing} />
                     {/each}
-                </dl>
+                </PropertyList>
             {:else}
-                <p class="text-muted-foreground text-xs">{t("noChannels")}</p>
+                <p class="contact-secondary">{t("noChannels")}</p>
             {/if}
-        </section>
+        </PropertySection>
         {#if organization || contact.address || contact.birthday || contact.notes || groupNames.length}
-            <section class="contact-detail-section" aria-label={t("additionalDetails")}>
-                <h3>{t("additionalDetails")}</h3>
-                <dl class="contact-attributes">{@render details()}</dl>
-            </section>
+            <PropertySection title={t("additionalDetails")}>
+                <PropertyList {stacked}>{@render details()}</PropertyList>
+            </PropertySection>
         {/if}
     {:else}
         <dl class="contact-attributes">
@@ -58,6 +57,15 @@
         </dl>
     {/if}
 </section>
+
+{#snippet identityActions()}
+    {#if contact.favorite}<StarIcon class="contact-star" role="img" aria-label={t("favorites")} />{/if}
+    {#if edit}
+        <Button variant="ghost" size="icon" aria-label={t("edit")} title={t("edit")} onclick={edit}>
+            <PencilIcon aria-hidden="true" />
+        </Button>
+    {/if}
+{/snippet}
 
 {#snippet details(withChannels = false)}
         {#if organization}
@@ -77,7 +85,7 @@
         {/if}
         {#if contact.birthday}
             <AttributePresenter label={t("birthday")}>
-                {#snippet value()}{birthdayLabel(contact.birthday)}{/snippet}
+                {#snippet value()}{#if mobile}{contact.birthday}{:else}<DateValue value={contact.birthday} formatter={dateFormat} />{/if}{/snippet}
             </AttributePresenter>
         {/if}
         {#if contact.notes}

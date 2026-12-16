@@ -1,5 +1,6 @@
 <script lang="ts">
     import { Toolbar } from "@milo-platform/ui/toolbar";
+    import { ContentHeader } from "@milo-platform/ui/section";
     import { FormField } from "@milo-platform/ui/form-field";
     import { SectionHeader } from "@milo-platform/ui/section";
     import { Progress } from "@milo-platform/ui/progress";
@@ -97,11 +98,15 @@
 </script>
 
 <section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={entry.name}>
-    <Toolbar aria-label={entry.name}>
-        <Button variant="ghost" onclick={() => client.open(entry.parent || "root")}>{t("back")}</Button>
-        <strong class="plugin-grow">{entry.name}</strong>
-        <small>{t("version")} {version.version} · {sizeLabel(version.size, locale)}</small>
-    </Toolbar>
+    {#if mobile}
+        <Toolbar aria-label={entry.name}>
+            {@render back()}
+            <strong class="plugin-grow">{entry.name}</strong>
+            {@render versionSummary()}
+        </Toolbar>
+    {:else}
+        <ContentHeader label={entry.name} summary={versionSummary} actions={back} />
+    {/if}
     <Toolbar aria-label={t("actions")} busy={loading || replacing}>
         <FormField label={t("replace")} disabled={loading || replacing}>
             {#snippet children(control)}<input {...control} type="file" onchange={(event) => {
@@ -158,3 +163,6 @@
         {#if changes.next}<Button variant="outline" disabled={changes.loading} onclick={changes.more}>{t("more")}</Button>{/if}
     </section>
 </section>
+
+{#snippet back()}<Button variant="ghost" onclick={() => client.open(entry.parent || "root")}>{t("back")}</Button>{/snippet}
+{#snippet versionSummary()}<small>{t("version")} {version.version} · {sizeLabel(version.size, locale)}</small>{/snippet}

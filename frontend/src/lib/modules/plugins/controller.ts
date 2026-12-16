@@ -9,7 +9,7 @@ import type { EditorRendererProps } from "@milo-platform/workbench/editors/regis
 import { nativePlugins } from "$lib/platform/desktop/services";
 import { Puzzle } from "@lucide/svelte";
 import type { Component } from "svelte";
-import { derived, get } from "svelte/store";
+import { derived, get, writable } from "svelte/store";
 import type { LocalizedText } from "$lib/i18n";
 import type { ActiveResource, Surface } from "@milo-platform/plugin-ui";
 import { resourceID } from "@milo-platform/plugin-ui/workspace";
@@ -100,6 +100,7 @@ export function connectPlugins(
         const owner = manifest.id;
         const columnPreferences = pluginColumnPreferences(preferences, owner);
         const c = manifest.contributes;
+        const inspectorId = owner + ".inspector";
         const titleOf = ({ title, titleKey }: Entry) => pluginText(dictionaries, titleKey, title);
         const metadata = (entry: Entry) => ({ id: entry.id, title: titleOf(entry), order: entry.order });
         const documentSource = createDocumentLoader(() => api().then((server) => server.Document(owner, session)));
@@ -107,6 +108,8 @@ export function connectPlugins(
         const viewRefreshers = new Map<string, () => void>();
         const dataListeners = new Set<() => void>();
         const tabStates = new WeakMap<object, string>();
+        const viewSelections = new WeakMap<object, string>();
+        const selectionVersion = writable(0);
         function ownedResource(editor: unknown, resource: unknown): editor is string {
             return typeof editor === "string" && typeof resource === "string" && validEditorResource(resource) &&
                 manager.registry.get(editor)?.ownerId === owner;
@@ -125,6 +128,7 @@ export function connectPlugins(
             return (anchor, props) => {
                 const tab = resourceTab?.(props);
                 const editorState = tab && manager.context(tab.id);
+                const inspector = kind === "view" && entry.id === inspectorId;
                 const surfaceState = kind === "view" || editorState ? {
                     read: () => editorState ? tabStates.get(editorState) : viewStates.get(entry.id),
                     write: (value: string) => {
@@ -136,19 +140,27 @@ export function connectPlugins(
                     title: titleOf(entry),
                     owner,
                     surface: { kind, id: entry.id, ...details?.(props) },
+                    setViewSelection: editorState ? (resource) => {
+                        if (resource === undefined) viewSelections.delete(editorState);
+                        else if (typeof resource === "string" && validEditorResource(resource)) viewSelections.set(editorState, resource);
+                        else return;
+                        selectionVersion.update(version => version + 1);
+                    } : undefined,
                     subscribeResources:
                         kind === "view" || kind === "editor"
                             ? (publish) =>
-                                  manager.subscribe((workspace) => {
-                                      const groups = [
-                                          workspace.groups.find(({ id }) => id === workspace.focusedGroupId),
-                                          ...workspace.groups.filter(({ id }) => id !== workspace.focusedGroupId),
-                                      ];
+                                  (inspector ? derived([manager, selectionVersion], ([workspace]) => workspace) : manager).subscribe((workspace) => {
+                                      const focused = workspace.groups.find(({ id }) => id === workspace.focusedGroupId);
+                                      const groups = inspector
+                                          ? [focused]
+                                          : [focused, ...workspace.groups.filter(({ id }) => id !== workspace.focusedGroupId)];
                                       const resources: ActiveResource[] = [];
                                       for (const group of groups) {
                                           const tab = activeTab(group);
-                                          if (tab?.ownerId === owner && tab.resource)
-                                              resources.push({ id: tab.editorTypeId, resource: tab.resource });
+                                          if (tab?.ownerId !== owner) continue;
+                                          const context = inspector ? manager.context(tab.id) : undefined;
+                                          const resource = (context && viewSelections.get(context)) ?? tab.resource;
+                                          if (resource) resources.push({ id: tab.editorTypeId, resource });
                                       }
                                       publish(resources);
                                   })
@@ -275,6 +287,15 @@ export function connectPlugins(
                     viewRefreshers.set(entry.id, refresh.run);
                     add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "primary", activity: entry.activity, movable: entry.movable }, {
                         component: component<Record<string, never>>("view", entry, undefined, attach), icon, refresh,
+                    });
+                } else if (entry.id === inspectorId) {
+                    const { refresh, attach } = createViewRefresh();
+                    viewRefreshers.set(entry.id, refresh.run);
+                    add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "secondary" }, {
+                        component: component<Record<string, never>>("view", entry, undefined, attach),
+                        icon,
+                        refresh,
+                        when: ({ activeTab }) => activeTab?.ownerId === owner,
                     });
                 } else {
                     add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "secondary" }, { component: component<Record<string, never>>("view", entry), icon });
