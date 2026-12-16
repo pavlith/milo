@@ -234,7 +234,7 @@ test("contacts, drive and tasks share editor and collection compositions", () =>
         "drive/shared/directory.svelte": ["FormField", "Progress", "Toolbar"],
         "drive/shared/file-view.svelte": ["FormField", "Progress", "SectionHeader", "ListView", "PageStatus"],
         "task/shared/task-editor.svelte": ["FormField", "Input", "Toolbar", "SectionHeader", "ConfirmDialog"],
-        "task/shared/task-list.svelte": ["Board", "ListView", "FilterBar", "CollectionView"],
+        "task/shared/task-list.svelte": ["Board", "ListView", "DirectoryToolbar", "FilterPopover", "CollectionView"],
     };
     for (const [path, components] of Object.entries(surfaces)) {
         const source = readFileSync(resolve(root, "plugins", path), "utf8");

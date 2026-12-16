@@ -140,24 +140,6 @@
                 "compact": true
             }
         ],
-        "sidebarActions": [
-            {
-                "id": "pavlith.drive.sidebar-new-folder",
-                "title": "",
-                "target": "pavlith.drive.sidebar",
-                "action": "pavlith.drive.new-folder",
-                "placement": "create"
-            },
-            {
-                "id": "pavlith.drive.sidebar-upload",
-                "title": "Upload files",
-                "titleKey": "uploadFiles",
-                "target": "pavlith.drive.sidebar",
-                "action": "pavlith.drive.upload-dialog",
-                "placement": "create",
-                "order": 10
-            }
-        ],
         "searchProviders": [
             {
                 "id": "pavlith.drive.search",

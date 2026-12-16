@@ -84,3 +84,23 @@ test("Drive uses shared keyed grid, file presenter and accessible tree disclosur
     assert.match(read("pkgs/view/src/collections/tree/tree-toggle.svelte"), /aria-expanded=\{expanded\}/);
     assert.match(read("plugins/drive/frontend/src/inspector.svelte"), /<PropertySection title=\{t\("details"\)\}/);
 });
+
+test("Drive explorer displays files as leaves while folder pickers remain folder-only", () => {
+    const sidebar = read("plugins/drive/frontend/src/sidebar.svelte");
+    const tree = read("plugins/drive/shared/folder-tree.svelte");
+    const picker = read("plugins/drive/shared/folder-picker.svelte");
+    const manifest = JSON.parse(read("plugins/drive/manifest.json"));
+    assert.equal(manifest.contributes.sidebarActions?.length ?? 0, 0);
+    assert.match(sidebar, /\{drop\} files\s*\/>/);
+    assert.match(tree, /files = false/);
+    assert.match(tree, /folders: !files/);
+    assert.match(tree, /canExpand=\{\(entry\) => entry.kind === "folder"\}/);
+    assert.match(tree, /ondrop=\{drop && entry.kind === "folder"/);
+    assert.doesNotMatch(picker, /\bfiles\s*\/>/);
+    assert.match(sidebar, /selected = selectedID/);
+    assert.match(sidebar, /event.key !== "F2" && event.key !== "Delete"/);
+    assert.match(sidebar, /actionItems=\{storageActions\(root\)\}/);
+    assert.match(sidebar, /overflowVisibility="hover-focus"/);
+    assert.doesNotMatch(sidebar, /openSettings\(|t\("connect"\)/);
+    assert.match(read("pkgs/view/src/collections/tree/tree-view.svelte"), /\{#if expandable\}/);
+});

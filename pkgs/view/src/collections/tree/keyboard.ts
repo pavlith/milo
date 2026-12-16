@@ -17,11 +17,11 @@ export function treeKeyboard(root: HTMLElement) {
             case "ArrowRight":
             case "ArrowLeft": {
                 const controls = node.getAttribute("data-tree-node");
-                const branch = controls && document.getElementById(controls);
+                const branch = controls ? document.getElementById(controls) : null;
                 const toggle = node.parentElement?.querySelector<HTMLButtonElement>("[data-tree-toggle]");
                 if (event.key === "ArrowRight") {
                     if (branch && !branch.hidden) target = rows.find((row) => branch.contains(row));
-                    else toggle?.click();
+                    else if (branch) toggle?.click();
                 } else if (branch && !branch.hidden) {
                     toggle?.click();
                 } else {

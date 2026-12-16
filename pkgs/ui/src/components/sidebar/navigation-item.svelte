@@ -8,8 +8,8 @@
     import type { Snippet } from "svelte";
     import type { HTMLButtonAttributes } from "svelte/elements";
 
-    let { label, selected, expanded, controls, icon, count, countLabel, badge, actions, actionItems = [], actionPolicy = "hover-focus",
-        overflowLabel, busy, variant = "item", contextMenu, lazy, children, ...attributes }: HTMLButtonAttributes & {
+    let { label, selected, expanded, controls, icon, count, countLabel, badge, prefix, actions, actionItems = [], actionPolicy = "hover-focus",
+        overflowLabel, overflowVisibility = "always", busy, variant = "item", contextMenu, lazy, children, ...attributes }: HTMLButtonAttributes & {
         label: string;
         selected?: boolean;
         expanded?: boolean;
@@ -18,10 +18,12 @@
         count?: number;
         countLabel?: string;
         badge?: Snippet;
+        prefix?: Snippet;
         actions?: Snippet;
         actionItems?: readonly SidebarControl[];
         actionPolicy?: "always" | "hover-focus" | "overflow";
         overflowLabel?: string;
+        overflowVisibility?: "always" | "hover-focus";
         busy?: boolean;
         variant?: "item" | "section";
         contextMenu?: boolean;
@@ -71,9 +73,10 @@
     </button>
 {/snippet}
 
-{#if actions || actionItems.length || children}
+{#if prefix || actions || actionItems.length || children}
     <div class="node">
         <div class="row" data-sidebar-action-scope data-menu-open={menuOpen || contextOpen} data-selected={selected || undefined}>
+            {#if prefix}<div class="row-prefix">{@render prefix()}</div>{/if}
             {#if contextMenu && controlsForRow.length}
                 <ContextMenu bind:open={contextOpen}>
                     <ContextMenuTrigger bind:ref={contextTrigger} disabled={!!attributes.disabled} tabindex={attributes.tabindex ?? 0}
@@ -97,7 +100,7 @@
                 <div class="row-actions">
                     {@render actions?.()}
                     {#if actionPolicy === "overflow" && actionItems.length}
-                        <SidebarActionMenu label={overflowLabel ?? label} icon={Ellipsis} actions={controlsForRow} bind:open={menuOpen} />
+                        <SidebarActionMenu label={overflowLabel ?? label} icon={Ellipsis} actions={controlsForRow} visibility={overflowVisibility} bind:open={menuOpen} />
                     {:else}
                         {#each controlsForRow as action (action.id)}<SidebarIconAction {action} />{/each}
                     {/if}
@@ -120,13 +123,15 @@
         gap: 0;
         border-radius: var(--milo-radius-control);
     }
-    .row:has(.row-actions):is(:hover, :focus-within, [data-menu-open="true"]):not(:has(.navigation-item:disabled)) {
+    .row:is(:has(.row-actions), :has(.row-prefix)):is(:hover, :focus-within, [data-menu-open="true"]):not(:has(.navigation-item:disabled)) {
         background: var(--sidebar-accent);
         color: var(--sidebar-accent-foreground);
     }
-    .row:has(.row-actions)[data-selected] { background: var(--selection); color: var(--selection-foreground); }
+    .row:is(:has(.row-actions), :has(.row-prefix))[data-selected] { background: var(--selection); color: var(--selection-foreground); }
     .row > .navigation-item { flex: 1; }
-    .row:has(.row-actions) > .navigation-item { background: transparent; color: inherit; }
+    .row:is(:has(.row-actions), :has(.row-prefix)) > .navigation-item { background: transparent; color: inherit; }
+    .row-prefix { display: flex; align-items: center; flex: none; }
+    .row:has(.row-prefix) > .navigation-item { padding-inline-start: var(--milo-space-1); }
     .row-actions { display: flex; flex: none; align-items: center; padding-inline-end: var(--milo-space-2); }
     .row, .navigation-item { display: flex; align-items: center; }
     .navigation-item { gap: var(--milo-space-3); }

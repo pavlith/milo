@@ -7,6 +7,11 @@
     import Cloud from "@lucide/svelte/icons/cloud";
     import Clock from "@lucide/svelte/icons/clock";
     import Folder from "@lucide/svelte/icons/folder";
+    import HardDrive from "@lucide/svelte/icons/hard-drive";
+    import FolderPlus from "@lucide/svelte/icons/folder-plus";
+    import Upload from "@lucide/svelte/icons/upload";
+    import Refresh from "@lucide/svelte/icons/refresh-cw";
+    import ChevronsUp from "@lucide/svelte/icons/chevrons-up";
     import Link from "@lucide/svelte/icons/link";
     import Trash from "@lucide/svelte/icons/trash-2";
     import FolderTree from "../../shared/folder-tree.svelte";
@@ -61,23 +66,28 @@
         try {
             const special = [cloudRoot, cloudRecent, cloudShared, cloudTrash, "root", "trash"].includes(resource);
             let folder = resource;
+            let selectedID = resource;
             if (!special) {
                 const entry = await client.entry(resource, signal);
                 folder = entry.trashed ? (isCloud(resource) ? cloudTrash : "trash")
                     : entry.kind === "folder" ? entry.id : entry.parent || rootFor(entry.id);
+                if (entry.trashed) selectedID = folder;
             }
             const root = rootFor(folder);
             const path = special || root === folder || folder === cloudTrash || folder === "trash" ? []
                 : (await client.list({ resource: folder, folders: true }, signal)).path.map(({id}) => id);
             if (signal.aborted) return;
 
-            selected = folder;
-            if (path.length) {
-                expanded = new Set([...expanded, root, ...path.slice(0, -1)]);
-                reveal = [root, ...path];
+            selected = selectedID;
+            if (!special && folder !== cloudTrash && folder !== "trash") {
+                const ancestors = [...new Set([root, ...path, folder])];
+                reveal = selectedID === folder ? ancestors : [...ancestors, selectedID];
+                expanded = new Set([...expanded, ...reveal.slice(0, -1)]);
             } else {
                 reveal = [];
             }
+            await tick();
+            if (!signal.aborted) scroller?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
             if (folder === root || path.length) await client.remember(folder).catch(() => {});
         } catch { /* The directory surface shows unavailable resources. */ }
     }
@@ -117,11 +127,70 @@
     }
 
     function actions(entry: Entry): SidebarControl[] {
-        return entryActions(entry, t, (op) => operations.show(op, op === "mkdir" ? [] : [entry], op === "mkdir" ? entry.id : undefined),
-            () => void browse(entry.id), undefined, true).map((action) => ({
+        const result: SidebarControl[] = entryActions(entry, t, (op) => operations.show(op, op === "mkdir" ? [] : [entry], op === "mkdir" ? entry.id : undefined),
+            () => void browse(entry.id), () => void transfer("download", entry.id), true).map((action) => ({
             id: action.id, label: action.label, icon: action.glyph, destructive: action.destructive,
             run: () => { void action.run(); },
         }));
+        if (entry.kind === "folder" && !entry.trashed) result.splice(2, 0,
+            { id: "upload", label: t("uploadHere"), icon: Upload, run: () => void transfer("uploadFiles", entry.id) });
+        return result;
+    }
+
+    async function transfer(direction: "uploadFiles" | "download", target: string) {
+        failed = "";
+        try { await client.beginTransfer(direction, target); }
+        catch (error) { failed = errorLabel(error, t); }
+    }
+
+    // Commands in a storage header act on the selected folder in that
+    // storage, or the containing folder of the selected file.
+    async function targetFolder(root: string) {
+        const id = selected;
+        if (rootFor(id) !== root || ["root", "trash", cloudRoot, cloudTrash, cloudRecent, cloudShared].includes(id)) return root;
+        const entry = await client.entry(id);
+        if (entry.trashed) return root;
+        return entry.kind === "folder" ? entry.id : entry.parent || root;
+    }
+
+    async function rootCommand(root: string, command: "mkdir" | "upload", origin: HTMLElement) {
+        failed = "";
+        try {
+            const target = await targetFolder(root);
+            if (command === "mkdir") operations.show("mkdir", [], target, origin);
+            else await transfer("uploadFiles", target);
+        } catch (error) { failed = errorLabel(error, t); }
+    }
+
+    function collapseStorage(root: string) {
+        expanded = new Set([...expanded].filter(id => id === root || rootFor(id) !== root));
+        reveal = [];
+    }
+
+    function storageActions(root: string): SidebarControl[] {
+        return [
+            { id: "mkdir", label: t("newFolder"), icon: FolderPlus, run: origin => void rootCommand(root, "mkdir", origin) },
+            { id: "upload", label: t("uploadFiles"), icon: Upload, run: origin => void rootCommand(root, "upload", origin) },
+            { id: "refresh", label: t("refresh"), icon: Refresh, run: () => void refresh() },
+            { id: "collapse", label: t("collapseAll"), icon: ChevronsUp, run: () => collapseStorage(root) },
+        ];
+    }
+
+    function explorerKeys(node: HTMLElement) {
+        const keydown = (event: KeyboardEvent) => {
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat ||
+                (event.key !== "F2" && event.key !== "Delete")) return;
+            const origin = event.target;
+            if (!(origin instanceof HTMLButtonElement) || !origin.dataset.driveEntry) return;
+            const id = origin.dataset.driveEntry;
+            const op = event.key === "F2" ? "rename" : "trash";
+            event.preventDefault();
+            void client.entry(id).then(entry => {
+                if (!entry.trashed && origin.isConnected) operations.show(op, [entry], undefined, origin);
+            }).catch(error => { failed = errorLabel(error, t); });
+        };
+        node.addEventListener("keydown", keydown);
+        return { destroy: () => node.removeEventListener("keydown", keydown) };
     }
 
     async function drop(sources: string[], target: string, copy = false) {
@@ -179,27 +248,46 @@
 <PrimarySidebar standalone aria-label={t("title")} bind:ref={scroller}
     onscroll={(event) => { if (account) scroll = event.currentTarget.scrollTop; }}>
     <SidebarMenu>
-        {@render storage("root", "localFiles", Folder, "trash", "localTrash")}
+        {@render storage("root", "localFiles", HardDrive)}
     </SidebarMenu>
     {#if account?.status === "connected"}
         <SidebarMenu>
-            {@render storage(cloudRoot, "yandex", Cloud, cloudTrash, "trash")}
+            {@render storage(cloudRoot, "yandex", Cloud)}
         </SidebarMenu>
     {/if}
+    <SidebarMenu>
+        {#if account?.status === "connected"}
+            <li><NavigationItem label={t("recent")} selected={selected === cloudRecent} onclick={() => browse(cloudRecent)}>
+                {#snippet icon()}<Clock aria-hidden="true" />{/snippet}
+            </NavigationItem></li>
+            <li><NavigationItem label={t("shared")} selected={selected === cloudShared} onclick={() => browse(cloudShared)}>
+                {#snippet icon()}<Link aria-hidden="true" />{/snippet}
+            </NavigationItem></li>
+        {/if}
+        <li><NavigationItem label={t(account?.status === "connected" ? "localTrash" : "trash")} selected={selected === "trash"} onclick={() => browse("trash")}>
+            {#snippet icon()}<Trash aria-hidden="true" />{/snippet}
+        </NavigationItem></li>
+        {#if account?.status === "connected"}
+            <li><NavigationItem label={t("cloudTrash")} selected={selected === cloudTrash} onclick={() => browse(cloudTrash)}>
+                {#snippet icon()}<Trash aria-hidden="true" />{/snippet}
+            </NavigationItem></li>
+        {/if}
+    </SidebarMenu>
     {#if failed}<ErrorState class="sidebar-feedback" message={failed} />{/if}
 </PrimarySidebar>
 <FileOperation bind:this={operations} {bridge} {client} {t} confirmTrash={prefs?.confirmTrash} />
 
-{#snippet storage(root: string, label: Key, Icon: typeof Folder, trash: string, trashLabel: Key)}
+{#snippet storage(root: string, label: Key, Icon: typeof Folder)}
     {@const open = expanded.has(root)}
     {@const controls = branchID + "-" + root}
-    <li use:treeKeyboard>
-        <NavigationItem data-tree-node={controls} label={t(label)} selected={selected === root} onclick={() => browse(root)}
+    <li use:treeKeyboard use:explorerKeys>
+        <NavigationItem data-tree-node={controls} label={t(label)} variant="section" selected={selected === root} onclick={() => browse(root)}
+            actionItems={storageActions(root)} actionPolicy="overflow" overflowVisibility="hover-focus" contextMenu
             class={rootDrop === root ? "drive-drop-target" : undefined}
             ondragover={(event) => rootOver(event, root)} ondragleave={() => { rootDrop = ""; }}
             ondrop={(event) => rootDropped(event, root)}>
             {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
-            {#snippet actions()}
+            {#snippet prefix()}
                 <TreeToggle expanded={open} {controls} label={t(open ? "collapseFolder" : "expandFolder") + " · " + t(label)}
                     toggle={() => toggle(root)} />
             {/snippet}
@@ -207,24 +295,13 @@
         <div class="storage-tree" id={controls} data-tree-branch hidden={!open}>
             {#if open}
                 <FolderTree {client} {t} parent={root} active={selected} {expanded} {reveal}
-                    refresh={version} {toggle} select={browse} {actions} {drop} />
+                    refresh={version} {toggle} select={browse} {actions} {drop} files />
             {/if}
         </div>
     </li>
-    {#if root === cloudRoot}
-        <li><NavigationItem label={t("recent")} selected={selected === cloudRecent} onclick={() => browse(cloudRecent)}>
-            {#snippet icon()}<Clock aria-hidden="true" />{/snippet}
-        </NavigationItem></li>
-        <li><NavigationItem label={t("shared")} selected={selected === cloudShared} onclick={() => browse(cloudShared)}>
-            {#snippet icon()}<Link aria-hidden="true" />{/snippet}
-        </NavigationItem></li>
-    {/if}
-    <li><NavigationItem label={t(trashLabel)} selected={selected === trash} onclick={() => browse(trash)}>
-        {#snippet icon()}<Trash aria-hidden="true" />{/snippet}
-    </NavigationItem></li>
 {/snippet}
 
 <style>
-    .storage-tree { padding-inline-start: var(--milo-space-6); padding-block-start: var(--milo-space-1); }
+    .storage-tree { padding-inline-start: var(--milo-space-3); padding-block-start: var(--milo-space-1); }
     :global(.drive-drop-target) { outline: var(--milo-focus-width) solid var(--ring); outline-offset: -2px; }
 </style>
