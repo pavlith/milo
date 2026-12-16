@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
-    import { DialogFooter } from "../../components/dialog/index.ts";
+    import ModalFooter from "../modal-footer.svelte";
     import ModalBody from "../modal-body.svelte";
     import { Button } from "../../components/button/index.ts";
 
@@ -19,8 +19,8 @@
     <ModalBody>
         {@render children()}
     </ModalBody>
-    <DialogFooter class="min-h-14 shrink-0 items-center bg-muted/30 px-4 py-2.5">
+    <ModalFooter>
         <Button type="button" variant="outline" disabled={busy} onclick={cancel}>{cancelLabel}</Button>
         <Button type="submit" variant="primary" loading={busy} {disabled}>{saveLabel}</Button>
-    </DialogFooter>
+    </ModalFooter>
 </form>
