@@ -3,7 +3,7 @@
     import CompactTask from "./compact-task.svelte";
     import PropertyMenu from "./task-property-menu.svelte";
     import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
-    import { selectPage, reconcileSelection, resolveSelection } from "@milo-platform/view/selection";
+    import { selectPage, reconcileSelection, resolveSelection, singleSelectedResource } from "@milo-platform/view/selection";
     import Plus from "@lucide/svelte/icons/plus";
     import { Input } from "@milo-platform/ui/input";
     import LabelChips from "./label-chips.svelte";
@@ -21,9 +21,10 @@
     import { filters, builtinStatuses, statusResource, statusLabel, priorities, savedViewID, savedViewResource, viewGroups, taskScopes, scopeResource, projectResourceID, localDate, maxTaskSelection, type PatchField, type TaskScope, type ViewConfig, type ViewGroup, type SavedView, type Project, type Label, type StatusDefinition, type Filters, type Status, type Task, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource = "all", mobile = false, onTitle, onDataChanged, onChanged }: {
+    let { client, locale, resource = "all", mobile = false, onTitle, onDataChanged, onChanged, onSelectEntity }: {
         onDataChanged?: (refresh: () => void) => () => void;
         onChanged?: () => void;
+        onSelectEntity?: (id?: string) => void;
         client: TaskClient; locale: Locale; resource?: string; mobile?: boolean; onTitle?: (value: { en: string; ru: string }) => void;
     } = $props();
     let t = $derived(translator(locale));
@@ -107,6 +108,9 @@
     const drag = createCollectionDrag<Task>();
     const quickAvailable = $derived(query.scope !== "upcoming" && query.scope !== "overdue" && !query.search.trim() && (!query.status || scopedStatusOptions.some(item => item.value === query.status)));
     const selectedTasks = $derived(resolveSelection(visibleTasks, selected, task => task.id));
+    const inspectedTask = $derived(singleSelectedResource(visibleTasks, selected, task => task.id));
+    $effect(() => { if (!mobile) onSelectEntity?.(inspectedTask); });
+    onMount(() => () => { if (!mobile) onSelectEntity?.(undefined); });
     const orderFiltered = $derived(!!(query.search.trim() || query.scope || query.project || query.projectId || query.priority || query.labelId || query.parent));
     const manual = $derived(!mobile && !treeMode && (layout === "board" || groupBy === "none") && query.sort === "manual" && !orderFiltered && !acting && !tasks.loading && !tasks.failed && !selected.length);
     let priorityOptions = $derived(priorities.map((value) => ({ value, label: t(value) })));

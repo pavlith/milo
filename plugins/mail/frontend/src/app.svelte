@@ -19,7 +19,6 @@
     let client = $state.raw<MailClient>();
     let surface = $state.raw<Pluginsurface>();
     let resources = $state.raw<readonly ActiveResource[]>([]);
-    let subscribeRefresh = $state.raw<(listener: () => Promise<void>) => () => void>();
     let setResourceDirty = $state.raw<((value: boolean) => void) | undefined>();
     let setResourceTitle: ((title: { en: string; ru?: string }, icon?: ResourceIcon) => void) | undefined;
     let folder = $state.raw<Folder | null>();
@@ -49,7 +48,6 @@
 
     function initialize(bridge: Awaited<ReturnType<typeof connect>>) {
         bridge.onResources((value) => { resources = value; });
-        subscribeRefresh = bridge.onRefresh;
         setResourceTitle = bridge.setResourceTitle;
         setResourceDirty = bridge.setResourceDirty;
         surface = bridge.surface;
@@ -66,7 +64,7 @@
                 <Inspector {bridge} {client} {locale} active={resources[0]} />
             {:else if surface.kind === "view"}
                 {@const selection = activeMailboxSelection(resources, inboxId, messageId, composerId)}
-                <Sidebar {client} {locale} {subscribeRefresh} initialState={bridge.surfaceState} saveState={bridge.setSurfaceState}
+                <Sidebar {client} {locale} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged} initialState={bridge.surfaceState} saveState={bridge.setSurfaceState}
                     activeFolder={selection.folder} activeDraft={selection.draft} />
             {:else if surface.kind === "settings"}
                 <Accounts {client} {locale} section={surface.section} />

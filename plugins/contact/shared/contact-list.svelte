@@ -6,7 +6,7 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState, Skeleton } from "@milo-platform/ui/loading-state";
     import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
-    import { clearSelection, reconcileSelection, resolveSelection, selectedCount, selectPage } from "@milo-platform/view/selection";
+    import { clearSelection, reconcileSelection, resolveSelection, selectedCount, selectPage, singleSelectedResource } from "@milo-platform/view/selection";
     import { onMount, tick, untrack } from "svelte";
     import type { HTMLButtonAttributes } from "svelte/elements";
     import { Button, buttonVariants } from "@milo-platform/ui/button";
@@ -41,7 +41,7 @@
     import { translator, type Locale } from "./i18n";
 
     let { client, locale, resource = "all", mobile = false, onGroupTitle, onReturn, onGroupRemoved, onContactsRemoved, onDataChanged, presentation, columnStorage, onSelectEntity }: {
-        onSelectEntity?: (id: string) => void;
+        onSelectEntity?: (id?: string) => void;
         client: ContactClient; locale: Locale; resource?: string; mobile?: boolean; onGroupTitle?: (name: string) => void;
         onReturn?: (refresh: () => void) => () => void;
         onGroupRemoved?: (id: string) => Promise<boolean>;
@@ -86,6 +86,7 @@
     let batchGroup = $state("");
     let selectMode = $state(false);
     let selection = $state<string[]>([]);
+    let inspected = $state<string>();
     let failed = $state(false);
     let busy = $state(false);
     let deletion = $state.raw<Summary[]>();
@@ -107,7 +108,7 @@
     function desktopActions(item: Summary): LocalAction[] {
         return [
             { id: "open", label: t("open"), glyph: ContactRoundIcon, run: () => openDetails(item) },
-            { id: "edit", label: t("edit"), glyph: PencilIcon, disabled: busy, run: () => { onSelectEntity?.(item.id); return launch(() => client.edit(item.kind, item.id)); } },
+            { id: "edit", label: t("edit"), glyph: PencilIcon, disabled: busy, run: () => { inspected = item.id; return launch(() => client.edit(item.kind, item.id)); } },
             { id: "favorite", label: t(item.favorite ? "unfavorite" : "favorite"), glyph: StarIcon, disabled: busy, run: () => toggleFavorite(item) },
             { id: "delete", label: t("delete"), glyph: TrashIcon, disabled: busy, destructive: true, run: (origin) => askDelete([item], origin) },
         ];
@@ -153,6 +154,8 @@
     $effect(() => {
         if (sectionGroup) onGroupTitle?.(sectionGroup.name);
     });
+    const inspectedContact = $derived(selectMode ? singleSelectedResource(list.items, selection, item => item.id) : inspected);
+    $effect(() => { if (!mobile) onSelectEntity?.(inspectedContact); });
 
     $effect(() => {
         organizationVersion;
@@ -181,7 +184,7 @@
         scrollTarget?.addEventListener("scroll", scroll, { passive: true });
         const release = onReturn?.(refresh);
         const unsubscribe = onDataChanged?.(refresh);
-        return () => { scrollTarget?.removeEventListener("scroll", scroll); release?.(); unsubscribe?.(); };
+        return () => { scrollTarget?.removeEventListener("scroll", scroll); release?.(); unsubscribe?.(); if (!mobile) onSelectEntity?.(undefined); };
     });
 
     $effect(() => {
@@ -210,6 +213,7 @@
         view.search; view.kind; view.favorite; view.group; view.sort; view.organization;
         untrack(() => {
             selection = clearSelection();
+            inspected = undefined;
             const pages = firstQuery ? restored.pages : 1;
             if (!firstQuery) {
                 restoring = false;
@@ -267,7 +271,9 @@
     async function refreshList() {
         await list.refresh();
         if (list.loading || list.failed) return;
-        selection = reconcileSelection(selection, new Set(list.items.map(({ id }) => id)));
+        const available = new Set(list.items.map(({ id }) => id));
+        selection = reconcileSelection(selection, available);
+        if (inspected && !available.has(inspected)) inspected = undefined;
     }
     function refresh() {
         void loadGroups();
@@ -277,6 +283,7 @@
     function toggleSelection() {
         selectMode = !selectMode;
         selection = clearSelection();
+        inspected = undefined;
     }
     async function launch(operation: () => Promise<void>) {
         failed = false;
@@ -293,7 +300,7 @@
         busy = false;
     }
     function openDetails(item: Summary) {
-        onSelectEntity?.(item.id);
+        inspected = item.id;
         return launch(() => client.open(item.id));
     }
     function askDelete(items: Summary[], origin?: HTMLElement) {

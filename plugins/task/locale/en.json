@@ -48,7 +48,7 @@
     "missing": "This task is unavailable.",
     "discard": "Discard changes",
     "details": "Details",
-    "selectDetails": "Open a saved task to see its details.",
+    "selectDetails": "Select one task or open a saved task to see its details.",
     "saved": "Task saved.",
     "filterInView": "Filter this view",
     "discardConfirm": "Discard the unsaved changes to this task?",

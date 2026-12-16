@@ -2,12 +2,13 @@
 export function treeKeyboard(root: HTMLElement, vertical = true) {
     function keydown(event: KeyboardEvent) {
         const node = event.target;
-        if (!(node instanceof HTMLButtonElement) || !node.matches("[data-tree-node]") ||
+        if (event.defaultPrevented || !(node instanceof HTMLButtonElement) || !node.matches("[data-tree-node]") ||
             event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 
         const rows = [...root.querySelectorAll<HTMLButtonElement>("[data-tree-node]")]
             .filter((row) => row.getClientRects().length > 0 && !row.disabled);
         const index = rows.indexOf(node);
+        if (index < 0) return;
         let target: HTMLButtonElement | undefined;
         if (!vertical && ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
         switch (event.key) {

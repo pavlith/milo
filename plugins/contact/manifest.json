@@ -222,7 +222,7 @@
             {
                 "id": "pavlith.contact.sidebar-new-contact",
                 "title": "",
-                "target": "pavlith.contact.activity",
+                "target": "pavlith.contact.sidebar",
                 "action": "pavlith.contact.new-contact",
                 "placement": "create",
                 "order": 0
@@ -230,7 +230,7 @@
             {
                 "id": "pavlith.contact.sidebar-new-organization",
                 "title": "",
-                "target": "pavlith.contact.activity",
+                "target": "pavlith.contact.sidebar",
                 "action": "pavlith.contact.new-organization",
                 "placement": "create",
                 "order": 10
@@ -238,7 +238,7 @@
             {
                 "id": "pavlith.contact.sidebar-new-group",
                 "title": "",
-                "target": "pavlith.contact.activity",
+                "target": "pavlith.contact.sidebar",
                 "action": "pavlith.contact.new-group",
                 "placement": "create",
                 "order": 20

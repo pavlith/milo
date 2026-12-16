@@ -9,19 +9,20 @@
     import { SvelteSet } from "svelte/reactivity";
     import { unifiedInboxId, type Account, type Folder, type Locale, type MailClient } from "../../shared/client";
     import { jobLabel, translator } from "../../shared/i18n";
-    import { paged } from "@milo-platform/view/pagination";
+    import { latestRequest, paged } from "@milo-platform/view/pagination";
     import { TreeView } from "@milo-platform/view/tree";
     import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
     import { observeStatus } from "../../shared/status.svelte";
     import DraftNavigation from "../../shared/draft-navigation.svelte";
     import FolderPicker from "../../shared/folder-picker.svelte";
 
-    let { client, locale, activeFolder, activeDraft, subscribeRefresh, initialState, saveState }: {
+    let { client, locale, activeFolder, activeDraft, onRefresh, onDataChanged, initialState, saveState }: {
         client: MailClient;
         locale: Locale;
         activeFolder?: string;
         activeDraft?: string;
-        subscribeRefresh?: (listener: () => Promise<void>) => () => void;
+        onRefresh?: (listener: () => Promise<void>) => () => void;
+        onDataChanged?: (listener: () => void) => () => void;
         initialState?: string;
         saveState: (value: string) => void;
     } = $props();
@@ -29,7 +30,7 @@
     let selected = $state.raw<Folder>();
     let unified = $state.raw<Folder>();
     let error = $state(false);
-    let navigationRequest = 0;
+    const navigation = latestRequest();
     let refreshVersion = $state(0);
     const saved = untrack(() => readSidebarState(initialState, { expanded: ["accounts"] }));
     const expanded = new SvelteSet(saved.expanded.filter(id => id.startsWith("account:")).map(id => id.slice(8)));
@@ -44,7 +45,7 @@
     let draftID = $derived(selection?.startsWith("draft:") ? selection.slice(6) : undefined);
     $effect(() => {
         const next = activeDraft ? "draft:" + activeDraft : activeFolder ? "folder:" + activeFolder : undefined;
-        if (next) untrack(() => { navigationRequest++; selection = next; error = false; });
+        if (next) untrack(() => { navigation.invalidate(); selection = next; error = false; });
     });
     $effect(() => {
         saveState(sidebarStateJSON({ selected: selection,
@@ -108,7 +109,6 @@
     }
 
     async function refreshLocal() {
-        if (list.loading) return;
         refreshVersion++;
         await Promise.all([list.refresh(), refreshUnified()]);
     }
@@ -134,13 +134,13 @@
     }
 
     async function open(folder: Folder) {
-        const request = ++navigationRequest;
+        const current = navigation.begin();
         error = false;
         try {
             await client.openFolder(folder.id);
-            if (request === navigationRequest) selection = "folder:" + folder.id;
+            if (current()) selection = "folder:" + folder.id;
         } catch {
-            if (request === navigationRequest) error = true;
+            if (current()) error = true;
         }
     }
 
@@ -150,10 +150,12 @@
             sidebarScroll.restore(scroller);
         });
         void refreshUnified();
-        const unsubscribe = subscribeRefresh?.(refreshLocal);
+        const unsubscribe = onRefresh?.(refreshLocal);
+        const changed = onDataChanged?.(() => { void refreshLocal(); });
         return () => {
             unsubscribe?.();
-            navigationRequest++;
+            changed?.();
+            navigation.invalidate();
             list.invalidate();
         };
     });
@@ -171,7 +173,7 @@
             </NavigationItem>
         </li></SidebarMenu>
     {/if}
-    <DraftNavigation {client} {locale} activeDraft={draftID} bind:open={draftsOpen} />
+    <DraftNavigation {client} {locale} activeDraft={draftID} {refreshVersion} bind:open={draftsOpen} />
     <SidebarSection label={t("accounts")} lazy expanded={accountsOpen} toggle={() => { accountsOpen = !accountsOpen; }}>
         {#if list.failed}
             <SidebarFeedback state="error" message={t("accountsFailed")} retry={list.retry} retryLabel={t("retry")} />

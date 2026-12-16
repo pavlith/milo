@@ -22,9 +22,9 @@
         {@const client = taskClient(bridge)}
         {@const t = translator(locale)}
         {#if bridge.surface.kind === "settings"}
-            <Preferences {client} {locale} onChanged={bridge.dataChanged} />
+            <Preferences {client} {locale} onChanged={bridge.dataChanged} onSelectEntity={bridge.setViewSelection} />
         {:else if bridge.surface.id === "pavlith.task.inspector"}
-            <Inspector {bridge} {locale} resource={resources[0]?.id === "pavlith.task.editor" ? resources[0].resource : undefined} />
+            <Inspector {bridge} {locale} resource={resources[0]?.id === "pavlith.task.editor" || resources[0]?.id === "pavlith.task.browser" ? resources[0].resource : undefined} />
         {:else if bridge.surface.kind === "view"}
             {@const active = resources.find(({ id }) => id === "pavlith.task.browser")?.resource}
             <Sidebar {client} {locale} {active} initialState={bridge.surfaceState} saveState={bridge.setSurfaceState} onDataChanged={bridge.onDataChanged} onRefresh={bridge.onRefresh} />

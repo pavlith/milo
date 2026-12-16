@@ -31,3 +31,9 @@ export function resolveSelection<T, K>(items: readonly T[], selected: readonly K
     const keys = new Set(selected);
     return items.filter((item) => keys.has(keyOf(item)));
 }
+
+/** A single loaded selection can drive a read-only inspector; bulk selection cannot. */
+export function singleSelectedResource<T>(items: readonly T[], selected: readonly string[], keyOf: (item: T) => string): string | undefined {
+    if (selected.length !== 1) return undefined;
+    return items.some(item => keyOf(item) === selected[0]) ? selected[0] : undefined;
+}

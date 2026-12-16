@@ -22,7 +22,7 @@
     import { DateValue } from "@milo-platform/view/presentation";
     import { paged } from "@milo-platform/view/pagination";
     import { SelectionCheckbox, SelectionToolbar } from "@milo-platform/view/selection-toolbar";
-    import { toggleSelection, selectPage, resolveSelection } from "@milo-platform/view/selection";
+    import { toggleSelection, selectPage, resolveSelection, singleSelectedResource } from "@milo-platform/view/selection";
     import { sizeLabel, type Entry, type PathItem, type Directory } from "../../shared/client";
     import { desktopClient, cloudTrash, cloudShared, cloudRecent, isCloud, rootFor, type Bridge, type Preferences, type Layout, type Operation, type DesktopList, defaultDriveColumns } from "../../shared/desktop-client";
     import { translator, type Locale } from "../../shared/i18n";
@@ -131,10 +131,9 @@
         failed: entries.failed, operation: entries.operation });
     const directoryEmpty = $derived(entries.loaded && !entries.loading && !entries.failed && !rows.length && !entries.next);
     const selectedEntries = $derived(resolveSelection(rows, selected, entry => entry.id));
-    $effect(() => {
-        bridge.setViewSelection(selectedEntries.length === 1 ? selectedEntries[0].id : undefined);
-        return () => bridge.setViewSelection(undefined);
-    });
+    const inspectedEntry = $derived(singleSelectedResource(rows, selected, entry => entry.id));
+    $effect(() => { bridge.setViewSelection(inspectedEntry); });
+    onMount(() => () => bridge.setViewSelection(undefined));
     const canMutate = $derived(selectedEntries.length > 0 && selectedEntries.every(entry => !entry.trashed));
     const canRestore = $derived(selectedEntries.length > 0 && selectedEntries.every(entry => entry.trashed));
     $effect(() => {

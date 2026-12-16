@@ -19,6 +19,7 @@
     import { cloudRecent, cloudRoot, cloudShared, cloudTrash, isCloud, rootFor,
         type Account, type Bridge, type DesktopClient, type Preferences } from "../../shared/desktop-client";
     import { errorLabel, entryActions } from "../../shared/desktop-presentation";
+    import { latestRequest } from "@milo-platform/view/pagination";
     import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
     import { translator, type Key, type Locale } from "../../shared/i18n";
 
@@ -45,6 +46,8 @@
     let opened = false;
     let lastTransfer = "";
     const branchID = $props.id();
+    const navigation = latestRequest();
+    let activeLookup: AbortController | undefined;
 
     function toggle(id: string) {
         const next = new Set(expanded);
@@ -59,7 +62,9 @@
     $effect(() => {
         const resource = active;
         if (!resource) return;
+        navigation.invalidate();
         const signal = new AbortController();
+        activeLookup = signal;
         // Keep the tree aligned to the active editor, including ancestors of files opened by Header search.
         void selectActive(resource, signal.signal);
         return () => signal.abort();
@@ -121,14 +126,17 @@
     }
 
     async function browse(id: string) {
+        activeLookup?.abort();
+        const current = navigation.begin();
         failed = "";
         opened = true;
         try {
             await client.open(id);
+            if (!current()) return;
             selected = id;
             if (![cloudRecent, cloudShared, cloudTrash, "trash"].includes(id)) storagesOpen = true;
             if (id === rootFor(id) && !expanded.has(id)) expanded = new Set([...expanded, id]);
-        } catch (error) { failed = errorLabel(error, t); }
+        } catch (error) { if (current()) failed = errorLabel(error, t); }
     }
 
     function actions(entry: Entry): SidebarControl[] {
@@ -248,7 +256,7 @@
                 lastTransfer = mark;
             } catch { /* The Transfers panel provides transfer status. */ }
         }, 1900);
-        return () => { syncScope.abort(); clearInterval(syncTimer); pending?.abort(); release(); changed(); clearInterval(timer); };
+        return () => { navigation.invalidate(); activeLookup?.abort(); syncScope.abort(); clearInterval(syncTimer); pending?.abort(); release(); changed(); clearInterval(timer); };
     });
 </script>
 

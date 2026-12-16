@@ -11,8 +11,8 @@
     import { NavigationItem, SidebarMenu, SidebarSection, SidebarFeedback } from "@milo-platform/ui/sidebar/navigation";
     import FileText from "@lucide/svelte/icons/file-text";
 
-    let { client, locale, mobile = false, activeDraft, open = $bindable(false) }: {
-        client: MailClient; locale: Locale; mobile?: boolean; activeDraft?: string; open?: boolean;
+    let { client, locale, mobile = false, activeDraft, refreshVersion, open = $bindable(false) }: {
+        client: MailClient; locale: Locale; mobile?: boolean; activeDraft?: string; refreshVersion?: number; open?: boolean;
     } = $props();
     let t = $derived(translator(locale));
     let openFailed = $state(false);
@@ -38,6 +38,7 @@
 
     $effect(() => {
         const expanded = open;
+        refreshVersion;
         untrack(() => { if (expanded) void drafts.refresh(); else drafts.invalidate(true); });
     });
 

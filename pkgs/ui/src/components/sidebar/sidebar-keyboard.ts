@@ -7,6 +7,7 @@ export function sidebarKeyboard(root: HTMLElement) {
         const rows = [...root.querySelectorAll<HTMLButtonElement>(".navigation-item")]
             .filter(row => !row.disabled && row.getClientRects().length > 0);
         const index = rows.indexOf(node);
+        if (index < 0) return;
         let target: HTMLButtonElement | undefined;
         switch (event.key) {
             case "ArrowDown": target = rows[index + 1]; break;

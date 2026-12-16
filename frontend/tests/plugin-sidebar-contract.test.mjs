@@ -28,3 +28,26 @@ for (const plugin of ["contact", "drive", "mail", "task"]) {
         assert.equal(manifest.contributes.views.filter(view => view.region === "secondary").length, 1);
     });
 }
+
+
+test("all desktop plugin creation contributions target their navigation view", () => {
+    for (const plugin of ["contact", "drive", "mail", "task"]) {
+        const manifest = JSON.parse(read("plugins/" + plugin + "/manifest.json"));
+        const primary = manifest.contributes.views.find(view => view.region === "primary");
+        const create = manifest.contributes.sidebarActions.filter(action => action.placement === "create");
+        assert.ok(create.length > 0);
+        assert.ok(create.every(action => action.target === primary.id));
+    }
+});
+
+test("desktop sidebar refresh and selection follow the host contract", () => {
+    for (const plugin of ["contact", "drive", "mail", "task"]) {
+        const sidebar = read("plugins/" + plugin + "/frontend/src/sidebar.svelte");
+        assert.match(sidebar, /onRefresh/);
+        assert.match(sidebar, /onDataChanged/);
+        assert.match(sidebar, /latestRequest\(\)/);
+    }
+    for (const path of ["plugins/task/shared/task-list.svelte", "plugins/contact/shared/contact-list.svelte", "plugins/drive/frontend/src/cloud-browser.svelte"]) {
+        assert.match(read(path), /singleSelectedResource\(/);
+    }
+});
