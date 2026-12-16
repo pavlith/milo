@@ -2,7 +2,6 @@ package backend
 
 import (
 	"context"
-	"errors"
 	"testing"
 )
 
@@ -45,10 +44,6 @@ func TestOperationValidationRejectsInvalidInputsBeforeDispatch(t *testing.T) {
 			_, err := d.startOperation(ctx, tc.op)
 			if err == nil {
 				t.Fatal("invalid operation accepted")
-			}
-			if !errors.Is(err, errUnsupported) && err.Error() != "invalid" && err.Error() != "invalid input" {
-				// Invalid requests must fail before touching d.mu or d.store.
-				t.Logf("validation returned %v", err)
 			}
 		})
 	}
