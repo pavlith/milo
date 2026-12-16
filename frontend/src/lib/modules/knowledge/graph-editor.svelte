@@ -25,7 +25,7 @@
     const graphRoute = graphNavigation(actions);
     const resourceAPI = knowledgeResources(actions);
     const subscribe = liveResourceLinks(resourceAPI);
-    const preview = (address: string, signal: AbortSignal) => previewResource(resourceAPI, address, signal);
+    const preview = (address: string, signal?: AbortSignal) => previewResource(resourceAPI, address, signal ?? new AbortController().signal);
     let live = $state.raw(new Map<string, LiveResourcePresentation>());
     let global = $derived(tab.editorTypeId === globalGraphEditorID);
     let seed = $derived(tab.resource ?? "");

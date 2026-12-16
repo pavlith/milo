@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/pavlith/milo/core/lifecycle"
@@ -54,13 +55,13 @@ func TestContentNativeEgressAndHistory(t *testing.T) {
 		reads++
 		r,_:=protocol.BoundResourceContent(q,"PRIVATE-EXCERPT",false);return r,nil
 	});err!=nil{t.Fatal(err)}
-	requests:=0
+	var requests atomic.Int32
 	server:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
 		var payload struct{Messages []message `json:"messages"`}
 		if err:=json.NewDecoder(r.Body).Decode(&payload);err!=nil{t.Error(err);http.Error(w,"bad",400);return}
-		requests++
+		requestNumber:=requests.Add(1)
 		last:=payload.Messages[len(payload.Messages)-1].Content
-		if requests==2{
+		if requestNumber==2{
 			var tool struct{OK bool `json:"ok"`;Status string `json:"status"`;Context knowledge.ContentContext `json:"context"`}
 			if err:=json.Unmarshal([]byte(last),&tool);err!=nil||!tool.OK||tool.Status!="content_read"||len(tool.Context.Contents)!=1||tool.Context.Contents[0].Text!="PRIVATE-EXCERPT"{t.Errorf("content output: %s %v",last,err)}
 		}else{
@@ -80,5 +81,5 @@ func TestContentNativeEgressAndHistory(t *testing.T) {
 	c.ResourceContext=nil
 	c.Messages=append(c.Messages,message{Role:"assistant",Content:"Hello"},message{Role:"user",Content:"Next"})
 	raw,_=json.Marshal(c)
-	if reply,err=w.Complete(t.Context(),string(raw));err!=nil||strings.Contains(reply,"PRIVATE-EXCERPT")||reads!=1||requests!=3{t.Fatal("content replay",err,reads,requests)}
+	if reply,err=w.Complete(t.Context(),string(raw));err!=nil||strings.Contains(reply,"PRIVATE-EXCERPT")||reads!=1||requests.Load()!=3{t.Fatal("content replay",err,reads,requests.Load())}
 }

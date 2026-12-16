@@ -71,7 +71,7 @@ export function turnSources(messages: readonly Message[], receipts: Readonly<Rec
             const address = resourceURI(resource.ref);
             const previous = sources.get(address);
             const excerpt = receipt.content?.excerpts.find(item => resourceURI(item.ref) === address) ??
-                (previous?.resource.revision === resource.revision ? previous.excerpt : undefined);
+                (previous && previous.resource.revision === resource.revision ? previous.excerpt : undefined);
             sources.set(address, { address, resource, number: previous?.number ?? sources.size + 1, ...(excerpt ? { excerpt } : {}) });
         }
     }

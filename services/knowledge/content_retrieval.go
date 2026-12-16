@@ -135,6 +135,9 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 		if err != nil || live != approved[c.Ref].Resource { return ContentContextAssembly{}, ErrUnavailable }
 	}
 	if ctx.Err() != nil { return ContentContextAssembly{}, ctx.Err() }
+	for _, c := range result.Contents {
+		if !allow(c.Ref) { return ContentContextAssembly{}, ErrAIContextAccess }
+	}
 	data, ok := encode(result)
 	if !ok { return ContentContextAssembly{}, ErrAIContextBudget }
 	return ContentContextAssembly{Result:result,JSON:data,Bytes:len(data),EstimatedTokens:EstimateAIContextTokens(len(data))},nil
