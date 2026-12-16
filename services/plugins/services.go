@@ -117,7 +117,7 @@ func (h *Host) register(a *session) error {
 			return err
 		}
 	}
-	return nil
+	return h.registerKnowledge(a)
 }
 
 func denied() *protocol.Error {

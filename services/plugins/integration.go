@@ -35,6 +35,9 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 	}
 	provided := make(map[protocol.Capability]bool)
 	for _, provider := range caps.Provides {
+		if provider.ID == protocol.KnowledgeCapabilityID && (provider.Version != 1 || len(provider.Operations) != 1 || provider.Operations[0].Name != "resolve" || provider.Operations[0].Action != "") {
+			return errors.New("invalid host knowledge provider")
+		}
 		if !validCapability(provider.Capability) || provided[provider.Capability] ||
 			len(provider.Operations) == 0 || len(provider.Operations) > 32 {
 			return fmt.Errorf("invalid capability provider: %s", provider.ID)
@@ -53,7 +56,7 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 	}
 	required := make(map[protocol.Capability]bool)
 	for _, use := range caps.Requires {
-		if !validCapability(use.Capability) || required[use.Capability] || len(use.Operations) == 0 || len(use.Operations) > 32 {
+		if use.ID == protocol.KnowledgeCapabilityID || !validCapability(use.Capability) || required[use.Capability] || len(use.Operations) == 0 || len(use.Operations) > 32 {
 			return fmt.Errorf("invalid capability requirement: %s", use.ID)
 		}
 		required[use.Capability] = true
@@ -113,6 +116,12 @@ func (h *Host) integrate(ctx context.Context, source *session, ui, available boo
 		!validCapability(req.Capability) || !operationName.MatchString(req.Operation) ||
 		(available && len(req.Input) != 0) || (!available && !protocol.ValidObject(req.Input)) {
 		return nil, invalid()
+	}
+	if req.ID == protocol.KnowledgeCapabilityID {
+		if available {
+			return false, nil
+		}
+		return nil, denied()
 	}
 	caps := source.Manifest.Capabilities
 	authorized := -1

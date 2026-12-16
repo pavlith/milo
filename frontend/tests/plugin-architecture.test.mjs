@@ -13,9 +13,11 @@ const manifests = new Map(["plugins", "examples"].filter(area => existsSync(reso
             return [path, JSON.parse(readFileSync(resolve(root, path, "manifest.json"), "utf8"))];
         })
 ));
+// This exact platform contract is host-owned, not a first-party domain capability.
+const platformCapabilities = new Set(["milo.knowledge.resource"]);
 const domainIDs = new Set([...manifests.values()].flatMap(manifest => [
     manifest.id,
-    ...(manifest.capabilities?.provides ?? []).map(capability => capability.id),
+    ...(manifest.capabilities?.provides ?? []).map(capability => capability.id).filter(id => !platformCapabilities.has(id)),
 ]));
 const bundledUI = "frontend/src/composition/android-plugins.ts";
 const bundledGo = new Set(["mobile/bundled/bundled.go", "mobile/bundled/mail.go"]);

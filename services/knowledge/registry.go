@@ -2,6 +2,7 @@ package knowledge
 
 import (
 	"context"
+	"errors"
 
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/sdk/go/protocol"
@@ -15,6 +16,7 @@ type Owner struct {
 	ctx     context.Context
 	cancel  context.CancelFunc
 	resolve Resolver
+	refresh chan struct{}
 }
 
 // AttachOwner is for trusted composition code only. The caller must bind the
@@ -29,7 +31,7 @@ func (s *Service) AttachOwner(scope *lifecycle.Scope, id string, resolve Resolve
 		return nil, ErrUnavailable
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
-	owner := &Owner{service: s, id: id, ctx: ctx, cancel: cancel, resolve: resolve}
+	owner := &Owner{service: s, id: id, ctx: ctx, cancel: cancel, resolve: resolve, refresh: make(chan struct{}, 1)}
 	if err := scope.Add(func(context.Context) error {
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -127,6 +129,18 @@ func (o *Owner) withStore(parent context.Context, run func(context.Context, *sto
 // authorized the requested access. The provider rechecks its domain policy.
 // The callback runs outside the registry lock; stale activations are rejected.
 func (s *Service) Resolve(parent context.Context, ref protocol.ResourceRef) (Resource, error) {
+	return s.resolve(parent, ref, false)
+}
+
+// Refresh reconciles a selected projection with its live provider. Only an
+// authoritative ErrNotFound removes it (and its incident index edges).
+// Trusted callers authorize the selection before calling. Providers must
+// not publish out-of-order concurrent updates to the same projection.
+func (s *Service) Refresh(parent context.Context, ref protocol.ResourceRef) (Resource, error) {
+	return s.resolve(parent, ref, true)
+}
+
+func (s *Service) resolve(parent context.Context, ref protocol.ResourceRef, refresh bool) (Resource, error) {
 	if !ref.Valid() {
 		return Resource{}, ErrInvalid
 	}
@@ -142,6 +156,17 @@ func (s *Service) Resolve(parent context.Context, ref protocol.ResourceRef) (Res
 	if err := ctx.Err(); err != nil {
 		return Resource{}, err
 	}
+	if refresh {
+		select {
+		case owner.refresh <- struct{}{}:
+			defer func() { <-owner.refresh }()
+		case <-ctx.Done():
+			return Resource{}, ctx.Err()
+		}
+		if err := ctx.Err(); err != nil {
+			return Resource{}, err
+		}
+	}
 	result, err := owner.resolve(ctx, ref)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -152,10 +177,20 @@ func (s *Service) Resolve(parent context.Context, ref protocol.ResourceRef) (Res
 		return Resource{}, ctx.Err()
 	}
 	if err != nil {
+		if refresh && errors.Is(err, ErrNotFound) {
+			if removeErr := s.store.remove(ctx, ref); removeErr != nil {
+				return Resource{}, removeErr
+			}
+		}
 		return Resource{}, err
 	}
 	if result.Ref != ref || !result.valid() {
 		return Resource{}, ErrInvalid
+	}
+	if refresh {
+		if err := s.store.put(ctx, result); err != nil {
+			return Resource{}, err
+		}
 	}
 	return result, nil
 }

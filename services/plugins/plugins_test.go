@@ -440,8 +440,12 @@ func testHost(t *testing.T, construct func(string, Services) *Host) (*Host, Serv
 	svcs := Services{Actions: actions, Search: searches, Logger: logs, Notify: inbox, Settings: preferences, Tasks: tasks}
 	h := construct(dir, svcs)
 	manager := lifecycle.NewManager(log)
-	for _, def := range []lifecycle.Definition{preferences.Definition(), logs.Definition(preferences),
-		inbox.Definition(), tasks.Definition(), actions.Definition(), searches.Definition(), h.Definition()} {
+	definitions := []lifecycle.Definition{preferences.Definition(), logs.Definition(preferences),
+		inbox.Definition(), tasks.Definition(), actions.Definition(), searches.Definition(), h.Definition()}
+	if h.services.Knowledge != nil {
+		definitions = append(definitions, h.services.Knowledge.Definition())
+	}
+	for _, def := range definitions {
 		if err := manager.Register(def); err != nil {
 			t.Fatal(err)
 		}

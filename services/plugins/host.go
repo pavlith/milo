@@ -17,6 +17,7 @@ import (
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/sdk/go/protocol"
 	"github.com/pavlith/milo/services/action"
+	"github.com/pavlith/milo/services/knowledge"
 	"github.com/pavlith/milo/services/logger"
 	"github.com/pavlith/milo/services/notification"
 	"github.com/pavlith/milo/services/search"
@@ -36,6 +37,7 @@ type Services struct {
 	Notify   *notification.Service
 	Settings *settings.Service
 	Tasks    *task.Service
+	Knowledge *knowledge.Service
 }
 
 type Package struct {
@@ -89,8 +91,12 @@ func New(data string, services Services, changed func()) *Host {
 }
 
 func (h *Host) Definition() lifecycle.Definition {
+	dependencies := []string{action.ID, search.ID, logger.ID, notification.ID, settings.ID, task.ID}
+	if h.services.Knowledge != nil {
+		dependencies = append(dependencies, knowledge.ID)
+	}
 	return lifecycle.Definition{
-		ID: ID, Dependencies: []string{action.ID, search.ID, logger.ID, notification.ID, settings.ID, task.ID},
+		ID: ID, Dependencies: dependencies,
 		Start: func(ctx context.Context, _ *lifecycle.Scope) error {
 			if err := movePluginStorage(filepath.Dir(h.data)); err != nil {
 				return err

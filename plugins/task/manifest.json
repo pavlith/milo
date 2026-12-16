@@ -18,7 +18,8 @@
         "data.query",
         "notify.publish",
         "search.register",
-        "integration.call"
+        "integration.call",
+        "integration.provide"
     ],
     "localization": {
         "en": "locale/en.json",
@@ -236,6 +237,18 @@
         ]
     },
     "capabilities": {
+        "provides": [
+            {
+                "id": "milo.knowledge.resource",
+                "version": 1,
+                "operations": [
+                    {
+                        "name": "resolve",
+                        "handler": "pavlith.task.knowledge-resolve"
+                    }
+                ]
+            }
+        ],
         "requires": [
             {
                 "id": "contacts.directory",

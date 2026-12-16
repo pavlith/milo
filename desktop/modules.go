@@ -26,7 +26,9 @@ func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]appli
 			return nil, err
 		}
 	}
-	pluginHost := plugins.New(paths.Data, builtin.PluginServices(),
+	pluginServices := builtin.PluginServices()
+	pluginServices.Knowledge = h.knowledge
+	pluginHost := plugins.New(paths.Data, pluginServices,
 		func() { h.dispatchModuleEvent(plugins.ChangedEvent, true) })
 	if h.developmentPluginPackages != "" {
 		if err := pluginHost.UseDevelopmentPackages(h.developmentPluginPackages); err != nil {

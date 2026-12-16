@@ -81,11 +81,37 @@ Verification: unit tests cover owner boundaries, missing endpoints, duplicate
 links, self-links, backwards lookup, page limits, cascading deletion, K02
 migration and persistence. Go/CI execution remains pending.
 
+## K03b.1 — host provider adapter
+
+A Desktop plugin may declare the reserved platform capability
+`milo.knowledge.resource` version 1 with a single backend-only
+`resolve` operation and the existing integration.provide grant. The
+host binds the provider to its authenticated activation scope and uses
+the existing integration/invoke transport. Peer-plugin requirements and
+calls for this capability are rejected. The platform contract is not a
+domain-specific identifier. Android's production composition is unchanged.
+
+My Tasks is the first provider. Its resolver accepts a canonical task ref
+and returns a minimal title and revision, or an explicit missing status.
+It returns no notes or actions. It uses the owner's existing store and
+does not change domain tables. Rebuild the Task plugin with this manifest.
+
+Trusted native consumers must authorize a resource selection before calling
+Resolve or Refresh. Refresh serializes refreshes per owner, writes only
+validated live metadata, and removes the projection (including incident
+index edges) only on an authoritative missing result. Errors and disabled
+providers preserve the existing cache, which is not an authorization grant.
+No automatic collection scan, model access or UI bridge is added.
+
+Verification: host lifecycle, capability validation, task projection and
+refresh/reconciliation tests added; SDK, Go, Linux CI and native acceptance
+remain pending.
+
 ## Subsequent increments (proposed)
 
 | Stage | Scope |
 | --- | --- |
-| K03b | Authorized plugin adapters and reconciliation; project existing domain-owned links without duplicating authority |
+| K03b.2 | Live relation snapshots, additional plugin providers and cross-plugin reference reconciliation without duplicating domain authority |
 | E01 | Shared editor package using selected Huly/Tiptap patterns, after dependency and license review |
 | D01–D04 | Documents plugin, durable block identity, typed collections and embedded views using existing View components |
 | K04–K06 | Local graph view, full-text and optional vector indexing with explicit source scopes and deletion |
