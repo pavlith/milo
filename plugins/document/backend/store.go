@@ -50,7 +50,7 @@ func (s *Store) Close() error {
 }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema)
+	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema, treeSchema)
 	if err != nil {
 		return nil, err
 	}
@@ -134,6 +134,12 @@ func validSaveHeader(ref Ref, title string) bool {
 		local.TextOK(title, 220) && !strings.ContainsFunc(title, unicode.IsControl)
 }
 
+func insertDocument(ctx context.Context, tx *sql.Tx, id, title string, body json.RawMessage) error {
+	now := time.Now().UnixMilli()
+	return local.Changed(tx.ExecContext(ctx, `INSERT INTO documents(id,title,title_key,content,revision,created,updated,blocks_indexed)
+ VALUES(?,?,?,?,1,?,?,1) ON CONFLICT(id) DO NOTHING`, id, title, strings.ToLower(title), string(body), now, now))
+}
+
 // Save is an atomic compare-and-swap. Revision zero means create only;
 // existing IDs (including deleted ones) can never be reused.
 func (s *Store) Save(ctx context.Context, request SaveRequest) error {
@@ -149,8 +155,7 @@ func (s *Store) Save(ctx context.Context, request SaveRequest) error {
 	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
 		var err error
 		if request.Revision == 0 {
-			err = local.Changed(tx.ExecContext(ctx, `INSERT INTO documents(id,title,title_key,content,revision,created,updated,blocks_indexed)
- VALUES(?,?,?,?,1,?,?,1) ON CONFLICT(id) DO NOTHING`, request.ID, title, strings.ToLower(title), string(body), now, now))
+			err = insertDocument(ctx, tx, request.ID, title, body)
 		} else {
 			err = local.Changed(tx.ExecContext(ctx, `UPDATE documents SET title=?,title_key=?,content=?,revision=revision+1,updated=?,blocks_indexed=1
  WHERE id=? AND revision=? AND deleted=0`, title, strings.ToLower(title), string(body), now, request.ID, request.Revision))
