@@ -97,6 +97,13 @@ export function connectPlugins(
         const viewRefreshers = new Map<string, () => void>();
         const dataListeners = new Set<() => void>();
         const tabStates = new WeakMap<object, string>();
+        function ownedResource(editor: unknown, resource: unknown): editor is string {
+            return typeof editor === "string" && typeof resource === "string" && validEditorResource(resource) &&
+                manager.registry.get(editor)?.ownerId === owner;
+        }
+        const matchesResource = (editor: string, resource: unknown) => (tab?: EditorTab) =>
+            tab?.ownerId === owner && tab.editorTypeId === editor && tab.resource === resource;
+
         function component<Props extends Record<string, unknown> = Record<string, never>>(
             kind: Surface["kind"],
             entry: Entry,
@@ -148,6 +155,17 @@ export function connectPlugins(
                     },
                     attachRefresh,
                     refreshView: (id) => viewRefreshers.get(id)?.(),
+                    updateResourceTitles: (editor, resource, title, iconName) => {
+                        if (!ownedResource(editor, resource)) return;
+                        const icon = typeof iconName === "string" ? nativeCommandIcon(iconName) : undefined;
+                        if (iconName !== undefined && !icon) return;
+                        const matches = matchesResource(editor, resource);
+                        for (const { tabs } of manager.state.groups) {
+                            for (const tab of tabs) {
+                                if (matches(tab)) manager.setResourceTitle(tab, title, icon);
+                            }
+                        }
+                    },
                     surfaceState,
                     setResourceDirty: kind === "editor" && tab?.resource && tab.ownerId === owner && tab.editorTypeId === entry.id
                         ? (value) => manager.setResourceDirty(tab, value) : undefined,
@@ -160,6 +178,14 @@ export function connectPlugins(
                         }
                         : undefined,
                     call: async (method, params, signal) => {
+                        if (method === "resource.close") {
+                            if (!params || typeof params !== "object" || signal.aborted) return false;
+                            const { editor, resource, fallback } = params as Record<string, unknown>;
+                            if (!ownedResource(editor, resource) || (fallback !== undefined &&
+                                (typeof fallback !== "string" || !validEditorResource(fallback) || fallback === resource))) return false;
+                            return manager.retireResource(owner, { editorTypeId: editor, resource: resource as string },
+                                typeof fallback === "string" ? fallback : undefined);
+                        }
                         const server = await api();
                         // Params are JSON data only. Go decodes the method-specific
                         // shape again and authorizes against this activation.

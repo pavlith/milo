@@ -24,6 +24,7 @@
         dialog,
         subscribeData,
         dataChanged,
+        updateResourceTitles,
         call,
     }: {
         title: DisplayText;
@@ -39,6 +40,7 @@
         dialog?: import("@milo-platform/workbench/contributions").DialogProps;
         subscribeData?: (listener: () => void) => () => void;
         dataChanged?: () => void;
+        updateResourceTitles?: (editor: unknown, resource: unknown, title: unknown, icon: unknown) => void;
         call: (method: string, params: unknown, signal: AbortSignal) => Promise<unknown>;
     } = $props();
 
@@ -142,6 +144,10 @@
                     if (Number.isSafeInteger(data.id)) inflight.get(data.id)?.abort();
                     return;
                 }
+                if (data?.type === "milo.resources.title") {
+                    updateResourceTitles?.(data.editor, data.resource, data.title, data.icon);
+                    return;
+                }
                 if (data?.type === "milo.data.changed") {
                     dataChanged?.();
                     return;
@@ -223,6 +229,7 @@
                         "integration.call",
                         "file.save",
                         "settings.open",
+                        "resource.close",
                     ].includes(data.method) ||
                     inflight.size >= 8 ||
                     inflight.has(data.id)

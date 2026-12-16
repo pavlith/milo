@@ -12,6 +12,7 @@
     import ShellAction from "../../shared/components/shell-action.svelte";
     import ViewRefreshButton from "../../shared/components/view-refresh-button.svelte";
     import { reorderSidebarView, toggleViewState, type SidebarLocation, type ViewState } from "./sidebar-views.ts";
+    import { sidebarControls } from "./sidebar-actions.ts";
     import SidebarActions from "./sidebar-actions.svelte";
     import ViewPane from "./view-pane.svelte";
 
@@ -39,6 +40,11 @@
         pendingMove = undefined;
         event.preventDefault();
         relocate(id);
+    }
+
+    function inlineActions(item: NavigationView) {
+        $actions;
+        return sidebarControls([item], actions, $t).filter(({ placement }) => placement === "inline");
     }
 
     function actionDisabled(item: NavigationView) {
@@ -103,7 +109,7 @@
                         {#each navigation as item (item.id)}
                             {@const isActive = item.isActive?.(activeTab) ?? false}
                             <Sidebar.MenuItem>
-                                <Sidebar.NavigationItem label={$t(item.title)} selected={isActive} disabled={actionDisabled(item)} onclick={() => void actions.invoke(item.action, item.owner)}>
+                                <Sidebar.NavigationItem label={$t(item.title)} selected={isActive} disabled={actionDisabled(item)} actionItems={inlineActions(item)} onclick={() => void actions.invoke(item.action, item.owner)}>
                                     {#snippet icon()}{#if item.icon}<item.icon class="size-toolbar-icon" aria-hidden="true" />{/if}{/snippet}
                                 </Sidebar.NavigationItem>
                             </Sidebar.MenuItem>

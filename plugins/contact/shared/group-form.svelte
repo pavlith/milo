@@ -8,7 +8,7 @@
     import type { Translate } from "./i18n";
 
     let { client, group, t, saved, cancel, onStatus }: {
-        client: ContactClient; group: Group; t: Translate; saved: (id: string) => void; cancel: () => void;
+        client: ContactClient; group: Group; t: Translate; saved: (id: string, name: string) => void; cancel: () => void;
         onStatus?: (dirty: boolean, busy: boolean) => void;
     } = $props();
     let name = $state(untrack(() => group.name));
@@ -31,7 +31,7 @@
         onStatus?.(dirty, true);
         try {
             await client.saveGroup({ ...group, name: name.trim() });
-            saved(group.id);
+            saved(group.id, name.trim());
         } catch { failed = true; }
         finally { busy = false; }
     }

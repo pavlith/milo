@@ -10,7 +10,7 @@
 
     let { initial, initialOrganization, groups, client, t, modal = false, onStatus, saved, cancel }: {
         initial: Contact; initialOrganization: string; groups: readonly Group[]; client: ContactClient; t: Translate;
-        modal?: boolean; onStatus: (dirty: boolean, busy: boolean) => void; saved: () => void; cancel: () => void;
+        modal?: boolean; onStatus: (dirty: boolean, busy: boolean) => void; saved: (contact: Contact) => void; cancel: () => void;
     } = $props();
 
     const fingerprint = ({ avatar: _avatar, ...value }: Contact) => JSON.stringify(value);
@@ -64,7 +64,7 @@
                 draft.revision++;
                 baselineAvatar = image;
             }
-            saved();
+            saved(snapshot);
         } catch { failed = true; }
         finally { busy = false; }
     }

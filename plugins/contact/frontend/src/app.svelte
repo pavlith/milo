@@ -42,10 +42,14 @@
         {#if bridge.surface.kind === "dialog"}
             <div class="h-dvh bg-popover text-popover-foreground">
                 <EditorDialog {client} {locale} surface={bridge.surface} onStatus={bridge.setDialogStatus}
-                    saved={bridge.completeDialog} cancel={bridge.requestDialogClose} />
+                    saved={(id, name, group) => {
+                        bridge.updateResourceTitles(group ? "pavlith.contact.browser" : "pavlith.contact.editor",
+                            group ? "group:" + id : id, contactTitle(name), group ? "folder" : undefined);
+                        bridge.completeDialog();
+                    }} cancel={bridge.requestDialogClose} />
             </div>
         {:else if bridge.surface.kind === "view"}
-            <Sidebar {client} {locale} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
+            <Sidebar onGroupRemoved={(id) => bridge.closeResource("pavlith.contact.browser", "group:" + id, "all")} {client} {locale} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
                 presentation={{ initial: bridge.surfaceState, save: bridge.setSurfaceState }}
                 active={resources.find((item) => item.id === "pavlith.contact.browser")?.resource} />
         {:else if bridge.surface.id === "pavlith.contact.browser"}

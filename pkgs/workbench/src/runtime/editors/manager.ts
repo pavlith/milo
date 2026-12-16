@@ -331,6 +331,25 @@ export class EditorManager {
         });
     }
 
+    async retireResource(owner: string, input: EditorInput, fallback?: string): Promise<boolean> {
+        const { editorTypeId, resource } = input;
+        const registration = this.registry.get(editorTypeId);
+        if (!resource || registration?.kind !== "resource" || registration.ownerId !== owner) return false;
+
+        const matches = (entry: EditorInput) => entry.editorTypeId === editorTypeId && entry.resource === resource;
+        const target = activeTab(this.focusedGroup);
+        const active = target && matches(target);
+        const tabs = this.workspace.groups.flatMap((group) => group.tabs.filter((tab) => tab.ownerId === owner && matches(tab)));
+        const closed = await this.protectClose(tabs, () => {
+            this.closed = this.closed.filter((entry) => !matches(entry));
+            if (tabs.length) this.removeClosed(tabs, false);
+        });
+        if (closed && active && fallback && fallback !== resource) {
+            this.open({ editorTypeId, resource: fallback });
+        }
+        return closed;
+    }
+
     // Final view destruction is not a request to discard a draft. The native
     // close handshake must already have run for ordinary user-initiated quit.
     releaseOnUnmount(): void {
@@ -513,11 +532,11 @@ export class EditorManager {
         return false;
     }
 
-    private removeClosed(tabs: readonly EditorTab[]): void {
+    private removeClosed(tabs: readonly EditorTab[], remember = true): void {
         const removed = new Set(tabs.map((tab) => tab.id));
         const groups = this.workspace.groups.map((group) => {
             const targets = group.tabs.filter((tab) => removed.has(tab.id));
-            if (targets.length) this.rememberClosed(targets, group);
+            if (remember && targets.length) this.rememberClosed(targets, group);
             return removeTabs(group, removed);
         });
         for (const id of removed) this.disposeSession(id);

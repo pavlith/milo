@@ -11,7 +11,7 @@
 
     let { client, locale, surface, onStatus, saved, cancel }: {
         client: ContactClient; locale: Locale; surface: Surface;
-        onStatus: (dirty: boolean, busy: boolean) => void; saved: () => void; cancel: () => void;
+        onStatus: (dirty: boolean, busy: boolean) => void; saved: (id: string, name: string, group: boolean) => void; cancel: () => void;
     } = $props();
 
     let t = $derived(translator(locale));
@@ -64,7 +64,7 @@
         {#snippet retry()}<Button variant="outline" onclick={load}>{t("retry")}</Button>{/snippet}
     </ErrorState>
 {:else if contact}
-    <ContactForm modal initial={contact} initialOrganization={organization} {groups} {client} {t} {onStatus} {saved} {cancel} />
+    <ContactForm modal initial={contact} initialOrganization={organization} {groups} {client} {t} {onStatus} saved={({ id, name }) => saved(id, name, false)} {cancel} />
 {:else if group}
-    <GroupForm {client} {group} {t} {onStatus} {saved} {cancel} />
+    <GroupForm {client} {group} {t} {onStatus} saved={(id, name) => saved(id, name, true)} {cancel} />
 {/if}

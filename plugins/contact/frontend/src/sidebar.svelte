@@ -1,21 +1,23 @@
 <script lang="ts">
     import { onMount, tick, untrack } from "svelte";
+    import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
+    import { EmptyState } from "@milo-platform/ui/empty-state";
     import { Button } from "@milo-platform/ui/button";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
-    import { NavigationItem } from "@milo-platform/ui/sidebar/navigation";
+    import { NavigationItem, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
     import { latestRequest } from "@milo-platform/view/pagination";
-    import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+    import PencilIcon from "@lucide/svelte/icons/pencil";
+    import TrashIcon from "@lucide/svelte/icons/trash-2";
     import FolderIcon from "@lucide/svelte/icons/folder";
-    import SettingsIcon from "@lucide/svelte/icons/settings-2";
     import ContactsTabs from "../../shared/contacts-tabs.svelte";
     import { sectionResource, type ContactClient, type Group } from "../../shared/client";
     import { readPresentationState, scrollPosition, type PresentationState } from "../../shared/navigation-state";
     import { translator, type Locale } from "../../shared/i18n";
 
-    let { client, locale, active, onRefresh, onDataChanged, presentation }: {
+    let { client, locale, active, onRefresh, onDataChanged, onGroupRemoved, presentation }: {
         client: ContactClient; locale: Locale; active?: string; onRefresh: (fn: () => void) => () => void;
-        presentation: PresentationState; onDataChanged: (fn: () => void) => () => void;
+        onGroupRemoved: (id: string) => Promise<boolean>; presentation: PresentationState; onDataChanged: (fn: () => void) => () => void;
     } = $props();
 
     const saved = untrack(() => readPresentationState(presentation.initial));
@@ -23,10 +25,14 @@
     let lastSection = $state(sectionResource(saved.section) ? saved.section : "all");
     let expanded = $state(saved.expanded !== false);
     let scroll = $state(scrollPosition(saved.scroll));
-    let scroller = $state<HTMLDivElement>();
+    let scroller = $state<HTMLElement>();
     let groups = $state.raw<Group[]>([]);
     let loadState = $state<"loading" | "ready" | "failed">("loading");
     let failedSection = $state<string>();
+    let actionFailed = $state(false);
+    let deleting = $state.raw<Group>();
+    let removing = $state(false);
+    let confirm: ConfirmDialog;
     let groupRequest: AbortController | undefined;
     const navigationRequest = latestRequest();
     const groupList = $props.id();
@@ -39,6 +45,7 @@
         const next = active;
         if (!sectionResource(next)) return;
         untrack(() => {
+            navigationRequest.invalidate();
             lastSection = next;
             if (next === "groups" || next.startsWith("group:")) {
                 expanded = true;
@@ -61,6 +68,9 @@
             if (request.signal.aborted) return;
             groups = result;
             loadState = "ready";
+            if (lastSection.startsWith("group:") && !result.some(({ id }) => "group:" + id === lastSection)) {
+                lastSection = "all";
+            }
         } catch { if (!request.signal.aborted) loadState = "failed"; }
     }
 
@@ -71,6 +81,43 @@
             await client.browse(section);
             if (current()) lastSection = section;
         } catch { if (current()) failedSection = section; }
+    }
+
+    function groupActions(group: Group): SidebarControl[] {
+        return [{
+            id: "edit", label: t("editGroup") + " · " + group.name, icon: PencilIcon, disabled: removing,
+            run: () => {
+                actionFailed = false;
+                void client.editGroup(group.id).catch(() => { actionFailed = true; });
+            },
+        }, {
+            id: "delete", label: t("deleteGroup") + " · " + group.name, icon: TrashIcon, destructive: true,
+            disabled: removing,
+            run: (origin) => {
+                actionFailed = false;
+                deleting = group;
+                confirm.show(origin);
+            },
+        }];
+    }
+
+    async function remove() {
+        if (!deleting || removing) return;
+        const group = deleting;
+        removing = true;
+        try {
+            await client.deleteGroup(group);
+            try {
+                actionFailed = !await onGroupRemoved(group.id);
+            } catch { actionFailed = true; }
+        } catch (error) {
+            void refresh();
+            throw error;
+        } finally { removing = false; }
+    }
+
+    function groupTrigger() {
+        return scroller?.querySelector<HTMLButtonElement>('[aria-controls="' + groupList + '"]') ?? undefined;
     }
 
     onMount(() => {
@@ -84,48 +131,41 @@
     });
 </script>
 
-<nav class="plugin-page contact-sidebar" aria-label={t("contacts")}>
+<nav class="plugin-page contact-sidebar" aria-label={t("contacts")} bind:this={scroller}
+    onscroll={(event) => { if (loadState === "ready") scroll = event.currentTarget.scrollTop; }}>
     <ContactsTabs active={lastSection} {t} change={browse} />
-    <section class="contact-sidebar-groups" aria-label={t("groups")}>
-        <div class="contact-sidebar-heading">
-            <NavigationItem label={t("groups")} {expanded} controls={groupList}
-                onclick={() => { expanded = !expanded; }}>
-                {#snippet icon()}<ChevronDownIcon class="contact-sidebar-chevron" aria-hidden="true" />{/snippet}
-            </NavigationItem>
-        </div>
-        <div id={groupList} class="contact-sidebar-body" hidden={!expanded}>
-            <NavigationItem label={t("manageGroups")} selected={lastSection === "groups"} onclick={() => browse("groups")}>
-                {#snippet icon()}<SettingsIcon aria-hidden="true" />{/snippet}
-            </NavigationItem>
+    <NavigationItem label={t("groups")} variant="section" {expanded} controls={groupList}
+        onclick={() => { expanded = !expanded; }}>
+        {#snippet children()}
             {#if loadState === "loading"}
                 <LoadingState class="contact-sidebar-status" message={t("loading")} />
             {:else if loadState === "failed"}
                 <ErrorState class="contact-sidebar-status" message={t("groupsFailed")}>
                     {#snippet retry()}<Button variant="outline" size="xs" onclick={refresh}>{t("retry")}</Button>{/snippet}
                 </ErrorState>
+            {:else if !groups.length}
+                <EmptyState class="contact-sidebar-status" message={t("emptyGroups")} />
             {/if}
-            <div class="contact-sidebar-scroll" bind:this={scroller} onscroll={(event) => {
-                if (loadState === "ready" && expanded) scroll = event.currentTarget.scrollTop;
-            }}>
-                {#if loadState === "ready" && !groups.length}
-                    <p class="contact-sidebar-status" role="status">{t("emptyGroups")}</p>
-                {/if}
-                <ul class="contact-sidebar-rows">
-                    {#each groups as group (group.id)}
-                        {@const section = "group:" + group.id}
-                        <li>
-                            <NavigationItem label={group.name} selected={lastSection === section} onclick={() => browse(section)}>
-                                {#snippet icon()}<FolderIcon aria-hidden="true" />{/snippet}
-                            </NavigationItem>
-                        </li>
-                    {/each}
-                </ul>
-            </div>
-        </div>
-    </section>
+            <ul class="contact-sidebar-rows">
+                {#each groups as group (group.id)}
+                    {@const section = "group:" + group.id}
+                    <li>
+                        <NavigationItem label={group.name} selected={lastSection === section}
+                            actionItems={groupActions(group)} onclick={() => browse(section)}>
+                            {#snippet icon()}<FolderIcon aria-hidden="true" />{/snippet}
+                        </NavigationItem>
+                    </li>
+                {/each}
+            </ul>
+        {/snippet}
+    </NavigationItem>
     {#if failedSection}
         <ErrorState class="contact-sidebar-status" message={t("sectionOpenFailed")}>
             {#snippet retry()}<Button variant="outline" size="xs" onclick={() => failedSection && browse(failedSection)}>{t("retry")}</Button>{/snippet}
         </ErrorState>
     {/if}
+    {#if actionFailed}<ErrorState class="contact-sidebar-status" message={t("actionFailed")} />{/if}
 </nav>
+<ConfirmDialog bind:this={confirm} title={t("deleteGroup")} description={deleting && t("confirmNamedGroup", deleting.name)}
+    confirmLabel={t("deleteGroup")} cancelLabel={t("cancel")} errorMessage={t("actionFailed")}
+    confirm={remove} destructive fallback={groupTrigger} />

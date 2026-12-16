@@ -11,3 +11,6 @@
 @source "../../shared";
 @source "../../../../pkgs/ui/src/composites/form-field/modal-form.svelte";
 @source "../../../../pkgs/ui/src/components/dialog/dialog-footer.svelte";
+@source "../../../../pkgs/ui/src/components/sidebar/sidebar-icon-action.svelte";
+@source "../../../../pkgs/ui/src/components/sidebar/sidebar-action-menu.svelte";
+@source "../../../../pkgs/ui/src/components/tooltip";

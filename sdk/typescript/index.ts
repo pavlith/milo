@@ -78,6 +78,10 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     /** Update the current resource tab title and optional icon; no other tab can be addressed. */
     setResourceDirty: (dirty: boolean) => void;
     setResourceTitle: (title: { en: string; ru?: string }, icon?: ResourceIcon) => void;
+    /** Update all open tabs for a resource owned by this activation. */
+    updateResourceTitles: (editor: string, resource: string, title: { en: string; ru?: string }, icon?: ResourceIcon) => void;
+    /** Close owned resource tabs, using an optional replacement in the focused group. */
+    closeResource: (editor: string, resource: string, fallback?: string) => Promise<boolean>;
     openSettings: (id: string, section?: string) => Promise<boolean>;
     log: (message: string, level?: "debug" | "info" | "warn" | "error") => Promise<void>;
     notify: (message: Notification) => Promise<string>;
@@ -125,14 +129,14 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
         dataListeners.clear();
         window.removeEventListener("keydown", dialogKey);
     };
-    function dialogMessage(type: string, detail?: object) {
+    function surfaceMessage(type: string, detail?: object) {
         if (!closed) port.postMessage({ type, ...detail });
     }
     function dialogKey(event: KeyboardEvent) {
         if (event.key !== "Escape" || event.defaultPrevented ||
             document.querySelector('dialog[open], [data-state="open"][data-slot$="-content"]')) return;
         event.preventDefault();
-        dialogMessage("milo.dialog.close");
+        surfaceMessage("milo.dialog.close");
     }
     const call = <T>(method: string, params: unknown, requestTimeout = timeoutMS, signal?: AbortSignal) =>
         new Promise<T>((resolve, reject) => {
@@ -212,7 +216,7 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                         };
                     },
                     dataChanged() {
-                        dialogMessage("milo.data.changed");
+                        surfaceMessage("milo.data.changed");
                     },
                     onDataChanged(listener) {
                         if (closed) return () => {};
@@ -220,13 +224,13 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                         return () => dataListeners.delete(listener);
                     },
                     setDialogStatus(dirty, saving) {
-                        if (dialog) dialogMessage("milo.dialog.status", { dirty, saving });
+                        if (dialog) surfaceMessage("milo.dialog.status", { dirty, saving });
                     },
                     requestDialogClose() {
-                        if (dialog) dialogMessage("milo.dialog.close");
+                        if (dialog) surfaceMessage("milo.dialog.close");
                     },
                     completeDialog() {
-                        if (dialog) dialogMessage("milo.dialog.complete");
+                        if (dialog) surfaceMessage("milo.dialog.complete");
                     },
                     surfaceState: typeof event.data.surfaceState === "string" ? event.data.surfaceState : undefined,
                     refreshView(id) {
@@ -244,6 +248,10 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                         if (!closed && event.data.surface.kind === "editor" && event.data.surface.resource)
                             port.postMessage({ type: "milo.editor.title", title, icon });
                     },
+                    updateResourceTitles(editor, resource, title, icon) {
+                        surfaceMessage("milo.resources.title", { editor, resource, title, icon });
+                    },
+                    closeResource: (editor, resource, fallback) => call("resource.close", { editor, resource, fallback }),
                     openSettings: (id, section) =>
                         call("settings.open", { id, args: section ? { section } : undefined }),
                     log: (message, level) => call("logger.write", { message, level }),
