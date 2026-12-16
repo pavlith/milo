@@ -16,7 +16,7 @@ frontend:
   directory: frontend
   install: [pnpm, install, --frozen-lockfile]
   build: [pnpm, build]
-  dev: [node, ./node_modules/vite/bin/vite.js]
+  dev: [node, ./node_modules/vite/bin/vite.js, --bypass-lock]
   output: frontend/dist
   bindings:
     typescript: true
