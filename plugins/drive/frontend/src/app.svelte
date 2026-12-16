@@ -6,20 +6,30 @@
     import Inspector from "./inspector.svelte";
     import Browser from "../../shared/browser.svelte";
     import CloudBrowser from "./cloud-browser.svelte";
-    import { isCloud } from "../../shared/desktop-client";
+    import { desktopClient, isCloud } from "../../shared/desktop-client";
+    import Sidebar from "./sidebar.svelte";
+    import Settings from "./settings.svelte";
+    import Transfers from "./transfers.svelte";
     import FolderDialog from "./folder-dialog.svelte";
     import { driveClient, owner } from "../../shared/client";
     import { translator } from "../../shared/i18n";
     let resources = $state.raw<readonly ActiveResource[]>([]);
     function onConnected(bridge: Awaited<ReturnType<typeof connect>>) {
-        if (bridge.surface.id === owner + ".inspector") bridge.onResources(items => { resources = items; });
+        bridge.onResources(items => { resources = items; });
     }
 </script>
 
 <Surface {onConnected}>
     {#snippet children(bridge, locale)}
+        {@const desktop = desktopClient(bridge)}
         {#if bridge.surface.id === owner + ".inspector"}
-            <Inspector {bridge} {locale} resource={resources[0]?.resource} />
+            <Inspector {bridge} {locale} resource={resources.find(item => item.id === owner + ".browser")?.resource} />
+        {:else if bridge.surface.id === owner + ".sidebar"}
+            <Sidebar {bridge} client={desktop} {locale} active={resources.find(item => item.id === owner + ".browser")?.resource} />
+        {:else if bridge.surface.id === owner + ".settings"}
+            <Settings {bridge} client={desktop} {locale} />
+        {:else if bridge.surface.id === owner + ".transfers"}
+            <Transfers client={desktop} {locale} />
         {:else if bridge.surface.kind === "editor" && isCloud(bridge.surface.resource ?? "")}
             <CloudBrowser {bridge} {locale} resource={bridge.surface.resource ?? "yandex"} columnStorage={bridge.columnStorage} />
         {:else if bridge.surface.kind === "editor"}
