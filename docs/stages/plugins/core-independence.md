@@ -16,7 +16,7 @@ The audit covered Core, services, frontend, shared packages, SDKs, standalone pl
 
 - `core/` manages platform-neutral lifecycle. `services/plugins/` owns installation, activation, capability resolution and export authorization.
 - `frontend/src/lib/modules/plugins/` and `frontend/src/lib/workbench/mobile/` adapt common contracts for the trusted Workbench. `pkgs/` provides reusable UI and runtime packages.
-- `sdk/go/` and `sdk/typescript/` expose platform contracts. `plugins/*/` and `examples/hello-world/` own manifests, handlers, UI, translations and standalone builds.
+- `sdk/go/` and `sdk/typescript/` expose platform contracts. `plugins/*/` owns manifests, handlers, UI, translations and standalone builds. At the time of this stage, the independent Hello World example also exercised the public SDK; it has since been retired.
 - `desktop/` supplies the native destination chooser. `mobile/bundled/` and `frontend/src/composition/android-plugins.ts` compose trusted APK bundles. Adding a Linux plugin requires its manifest and package. Adding a trusted Android bundle also requires entries in the Go and UI composition roots.
 - `build/plugins/` retains shared package production. `frontend/tests/plugin-architecture.test.mjs` enforces runtime boundaries, and the host and SDK tests cover registration and authorization.
 
