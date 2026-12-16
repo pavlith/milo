@@ -111,7 +111,9 @@ export function createToolSession(actions: ActionRegistry, searches: SearchRegis
                         },
                     };
                 }
+                case "get_resource_content":
                 case "get_resource_context": {
+                    const content = call.function.name === "get_resource_content";
                     if (!exact(input, ["handle"]) || !bounded(input.handle, 128)) return;
                     const handle = input.handle, hit = results.get(handle);
                     if (!hit?.address || !live(hit)) return;
@@ -126,10 +128,10 @@ export function createToolSession(actions: ActionRegistry, searches: SearchRegis
                         seen.add(other.address);
                     }
                     const scope = selected.map(item => Object.freeze(item));
-                    const approval = Object.freeze({ callId: call.id, handle, scope: Object.freeze(scope) });
+                    const approval = Object.freeze({ callId: call.id, handle, ...(content ? { content: true as const } : {}), scope: Object.freeze(scope) });
                     let used = false;
                     return {
-                        kind: "context", title: t("agent.resourceContext"),
+                        kind: "context", title: t(content ? "agent.resourceContent" : "agent.resourceContext"),
                         detail: hit.title + "\n" + scope.map(item => item.address).join("\n"),
                         contextApproval: approval,
                         async run(signal) {
@@ -141,7 +143,7 @@ export function createToolSession(actions: ActionRegistry, searches: SearchRegis
                             used = true;
                             // The trusted native Complete request retrieves and sends the context.
                             // This marker contains no raw graph data.
-                            return { ok: true, status: "context_approved" };
+                            return { ok: true, status: content ? "content_approved" : "context_approved" };
                         },
                     };
                 }

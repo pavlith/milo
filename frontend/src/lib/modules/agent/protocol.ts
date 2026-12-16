@@ -1,10 +1,10 @@
 export type Mode = "ask" | "plan" | "agent";
-export type ToolName = "search_workspace" | "get_resource_context" | "open_result" | "run_action" | "publish_plan";
+export type ToolName = "search_workspace" | "get_resource_context" | "get_resource_content" | "open_result" | "run_action" | "publish_plan";
 export type Plan = { title: string; summary: string; steps: string[] };
 
 export function allowsTool(mode: Mode, name: ToolName): boolean {
     if (mode !== "ask" && mode !== "plan" && mode !== "agent") return false;
-    return name === "search_workspace" || name === "get_resource_context" || (mode === "plan" && name === "publish_plan") ||
+    return name === "search_workspace" || name === "get_resource_context" || name === "get_resource_content" || (mode === "plan" && name === "publish_plan") ||
         (mode === "agent" && (name === "open_result" || name === "run_action"));
 }
 
@@ -39,7 +39,7 @@ export type Message = {
 export type ActionInfo = { id: string; title: string; description?: string };
 export type ProviderSelection = { provider: "api" | "chatgpt"; account?: string; model?: string };
 export type ResourceContextApproval = {
-    callId: string; handle: string; scope: readonly { handle: string; address: string }[];
+    callId: string; handle: string; content?: true; scope: readonly { handle: string; address: string }[];
 };
 export type Completion = { messages: readonly Message[]; mode: Mode; actions?: readonly ActionInfo[];
     resourceContext?: ResourceContextApproval } & ProviderSelection;

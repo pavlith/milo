@@ -38,6 +38,21 @@
                 </li>
             {/each}
         </ul>
+        {#if receipt.content}
+            <h4>{$t("agent.contentExcerpts")}</h4>
+            {#if receipt.content.truncated}<p class="hint">{$t("knowledge.graphTruncated")}</p>{/if}
+            {#if receipt.content.incomplete}<p class="hint">{$t("knowledge.graphIncomplete")}</p>{/if}
+            <ul>
+                {#each receipt.content.excerpts as excerpt (resourceURI(excerpt.ref))}
+                    {@const address = resourceURI(excerpt.ref)}
+                    <li>
+                        <ResourceLink label={names.get(address) || address} {address} {disabled} locale={$language} open={() => open(address)} />
+                        <small>{$t("knowledge.revision")}: {excerpt.revision}{excerpt.partial ? " · " + $t("agent.contentPartial") : ""}</small>
+                        <p class="whitespace-pre-wrap wrap-anywhere">{excerpt.text}</p>
+                    </li>
+                {/each}
+            </ul>
+        {/if}
         <h4>{$t("agent.contextRelations")}</h4>
         <ul>
             {#each receipt.graph.edges as edge (JSON.stringify(edge))}

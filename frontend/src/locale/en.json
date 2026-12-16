@@ -474,5 +474,9 @@
     "agent.revocationUnconfirmed": "Signed out locally. Remote revocation was not confirmed; disconnect Milo in ChatGPT Settings if needed.",
     "agent.newChatForProvider": "Start a new chat before sending messages to a different provider, account or model.",
     "agent.chooseConnection": "Connect an account and choose a model, or select your configured API provider.",
-    "agent.reconnect": "Reconnect"
+    "agent.reconnect": "Reconnect",
+    "agent.resourceContent": "Read resource content",
+    "agent.shareContent": "Send live metadata, verified relations and up to four plain-text excerpts (up to 1024 bytes each) from only the listed resources to the selected model provider. Total context: 6000 JSON bytes. Excerpts may include private notes or mail text. Raw context is sent once; model replies remain in chat history.",
+    "agent.contentExcerpts": "Supplied content excerpts",
+    "agent.contentPartial": "Partial excerpt"
 }

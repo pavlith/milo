@@ -17,6 +17,7 @@ const maxContextScope = 12
 type resourceContextApproval struct {
 	CallID string `json:"callId"`
 	Handle string `json:"handle"`
+	Content bool `json:"content,omitempty"`
 	Scope []struct {
 		Handle string `json:"handle"`
 		Address string `json:"address"`
@@ -37,10 +38,17 @@ type contextMarker struct {
 	Status string `json:"status"`
 }
 
-func validContextMarker(raw string) bool {
+func isContextTool(name string) bool { return name == "get_resource_context" || name == "get_resource_content" }
+
+func contextApprovalStatus(content bool) string {
+	if content { return "content_approved" }
+	return "context_approved"
+}
+
+func validContextMarker(raw, name string) bool {
 	var marker contextMarker
 	if protocol.Decode([]byte(raw), &marker) != nil { return false }
-	if marker.OK { return marker.Status == "context_approved" }
+	if marker.OK { return marker.Status == contextApprovalStatus(name == "get_resource_content") }
 	switch marker.Status {
 	case "unavailable", "not_confirmed", "rejected_by_user", "step_limit", "cancelled_effect_not_confirmed":
 		return true
@@ -66,10 +74,10 @@ func approvedContext(c completion) (knowledge.AIContextRequest, knowledge.AICont
 	call := callMessage.ToolCalls[0]
 	var args struct { Handle string `json:"handle"` }
 	var marker contextMarker
-	if call.Function.Name != "get_resource_context" || call.ID != a.CallID ||
+	if !isContextTool(call.Function.Name) || a.Content != (call.Function.Name == "get_resource_content") || call.ID != a.CallID ||
 		markerMessage.ToolCallID != a.CallID || !validCall(call) ||
 		protocol.Decode([]byte(call.Function.Arguments), &args) != nil || args.Handle != a.Handle ||
-		protocol.Decode([]byte(markerMessage.Content), &marker) != nil || !marker.OK || marker.Status != "context_approved" {
+		protocol.Decode([]byte(markerMessage.Content), &marker) != nil || !marker.OK || marker.Status != contextApprovalStatus(a.Content) {
 		return q, scope, errInvalid
 	}
 	handles := map[string]string{}
@@ -122,7 +130,7 @@ func (w *Workbench) prepareResourceContext(ctx context.Context, c *completion) (
 			last := c.Messages[len(c.Messages)-1]
 			prev := c.Messages[len(c.Messages)-2]
 			var marker contextMarker
-			if last.Role == "tool" && len(prev.ToolCalls) == 1 && prev.ToolCalls[0].Function.Name == "get_resource_context" &&
+			if last.Role == "tool" && len(prev.ToolCalls) == 1 && isContextTool(prev.ToolCalls[0].Function.Name) &&
 				json.Unmarshal([]byte(last.Content), &marker) == nil && marker.OK {
 				return ctx, noop, errInvalid
 			}
@@ -140,16 +148,35 @@ func (w *Workbench) prepareResourceContext(ctx context.Context, c *completion) (
 	defer func(){ if !ok { access.Close() } }()
 	result, err := w.knowledge.TraverseAIContext(access, func(ref protocol.ResourceRef) bool { return ref.Valid() })
 	if err != nil { return ctx, noop, errProvider }
-	assembly, err := access.Assemble(result, 2048)
+	contentMode := c.ResourceContext.Content
+	metadataTokens := 2048
+	if contentMode { metadataTokens = 1000 }
+	assembly, err := access.Assemble(result, metadataTokens)
 	if err != nil || access.Context().Err() != nil { return ctx, noop, errProvider }
+	data, bytes, tokens := assembly.JSON, assembly.Bytes, assembly.EstimatedTokens
+	status := "context_read"
+	if contentMode {
+		grants := map[protocol.ResourceRef]*knowledge.ContentApproval{}
+		for _, node := range assembly.Result.Nodes {
+			if node.Resource.Revision == "" { continue }
+			request := protocol.ResourceContentRequest{Version:protocol.ResourceContentVersion, Ref:node.Resource.Ref, Revision:node.Resource.Revision, MaxBytes:knowledge.MaxContentExcerptBytes}
+			grant, err := knowledge.NewContentApproval(access.Context(), request, time.Minute)
+			if err != nil { return ctx, noop, errProvider }
+			grants[request.Ref] = grant
+		}
+		content, err := w.knowledge.AssembleContentContext(access, assembly, approvedSearchQuery(*c), grants, 2048)
+		if err != nil { return ctx, noop, errProvider }
+		data, bytes, tokens = content.JSON, content.Bytes, content.EstimatedTokens
+		status = "content_read"
+	}
 	raw, err := json.Marshal(struct {
 		OK bool `json:"ok"`
 		Status string `json:"status"`
 		Context json.RawMessage `json:"context"`
-	}{true, "context_read", assembly.JSON})
+	}{true, status, data})
 	if err != nil { return ctx, noop, errInvalid }
 	c.Messages[len(c.Messages)-1].Content = string(raw)
-	c.contextReceipt = &resourceContextReceipt{CallID: c.ResourceContext.CallID, JSON: string(assembly.JSON), Bytes: assembly.Bytes, EstimatedTokens: assembly.EstimatedTokens}
+	c.contextReceipt = &resourceContextReceipt{CallID: c.ResourceContext.CallID, JSON: string(data), Bytes: bytes, EstimatedTokens: tokens}
 	c.ResourceContext = nil
 	hydrated, err := json.Marshal(c)
 	if err != nil || len(hydrated) > maxRequest || access.Context().Err() != nil { return ctx, noop, errInvalid }
@@ -157,4 +184,25 @@ func (w *Workbench) prepareResourceContext(ctx context.Context, c *completion) (
 	// and expiry cancel the HTTP request. The input copy is never persisted.
 	ok = true
 	return access.Context(), access.Close, nil
+}
+
+// Recover only the query associated with the approved seed handle, not a new
+// model-controlled scope or an unapproved workspace search.
+func approvedSearchQuery(c completion) string {
+	if c.ResourceContext == nil { return "" }
+	for i:=len(c.Messages)-3;i>=1;i-- {
+		msg, prev := c.Messages[i], c.Messages[i-1]
+		if msg.Role=="user" { break }
+		if msg.Role!="tool" || len(prev.ToolCalls)!=1 || prev.ToolCalls[0].Function.Name!="search_workspace" ||
+			prev.ToolCalls[0].ID!=msg.ToolCallID { continue }
+		var result struct { OK bool `json:"ok"`; Status string `json:"status"`; Results []struct { Handle string `json:"handle"`; CanContext bool `json:"canContext"` } `json:"results"` }
+		if json.Unmarshal([]byte(msg.Content),&result)!=nil || !result.OK || result.Status!="searched" { continue }
+		for _, hit := range result.Results {
+			if hit.Handle==c.ResourceContext.Handle && hit.CanContext {
+				var args struct { Query string `json:"query"` }
+				if json.Unmarshal([]byte(prev.ToolCalls[0].Function.Arguments),&args)==nil && boundedText(args.Query,192) { return args.Query }
+			}
+		}
+	}
+	return ""
 }

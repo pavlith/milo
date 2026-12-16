@@ -89,6 +89,7 @@
     function resultLabel(result: ToolResult) {
         switch (result.status) {
             case "searched": return $t("agent.searchDone");
+            case "content_approved":
             case "context_approved": return $t("agent.contextApproved");
             case "completed": return $t("agent.success");
             case "rejected_by_user": return $t("agent.rejected");
@@ -362,7 +363,7 @@
                 label={$t("agent.approval")}
                 title={pending.proposal.title}
                 detail={pending.proposal.detail}
-                description={pending.proposal.kind === "context" ? $t("agent.shareContext") : pending.proposal.shareSearch ? $t("agent.shareSearch") : undefined}
+                description={pending.proposal.kind === "context" ? $t(pending.proposal.contextApproval?.content ? "agent.shareContent" : "agent.shareContext") : pending.proposal.shareSearch ? $t("agent.shareSearch") : undefined}
                 approveLabel={$t("agent.approve")}
                 rejectLabel={$t("agent.reject")}
                 {busy} {approve} {reject}
