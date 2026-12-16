@@ -5,3 +5,11 @@ import * as Workbench from "./workbench.js";
 export {
     Workbench
 };
+
+export type {
+    Capability,
+    Config,
+    Diagnostics,
+    ProviderSpec,
+    Speech
+} from "./models.js";

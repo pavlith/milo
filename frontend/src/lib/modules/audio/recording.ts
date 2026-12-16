@@ -1,3 +1,5 @@
+import { openMicrophone, stopStream } from "./devices.ts";
+
 export const maxRecordingBytes = 8 * 1024 * 1024;
 export const maxRecordingMS = 60_000;
 export const maxDraftLength = 4000;
@@ -32,12 +34,12 @@ export async function encodeRecording(blob: Blob, signal: AbortSignal): Promise<
 }
 
 type Capture = {
-    open: () => Promise<MediaStream>;
+    open: (signal: AbortSignal) => Promise<MediaStream>;
     recorder: (stream: MediaStream) => MediaRecorder;
 };
 
 const browserCapture: Capture = {
-    open: () => navigator.mediaDevices.getUserMedia({ audio: true, video: false }),
+    open: openMicrophone,
     recorder: (stream) => {
         const mimeType = formats.find(format => MediaRecorder.isTypeSupported(format));
         if (!mimeType) throw new Error("unsupported");
@@ -50,7 +52,7 @@ const browserCapture: Capture = {
 export async function recordMicrophone(signal: AbortSignal, finish: AbortSignal, onRecording: () => void,
     capture: Capture = browserCapture): Promise<Blob> {
     signal.throwIfAborted();
-    const stream = await capture.open();
+    const stream = await capture.open(signal);
     try {
         signal.throwIfAborted();
         const recorder = capture.recorder(stream);
@@ -122,6 +124,10 @@ export async function recordMicrophone(signal: AbortSignal, finish: AbortSignal,
             } catch (error) { fail(error); }
         });
     } finally {
-        for (const track of stream.getTracks()) track.stop();
+        stopStream(stream);
     }
+}
+
+export function recordingCapture(config: NonNullable<Parameters<typeof openMicrophone>[1]>): Capture {
+    return { ...browserCapture, open: signal => openMicrophone(signal, config) };
 }

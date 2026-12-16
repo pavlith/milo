@@ -14,6 +14,7 @@ export enum Kind {
     $zero = "",
 
     Choice = "choice",
+    Text = "text",
     Boolean = "boolean",
 };
 

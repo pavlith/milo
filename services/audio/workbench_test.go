@@ -12,6 +12,18 @@ import (
 	"testing"
 )
 
+func newWorkbench(base, key, transcription, speech, voice string) *Workbench {
+	c := defaults()
+	c.Enabled = true
+	c.Endpoint, c.STT, c.TTS = base, "compatible", "compatible"
+	c.STTModel, c.TTSModel, c.Voice = transcription, speech, voice
+	s := New(nil, "")
+	s.useEnvironment(base, key)
+	s.running = true
+	s.setRunningConfig(c)
+	return NewWorkbench(s)
+}
+
 func TestAudioTransport(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer test-key" {
@@ -53,7 +65,7 @@ func TestAudioTransport(t *testing.T) {
 	}))
 	defer server.Close()
 	service := newWorkbench(server.URL+"/v1", "test-key", "gpt-transcribe", "test-speech", "test-voice")
-	if !service.CanTranscribe() || !service.CanSpeak() {
+	if !service.Diagnostics().Transcription.Ready || !service.Diagnostics().Speech.Ready {
 		t.Fatal("configured capabilities missing")
 	}
 	text, err := service.Transcribe(t.Context(), base64.StdEncoding.EncodeToString([]byte("test audio")), "audio/webm;codecs=opus")
@@ -61,7 +73,7 @@ func TestAudioTransport(t *testing.T) {
 		t.Fatalf("transcribe: %q, %v", text, err)
 	}
 	data, err := service.Speak(t.Context(), "hello")
-	if err != nil || data != base64.StdEncoding.EncodeToString([]byte("test mp3")) {
+	if err != nil || data.Data != base64.StdEncoding.EncodeToString([]byte("test mp3")) {
 		t.Fatalf("speak: %q, %v", data, err)
 	}
 }
@@ -69,11 +81,11 @@ func TestAudioTransport(t *testing.T) {
 func TestAudioRejectsUnsafeConfigAndInput(t *testing.T) {
 	for _, base := range []string{"http://example.org/v1", "https://user@example.org/v1", "https://example.org/v1?key=x", "https://example.org/v1#x"} {
 		s := newWorkbench(base, "key", "stt", "tts", "voice")
-		if s.CanTranscribe() || s.CanSpeak() {
+		if s.Diagnostics().Transcription.Ready || s.Diagnostics().Speech.Ready {
 			t.Errorf("unsafe endpoint accepted: %s", base)
 		}
 	}
-	if newWorkbench("https://example.org/v1", "", "stt", "", "").CanTranscribe() {
+	if newWorkbench("https://example.org/v1", "", "stt", "", "").Diagnostics().Transcription.Ready {
 		t.Fatal("remote endpoint without key accepted")
 	}
 	s := newWorkbench("http://localhost:1/v1", "", "stt", "tts", "voice")

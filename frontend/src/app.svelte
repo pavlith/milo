@@ -29,6 +29,7 @@
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { registerSystemContributions } from "$lib/modules/contributions";
     import { agentSettingsPageID, agentViewID, provideAgentRegistry, registerAgent } from "$lib/modules/agent/contributions";
+    import { audioSettingsPageID, registerAudio } from "$lib/modules/audio/contributions";
     import { graphActivityID, graphSettingsPageID, registerGraph } from "$lib/modules/graph/contributions";
     import { graphEditorTarget } from "$lib/modules/graph/navigation";
     import { connectPlugins } from "$lib/modules/plugins/controller";
@@ -213,6 +214,8 @@
         layout?.revealSecondaryView(agentViewID, true);
     }, () => systemContributions.navigation.openCategory(agentSettingsPageID));
     lifetime.add(() => { void disposeAgent(); });
+    const disposeAudio = registerAudio(contributions, () => systemContributions.navigation.openCategory(audioSettingsPageID));
+    lifetime.add(() => { void disposeAudio(); });
     const disposeGraph = registerGraph(contributions, () => layout?.revealActivity(graphActivityID), async (resource) => {
         if (!manager.open(graphEditorTarget(resource), { preview: false })) throw Error("Graph unavailable");
         await focusActiveEditor(manager);

@@ -39,8 +39,13 @@ func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]appli
 	if err := h.modules.Register(pluginHost.Definition()); err != nil {
 		return nil, err
 	}
+	audioService := audio.New(builtin.Settings, paths.Config)
+	audioService.UseDevelopmentEnvironment()
+	if err := h.modules.Register(audioService.Definition()); err != nil {
+		return nil, err
+	}
 	services := append([]application.Service{application.NewService(h)}, systemnative.Services(builtin)...)
-	return append(services, application.NewService(plugins.NewWorkbenchWithFileSave(pluginHost, h.savePluginFile)), application.NewService(agent.NewWorkbenchWithKnowledge(h.knowledge, paths.Config)), application.NewService(audio.NewWorkbench())), nil
+	return append(services, application.NewService(plugins.NewWorkbenchWithFileSave(pluginHost, h.savePluginFile)), application.NewService(agent.NewWorkbenchWithKnowledge(h.knowledge, paths.Config)), application.NewService(audio.NewWorkbench(audioService))), nil
 }
 
 func (h *Host) dispatchModuleEvent(name string, data any) {

@@ -1,225 +1,176 @@
-// Package audio provides explicitly configured, bounded audio transport for Milo.
 package audio
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
-	"io"
-	"mime"
-	"mime/multipart"
-	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/pavlith/milo/services/settings"
+	"github.com/zalando/go-keyring"
 )
 
-const (
-	maxAudio      = 8 << 20
-	maxText       = 16000
-	maxSpeech     = 4 << 20
-	maxTranscript = 128 << 10
-)
+type Workbench struct{ service *Service }
 
-var (
-	errInvalid  = errors.New("invalid audio request")
-	errConfig   = errors.New("audio provider is not configured")
-	errProvider = errors.New("audio provider request failed")
-	errBusy     = errors.New("audio provider is busy")
-)
+func NewWorkbench(service *Service) *Workbench { return &Workbench{service} }
 
-type Workbench struct {
-	base, key, transcriptionModel, speechModel, voice string
-	client                                            *http.Client
-	slots                                             chan struct{}
+func (w *Workbench) Preferences() Config {
+	c, _ := w.service.settingsSnapshot()
+	return c
 }
 
-// Audio is opt-in and does not reuse ChatGPT account tokens or silently fall
-// back to the text provider. A compatible endpoint can also be hosted locally.
-func NewWorkbench() *Workbench {
-	base := strings.TrimSpace(os.Getenv("MILO_AUDIO_BASE_URL"))
-	if base == "" {
-		base = "https://api.openai.com/v1"
+func (w *Workbench) SavePreferences(config Config) error {
+	if !validConfig(config) {
+		return errInvalid
 	}
-	return newWorkbench(base, os.Getenv("MILO_AUDIO_API_KEY"),
-		os.Getenv("MILO_AUDIO_TRANSCRIPTION_MODEL"), os.Getenv("MILO_AUDIO_SPEECH_MODEL"), os.Getenv("MILO_AUDIO_VOICE"))
+	w.service.settingsMu.Lock()
+	defer w.service.settingsMu.Unlock()
+	return w.service.settings.Set(ID, configID, settings.Value{Text: encodeConfig(config)})
 }
 
-func newWorkbench(base, key, transcription, speech, voice string) *Workbench {
-	key = strings.TrimSpace(key)
-	u, err := url.Parse(base)
-	if err != nil || u.ForceQuery || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		base = ""
+func (w *Workbench) Providers() []ProviderSpec { return append([]ProviderSpec(nil), registry...) }
+
+type Capability struct {
+	Ready, Local bool
+	Status       string
+}
+
+type Diagnostics struct{ Transcription, Speech, Realtime Capability }
+
+func (w *Workbench) Diagnostics() Diagnostics {
+	c, life := w.service.settingsSnapshot()
+	ready := func(id string, configured bool) Capability {
+		base, local, ok := resolve(c, id)
+		switch {
+		case life == nil || !c.Enabled || id == "none":
+			return Capability{Status: "disabled"}
+		case !ok || !configured:
+			return Capability{Local: local, Status: "configuration"}
+		}
+		if _, err := w.service.key(base, local); err != nil {
+			if errors.Is(err, errVault) {
+				return Capability{Local: local, Status: "vault"}
+			}
+			return Capability{Local: local, Status: "credential"}
+		}
+		return Capability{Ready: true, Local: local, Status: "ready"}
+	}
+	return Diagnostics{
+		Transcription: ready(c.STT, bounded(c.STTModel, 200)),
+		Speech:        ready(c.TTS, bounded(c.TTSModel, 200) && bounded(c.Voice, 200)),
+		Realtime:      ready(c.Realtime, bounded(c.RealtimeModel, 200)),
+	}
+}
+
+// StoreCredential binds the secret to the profile and a validated endpoint.
+func (w *Workbench) StoreCredential(provider, endpoint, secret string) error {
+	base, _, ok := resolve(Config{Endpoint: endpoint}, provider)
+	secret = strings.TrimSpace(secret)
+	if !ok || !validField(secret, 1024) {
+		return errInvalid
+	}
+	account := w.service.credentialID(base)
+	var err error
+	if secret == "" {
+		err = keyring.Delete(vault, account)
 	} else {
-		ip := net.ParseIP(u.Hostname())
-		local := strings.EqualFold(u.Hostname(), "localhost") || (ip != nil && ip.IsLoopback())
-		if (u.Scheme != "https" && !(u.Scheme == "http" && local)) || (!local && key == "") {
-			base = ""
-		} else {
-			base = strings.TrimRight(u.String(), "/")
-		}
+		err = keyring.Set(vault, account, secret)
 	}
-	return &Workbench{
-		base: base, key: key, transcriptionModel: strings.TrimSpace(transcription),
-		speechModel: strings.TrimSpace(speech), voice: strings.TrimSpace(voice),
-		client: &http.Client{Timeout: 90 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-		slots:  make(chan struct{}, 2),
+	if err != nil && !errors.Is(err, keyring.ErrNotFound) {
+		return errVault
 	}
+	return nil
 }
 
-func bounded(s string, n int) bool { return strings.TrimSpace(s) != "" && len(s) <= n }
-
-func (w *Workbench) CanTranscribe() bool {
-	return w.base != "" && bounded(w.transcriptionModel, 200)
-}
-
-func (w *Workbench) CanSpeak() bool {
-	return w.base != "" && bounded(w.speechModel, 200) && bounded(w.voice, 100)
-}
-
-func (w *Workbench) acquire(ctx context.Context) error {
-	if err := ctx.Err(); err != nil {
-		return err
+// Probe tests connectivity only. Compatible servers may omit model listing.
+func (w *Workbench) Probe(ctx context.Context, provider string) (string, error) {
+	c, ctx, done, err := w.service.operation(ctx)
+	if err != nil {
+		return "", err
 	}
-	select {
-	case w.slots <- struct{}{}:
-		return nil
+	defer done()
+	p, err := w.service.compatible(c, provider)
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.base+"/models", nil)
+	if err != nil {
+		return "", errInvalid
+	}
+	if p.key != "" {
+		req.Header.Set("Authorization", "Bearer "+p.key)
+	}
+	res, err := p.client.Do(req)
+	if err != nil {
+		return "", errProvider
+	}
+	res.Body.Close()
+	switch {
+	case res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden:
+		return "credential", nil
+	case res.StatusCode >= 200 && res.StatusCode < 300:
+		return "ready", nil
+	case res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusMethodNotAllowed:
+		return "reachable", nil
 	default:
-		return errBusy
+		return "", errProvider
 	}
 }
 
-func (w *Workbench) request(ctx context.Context, path, contentType string, body io.Reader, limit int64, accept string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.base+path, body)
-	if err != nil {
-		return nil, errProvider
-	}
-	req.Header.Set("Content-Type", contentType)
-	req.Header.Set("Accept", accept)
-	if w.key != "" {
-		req.Header.Set("Authorization", "Bearer "+w.key)
-	}
-	resp, err := w.client.Do(req)
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		return nil, errProvider
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, errProvider
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
-	}
-	if err != nil || len(data) == 0 || int64(len(data)) > limit {
-		return nil, errProvider
-	}
-	media, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
-	if err != nil || (media != accept && !(accept == "audio/mpeg" && media == "application/octet-stream")) {
-		return nil, errProvider
-	}
-	return data, nil
-}
-
-func extension(contentType string) string {
-	media, _, err := mime.ParseMediaType(contentType)
-	if err != nil {
-		return ""
-	}
-	switch media {
-	case "audio/webm":
-		return "webm"
-	case "audio/ogg":
-		return "ogg"
-	case "audio/wav", "audio/x-wav":
-		return "wav"
-	case "audio/mp4":
-		return "m4a"
-	case "audio/mpeg":
-		return "mp3"
-	case "audio/flac":
-		return "flac"
-	default:
-		return ""
-	}
-}
-
-// Transcribe accepts a completed user recording. It returns an editable
-// transcript only; it cannot send a chat message or invoke workspace tools.
 func (w *Workbench) Transcribe(ctx context.Context, encoded, contentType string) (string, error) {
-	if !w.CanTranscribe() {
+	if len(encoded) == 0 || len(encoded) > base64.StdEncoding.EncodedLen(maxAudio) ||
+		len(contentType) > 160 || extension(contentType) == "" {
+		return "", errInvalid
+	}
+	c, ctx, done, err := w.service.operation(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer done()
+	if !bounded(c.STTModel, 200) {
 		return "", errConfig
 	}
-	if len(contentType) > 160 {
-		return "", errInvalid
-	}
-	ext := extension(contentType)
-	if ext == "" || len(encoded) == 0 || len(encoded) > base64.StdEncoding.EncodedLen(maxAudio) {
-		return "", errInvalid
-	}
-	if err := w.acquire(ctx); err != nil {
-		return "", err
-	}
-	defer func() { <-w.slots }()
-	audio, err := base64.StdEncoding.DecodeString(encoded)
-	if err != nil || len(audio) == 0 || len(audio) > maxAudio {
-		return "", errInvalid
-	}
-	var body bytes.Buffer
-	writer := multipart.NewWriter(&body)
-	part, err := writer.CreateFormFile("file", "recording."+ext)
-	if err != nil {
-		return "", errProvider
-	}
-	if _, err := part.Write(audio); err != nil {
-		return "", errProvider
-	}
-	if writer.WriteField("model", w.transcriptionModel) != nil ||
-		writer.WriteField("response_format", "json") != nil || writer.Close() != nil {
-		return "", errProvider
-	}
-	data, err := w.request(ctx, "/audio/transcriptions", writer.FormDataContentType(), &body, maxTranscript, "application/json")
+	p, err := w.service.compatible(c, c.STT)
 	if err != nil {
 		return "", err
 	}
-	var result struct {
-		Text string `json:"text"`
+	data, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil || len(data) == 0 || len(data) > maxAudio {
+		return "", errInvalid
 	}
-	if json.Unmarshal(data, &result) != nil || len(result.Text) > maxText {
-		return "", errProvider
-	}
-	return strings.TrimSpace(result.Text), nil
+	return p.transcribe(ctx, data, contentType)
 }
 
-// Speak synthesizes explicit text using a separately selected compatible model.
-// The result is base64 MP3, not a persisted file or a background playback task.
-func (w *Workbench) Speak(ctx context.Context, text string) (string, error) {
-	if !w.CanSpeak() {
-		return "", errConfig
-	}
+type Speech struct{ Data, ContentType string }
+
+func (w *Workbench) Speak(ctx context.Context, text string) (Speech, error) {
 	if !bounded(text, maxText) {
-		return "", errInvalid
+		return Speech{}, errInvalid
 	}
-	if err := w.acquire(ctx); err != nil {
-		return "", err
-	}
-	defer func() { <-w.slots }()
-	payload, err := json.Marshal(map[string]string{
-		"model": w.speechModel, "voice": w.voice, "input": text, "response_format": "mp3",
-	})
+	c, ctx, done, err := w.service.operation(ctx)
 	if err != nil {
-		return "", errInvalid
+		return Speech{}, err
 	}
-	data, err := w.request(ctx, "/audio/speech", "application/json", bytes.NewReader(payload), maxSpeech, "audio/mpeg")
+	defer done()
+	if !bounded(c.TTSModel, 200) || !bounded(c.Voice, 200) {
+		return Speech{}, errConfig
+	}
+	p, err := w.service.compatible(c, c.TTS)
 	if err != nil {
-		return "", err
+		return Speech{}, err
 	}
-	return base64.StdEncoding.EncodeToString(data), nil
+	return p.speak(ctx, text)
+}
+
+func (s *Service) UseDevelopmentEnvironment() {
+	endpoint := s.initial.Endpoint
+	if endpoint == "" {
+		endpoint = openAIBase
+	}
+	s.useEnvironment(endpoint, os.Getenv("MILO_AUDIO_API_KEY"))
 }

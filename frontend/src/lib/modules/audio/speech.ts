@@ -14,12 +14,13 @@ export function spokenText(parts: readonly { text: string; target?: unknown }[])
         .trim();
 }
 
-export function speechBlob(encoded: string): Blob {
+export function speechBlob(encoded: string, contentType = "audio/mpeg"): Blob {
     if (!encoded || encoded.length > Math.ceil(maxSpeechBytes / 3) * 4) throw Error("invalid speech");
     const binary = atob(encoded);
     if (!binary.length || binary.length > maxSpeechBytes) throw Error("invalid speech");
     const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
-    return new Blob([bytes], { type: "audio/mpeg" });
+    if (contentType !== "audio/mpeg" && contentType !== "audio/wav") throw Error("invalid speech format");
+    return new Blob([bytes], { type: contentType });
 }
 
 type ObjectURLs = Pick<typeof URL, "createObjectURL" | "revokeObjectURL">;
@@ -27,7 +28,7 @@ type ObjectURLs = Pick<typeof URL, "createObjectURL" | "revokeObjectURL">;
 // Only the currently requested message owns an audio URL. Late results after
 // cancellation or chat switching cannot replace playback or retain a blob.
 export function createSpeechSession(
-    synthesize: (text: string, signal: AbortSignal) => Promise<string>,
+    synthesize: (text: string, signal: AbortSignal) => Promise<{ Data: string; ContentType: string }>,
     publish: (state: SpeechState) => void,
     urls: ObjectURLs = URL,
 ) {
@@ -53,7 +54,7 @@ export function createSpeechSession(
         try {
             const encoded = await synthesize(text, current.signal);
             if (run !== current || current.signal.aborted) return;
-            url = urls.createObjectURL(speechBlob(encoded));
+            url = urls.createObjectURL(speechBlob(encoded.Data, encoded.ContentType));
             publish({ phase: "ready", index, url });
         } catch {
             if (run === current && !current.signal.aborted) {

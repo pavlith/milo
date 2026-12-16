@@ -25,6 +25,7 @@ type Kind string
 
 const (
 	Choice  Kind = "choice"
+	Text    Kind = "text"
 	Boolean Kind = "boolean"
 )
 
@@ -190,6 +191,8 @@ func valid(schema Schema, value Value) bool {
 	switch schema.Kind {
 	case Choice:
 		return value.Enabled == nil && value.Text != "" && slices.Contains(schema.Options, value.Text)
+	case Text:
+		return value.Enabled == nil && len(value.Text) <= 8192 && len(schema.Options) == 0
 	case Boolean:
 		return value.Text == "" && value.Enabled != nil && len(schema.Options) == 0
 	default:

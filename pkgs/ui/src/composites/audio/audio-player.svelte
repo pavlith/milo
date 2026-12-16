@@ -3,12 +3,14 @@
     import { Play, Pause, Square, LoaderCircle } from "@lucide/svelte";
     import Button from "../../components/button/button.svelte";
 
-    let { src, label, playLabel, pauseLabel, stopLabel, seekLabel, loadingLabel, errorLabel, onStop }: {
+    let { src, label, playLabel, pauseLabel, stopLabel, seekLabel, loadingLabel, errorLabel, onStop, onEnded, prepare, volume = 1, rate = 1, autoplay = true }: {
         src: string; label: string; playLabel: string; pauseLabel: string; stopLabel: string;
-        seekLabel: string; loadingLabel: string; errorLabel: string; onStop: () => void;
+        seekLabel: string; loadingLabel: string; errorLabel: string; onStop: () => void; onEnded?: () => void;
+        prepare?: (element: HTMLAudioElement) => Promise<void>; volume?: number; rate?: number; autoplay?: boolean;
     } = $props();
 
     let audio: HTMLAudioElement | undefined;
+    let preparing: Promise<void> | undefined;
     let playing = $state(false);
     let loading = $state(true);
     let failed = $state(false);
@@ -24,6 +26,8 @@
         const element = audio;
         if (!element || failed) return;
         try {
+            await preparing;
+            if (audio !== element || failed) return;
             if (element.ended) element.currentTime = 0;
             await element.play();
         } catch {
@@ -55,11 +59,15 @@
         element.addEventListener("timeupdate", progress);
         element.addEventListener("play", started);
         element.addEventListener("pause", paused);
-        element.addEventListener("ended", paused);
+        const ended = () => { paused(); onEnded?.(); };
+        element.addEventListener("ended", ended);
         element.addEventListener("error", error);
         element.preload = "auto";
         element.src = src;
-        void play();
+        element.volume = volume;
+        element.playbackRate = rate;
+        preparing = prepare?.(element).catch(error);
+        if (autoplay) void play();
         return () => {
             audio = undefined;
             element.removeEventListener("loadedmetadata", metadata);
@@ -67,7 +75,7 @@
             element.removeEventListener("timeupdate", progress);
             element.removeEventListener("play", started);
             element.removeEventListener("pause", paused);
-            element.removeEventListener("ended", paused);
+            element.removeEventListener("ended", ended);
             element.removeEventListener("error", error);
             element.pause();
             element.removeAttribute("src");

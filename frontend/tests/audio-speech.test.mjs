@@ -24,10 +24,10 @@ test("only current speech result creates an object URL", async () => {
     const first = session.start(1,"old");
     const second = session.start(2,"new");
     assert.equal(pending[0].signal.aborted, true);
-    pending[0].resolve("YQ==");
+    pending[0].resolve({ Data: "YQ==", ContentType: "audio/mpeg" });
     await first;
     assert.equal(created, 0);
-    pending[1].resolve("Yg==");
+    pending[1].resolve({ Data: "Yg==", ContentType: "audio/mpeg" });
     await second;
     assert.deepEqual(states.at(-1), {phase:"ready",index:2,url:"blob:1"});
     session.stop();
@@ -49,7 +49,7 @@ test("failed, cancelled and oversized synthesis never creates audio", async () =
     assert.deepEqual(states.at(-1), {phase:"error",index:2});
     const pending = session.start(3,"cancel");
     session.stop();
-    finish("YQ==");
+    finish({ Data: "YQ==", ContentType: "audio/mpeg" });
     await pending;
     assert.deepEqual(states.at(-1), {phase:"idle"});
 });

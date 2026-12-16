@@ -63,7 +63,7 @@
             resetFailed = false;
         }
     });
-    const all = $derived($settings.status === "ready" ? ($settings.value.entries ?? []) : []);
+    const all = $derived($settings.status === "ready" ? ($settings.value.entries ?? []).filter(entry => entry.schema.kind !== "text") : []);
     const matchedSettings = $derived(filterSettings(all, query, $t));
     const matchedPages = $derived(filterSettingsPages($pages, query, $t));
     const matchedSections = $derived(filterSettingsSections($pages, query, $t));

@@ -1,0 +1,277 @@
+<script lang="ts">
+    import { onMount } from "svelte";
+    import { Button } from "@milo-platform/ui/button";
+    import { Input } from "@milo-platform/ui/input";
+    import { AudioDeviceSelect, AudioLevel } from "@milo-platform/ui/audio";
+    import { InlineStatus } from "@milo-platform/ui/inline-status";
+    import { SettingsChoice, SettingsGroup, SettingsRow, SettingsToggle } from "@milo-platform/ui/settings";
+    import type { SettingsPageProps } from "@milo-platform/workbench/contributions";
+    import { t } from "$lib/i18n";
+    import { audioAPI } from "$lib/platform/desktop/audio";
+    import type { Config, ProviderSpec } from "../../../../bindings/github.com/pavlith/milo/services/audio/models";
+    import { audioState, refreshAudio } from "./state";
+    import { audioSupport, listAudioDevices, mediaDevices, microphonePermission, monitorLevel, openMicrophone, outputDevice, stopStream } from "./devices";
+
+    let { section }: SettingsPageProps = $props();
+    let config = $state<Config>();
+    let providers = $state.raw<ProviderSpec[]>([]);
+    let devices = $state.raw<Awaited<ReturnType<typeof listAudioDevices>>>({ inputs: [], outputs: [] });
+    let permission = $state("unknown");
+    let status = $state("");
+    let busy = $state(false);
+    let probe = $state("openai");
+    let secret = $state("");
+    let checking = $state(false);
+    let level = $state(0);
+    let testInput = $state<AbortController>();
+    let testOutput = $state<HTMLAudioElement>();
+    let mounted = false;
+    const support = audioSupport();
+    const constraints = ["EchoCancellation", "NoiseSuppression", "AutoGainControl"] as const;
+    const credentialProviders = $derived(providers.filter(p => p.ID === "openai" || p.ID === "compatible"));
+
+    async function refreshDevices() {
+        try {
+            const found = await listAudioDevices();
+            const access = await microphonePermission();
+            if (mounted) { devices = found; permission = access; }
+        } catch { if (mounted) status = "audio.deviceError"; }
+    }
+
+    onMount(() => {
+        mounted = true;
+        void Promise.all([audioAPI.preferences(), audioAPI.providers(), refreshAudio()])
+            .then(([value, registry]) => { if (mounted) { config = value; providers = registry ?? []; } })
+            .catch(() => { if (mounted) status = "audio.error"; });
+        void refreshDevices();
+        const media = mediaDevices();
+        media?.addEventListener?.("devicechange", refreshDevices);
+        return () => {
+            mounted = false;
+            media?.removeEventListener?.("devicechange", refreshDevices);
+            testInput?.abort();
+            testOutput?.pause();
+            if (testOutput) { testOutput.removeAttribute("src"); testOutput.load(); }
+        };
+    });
+
+    async function save() {
+        if (!config || busy) return;
+        busy = true;
+        status = "";
+        try {
+            await audioAPI.savePreferences({ ...config });
+            await refreshAudio();
+            status = "audio.saved";
+        } catch { status = "audio.error"; }
+        finally { busy = false; }
+    }
+
+    async function credential(remove: boolean) {
+        if (!config || busy || (!remove && !secret.trim())) return;
+        const key = remove ? "" : secret;
+        secret = "";
+        busy = true;
+        status = "";
+        try {
+            await audioAPI.storeCredential(probe, config.Endpoint, key);
+            await refreshAudio();
+            status = "audio.saved";
+        } catch { status = "audio.vaultError"; }
+        finally { busy = false; }
+    }
+
+    async function diagnose() {
+        checking = true;
+        status = "";
+        try { status = "audio.status." + await audioAPI.probe(probe); }
+        catch { status = "audio.probeFailed"; }
+        finally { checking = false; }
+    }
+
+    async function microphoneTest() {
+        if (testInput) { testInput.abort(); return; }
+        if (!config) return;
+        status = "";
+        const run = new AbortController();
+        testInput = run;
+        let context: AudioContext | undefined;
+        let stream: MediaStream | undefined;
+        let cleanup: (() => void) | undefined;
+        const timeout = setTimeout(() => run.abort(), 15000);
+        const ended = () => { status = "audio.deviceError"; run.abort(); };
+        try {
+            if (support.level) {
+                context = new AudioContext();
+                void context.resume().catch(() => {});
+            }
+            stream = await openMicrophone(run.signal, config);
+            void refreshDevices();
+            for (const track of stream.getTracks()) track.addEventListener("ended", ended);
+            if (context) cleanup = monitorLevel(context, stream, value => { level = value; });
+            if (!run.signal.aborted) {
+                await new Promise<void>(resolve => run.signal.addEventListener("abort", () => resolve(), { once: true }));
+            }
+        } catch { if (!run.signal.aborted) status = "audio.deviceError"; }
+        finally {
+            clearTimeout(timeout);
+            cleanup?.();
+            if (stream) {
+                for (const track of stream.getTracks()) track.removeEventListener("ended", ended);
+                stopStream(stream);
+            }
+            void context?.close().catch(() => {});
+            if (testInput === run) testInput = undefined;
+        }
+    }
+
+    async function playbackTest() {
+        if (!config || testOutput) return;
+        status = "";
+        const context = new AudioContext();
+        const element = new Audio();
+        testOutput = element;
+        const tone = context.createOscillator();
+        const gain = context.createGain();
+        const destination = context.createMediaStreamDestination();
+        tone.frequency.value = 440;
+        gain.gain.value = config.Volume * 0.1;
+        tone.connect(gain).connect(destination);
+        element.srcObject = destination.stream;
+        const output = config.Output;
+        try {
+            await Promise.all([context.resume(), outputDevice(element, output)]);
+            if (!mounted) return;
+            tone.start();
+            tone.stop(context.currentTime + 0.5);
+            await element.play();
+            await new Promise<void>(resolve => setTimeout(resolve, 600));
+        } catch { if (mounted) status = "audio.deviceError"; }
+        finally {
+            tone.disconnect();
+            gain.disconnect();
+            element.pause();
+            element.srcObject = null;
+            stopStream(destination.stream);
+            void context.close().catch(() => {});
+            if (testOutput === element) testOutput = undefined;
+        }
+    }
+
+    const choices = (capability: "STT" | "TTS" | "Realtime") => [
+        { value: "none", label: $t("audio.provider.none") },
+        ...providers.filter(p => p[capability]).map(p => ({ value: p.ID, label: $t("audio.provider." + p.ID) })),
+    ];
+</script>
+
+{#snippet field(key: "Endpoint" | "STTModel" | "TTSModel" | "Voice" | "RealtimeModel" | "Language", max = 200)}
+    {#if config}
+        {@const draft = config}
+        <SettingsRow>
+            <label for={"audio-" + key}>{$t("audio.field." + key)}</label>
+            {#snippet actions()}
+                <Input id={"audio-" + key} maxlength={max} bind:value={draft[key]} disabled={busy} />
+            {/snippet}
+        </SettingsRow>
+    {/if}
+{/snippet}
+
+{#snippet diagnostic(kind: "Transcription" | "Speech" | "Realtime")}
+    {@const result = $audioState?.diagnostics[kind]}
+    {#if result}
+        <p class="text-sm text-muted-foreground">
+            {$t("audio.status." + result.Status)}{result.Ready ? " · " + $t(result.Local ? "audio.local" : "audio.remote") : ""}
+        </p>
+    {/if}
+{/snippet}
+
+{#if config}
+    {@const draft = config}
+    <form class="grid min-w-0 gap-4" onsubmit={event => { event.preventDefault(); void save(); }}>
+        <SettingsGroup title={$t("audio.section.general")} focusOnMount={section === "general"}>
+            <SettingsToggle label={$t("audio.enabled")} checked={config.Enabled} disabled={busy}
+                change={value => { if (config) config.Enabled = value; }} />
+            {@render field("Endpoint", 1024)}
+            <SettingsChoice label={$t("audio.credentials")} value={probe}
+                options={credentialProviders.map(p => ({ value: p.ID, label: $t("audio.provider." + p.ID) }))}
+                disabled={busy} change={value => { probe = value; secret = ""; }} />
+            <SettingsRow>
+                <label for="audio-key">{$t("audio.key")}</label>
+                {#snippet actions()}
+                    <Input id="audio-key" type="password" maxlength={1024} autocomplete="off" disabled={busy} bind:value={secret} />
+                {/snippet}
+            </SettingsRow>
+            <div class="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="outline" disabled={busy || !secret.trim()} onclick={() => void credential(false)}>{$t("audio.storeKey")}</Button>
+                <Button type="button" size="sm" variant="outline" disabled={busy} onclick={() => void credential(true)}>{$t("audio.removeKey")}</Button>
+                <Button type="button" size="sm" variant="outline" disabled={busy || checking} onclick={() => void diagnose()}>{$t("audio.probe")}</Button>
+            </div>
+        </SettingsGroup>
+        <SettingsGroup title={$t("audio.section.input")} focusOnMount={section === "input"}>
+            {#if support.capture}
+                {#if support.input && support.enumerate}
+                    <AudioDeviceSelect label={$t("audio.microphone")} defaultLabel={$t("audio.systemDevice")}
+                        deviceLabel={index => $t("audio.device", index)} missingLabel={$t("audio.missingDevice")} devices={devices.inputs}
+                        value={config.Input} disabled={busy} change={value => { if (config) config.Input = value; }} />
+                {/if}
+                <p class="text-sm text-muted-foreground">{$t("audio.permission." + permission)}</p>
+                {#each constraints as key (key)}
+                    {#if support[key]}
+                        <SettingsToggle label={$t("audio.field." + key)} checked={config[key]} disabled={busy}
+                            change={value => { if (config) config[key] = value; }} />
+                    {/if}
+                {/each}
+                {#if !support.input || constraints.some(key => !support[key])}
+                    <p class="text-sm text-muted-foreground">{$t("audio.inputLimited")}</p>
+                {/if}
+                <Button type="button" size="sm" variant="outline" class="w-fit" onclick={() => void microphoneTest()}>
+                    {$t(testInput ? "audio.stopTest" : "audio.testMic")}
+                </Button>
+                {#if testInput && support.level}<AudioLevel {level} label={$t("audio.level")} />{/if}
+            {:else}<p class="text-sm text-muted-foreground">{$t("agent.microphoneUnsupported")}</p>{/if}
+        </SettingsGroup>
+        <SettingsGroup title={$t("audio.section.output")} focusOnMount={section === "output"}>
+            {#if support.output && support.enumerate}
+                <AudioDeviceSelect label={$t("audio.speaker")} defaultLabel={$t("audio.systemDevice")}
+                    deviceLabel={index => $t("audio.device", index)} missingLabel={$t("audio.missingDevice")} devices={devices.outputs}
+                    value={config.Output} disabled={busy} change={value => { if (config) config.Output = value; }} />
+            {:else}<p class="text-sm text-muted-foreground">{$t("audio.outputLimited")}</p>{/if}
+            <SettingsRow>
+                <label for="audio-volume">{$t("audio.volume")}</label>
+                {#snippet actions()}<input type="range" id="audio-volume" min="0" max="1" step=".05" bind:value={draft.Volume} disabled={busy} />{/snippet}
+            </SettingsRow>
+            <SettingsChoice label={$t("audio.rate")} value={String(config.Rate)} disabled={busy}
+                options={[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(rate => ({ value: String(rate), label: rate + "×" }))}
+                change={value => { if (config) config.Rate = Number(value); }} />
+            {#if support.level}
+                <Button type="button" size="sm" variant="outline" class="w-fit" disabled={!!testOutput} onclick={() => void playbackTest()}>{$t("audio.testOutput")}</Button>
+            {/if}
+        </SettingsGroup>
+        <SettingsGroup title={$t("audio.section.stt")} focusOnMount={section === "stt"}>
+            <SettingsChoice label={$t("audio.providerLabel")} value={config.STT} options={choices("STT")} disabled={busy}
+                change={value => { if (config) config.STT = value; }} />
+            {@render field("STTModel")}
+            {@render field("Language", 2)}
+            {@render diagnostic("Transcription")}
+        </SettingsGroup>
+        <SettingsGroup title={$t("audio.section.tts")} focusOnMount={section === "tts"}>
+            <SettingsChoice label={$t("audio.providerLabel")} value={config.TTS} options={choices("TTS")} disabled={busy}
+                change={value => { if (config) config.TTS = value; }} />
+            {@render field("TTSModel")}
+            {@render field("Voice")}
+            {@render diagnostic("Speech")}
+        </SettingsGroup>
+        <SettingsGroup title={$t("audio.section.conversation")} focusOnMount={section === "conversation"}>
+            <SettingsChoice label={$t("audio.providerLabel")} value={config.Realtime} options={choices("Realtime")} disabled={busy}
+                change={value => { if (config) config.Realtime = value; }} />
+            {@render field("RealtimeModel")}
+            <SettingsToggle label={$t("audio.autoSpeak")} checked={config.AutoSpeak} disabled={busy}
+                change={value => { if (config) config.AutoSpeak = value; }} />
+            {@render diagnostic("Realtime")}
+        </SettingsGroup>
+        {#if status}<InlineStatus message={$t(status)} />{/if}
+        <Button type="submit" class="w-fit" disabled={busy}>{$t("audio.save")}</Button>
+    </form>
+{:else}
+    <InlineStatus message={$t(status || "agent.thinking")} />
+{/if}

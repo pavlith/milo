@@ -5,26 +5,44 @@
 // @ts-ignore: Unused imports
 import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
-export function CanSpeak(): $CancellablePromise<boolean> {
-    return $Call.ByID(1282187619);
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
+export function Diagnostics(): $CancellablePromise<$models.Diagnostics> {
+    return $Call.ByID(798307909);
 }
 
-export function CanTranscribe(): $CancellablePromise<boolean> {
-    return $Call.ByID(3087718596);
+export function Preferences(): $CancellablePromise<$models.Config> {
+    return $Call.ByID(1499661155);
 }
 
 /**
- * Speak synthesizes explicit text using a separately selected compatible model.
- * The result is base64 MP3, not a persisted file or a background playback task.
+ * Probe tests connectivity only. Compatible servers may omit model listing.
  */
-export function Speak(text: string): $CancellablePromise<string> {
+export function Probe(provider: string): $CancellablePromise<string> {
+    return $Call.ByID(1255377419, provider);
+}
+
+export function Providers(): $CancellablePromise<$models.ProviderSpec[] | null> {
+    return $Call.ByID(2057870295);
+}
+
+export function SavePreferences(config: $models.Config): $CancellablePromise<void> {
+    return $Call.ByID(4220779272, config);
+}
+
+export function Speak(text: string): $CancellablePromise<$models.Speech> {
     return $Call.ByID(1278742671, text);
 }
 
 /**
- * Transcribe accepts a completed user recording. It returns an editable
- * transcript only; it cannot send a chat message or invoke workspace tools.
+ * StoreCredential binds the secret to the profile and a validated endpoint.
  */
+export function StoreCredential(provider: string, endpoint: string, secret: string): $CancellablePromise<void> {
+    return $Call.ByID(2506595753, provider, endpoint, secret);
+}
+
 export function Transcribe(encoded: string, contentType: string): $CancellablePromise<string> {
     return $Call.ByID(4152034856, encoded, contentType);
 }

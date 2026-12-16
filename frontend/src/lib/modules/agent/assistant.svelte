@@ -5,13 +5,16 @@
     import { Bot, MessageSquare, Settings, SquarePen, Mic, Square, X, LoaderCircle, Volume2 } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Checkbox } from "@milo-platform/ui/checkbox";
-    import { Chat, Message as ChatMessage, MessageContent, MessageFooter, AudioPlayer, Bubble, BubbleContent, PromptInput, AccessSwitcher, Confirmation, ToolTrace, Plan as PlanCard } from "@milo-platform/ui/ai";
+    import { Chat, Message as ChatMessage, MessageContent, MessageFooter, Bubble, BubbleContent, PromptInput, AccessSwitcher, Confirmation, ToolTrace, Plan as PlanCard } from "@milo-platform/ui/ai";
     import { Select } from "@milo-platform/ui/select";
     import { PanelFeedback } from "@milo-platform/ui/panel";
     import { NavigationItem, PrimarySidebar, SidebarMenu, SidebarFeedback } from "@milo-platform/ui/sidebar/navigation";
     import { agentAPI } from "$lib/platform/desktop/agent";
+    import { AudioPlayer } from "@milo-platform/ui/audio";
+    import { audioState, refreshAudio } from "../audio/state";
+    import { outputDevice } from "../audio/devices";
     import { audioAPI } from "$lib/platform/desktop/audio";
-    import { microphoneAvailable, recordMicrophone, encodeRecording, appendTranscript } from "../audio/recording";
+    import { microphoneAvailable, recordMicrophone, encodeRecording, appendTranscript, recordingCapture } from "../audio/recording";
     import { createSpeechSession, spokenText, type SpeechState } from "../audio/speech";
     import ContextInspector from "./context-inspector.svelte";
     import { citationParts, turnSources, type ContextReceipt } from "./context-receipt";
@@ -87,8 +90,8 @@
     let mode = $state<Mode>("ask");
     let prompt = $state("");
     let microphoneReady = $state(false);
-    let transcriptionReady = $state(false);
-    let speechReady = $state(false);
+    const transcriptionReady = $derived($audioState?.diagnostics.Transcription.Ready ?? false);
+    const speechReady = $derived($audioState?.diagnostics.Speech.Ready ?? false);
     let speechState = $state.raw<SpeechState>({ phase: "idle" });
     const speech = createSpeechSession(audioAPI.speak, state => { speechState = state; });
 
@@ -112,7 +115,8 @@
     }
 
     async function startDictation() {
-        if (!configured || active || dictation || !microphoneReady || !transcriptionReady) return;
+        const config = $audioState?.config;
+        if (!configured || active || dictation || !microphoneReady || !transcriptionReady || !config) return;
         speech.stop();
         dictationError = "";
         const run = { cancel: new AbortController(), finish: new AbortController() };
@@ -122,7 +126,7 @@
         try {
             const blob = await recordMicrophone(signal, run.finish.signal, () => {
                 if (dictation === run) dictationPhase = "recording";
-            });
+            }, recordingCapture(config));
             if (dictation !== run || signal.aborted) return;
             dictationPhase = "transcribing";
             const encoded = await encodeRecording(blob, signal);
@@ -153,7 +157,7 @@
     }
 
     $effect(() => {
-        if (!configured && dictationPhase !== "idle") cancelDictation();
+        if ((!configured || !transcriptionReady) && dictationPhase !== "idle") cancelDictation();
     });
     let messages = $state.raw<Message[]>([]);
     let audit = $state.raw<Record<number, { title: string; detail: string }>>({});
@@ -222,13 +226,9 @@
     onMount(() => {
         if (!$providerLoaded) void refreshProviders();
         microphoneReady = microphoneAvailable();
-        let mounted = true;
-        void audioAPI.canTranscribe().then(ready => { if (mounted) transcriptionReady = ready; }).catch(() => {});
-        if (typeof Audio !== "undefined" && new Audio().canPlayType("audio/mpeg")) {
-            void audioAPI.canSpeak().then(ready => { if (mounted) speechReady = ready; }).catch(() => {});
-        }
+        void refreshAudio().catch(() => {});
         const timer = setInterval(() => { now = Date.now(); }, 60_000);
-        return () => { mounted = false; clearInterval(timer); };
+        return () => clearInterval(timer);
     });
 
     onDestroy(() => {
@@ -530,7 +530,8 @@
                                 {#if speechState.phase !== "idle" && speechState.index === index}
                                     {#if speechState.phase === "ready"}
                                         {#key speechState.url}
-                                            <AudioPlayer src={speechState.url} label={$t("agent.audioPlayer")}
+                                            <AudioPlayer src={speechState.url} volume={$audioState?.config.Volume} rate={$audioState?.config.Rate}
+                                                prepare={element => outputDevice(element, $audioState?.config.Output ?? "")} label={$t("agent.audioPlayer")}
                                                 playLabel={$t("agent.audioPlay")} pauseLabel={$t("agent.audioPause")}
                                                 stopLabel={$t("agent.audioStop")} seekLabel={$t("agent.audioSeek")}
                                                 loadingLabel={$t("agent.audioLoading")} errorLabel={$t("agent.audioPlaybackFailed")}
