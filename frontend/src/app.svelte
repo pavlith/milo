@@ -29,7 +29,7 @@
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { registerSystemContributions } from "$lib/modules/contributions";
     import { agentViewID, provideAgentRegistry, registerAgent } from "$lib/modules/agent/contributions";
-    import { knowledgeViewID, registerKnowledge } from "$lib/modules/knowledge/contributions";
+    import { graphEditorID, knowledgeViewID, registerKnowledge } from "$lib/modules/knowledge/contributions";
     import { connectPlugins } from "$lib/modules/plugins/controller";
     import SystemFooter from "$lib/modules/footer.svelte";
     import SystemPanel from "@milo-platform/workbench/components/panel.svelte";
@@ -210,7 +210,10 @@
     lifetime.add(systemContributions.dispose);
     const disposeAgent = registerAgent(contributions, () => layout?.revealSecondaryView(agentViewID));
     lifetime.add(() => { void disposeAgent(); });
-    const disposeKnowledge = registerKnowledge(contributions, () => layout?.revealSecondaryView(knowledgeViewID));
+    const disposeKnowledge = registerKnowledge(contributions, () => layout?.revealSecondaryView(knowledgeViewID), async (resource) => {
+        if (!manager.open({ editorTypeId: graphEditorID, resource }, { preview: false })) throw Error("Knowledge graph unavailable");
+        await focusActiveEditor(manager);
+    });
     lifetime.add(() => { void disposeKnowledge(); });
     registerBuiltinSearch(
         contributions,

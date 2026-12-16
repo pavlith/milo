@@ -334,3 +334,23 @@ are visible and requests are cancellable. Incoming discovery retains K04a
 index limitations. Dedicated graph editor, source navigation, configurable
 depth, filters and global discovery remain subsequent work.
 Layout/viewport tests added; browser and Linux acceptance pending.
+
+
+## K04c — graph editor and node inspection
+
+The Knowledge sidebar keeps discovery and direct resource inspection. Its graph
+command opens a permanent, seed-addressed Workbench resource editor. Selecting
+a node keeps the canvas mounted and displays its metadata and incident edges
+from the bounded query; the lists are not complete provider relation scans.
+Selecting a neighbor changes the selection; Focus graph opens or reuses a
+graph editor for that seed. Editor sessions keep the last graph and selection
+across tab switches; viewport and dragged positions are transient. Graph tabs
+are not restored across application restarts at this stage.
+
+The graph editor retains the live resource status, shared preview card and
+navigation implemented by ResourceRequest: it uses the shared SDK reference
+helpers and activation-checked dispatch rather than introducing another host
+endpoint. Live subscriptions are scoped to the mounted graph. No plugin or
+AI API, type-specific navigation table, dependencies or migrations are added.
+English and Russian UI labels and a directional neighbor regression test are
+included. Frontend checks, native build and browser acceptance pending.

@@ -1,5 +1,13 @@
 {
     "knowledge.graph": "Граф знаний",
+    "knowledge.graphRefresh": "Обновить граф",
+    "knowledge.nodeInspector": "Инспектор узла",
+    "knowledge.openResource": "Открыть ресурс",
+    "knowledge.focusGraph": "Сфокусировать граф",
+    "knowledge.openFailed": "Не удалось открыть ресурс. Провайдер или маршрут навигации может быть недоступен.",
+    "knowledge.graphNeighborScope": "Показаны только связи в этом локальном графе.",
+    "knowledge.graphNoNeighbors": "Нет связей в этом графе.",
+    "knowledge.incoming": "Входящие связи",
     "knowledge.graphScope": "Локальный граф, два шага. Входящие связи ограничены проверенными кандидатами индекса.",
     "knowledge.graphNodes": "узлов",
     "knowledge.graphEdges": "связей",

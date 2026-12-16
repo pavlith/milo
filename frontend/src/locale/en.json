@@ -1,5 +1,13 @@
 {
     "knowledge.graph": "Knowledge graph",
+    "knowledge.graphRefresh": "Refresh graph",
+    "knowledge.nodeInspector": "Node inspector",
+    "knowledge.openResource": "Open resource",
+    "knowledge.focusGraph": "Focus graph",
+    "knowledge.openFailed": "Could not open this resource. The provider or navigation route may be unavailable.",
+    "knowledge.graphNeighborScope": "Only links in this local graph are shown.",
+    "knowledge.graphNoNeighbors": "No links in this graph.",
+    "knowledge.incoming": "Incoming links",
     "knowledge.graphScope": "Local graph, two hops. Incoming links are limited to verified index candidates.",
     "knowledge.graphNodes": "nodes",
     "knowledge.graphEdges": "edges",

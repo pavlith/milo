@@ -62,3 +62,18 @@ export function graphNodes(graph: KnowledgeGraphResult, presentation: ReadonlyMa
 export function graphEdges(graph: KnowledgeGraphResult): GraphEdge[] {
     return graph.edges.map(edge => ({ source: resourceURI(edge.source), target: resourceURI(edge.target), kind: edge.kind }));
 }
+
+export type GraphNeighbor = { id: string; title: string; kind: string };
+
+// Only describe edges actually returned by the bounded graph query.
+export function graphNeighbors(graph: KnowledgeGraphResult, selected: string): { incoming: GraphNeighbor[]; outgoing: GraphNeighbor[] } {
+    const titles = new Map(graph.nodes.map(({ resource }) => [resourceURI(resource.ref), resource.title]));
+    const incoming: GraphNeighbor[] = [], outgoing: GraphNeighbor[] = [];
+    if (!titles.has(selected)) return { incoming, outgoing };
+    for (const edge of graph.edges) {
+        const source = resourceURI(edge.source), target = resourceURI(edge.target);
+        if (source === selected && titles.has(target)) outgoing.push({ id: target, title: titles.get(target)!, kind: edge.kind });
+        if (target === selected && titles.has(source)) incoming.push({ id: source, title: titles.get(source)!, kind: edge.kind });
+    }
+    return { incoming, outgoing };
+}
