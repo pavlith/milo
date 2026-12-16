@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
-    import { cn } from "../../internal/utils.js";
+    import { cn } from "../internal/utils.js";
 
     let { title, actions, class: className }: {
         title: Snippet;
