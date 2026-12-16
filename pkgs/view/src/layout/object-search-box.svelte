@@ -26,6 +26,30 @@
     let items = $state.raw<readonly T[]>([]);
     let status = $state<"idle" | "loading" | "ready" | "failed">("idle");
 
+    let input: HTMLInputElement | null = $state(null);
+    let results: HTMLUListElement | null = $state(null);
+
+    function navigate(event: KeyboardEvent) {
+        const { key, currentTarget } = event;
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (key === "Escape" && input && currentTarget !== input) {
+            event.preventDefault();
+            event.stopPropagation();
+            input.focus();
+            return;
+        }
+        if (key !== "ArrowDown" && key !== "ArrowUp") return;
+        const buttons = Array.from(results?.querySelectorAll<HTMLButtonElement>("[data-picker-result]") ?? []);
+        const index = buttons.findIndex((button) => button === currentTarget);
+        const next = index < 0
+            ? buttons[key === "ArrowDown" ? 0 : buttons.length - 1]
+            : buttons[index + (key === "ArrowDown" ? 1 : -1)] ?? input;
+        if (next) {
+            event.preventDefault();
+            next.focus();
+        }
+    }
+
     let revision = $state(0);
     $effect(() => {
         revision;
@@ -53,9 +77,9 @@
 
 {#if showInput}
     {#if clearLabel}
-        <SearchInput {label} {clearLabel} value={query} change={(value) => { query = value; }} aria-busy={status === "loading"} />
+        <SearchInput bind:ref={input} onkeydown={navigate} {label} {clearLabel} value={query} change={(value) => { query = value; }} aria-busy={status === "loading"} />
     {:else}
-        <Input type="search" aria-label={label} placeholder={label} bind:value={query} aria-busy={status === "loading"} />
+        <Input bind:ref={input} onkeydown={navigate} type="search" aria-label={label} placeholder={label} bind:value={query} aria-busy={status === "loading"} />
     {/if}
 {/if}
 {#if status === "failed"}
@@ -65,9 +89,9 @@
 {:else if status === "ready" && !items.length && empty}
     <EmptyState role="status" message={empty} />
 {:else if items.length}
-    <ListView {items} {keyOf} aria-label={label}>
+    <ListView bind:ref={results} {items} {keyOf} aria-label={label}>
         {#snippet row(item)}
-            <ListItem><button type="button" onclick={() => select(item)}>{@render result(item)}</button></ListItem>
+            <ListItem><button type="button" class="ui-focus" data-picker-result onkeydown={navigate} onclick={() => select(item)}>{@render result(item)}</button></ListItem>
         {/snippet}
     </ListView>
 {/if}

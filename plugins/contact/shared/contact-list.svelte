@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { CollectionView } from "@milo-platform/plugin-ui/view";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { ActionMenu, type ActionGroup } from "@milo-platform/ui/action-menu";
     import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
@@ -15,7 +16,6 @@
     import * as Popover from "@milo-platform/ui/popover";
     import { Segmented } from "@milo-platform/ui/segmented";
     import { DataTable } from "@milo-platform/view/table";
-    import { PageStatus } from "@milo-platform/view/page-status";
     import { FilterButton, ValueSelector } from "@milo-platform/view/filters";
     import { GroupedList, ListView, ListItem } from "@milo-platform/view/list";
     import { EmptyState } from "@milo-platform/ui/empty-state";
@@ -296,39 +296,32 @@
                 </SelectionToolbar>
             </div>
         {/if}
-        {#if empty}
-            <EmptyState class="contact-empty" role="status" message={t(searching ? "noResults" : scope.favorite ? "emptyFavorites" : "empty")}
-                action={searching ? resetFilterAction : undefined}>
-                {#snippet icon()}<ContactRoundIcon aria-hidden="true" />{/snippet}
-            </EmptyState>
-        {:else}
-            <PageStatus class="contact-status" page={list} loading={t("loading")} failed={t("failed")} empty={t("empty")}
-                {searching} noResults={t("noResults")}>
-                {#snippet retry()}<Button variant="outline" onclick={list.retry}>{t("retry")}</Button>{/snippet}
-            </PageStatus>
-        {/if}
-        {#if list.items.length}
-            {#if layout === "table" && !mobile}
-                <DataTable items={list.items} {columns} keyOf={(item) => item.id} minWidth="0" class="contact-table" aria-label={t("contacts")}
-                    selected={(item) => selection.includes(item.id)}
-                    selection={selectMode ? { label: t("select"), render: selectItem } : undefined}
-                    actions={{ label: t("actions"), render: itemActions }}>
-                    {#snippet cell(item, column)}
-                        {#if column.id === "name"}{@render openItem(item)}
-                        {:else}
-                            {@const value = column.id === "email" ? item.email : item.phone}
-                            <span class="contact-cell-text" title={value || undefined}>{value}</span>
-                        {/if}
-                    {/snippet}
-                </DataTable>
-            {:else if grouped && !view.kind}
-                <GroupedList items={list.items} group={(item) => item.kind} title={(key) => t(key === "person" ? "persons" : "organizations")}
-                    keyOf={(item) => item.id} row={listRow} />
-            {:else}
-                <ListView items={list.items} keyOf={(item) => item.id} row={listRow} aria-label={t("contacts")} />
+        <CollectionView class="contact-status" page={list} loading={t("loading")} failed={t("failed")} empty={t("empty")}
+            {searching} noResults={t("noResults")} feedback={empty ? directoryEmpty : undefined}
+            next={list.next ? { label: t("more"), load: list.more, class: "contact-load-more" } : undefined}>
+            {#snippet retry()}<Button variant="outline" onclick={list.retry}>{t("retry")}</Button>{/snippet}
+            {#if list.items.length}
+                {#if layout === "table" && !mobile}
+                    <DataTable items={list.items} {columns} keyOf={(item) => item.id} minWidth="0" class="contact-table" aria-label={t("contacts")}
+                        selected={(item) => selection.includes(item.id)}
+                        selection={selectMode ? { label: t("select"), render: selectItem } : undefined}
+                        actions={{ label: t("actions"), render: itemActions }}>
+                        {#snippet cell(item, column)}
+                            {#if column.id === "name"}{@render openItem(item)}
+                            {:else}
+                                {@const value = column.id === "email" ? item.email : item.phone}
+                                <span class="contact-cell-text" title={value || undefined}>{value}</span>
+                            {/if}
+                        {/snippet}
+                    </DataTable>
+                {:else if grouped && !view.kind}
+                    <GroupedList items={list.items} group={(item) => item.kind} title={(key) => t(key === "person" ? "persons" : "organizations")}
+                        keyOf={(item) => item.id} row={listRow} />
+                {:else}
+                    <ListView items={list.items} keyOf={(item) => item.id} row={listRow} aria-label={t("contacts")} />
+                {/if}
             {/if}
-        {/if}
-        {#if list.next}<Button class="contact-load-more" variant="outline" disabled={list.loading} onclick={list.more}>{t("more")}</Button>{/if}
+        </CollectionView>
     {/if}
     <ConfirmDialog bind:this={deleteDialog} title={t("delete")} description={t("confirmDelete")}
         confirmLabel={t("delete")} cancelLabel={t("cancel")} errorMessage={t("actionFailed")}
@@ -485,4 +478,11 @@
         {#snippet secondary()}{#if !mobile && item.email}<span class="contact-secondary">{item.email}</span>{/if}{/snippet}
         {#snippet trailing()}{@render itemActions(item)}{/snippet}
     </ListItem>
+{/snippet}
+
+{#snippet directoryEmpty()}
+    <EmptyState class="contact-empty" role="status" message={t(searching ? "noResults" : scope.favorite ? "emptyFavorites" : "empty")}
+        action={searching ? resetFilterAction : undefined}>
+        {#snippet icon()}<ContactRoundIcon aria-hidden="true" />{/snippet}
+    </EmptyState>
 {/snippet}

@@ -12,8 +12,8 @@
     import { DataTable } from "@milo-platform/view/table";
     import { ListView, ListItem } from "@milo-platform/view/list";
     import { FilterButton } from "@milo-platform/view/filters";
+    import { CollectionView } from "@milo-platform/plugin-ui/view";
     import { ObjectSearchBox, ViewSelector } from "@milo-platform/view/layout";
-    import { PageStatus } from "@milo-platform/view/page-status";
     import { paged } from "@milo-platform/view/pagination";
     import { sizeLabel, maxBytes, type DriveClient, type Entry, type PathItem } from "./client";
     import { translator, type Locale } from "./i18n";
@@ -155,8 +155,8 @@
         {@const entry = target}
         <div class="plugin-stack">
             <span>{t("move")} · {entry.name}</span>
-            <ObjectSearchBox label={t("chooseFolder")} load={findFolder} keyOf={(item) => item.id}
-                empty={t("empty")} failed={t("failed")} select={(folder) => void run(() => client.move(entry, folder.id, entry.name))}>
+            <ObjectSearchBox label={t("chooseFolder")} clearLabel={t("clear")} load={findFolder} keyOf={(item) => item.id}
+                empty={t("empty")} loading={t("loading")} failed={t("failed")} retry={t("retry")} select={(folder) => void run(() => client.move(entry, folder.id, entry.name))}>
                 {#snippet result(item)}{item.name}{/snippet}
             </ObjectSearchBox>
             <div class="plugin-row">
@@ -166,32 +166,32 @@
         </div>
     {/if}
     {#if failed}<ErrorState message={t(failed)} />{/if}
-    <PageStatus page={entries} loading={t("loading")} failed={t("failed")} empty={t("empty")} searching={!!search.trim()} noResults={t("noResults")}>
+    <CollectionView page={entries} loading={t("loading")} failed={t("failed")} empty={t("empty")} searching={!!search.trim()} noResults={t("noResults")}
+        next={entries.next ? { label: t("more"), load: entries.more } : undefined}>
         {#snippet retry()}<Button variant="outline" onclick={entries.retry}>{t("retry")}</Button>{/snippet}
-    </PageStatus>
-    {#if entries.items.length}
-        {#if layout === "table" && !mobile}
-            <DataTable items={entries.items} {columns} keyOf={(entry) => entry.id} minWidth="28rem" aria-label={t("title")}
-                actions={{ label: t("actions"), render: entryActions }}>
-                {#snippet cell(entry, column)}
-                    {#if column.id === "name"}{@render entryName(entry)}
-                    {:else if column.id === "size"}{entry.kind === "file" ? sizeLabel(entry.size, locale) : ""}
-                    {:else if column.id === "updated"}{new Intl.DateTimeFormat(locale).format(entry.updated)}{/if}
-                {/snippet}
-            </DataTable>
-        {:else}
-            <ListView items={entries.items} keyOf={(entry) => entry.id}>
-                {#snippet row(entry)}
-                    <ListItem class="plugin-list-row">
-                        {@render entryName(entry)}
-                        {#if entry.kind === "file"}<small>{sizeLabel(entry.size, locale)}</small>{/if}
-                        {@render entryActions(entry)}
-                    </ListItem>
-                {/snippet}
-            </ListView>
+        {#if entries.items.length}
+            {#if layout === "table" && !mobile}
+                <DataTable items={entries.items} {columns} keyOf={(entry) => entry.id} minWidth="28rem" aria-label={t("title")}
+                    actions={{ label: t("actions"), render: entryActions }}>
+                    {#snippet cell(entry, column)}
+                        {#if column.id === "name"}{@render entryName(entry)}
+                        {:else if column.id === "size"}{entry.kind === "file" ? sizeLabel(entry.size, locale) : ""}
+                        {:else if column.id === "updated"}{new Intl.DateTimeFormat(locale).format(entry.updated)}{/if}
+                    {/snippet}
+                </DataTable>
+            {:else}
+                <ListView items={entries.items} keyOf={(entry) => entry.id}>
+                    {#snippet row(entry)}
+                        <ListItem class="plugin-list-row">
+                            {@render entryName(entry)}
+                            {#if entry.kind === "file"}<small>{sizeLabel(entry.size, locale)}</small>{/if}
+                            {@render entryActions(entry)}
+                        </ListItem>
+                    {/snippet}
+                </ListView>
+            {/if}
         {/if}
-    {/if}
-    {#if entries.next}<Button variant="outline" disabled={entries.loading} onclick={entries.more}>{t("more")}</Button>{/if}
+    </CollectionView>
     <ActionMenu bind:this={menu} label={t("actions")} context={menuTarget?.name} closeLabel={t("cancel")}
         groups={menuGroups} sheet={mobile} fallback={() => surface} onError={() => { failed = "actionFailed"; }} />
 </section>

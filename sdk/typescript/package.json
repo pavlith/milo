@@ -7,6 +7,7 @@
         "./i18n": "./i18n.ts",
         "./integrations": "./integrations.ts",
         "./workspace": "./workspace.ts",
+        "./view": "./view.ts",
         "./settings.css": "./settings.css",
         "./ui/avatar.svelte": "./ui/avatar.svelte",
         "./ui/button.svelte": "./ui/button.svelte",
@@ -29,6 +30,7 @@
     },
     "dependencies": {
         "@milo-platform/ui": "workspace:*",
+        "@milo-platform/view": "workspace:*",
         "@milo-platform/theme": "workspace:*"
     }
 }

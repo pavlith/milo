@@ -10,6 +10,7 @@
 </script>
 
 <script lang="ts">
+    import { CollectionView } from "@milo-platform/plugin-ui/view";
     import { Toolbar, ToolbarGroup } from "@milo-platform/ui/toolbar";
     import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
     import { ActionMenu, type ActionGroup } from "@milo-platform/ui/action-menu";
@@ -29,7 +30,6 @@
     import { listDateFormatter } from "@milo-platform/view/dates";
     import { clearSelection as clearChecked, selectedCount, selectPage, toggleSelection } from "@milo-platform/view/selection";
     import { ListView, ListItem } from "@milo-platform/view/list";
-    import { PageStatus } from "@milo-platform/view/page-status";
 
     let {
         client,
@@ -279,46 +279,48 @@
 
     <div class={mobile ? "" : "mail-scroll"} bind:this={scroll}>
         {#if openingFailed}<ErrorState class="mail-chrome" message={t("openFailed")} />{/if}
-        <PageStatus page={messages} class={messages.failed ? "mail-chrome mail-error" : "mail-chrome mail-muted"}
+        <CollectionView page={messages} class={messages.failed ? "mail-chrome mail-error" : "mail-chrome mail-muted"}
             loading={t("loading")} failed={t("messagesFailed")}
             empty={t(filter === "unread" ? "noUnread" : filter === "favorite" ? "noFavorites" : "noMessages")}
             searching={!!search.trim()} noResults={t("noMatches")}>
             {#snippet retryMore()}<Button variant="outline" onclick={messages.retry}>{t("retry")}</Button>{/snippet}
             {#snippet retry()}<div class="mail-chrome"><Button variant="outline" onclick={refresh}>{t("retry")}</Button></div>{/snippet}
-        </PageStatus>
-        <ListView items={messages.items} keyOf={(message) => message.ID}>
-            {#snippet row(message)}
-                {@const active = selectedMessage
-                    ? selectedMessage === JSON.stringify([message.FolderID, message.ID])
-                    : selected === message.ID}
-                <ListItem class="mail-message-item">
-                    <div class="mail-message-line">
-                        {#if selectionMode}
-                            <label class="mail-message-check">
-                                <Checkbox checked={checked.includes(message.ID)} disabled={job.busy || (!checked.includes(message.ID) && checked.length >= maxSelection)} aria-label={t("selectMessage") + ": " + (message.Subject || t("noSubject"))} onchange={() => toggleChecked(message.ID)} />
-                            </label>
-                        {/if}
-                        <MessageRow {message} {locale} {active} comfortable={density === "comfortable"} time={listDate(message.ReceivedAt)} {t} onclick={() => selectionMode ? toggleChecked(message.ID) : open(message)} onkeydown={(event) => {
-                            if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
-                                event.preventDefault();
-                                showMenu(message, event.currentTarget);
-                            } else navigate(event);
-                        }} oncontextmenu={(event) => { event.preventDefault(); showMenu(message, event.currentTarget); }} />
-                        <Button variant="ghost" size="icon" class={["mail-message-menu", message.Flagged && "mail-starred"].filter(Boolean).join(" ")} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd") + ": " + (message.Subject || t("noSubject"))} aria-pressed={!!message.Flagged} disabled={job.busy} onclick={() => favorite(message)}>
-                            <Star filled={!!message.Flagged} />
-                        </Button>
-                        <Button variant="ghost" size="icon" class="mail-message-menu" title={t("messageActions")} aria-label={t("messageActions") + ": " + (message.Subject || t("noSubject"))} aria-haspopup="dialog" onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => showMenu(message, event.currentTarget)}>
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/></svg>
-                        </Button>
+            <ListView items={messages.items} keyOf={(message) => message.ID}>
+                {#snippet row(message)}
+                    {@const active = selectedMessage
+                        ? selectedMessage === JSON.stringify([message.FolderID, message.ID])
+                        : selected === message.ID}
+                    <ListItem class="mail-message-item">
+                        <div class="mail-message-line">
+                            {#if selectionMode}
+                                <label class="mail-message-check">
+                                    <Checkbox checked={checked.includes(message.ID)} disabled={job.busy || (!checked.includes(message.ID) && checked.length >= maxSelection)} aria-label={t("selectMessage") + ": " + (message.Subject || t("noSubject"))} onchange={() => toggleChecked(message.ID)} />
+                                </label>
+                            {/if}
+                            <MessageRow {message} {locale} {active} comfortable={density === "comfortable"} time={listDate(message.ReceivedAt)} {t} onclick={() => selectionMode ? toggleChecked(message.ID) : open(message)} onkeydown={(event) => {
+                                if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+                                    event.preventDefault();
+                                    showMenu(message, event.currentTarget);
+                                } else navigate(event);
+                            }} oncontextmenu={(event) => { event.preventDefault(); showMenu(message, event.currentTarget); }} />
+                            <Button variant="ghost" size="icon" class={["mail-message-menu", message.Flagged && "mail-starred"].filter(Boolean).join(" ")} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd") + ": " + (message.Subject || t("noSubject"))} aria-pressed={!!message.Flagged} disabled={job.busy} onclick={() => favorite(message)}>
+                                <Star filled={!!message.Flagged} />
+                            </Button>
+                            <Button variant="ghost" size="icon" class="mail-message-menu" title={t("messageActions")} aria-label={t("messageActions") + ": " + (message.Subject || t("noSubject"))} aria-haspopup="dialog" onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => showMenu(message, event.currentTarget)}>
+                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/></svg>
+                            </Button>
+                        </div>
+                    </ListItem>
+                {/snippet}
+            </ListView>
+            {#snippet pagination()}
+                {#if messages.next}
+                    <div class="mail-chrome">
+                        <Button variant="outline" disabled={messages.loading} onclick={messages.more}>{t("older")}</Button>
                     </div>
-                </ListItem>
+                {/if}
             {/snippet}
-        </ListView>
-        {#if messages.next}
-            <div class="mail-chrome">
-                <Button variant="outline" disabled={messages.loading} onclick={messages.more}>{t("older")}</Button>
-            </div>
-        {/if}
+        </CollectionView>
     </div>
     <ActionMenu bind:this={menu} label={t("messageActions")} context={menuItem?.Subject || t("noSubject")}
         closeLabel={t("closeActions")} groups={menuGroups} sheet={mobile} fallback={() => surface} onError={(_error, action) => {

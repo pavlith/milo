@@ -55,7 +55,7 @@ test("Mail and mobile Notifications consume keyed native lists from the view pac
     assert.match(listAPI, /as ListItem/);
     const list = read("pkgs/view/src/collections/list/list-view.svelte");
     assert.ok(list.includes("{#each items as item (keyOf(item))}"));
-    assert.ok(list.includes("<ul {...attributes}>"));
+    assert.match(list, /<ul \{\.\.\.attributes\} bind:this=\{ref\}>/);
     assert.ok(read("pkgs/view/src/collections/list/list-item.svelte").includes("<li {...attributes}"));
     for (const path of ["plugins/mail/shared/inbox.svelte", "frontend/src/lib/workbench/mobile/screens/notifications.svelte"]) {
         const source = read(path);
@@ -64,7 +64,9 @@ test("Mail and mobile Notifications consume keyed native lists from the view pac
         assert.ok(source.includes("<ListView"));
         assert.ok(source.includes("<ListItem"));
     }
-    assert.ok(read("plugins/mail/shared/inbox.svelte").includes("<PageStatus"));
+    for (const component of ["mail/shared/inbox", "contact/shared/contact-list", "drive/shared/directory", "task/shared/task-list"]) {
+        assert.match(read("plugins/" + component + ".svelte"), /<CollectionView/);
+    }
 });
 
 test("view collection helpers preserve stable order, source arrays and multi-word matching", () => {

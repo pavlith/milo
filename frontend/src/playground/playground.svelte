@@ -22,6 +22,9 @@
     import { Board } from "@milo-platform/view/board";
     import { FilterBar, FilterButton } from "@milo-platform/view/filters";
 
+    import { CollectionView } from "@milo-platform/plugin-ui/view";
+    import { ObjectPresenter } from "@milo-platform/view/presentation";
+    import SidebarPlayground from "./sidebar-playground.svelte";
     type Density = "compact" | "comfortable" | "touch";
     type Status = "todo" | "done";
     const columns = [{ value: "todo" as const, label: "To do" }, { value: "done" as const, label: "Done" }];
@@ -123,24 +126,40 @@
                 fallback={() => surface} />
         </section>
         <section>
+            <SectionHeader title="Sidebars" />
+            <SidebarPlayground />
+        </section>
+        <section>
             <SectionHeader title="Collections" count={visible.length} />
-            <FilterBar label="Filters">
-                {#snippet search()}<SearchInput value={query} label="Search samples" clearLabel="Clear search" change={(next) => query = next} />{/snippet}
-                <FilterButton label="Done only" active={onlyDone} onclick={() => onlyDone = !onlyDone} />
-                <Button variant="outline" onclick={() => count = count === 20 ? 1000 : 20}>{count === 20 ? "Load 1,000" : "Load 20"}</Button>
-            </FilterBar>
-            <div class="collection">
-                <ListView items={visible} keyOf={(item) => item.id} aria-label="Sample list">
-                    {#snippet row(item)}<ListItem separator>{item.title} · {item.status}</ListItem>{/snippet}
-                </ListView>
-            </div>
-            <DataTable items={visible.slice(0, 20)} columns={tableColumns} keyOf={(item) => item.id} aria-label="Sample table" minWidth="20rem">
-                {#snippet cell(item, column)}{column.id === "title" ? item.title : item.status}{/snippet}
-            </DataTable>
-            <Board {columns} items={visible.slice(0, 12)} columnOf={(item) => item.status} keyOf={(item) => item.id}
-                label="Sample board" showCounts empty="No items">
-                {#snippet card(item)}{item.title}{/snippet}
-            </Board>
+            <CollectionView page={{ items: visible, loaded: !loading, loading, failed: fail }}
+                loading="Loading samples" failed="Cannot load samples" empty="No samples" searching={!!query} noResults="No matching samples">
+                {#snippet retry()}<Button variant="outline" onclick={() => fail = false}>Retry</Button>{/snippet}
+                {#snippet toolbar()}
+                    <FilterBar label="Filters">
+                        {#snippet search()}<SearchInput value={query} label="Search samples" clearLabel="Clear search" change={(next) => query = next} />{/snippet}
+                        <FilterButton label="Done only" active={onlyDone} onclick={() => onlyDone = !onlyDone} />
+                        <Button variant="outline" onclick={() => count = count === 20 ? 1000 : 20}>{count === 20 ? "Load 1,000" : "Load 20"}</Button>
+                    </FilterBar>
+                {/snippet}
+                <div class="collection">
+                    <ListView items={visible} keyOf={(item) => item.id} aria-label="Sample list">
+                        {#snippet row(item)}
+                            <ListItem separator>
+                                <ObjectPresenter value={item} kind={item.status} presenters={{}}>
+                                    {#snippet fallback(sample)}{sample.title} · {sample.status}{/snippet}
+                                </ObjectPresenter>
+                            </ListItem>
+                        {/snippet}
+                    </ListView>
+                </div>
+                <DataTable items={visible.slice(0, 20)} columns={tableColumns} keyOf={(item) => item.id} aria-label="Sample table" minWidth="20rem">
+                    {#snippet cell(item, column)}{column.id === "title" ? item.title : item.status}{/snippet}
+                </DataTable>
+                <Board {columns} items={visible.slice(0, 12)} columnOf={(item) => item.status} keyOf={(item) => item.id}
+                    label="Sample board" showCounts empty="No items">
+                    {#snippet card(item)}{item.title}{/snippet}
+                </Board>
+            </CollectionView>
         </section>
     </div>
 </main>

@@ -6,8 +6,8 @@
     import { SearchInput } from "@milo-platform/ui/search-input";
     import { ListView, ListItem } from "@milo-platform/view/list";
     import { Board } from "@milo-platform/view/board";
-    import { PageStatus } from "@milo-platform/view/page-status";
     import { FilterBar, ValueSelector } from "@milo-platform/view/filters";
+    import { CollectionView } from "@milo-platform/plugin-ui/view";
     import { ViewOptions } from "@milo-platform/view/layout";
     import { paged } from "@milo-platform/view/pagination";
     import { filters, statuses, priorities, type Filters, type Status, type Task, type TaskClient } from "./client";
@@ -53,42 +53,44 @@
 </script>
 
 <section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("title")}>
-    <Toolbar aria-label={t("title")}>
-        <Button variant="primary" onclick={() => run(() => client.create())}>{t("new")}</Button>
-        {#snippet search()}<SearchInput value={query.search} label={t("search")} clearLabel={t("clear")} maxlength={192} change={(value) => { query.search = value; }} />{/snippet}
-        <Button variant="ghost" disabled={tasks.loading} onclick={() => tasks.refresh()}>{t("refresh")}</Button>
-    </Toolbar>
-    <FilterBar label={t("search")}>
-        <ValueSelector label={t("status")} value={query.status} change={(value) => { query.status = value; }}
-            options={[{ value: "", label: t("all") }, ...statusOptions]} />
-        <ValueSelector label={t("priority")} value={query.priority} change={(value) => { query.priority = value; }}
-            options={[{ value: "", label: t("all") }, ...priorityOptions]} />
-        {#if projects.length}
-            <ValueSelector label={t("project")} value={query.project} change={(value) => { query.project = value; }}
-                options={[{ value: "", label: t("all") }, ...projects.map((name) => ({ value: name, label: name }))]} />
-        {/if}
-    </FilterBar>
-    <ViewOptions label={t("view")}>
-        <ValueSelector label={t("view")} value={layout} change={(value) => { layout = value; }}
-            options={[{ value: "list", label: t("list") }, { value: "board", label: t("board") }]} />
-        <ValueSelector label={t("sort")} value={query.sort} change={(value) => { query.sort = value; }}
-            options={[{ value: "title", label: t("name") }, { value: "due", label: t("due") }, { value: "priority", label: t("priority") }]} />
-    </ViewOptions>
-    {#if warning}<ErrorState message={t("actionFailed")} />{/if}
-    <PageStatus page={tasks} loading={t("loading")} failed={t("failed")} empty={t("empty")} searching={!!query.search.trim()} noResults={t("noResults")}>
+    <CollectionView page={tasks} loading={t("loading")} failed={t("failed")} empty={t("empty")} searching={!!query.search.trim()} noResults={t("noResults")}
+        next={tasks.next ? { label: t("more"), load: tasks.more } : undefined}>
+        {#snippet toolbar()}
+            <Toolbar aria-label={t("title")}>
+                <Button variant="primary" onclick={() => run(() => client.create())}>{t("new")}</Button>
+                {#snippet search()}<SearchInput value={query.search} label={t("search")} clearLabel={t("clear")} maxlength={192} change={(value) => { query.search = value; }} />{/snippet}
+                <Button variant="ghost" disabled={tasks.loading} onclick={() => tasks.refresh()}>{t("refresh")}</Button>
+            </Toolbar>
+            <FilterBar label={t("search")}>
+                <ValueSelector label={t("status")} value={query.status} change={(value) => { query.status = value; }}
+                    options={[{ value: "", label: t("all") }, ...statusOptions]} />
+                <ValueSelector label={t("priority")} value={query.priority} change={(value) => { query.priority = value; }}
+                    options={[{ value: "", label: t("all") }, ...priorityOptions]} />
+                {#if projects.length}
+                    <ValueSelector label={t("project")} value={query.project} change={(value) => { query.project = value; }}
+                        options={[{ value: "", label: t("all") }, ...projects.map((name) => ({ value: name, label: name }))]} />
+                {/if}
+            </FilterBar>
+            <ViewOptions label={t("view")}>
+                <ValueSelector label={t("view")} value={layout} change={(value) => { layout = value; }}
+                    options={[{ value: "list", label: t("list") }, { value: "board", label: t("board") }]} />
+                <ValueSelector label={t("sort")} value={query.sort} change={(value) => { query.sort = value; }}
+                    options={[{ value: "title", label: t("name") }, { value: "due", label: t("due") }, { value: "priority", label: t("priority") }]} />
+            </ViewOptions>
+            {#if warning}<ErrorState message={t("actionFailed")} />{/if}
+        {/snippet}
         {#snippet retry()}<Button variant="outline" onclick={tasks.retry}>{t("retry")}</Button>{/snippet}
-    </PageStatus>
-    {#if layout === "board" && tasks.items.length}
-        <Board columns={statusOptions.filter(({ value }) => !query.status || query.status === value)}
-            items={tasks.items} columnOf={(task) => task.status} keyOf={(task) => task.id} card={item} label={t("board")} showCounts empty={t("empty")} />
-    {:else if tasks.items.length}
-        <ListView items={tasks.items} keyOf={(task) => task.id} aria-label={t("title")}>
-            {#snippet row(task)}
-                <ListItem class="plugin-list-row">{@render item(task)}</ListItem>
-            {/snippet}
-        </ListView>
-    {/if}
-    {#if tasks.next}<Button variant="outline" disabled={tasks.loading} onclick={tasks.more}>{t("more")}</Button>{/if}
+        {#if layout === "board" && tasks.items.length}
+            <Board columns={statusOptions.filter(({ value }) => !query.status || query.status === value)}
+                items={tasks.items} columnOf={(task) => task.status} keyOf={(task) => task.id} card={item} label={t("board")} showCounts empty={t("empty")} />
+        {:else if tasks.items.length}
+            <ListView items={tasks.items} keyOf={(task) => task.id} aria-label={t("title")}>
+                {#snippet row(task)}
+                    <ListItem class="plugin-list-row">{@render item(task)}</ListItem>
+                {/snippet}
+            </ListView>
+        {/if}
+    </CollectionView>
 </section>
 {#snippet item(task: Task)}
     <Button class="plugin-grow" variant="ghost" onclick={() => run(() => client.open(task.id))}>{task.title}</Button>
