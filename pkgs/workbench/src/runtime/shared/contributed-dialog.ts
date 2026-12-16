@@ -5,6 +5,7 @@ export function createContributedDialog(
     entry: DialogContribution, resource: string | undefined, dismiss: () => void
 ) {
     const confirming = writable(false);
+    const preferredHeight = writable<number | undefined>(undefined);
     let resolve: ((discard: boolean) => void) | undefined;
     let pending: Promise<boolean> | undefined;
     let dirty = false;
@@ -44,12 +45,15 @@ export function createContributedDialog(
             dirty = nextDirty;
             saving = nextSaving;
         },
+        setHeight(height) {
+            if (Number.isFinite(height) && height >= 80 && height <= 20000) preferredHeight.set(Math.round(height));
+        },
         requestClose: () => { void requestClose(); },
         complete: close,
     };
 
     return {
-        entry, props, confirming, requestClose, close,
+        entry, props, confirming, preferredHeight, requestClose, close,
         decide(discard: boolean) {
             if (discard && !saving) close();
             else respond(false);
