@@ -51,6 +51,7 @@
     let filterOpen = $state(false);
     let filterTrigger = $state<HTMLButtonElement | null>(null);
     let labels = $state.raw<Label[]>([]);
+    let projects = $state.raw<Project[]>([]);
     const activeFilters = $derived([
         ...(query.scope !== sectionScope ? [{ id: "scope", label: t(query.scope || "allTasks"), clear: () => { query.scope = sectionScope; } }] : []),
         ...(query.search.trim() ? [{ id: "search", label: query.search.trim(), clear: () => { query.search = ""; } }] : []),
@@ -64,7 +65,6 @@
         if (!filterOpen) filterTrigger?.focus();
     }
     function removeFilter(clear: () => void) { clear(); filterTrigger?.focus(); }
-    let projects = $state.raw<Project[]>([]);
     let warning = $state(false);
     let acting = $state(false);
     let moveWarning = $state(false);
@@ -94,6 +94,11 @@
         }
         return client.list(input, after, signal);
     }, "", (task: Task) => task.id);
+    let statusOptions = $derived(definitions.map(({ id }) => ({ value: id, label: statusLabel(id, definitions, t) })));
+    let scopedStatusOptions = $derived(statusOptions.filter(option => {
+        const category = definitions.find(item => item.id === option.value)?.category;
+        return query.scope === "completed" ? category === "completed" : !query.scope || (category !== "completed" && category !== "cancelled");
+    }));
     const boardColumns = $derived(scopedStatusOptions.filter(({ value }) => !query.status || query.status === value)
         .map(option => ({ ...option, count: statusCounts ? statusCounts[option.value] ?? 0 : undefined })));
     const visibleTasks = $derived(layout === "board"
@@ -104,11 +109,6 @@
     const selectedTasks = $derived(resolveSelection(visibleTasks, selected, task => task.id));
     const orderFiltered = $derived(!!(query.search.trim() || query.scope || query.project || query.projectId || query.priority || query.labelId || query.parent));
     const manual = $derived(!mobile && !treeMode && (layout === "board" || groupBy === "none") && query.sort === "manual" && !orderFiltered && !acting && !tasks.loading && !tasks.failed && !selected.length);
-    let statusOptions = $derived(definitions.map(({ id }) => ({ value: id, label: statusLabel(id, definitions, t) })));
-    let scopedStatusOptions = $derived(statusOptions.filter(option => {
-        const category = definitions.find(item => item.id === option.value)?.category;
-        return query.scope === "completed" ? category === "completed" : !query.scope || (category !== "completed" && category !== "cancelled");
-    }));
     let priorityOptions = $derived(priorities.map((value) => ({ value, label: t(value) })));
 
     $effect(() => {
