@@ -23,18 +23,18 @@
     onMount(() => { if (focusName) nameInput?.focus(); });
 </script>
 
-<fieldset class="contact-form-fields" class:contact-organization-fields={contact.kind === "organization"} disabled={busy}>
+<div class="contact-form-fields" class:contact-organization-fields={contact.kind === "organization"}>
     <div class="contact-form-wide">
         <EditableAvatar name={contact.name} image={contact.avatar} kind={contact.kind} {t}
             pending={onImagePending} change={(image) => { contact.avatar = image; }} />
     </div>
     <div class="contact-form-wide">
-        <FormField label={t(contact.kind === "person" ? "name" : "orgName")} required>
+        <FormField label={t(contact.kind === "person" ? "name" : "orgName")} required disabled={busy}>
             {#snippet children(field)}<Input {...field} bind:ref={nameInput} bind:value={contact.name} maxlength={192} />{/snippet}
         </FormField>
     </div>
     {#if contact.kind === "person"}
-        <FormField label={t("organization")}>
+        <FormField label={t("organization")} disabled={busy}>
             {#snippet children(field)}
             <div class="contact-organization-control">
                 <Popover.Root bind:open={pickerOpen}>
@@ -58,26 +58,26 @@
             </div>
             {/snippet}
         </FormField>
-        <FormField label={t("jobTitle")}>
+        <FormField label={t("jobTitle")} disabled={busy}>
             {#snippet children(field)}<Input {...field} bind:value={contact.jobTitle} maxlength={192} />{/snippet}
         </FormField>
     {/if}
-    <ChannelsEditor bind:channels={contact.channels} {t} showErrors={showChannelErrors} />
-    <FormField label={t("address")}>
+    <ChannelsEditor bind:channels={contact.channels} {t} {busy} showErrors={showChannelErrors} />
+    <FormField label={t("address")} disabled={busy}>
         {#snippet children(field)}<Textarea {...field} bind:value={contact.address} maxlength={480} rows={2}></Textarea>{/snippet}
     </FormField>
     {#if contact.kind === "person"}
-        <FormField label={t("birthday")}>
+        <FormField label={t("birthday")} disabled={busy}>
             {#snippet children(field)}<Input {...field} type="date" bind:value={contact.birthday} />{/snippet}
         </FormField>
     {/if}
     <div class="contact-form-wide">
-        <FormField label={t("notes")}>
+        <FormField label={t("notes")} disabled={busy}>
             {#snippet children(field)}<Textarea {...field} bind:value={contact.notes} maxlength={1200} rows={3}></Textarea>{/snippet}
         </FormField>
     </div>
     {#if groups.length}
-        <fieldset class="contact-form-wide contact-group-fields">
+        <fieldset class="contact-form-wide contact-group-fields" disabled={busy}>
             <legend>{t("groups")}</legend>
             {#each groups as group (group.id)}
                 <label class="contact-inline"><Checkbox checked={contact.groups.includes(group.id)} onchange={(event) => {
@@ -88,4 +88,4 @@
             {/each}
         </fieldset>
     {/if}
-</fieldset>
+</div>
