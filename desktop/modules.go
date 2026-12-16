@@ -2,9 +2,11 @@ package desktop
 
 import (
 	"log/slog"
+	"path/filepath"
 
 	"github.com/pavlith/milo/core"
 	"github.com/pavlith/milo/services/agent"
+	"github.com/pavlith/milo/services/knowledge"
 	"github.com/pavlith/milo/services/plugins"
 	"github.com/pavlith/milo/services/system"
 	systemnative "github.com/pavlith/milo/services/system/native"
@@ -18,6 +20,12 @@ func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]appli
 	}
 	h.modules = builtin.Manager
 	h.logger = builtin.Logger.For("app")
+	if paths.Data != "" {
+		h.knowledge = knowledge.New(filepath.Join(paths.Data, "knowledge"))
+		if err := h.modules.Register(h.knowledge.Definition()); err != nil {
+			return nil, err
+		}
+	}
 	pluginHost := plugins.New(paths.Data, builtin.PluginServices(),
 		func() { h.dispatchModuleEvent(plugins.ChangedEvent, true) })
 	if h.developmentPluginPackages != "" {

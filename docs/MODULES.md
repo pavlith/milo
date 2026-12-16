@@ -9,10 +9,11 @@
 | Action | Command Palette, menus and shortcuts | Search, system destinations and contextual actions |
 | Search | Provider search in the Command Center | Provider search in the Search screen |
 | Plugins | Local packages, activation, supervised backend processes and isolated Workbench UI | Desktop only |
+| Knowledge | Native storage and provider registry (no UI or plugin bridge yet) | Not registered |
 
 ## Common lifecycle
 
-The Go lifecycle manager in `core/lifecycle` runs explicit registrations from `services/system`. Desktop adds Plugins to the same manager. Logger depends on Settings for its minimum level. Logger also depends on Action for the Output command. Task depends on Logger and Notify for diagnostics and outcomes and Search for task history. Settings, Notify, Action and Search have no declared dependencies.
+The Go lifecycle manager in `core/lifecycle` runs explicit registrations from `services/system`. Desktop adds Plugins and, when a data directory is available, Knowledge to the same manager. Logger depends on Settings for its minimum level. Logger also depends on Action for the Output command. Task depends on Logger and Notify for diagnostics and outcomes and Search for task history. Settings, Notify, Action and Search have no declared dependencies.
 
 | `module.Definition` field | Contract |
 | --- | --- |

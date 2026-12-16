@@ -12,7 +12,7 @@ import (
 
 func TestHostRunsBuiltinModulesAndOwnerDisposers(t *testing.T) {
 	host := &Host{}
-	services, err := host.configureModules(core.Paths{Config: t.TempDir()}, slog.New(slog.DiscardHandler))
+	services, err := host.configureModules(core.Paths{Config: t.TempDir(), Data: t.TempDir()}, slog.New(slog.DiscardHandler))
 	if err != nil || len(services) != 9 {
 		t.Fatalf("configure host: %d services, %v", len(services), err)
 	}
@@ -36,7 +36,7 @@ func TestHostRunsBuiltinModulesAndOwnerDisposers(t *testing.T) {
 	if err := host.ServiceStartup(t.Context(), application.ServiceOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"settings", "logger", "notify", "task", "action", "search", "plugins", "test.owner"} {
+	for _, id := range []string{"settings", "logger", "notify", "task", "action", "search", "knowledge", "plugins", "test.owner"} {
 		if entry, ok := host.modules.Lookup(id); !ok || entry.State != lifecycle.Running {
 			t.Fatalf("module %s did not start: %+v", id, entry)
 		}

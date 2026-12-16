@@ -30,11 +30,39 @@ the SDK root. Both test suites use the same canonical fixtures.
 Verification: shared contract tests added. SDK, frontend and Linux CI checks
 remain pending; no native application behavior changes in this increment.
 
+## K02 — native storage and provider leases
+
+Desktop registers Knowledge with its existing lifecycle manager when a host
+data directory is available. The database lives under
+`<data>/knowledge/knowledge.sqlite`. It reuses the existing SQLite driver,
+private file preparation, WAL and transactional schema migrations.
+Like other registered modules, startup fails on a storage initialization
+error; no database is silently reset. Android composition is unchanged.
+
+The initial resources table uses (owner, type, id) as its primary key and
+stores only an explicitly published title and opaque source revision.
+Owners publish, inspect and remove their own projections using a live
+scope-bound handle; no plugin database is opened. Revisions are opaque,
+so publishers must deliver changes in domain commit order. Disabling an
+owner cancels its lease and in-flight resolutions; its stored projections
+remain until explicitly removed or reconciled by future provider adapters.
+A trusted native caller must separately authorize access before live
+resolution. The owning provider validates existence and access, and its
+reply must match the requested reference. No stale-cache fallback is allowed.
+
+This increment deliberately exposes no Wails facade, plugin grant, search
+provider or agent tool. Existing plugins are not registered automatically.
+K03 must add authorized host adapters, deletion/reconciliation and relations
+before projections can be used in cross-plugin views. Full-text and vector
+indexes and AI disclosure scopes remain separate stages.
+
+Verification: unit and Desktop lifecycle tests added. SDK, Go, Linux CI and
+native acceptance remain pending.
+
 ## Subsequent increments (proposed)
 
 | Stage | Scope |
 | --- | --- |
-| K02 | Optional native Knowledge service, SQLite migrations, resource registration and owner-scoped resolution |
 | K03 | Cross-resource relations and backlinks; project existing plugin-owned links without duplicating authority |
 | E01 | Shared editor package using selected Huly/Tiptap patterns, after dependency and license review |
 | D01–D04 | Documents plugin, durable block identity, typed collections and embedded views using existing View components |

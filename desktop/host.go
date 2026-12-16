@@ -8,12 +8,14 @@ import (
 	"time"
 
 	"github.com/pavlith/milo/core/lifecycle"
+	"github.com/pavlith/milo/services/knowledge"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 type Host struct {
 	developmentPluginPackages string
 	modules                   *lifecycle.Manager
+	knowledge                 *knowledge.Service
 	logger                    *slog.Logger
 	window                    *application.WebviewWindow
 	stopping                  atomic.Bool
