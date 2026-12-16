@@ -3,7 +3,6 @@
     import { Button } from "@milo-platform/ui/button";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
-    import { SearchInput } from "@milo-platform/ui/search-input";
     import { NavigationItem } from "@milo-platform/ui/sidebar/navigation";
     import { latestRequest } from "@milo-platform/view/pagination";
     import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
@@ -24,7 +23,6 @@
     let t = $derived(translator(locale));
     let lastSection = $state(sectionResource(saved.section) ? saved.section : "all");
     let expanded = $state(saved.expanded !== false);
-    let query = $state(typeof saved.query === "string" ? saved.query.slice(0, 64) : "");
     let scroll = $state(scrollPosition(saved.scroll));
     let scroller = $state<HTMLDivElement>();
     let groups = $state.raw<Group[]>([]);
@@ -34,20 +32,14 @@
     const navigationRequest = latestRequest();
     const groupList = $props.id();
 
-    let filtered = $derived.by(() => {
-        const needle = query.trim().toLocaleLowerCase(locale);
-        return needle ? groups.filter(({ name }) => name.toLocaleLowerCase(locale).includes(needle)) : groups;
-    });
-
     $effect(() => {
-        presentation.save(JSON.stringify({ section: lastSection, query, expanded, scroll }));
+        presentation.save(JSON.stringify({ section: lastSection, expanded, scroll }));
     });
 
     $effect(() => {
         const next = active;
         if (!sectionResource(next)) return;
         untrack(() => {
-            if (next === lastSection) return;
             lastSection = next;
             if (next === "groups" || next.startsWith("group:")) {
                 expanded = true;
@@ -110,11 +102,6 @@
             <NavigationItem label={t("manageGroups")} selected={lastSection === "groups"} onclick={() => browse("groups")}>
                 {#snippet icon()}<SettingsIcon aria-hidden="true" />{/snippet}
             </NavigationItem>
-            {#if groups.length || query}
-                <SearchInput value={query} label={t("filterGroups")} placeholder={t("groupSearchPlaceholder")}
-                    clearLabel={t("clearSearch")}
-                    change={(value) => { query = value; }} />
-            {/if}
             {#if loadState === "loading"}
                 <LoadingState class="contact-sidebar-status" message={t("loading")} />
             {:else if loadState === "failed"}
@@ -125,11 +112,11 @@
             <div class="contact-sidebar-scroll" bind:this={scroller} onscroll={(event) => {
                 if (loadState === "ready" && expanded) scroll = event.currentTarget.scrollTop;
             }}>
-                {#if loadState === "ready" && !filtered.length}
-                    <p class="contact-sidebar-status" role="status">{t(query.trim() ? "noGroupsMatch" : "emptyGroups")}</p>
+                {#if loadState === "ready" && !groups.length}
+                    <p class="contact-sidebar-status" role="status">{t("emptyGroups")}</p>
                 {/if}
                 <ul class="contact-sidebar-rows">
-                    {#each filtered as group (group.id)}
+                    {#each groups as group (group.id)}
                         {@const section = "group:" + group.id}
                         <li>
                             <NavigationItem label={group.name} selected={lastSection === section} onclick={() => browse(section)}>

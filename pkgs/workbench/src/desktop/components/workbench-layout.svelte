@@ -153,6 +153,14 @@
         if (location) setOpen(location, !!open);
     }
 
+    export function revealActivity(id: string) {
+        const entry = activities.find((item) => item.id === id);
+        const location = locationFor(id);
+        if (!entry || !location) return;
+        saveSelection(entry);
+        setOpen(location, true);
+    }
+
     export function canToggle(region: ResizableRegion) {
         if (!getPane(region)) return false;
         if (region === "primary") return !!firstWithViews;

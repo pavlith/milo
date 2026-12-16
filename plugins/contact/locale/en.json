@@ -95,10 +95,7 @@
     "add": "Add",
     "discard": "Discard changes",
     "manageGroups": "Manage groups",
-    "filterGroups": "Filter groups",
-    "groupSearchPlaceholder": "Find group",
     "groupsFailed": "Could not load groups.",
-    "noGroupsMatch": "No matching groups.",
     "groupSaveFailed": "Could not save the group. Check its name or reload the groups.",
     "sectionOpenFailed": "Could not open this section.",
     "groupMissing": "This group is no longer available.",
@@ -114,5 +111,8 @@
     "saveChanges": "Save",
     "createEntry": "Create",
     "invalidChannel": "Enter a valid, unique value for each channel.",
-    "invalidFields": "One or more fields exceed the allowed length or contain unsupported characters."
+    "invalidFields": "One or more fields exceed the allowed length or contain unsupported characters.",
+    "search_contact": "Contact · {0}",
+    "search_organization": "Organization · {0}",
+    "search_group": "Group"
 }

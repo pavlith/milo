@@ -60,7 +60,8 @@ export function connectPlugins(
     registry: ContributionRegistry,
     manager: EditorManager,
     navigation: SettingsNavigation,
-    onUninstall: (owner: string) => void
+    onUninstall: (owner: string) => void,
+    revealActivity: (id: string) => void
 ) {
     const open = derived(
         [settingsOpen, navigation.selectedCategory],
@@ -127,6 +128,7 @@ export function connectPlugins(
                     },
                     dataChanged: () => {
                         for (const listener of dataListeners) listener();
+                        registry.searches.invalidate(owner);
                     },
                     attachRefresh,
                     refreshView: (id) => viewRefreshers.get(id)?.(),
@@ -247,9 +249,10 @@ export function connectPlugins(
                         undefined, undefined, (props) => props),
                 });
             }
-            registerPluginEditorActions(add, { manifest, session, dictionaries }, async (input, beside) => {
+            registerPluginEditorActions(add, { manifest, session, dictionaries }, async (input, beside, activity) => {
                 const opened = openObjectEditor(manager, owner, input, beside ? "beside" : "reuse-resource");
                 if (!opened) throw new Error("Plugin editor unavailable");
+                if (activity) revealActivity(activity);
                 await focusActiveEditor(manager);
             }, (id, resource) => registry.openDialog(owner, id, resource));
             for (const entry of c.menus ?? []) addMenu(add, entry, titleOf(entry), !!(entry.title || entry.titleKey));

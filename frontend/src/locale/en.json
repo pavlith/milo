@@ -121,6 +121,8 @@
     "workbench.search": "Search",
     "workbench.search.global": "Search Milo",
     "workbench.search.description": "Find editors, preferences and commands. Type > for commands or ? for keyboard shortcuts.",
+    "workbench.search.scope": "Search source",
+    "workbench.search.allSources": "All sources",
     "workbench.search.placeholder": "Search Milo…",
     "workbench.search.empty": "No matching results.",
     "workbench.search.actions": "Commands",

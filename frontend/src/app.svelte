@@ -248,7 +248,7 @@
         const disconnectPlugins = connectPlugins(contributions, manager, systemContributions.navigation, (owner) => {
             layout?.forgetActivity(owner);
             if (panelPreference?.owner === owner) setPanelPreference();
-        });
+        }, (id) => layout?.revealActivity(id));
         lifetime.add(disconnectPlugins);
         const unbind = bindShortcuts(actions);
         lifetime.add(unbind);

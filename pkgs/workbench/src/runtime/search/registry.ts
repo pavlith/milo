@@ -85,6 +85,10 @@ export class SearchRegistry {
         }
     }
 
+    invalidate(owner: string) {
+        if ([...this.#entries.values()].some(({ provider }) => provider.owner === owner)) this.#publish();
+    }
+
     #publish() {
         this.#catalog.set([...this.#entries.values()].map(({ provider }) => provider));
     }

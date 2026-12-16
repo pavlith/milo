@@ -1,3 +1,5 @@
+import Contact from "@lucide/svelte/icons/contact-round";
+import Building from "@lucide/svelte/icons/building-2";
 import Box from "@lucide/svelte/icons/box";
 import FileText from "@lucide/svelte/icons/file-text";
 import Mail from "@lucide/svelte/icons/mail";
@@ -13,6 +15,10 @@ import type { ActionIcon } from "@milo-platform/workbench/actions/registry";
 
 export function nativeCommandIcon(icon: string): ActionIcon | undefined {
     switch (icon) {
+        case "contact":
+            return Contact;
+        case "building":
+            return Building;
         case "box":
             return Box;
         case "users":

@@ -23,6 +23,14 @@ type avatarRequest struct {
 
 // Handler creates one lifecycle-scoped store for either transport.
 func Handler() milo.Handler {
+	return handler(contactSearch)
+}
+
+func DesktopHandler() milo.Handler {
+	return handler(directorySearch)
+}
+
+func handler(search func(*Store, context.Context, protocol.Query) ([]protocol.Result, error)) milo.Handler {
 	return local.Handler(ID, Open, local.Operations[*Store]{
 		Actions: map[string]func(*Store, context.Context, map[string]string) error{
 			"save":       local.ActionJSON((*Store).Save),
@@ -52,22 +60,7 @@ func Handler() milo.Handler {
 			}),
 		},
 		Search: map[string]func(*Store, context.Context, protocol.Query) ([]protocol.Result, error){
-			"search": func(s *Store, ctx context.Context, req protocol.Query) ([]protocol.Result, error) {
-				if req.Limit < 1 {
-					return nil, invalid()
-				}
-				page, err := s.List(ctx, ListRequest{Search: req.Query})
-				if err != nil {
-					return nil, err
-				}
-				limit := min(len(page.Items), req.Limit)
-				results := make([]protocol.Result, 0, limit)
-				for _, item := range page.Items[:limit] {
-					results = append(results, protocol.Result{ID: item.ID, Title: item.Name, Description: item.Email,
-						Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": item.ID}}})
-				}
-				return results, nil
-			},
+			"search": search,
 		},
 	})
 }

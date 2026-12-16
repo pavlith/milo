@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/pavlith/milo/sdk/go/local"
+	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
 func TestSQLiteMigrationRollbackAndJournalMode(t *testing.T) {
@@ -180,5 +181,34 @@ func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDesktopSearchIncludesAllTypesWithinLimit(t *testing.T) {
+	ctx := t.Context()
+	store, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer store.Close()
+
+	for i := range pageSize + 2 {
+		must(t, store.Save(ctx, Contact{ID: newID(), Kind: Person, Name: fmt.Sprintf("Команда %02d", i)}))
+	}
+	org := Contact{ID: newID(), Kind: Organization, Name: "Команда Организация"}
+	group := ContactGroup{ID: newID(), Name: "Команда Поставщики"}
+	must(t, store.Save(ctx, org))
+	must(t, store.SaveGroup(ctx, group))
+
+	results, err := directorySearch(store, ctx, protocol.Query{Query: "КОМАНДА", Limit: 3})
+	must(t, err)
+	if len(results) != 3 || results[0].Icon != "contact" || results[1].Icon != "building" || results[2].Icon != "folder" ||
+		results[1].Action.Args["resource"] != org.ID || results[2].Action.ID != ID+".browse" ||
+		results[2].Action.Args["resource"] != "group:"+group.ID {
+		t.Fatalf("unexpected categorized search results: %+v", results)
+	}
+	must(t, store.DeleteGroup(ctx, group.ID, 1))
+	results, err = directorySearch(store, ctx, protocol.Query{Query: "команда поставщики", Limit: 3})
+	must(t, err)
+	if len(results) != 0 {
+		t.Fatalf("deleted group still appears in search: %+v", results)
 	}
 }

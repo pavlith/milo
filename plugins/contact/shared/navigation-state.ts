@@ -16,7 +16,7 @@ export function directoryState(resource: string, mobile: boolean, initial?: stri
     const sameSection = saved.section === section;
     const view = viewFor(section);
     if (sameSection) {
-        if (typeof saved.search === "string") view.search = saved.search.slice(0, 64);
+        if (mobile && typeof saved.search === "string") view.search = saved.search.slice(0, 64);
         if (!view.kind && (saved.kind === "person" || saved.kind === "organization")) view.kind = saved.kind;
         if (saved.favorite === true) view.favorite = true;
         if (!view.group && typeof saved.group === "string") view.group = viewFor("group:" + saved.group).group;

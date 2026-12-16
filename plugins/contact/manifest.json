@@ -64,6 +64,7 @@
                 "title": "Browse contacts",
                 "titleKey": "contacts",
                 "editor": "pavlith.contact.browser",
+                "activity": "pavlith.contact.activity",
                 "acceptsArguments": true
             },
             {

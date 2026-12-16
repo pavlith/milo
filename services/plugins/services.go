@@ -91,6 +91,9 @@ func (h *Host) register(a *session) error {
 					}
 					item := search.Result{ID: result.ID, Title: title, TitleRU: titleRU, Description: description,
 						DescriptionRU: descriptionRU, Resource: result.Resource}
+					if validContributionIcon(result.Icon) {
+						item.Icon = result.Icon
+					}
 					if result.Action != nil && a.reference(*result.Action) {
 						item.Action = &action.Reference{ID: result.Action.ID, Args: result.Action.Args}
 					}

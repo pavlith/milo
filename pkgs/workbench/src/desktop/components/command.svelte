@@ -7,6 +7,7 @@
         CommandList,
         CommandShortcut,
     } from "@milo-platform/ui/command";
+    import { Select } from "@milo-platform/ui/select";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { EmptyState } from "@milo-platform/ui/empty-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
@@ -38,6 +39,11 @@
     const { preferences } = useWorkbenchPresentation();
     let groups = $state.raw<readonly SearchGroup[]>([]);
     let selected = $state("");
+    let scope = $state("");
+    const scopes = $derived([...new Map($searches.flatMap((provider) =>
+        provider.scope ? [[provider.scope, provider.label] as const] : []
+    ))]);
+    const searchScope = $derived(scopes.some(([id]) => id === scope) ? scope : undefined);
     let input = $state<HTMLInputElement | null>(null);
     let shortcutList = $state<HTMLDivElement>();
     let finishSelection: (() => void) | undefined;
@@ -87,7 +93,7 @@
         const input = query;
         if (!open || input.startsWith(">") || input.startsWith("?")) return;
         $t;
-        session.query(input, $searches);
+        session.query(input, $searches, searchScope);
         return session.cancel;
     });
 
@@ -148,6 +154,7 @@
     function restoreFocus(event: Event) {
         event.preventDefault();
         const finish = finishSelection;
+        scope = "";
         const trigger = origin;
         finishSelection = undefined;
         queueMicrotask(() => {
@@ -227,6 +234,14 @@
         aria-label={$t(shortcutMode ? "workbench.shortcuts.placeholder" : commandMode ? "workbench.command.placeholder" : "workbench.search.placeholder")}
         placeholder={$t(shortcutMode ? "workbench.shortcuts.placeholder" : commandMode ? "workbench.command.placeholder" : "workbench.search.placeholder")}
     />
+    {#if !commandMode && !shortcutMode && scopes.length}
+        <div class="border-b px-3 py-1.5">
+            <Select class="max-w-full" bind:value={scope} aria-label={$t("workbench.search.scope")}>
+                <option value="">{$t("workbench.search.allSources")}</option>
+                {#each scopes as [id, label] (id)}<option value={id}>{$t(label)}</option>{/each}
+            </Select>
+        </div>
+    {/if}
     {#if shortcutMode}
         <div bind:this={shortcutList} class="max-h-[min(22rem,calc(88dvh_-_5rem))] min-h-0 overflow-y-auto scrollbar-thin p-2">
             <ul aria-label={$t("workbench.shortcuts")} class="divide-y">

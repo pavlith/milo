@@ -132,6 +132,10 @@ func validateManifest(m protocol.Manifest, platform string) error {
 	return validateContributions(m, backend != "", frontend != "")
 }
 
+func validContributionIcon(icon string) bool {
+	return slices.Contains([]string{"", "box", "file", "search", "terminal", "mail", "users", "folder", "tasks", "contact", "building"}, icon)
+}
+
 func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 	if len(m.ID) > 90 || !identifier.MatchString(m.ID) || strings.HasPrefix(m.ID, "milo.") ||
 		len(m.Version) > 64 || !version.MatchString(m.Version) || strings.TrimSpace(m.Name) == "" || len(m.Name) > 100 || len(m.Description) > 500 {
@@ -171,7 +175,7 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 	check := func(e protocol.Entry, titleRequired bool) error {
 		if len(seen) >= 100 || !owns(m.ID, e.ID) || seen[e.ID] || len(e.Title) > 160 || len(e.Description) > 500 ||
 			(titleRequired && strings.TrimSpace(e.Title) == "") || e.Order < -10000 || e.Order > 10000 ||
-			!slices.Contains([]string{"", "box", "file", "search", "terminal", "mail", "users", "folder", "tasks"}, e.Icon) {
+			!validContributionIcon(e.Icon) {
 			return fmt.Errorf("invalid or duplicate contribution: %s", e.ID)
 		}
 		if err := validateTranslation(m, e.TitleKey, 160); err != nil {
@@ -214,6 +218,7 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 		if !grants["action.register"] || (item.Editor == "" && item.Dialog == "" && !backend) ||
 			(item.Dialog != "" && (!ownDialog || item.Editor != "" || item.AcceptsArguments != dialog.Resource)) ||
 			(item.Editor != "" && (!owned || item.AcceptsArguments != editor.Resource)) ||
+			(item.Activity != "" && (item.Editor == "" || !activities[item.Activity])) ||
 			(item.EditorPlacement != "" && (item.EditorPlacement != "beside" || !editor.Resource)) {
 			return fmt.Errorf("action requires a grant and a backend or owned surface: %s", item.ID)
 		}

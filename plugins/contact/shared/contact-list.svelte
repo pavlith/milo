@@ -136,7 +136,7 @@
         // The current page count is updated together with the loaded rows.
         list.items;
         presentation?.save(JSON.stringify({
-            section, ...$state.snapshot(view), layout, grouped, scroll: position, pages: list.count,
+            section, ...$state.snapshot(view), search: mobile ? view.search : undefined, layout, grouped, scroll: position, pages: list.count,
         }));
     });
 
@@ -242,7 +242,6 @@
                 <ContactsTabs {t} active={section} change={switchSection} groupName={sectionGroup?.name} mobile />
                 {#if section !== "groups" && !missingGroup}{@render directoryActions()}{@render searchControl()}{/if}
             {:else}
-                {@render searchControl()}
                 {@render directoryActions()}
             {/if}
         </Toolbar>

@@ -65,6 +65,7 @@ type Action struct {
 	Entry
 	EditorPlacement  string `json:"editorPlacement,omitempty"`
 	Editor           string `json:"editor,omitempty"`
+	Activity         string `json:"activity,omitempty"`
 	Dialog           string `json:"dialog,omitempty"`
 	AcceptsArguments bool   `json:"acceptsArguments,omitempty"`
 }
@@ -184,6 +185,7 @@ type Result struct {
 	Title              string      `json:"title"`
 	Description        string      `json:"description,omitempty"`
 	Resource           string      `json:"resource,omitempty"`
+	Icon               string      `json:"icon,omitempty"`
 	Action             *Reference  `json:"action,omitempty"`
 	TitleMessage       *MessageRef `json:"titleMessage,omitempty"`
 	DescriptionMessage *MessageRef `json:"descriptionMessage,omitempty"`

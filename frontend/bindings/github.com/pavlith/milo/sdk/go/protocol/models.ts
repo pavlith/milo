@@ -11,6 +11,7 @@ export interface Action {
     "order"?: number;
     "editorPlacement"?: string;
     "editor"?: string;
+    "activity"?: string;
     "dialog"?: string;
     "acceptsArguments"?: boolean;
 }
