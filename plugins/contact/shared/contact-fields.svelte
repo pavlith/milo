@@ -80,7 +80,11 @@
         <fieldset class="contact-form-wide contact-group-fields">
             <legend>{t("groups")}</legend>
             {#each groups as group (group.id)}
-                <label class="contact-inline"><Checkbox value={group.id} bind:group={contact.groups} /> {group.name}</label>
+                <label class="contact-inline"><Checkbox checked={contact.groups.includes(group.id)} onchange={(event) => {
+                    contact.groups = event.currentTarget.checked
+                        ? [...contact.groups.filter((id) => id !== group.id), group.id]
+                        : contact.groups.filter((id) => id !== group.id);
+                }} /> {group.name}</label>
             {/each}
         </fieldset>
     {/if}
