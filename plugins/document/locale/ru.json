@@ -53,5 +53,16 @@
     "address": "Адрес ресурса",
     "blockAddress": "ID или адрес блока",
     "jumpToBlock": "Перейти к блоку",
-    "blockMissing": "Блок не найден в этом документе."
+    "blockMissing": "Блок не найден в этом документе.",
+    "pickReference": "Найти ресурс для ссылки",
+    "pickType": "Тип ресурса",
+    "pickDocument": "Документ",
+    "pickTask": "Задача",
+    "pickContact": "Контакт",
+    "pickMessage": "Письмо",
+    "pickEntry": "Файл или папка",
+    "noReferences": "Подходящие ресурсы не найдены.",
+    "referenceFailed": "Ресурс или провайдер недоступен либо не удалось вставить ссылку.",
+    "openReference": "Открыть выбранную ссылку",
+    "selectedBlockAddress": "Показать адрес выбранного блока"
 }

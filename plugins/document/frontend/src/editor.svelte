@@ -7,8 +7,9 @@
     import { TextEditor } from "@milo-platform/editor/rich-text";
     import { checkedContent } from "@milo-platform/editor/schema";
     import { emptyDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
-    import { documentResource, type DocumentClient, type Ref } from "./client";
-    import { assignBlockIDs, hasUnassignedBlocks, validBlockID } from "@milo-platform/editor/blocks";
+    import { documentResource, owner, type DocumentClient, type Ref, type ReferenceKind, type ReferenceMatch } from "./client";
+    import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
+    import { assignBlockIDs, blockIDs, hasUnassignedBlocks, validBlockID } from "@milo-platform/editor/blocks";
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import { translator, type Locale } from "./i18n";
 
@@ -42,6 +43,76 @@
     let textEditor: ReturnType<typeof TextEditor> | undefined = $state();
     let blockAddress = $state("");
     let blockMissing = $state(false);
+    let selectedBlockAddress = $state("");
+    let referenceFailed = $state(false);
+    let referenceBusy = $state(false);
+    let referenceScope: AbortController | undefined;
+    let pickerOpen = $state(false);
+    let pickerKind = $state<ReferenceKind>("document");
+    let pickerSearch = $state("");
+    let pickerResults = $state.raw<ReferenceMatch[]>([]);
+    let pickerSearched = $state(false);
+    const pickerKinds = ["document", "task", "contact", "message", "entry"] as const;
+    let pickerLabels = $derived({ document: t("pickDocument"), task: t("pickTask"), contact: t("pickContact"), message: t("pickMessage"), entry: t("pickEntry") });
+
+    function selectedAddress() {
+        const id = textEditor?.selectedBlockID();
+        // Only identities present in the last saved snapshot are advertised.
+        const stored = original ? (JSON.parse(original)[1] as RichDocument) : undefined;
+        selectedBlockAddress = id && ref?.revision && stored && blockIDs(stored).has(id)
+            ? `milo://${owner}/block/${id}` : "";
+        blockMissing = !selectedBlockAddress;
+    }
+
+    async function openReference(uri: string) {
+        if (busy || referenceBusy) return;
+        referenceFailed = false;
+        referenceBusy = true;
+        const request = new AbortController();
+        referenceScope = request;
+        try {
+            const target = parseResourceRef(uri);
+            if (target?.owner === owner && target.type === "block" && validBlockID(target.id)) {
+                const item = await client.locateBlock(target.id, request.signal);
+                if (!item || item.id !== target.id || !validBlockID(item.documentId)) throw Error("Block unavailable");
+                request.signal.throwIfAborted();
+                if (item.documentId === ref?.id) {
+                    blockAddress = uri;
+                    jumpToBlock();
+                    if (blockMissing) throw Error("Block unavailable in draft");
+                } else {
+                    // Preserve the address for manual reveal in the canonical tab.
+                    selectedBlockAddress = uri;
+                    await client.open(item.documentId);
+                }
+            } else await client.openReference(uri, request.signal);
+        } catch { if (!request.signal.aborted && alive) referenceFailed = true; }
+        finally { if (referenceScope === request) { referenceScope = undefined; referenceBusy = false; } }
+    }
+
+    async function findReferences() {
+        if (busy || referenceBusy || !pickerSearch.trim()) return;
+        referenceFailed = false;
+        referenceBusy = true;
+        pickerResults = [];
+        pickerSearched = false;
+        const request = new AbortController();
+        referenceScope = request;
+        try {
+            const matches = await client.findReferences(pickerKind, pickerSearch, request.signal);
+            if (!request.signal.aborted && alive) { pickerResults = matches; pickerSearched = true; }
+        } catch { if (!request.signal.aborted && alive) referenceFailed = true; }
+        finally { if (referenceScope === request) { referenceScope = undefined; referenceBusy = false; } }
+    }
+
+    function chooseReference(match: ReferenceMatch) {
+        if (busy || referenceBusy) return;
+        if (textEditor?.insertResourceReference(match.uri, match.label)) {
+            pickerOpen = false;
+            pickerResults = [];
+            pickerSearched = false;
+        } else referenceFailed = true;
+    }
     function jumpToBlock() {
         const id = blockAddress.trim().replace(/^milo:\/\/pavlith\.document\/block\//, "");
         blockMissing = !validBlockID(id) || !textEditor?.focusBlock(id);
@@ -126,7 +197,7 @@
     }
     onMount(() => {
         void untrack(load);
-        return () => { alive = false; scope?.abort(); };
+        return () => { alive = false; scope?.abort(); referenceScope?.abort(); };
     });
 </script>
 
@@ -148,7 +219,28 @@
             <Button size="sm" variant="outline" disabled={busy || !blockAddress.trim()} onclick={jumpToBlock}>{t("jumpToBlock")}</Button>
             {#if blockMissing}<p role="alert">{t("blockMissing")}</p>{/if}
         {/if}
-        <TextEditor bind:this={textEditor} bind:content editable={!busy} {labels} />
+        <div class="reference-tools">
+            <Button size="sm" variant="outline" disabled={busy || referenceBusy} onclick={() => { pickerOpen = !pickerOpen; pickerResults = []; pickerSearched = false; }}>{t("pickReference")}</Button>
+            <Button size="sm" variant="outline" disabled={busy || !ref.revision} onclick={selectedAddress}>{t("selectedBlockAddress")}</Button>
+        </div>
+        {#if selectedBlockAddress}<label>{t("address")}<input class="copy-address" value={selectedBlockAddress} readonly onfocus={(event) => event.currentTarget.select()} /></label>{/if}
+        {#if pickerOpen}
+            <div class="picker">
+                <label>{t("pickType")}
+                    <select bind:value={pickerKind} disabled={referenceBusy || busy} onchange={() => { pickerResults = []; pickerSearched = false; }}>
+                        {#each pickerKinds as kind (kind)}<option value={kind}>{pickerLabels[kind]}</option>{/each}
+                    </select>
+                </label>
+                <label>{t("search")}<Input bind:value={pickerSearch} maxlength={192} disabled={busy || referenceBusy} /></label>
+                <Button size="sm" disabled={busy || referenceBusy || !pickerSearch.trim()} onclick={findReferences}>{t("find")}</Button>
+                {#each pickerResults as match (match.uri)}
+                    <button class="match" type="button" disabled={busy || referenceBusy} onclick={() => chooseReference(match)}>{match.label}<small>{match.uri}</small></button>
+                {/each}
+                {#if pickerSearched && !pickerResults.length}<p role="status">{t("noReferences")}</p>{/if}
+            </div>
+        {/if}
+        {#if referenceFailed}<p role="alert">{t("referenceFailed")}</p>{/if}
+        <TextEditor bind:this={textEditor} bind:content editable={!busy} {labels} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")} />
     {:else if status === "failed"}
         <Button size="sm" onclick={load}>{t("retry")}</Button>
     {/if}
@@ -163,5 +255,10 @@
     .document-page { display: grid; align-content: start; gap: var(--milo-space-3); padding: var(--milo-space-4); min-width: 0; height: 100%; overflow: auto; }
     label { display: grid; gap: var(--milo-space-1); }
     .address { overflow-wrap: anywhere; color: var(--muted-foreground); }
+    .reference-tools { display: flex; flex-wrap: wrap; gap: var(--milo-space-2); }
+    .picker { display: grid; gap: var(--milo-space-2); border: 1px solid var(--border); padding: var(--milo-space-2); border-radius: var(--radius); }
+    .picker select, .copy-address { width: 100%; background: var(--background); color: var(--foreground); border: 1px solid var(--border); padding: var(--milo-space-2); border-radius: var(--radius); }
+    .match { display: grid; text-align: start; padding: var(--milo-space-2); border: 1px solid var(--border); border-radius: var(--radius); overflow-wrap: anywhere; }
+    .match small { color: var(--muted-foreground); }
     [role="alert"] { color: var(--destructive); }
 </style>

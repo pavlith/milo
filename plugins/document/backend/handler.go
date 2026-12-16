@@ -32,6 +32,9 @@ func Handler() milo.Handler {
 				return s.ReadHeader(ctx, req.ID)
 			}),
 			"read-chunk": local.DataJSON((*Store).Read),
+			"block-location": local.DataJSON(func(s *Store, ctx context.Context, req documentID) (*BlockMetadata, error) {
+				return s.BlockMetadata(ctx, req.ID)
+			}),
 		},
 		Search: map[string]func(*Store, context.Context, protocol.Query) ([]protocol.Result, error){
 			"search": func(s *Store, ctx context.Context, query protocol.Query) ([]protocol.Result, error) {

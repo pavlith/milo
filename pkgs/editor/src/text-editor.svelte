@@ -16,6 +16,7 @@
 <!-- Modified for Milo: local kit, JSON ownership, abort-bound lifecycle and toolbar. -->
 <script lang="ts">
     import { Editor } from "@tiptap/core";
+    import { NodeSelection } from "@tiptap/pm/state";
     import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
@@ -30,10 +31,12 @@
     interface Props {
         content?: RichDocument;
         editable?: boolean;
+        onOpenReference?: (uri: string) => void;
+        openReferenceLabel?: string;
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string>;
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel }: Props = $props();
     let element: HTMLElement;
     let editor = $state.raw<Editor>();
     let handle = $state.raw<EditorHandle>();
@@ -96,6 +99,18 @@
         return false;
     }
 
+    function selectedReference(): string | undefined {
+        void transaction;
+        const selection = editor?.state.selection;
+        if (!(selection instanceof NodeSelection) || selection.node.type.name !== "resourceReference") return;
+        const { uri, label } = selection.node.attrs;
+        if (validReference(uri, label)) return uri as string;
+    }
+    function openSelectedReference() {
+        const uri = selectedReference();
+        if (uri) onOpenReference?.(uri);
+    }
+
     // These are the adapted upstream editor methods. The host retains
     // persistence and dirty-state ownership via the bound JSON content.
     export function isEditable(): boolean { return editor?.isEditable ?? false; }
@@ -111,6 +126,14 @@
             return position === undefined;
         });
         return position !== undefined && editor.commands.focus(position, { scrollIntoView: true });
+    }
+    export function selectedBlockID(): string | undefined {
+        const selection = editor?.state.selection;
+        if (!selection) return;
+        for (let depth = selection.$from.depth; depth >= 0; depth--) {
+            const node = selection.$from.node(depth);
+            if (node.isTextblock && validBlockID(node.attrs.blockId)) return node.attrs.blockId as string;
+        }
     }
     export function setContent(newContent: RichDocument): void { content = newContent; }
     export function clear(): void { content = emptyDocument(); }
@@ -172,7 +195,21 @@
                     extensions,
                     editorProps: {
                         attributes: { class: "milo-rich-content", tabindex: "0", role: "textbox", "aria-multiline": "true", "aria-label": untrack(() => labels.editor), spellcheck: "true" },
-                        handleKeyDown: (view, event) => !view.composing && slashKeyDown(event),
+                        handleClickOn: (_view, _pos, node, _nodePos, event, direct) => {
+                            if (!direct || !onOpenReference || node.type.name !== "resourceReference" ||
+                                (editable && !event.ctrlKey && !event.metaKey) ||
+                                !validReference(node.attrs.uri, node.attrs.label)) return false;
+                            onOpenReference(node.attrs.uri as string);
+                            return true;
+                        },
+                        handleKeyDown: (view, event) => {
+                            if (view.composing) return false;
+                            if (onOpenReference && event.key === "Enter" && (event.ctrlKey || event.metaKey) && selectedReference()) {
+                                openSelectedReference();
+                                return true;
+                            }
+                            return slashKeyDown(event);
+                        },
                     },
                     onFocus: () => { focused = true; },
                     onBlur: () => { focused = false; },
@@ -250,6 +287,9 @@
                 <Button size="sm" variant="ghost" onclick={() => editor?.chain().focus().deleteTable().run()}>{labels.deleteTable}</Button>
             {/if}
             <Button size="sm" variant="ghost" disabled={!editor} aria-expanded={showReference} onclick={() => { if (showReference) cancelReference(); else { pendingReference = undefined; showReference = true; } }}>{labels.reference}</Button>
+            {#if onOpenReference && openReferenceLabel}
+                <Button size="sm" variant="ghost" disabled={!selectedReference()} onclick={openSelectedReference}>{openReferenceLabel}</Button>
+            {/if}
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().undo().run()}>{labels.undo}</Button>
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().redo().run()}>{labels.redo}</Button>
         </Toolbar>

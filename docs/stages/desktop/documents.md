@@ -171,6 +171,32 @@ Tests cover nested blocks, duplicate and self references, privacy, stale
 writes, deletion, restoration, restart, legacy fallback and snapshot limits.
 Go and browser/CI execution must still be verified.
 
+## D02b.2a — interactive references and a bounded resource picker
+
+The shared editor accepts an optional host-owned reference activation
+callback. Ctrl/Cmd-click (or Ctrl/Cmd-Enter on a selected atom) requests
+activation; the toolbar provides an explicit keyboard-accessible action.
+Ordinary clicks still select atoms for editing. No URI becomes an href,
+network request or arbitrary action. The editor can report the ID of the
+selected text block; Documents exposes a selectable canonical address for
+a block present in the last saved snapshot, including in opaque frames
+where clipboard permission may be absent.
+
+Documents offers a bounded explicit picker for documents, tasks, contacts,
+mail and Drive. It queries only the selected source. Tasks now provide
+a read-only tasks.references capability analogous to the existing providers;
+the manifest declares the specific search/open operations. All external
+opens use the authorized integration contract and a fixed provider action.
+The host-only Knowledge provider is not called by plugin frames. Unknown
+reference types remain inert/unavailable, not executable.
+
+A block-location query reads live metadata within Documents' own store.
+Same-document references reveal the identified block. Cross-document block
+references open the canonical owning document and expose the address in the
+source editor for manual reveal; automatic cross-tab anchor delivery is
+still a follow-up, as are direct block search in the picker and browser
+acceptance. No draft is implicitly saved or overwritten.
+
 ## Verification
 
 D01a adds store, persistence, stale revision, tombstone, pagination,

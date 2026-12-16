@@ -226,13 +226,29 @@
                 "icon": "tasks",
                 "order": 40,
                 "description": "Configure the default task view.",
-        "descriptionKey": "settingsDescription",
-        "settingsSections": [
-          { "id": "display", "title": "Display", "titleKey": "displaySettings" },
-          { "id": "projects", "title": "Projects", "titleKey": "projects" },
-          { "id": "workflow", "title": "Workflow", "titleKey": "workflow" },
-          { "id": "labels", "title": "Labels", "titleKey": "labels" }
-        ]
+                "descriptionKey": "settingsDescription",
+                "settingsSections": [
+                    {
+                        "id": "display",
+                        "title": "Display",
+                        "titleKey": "displaySettings"
+                    },
+                    {
+                        "id": "projects",
+                        "title": "Projects",
+                        "titleKey": "projects"
+                    },
+                    {
+                        "id": "workflow",
+                        "title": "Workflow",
+                        "titleKey": "workflow"
+                    },
+                    {
+                        "id": "labels",
+                        "title": "Labels",
+                        "titleKey": "labels"
+                    }
+                ]
             }
         ]
     },
@@ -249,6 +265,21 @@
                     {
                         "name": "relations",
                         "handler": "pavlith.task.knowledge-relations"
+                    }
+                ]
+            },
+            {
+                "id": "tasks.references",
+                "version": 1,
+                "operations": [
+                    {
+                        "name": "search",
+                        "handler": "pavlith.task.reference-search"
+                    },
+                    {
+                        "name": "open",
+                        "handler": "pavlith.task.reference-open",
+                        "action": "pavlith.task.open"
                     }
                 ]
             }

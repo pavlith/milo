@@ -53,5 +53,16 @@
     "address": "Resource address",
     "blockAddress": "Block ID or address",
     "jumpToBlock": "Go to block",
-    "blockMissing": "Block not found in this document."
+    "blockMissing": "Block not found in this document.",
+    "pickReference": "Find reference",
+    "pickType": "Resource type",
+    "pickDocument": "Document",
+    "pickTask": "Task",
+    "pickContact": "Contact",
+    "pickMessage": "Message",
+    "pickEntry": "Drive entry",
+    "noReferences": "No matching resources.",
+    "referenceFailed": "Resource or provider unavailable, or reference could not be inserted.",
+    "openReference": "Open selected reference",
+    "selectedBlockAddress": "Show selected block address"
 }

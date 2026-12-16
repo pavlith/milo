@@ -18,6 +18,8 @@ func Handler() milo.Handler {
 		Integrations: map[string]func(*Store, context.Context, json.RawMessage) (protocol.IntegrationResult, error){
 			"knowledge-resolve": resolveKnowledge,
 			"knowledge-relations": knowledgeRelations,
+			"reference-search":    searchTaskReferences,
+			"reference-open":      openTaskReference,
 		},
 		Actions: map[string]func(*Store, context.Context, map[string]string) error{
 			"save":            local.ActionJSON((*Store).Save),

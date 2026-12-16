@@ -17,7 +17,8 @@
         "action.invoke",
         "data.query",
         "search.register",
-        "integration.provide"
+        "integration.provide",
+        "integration.call"
     ],
     "localization": {
         "en": "locale/en.json",
@@ -126,6 +127,40 @@
                         "name": "relations",
                         "handler": "pavlith.document.knowledge-relations"
                     }
+                ]
+            }
+        ],
+        "requires": [
+            {
+                "id": "tasks.references",
+                "version": 1,
+                "operations": [
+                    "search",
+                    "open"
+                ]
+            },
+            {
+                "id": "contacts.directory",
+                "version": 1,
+                "operations": [
+                    "search",
+                    "open"
+                ]
+            },
+            {
+                "id": "mail.references",
+                "version": 1,
+                "operations": [
+                    "search",
+                    "open"
+                ]
+            },
+            {
+                "id": "drive.references",
+                "version": 1,
+                "operations": [
+                    "search",
+                    "open"
                 ]
             }
         ]
