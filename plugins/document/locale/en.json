@@ -222,5 +222,16 @@
     "embedLocationsHint": "Saved, addressable collection blocks. Select a page to jump to the block.",
     "embedLocationsEmpty": "No saved embedded blocks.",
     "embedLocationBlock": "Block",
-    "resourceTypeView": "Saved view"
+    "resourceTypeView": "Saved view",
+    "treeCreate": "Create page or folder",
+    "treeNewFolder": "New folder",
+    "treeFolderName": "Folder name",
+    "treeMove": "Move page or folder",
+    "treeMoveRoot": "Move to root",
+    "treeDeleteFolder": "Delete empty folder",
+    "treeDeleteConfirm": "Delete the empty folder “{0}”?",
+    "treeExpand": "Expand",
+    "treeCollapse": "Collapse",
+    "treeRefresh": "Refresh",
+    "treeFailed": "Could not change the page tree. Refresh and check whether the operation completed before retrying."
 }
