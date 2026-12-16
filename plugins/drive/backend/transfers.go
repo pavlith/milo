@@ -2,10 +2,8 @@ package backend
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"io"
-	"mime"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -304,15 +302,7 @@ func (d *desktopDrive) runTransfer(ctx context.Context, job *transfer) error {
 		if err != nil || !info.Mode().IsRegular() {
 			return errUnsupported
 		}
-		y, cloud := provider.(*yandexProvider)
-		if !cloud {
-			return d.importLocal(ctx, job, progress(file, info.Size()), info.Size())
-		}
-		target, err := y.destination(ctx, job.resource, job.Name)
-		if err != nil {
-			return err
-		}
-		return y.upload(ctx, target, progress(file, info.Size()), info.Size())
+		return provider.uploadEntry(ctx, job.resource, job.Name, progress(file, info.Size()), info.Size())
 	}
 
 	item, err := provider.entry(ctx, job.resource)
@@ -382,36 +372,4 @@ func writeDownload(ctx context.Context, destination string, source io.Reader, si
 	} else {
 		return err
 	}
-}
-
-func (d *desktopDrive) importLocal(ctx context.Context, job *transfer, source io.Reader, size int64) error {
-	if size > MaxFileBytes {
-		return failure("tooLarge")
-	}
-	parent := job.resource
-	if parent == "root" {
-		parent = ""
-	}
-	id := randomID()
-	media := mime.TypeByExtension(filepath.Ext(job.Name))
-	if err := d.store.BeginUpload(ctx, Upload{ID: id, Entry: randomID(), Parent: parent, Name: job.Name, MIME: media, Size: int(size)}); err != nil {
-		return localConflict(err)
-	}
-	defer func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
-		defer cancel()
-		_ = d.store.CancelUpload(cleanup, EntryID{ID: id})
-	}()
-	var buffer [ChunkBytes]byte
-	for offset := 0; offset < int(size); {
-		count, err := io.ReadFull(source, buffer[:min(ChunkBytes, int(size)-offset)])
-		if err != nil {
-			return err
-		}
-		if err := d.store.WriteBlock(ctx, UploadBlock{ID: id, Offset: offset, Data: base64.StdEncoding.EncodeToString(buffer[:count])}); err != nil {
-			return err
-		}
-		offset += count
-	}
-	return localConflict(d.store.FinishUpload(ctx, EntryID{ID: id}))
 }
