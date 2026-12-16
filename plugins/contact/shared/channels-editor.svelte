@@ -9,12 +9,12 @@
 
     let { channels = $bindable([]), t, showErrors = false }: { channels?: Channel[]; t: Translate; showErrors?: boolean } = $props();
     let touched = $state<Channel[]>([]);
-    const email = /^[^\\s@]+@[^\\s@]+$/;
+    const email = /^[^\s@]+@[^\s@]+$/;
     function invalid(channel: Channel) {
         const value = channel.value.trim();
         if (!value) return false;
         const duplicate = channels.some((other) => other !== channel && other.kind === channel.kind &&
-            (channel.kind === "phone" ? other.value.replace(/\D/g, "") === value.replace(/\\D/g, "")
+            (channel.kind === "phone" ? other.value.replace(/\D/g, "") === value.replace(/\D/g, "")
                 : other.value.trim().toLowerCase() === value.toLowerCase()));
         return duplicate || (channel.kind === "email" && !email.test(value));
     }
