@@ -92,29 +92,34 @@ test("bootstrap detects Android metadata and falls back to the callable Android 
     assert.equal(detectPlatform(false, undefined), "desktop");
 });
 
-test("adapters expose host-specific capabilities and isolate disposal and preferences", async () => {
+test("Desktop capabilities, disposal and preference isolation are host-scoped", async () => {
     const desktop = createDesktopAdapter(environment(), desktopHost());
-    const android = createAndroidAdapter(environment(), androidHost());
+    const other = createDesktopAdapter(environment(), desktopHost());
     assert.equal(desktop.kind, "desktop");
-    assert.equal(android.kind, "android");
     assert.equal(desktop.diagnostics, null);
-    assert.equal(android.window, null);
-    assert.equal(android.lifecycle, null);
-    assert.equal(android.navigation.nativeBack, null);
     assert.equal(desktop.navigation.nativeBack, null);
 
     desktop.preferences.setItem("milo.test", "desktop");
-    assert.equal(android.preferences.getItem("milo.test"), null);
+    assert.equal(other.preferences.getItem("milo.test"), null);
     desktop.dispose();
     desktop.dispose();
     await assert.rejects(desktop.lifecycle.requestQuit(), { name: "AbortError" });
+    other.dispose();
+});
+
+test("Android capabilities and diagnostics are host-scoped", async () => {
+    const android = createAndroidAdapter(environment(), androidHost());
+    assert.equal(android.kind, "android");
+    assert.equal(android.window, null);
+    assert.equal(android.lifecycle, null);
+    assert.equal(android.navigation.nativeBack, null);
     assert.equal((await android.diagnostics.probe(request())).arch, "arm64");
     android.dispose();
 });
 
 test("system theme follows the host, explicit modes override it and updates stop at disposal", () => {
     const env = environment();
-    const adapter = createAndroidAdapter(env, androidHost());
+    const adapter = createDesktopAdapter(env, desktopHost());
     const colors = [];
     const off = adapter.theme.subscribe((color) => colors.push(color));
     assert.equal(get(adapter.theme), "light");
