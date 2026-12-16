@@ -7,7 +7,7 @@
     import ListView from "../list/list-view.svelte";
     import ListItem from "../list/list-item.svelte";
 
-    let { columns, items, columnOf, keyOf, card, showCounts, empty, label, onMove, dragEnabled = false }: {
+    let { columns, items, columnOf, keyOf, card, showCounts, empty, label, onMove, dragEnabled = false, columnActions }: {
         columns: readonly { value: K; label: string; count?: number }[];
         items: readonly T[];
         columnOf: (item: T) => K;
@@ -17,6 +17,7 @@
         empty?: string;
         label?: string;
         dragEnabled?: boolean;
+        columnActions?: Snippet<[K]>;
         onMove?: (item: T, column: K, anchor?: T, placement?: DropPlacement) => void;
     } = $props();
     let cards = $derived(groupBy(items, columnOf));
@@ -33,7 +34,9 @@
         <section aria-labelledby={heading}
             ondragover={(event) => drag.over(event, movable)}
             ondrop={(event) => drag.drop(event, movable, (source) => onMove?.(source, value))}>
-            <SectionHeader titleId={heading} {title} count={showCounts ? count ?? itemsInColumn.length : undefined} />
+            <SectionHeader titleId={heading} {title} count={showCounts ? count ?? itemsInColumn.length : undefined}>
+                {#snippet actions()}{@render columnActions?.(value)}{/snippet}
+            </SectionHeader>
             {#if itemsInColumn.length}
                 <ListView items={itemsInColumn} {keyOf}>
                     {#snippet row(item)}

@@ -20,7 +20,8 @@ domain-independent. The schema is migrated by the existing SDK migration helper.
 
 The existing editor still writes the project name through the save action.
 Project creation and task saving use one transaction. Task responses now also
-include projectId (read-only at this stage). List requests can filter by projectId
+include projectId. New tasks may use that ID directly; existing editor updates
+continue to use the project name. List requests can filter by projectId
 or by the existing project name. The projects query remains compatible.
 
 The new projectCatalog and statusCatalog queries expose stable project identities
@@ -92,3 +93,17 @@ when both apply). Project management remains in Settings, and view creation
 remains in the task list toolbar. Sidebar uses common persisted expansion,
 selection and scroll state, refresh and feedback. Manual reordering is disabled
 in scoped views. Scope is applied server-side before pagination.
+
+## Compact task collection UX
+
+Desktop list and board share CompactTask: concise status and priority menus,
+label chips, due-date actions (today/clear), an overflow menu and a title context menu. Subtasks are identified
+and can navigate to their parent; the full tree is not yet rendered. Selection
+uses shared view components, is bounded to 64 loaded tasks and resets on filter
+changes. The patch action changes status, priority or due date atomically with
+revision checks, without rewriting notes or label assignments. Manual reordering
+is disabled during selection. Quick add uses the existing save action and
+inherits project (by stable ID), status, priority, label and Today defaults. Quick add is
+hidden in search, Overdue and Upcoming rather than inventing a deadline.
+Board exposes an optional generic columnActions snippet. Android-specific
+presentation is unchanged. No schema migration or new dependency is required.

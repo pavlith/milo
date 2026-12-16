@@ -1,10 +1,14 @@
 <script lang="ts">
+    import CompactTask from "./compact-task.svelte";
+    import PropertyMenu from "./task-property-menu.svelte";
+    import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
+    import { selectPage, reconcileSelection, resolveSelection } from "@milo-platform/view/selection";
+    import Plus from "@lucide/svelte/icons/plus";
     import { Input } from "@milo-platform/ui/input";
     import LabelChips from "./label-chips.svelte";
-    import { EntityLink } from "@milo-platform/view/presentation";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
-    import { onMount, untrack } from "svelte";
+    import { onMount, tick, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { SearchInput } from "@milo-platform/ui/search-input";
     import { ListView, ListItem, GroupedList } from "@milo-platform/view/list";
@@ -13,7 +17,7 @@
     import { CollectionView } from "@milo-platform/plugin-ui/view";
     import { DirectoryToolbar } from "@milo-platform/view/layout";
     import { paged } from "@milo-platform/view/pagination";
-    import { filters, builtinStatuses, statusResource, statusLabel, priorities, savedViewID, savedViewResource, viewGroups, taskScopes, scopeResource, projectResourceID, type TaskScope, type ViewConfig, type ViewGroup, type SavedView, type Project, type Label, type StatusDefinition, type Filters, type Status, type Task, type TaskClient } from "./client";
+    import { filters, builtinStatuses, statusResource, statusLabel, priorities, savedViewID, savedViewResource, viewGroups, taskScopes, scopeResource, projectResourceID, localDate, maxTaskSelection, type PatchField, type TaskScope, type ViewConfig, type ViewGroup, type SavedView, type Project, type Label, type StatusDefinition, type Filters, type Status, type Task, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
     let { client, locale, resource = "all", mobile = false, onTitle, onDataChanged, onChanged }: {
@@ -63,10 +67,18 @@
     let warning = $state(false);
     let acting = $state(false);
     let moveWarning = $state(false);
+    let selected = $state<string[]>([]);
+    let quickOpen = $state(false);
+    let quickTitle = $state("");
+    let quickStatus = $state("");
+    let quickInput = $state<HTMLInputElement | null>(null);
+    let quickFailed = $state(false);
     const tasks = paged((after, signal) => client.list($state.snapshot(query), after, signal), "", (task: Task) => task.id);
     const drag = createCollectionDrag<Task>();
+    const quickAvailable = $derived(query.scope !== "upcoming" && query.scope !== "overdue" && !query.search.trim() && (!query.status || scopedStatusOptions.some(item => item.value === query.status)));
+    const selectedTasks = $derived(resolveSelection(tasks.items, selected, task => task.id));
     const orderFiltered = $derived(!!(query.search.trim() || query.scope || query.project || query.projectId || query.priority || query.labelId || query.parent));
-    const manual = $derived(!mobile && (layout === "board" || groupBy === "none") && query.sort === "manual" && !orderFiltered && !acting && !tasks.loading);
+    const manual = $derived(!mobile && (layout === "board" || groupBy === "none") && query.sort === "manual" && !orderFiltered && !acting && !tasks.loading && !selected.length);
     let statusOptions = $derived(definitions.map(({ id }) => ({ value: id, label: statusLabel(id, definitions, t) })));
     let scopedStatusOptions = $derived(statusOptions.filter(option => {
         const category = definitions.find(item => item.id === option.value)?.category;
@@ -77,8 +89,16 @@
     $effect(() => {
         query.search; query.project; query.projectId; query.status; query.priority; query.sort; query.labelId; query.scope;
         if (!viewReady || viewMissing || projectMissing) return;
-        untrack(() => { tasks.invalidate(true); void tasks.refresh(); });
+        untrack(() => { selected = []; quickOpen = false; tasks.invalidate(true); void tasks.refresh(); });
         return () => tasks.invalidate();
+    });
+    $effect(() => {
+        if (tasks.loading || !tasks.loaded || tasks.failed) return;
+        const available = new Set(tasks.items.map(task => task.id));
+        untrack(() => {
+            const next = reconcileSelection(selected, available);
+            if (next.length !== selected.length) selected = next;
+        });
     });
     $effect(() => {
         if (viewID) {
@@ -233,6 +253,53 @@
     }
     const change = (task: Task, next: Status) => void run(async () => { await client.status(task, next); onChanged?.(); }, true);
 
+    async function patch(items: readonly Task[], field: PatchField, value: string, bulk = false) {
+        if (acting || tasks.loading || tasks.failed || !items.length) return;
+        if (bulk && items.length !== selected.length) return;
+        acting = true;
+        warning = false;
+        try {
+            await client.patch(items, field, value);
+            if (bulk) selected = [];
+            onChanged?.();
+        } catch { warning = true; }
+        finally {
+            try { await tasks.refresh(); }
+            finally { acting = false; }
+        }
+    }
+
+    async function openQuick(status = "") {
+        if (acting || !quickAvailable) return;
+        quickStatus = status || query.status || (query.scope === "completed" ? "done" : "todo");
+        if (!scopedStatusOptions.some(item => item.value === quickStatus)) quickStatus = scopedStatusOptions[0]?.value ?? "todo";
+        quickFailed = false;
+        quickOpen = true;
+        viewForm = false;
+        deletePending = false;
+        await tick();
+        quickInput?.focus();
+    }
+
+    async function addQuick() {
+        const title = quickTitle.trim();
+        if (!title || acting || !quickAvailable || !scopedStatusOptions.some(item => item.value === quickStatus)) return;
+        const project = projects.find(item => item.id === query.projectId);
+        if (query.projectId && !project) { quickFailed = true; return; }
+        const due = query.scope === "today" ? localDate() : "";
+        acting = true;
+        quickFailed = false;
+        try {
+            await client.quickCreate(title, { projectId: project?.id, status: quickStatus,
+                priority: query.priority || "normal", labelIds: query.labelId ? [query.labelId] : [], due });
+            quickTitle = "";
+            quickOpen = false;
+            onChanged?.();
+            await tasks.refresh();
+        } catch { quickFailed = true; }
+        finally { acting = false; }
+    }
+
     async function move(task: Task, status: string, anchor?: Task, placement?: DropPlacement) {
         if (!manual || task.id === anchor?.id) return;
         acting = true;
@@ -287,6 +354,31 @@
                 <FilterChips label={t("filters")} filters={activeFilters} removeLabel={label => t("removeFilter") + " · " + label}
                     resetLabel={t("resetFilters")} reset={resetFilters} onRemove={removeFilter} />
             {/if}
+            {#if !mobile && selected.length}
+                <SelectionToolbar label={t("selectTasks")} count={selected.length} limit={maxTaskSelection}
+                    selectedLabel={count => t("selectedTasks") + ": " + count} selectLabel={t("selectLoaded")} clearLabel={t("clearSelection")}
+                    selectPage={() => { selected = selectPage(tasks.items, task => task.id, maxTaskSelection); }} clear={() => { selected = []; }}
+                    disabled={tasks.loading || tasks.failed} busy={acting}>
+                    {#snippet actions(disabled)}
+                        <PropertyMenu label={t("setStatus")} options={statusOptions} {disabled} change={value => { void patch(selectedTasks, "status", value, true); }} />
+                        <PropertyMenu label={t("setPriority")} options={priorityOptions} {disabled} change={value => { void patch(selectedTasks, "priority", value, true); }} />
+                        <PropertyMenu label={t("setDue")} options={[{ value: localDate(), label: t("today") }, { value: "", label: t("clearDue") }]}
+                            {disabled} change={value => { void patch(selectedTasks, "due", value, true); }} />
+                    {/snippet}
+                </SelectionToolbar>
+                <small>{t("selectionHelp")}</small>
+            {/if}
+            {#if !mobile && quickOpen}
+                <form class="task-order-actions" onsubmit={event => { event.preventDefault(); void addQuick(); }}>
+                    <Input bind:ref={quickInput} type="text" bind:value={quickTitle} placeholder={t("quickTitle")} aria-label={t("quickTitle")}
+                        maxlength={220} required disabled={acting} />
+                    <ValueSelector label={t("status")} value={quickStatus} options={scopedStatusOptions.filter(item => !query.status || query.status === item.value)}
+                        change={value => { quickStatus = value; }} disabled={acting} />
+                    <Button type="submit" variant="primary" disabled={acting || !quickTitle.trim()}>{t("new")}</Button>
+                    <Button variant="outline" disabled={acting} onclick={() => { quickOpen = false; quickTitle = ""; }}>{t("cancel")}</Button>
+                </form>
+                {#if quickFailed}<ErrorState message={t("actionFailed")} />{/if}
+            {/if}
             {#if !mobile && viewForm}
                 <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); void saveCurrent(!view); }}>
                     <label>{t("viewName")}<Input type="text" bind:value={viewName} maxlength={120} required disabled={acting} /></label>
@@ -316,7 +408,14 @@
         {#if layout === "board" && tasks.items.length}
             <Board columns={scopedStatusOptions.filter(({ value }) => !query.status || query.status === value)}
                 items={tasks.items} columnOf={(task) => task.status} keyOf={(task) => task.id} card={item} label={t("board")} showCounts empty={t("empty")}
-                dragEnabled={manual} onMove={(task, status, anchor, placement) => { void move(task, status, anchor, placement); }} />
+                dragEnabled={manual} onMove={(task, status, anchor, placement) => { void move(task, status, anchor, placement); }}>
+                {#snippet columnActions(status)}
+                    {#if !mobile && quickAvailable}
+                        <Button variant="ghost" size="icon-xs" aria-label={t("addInColumn") + " · " + statusLabel(status, definitions, t)}
+                            title={t("addInColumn")} disabled={acting} onclick={() => openQuick(status)}><Plus aria-hidden="true" /></Button>
+                    {/if}
+                {/snippet}
+            </Board>
         {:else if tasks.items.length && groupBy !== "none"}
             <GroupedList items={tasks.items} group={groupKey} title={groupTitle} keyOf={(task) => task.id} row={taskRow} />
         {:else if tasks.items.length}
@@ -326,7 +425,7 @@
     {/if}
 </section>
 {#snippet taskRow(task: Task)}
-    <ListItem class="plugin-list-row" interactive draggable={manual}
+    <ListItem class={mobile ? "plugin-list-row" : "task-list-row"} interactive separator={!mobile} draggable={manual}
         ondragstart={(event) => { if (manual && event.target === event.currentTarget) drag.start(event, task, manual); }}
         ondragend={drag.end}
         ondragover={(event) => drag.over(event, manual)}
@@ -338,17 +437,15 @@
 {#snippet item(task: Task)}
     {#if mobile}
         <Button class="plugin-grow" variant="ghost" onclick={() => run(() => client.open(task.id))}>{task.title}</Button>
+        <small>{[task.project, t(task.priority), task.due ? new Intl.DateTimeFormat(locale, { timeZone: "UTC" }).format(new Date(task.due)) : ""].filter(Boolean).join(" · ")}</small>
+        <LabelChips labels={labels.filter(label => task.labelIds.includes(label.id))} />
+        <ValueSelector label={t("status")} value={task.status} options={statusOptions} disabled={acting} change={(status) => change(task, status)} />
     {:else}
-        <EntityLink class="plugin-grow" onclick={() => run(() => client.open(task.id))}>{task.title}</EntityLink>
-    {/if}
-    <small>{[task.project, t(task.priority), task.due ? new Intl.DateTimeFormat(locale, { timeZone: "UTC" }).format(new Date(task.due)) : ""].filter(Boolean).join(" · ")}</small>
-    <LabelChips labels={labels.filter(label => task.labelIds.includes(label.id))} />
-    <ValueSelector label={t("status")} value={task.status} options={statusOptions} disabled={acting} change={(status) => change(task, status)} />
-    {#if !mobile && query.sort === "manual" && !orderFiltered && (layout === "board" || groupBy === "none")}
-        <div class="task-order-actions">
-            <Button variant="ghost" disabled={!manual || !neighbor(task, -1)} onclick={() => step(task, -1)}>{t("moveUp")}</Button>
-            <Button variant="ghost" disabled={!manual || !neighbor(task, 1)} onclick={() => step(task, 1)}>{t("moveDown")}</Button>
-        </div>
+        <CompactTask {task} {locale} {definitions} {labels} bind:selected disabled={acting || tasks.loading || tasks.failed}
+            board={layout === "board"} open={() => run(() => client.open(task.id))} openParent={() => run(() => client.open(task.parent))}
+            createChild={() => run(() => client.create(task.id))}
+            patch={(field, value) => { void patch([task], field, value); }}
+            canUp={manual && !!neighbor(task, -1)} canDown={manual && !!neighbor(task, 1)} move={direction => step(task, direction)} />
     {/if}
 {/snippet}
 
@@ -360,7 +457,8 @@
     <Button variant="primary" onclick={() => run(() => query.projectId ? client.createInProject(query.projectId) : query.scope === "today" ? client.createToday() : client.create())}>{t("new")}</Button>
     <Button variant="ghost" disabled={tasks.loading} onclick={() => tasks.refresh()}>{t("refresh")}</Button>
     {#if !mobile}
-        <Button variant="outline" disabled={acting} onclick={() => { viewName = view?.name ?? ""; viewForm = !viewForm; deletePending = false; }}>{t("saveView")}</Button>
+        {#if quickAvailable}<Button variant="outline" disabled={acting} onclick={() => openQuick()}>{t("quickCreate")}</Button>{/if}
+        <Button variant="outline" disabled={acting} onclick={() => { quickOpen = false; viewName = view?.name ?? ""; viewForm = !viewForm; deletePending = false; }}>{t("saveView")}</Button>
         {#if view}
             <Button variant="ghost" disabled={acting} onclick={() => { deletePending = true; viewForm = false; }}>{t("deleteView")}</Button>
             <Button variant="ghost" disabled={acting || viewLoading} onclick={() => { viewForm = false; deletePending = false; viewWarning = false; void loadView(); }}>{t("discard")}</Button>
@@ -405,5 +503,5 @@
 
 <style>
     .task-order-actions { display: flex; flex-wrap: wrap; gap: var(--milo-space-1); }
-    :global(.plugin-list-row[draggable="true"]) { cursor: grab; }
+    :global(.task-list-row[draggable="true"]) { cursor: grab; }
 </style>

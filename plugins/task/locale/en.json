@@ -117,5 +117,22 @@
     "projectMissing": "This project is unavailable.",
     "emptyProjects": "No projects yet.",
     "emptyViews": "No saved views yet.",
-    "sidebarFailed": "Could not load projects and saved views."
+    "sidebarFailed": "Could not load projects and saved views.",
+    "patchTasks": "Change task properties",
+    "selectTask": "Select task",
+    "selectTasks": "Select tasks",
+    "selectLoaded": "Select loaded tasks",
+    "clearSelection": "Clear selection",
+    "selectedTasks": "Selected",
+    "taskMenu": "Task actions",
+    "setStatus": "Set status",
+    "setPriority": "Set priority",
+    "setDue": "Set due date",
+    "clearDue": "Clear due date",
+    "quickCreate": "Quick add",
+    "quickTitle": "Task title",
+    "addInColumn": "Add task to column",
+    "noDue": "No due date",
+    "subtask": "Subtask",
+    "selectionHelp": "Only loaded tasks are selected. Changes apply atomically."
 }

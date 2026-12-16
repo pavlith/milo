@@ -168,6 +168,12 @@
                 "title": "Delete view",
                 "titleKey": "deleteView",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.patch",
+                "title": "Change task properties",
+                "titleKey": "patchTasks",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [

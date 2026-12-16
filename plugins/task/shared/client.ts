@@ -11,6 +11,8 @@ export const labelColors = ["gray", "red", "orange", "green", "blue", "purple"] 
 export type LabelColor = typeof labelColors[number];
 export type Label = { id: string; name: string; color: LabelColor };
 export const maxTaskLabels = 32;
+export const maxTaskSelection = 64;
+export type PatchField = "status" | "priority" | "due";
 export type Project = { id: string; name: string };
 export const statusCategories = ["backlog", "unstarted", "started", "completed", "cancelled"] as const;
 export type StatusCategory = typeof statusCategories[number];
@@ -31,7 +33,7 @@ export function statusResource(value: string) {
     return builtinStatus(value) || validResourceID(value) ? value : "";
 }
 export type Task = Ref & {
-    // projectId is returned by the store; the existing editor saves by project name.
+    // New tasks may specify a stable projectId; existing editor updates save by name.
     projectId?: string;
     labelIds: string[];
     parent: string; title: string; notes: string; project: string; status: Status; priority: Priority; due: string; updated: number;
@@ -113,6 +115,9 @@ export function taskClient(transport: OwnedTransport) {
         status: (task: Ref, status: Status) => mutate("status", { ...ref(task), status }),
         move: (task: Ref, status: string, placement: "before" | "after" | "end", anchor?: Ref) =>
             mutate("move", { ...ref(task), status, placement, anchor: anchor ? ref(anchor) : undefined }),
+        patch: (tasks: readonly Ref[], field: PatchField, value: string) => mutate("patch", { tasks: tasks.map(ref), field, value }),
+        quickCreate: (title: string, defaults: Partial<Pick<Task, "projectId" | "status" | "priority" | "due" | "labelIds">>) =>
+            mutate("save", { ...newTask(resourceID()), ...defaults, title }),
         remove: (task: Ref) => mutate("delete", ref(task)),
         open: (id: string) => open("open", id),
         create: (parent = "") => open("open", "new:" + resourceID() + (parent ? ":" + parent : "")),

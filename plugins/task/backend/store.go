@@ -109,9 +109,25 @@ func (s *Store) Save(ctx context.Context, task Task) error {
 		if err := validateStatus(ctx, tx, task.Status); err != nil {
 			return err
 		}
-		projectID, err := resolveProject(ctx, tx, task.Project)
-		if err != nil {
-			return err
+		var projectID string
+		if task.Revision == 0 && task.ProjectID != "" {
+			// Quick creation uses the stable project identity, never an old name.
+			if !local.ValidID(task.ProjectID) {
+				return local.Invalid()
+			}
+			if err := tx.QueryRowContext(ctx, "SELECT id FROM projects WHERE id=?", task.ProjectID).Scan(&projectID); err != nil {
+				if errors.Is(err, sql.ErrNoRows) {
+					return local.Unavailable()
+				}
+				return err
+			}
+		} else {
+			// Existing name-based editor updates stay backward compatible.
+			var err error
+			projectID, err = resolveProject(ctx, tx, task.Project)
+			if err != nil {
+				return err
+			}
 		}
 		now := time.Now().UnixMilli()
 		args := []any{task.Title, strings.ToLower(task.Title), task.Notes, projectID,

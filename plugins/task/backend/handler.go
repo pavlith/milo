@@ -31,6 +31,7 @@ func Handler() milo.Handler {
 			"move":           local.ActionJSON((*Store).Move),
 			"view-save":      local.ActionJSON((*Store).SaveView),
 			"view-delete":    local.ActionJSON((*Store).DeleteView),
+			"patch":          local.ActionJSON((*Store).PatchTasks),
 		},
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
 			"list":        local.DataJSON((*Store).List),
