@@ -21,7 +21,7 @@
     let destination = $state("root");
     let destinationRoot = $state("root");
     const crossCopyAllowed = $derived(operation === "copy" && entries.length > 0 && entries.every(item =>
-        item.kind === "file" && !item.trashed && item.size >= 0 && item.size <= 16 * 1024 * 1024));
+        !item.trashed && (item.kind === "folder" || (item.kind === "file" && item.size >= 0 && item.size <= 16 * 1024 * 1024))));
     const crossCopy = $derived(rootFor(destination) !== rootFor(entries[0]?.id ?? parent));
     let name = $state("");
     let open = $state(false);

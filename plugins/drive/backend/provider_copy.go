@@ -64,11 +64,26 @@ func (d *desktopDrive) runProviderCopy(ctx context.Context, job *transfer) error
 	d.mu.Lock()
 	job.Name, job.Total = item.Name, int64(item.Size)
 	d.mu.Unlock()
-	return copyProviderFile(ctx, source, destination, item, Ref{ID: job.resource, Revision: job.revision}, job.destination, func(n int64) {
+	ref := Ref{ID: job.resource, Revision: job.revision}
+	report := func(n int64) {
 		d.mu.Lock()
 		job.Done = n
 		d.mu.Unlock()
-	})
+	}
+	if item.Kind != "folder" {
+		return copyProviderFile(ctx, source, destination, item, ref, job.destination, report)
+	}
+	if item.ID != ref.ID || item.Revision != ref.Revision {
+		return failure("fileChanged")
+	}
+	plan, total, err := planProviderTree(ctx, source, item)
+	if err != nil {
+		return err
+	}
+	d.mu.Lock()
+	job.Total = total
+	d.mu.Unlock()
+	return copyProviderTree(ctx, source, destination, plan, job.destination, report)
 }
 
 func copyProviderFile(ctx context.Context, source, destination fileProvider, item Entry, ref Ref, parent string, report func(int64)) error {

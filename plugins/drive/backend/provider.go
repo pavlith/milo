@@ -257,7 +257,12 @@ func (p localProvider) apply(ctx context.Context, op fileOperation, ref Ref) (*E
 	}
 	switch op.Operation {
 	case "mkdir":
-		return nil, localConflict(p.store.Folder(ctx, Location{Ref: Ref{ID: randomID()}, Parent: parent, Name: op.Name}))
+		id := randomID()
+		if err := p.store.Folder(ctx, Location{Ref: Ref{ID: id}, Parent: parent, Name: op.Name}); err != nil {
+			return nil, localConflict(err)
+		}
+		item, err := p.entry(ctx, id)
+		return &item, err
 	case "move", "rename", "copy":
 		entry, err := p.store.Get(ctx, ref.ID)
 		if err != nil {

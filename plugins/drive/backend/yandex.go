@@ -442,6 +442,15 @@ func (y *yandexProvider) apply(ctx context.Context, op fileOperation, ref Ref) (
 			return nil, err
 		}
 	}
+	if op.Operation == "mkdir" {
+		value := params.Get("path")
+		ids, err := y.pathIDs(ctx, []string{value})
+		if err != nil {
+			return nil, err
+		}
+		item, err := y.entry(ctx, ids[value])
+		return &item, err
+	}
 	if op.Operation == "publish" {
 		item, err := y.entry(ctx, ref.ID)
 		return &item, err

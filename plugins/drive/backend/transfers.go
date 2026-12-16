@@ -222,6 +222,8 @@ func (d *desktopDrive) scheduleLocked() {
 		switch {
 		case err == nil:
 			next.State = "completed"
+		case errors.Is(err, failure("copyPartial")):
+			next.State, next.Error = "failed", reason(err)
 		case ctx.Err() == context.Canceled:
 			next.State = "cancelled"
 		default:
@@ -243,6 +245,10 @@ func (d *desktopDrive) transferCommand(id, command string) error {
 		case command == "cancel" && job.State == "queued":
 			job.State = "cancelled"
 		case command == "retry" && job.State == "failed":
+			if job.Error == "copyPartial" {
+				d.mu.Unlock()
+				return errUnsupported
+			}
 			if job.Direction == "copy" {
 				job.State = "queued"
 				d.scheduleLocked()
