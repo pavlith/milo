@@ -70,6 +70,8 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     onDataChanged: (listener: () => void) => () => void;
     /** Report close protection for the current dialog. */
     setDialogStatus: (dirty: boolean, saving: boolean) => void;
+    /** Report preferred dialog content height in CSS pixels; the host clamps it to the viewport. */
+    setDialogHeight: (height: number) => void;
     requestDialogClose: () => void;
     /** Close the current dialog after a successful operation. */
     completeDialog: () => void;
@@ -227,6 +229,10 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                     },
                     setDialogStatus(dirty, saving) {
                         if (dialog) surfaceMessage("milo.dialog.status", { dirty, saving });
+                    },
+                    setDialogHeight(height) {
+                        if (dialog && Number.isFinite(height) && height > 0)
+                            surfaceMessage("milo.dialog.height", { height: Math.round(height) });
                     },
                     requestDialogClose() {
                         if (dialog) surfaceMessage("milo.dialog.close");
