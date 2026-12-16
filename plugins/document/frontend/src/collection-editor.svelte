@@ -3,11 +3,13 @@
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
     import { Toolbar } from "@milo-platform/ui/toolbar";
+    import { groupBy } from "@milo-platform/view/grouping";
+    import ViewOptions from "./collection-view-options.svelte";
     import { DataTable, type TableColumn } from "@milo-platform/view/table";
     import { resourceID, validResourceID } from "@milo-platform/plugin-ui/workspace";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
     import { owner, type DocumentClient } from "./client";
-    import { propertyKinds, validCellValue, type Collection, type CollectionClient, type CollectionProperty, type PropertyKind, type CellValue, type RecordWrite } from "./collections";
+    import { propertyKinds, validCellValue, type Collection, type CollectionClient, type CollectionProperty, type PropertyKind, type CellValue, type RecordWrite, type RecordView } from "./collections";
     import { readCollectionPage, type CollectionRow } from "./collection-page";
     import { translator, type Locale } from "./i18n";
 
@@ -23,6 +25,10 @@
     let currentResource = initial;
     let collection = $state.raw<Collection>();
     let rows = $state.raw<CollectionRow[]>([]);
+    let view = $state.raw<RecordView>();
+    let viewReset = $state(false);
+    let viewVersion = $state(0);
+    let groups = $derived(view?.group ? [...groupBy(rows, row => view!.group === "title" ? row.title : row.values[view!.group] ?? null)] : []);
     let cursor = $state("");
     let next = $state("");
     let busy = $state(true);
@@ -57,6 +63,10 @@
             if (!canonicalFailed) currentResource = id;
         } catch { canonicalFailed = true; }
     }
+    function applyView(value: RecordView | undefined) {
+        if (busy || blocked || draft) return;
+        view = value; viewReset = false; void load("");
+    }
     async function load(after = "", discard = false) {
         if (!validResourceID(id)) { missing = true; busy = false; return; }
         scope?.abort();
@@ -73,9 +83,14 @@
                 else missing = true;
                 return;
             }
-            // A page cursor belongs to a particular collection revision.
+            // A deleted property invalidates its view; never silently reinterpret it.
+            const fields = new Set(["title", ...item.properties.map(property => property.id)]);
+            if (view && [view.filter?.field, ...view.sort.map(sort => sort.field), view.group].some(field => field && !fields.has(field))) {
+                view = undefined; viewReset = true; viewVersion++; after = "";
+            }
+            // A page cursor belongs to a particular collection revision and view.
             const effective = collection?.revision === item.revision ? after : "";
-            const page = await readCollectionPage(client, item, effective, request.signal);
+            const page = await readCollectionPage(client, item, effective, request.signal, view);
             if (!alive || request.signal.aborted) return;
             collection = item; rows = page.rows; next = page.next; cursor = effective;
             onTitle({en:item.title,ru:item.title});
@@ -166,6 +181,10 @@
     {#if collection}
         <h2>{collection.title}</h2>
         <p class="address">milo://{owner}/collection/{collection.id}</p>
+        {#key viewVersion}
+            <ViewOptions {collection} {locale} {view} disabled={locked && !failed || busy || blocked || !!draft} onApply={applyView} />
+        {/key}
+        {#if viewReset}<p role="status">{t("viewResetSchema")}</p>{/if}
         <details>
             <summary>{t("properties")}</summary>
             {#each collection.properties as property (property.id)}
@@ -220,7 +239,24 @@
         </section>
     {/if}
     {#if collection && !failed && !missing}
-        <DataTable items={rows} {columns} keyOf={(row) => row.id} aria-label={collection.title} minWidth="32rem" sticky
+        {#if view?.group}
+            <p role="status">{t("viewPageGroup")}</p>
+            {#each groups as [key, items] (key)}
+                <h3>{label(key)}</h3>
+                {@render table(items)}
+            {/each}
+        {:else}
+            {@render table(rows)}
+        {/if}
+        {#if !rows.length && !busy}<p role="status">{t(view ? "viewNoResults" : "recordEmpty")}</p>{/if}
+        <div class="controls">
+            <Button size="sm" variant="outline" disabled={locked || !cursor} onclick={() => load("")}>{t("previous")}</Button>
+            <Button size="sm" variant="outline" disabled={locked || !next} onclick={() => load(next)}>{t("nextPage")}</Button>
+        </div>
+    {/if}
+</div>
+{#snippet table(items: CollectionRow[])}
+        <DataTable items={items} {columns} keyOf={(row) => row.id} aria-label={collection?.title ?? t("collections")} minWidth="32rem" sticky
             actions={{label:t("actions"),render:rowActions}}>
             {#snippet cell(row, column)}
                 {#if column.id === "title"}
@@ -233,13 +269,7 @@
                 {/if}
             {/snippet}
         </DataTable>
-        {#if !rows.length && !busy}<p role="status">{t("recordEmpty")}</p>{/if}
-        <div class="controls">
-            <Button size="sm" variant="outline" disabled={locked || !cursor} onclick={() => load("")}>{t("previous")}</Button>
-            <Button size="sm" variant="outline" disabled={locked || !next} onclick={() => load(next)}>{t("nextPage")}</Button>
-        </div>
-    {/if}
-</div>
+{/snippet}
 {#snippet rowActions(row: CollectionRow)}
     {#if row.blockId}<Button size="sm" variant="ghost" disabled={busy} onclick={() => openBlock(row)}>{t("openBlock")}</Button>{/if}
     <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",target:"record",row})}>{t("recordDelete")}</Button>

@@ -1,13 +1,16 @@
 import { ownedClient, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
 import { owner, type Ref, type Summary } from "./client";
 
-import { normalizeCellChanges, type PropertyKind, type CellChange } from "./cell-values";
+import { normalizeCellChanges, type PropertyKind, type CellChange, type CellValue } from "./cell-values";
 export { propertyKinds, validCellValue, normalizeCellValue, normalizeCellChanges } from "./cell-values";
 export type { PropertyKind, CellValue, CellChange } from "./cell-values";
 export type CollectionProperty = { id: string; name: string; kind: PropertyKind; position: number };
 export type Collection = Summary & { properties: CollectionProperty[] };
 export type CollectionPage = { items: Summary[]; next: string };
 export type CollectionRecord = Summary & { collectionId: string; collectionRevision: number; blockId: string };
+export type ViewOperator = "eq" | "neq" | "lt" | "gt" | "contains" | "empty" | "not-empty";
+export type ViewSort = { field: string; direction: "ascending" | "descending" };
+export type RecordView = { filter?: { field: string; operator: ViewOperator; value: CellValue }; sort: ViewSort[]; group: string };
 export type RecordPage = { items: CollectionRecord[]; next: string };
 export type CellPage = { items: CellChange[]; next: string };
 export type RecordWrite = { id: string; revision: number; title: string; blockId: string };
@@ -28,6 +31,8 @@ export function collectionClient(transport: OwnedTransport) {
             mutate("property-delete", { id, revision, propertyId }),
         records: ({ id, revision }: Ref, search = "", after = "", signal?: AbortSignal) =>
             query<RecordPage>("record-list", { id, revision, search, after }, signal),
+        viewRecords: ({ id, revision }: Ref, view: RecordView, after = "", signal?: AbortSignal) =>
+            query<RecordPage>("record-view", { id, revision, view, after }, signal),
         record: (id: string, signal?: AbortSignal) => query<CollectionRecord | null>("record-get", { id }, signal),
         cells: ({ id, revision }: Ref, recordId: string, after = "", signal?: AbortSignal) =>
             query<CellPage>("record-cells", { id, revision, recordId, after }, signal),

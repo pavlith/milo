@@ -369,3 +369,27 @@ Reference input accepts canonical URIs; richer resource pickers, persisted
 views, filtering/sorting/grouping, rollups, embedded collection nodes and
 automatic block-title synchronization are follow-up stages. Browser/IPC,
 Svelte build, packaging and end-to-end acceptance still require verification.
+
+## D03e.1 — revision-bound collection view queries
+
+The new record-view endpoint applies a typed filter, up to three ordered
+sort keys and an optional grouping key to the entire live collection in
+SQLite before fetching a bounded 24-row page. All field IDs are resolved
+against the live schema in the same read transaction; SQL expressions and
+operators are generated from an allowlist and values are bound parameters.
+Null is distinct from false, zero and empty text. Null sorts last in either
+direction; group order is ascending, with missing values last. Comparisons
+and substring matching are case-sensitive. Numeric/date inequalities are
+supported; equality is typed. The title field is synthetic and cannot be null.
+
+Pagination uses a bounded offset with a digest of collection ID, revision
+and query specification, rejecting reuse with another view or revision.
+The existing cell-page protocol remains unchanged. The editor offers one
+filter, two sort keys and grouping through explicit Apply/Reset controls,
+using the shared table and grouping helper. A group can span pages and is
+labeled as such. Property deletion resets an affected view rather than
+silently reinterpreting it.
+
+This stage does not persist named views, change column order/visibility,
+or add board/list/grid layouts. Those are D03e.2 and later. No migration
+or dependencies are added. Go tests and frontend acceptance must run in CI.
