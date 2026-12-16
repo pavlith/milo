@@ -99,6 +99,8 @@
     "editorBookmarkCopy": "Копировать ссылку",
     "editorBookmarkCopied": "Скопировано",
     "editorBookmarkCopyFailed": "Не удалось скопировать",
+    "editorBookmarkOpen": "Открыть в браузере",
+    "editorBookmarkOpenFailed": "Не удалось открыть ссылку",
     "callout": "Выносная заметка",
     "divider": "Разделитель",
     "quote": "Цитата",

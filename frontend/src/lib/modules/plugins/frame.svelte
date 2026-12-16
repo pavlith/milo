@@ -265,6 +265,7 @@
                         "integration.available",
                         "integration.call",
                         "file.save",
+                        "browser.open",
                         "settings.open",
                         "resource.close",
                         "resource.canonicalize",

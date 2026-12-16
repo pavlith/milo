@@ -99,6 +99,8 @@
     "editorBookmarkCopy": "Copy link",
     "editorBookmarkCopied": "Copied",
     "editorBookmarkCopyFailed": "Copy failed",
+    "editorBookmarkOpen": "Open in browser",
+    "editorBookmarkOpenFailed": "Could not open link",
     "callout": "Callout",
     "divider": "Divider",
     "quote": "Quote",

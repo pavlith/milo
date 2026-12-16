@@ -3,6 +3,7 @@ import { BridgeError, type ActionReference } from "@milo-platform/plugin-ui";
 
 export type OwnedTransport = {
     integrations?: PluginIntegrations;
+    openExternal?: (url: string, signal?: AbortSignal) => Promise<boolean>;
     query: <T>(id: string, input: Record<string, unknown>, signal?: AbortSignal) => Promise<T>;
     invoke: (reference: ActionReference) => Promise<boolean>;
 };

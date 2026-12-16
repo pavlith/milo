@@ -10,7 +10,7 @@ import { nativePlugins } from "$lib/platform/desktop/services";
 import { Puzzle } from "@lucide/svelte";
 import type { Component } from "svelte";
 import { derived, get, writable } from "svelte/store";
-import type { LocalizedText } from "$lib/i18n";
+import { language, type LocalizedText } from "$lib/i18n";
 import type { ActiveResource, Surface } from "@milo-platform/plugin-ui";
 import { resourceID } from "@milo-platform/plugin-ui/workspace";
 import type { Activation } from "../../../../bindings/github.com/pavlith/milo/services/plugins/models";
@@ -266,6 +266,14 @@ export function connectPlugins(
                             return false;
                         }
                         const result: unknown = JSON.parse(reply.json);
+                        if (method === "browser.open") {
+                            const requested = JSON.parse(payload)?.url;
+                            if (typeof result !== "string" || requested !== result || signal.aborted) return false;
+                            return nativePlugins.openExternal(result, owner, get(language), signal, async () => {
+                                const fresh = await withSignal(signal, () => server.Call(owner, session, method, payload));
+                                return !fresh.error && JSON.parse(fresh.json) === result;
+                            });
+                        }
                         if (method === "integration.call") {
                             return resolveIntegration(server, result, signal, async (ref, target) => {
                                 // Only an authenticated integration route can hand off the originating clean

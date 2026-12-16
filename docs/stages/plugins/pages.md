@@ -146,3 +146,7 @@ Native browser opening and remote metadata retrieval require a separate authoriz
 ### Packaging limit correction
 
 CI for fc58d0f passed Pages type checking, Go tests, 29 editor/collection tests and the Wails build, then failed because the assembled Pages HTML exceeded the 1 MiB frontend package limit (approximately 1.07 MB of JS and CSS before HTML framing). The host and package tools now enforce a matching, bounded 2 MiB HTML budget. Package total, entry count, manifest, content, RPC and file transfer limits and sandbox policy remain unchanged. Boundary and parity tests cover the corrected contract.
+
+### P01c.10b.1 — Host-confirmed browser opening (verification pending)
+
+The bookmark card optionally exposes Open in browser through the shared editor callback and plugin SDK. The desktop Workbench owns a global confirmation gate, checks the UI-only browser.open grant before and after consent, and calls the native browser manager. Go validates the exact URL; no automatic request, inline navigation, remote HTML or new network privilege is introduced. Frame disposal aborts pending requests. Remote metadata and native acceptance remain pending.

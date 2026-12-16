@@ -444,3 +444,7 @@ within the same editor group while another tab is focused and uses its
 existing close confirmation. This API does not expose a remote Save/Discard
 handler; the plugin must save its own content and report success.
 It does not guarantee persistence on process termination or renderer relocation.
+
+### External browser requests
+
+The optional `browser.open` permission exposes `openExternal(url, signal?)` to an active plugin UI. The host checks a bounded HTTP(S) URL and returns an authorization only; the trusted desktop Workbench shows the plugin ID and full URL in a native confirmation dialog, checks the activation again, then opens the system browser. One confirmation is active globally. Backend processes, cancelled requests, expired activations, non-HTTP schemes and credentials are denied. No sandbox navigation, remote metadata fetch, or network grant is implied.

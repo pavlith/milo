@@ -107,6 +107,8 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     setStatusWidth: (pixels: number) => void;
     integrations: PluginIntegrations;
     saveFile: (source: string, resource: string, options: Record<string, unknown>, signal?: AbortSignal) => Promise<boolean>;
+    /** Request a host-confirmed HTTP(S) browser launch; never navigate the frame. */
+    openExternal: (url: string, signal?: AbortSignal) => Promise<boolean>;
     themePreference: () => Promise<"light" | "dark" | "system">;
     close: () => void;
 }> {
@@ -320,6 +322,7 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                     },
                     integrations: pluginIntegrations((method, params, signal) => call(method, params, method === "integration.resolve" ? Math.max(timeoutMS, 6000) : timeoutMS, signal)),
                     saveFile: (source, resource, options, signal) => call("file.save", { source, resource, options }, 120_000, signal),
+                    openExternal: (url, signal) => call("browser.open", { url }, 120_000, signal),
                     invoke: (reference) => call("action.invoke", reference),
                     query: (id, input, signal) => call("data.query", { id, input }, timeoutMS, signal),
                     themePreference: () => call("settings.theme", null),

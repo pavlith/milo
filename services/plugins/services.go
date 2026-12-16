@@ -163,6 +163,16 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 		return h.resolveResources(ctx, a, ui, params)
 	case integrationCall, integrationAvailable:
 		return h.integrate(ctx, a, ui, method == integrationAvailable, params)
+	case browserOpenGrant:
+		if !ui || !a.grant(browserOpenGrant) {
+			return nil, denied()
+		}
+		var req struct { URL string `json:"url"` }
+		if protocol.Decode(params, &req) != nil || !validExternalURL(req.URL) {
+			return nil, invalid()
+		}
+		// Authorization only. The trusted Workbench owns confirmation and launch.
+		return req.URL, nil
 	case "logger.write":
 		if !a.grant(method) {
 			return nil, denied()

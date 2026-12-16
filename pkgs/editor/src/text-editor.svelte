@@ -53,13 +53,14 @@
         mountResourceReference?: ResourceReferenceMount;
         mountResourceAttachment?: ResourceReferenceMount;
         attachmentLabels?: Record<"width" | "align" | "left" | "center" | "right" | "caption", string>;
-        bookmarkLabels?: Record<"url" | "title" | "description" | "save" | "copy" | "copied" | "copyFailed", string>;
+        bookmarkLabels?: Record<"url" | "title" | "description" | "save" | "copy" | "copied" | "copyFailed", string> & { open?: string; openFailed?: string };
+        onOpenExternal?: (url: string, signal: AbortSignal) => Promise<boolean>;
         collectionPicker?: Snippet<[(collectionId: string, viewId: string | null) => boolean, () => void]>;
         attachmentPicker?: Snippet<[(uri: string, label: string) => boolean, () => void, "attachment" | "image" | "file", File | undefined]>;
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string; attachment?: string; image?: string; file?: string; bookmark?: string; transferSingle?: string; transferPosition?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, attachmentLabels, bookmarkLabels, collectionPicker, attachmentPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, attachmentLabels, bookmarkLabels, onOpenExternal, collectionPicker, attachmentPicker }: Props = $props();
     let element: HTMLElement;
     let body: HTMLDivElement;
     let slashMenuElement = $state<HTMLDivElement>();
@@ -525,7 +526,7 @@
                     taskLabel: () => labels.taskItem,
                     toggleLabel: () => labels.toggle,
                 }, mountAttachment ? hostedResourceAttachment(mountAttachment) : undefined,
-                    hostedBookmark(() => bookmarkLabels ?? { copy: "Copy link", copied: "Copied", copyFailed: "Copy failed" })), boundedTransactions(() => { failed = true; })];
+                    hostedBookmark(() => bookmarkLabels ?? { copy: "Copy link", copied: "Copied", copyFailed: "Copy failed" }, untrack(() => onOpenExternal))), boundedTransactions(() => { failed = true; })];
                 if (untrack(() => blockLabels)) extensions.push(BlockClipboard);
                 const json = checkedContent(document);
                 instance?.destroy();
@@ -850,6 +851,7 @@
     .block-actions :global(.block-handle) { cursor: grab; }
     .editor-surface :global(.milo-bookmark) { display: grid; gap: var(--milo-space-1); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--milo-space-3); overflow-wrap: anywhere; }
     .editor-surface :global(.milo-bookmark-address) { color: var(--muted-foreground); font-size: .875em; }
+    .editor-surface :global(.milo-bookmark-actions) { display: flex; flex-wrap: wrap; gap: var(--milo-space-2); }
     .editor-surface :global(.milo-bookmark-copy) { justify-self: start; color: var(--foreground); padding: var(--milo-space-1) var(--milo-space-2); border: 1px solid var(--border); border-radius: var(--radius); }
     .attachment-layout { display: flex; flex-wrap: wrap; align-items: end; gap: var(--milo-space-2); padding: var(--milo-space-2); }
     .attachment-layout label { display: grid; gap: var(--milo-space-1); min-width: 0; }

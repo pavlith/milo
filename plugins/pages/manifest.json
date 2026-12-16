@@ -18,7 +18,8 @@
         "data.query",
         "search.register",
         "integration.provide",
-        "integration.call"
+        "integration.call",
+        "browser.open"
     ],
     "localization": {
         "en": "locale/en.json",

@@ -79,8 +79,8 @@ export function hostedResourceAttachment(mount: ResourceReferenceMount) {
     return ResourceAttachment.extend({ addNodeView() { return attachmentNodeView(mount); } });
 }
 
-export type BookmarkViewLabels = { copy: string; copied: string; copyFailed: string };
-export function hostedBookmark(labels: () => BookmarkViewLabels) {
+export type BookmarkViewLabels = { copy: string; copied: string; copyFailed: string; open?: string; openFailed?: string };
+export function hostedBookmark(labels: () => BookmarkViewLabels, open?: (url: string, signal: AbortSignal) => Promise<boolean>) {
     return Bookmark.extend({
         addNodeView() {
             return ({ node }) => {
@@ -94,9 +94,19 @@ export function hostedBookmark(labels: () => BookmarkViewLabels) {
                 const button = document.createElement("button");
                 button.type = "button";
                 button.className = "ui-focus milo-bookmark-copy";
+                const actions = document.createElement("div");
+                actions.className = "milo-bookmark-actions";
+                const launch = document.createElement("button");
+                launch.type = "button";
+                launch.className = button.className;
+                let request: AbortController | undefined;
                 let current = node, disposed = false, sequence = 0;
                 function render() {
                     sequence++;
+                    request?.abort();
+                    request = undefined;
+                    launch.disabled = false;
+                    launch.textContent = labels().open ?? "Open in browser";
                     const data = current.attrs;
                     if (!validBookmark(data)) throw Error("Invalid bookmark");
                     title.textContent = data.title || data.url;
@@ -115,22 +125,39 @@ export function hostedBookmark(labels: () => BookmarkViewLabels) {
                     } catch { message = labels().copyFailed; }
                     if (!disposed && sequence === version) button.textContent = message;
                 }
+                async function launchBrowser(event: MouseEvent) {
+                    event.stopPropagation();
+                    if (!open || request || !validBookmark(current.attrs)) return;
+                    const active = new AbortController();
+                    request = active;
+                    launch.disabled = true;
+                    try { await open(current.attrs.url, active.signal); }
+                    catch {
+                        if (!active.signal.aborted && !disposed) launch.textContent = labels().openFailed ?? "Could not open link";
+                    } finally {
+                        if (request === active) { request = undefined; launch.disabled = false; }
+                    }
+                }
                 button.addEventListener("click", copy);
-                dom.append(title, description, address, button);
+                launch.addEventListener("click", launchBrowser);
+                actions.append(button);
+                if (open) actions.append(launch);
+                dom.append(title, description, address, actions);
                 render();
                 return {
                     dom,
                     update(next) {
                         if (next.type !== node.type) return false;
+                        const changed = !next.eq(current);
                         current = next;
-                        render();
+                        if (changed) render();
                         return true;
                     },
                     selectNode() { dom.classList.add("ProseMirror-selectednode"); },
                     deselectNode() { dom.classList.remove("ProseMirror-selectednode"); },
-                    stopEvent(event) { return event.target === button; },
+                    stopEvent(event) { return event.target === button || event.target === launch; },
                     ignoreMutation() { return true; },
-                    destroy() { disposed = true; button.removeEventListener("click", copy); },
+                    destroy() { disposed = true; request?.abort(); button.removeEventListener("click", copy); launch.removeEventListener("click", launchBrowser); },
                 };
             };
         },
