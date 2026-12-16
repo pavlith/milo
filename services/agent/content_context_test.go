@@ -230,3 +230,93 @@ func TestContentNativeEgressAndHistory(t *testing.T) {
 		t.Fatal("subscription content receipt", reply, err, reads, requests.Load())
 	}
 }
+
+
+// A malformed additional passage must never reach either the outbound
+// request or the native receipt, even when the primary passage was valid.
+func TestMalformedProviderPassageNeverLeavesNativeContext(t *testing.T) {
+	s := knowledge.New(t.TempDir())
+	m := lifecycle.NewManager(slog.New(slog.DiscardHandler))
+	if err := m.Register(s.Definition()); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := m.Shutdown(context.Background()); err != nil {
+			t.Error(err)
+		}
+	})
+	ref := protocol.ResourceRef{Owner: "example.notes", Type: "block", ID: "a"}
+	scope := &lifecycle.Scope{}
+	t.Cleanup(func() { _ = scope.Close(context.Background()) })
+	owner, err := s.AttachOwner(scope, ref.Owner, func(_ context.Context, r protocol.ResourceRef) (knowledge.Resource, error) {
+		if r != ref {
+			return knowledge.Resource{}, knowledge.ErrNotFound
+		}
+		return knowledge.Resource{Ref: ref, Title: "Project", Revision: "r1"}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const private = "PRIVATE-MALFORMED-PASSAGE"
+	if err := owner.AttachContent(func(_ context.Context, q protocol.ResourceContentRequest) (protocol.ResourceContent, error) {
+		first, _ := protocol.BoundResourceFragment(q, "first", "VALID-BUT-REJECTED-PASSAGE", false)
+		second, _ := protocol.BoundResourceFragment(q, "second", private, false)
+		second.Ref.ID = "unapproved"
+		first.Additional = []protocol.ResourceContent{second}
+		return first, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		var payload struct {
+			Messages []message `json:"messages"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || len(payload.Messages) == 0 {
+			t.Error("invalid outbound request", err)
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		for _, msg := range payload.Messages {
+			if strings.Contains(msg.Content, private) || strings.Contains(msg.Content, "VALID-BUT-REJECTED-PASSAGE") {
+				t.Error("malformed content reached model")
+			}
+		}
+		var marker struct {
+			Context knowledge.ContentContext `json:"context"`
+		}
+		if err := json.Unmarshal([]byte(payload.Messages[len(payload.Messages)-1].Content), &marker); err != nil ||
+			!marker.Context.Incomplete || len(marker.Context.Contents) != 0 {
+			t.Error("expected incomplete metadata-only result", err, marker)
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"Hello"}}]}`))
+	}))
+	defer server.Close()
+	w := &Workbench{endpoint: server.URL, model: "test", client: server.Client(), knowledge: s}
+	c := contentCompletion(t)
+	c.ResourceContext.Relations = false
+	c.ResourceContext.Scope = c.ResourceContext.Scope[:1]
+	raw, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, err := w.Complete(t.Context(), string(raw))
+	if err != nil || requests.Load() != 1 || strings.Contains(reply, private) || strings.Contains(reply, "VALID-BUT-REJECTED-PASSAGE") {
+		t.Fatalf("invalid completion/receipt: %s, %v, requests=%d", reply, err, requests.Load())
+	}
+	var envelope struct {
+		Context resourceContextReceipt `json:"context"`
+	}
+	if err := json.Unmarshal([]byte(reply), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	var sent knowledge.ContentContext
+	if err := json.Unmarshal([]byte(envelope.Context.JSON), &sent); err != nil || !sent.Incomplete || len(sent.Contents) != 0 ||
+		envelope.Context.Bytes != len(envelope.Context.JSON) {
+		t.Fatal("invalid receipt for rejected content", err, sent)
+	}
+}

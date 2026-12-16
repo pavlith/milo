@@ -191,3 +191,19 @@ test("source explorer groups only actual excerpts and opens verified block ancho
     assert.equal(fragmentNavigationAddress(receipt, other), blockAddress);
     assert.ok(!readFileSync(new URL("../src/lib/modules/agent/context-inspector.svelte", import.meta.url), "utf8").includes("{@html"));
 });
+
+
+test("context budget receipt rejects impossible counts and unapproved reads", () => {
+    const budget = { providerCalls: 2, contentReads: 0, elapsedMillis: 0 };
+    for (const patch of [
+        { providerCalls: 193 }, { providerCalls: -1 }, { providerCalls: 1.5 },
+        { elapsedMillis: 30001 }, { elapsedMillis: -1 },
+        { contentReads: 1 }, { contentReads: 5 }, { extra: true },
+    ]) {
+        assert.throws(() => decodeCompletion(raw({ ...context, budget: { ...budget, ...patch } }), request));
+    }
+    const receipt = decodeCompletion(raw({ ...context, budget }), request).receipt;
+    assert.deepEqual(receipt.budget, budget);
+    assert.deepEqual(turnSources([reply], { 0: receipt }, 0), []);
+    assert.deepEqual(turnSources([{ role: "user", content: "Q" }, reply], { 1: receipt }, 2), []);
+});

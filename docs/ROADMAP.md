@@ -4,10 +4,14 @@
 
 ## Active work
 
-- LC11a–LC11h extend Knowledge and AI Assistant with approved revision-bound
-  content, scoped FTS5 and graph retrieval, exact fragment citations, and
-  local context receipts. The next increment is a user-reviewed context
-  scope for richer collection and file sources. [Knowledge](stages/desktop/knowledge.md#lc11--approved-semantic-content-retrieval) · [AI Assistant](stages/desktop/agent.md#lc11--knowledge-assisted-completions)
+- LC12a–LC12h extend the LC11 approval pipeline with bounded multi-passage
+  retrieval, local Drive text extraction, collection/record projections,
+  query-aware FTS5, graph-aware context assembly, budget tracking and
+  historical source exploration. Regression coverage is added; full Linux
+  CI and interactive acceptance remain pending. [Knowledge](stages/desktop/knowledge.md#lc12--advanced-knowledge-retrieval) · [AI Assistant](stages/desktop/agent.md#lc12g--historical-source-explorer)
+- LC13a partially consolidates Go/TypeScript content validation and shared
+  wire regressions; the atomic migration to a fragments array remains open.
+  [Knowledge](stages/desktop/knowledge.md#lc13a--resource-content-consolidation-partial)
 
 - D02a adds durable text-block IDs and a transactional identity catalog to Documents, with legacy backfill and metadata-only block resolution. Graph relations and block navigation remain D02b. [Documents stage](stages/desktop/documents.md#d02a--persistent-text-block-identities)
 

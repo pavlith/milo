@@ -1,12 +1,15 @@
 package backend
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
+	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
@@ -127,4 +130,45 @@ func TestDocumentPassagesSelectPersistentBlocks(t *testing.T) {
 	input,err = json.Marshal(q)
 	must(t,err)
 	if _,err := store.KnowledgeContent(ctx,input); err == nil { t.Fatal("stale revision accepted") }
+}
+
+
+// The Documents package already registers the SQLite driver. Exercise the
+// actual ephemeral FTS5 ranker rather than introducing a driver into the SDK.
+func TestPassageRetrievalRankingUnicodeAndCancellation(t *testing.T) {
+	ctx := t.Context()
+	passages := []local.TextPassage{
+		{Text: "Unrelated"},
+		{Text: "итог"},
+		{Heading: "Итог"},
+		{Text: "Context neighbor"},
+		{Text: "東京都の資料"},
+	}
+	ranked, err := local.RankTextPassages(ctx, "ИТОГ", passages, 2)
+	if err != nil || len(ranked) != 2 || ranked[0] != 2 || ranked[1] != 1 {
+		t.Fatalf("heading-weighted Unicode FTS: %v, %v", ranked, err)
+	}
+	for i := 0; i < 3; i++ {
+		ranked, err = local.RankTextPassages(ctx, "東京", passages, 1)
+		if err != nil || len(ranked) != 1 || ranked[0] != 4 {
+			t.Fatalf("unsegmented Unicode fallback: %v, %v", ranked, err)
+		}
+	}
+	selected, err := local.SelectTextPassages(ctx, "東京", passages, 2)
+	if err != nil || len(selected) != 2 || selected[0] != 4 || selected[1] != 3 {
+		t.Fatalf("bounded adjacent passage: %v, %v", selected, err)
+	}
+	ranked, err = local.RankTextPassages(ctx, `heading:Итог OR "missing"*`, passages, 2)
+	if err != nil || len(ranked) != 2 || ranked[0] != 2 {
+		t.Fatalf("literal FTS query: %v, %v", ranked, err)
+	}
+	selected, err = local.SelectTextPassages(ctx, "nomatch", passages, 2)
+	if err != nil || len(selected) != 2 || selected[0] != 0 || selected[1] != 1 {
+		t.Fatalf("deterministic no-match fallback: %v, %v", selected, err)
+	}
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := local.RankTextPassages(cancelled, "Итог", passages, 2); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled ranking returned: %v", err)
+	}
 }

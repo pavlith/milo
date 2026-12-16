@@ -88,6 +88,7 @@ export function turnSources(messages: readonly Message[], receipts: Readonly<Rec
     const ambiguous = new Set<string>();
     let start = index;
     while (start >= 0 && messages[start]?.role !== "user") start--;
+    if (start < 0 || index >= messages.length) return [];
     for (let i = start + 1; i <= index; i++) {
         const receipt = receipts[i];
         if (!receipt) continue;

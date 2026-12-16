@@ -820,6 +820,47 @@ entries and has no trusted file-text extraction path. Contact organizations
 that are separate resources require their own exact scope.
 
 
+## LC12 — advanced knowledge retrieval
+
+| Stage | Implementation |
+| --- | --- |
+| LC12a | Revision-pinned multi-passage resource content; bounded aggregate UTF-8 bytes and stable provider fragment IDs. |
+| LC12b | Owned collection schema and isolated records, views and approved computed dependencies. |
+| LC12c | Bounded local Drive text extraction with MIME and encoding checks, excluding scripts and binary data. No automatic remote download. |
+| LC12d | Ephemeral FTS5/BM25 ranking of authorized document passages, persistent block IDs, heading emphasis, bounded neighbors and Unicode fallback. |
+| LC12e | Scoped multi-resource retrieval with live revision verification, graph ranking, owner diversity and duplicate suppression. |
+| LC12f | Common native byte/token/resource/relation/depth/fragment/provider/time budgets and local usage receipt. |
+| LC12g | Historical source explorer, exact receipt navigation and inert ambiguous fragment citations. See [Agent](agent.md#lc12g--historical-source-explorer). |
+| LC12h | Regression matrix below, including in-flight invalidation and malicious multi-passage provider responses. |
+
+The combined context is capped at 6000 serialized JSON bytes, 2048 estimated
+tokens, 12 resources, 24 relations, depth 2, eight passages from at most four
+content reads, 1024 aggregate text bytes per resource, 192 provider calls
+and 30 seconds for retrieval. The metadata budget reserves room for text.
+Token estimation is a heuristic, not a tokenizer. Cancellation or an
+unverifiable final revision fails closed rather than returning an unsafe
+partial result.
+
+### LC12h — retrieval and security regression matrix
+
+| Boundary | Regression coverage |
+| --- | --- |
+| Contract and stable identities | Go/TypeScript shared wire fixtures; document persistent block tests; exact revision, leaf/count/byte/dependency validation. |
+| Retrieval quality | Scoped FTS5 and graph rank tests; actual ephemeral FTS5 heading weighting, Cyrillic matching, unsegmented Unicode fallback, literal query handling, adjacent passages and deterministic no-match fallback. |
+| Multi-resource assembly | Approved outgoing dependencies, seed priority, scope rejection, document/block deduplication, escaped JSON and UTF-8 bounds. |
+| Budgets and cancellation | Native call reserve, cancellation, bounded retrieval; frontend receipt rejects impossible call/read/time counts. |
+| Authorization and lifecycle | Default-deny separate grants, approval replay, stale and deleted records, revocation/cancellation/permission loss during a read, provider deactivation and replacement. |
+| Malicious provider | Invalid additional passage identity, revision, duplicate, nesting, byte overflow, unsupported status, dependency and position; whole invalid provider result discarded. |
+| Provider egress and history | Local HTTP fixtures for API and subscription transports; native receipt and outbound payload reject malformed passages; raw context not replayed. Resource text remains untrusted tool data. |
+| Citations and frontend | Receipt validation, same-turn isolation, ambiguous or fabricated fragment markers remain inert; groups and navigation derived only from delivered data; source content rendered as text. |
+
+The regression tests verify transport roles and instruction separation,
+not that every model will resist every prompt injection. No live model or
+external account is required by these tests. The full Linux CI and
+interactive browser/native Source Explorer acceptance are not yet verified.
+No dependencies, migrations, bindings or provider-specific retrieval
+services are introduced by this test increment.
+
 ## LC13a — resource content consolidation (partial)
 
 The Go SDK now validates the first passage and each additional leaf against

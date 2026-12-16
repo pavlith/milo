@@ -138,3 +138,132 @@ func TestResourceContentDependenciesCheckedBeforeAndAfterProviderRead(t *testing
 		t.Fatal("valid dependency lost from content", content, err)
 	}
 }
+
+
+// Even a successful provider callback is not sufficient authorization.
+// Exercise invalidations during the read, not only before it starts.
+func TestContentReadRejectsProviderResultAfterInvalidation(t *testing.T) {
+	for _, name := range []string{"revoked", "permission", "cancelled", "deleted", "revision", "deactivated", "replaced"} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := startService(t, t.TempDir())
+			ref := protocol.ResourceRef{Owner: "example.docs", Type: "block", ID: "a"}
+			q := protocol.ResourceContentRequest{Version: 1, Ref: ref, Revision: "r1", MaxBytes: 64, MaxFragments: 2, Query: "private"}
+			resource := Resource{Ref: ref, Title: "Note", Revision: "r1"}
+			scope := &lifecycle.Scope{}
+			deleted, allowed := false, true
+			resolve := func(context.Context, protocol.ResourceRef) (Resource, error) {
+				if deleted {
+					return Resource{}, ErrNotFound
+				}
+				return resource, nil
+			}
+			owner, err := s.AttachOwner(scope, ref.Owner, resolve)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = scope.Close(context.Background()) })
+			parent, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			grant, err := NewContentApproval(parent, q, time.Minute)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer grant.Revoke()
+			calls := 0
+			if err := owner.AttachContent(func(_ context.Context, req protocol.ResourceContentRequest) (protocol.ResourceContent, error) {
+				calls++
+				first, _ := protocol.BoundResourceFragment(req, "first", "private text", false)
+				second, _ := protocol.BoundResourceFragment(req, "second", "private tail", false)
+				first.Additional = []protocol.ResourceContent{second}
+				switch name {
+				case "revoked":
+					grant.Revoke()
+				case "permission":
+					allowed = false
+				case "cancelled":
+					cancel()
+				case "deleted":
+					deleted = true
+				case "revision":
+					resource.Revision = "r2"
+				case "deactivated", "replaced":
+					if err := scope.Close(context.Background()); err != nil {
+						t.Fatal(err)
+					}
+					if name == "replaced" {
+						replacement := &lifecycle.Scope{}
+						t.Cleanup(func() { _ = replacement.Close(context.Background()) })
+						if _, err := s.AttachOwner(replacement, ref.Owner, resolve); err != nil {
+							t.Fatal(err)
+						}
+					}
+				}
+				return first, nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			authorize := func(r protocol.ResourceRef) bool { return allowed && r == ref }
+			got, err := s.ReadResourceContent(grant, q, authorize)
+			if err == nil || got.Supported || got.Text != "" || len(got.Additional) != 0 || calls != 1 {
+				t.Fatalf("invalidated content escaped: %+v, %v, calls=%d", got, err, calls)
+			}
+			if _, err := s.ReadResourceContent(grant, q, authorize); !errors.Is(err, ErrAIContextAccess) {
+				t.Fatalf("failed grant replay accepted: %v", err)
+			}
+		})
+	}
+}
+
+func TestContentReadRejectsMalformedAdditionalPassages(t *testing.T) {
+	for _, name := range []string{"foreign", "stale", "duplicate", "nested", "overflow", "unsupported", "dependency", "position"} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := startService(t, t.TempDir())
+			ref := protocol.ResourceRef{Owner: "example.docs", Type: "block", ID: "a"}
+			q := protocol.ResourceContentRequest{Version: 1, Ref: ref, Revision: "r1", MaxBytes: 32, MaxFragments: 2}
+			scope := &lifecycle.Scope{}
+			t.Cleanup(func() { _ = scope.Close(context.Background()) })
+			owner, err := s.AttachOwner(scope, ref.Owner, func(context.Context, protocol.ResourceRef) (Resource, error) {
+				return Resource{Ref: ref, Title: "Note", Revision: q.Revision}, nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := owner.AttachContent(func(_ context.Context, req protocol.ResourceContentRequest) (protocol.ResourceContent, error) {
+				first, _ := protocol.BoundResourceFragment(req, "first", "allowed", false)
+				second, _ := protocol.BoundResourceFragment(req, "second", "private", false)
+				switch name {
+				case "foreign":
+					second.Ref.ID = "unapproved"
+				case "stale":
+					second.Revision = "old"
+				case "duplicate":
+					second.FragmentID = first.FragmentID
+				case "nested":
+					second.Additional = []protocol.ResourceContent{first}
+				case "overflow":
+					second.Text = "界界界界界界界界界界"
+				case "unsupported":
+					second.Supported = false
+				case "dependency":
+					second.Dependencies = []protocol.ResourceContentDependency{{Ref: protocol.ResourceRef{Owner: ref.Owner, Type: ref.Type, ID: "unapproved"}, Revision: "r1"}}
+				case "position":
+					position := -1
+					second.Position = &position
+				}
+				first.Additional = []protocol.ResourceContent{second}
+				return first, nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			grant, err := NewContentApproval(t.Context(), q, time.Minute)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer grant.Revoke()
+			got, err := s.ReadResourceContent(grant, q, func(r protocol.ResourceRef) bool { return r == ref })
+			if !errors.Is(err, ErrInvalid) || got.Supported || got.Text != "" || len(got.Additional) != 0 {
+				t.Fatalf("malformed provider response escaped: %+v, %v", got, err)
+			}
+		})
+	}
+}
