@@ -262,7 +262,7 @@
                 {#each slashOptions as id, index (id)}
                     <Button size="sm" variant={index === selectionIndex ? "secondary" : "ghost"}
                         aria-current={index === selectionIndex ? "true" : undefined}
-                        onmousedown={(event) => event.preventDefault()} onclick={() => chooseSlash(id)}>
+                        onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => chooseSlash(id)}>
                         {labels[id]}
                     </Button>
                 {/each}
