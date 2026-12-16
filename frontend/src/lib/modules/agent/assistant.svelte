@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onMount, onDestroy, tick } from "svelte";
+    import { onDestroy, tick } from "svelte";
     import { Bot, Plus } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Chat, Message as ChatMessage, MessageContent, Bubble, BubbleContent, PromptInput, Confirmation, ToolTrace, Plan as PlanCard } from "@milo-platform/ui/ai";
@@ -7,6 +7,9 @@
     import { PanelFeedback } from "@milo-platform/ui/panel";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { agentAPI } from "$lib/platform/desktop/agent";
+    import ProviderSettings from "./provider-settings.svelte";
+    import { provider, accounts, models, apiConfigured, providerBusy, agentRunning, sameProvider } from "./providers";
+    import type { ProviderSelection } from "./protocol";
     import { language, t } from "$lib/i18n";
     import { useAgentRegistry } from "./contributions";
     import { availableActions, createToolSession, type Proposal, type ToolResult } from "./tools";
@@ -14,7 +17,9 @@
 
     const registry = useAgentRegistry();
     const tools = createToolSession(registry.actions, registry.searches);
-    let configured = $state<boolean>();
+    let conversationProvider = $state.raw<ProviderSelection>();
+    const providerChanged = $derived(!!conversationProvider && !sameProvider(conversationProvider, $provider));
+    const configured = $derived(!$providerBusy && !providerChanged && ($provider.provider === "api" ? $apiConfigured : !!$provider.model && $models.some((m) => m.slug === $provider.model) && $accounts.some((a) => a.clientId === $provider.account && a.connected)));
     let mode = $state<Mode>("ask");
     let prompt = $state("");
     let messages = $state.raw<Message[]>([]);
@@ -32,17 +37,11 @@
     let following = $state(true);
     let controller: AbortController | undefined;
     let steps = 0;
-    let disposed = false;
 
-    onMount(() => {
-        void agentAPI.configured().then((value) => { if (!disposed) configured = value; }).catch(() => {
-            if (!disposed) { configured = false; failure = "agent.configureFailed"; }
-        });
-    });
     onDestroy(() => {
-        disposed = true;
         controller?.abort();
         controller = undefined;
+        agentRunning.set(false);
     });
 
     function append(message: Message) {
@@ -81,6 +80,7 @@
         streamText = "";
         controller = undefined;
         active = false;
+        agentRunning.set(false);
         busy = false;
         pending = undefined;
     }
@@ -95,6 +95,7 @@
         streamText = "";
         try {
             const reply = await agentAPI.complete({
+                ...conversationProvider!,
                 messages,
                 mode,
                 actions: mode !== "ask" ? availableActions(registry.actions, $t) : [],
@@ -162,7 +163,9 @@
         tools.reset();
         const run = new AbortController();
         controller = run;
+        conversationProvider = { ...$provider };
         active = true;
+        agentRunning.set(true);
         append({ role: "user", content: value });
         void advance(run);
     }
@@ -221,6 +224,7 @@
     function newChat() {
         if (active) return;
         messages = [];
+        conversationProvider = undefined;
         following = true;
         audit = {};
         outcomes = {};
@@ -242,12 +246,15 @@
         </Button>
     </Toolbar>
 
+    <ProviderSettings compact locked={active} />
     <Chat bind:viewport={list} bind:following label={$t("agent.title")} latestLabel={$t("agent.latest")}>
         <p class="notice">{$t("agent.privacy")}</p>
-        {#if configured === undefined}
+        {#if $providerBusy}
             <PanelFeedback kind="loading" message={$t("agent.connecting")} />
+        {:else if providerChanged}
+            <PanelFeedback kind="empty" message={$t("agent.newChatForProvider")} />
         {:else if !configured}
-            <PanelFeedback kind="empty" message={$t("agent.unconfigured")} />
+            <PanelFeedback kind="empty" message={$t("agent.chooseConnection")} />
         {:else if !messages.length}
             <div class="welcome">
                 <Bot aria-hidden="true" />

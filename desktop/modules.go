@@ -29,7 +29,7 @@ func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]appli
 		return nil, err
 	}
 	services := append([]application.Service{application.NewService(h)}, systemnative.Services(builtin)...)
-	return append(services, application.NewService(plugins.NewWorkbenchWithFileSave(pluginHost, h.savePluginFile)), application.NewService(agent.NewWorkbench())), nil
+	return append(services, application.NewService(plugins.NewWorkbenchWithFileSave(pluginHost, h.savePluginFile)), application.NewService(agent.NewWorkbench(paths.Config))), nil
 }
 
 func (h *Host) dispatchModuleEvent(name string, data any) {

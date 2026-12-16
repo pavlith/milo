@@ -4,6 +4,8 @@
 
 ## Active work
 
+- AI05 introduces a native Sign in with ChatGPT provider, separate accounts, model catalog and public Responses API streaming alongside the existing API provider. Linux live OAuth and inference acceptance pending. [AI assistant](stages/desktop/agent.md#ai05--chatgpt-plan-provider-initial-linux-implementation)
+
 - AI04 adds bounded provider SSE streaming, cumulative Wails IPC snapshots, partial-response display and cancellation. Tool proposals still require a complete validated reply. Verification pending. [AI assistant](stages/desktop/agent.md#ai04--streaming-through-wails)
 
 - AI03 introduces Ask / Plan / Agent with a mode-specific Go tool allowlist, structured read-only plan cards and an editable handoff draft. Tool permissions and confirmations remain enforced. Verification pending. [AI assistant](stages/desktop/agent.md#ai03--ask--plan--agent)

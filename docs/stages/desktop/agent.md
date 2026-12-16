@@ -25,6 +25,14 @@ Only completed SSE responses with an accepted finish reason and DONE marker can 
 
 Go tests cover SSE parsing, fragmented tool arguments, interruption, cancellation and JSON compatibility. Frontend tests cover cumulative snapshots and stale/cancelled polls. Generated Wails binding verification and native streaming acceptance are pending.
 
+## AI05 — ChatGPT plan provider (initial Linux implementation)
+
+The shared AI Providers settings page and assistant selector default to the ChatGPT subscription option, with the existing environment-configured OpenAI-compatible API as an explicitly selected alternative. The official open-source dynamic registration flow uses system browser sign-in, an IPv4 loopback callback, one-time state and nonce, PKCE S256, the issued client ID, stable host UUID, ID-token RS256/JWKS validation and the granted direct-plan scopes. Separate account registrations are stored atomically under Milo's native config directory in a 0700 directory and 0600 file. No OAuth credentials are returned through Wails or exposed to plugin processes by this feature. Refresh and credential writes are serialized with a Linux file lock across Milo processes. Local sign-out attempts renewable-session revocation and preserves the registration; a failed remote revocation is reported.
+
+Models are loaded from the selected account's public model catalog. Subscription inference uses the public /v1/responses endpoint with store=false and stream=true, namespaced Milo functions, and the same final tool validation and explicit approval workflow as the API provider. No private ChatGPT endpoints, Codex credentials or automatic API-billing fallback. The account/model/provider is pinned to each chat; changing it requires a new chat. Eligible requests share the user's existing plan limits. See https://developers.openai.com/siwc/token-sharing-open-source and https://chatgpt.com/settings/usage.
+
+This is a preview implementation for a single running Linux desktop instance. Live OAuth consent, model discovery, multi-turn function calling, binding regeneration, sign-in branding and native UI acceptance still require verification. The local credential file is permission-protected, not an OS keyring. The current conversation adapter does not yet retain encrypted reasoning items; some reasoning-model multi-turn tool calls may need further work. Anthropic, Gemini and GUI configuration of arbitrary API endpoints remain later work.
+
 ## Configure and run
 
 Set environment variables in the process that starts Milo. The service is inert when not configured. Examples (replace the model and key with your own provider configuration):

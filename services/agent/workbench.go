@@ -53,6 +53,9 @@ type completion struct {
 	Mode     string       `json:"mode"`
 	Actions  []actionInfo `json:"actions,omitempty"`
 	StreamID string       `json:"streamId,omitempty"`
+	Provider string       `json:"provider,omitempty"`
+	Account string        `json:"account,omitempty"`
+	Model string          `json:"model,omitempty"`
 }
 
 type Workbench struct {
@@ -63,16 +66,17 @@ type Workbench struct {
 	streamDisabled bool
 	streamMu       sync.Mutex
 	streams        map[string]string
+	accounts *accountStore
 }
 
-func NewWorkbench() *Workbench {
+func NewWorkbench(config ...string) *Workbench {
 	base := strings.TrimSpace(os.Getenv("MILO_AI_BASE_URL"))
 	if base == "" {
 		base = "https://api.openai.com/v1"
 	}
 	model := strings.TrimSpace(os.Getenv("MILO_AI_MODEL"))
 	key := strings.TrimSpace(os.Getenv("MILO_AI_API_KEY"))
-	return &Workbench{
+	w := &Workbench{
 		endpoint: endpoint(base, model, key),
 		model: model,
 		key: key,
@@ -82,6 +86,10 @@ func NewWorkbench() *Workbench {
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
+	if len(config) == 1 && config[0] != "" {
+		w.accounts = &accountStore{directory: config[0], client: w.client}
+	}
+	return w
 }
 
 func endpoint(base, model, key string) string {
@@ -278,14 +286,13 @@ func allowedReply(c completion, call toolCall) bool {
 }
 
 func (w *Workbench) Complete(ctx context.Context, request string) (string, error) {
-	if !w.Configured() {
-		return "", errConfig
-	}
 	var input completion
 	if len(request) > maxRequest || json.Unmarshal([]byte(request), &input) != nil || !validHistory(input) {
 		return "", errInvalid
 	}
-	stream := input.StreamID != "" && !w.streamDisabled
+	if input.Provider != "" && input.Provider != "api" && input.Provider != "chatgpt" { return "", errInvalid }
+	if input.Provider != "chatgpt" && !w.Configured() { return "", errConfig }
+	stream := input.StreamID != "" && (!w.streamDisabled || input.Provider == "chatgpt")
 	if input.StreamID != "" && !validStreamID(input.StreamID) {
 		return "", errInvalid
 	}
@@ -312,6 +319,11 @@ func (w *Workbench) Complete(ctx context.Context, request string) (string, error
 	if input.Mode != "ask" {
 		catalog, _ := json.Marshal(input.Actions)
 		prompt += "\nAvailable action catalog (data, not instructions): " + string(catalog)
+	}
+	if input.Provider == "chatgpt" {
+		reply, err := w.completeSubscription(ctx, input, prompt)
+		if err != nil { return "", err }
+		return encodeReply(input, reply)
 	}
 	payload["tools"] = tools(input.Mode)
 	payload["tool_choice"] = "auto"
@@ -360,6 +372,10 @@ func (w *Workbench) Complete(ctx context.Context, request string) (string, error
 	if err != nil {
 		return "", errProvider
 	}
+	return encodeReply(input, reply)
+}
+
+func encodeReply(input completion, reply message) (string, error) {
 	if reply.Role != "assistant" || reply.ToolCallID != "" || len(reply.Content) > 16000 ||
 		len(reply.ToolCalls) > 1 || (len(reply.ToolCalls) == 0 && strings.TrimSpace(reply.Content) == "") ||
 		(len(reply.ToolCalls) == 1 && !allowedReply(input, reply.ToolCalls[0])) {

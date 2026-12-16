@@ -37,7 +37,8 @@ export type Message = {
     tool_call_id?: string;
 };
 export type ActionInfo = { id: string; title: string; description?: string };
-export type Completion = { messages: readonly Message[]; mode: Mode; actions?: readonly ActionInfo[] };
+export type ProviderSelection = { provider: "api" | "chatgpt"; account?: string; model?: string };
+export type Completion = { messages: readonly Message[]; mode: Mode; actions?: readonly ActionInfo[] } & ProviderSelection;
 
 export const agentOwner = "milo.agent";
 export const maxMessages = 64;

@@ -1,10 +1,14 @@
-import { Configured, Complete, PollStream } from "../../../../bindings/github.com/pavlith/milo/services/agent/workbench";
+import { Configured, Complete, PollStream, ChatGPTAccounts, ChatGPTSignIn, ChatGPTSignOut, ChatGPTModels } from "../../../../bindings/github.com/pavlith/milo/services/agent/workbench";
 import { decodeReply, maxRequestBytes, type Completion } from "$lib/modules/agent/protocol";
 
 import { followStream } from "$lib/modules/agent/stream";
 
 export const agentAPI = {
     configured: () => Configured(),
+    accounts: async () => JSON.parse(await ChatGPTAccounts()) as { clientId: string; email: string; connected: boolean }[],
+    signIn: (clientID: string, signal: AbortSignal) => ChatGPTSignIn(clientID).cancelOn(signal),
+    signOut: (clientID: string) => ChatGPTSignOut(clientID),
+    models: async (clientID: string) => JSON.parse(await ChatGPTModels(clientID)) as { slug: string; display_name: string }[],
     async complete(request: Completion, signal: AbortSignal, onText: (text: string) => void) {
         const streamId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
         const payload = JSON.stringify({ ...request, streamId });

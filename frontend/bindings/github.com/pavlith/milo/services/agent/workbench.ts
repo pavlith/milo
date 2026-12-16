@@ -5,6 +5,22 @@
 // @ts-ignore: Unused imports
 import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
+export function ChatGPTAccounts(): $CancellablePromise<string> {
+    return $Call.ByID(456666333);
+}
+
+export function ChatGPTModels(clientID: string): $CancellablePromise<string> {
+    return $Call.ByID(3863246187, clientID);
+}
+
+export function ChatGPTSignIn(clientID: string): $CancellablePromise<string> {
+    return $Call.ByID(3472367771, clientID);
+}
+
+export function ChatGPTSignOut(clientID: string): $CancellablePromise<boolean> {
+    return $Call.ByID(3762739016, clientID);
+}
+
 export function Complete(request: string): $CancellablePromise<string> {
     return $Call.ByID(1064787545, request);
 }

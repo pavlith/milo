@@ -8,6 +8,10 @@ export const [useAgentRegistry, provideAgentRegistry] = createContext<Contributi
 
 export function registerAgent(registry: ContributionRegistry, open: () => void) {
     return registry.activate("milo.agent", (add) => {
+        add("settingsPage", { id: "milo.agent.providers", title: "agent.providers", pluginName: "agent.title", description: "agent.providerDescription" }, {
+            icon: Bot,
+            load: () => import("./provider-settings.svelte"),
+        });
         add("view", { id: agentViewID, title: "agent.title", kind: "custom", region: "secondary", order: -100 }, {
             icon: Bot,
             load: () => import("./assistant.svelte"),
