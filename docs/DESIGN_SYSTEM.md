@@ -6,7 +6,7 @@
 | --- | --- |
 | Theme | `@milo-platform/theme` owns semantic colors, foundations, density and appearance validation. The host uses `styles.css`, and isolated documents use `plugin.css`. |
 | Actions | `ui/button` provides Button for native buttons and links. Icon-only actions use the same Button with an icon size and a localized accessible name. |
-| Forms | `ui/input`, `ui/search-input`, `ui/textarea`, `ui/checkbox`, `ui/select` and `ui/input-group`. SearchInput reuses Input and restores focus after clearing. |
+| Forms | `ui/input`, `ui/search-input`, `ui/textarea`, `ui/checkbox` and `ui/select`. SearchInput reuses Input and restores focus after clearing. Command and AI Prompt Input compose the internal Input Group. |
 | Composable widgets | Dialog, AlertDialog, Menubar, DropdownMenu, ContextMenu, Tooltip, Popover, Command, Switch, Tabs and Progress keep their existing APIs. Avatar and Segmented are shared natively. |
 | Composition | `ui/toolbar`, `ui/section`, `ui/sidebar/navigation`, `ui/breadcrumbs`, `ui/form-field` and `ui/settings` provide shared layout and controls. |
 | Local actions | `ui/action-menu` exports ActionMenu, ActionSheet and typed action groups; `ui/confirm-dialog` owns async confirmation. |
@@ -29,7 +29,7 @@ The canonical UI Button defaults to primary. Specify `variant="outline"` for sec
 
 Use functional types for data and capabilities, variants for appearance and independent attributes for interactive state. For example, a navigation item can be selected and focus-visible while its container uses compact density. Use named colors, spacing and type tokens for plugin CSS where shared controls and variants already define the recipe.
 
-For paginated workspaces, build a `CollectionView` from the plugin SDK. Compose its toolbar using the shared Toolbar and SearchInput, and use the domain’s paged state and keyed list, table or board. `CollectionView` handles feedback order and the load-more action. Place search input where its query scope is clear. Use `ObjectSearchBox` for independent pickers, with asynchronous cancellation and keyboard access to results. Keep global and command search in the Workbench Command Center.
+For paginated workspaces, build a `CollectionView` from the plugin SDK. Compose its toolbar using the shared Toolbar and SearchInput, and use the domain’s paged state and keyed list, table or board. `CollectionView` handles feedback order and the load-more action. Place search input where its query scope is clear. Use `ResourcePicker` for resource-type discovery, cursor pages, and selection, and `ObjectSearchBox` for inline and popover object search. Both use the shared cancellable pagination state and keyed result lists. Keep global and command search in the Workbench Command Center.
 
 On desktop, Contacts, Drive, Mail and My Tasks use a persistent DirectoryToolbar above the results for search, filters and directory actions. Table headers own column sorting and optional selection controls. In selection mode, activating a resource name toggles that resource. The bulk toolbar shows how many loaded results its select action will pick within the limit and provides separate controls to clear the selection and exit the mode. CollectionView accepts an empty-state action for cases such as resetting filters from the results pane.
 

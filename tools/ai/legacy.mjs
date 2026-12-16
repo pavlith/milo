@@ -98,6 +98,8 @@ export function inventory(files, read) {
         !path.endsWith(".d.ts") && !/(?:^|\/)(?:main|app)\.(?:ts|svelte)$/.test(path) && !protectedFiles.has(path));
     const unreferenced = candidates.filter(path => !incoming.has(path)).sort();
     const testOnly = candidates.filter(path => incoming.has(path) && !runtimeIncoming.has(path)).sort();
+    const legacySvelte = [...paths].filter(path => candidateFile.test(path) && path.endsWith(".svelte") &&
+        /^\s*(?:\$:\s|export\s+let\s)/m.test(read(path))).sort();
     const unusedEntrypoints = [];
     const unusedDependencies = [];
     for (const [name, { pkg }] of packages) {
@@ -108,7 +110,7 @@ export function inventory(files, read) {
             if (!depsUsed.get(name)?.has(dependency)) unusedDependencies.push(name + " -> " + dependency);
         }
     }
-    return { unreferenced, testOnly, unusedEntrypoints: unusedEntrypoints.sort(), unusedDependencies: unusedDependencies.sort() };
+    return { unreferenced, testOnly, unusedEntrypoints: unusedEntrypoints.sort(), unusedDependencies: unusedDependencies.sort(), legacySvelte };
 }
 
 function main() {

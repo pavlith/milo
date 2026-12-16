@@ -9,10 +9,10 @@
   query-aware FTS5, graph-aware context assembly, budget tracking and
   historical source exploration. Regression coverage is added; full Linux
   CI and interactive acceptance remain pending. [Knowledge](stages/desktop/knowledge.md#lc12--advanced-knowledge-retrieval) · [AI Assistant](stages/desktop/agent.md#lc12g--historical-source-explorer)
-- LC13a consolidates Go/TypeScript provider responses into one flat fragments
-  array, with distinct admitted excerpts and shared wire regressions; full Linux
-  verification remains pending.
-  [Knowledge](stages/desktop/knowledge.md#lc13a--resource-content-consolidation-partial)
+- LC13 consolidates provider fragments, context limits, citation navigation,
+  SQLite release baselines, workspace dependencies, pickers and editor
+  contracts. Review the [stage report](stages/desktop/lc13.md) for verification
+  and remaining desktop acceptance before LC14.
 
 - D02a adds durable text-block IDs and a transactional identity catalog to Documents, with legacy backfill and metadata-only block resolution. Graph relations and block navigation remain D02b. [Documents stage](stages/desktop/documents.md#d02a--persistent-text-block-identities)
 

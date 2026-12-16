@@ -24,6 +24,8 @@ Android development is frozen. The Android workflow runs its full suite on manua
 
 Quick: dev pushes and PRs targeting dev. Full: main pushes, PRs targeting main, manual CI dispatch and Linux release calls. Pushes limited to docs/ or root README are ignored; PR workflows always run, including documentation-only PRs, so future required PR checks can receive a result. Branch protection is not configured by these files. New runs cancel older runs of the same CI/ref group.
 
+The Linux path uses a frozen catalog-backed pnpm install, SDK wire and budget regressions, frontend package and localization tests, and SQLite baseline and integrity tests. It regenerates Wails bindings and compares them with the committed files. The Go module version selects the Wails CLI, while frontend tests check the runtime version against the same module. Android CI stays available through manual dispatch.
+
 Local desktop reproduction uses `task ci:linux` and `task linux:verify-package`. Full system package installation is deliberately restricted to disposable GitHub-hosted runners to avoid modifying a developer installation; local race checks use `task ci:race`. The development commands remain available.
 
 ## Artifact convention

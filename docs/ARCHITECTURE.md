@@ -1,6 +1,6 @@
 # Milo architecture
 
-## Implemented through Stage 10.1
+## Desktop host
 
 - `main.go` starts the native application. `desktop/` composes the window and the `Host` Wails service. Wails runs startup and shutdown hooks, serves embedded production assets, and uses the loopback Vite dev server during development.
 - The mounted Workbench invokes the generated `WorkbenchReady` binding. The binding acknowledges Workbench readiness so the host can deliver any pending close request. Generated TypeScript lives in `frontend/bindings/`. The host uses Go `slog` for lifecycle messages.
@@ -15,7 +15,7 @@
 
 Linux Desktop is the active architecture and verification target. The Android foundation is frozen and retained in the repository. [Platform status](MOBILE.md)
 
-The four shared frontend packages expose explicit functional entrypoints. Theme owns colors, foundation and density tokens and the appearance allowlist. UI groups native form controls, Bits UI widgets, settings and feedback by function. View owns keyed collections, typed presentation and generic state, including cancellable cursor pagination. Workbench owns the shared runtime, contributions, editor lifecycle, actions, menus, search and shell components. Package code receives platform services through explicit contracts. The desktop layout composes Workbench parts, and the two sidebars render the same view model from the contribution registry. [View containers](WORKBENCH.md#view-containers)
+The five shared frontend packages expose functional entrypoints. Editor owns the Tiptap document contract, identities and rich-text surface. Theme owns colors, foundation and density tokens and the appearance allowlist. UI groups native form controls, Bits UI widgets, settings and feedback by function. View owns keyed collections, typed presentation and generic state, including cancellable cursor pagination. Workbench owns the shared runtime, contributions, editor lifecycle, actions, menus, search and shell components. Package code receives platform services through explicit contracts. The desktop layout composes Workbench parts, and the two sidebars render the same view model from the contribution registry. [View containers](WORKBENCH.md#view-containers)
 
 `frontend/` composes the desktop and Android shells and owns native adapters, service-specific screens and translation dictionaries. Both shells load shared theme and control styles in the host document. Desktop plugin frames bundle their own styles and receive validated appearance through the SDK. Android trusted bundles share host styles while retaining their domain UI and platform adapters. The public TypeScript SDK keeps its v1 paths and delegates primitive rendering to UI. See [package architecture](PACKAGES.md).
 
@@ -56,7 +56,7 @@ Search. Each module exposes its Go Workbench facade through generated Wails
 bindings. Task execution, notification publication and log production stay
 inside Go. [Module APIs](MODULES.md#implemented-services)
 
-Settings uses versioned JSON in each host's configuration location. Logger,
+Settings uses versioned JSON in each host's configuration location. Knowledge and the five domain plugins use private SQLite databases with release schema baselines, transactional migrations, foreign keys and WAL. Earlier incompatible versions fail at open. [Storage baselines](stages/desktop/lc13.md#sqlite-baselines) Logger,
 Notify and Task retain bounded histories in memory. Each mounted Workbench
 shares one projection per data service. Projections subscribe before
 requesting a snapshot, apply consecutive revisions and recover gaps through a
@@ -73,7 +73,7 @@ Search providers run independently. The Workbench merges results as each local p
 
 ## Optional desktop AI assistant
 
-AI01 adds a trusted Secondary Sidebar view with a native model transport. The model receives no execution authority: tool proposals are validated and confirmed in the Workbench, then dispatched through the existing Search and Action registries. Plugin backend actions explicitly opt into the reserved agent owner. The provider configuration is process-owned; messages and search projections are bounded. See [AI assistant](stages/desktop/agent.md).
+AI01 adds a trusted Secondary Sidebar view with a native model transport. The model receives no execution authority: tool proposals are validated and confirmed in the Workbench, then dispatched through the existing Search and Action registries. Plugin backend actions explicitly opt into the reserved agent owner. The provider configuration is process-owned. Knowledge assembles approved AI resource context under backend limits using live revision-bound provider reads. The exact delivery receipt stays local to the Workbench. See [AI assistant](stages/desktop/agent.md).
 
 ## Contribution registration
 

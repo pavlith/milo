@@ -145,3 +145,12 @@ The former `pkgs/editor-huly` package is now part of `pkgs/editor`. Consumers im
 ## Tiptap 3 migration
 
 The shared editor targets Tiptap 3.35.2. Table extensions now come from the single table package. The v3 StarterKit additions that would change the existing schema or editing behavior (Link, Underline, TrailingNode and ListKeymap) are disabled. The ordered-list and table-cell/header extensions keep the existing v1 JSON attributes. Existing resource reference, block identity and document limits remain in place. The root pnpm v9 lockfile has been updated with the complete 43-package editor dependency closure from published pnpm lockfiles, cross-checking each SHA-512 integrity against at least one other lockfile (including the existing Milo lockfile where applicable). Obsolete editor-only dependencies were removed without upgrading unrelated workspace dependencies. npm access is unavailable in the editing environment, so this is a manually reconstructed lockfile, not a local pnpm-generated result. Frozen-lockfile installation, type checking, editor tests and Linux/browser acceptance still require CI confirmation.
+
+
+## LC13 — current editor kit
+
+`@milo-platform/editor` uses Tiptap 3 StarterKit for ordered lists and the
+official table extensions. The shared validator bounds the list style and
+table alignment values and validates block IDs and inert resource references
+before rendering. The rendering surface uses the internal editor lifecycle
+adapter. [Source notice](../../../pkgs/editor/NOTICE.md) · [Release consolidation](lc13.md)

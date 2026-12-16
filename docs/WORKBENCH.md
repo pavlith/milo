@@ -231,3 +231,8 @@ Activity, Menu, Editor, Action and Search retain their existing registries. Nati
 Use **Ctrl+P** for Search, **Ctrl+Shift+P** for commands, and **Ctrl+,** for Settings. Built-in search ranks fuzzy matches, highlights matching title and description text, and prioritizes open editors. The empty Command Palette places recent successful commands first, with a bounded owner-scoped history of listed argument-free invocations from the center. Search providers retain their cancellation, timeouts and ownership checks. Type **?** in Search or run **Keyboard Shortcuts** to filter a read-only list of registered bindings.
 
 **Ctrl+1 / Ctrl+2** focuses an existing editor group; a maximized Bottom Panel is restored when necessary. **F6 / Shift+F6** cycles the visible, available host regions. Hidden or collapsed panes are skipped. These commands do not change saved layout geometry. The isolated plugin iframe remains a separate focus boundary. Native text editing, IME handling and modal isolation remain in effect.
+
+
+## Knowledge and AI source navigation
+
+Knowledge screens use the shared resource links, metadata previews and relation views. AI uses the exact local delivery receipt to display historical text, revision, fragment address, heading, ordinal and partial state. A fragment citation focuses the matching receipt. Opening a document block requires a verified same-revision block and containment relation in that receipt. The open action resolves the current resource through the owner. Receipt previews use delivered metadata and text directly. [AI context](stages/desktop/agent.md)

@@ -534,3 +534,18 @@ cache or live cross-window invalidation is added. Rollups render as
 read-only columns/cards in all layouts and the linked-record panel.
 Sorting/filtering/grouping and saved visibility/order of derived columns
 are deferred.
+
+
+## LC13 — release schema and shared pickers
+
+New SQLite profiles start at the complete schema version 12. Incompatible
+pre-release schemas and incomplete block projections cause explicit open
+errors. Saves maintain block IDs, tombstones, collection embeds and their
+index feed within the write transaction. Saved collection views require an
+explicit table, board, list or grid layout. A stored view with a missing layout
+is treated as invalid until the user saves a valid configuration.
+
+Collection embeds and record relations use the shared resource picker.
+Documents owns collection and record filtering, selection cardinality,
+revision-bound record cursors and the final embed revision check.
+[Release consolidation](lc13.md)

@@ -156,3 +156,16 @@ from the historical snapshot. No new RPC, storage or dependency.
 Regression tests cover grouping, citation provenance, conflicting markers,
 turn isolation and conservative block navigation. Linux CI and interactive
 acceptance are pending.
+
+
+## LC13 — limits and citation targets
+
+Knowledge owns the retrieval, byte, estimated token, graph, fragment, provider
+call and deadline limits. Go checks the numbers used by the Workbench and SDK
+validators. The approval dialog uses those Workbench limits in both languages.
+
+A citation points to a disclosed resource or an exact fragment in a specific
+local receipt. Reusing the same fragment marker for different delivered
+revisions or text leaves the marker inert. Later metadata leaves the earlier
+fragment receipt available. Resource and fragment details come from the
+receipt, and the current source opens through its owner. [Release consolidation](lc13.md)

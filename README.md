@@ -8,7 +8,7 @@ On Debian or Ubuntu, verify the SHA-256 checksum of `milo_0.0.1_amd64.deb` and i
 
 ## Prerequisites
 
-Install Go 1.26 or newer, Node.js from `.node-version`, and pnpm 12.29.0 as pinned in the root `package.json`. Linux builds use a C compiler, `pkg-config`, GTK4 and WebKitGTK 6.0. On Debian and Ubuntu releases that provide this stack, install `build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev`.
+Install the Go and Node.js versions in `.go-version` and `.node-version`, and pnpm 12.29.0 as pinned in the root `package.json`. Linux builds use a C compiler, `pkg-config`, GTK4 and WebKitGTK 6.0. On Debian and Ubuntu releases that provide this stack, install `build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev`.
 
 Install [Go Task](https://taskfile.dev/docs/installation) and the matching Wails CLI. Add the Go installation directory for binaries (normally `$(go env GOPATH)/bin`) to `PATH`.
 
@@ -19,7 +19,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261216
 
 ## Develop and build
 
-Run from the repository root. `task deps` installs the Workbench, shared packages, TypeScript SDK, all five first-party plugins using the root `pnpm-lock.yaml`. `Taskfile.yml` is the development entry point. Wails uses Wake and the declarative build in `wails.yaml`. The Taskfile sets `WAILS_EXP_USE_WAKE=1` for build and development tasks. Run `task deps` after a fresh checkout or lockfile change before standalone plugin builds and checks. `task plugins:package` builds all five plugins using existing workspace dependencies; `task dev:x11` and `task linux:verify` prepare dependencies automatically.
+Run from the repository root. `task deps` installs the Workbench, shared packages, TypeScript SDK, all five first-party plugins using the root `pnpm-lock.yaml`. Shared dependency versions are in `pnpm-workspace.yaml`. `Taskfile.yml` is the development entry point. Wails uses Wake and the declarative build in `wails.yaml`. The Taskfile sets `WAILS_EXP_USE_WAKE=1` for build and development tasks. Run `task deps` after a fresh checkout or lockfile change before standalone plugin builds and checks. `task plugins:package` builds all five plugins using existing workspace dependencies; `task dev:x11` and `task linux:verify` prepare dependencies automatically.
 
 Use `task ai:context` for a compact repository map and `task ai:check` to verify the affected subsystems. [Codex workflow](docs/DEVELOPMENT.md)
 

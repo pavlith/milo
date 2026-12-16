@@ -861,44 +861,19 @@ interactive browser/native Source Explorer acceptance are not yet verified.
 No dependencies, migrations, bindings or provider-specific retrieval
 services are introduced by this test increment.
 
-## LC13a — resource content consolidation (partial)
+## LC13a — resource content consolidation
 
-The Go SDK now validates the first passage and each additional leaf against
-the same revision-bound request without allocating a flattened assembly
-slice. The TypeScript SDK represents additional passages as supported leaf
-fragments, not recursive resource responses, and validates single and
-multiple passages through the same entry point.
+A provider response identifies one exact resource revision and contains one flat
+`fragments` array. The same array carries one or several fragments. Unsupported
+responses carry an empty array. A fragment contains a stable ID, kind, bounded
+UTF-8 text, partial state, optional structural position and heading, and the
+approved revisions used to derive its content.
 
-The shared resource-content wire fixture covers an exact aggregate UTF-8
-byte limit and rejects duplicate fragment IDs, overflow, stale revisions,
-different identities, nesting, unapproved dependency revisions, unsupported
-children, excess fragment counts and unavailable responses with content.
-
-The current wire format still uses the first passage plus `additional`.
-The atomic migration to a `fragments` array across both SDKs, the Knowledge
-service, Agent and all first-party providers remains open. This increment
-does not change database schemas, approval scopes, public dependencies or
-the protocol version.
-
-Verification: the changed Go wire test passed in an isolated standard-library
-package using the exact committed source and fixture. The committed
-TypeScript resource module passed standalone strict type checking, and the
-shared fixture assertions passed with Node. Full repository checks, bindings
-and Linux production builds are not covered by these isolated checks.
-
-### Flat provider response
-
-LC13a replaces the first-passage-plus-additional wire shape with one
-`fragments` array. The resource identity and exact revision belong to the
-response; each fragment contains its stable ID, kind, bounded text, partial
-state, optional position/heading and approved dependency revisions.
-Unsupported responses use an explicit empty array. Old recursive responses
-are not accepted. The document provider uses the same passage selection
-path for one or multiple fragments; the full-text indexing projection
-remains independent. Knowledge binds admitted fragments to the exact
-resource identity in a distinct flat excerpt model, preserving the existing
-model payload and receipt citation format.
-
-Shared Go/TypeScript wire fixtures and provider/receipt regressions are
-updated. Full repository checks and Linux production acceptance remain
-pending.
+Knowledge checks owner, authorization and live revisions around the provider
+read. It validates each provider response and binds admitted fragments to
+their exact resource as excerpts. Only excerpts fitted into the approved
+model payload appear in the local receipt. Documents ranks real blocks with
+ephemeral FTS5, and Drive selects relevant bounded windows from approved
+local text. Contacts, Mail and Tasks supply bounded domain projections through
+the same contract. The SDKs exercise the same valid and invalid wire fixtures.
+[Release consolidation](lc13.md)
