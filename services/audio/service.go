@@ -19,6 +19,7 @@ const ID = "audio"
 const vault = "Milo Audio"
 
 type Service struct {
+	stream                    *stream
 	running                   bool
 	settings                  *settings.Service
 	profile                   string

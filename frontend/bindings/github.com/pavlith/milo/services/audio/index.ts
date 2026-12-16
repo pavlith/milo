@@ -11,5 +11,6 @@ export type {
     Config,
     Diagnostics,
     ProviderSpec,
-    Speech
+    Speech,
+    StreamEvent
 } from "./models.js";

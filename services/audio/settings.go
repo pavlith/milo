@@ -26,7 +26,7 @@ type Config struct {
 func defaults() Config {
 	c := Config{
 		Volume: 1, Rate: 1, EchoCancellation: true, NoiseSuppression: true, AutoGainControl: true,
-		STT: "none", TTS: "none", Realtime: "none", RealtimeModel: "gpt-4o-transcribe",
+		STT: "none", TTS: "none", Realtime: "none", RealtimeModel: "gpt-live-transcribe",
 		Endpoint: strings.TrimSpace(os.Getenv("MILO_AUDIO_BASE_URL")),
 		STTModel: strings.TrimSpace(os.Getenv("MILO_AUDIO_TRANSCRIPTION_MODEL")),
 		TTSModel: strings.TrimSpace(os.Getenv("MILO_AUDIO_SPEECH_MODEL")),

@@ -9,6 +9,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+export function CloseStream(id: string): $CancellablePromise<void> {
+    return $Call.ByID(404510901, id);
+}
+
 export function Diagnostics(): $CancellablePromise<$models.Diagnostics> {
     return $Call.ByID(798307909);
 }
@@ -28,12 +32,31 @@ export function Providers(): $CancellablePromise<$models.ProviderSpec[] | null> 
     return $Call.ByID(2057870295);
 }
 
+export function ReadStream(id: string): $CancellablePromise<$models.StreamEvent> {
+    return $Call.ByID(404445563, id);
+}
+
 export function SavePreferences(config: $models.Config): $CancellablePromise<void> {
     return $Call.ByID(4220779272, config);
 }
 
+/**
+ * SendVoice appends one bounded mono PCM16 frame or commits the single turn.
+ */
+export function SendVoice(id: string, encoded: string, commit: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2365526445, id, encoded, commit);
+}
+
 export function Speak(text: string): $CancellablePromise<$models.Speech> {
     return $Call.ByID(1278742671, text);
+}
+
+export function StartSpeechStream(text: string): $CancellablePromise<string> {
+    return $Call.ByID(3463555431, text);
+}
+
+export function StartVoice(): $CancellablePromise<string> {
+    return $Call.ByID(289699033);
 }
 
 /**

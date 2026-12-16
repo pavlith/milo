@@ -16,3 +16,5 @@ export { default as TraceCollapsibleTrigger } from "./trace-collapsible-trigger.
 export { default as TraceCollapsibleContent } from "./trace-collapsible-content.svelte";
 export { default as Plan } from "./plan.svelte";
 export { default as AccessSwitcher } from "./access-switcher.svelte";
+export { default as VoiceButton } from "./voice-button.svelte";
+export { default as VoiceSession } from "./voice-session.svelte";

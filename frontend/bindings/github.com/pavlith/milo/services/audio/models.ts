@@ -45,3 +45,9 @@ export interface Speech {
     "Data": string;
     "ContentType": string;
 }
+
+export interface StreamEvent {
+    "Type": string;
+    "Text": string;
+    "Audio": string;
+}

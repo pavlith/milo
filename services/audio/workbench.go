@@ -60,8 +60,8 @@ func (w *Workbench) Diagnostics() Diagnostics {
 	}
 	return Diagnostics{
 		Transcription: ready(c.STT, bounded(c.STTModel, 200)),
-		Speech:        ready(c.TTS, bounded(c.TTSModel, 200) && bounded(c.Voice, 200)),
-		Realtime:      ready(c.Realtime, bounded(c.RealtimeModel, 200)),
+		Speech:        ready(c.TTS, bounded(c.TTSModel, 200) && bounded(c.Voice, 200) && (c.TTS != "openai" || strings.HasPrefix(c.TTSModel, "gpt-realtime-"))),
+		Realtime:      ready(c.Realtime, c.RealtimeModel == "gpt-live-transcribe"),
 	}
 }
 
@@ -159,6 +159,18 @@ func (w *Workbench) Speak(ctx context.Context, text string) (Speech, error) {
 	defer done()
 	if !bounded(c.TTSModel, 200) || !bounded(c.Voice, 200) {
 		return Speech{}, errConfig
+	}
+	if c.TTS == "openai" {
+		var pcm []byte
+		ctx, cancel := context.WithTimeout(ctx, streamTimeout)
+		defer cancel()
+		if err := w.service.realtimeSpeech(ctx, c, text, func(chunk []byte) error {
+			pcm = append(pcm, chunk...)
+			return nil
+		}); err != nil {
+			return Speech{}, err
+		}
+		return Speech{Data: base64.StdEncoding.EncodeToString(wavePCM(pcm, pcmRate)), ContentType: "audio/wav"}, nil
 	}
 	p, err := w.service.compatible(c, c.TTS)
 	if err != nil {

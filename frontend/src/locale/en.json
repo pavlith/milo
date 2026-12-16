@@ -591,5 +591,21 @@
   "audio.autoSpeak": "Read replies aloud in voice conversations",
   "audio.save": "Save audio settings",
   "audio.saved": "Audio settings saved.",
-  "audio.error": "Could not load or save audio settings."
+  "audio.error": "Could not load or save audio settings.",
+  "audio.voice.connecting": "Connecting microphone and voice service…",
+  "audio.voice.listening": "Listening",
+  "audio.voice.recognizing": "Recognizing speech…",
+  "audio.voice.working": "Preparing a reply…",
+  "audio.voice.approval": "Microphone off. Review the confirmation.",
+  "audio.voice.speaking": "Playing AI-generated speech",
+  "audio.voice.muted": "Microphone off",
+  "audio.startVoice": "Start voice conversation with the configured audio provider",
+  "audio.endVoice": "End voice conversation",
+  "audio.configureVoice": "Configure voice conversation",
+  "audio.mute": "Turn off microphone",
+  "audio.unmute": "Turn on microphone",
+  "audio.interrupt": "Interrupt reply and listen",
+  "audio.voiceError": "Voice capture stopped. Check microphone access and the configured provider.",
+  "audio.voiceTranscriptError": "Could not send this transcript to the current chat.",
+  "audio.voicePlaybackError": "Voice playback stopped. Check audio output and synthesis settings."
 }

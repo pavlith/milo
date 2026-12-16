@@ -1,18 +1,21 @@
 <script lang="ts">
-    import { onDestroy, onMount, tick } from "svelte";
+    import { onDestroy, onMount, tick, untrack } from "svelte";
     import { get } from "svelte/store";
     import { chatHistory, historyVisible, type ChatSnapshot } from "./chat-history";
     import { Bot, MessageSquare, Settings, SquarePen, Mic, Square, X, LoaderCircle, Volume2 } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Checkbox } from "@milo-platform/ui/checkbox";
-    import { Chat, Message as ChatMessage, MessageContent, MessageFooter, Bubble, BubbleContent, PromptInput, AccessSwitcher, Confirmation, ToolTrace, Plan as PlanCard } from "@milo-platform/ui/ai";
+    import { Chat, Message as ChatMessage, MessageContent, MessageFooter, Bubble, BubbleContent, PromptInput, AccessSwitcher, Confirmation, ToolTrace, VoiceButton, VoiceSession, Plan as PlanCard } from "@milo-platform/ui/ai";
     import { Select } from "@milo-platform/ui/select";
     import { PanelFeedback } from "@milo-platform/ui/panel";
     import { NavigationItem, PrimarySidebar, SidebarMenu, SidebarFeedback } from "@milo-platform/ui/sidebar/navigation";
     import { agentAPI } from "$lib/platform/desktop/agent";
     import { AudioPlayer } from "@milo-platform/ui/audio";
     import { audioState, refreshAudio } from "../audio/state";
-    import { outputDevice } from "../audio/devices";
+    import { audioSettingsPageID } from "../audio/contributions";
+    import { createVoiceAudio, streamVoice, voiceAvailable, voiceTurn, type VoicePhase } from "../audio/voice";
+    import type { Config } from "../../../../bindings/github.com/pavlith/milo/services/audio/models";
+    import { audioSupport, outputDevice } from "../audio/devices";
     import { audioAPI } from "$lib/platform/desktop/audio";
     import { microphoneAvailable, recordMicrophone, encodeRecording, appendTranscript, recordingCapture } from "../audio/recording";
     import { createSpeechSession, spokenText, type SpeechState } from "../audio/speech";
@@ -96,12 +99,143 @@
     const speech = createSpeechSession(audioAPI.speak, state => { speechState = state; });
 
     function speakMessage(index: number) {
-        if (!speechReady || active || dictationPhase !== "idle") return;
+        if (!speechReady || active || voice || dictationPhase !== "idle") return;
         const message = messages[index];
         if (message?.role !== "assistant" || !message.content || message.tool_calls?.length) return;
         const text = spokenText(citationParts(message.content, turnSources(messages, receipts, index)));
         void speech.start(index, text);
     }
+    type VoiceRun = {
+        audio: ReturnType<typeof createVoiceAudio>;
+        config: Config;
+        turn?: AbortController;
+        transport?: Promise<unknown>;
+    };
+    let voice = $state.raw<VoiceRun>();
+    let voiceTurnOwner: VoiceRun | undefined;
+    let voicePhase = $state<VoicePhase>("connecting");
+    let voiceLevel = $state(0);
+    let voicePartial = $state("");
+    let voiceError = $state("");
+    const realtimeReady = $derived($audioState?.diagnostics.Realtime.Ready ?? false);
+    const voiceSupported = audioSupport().capture && voiceAvailable();
+
+    function voiceStatus(phase: VoicePhase, level = 0, partial = "") {
+        voicePhase = phase;
+        voiceLevel = level;
+        voicePartial = partial;
+    }
+
+    async function listenVoice(run: VoiceRun) {
+        run.turn?.abort();
+        const turn = new AbortController();
+        run.turn = turn;
+        try {
+            await run.transport?.catch(() => {});
+            if (voice !== run || run.turn !== turn || turn.signal.aborted) return;
+            const transport = voiceTurn(run.audio, run.config, turn.signal, (phase, level, partial) => {
+                if (voice === run && run.turn === turn && !turn.signal.aborted) voiceStatus(phase, level, partial);
+            });
+            run.transport = transport;
+            const value = (await transport).trim();
+            if (voice !== run || run.turn !== turn || turn.signal.aborted) return;
+            if (!value) {
+                void listenVoice(run);
+                return;
+            }
+            if (value.length > 4000 || !startMessage(value, run)) {
+                if (voice === run) { endVoice(); voiceError = "audio.voiceTranscriptError"; }
+            }
+        } catch {
+            if (voice === run && run.turn === turn && !turn.signal.aborted) {
+                endVoice();
+                voiceError = "audio.voiceError";
+            }
+        }
+    }
+
+    function startVoice() {
+        const config = $audioState?.config;
+        if (!config || !configured || active || !realtimeReady || !voiceSupported || dictationPhase !== "idle") return;
+        speech.stop();
+        voiceError = "";
+        try {
+            const run = { audio: createVoiceAudio(), config };
+            voice = run;
+            void listenVoice(run);
+        } catch { voiceError = "audio.voiceError"; }
+    }
+
+    function endVoice() {
+        const run = voice;
+        if (!run) return;
+        voice = undefined;
+        run.turn?.abort();
+        run.audio.close();
+        speech.stop();
+        if (voiceTurnOwner === run) stop();
+    }
+
+    function muteVoice() {
+        if (!voice) return;
+        if (voicePhase === "muted") { void listenVoice(voice); return; }
+        voice.turn?.abort();
+        voiceStatus("muted");
+    }
+
+    function interruptVoice() {
+        if (!voice || pending) return;
+        const run = voice;
+        run.turn?.abort();
+        speech.stop();
+        if (voiceTurnOwner === run) stop();
+        void listenVoice(run);
+    }
+
+    async function voiceReply(run: VoiceRun, index: number) {
+        const answer = messages[index];
+        const text = answer?.role === "assistant" && answer.content && !answer.tool_calls?.length
+            ? spokenText(citationParts(answer.content, turnSources(messages, receipts, index))) : "";
+        if (!text || !run.config.AutoSpeak || !speechReady || failure) {
+            void listenVoice(run);
+            return;
+        }
+        const turn = new AbortController();
+        run.turn = turn;
+        if (run.config.TTS !== "openai") {
+            voiceStatus("speaking");
+            await speech.start(index, text);
+            if (voice === run && !turn.signal.aborted && getSpeechPhase() !== "ready") {
+                endVoice();
+                voiceError = "audio.voicePlaybackError";
+            }
+            return;
+        }
+        try {
+            const transport = streamVoice(run.audio, run.config, text, turn.signal, () => voiceStatus("speaking"));
+            run.transport = transport;
+            await transport;
+            if (voice === run && !turn.signal.aborted) void listenVoice(run);
+        } catch {
+            if (voice === run && !turn.signal.aborted) {
+                endVoice();
+                voiceError = "audio.voicePlaybackError";
+            }
+        }
+    }
+
+    function getSpeechPhase() { return speechState.phase; }
+
+    function finishVoicePlayback() {
+        speech.stop();
+        if (voice) void listenVoice(voice);
+    }
+
+    $effect(() => {
+        if (voice && (!configured || !realtimeReady || voice.config !== $audioState?.config)) untrack(endVoice);
+        if (!speechReady && speechState.phase !== "idle") untrack(speech.stop);
+    });
+
     let dictationPhase = $state<"idle" | "permission" | "recording" | "transcribing">("idle");
     let dictationError = $state("");
     let dictation: { cancel: AbortController; finish: AbortController } | undefined;
@@ -116,7 +250,7 @@
 
     async function startDictation() {
         const config = $audioState?.config;
-        if (!configured || active || dictation || !microphoneReady || !transcriptionReady || !config) return;
+        if (!configured || active || voice || dictation || !microphoneReady || !transcriptionReady || !config) return;
         speech.stop();
         dictationError = "";
         const run = { cancel: new AbortController(), finish: new AbortController() };
@@ -213,6 +347,8 @@
 
     function switchChat(id: string) {
         if (active || chatId === id) return;
+        endVoice();
+        voiceError = "";
         cancelDictation();
         speech.stop();
         saveCurrent();
@@ -232,6 +368,7 @@
     });
 
     onDestroy(() => {
+        endVoice();
         speech.stop();
         cancelDictation();
         if (active) stop();
@@ -284,6 +421,9 @@
         busy = false;
         pending = undefined;
         saveCurrent();
+        const run = voiceTurnOwner;
+        voiceTurnOwner = undefined;
+        if (run && voice === run) void voiceReply(run, messages.length - 1);
     }
 
     async function advance(run: AbortController, resourceContext?: ResourceContextApproval) {
@@ -350,6 +490,7 @@
             reviewingSearch = false;
             searchReviewError = false;
             pending = { call, proposal };
+            if (voiceTurnOwner) voiceStatus("approval");
             busy = false;
             scrollToLatest();
         } catch {
@@ -361,13 +502,18 @@
     }
 
     function submit() {
-        const value = prompt.trim();
-        if (!configured || active || dictationPhase !== "idle" || !value) return;
-        if (messages.length >= maxMessages - 2) { failure = "agent.historyLimit"; return; }
+        if (voice) return;
+        if (startMessage(prompt.trim())) { prompt = ""; saveCurrent(); }
+    }
+
+    function startMessage(value: string, fromVoice?: VoiceRun): boolean {
+        if (!configured || active || dictationPhase !== "idle" || !value) return false;
+        if (messages.length >= maxMessages - 2) { failure = "agent.historyLimit"; return false; }
+        if (fromVoice) voiceStatus("working");
+        voiceTurnOwner = fromVoice;
         speech.stop();
         failure = "";
         feedback = "";
-        prompt = "";
         following = true;
         steps = 0;
         tools.reset();
@@ -379,6 +525,7 @@
         append({ role: "user", content: value });
         saveCurrent();
         void advance(run);
+        return true;
     }
 
     async function reviewSearch() {
@@ -421,6 +568,7 @@
             const result = await proposal.proposal.run(run.signal, selection);
             if (controller !== run) return;
             pending = undefined;
+            if (voiceTurnOwner) voiceStatus("working");
             appendResult(proposal.call, result);
             if (!result.ok) {
                 failure = "agent.actionFailed";
@@ -432,6 +580,7 @@
         } catch {
             if (controller !== run) return;
             pending = undefined;
+            if (voiceTurnOwner) voiceStatus("working");
             appendResult(proposal.call, { ok: false, status: "not_confirmed" });
             failure = "agent.actionFailed";
             finish();
@@ -447,6 +596,7 @@
 
     function stop() {
         if (!active) return;
+        voiceTurnOwner = undefined;
         controller?.abort();
         preservePartial();
         if (pending) appendResult(pending.call, { ok: false, status: "cancelled_effect_not_confirmed" });
@@ -535,7 +685,7 @@
                                                 playLabel={$t("agent.audioPlay")} pauseLabel={$t("agent.audioPause")}
                                                 stopLabel={$t("agent.audioStop")} seekLabel={$t("agent.audioSeek")}
                                                 loadingLabel={$t("agent.audioLoading")} errorLabel={$t("agent.audioPlaybackFailed")}
-                                                onStop={speech.stop} />
+                                                onStop={voice ? finishVoicePlayback : speech.stop} onEnded={voice ? finishVoicePlayback : undefined} />
                                         {/key}
                                     {:else if speechState.phase === "loading"}
                                         <MessageFooter>
@@ -547,14 +697,14 @@
                                         </MessageFooter>
                                     {:else}
                                         <p class="notice text-destructive" role="alert">{$t("agent.audioSynthesisFailed")}</p>
-                                        <Button size="xs" variant="ghost" onclick={() => speakMessage(index)} disabled={active || dictationPhase !== "idle"}>
+                                        <Button size="xs" variant="ghost" onclick={() => speakMessage(index)} disabled={active || !!voice || dictationPhase !== "idle"}>
                                             <Volume2 aria-hidden="true" />{$t("agent.audioRetry")}
                                         </Button>
                                     {/if}
                                 {:else}
                                     <MessageFooter>
                                         <Button size="icon-xs" variant="ghost" title={$t("agent.audioReadAloud")} aria-label={$t("agent.audioReadAloud")}
-                                            disabled={active || dictationPhase !== "idle"} onclick={() => speakMessage(index)}>
+                                            disabled={active || !!voice || dictationPhase !== "idle"} onclick={() => speakMessage(index)}>
                                             <Volume2 aria-hidden="true" />
                                         </Button>
                                     </MessageFooter>
@@ -665,8 +815,17 @@
     {:else if dictationError}
         <p class="dictation-status text-destructive" role="alert">{$t(dictationError)}</p>
     {/if}
+    {#if voice}
+        {@const capture = voicePhase === "connecting" || voicePhase === "listening" || voicePhase === "recognizing"}
+        <VoiceSession label={$t("audio.voice." + voicePhase)} level={voiceLevel} partial={voicePartial}
+            capturing={capture} muteLabel={$t(voicePhase === "muted" ? "audio.unmute" : "audio.mute")}
+            toggleMute={capture || voicePhase === "muted" ? muteVoice : undefined}
+            interruptLabel={$t("audio.interrupt")} interrupt={voicePhase === "working" || voicePhase === "speaking" ? interruptVoice : undefined} />
+    {:else if voiceError}
+        <p class="dictation-status text-destructive" role="alert">{$t(voiceError)}</p>
+    {/if}
     <PromptInput bind:value={prompt} label={$t("agent.prompt")} sendLabel={$t("agent.send")} stopLabel={$t("agent.stop")}
-        disabled={!configured || dictationPhase !== "idle"} {active} {submit} {stop}>
+        disabled={!configured || !!voice || dictationPhase !== "idle"} {active} {submit} stop={voice ? endVoice : stop}>
         {#snippet controls()}
             {#if !configured && !providerChanged && !$providerBusy}
                 <Button size="icon-sm" variant="ghost" title={$t("agent.settings")} aria-label={$t("agent.settings")}
@@ -674,14 +833,14 @@
                     <Settings aria-hidden="true" />
                 </Button>
             {/if}
-            <AccessSwitcher bind:value={mode} label={$t("agent.mode")} disabled={active}
+            <AccessSwitcher bind:value={mode} label={$t("agent.mode")} disabled={active || !!voice}
                 options={[
                     { value: "ask", label: $t("agent.ask"), description: $t("agent.modeHint.ask") },
                     { value: "plan", label: $t("agent.plan"), description: $t("agent.modeHint.plan") },
                     { value: "agent", label: $t("agent.agent"), description: $t("agent.modeHint.agent") },
                 ]} />
             {#if $provider.provider === "chatgpt" && $models.length}
-                <Select value={$provider.model ?? ""} aria-label={$t("agent.model")} disabled={active || $providerBusy}
+                <Select value={$provider.model ?? ""} aria-label={$t("agent.model")} disabled={active || !!voice || $providerBusy}
                     class="model-switcher min-w-0 max-w-full text-xs" onchange={(event) => chooseModel(event.currentTarget.value)}>
                     {#each $models as model (model.slug)}<option value={model.slug}>{model.display_name}</option>{/each}
                 </Select>
@@ -696,7 +855,7 @@
                 <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
             {:else}
                 <Button size="icon-sm" variant="ghost" title={$t(!microphoneReady ? "agent.microphoneUnsupported" : !transcriptionReady ? "agent.dictationUnconfigured" : "agent.dictationStart")}
-                    aria-label={$t("agent.dictationStart")} disabled={!configured || active || !microphoneReady || !transcriptionReady}
+                    aria-label={$t("agent.dictationStart")} disabled={!configured || active || !!voice || !microphoneReady || !transcriptionReady}
                     onclick={() => void startDictation()}>
                     <Mic aria-hidden="true" />
                 </Button>
@@ -706,6 +865,13 @@
                     <X aria-hidden="true" />
                 </Button>
             {/if}
+            <VoiceButton active={!!voice} disabled={!voice && (!configured || active || dictationPhase !== "idle" || !voiceSupported)}
+                label={$t(voice ? "audio.endVoice" : realtimeReady ? "audio.startVoice" : "audio.configureVoice")}
+                toggle={() => {
+                    if (voice) endVoice();
+                    else if (realtimeReady) startVoice();
+                    else void registry.actions.invoke({ id: audioSettingsPageID }, "milo.audio");
+                }} />
         {/snippet}
     </PromptInput>
 </div>
