@@ -12,8 +12,8 @@
     const { entries, current } = chatHistory;
 
     function select(id: string) {
-        if ($agentRunning) return;
-        chatHistory.select(id);
+        if ($agentRunning && $current !== id) return;
+        if ($current !== id) chatHistory.select(id);
         void actions.invoke({ id: agentOpenID }, "milo.agent");
     }
 </script>
@@ -39,7 +39,7 @@
                     <Button variant="ghost" size="sm"
                         class={["w-full justify-start", $current === item.id && "bg-selection text-selection-foreground"]}
                         title={item.title} aria-current={$current === item.id ? "true" : undefined}
-                        disabled={$agentRunning} onclick={() => select(item.id)}>
+                        disabled={$agentRunning && $current !== item.id} onclick={() => select(item.id)}>
                         <MessageSquare class="shrink-0" />
                         <span class="min-w-0 flex-1 truncate text-start">{item.title}</span>
                     </Button>
