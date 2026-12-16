@@ -4,6 +4,8 @@
 
 ## Active work
 
+- AU04–AU06 add the Desktop Audio module, profile preferences, voice turns in the shared AI Assistant and managed local Whisper models. AU00 and AU07 cover regression and delivery checks. See [Audio](stages/desktop/audio.md) for completed checks and remaining physical-device and provider acceptance.
+
 - LC12a–LC12h extend the LC11 approval pipeline with bounded multi-passage
   retrieval, local Drive text extraction, collection/record projections,
   query-aware FTS5, graph-aware context assembly, budget tracking and

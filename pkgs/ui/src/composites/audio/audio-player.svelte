@@ -3,9 +3,9 @@
     import { Play, Pause, Square, LoaderCircle } from "@lucide/svelte";
     import Button from "../../components/button/button.svelte";
 
-    let { src, label, playLabel, pauseLabel, stopLabel, seekLabel, loadingLabel, errorLabel, onStop, onEnded, prepare, volume = 1, rate = 1, autoplay = true }: {
+    let { src, label, playLabel, pauseLabel, stopLabel, seekLabel, loadingLabel, errorLabel, onStop, onEnded, onError, prepare, volume = 1, rate = 1, autoplay = true }: {
         src: string; label: string; playLabel: string; pauseLabel: string; stopLabel: string;
-        seekLabel: string; loadingLabel: string; errorLabel: string; onStop: () => void; onEnded?: () => void;
+        seekLabel: string; loadingLabel: string; errorLabel: string; onStop: () => void; onEnded?: () => void; onError?: () => void;
         prepare?: (element: HTMLAudioElement) => Promise<void>; volume?: number; rate?: number; autoplay?: boolean;
     } = $props();
 
@@ -53,7 +53,7 @@
         const progress = () => { position = Number.isFinite(element.currentTime) ? element.currentTime : 0; };
         const started = () => { playing = true; loading = false; };
         const paused = () => { playing = false; };
-        const error = () => { failed = true; loading = false; playing = false; };
+        const error = () => { failed = true; loading = false; playing = false; onError?.(); };
         element.addEventListener("loadedmetadata", metadata);
         element.addEventListener("durationchange", metadata);
         element.addEventListener("timeupdate", progress);

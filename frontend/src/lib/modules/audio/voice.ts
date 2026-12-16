@@ -1,6 +1,7 @@
 import { audioAPI } from "$lib/platform/desktop/audio";
 import type { Config } from "../../../../bindings/github.com/pavlith/milo/services/audio/models";
 import { openMicrophone, outputDevice, stopStream } from "./devices";
+import { createVoiceActivity } from "./voice-activity";
 import workletURL from "./pcm-worklet.js?url";
 
 export const voiceAvailable = () => typeof AudioContext !== "undefined" && typeof AudioWorkletNode !== "undefined";
@@ -71,11 +72,7 @@ export async function voiceTurn(audio: VoiceAudio, config: Config, signal: Abort
         turn.throwIfAborted();
         source = audio.context.createMediaStreamSource(stream);
         node = new AudioWorkletNode(audio.context, "milo-pcm", { numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
-        let speaking = false;
-        let consecutive = 0;
-        let silence = 0;
-        let frames = 0;
-        let waiting = 0;
+        const activity = createVoiceActivity();
         let queued = 0;
         let sending = Promise.resolve();
         let partial = "";
@@ -92,24 +89,20 @@ export async function voiceTurn(audio: VoiceAudio, config: Config, signal: Abort
             for (const sample of data) squares += (sample / 32768) ** 2;
             const rms = Math.sqrt(squares / data.length);
             const level = Math.min(1, rms * 6);
-            const voiced = rms >= .013;
-            if (!speaking) {
+            const state = activity(rms);
+            if (state === "timeout") { controller.abort(Error("timeout")); return; }
+            if (state === "wait" || state === "start") {
                 preRoll.push(data);
                 if (preRoll.length > 4) preRoll.shift();
-                consecutive = voiced ? consecutive + 1 : 0;
-                publish("listening", level);
-                if (++waiting > 250) { controller.abort(Error("timeout")); return; }
-                if (consecutive < 2) return;
-                speaking = true;
-                for (const frame of preRoll) { send(frame); frames++; }
+                if (state === "wait") { publish("listening", level); return; }
+                for (const frame of preRoll) send(frame);
                 preRoll.length = 0;
+                publish("recognizing", level, partial);
                 return;
             }
             publish("recognizing", level, partial);
             send(data);
-            frames++;
-            silence = voiced ? 0 : silence + 1;
-            if (silence < 7 && frames < 340) return;
+            if (state !== "end") return;
             releaseCapture();
             publish("recognizing", 0, partial);
             void sending.then(() => audioAPI.sendVoice(session, "", true, turn)).catch(error => controller.abort(error));
@@ -129,6 +122,9 @@ export async function voiceTurn(audio: VoiceAudio, config: Config, signal: Abort
                 throw Error("connection");
             }
         }
+    } catch (error) {
+        turn.throwIfAborted();
+        throw error;
     } finally {
         clearTimeout(timeout);
         releaseCapture();

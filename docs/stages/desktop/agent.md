@@ -171,24 +171,6 @@ fragment receipt available. Resource and fragment details come from the
 receipt, and the current source opens through its owner. [Release consolidation](lc13.md)
 
 
-## AI Audio — bounded speech transport
+## Voice and audio
 
-The desktop registers a separate `services/audio` Wails service. Its two optional capabilities are recorded speech transcription (editable text only) and explicit text synthesis (MP3). Audio never invokes agent tools or submits chat prompts. No recordings or speech files are persisted by this service.
-
-Configure independently of the text provider:
-- `MILO_AUDIO_BASE_URL`: OpenAI-compatible base URL (default https://api.openai.com/v1).
-- `MILO_AUDIO_API_KEY`: required for non-loopback hosts; never reuse ChatGPT account tokens.
-- `MILO_AUDIO_TRANSCRIPTION_MODEL`: explicitly opt in to transcription (for OpenAI, gpt-transcribe).
-- `MILO_AUDIO_SPEECH_MODEL` and `MILO_AUDIO_VOICE`: opt in to a provider-supported /audio/speech model and voice. No deprecated OpenAI TTS model is selected by default.
-
-The service enforces HTTPS except loopback HTTP, no redirects, bounded requests/responses, cancellation and at most two concurrent requests. It does not silently switch providers. Live microphone capture, playback, device settings, native WebView permission handling and realtime voice sessions are separate UI/transport work; the current RPC supports completed recordings only. An API account is separate from ChatGPT subscription usage.
-
-
-### AU02 — microphone dictation
-
-A reusable browser recording adapter uses MediaRecorder with feature-detected audio formats. The microphone is requested only after an explicit click. Finish requests transcription using the configured audio provider; cancel, device loss, a 60-second timeout or an 8 MiB limit discard the local recording instead. Tracks are released on completion, cancellation, failure and late permission grants. The resulting text is appended to the editable draft, preserving existing text and the 4000-character composer limit. Sending the draft remains a separate action. Switching chats or unmounting cancels dictation. Unsupported WebViews and unconfigured transcription disable the microphone control. Native microphone permission behavior must be verified on each desktop target. No realtime voice or automatic playback is included.
-
-
-### AU03 — explicit speech playback
-
-Completed assistant text replies can be read aloud through the separately configured audio provider. The explicit read-aloud button describes the text transfer. Tool calls, approval cards, raw context receipts and citation addresses are not submitted for speech synthesis. The UI shares a reusable AudioPlayer with play/pause, seeking, elapsed time and stop. A single speech session owns a bounded MP3 blob URL; cancellation, starting another reply, sending a new message, changing chats, starting dictation and unmounting release the current session. Playback attempts to start after synthesis, with manual Play available if WebView autoplay policy blocks it. No audio is persisted, and there is no automatic synthesis of new messages. The capability is hidden if no speech provider or MP3 playback is available. Tests cover citation filtering, response bounds, stale requests and URL cleanup; native playback and the full desktop build still require verification.
+Dictation adds an editable transcript to the draft. The Voice Conversation button starts hands-free turns in the current chat. Each final voice transcript goes through the same provider selection, Ask / Plan / Agent mode, context approval and confirmation code as typed messages. Starting a new chat or leaving the Assistant releases the active microphone and playback. Context receipts and citations stay in the shared conversation. Explicit read-aloud and optional automatic speech use the Audio service. [Audio settings, providers and verification](audio.md)

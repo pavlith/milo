@@ -30,6 +30,8 @@ View owns collection structure and generic state. Loaders own their queries and 
 
 Shared packages and the SDK receive host capabilities through explicit contracts. Host composition roots own native bindings, translations, platform selection and registration. Tests check declared imports, dependency cycles, literal lazy imports and the boundary between the Workbench, packages, SDK and plugins.
 
+`@milo-platform/ui/audio` exports AudioPlayer, AudioRecorder, AudioWaveform, AudioLevel and AudioDeviceSelect. The recorder component renders controls and receives recording state and callbacks. The browser device adapter, AudioWorklet, transport, configuration and recording buffers belong to the desktop frontend. `@milo-platform/ui/ai` exports the VoiceButton and VoiceSession presentation consumed by the existing composer.
+
 ## Plugin maintenance
 
 Desktop plugin iframes bundle their theme and canonical control styles independently. Android trusted bundles inherit the host document and load domain styles with their adapters. The TypeScript SDK keeps API v1, its surface and bridge under the package name `@milo-platform/plugin-ui`. Plugin controls and styles are imported directly from the canonical UI and theme packages; the SDK retains its host-connected Surface and collection facade. See the [design system](DESIGN_SYSTEM.md) and [plugin contract](PLUGINS.md).

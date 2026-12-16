@@ -288,7 +288,7 @@ test("native and plugin settings use a self-contained horizontal switch", () => 
 });
 
 test("each bundled desktop plugin contributes its own settings page", () => {
-    for (const name of ["mail", "drive", "contact", "task"]) {
+    for (const name of ["mail", "drive", "contact", "project"]) {
         const manifest = JSON.parse(read("plugins/" + name + "/manifest.json"));
         const pages = manifest.contributes.settingsPages;
         assert.equal(pages.length, 1);
@@ -309,7 +309,7 @@ test("each bundled desktop plugin contributes its own settings page", () => {
     const mail = read("plugins/mail/accounts.svelte");
     const drive = read("plugins/drive/frontend/src/settings.svelte");
     const contacts = read("plugins/contact/shared/contact-settings.svelte");
-    const tasks = read("plugins/task/shared/preferences.svelte");
+    const tasks = read("plugins/project/shared/preferences.svelte");
     for (const source of [mail, drive, contacts, tasks]) {
         assert.match(source, /<SettingsContent\b/);
         assert.match(source, /<SettingsGroup\b/);

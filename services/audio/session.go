@@ -12,7 +12,7 @@ import (
 const pcmRate = 24000
 const maxTurnBytes = pcmRate * 2 * 35
 const maxFrameBytes = 9600
-const streamTimeout = 75 * time.Second
+const streamTimeout = 120 * time.Second
 
 var errSession = errors.New("audio session is closed or unavailable")
 

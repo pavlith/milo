@@ -39,15 +39,17 @@ export async function microphonePermission(): Promise<PermissionState | "unknown
 }
 
 export function stopStream(stream: MediaStream) {
+    if (activeInput === stream) activeInput = undefined;
     for (const track of stream.getTracks()) track.stop();
 }
 
 let opening = false;
+let activeInput: MediaStream | undefined;
 export async function openMicrophone(signal: AbortSignal, config?: InputPreferences) {
     signal.throwIfAborted();
     const devices = mediaDevices();
     if (!devices?.getUserMedia) throw Error("unsupported");
-    if (opening) throw Error("microphoneBusy");
+    if (opening || activeInput) throw Error("microphoneBusy");
     const support = audioSupport();
     const audio: MediaTrackConstraints = {};
     if (config) {
@@ -71,6 +73,7 @@ export async function openMicrophone(signal: AbortSignal, config?: InputPreferen
             stopStream(stream);
             signal.throwIfAborted();
         }
+        activeInput = stream;
         return stream;
     } finally { opening = false; }
 }

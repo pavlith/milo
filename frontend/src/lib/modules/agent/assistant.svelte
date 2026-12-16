@@ -2,7 +2,7 @@
     import { onDestroy, onMount, tick, untrack } from "svelte";
     import { get } from "svelte/store";
     import { chatHistory, historyVisible, type ChatSnapshot } from "./chat-history";
-    import { Bot, MessageSquare, Settings, SquarePen, Mic, Square, X, LoaderCircle, Volume2 } from "@lucide/svelte";
+    import { Bot, MessageSquare, Settings, SquarePen, X, LoaderCircle, Volume2 } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Checkbox } from "@milo-platform/ui/checkbox";
     import { Chat, Message as ChatMessage, MessageContent, MessageFooter, Bubble, BubbleContent, PromptInput, AccessSwitcher, Confirmation, ToolTrace, VoiceButton, VoiceSession, Plan as PlanCard } from "@milo-platform/ui/ai";
@@ -10,7 +10,7 @@
     import { PanelFeedback } from "@milo-platform/ui/panel";
     import { NavigationItem, PrimarySidebar, SidebarMenu, SidebarFeedback } from "@milo-platform/ui/sidebar/navigation";
     import { agentAPI } from "$lib/platform/desktop/agent";
-    import { AudioPlayer } from "@milo-platform/ui/audio";
+    import { AudioPlayer, AudioRecorder } from "@milo-platform/ui/audio";
     import { audioState, refreshAudio } from "../audio/state";
     import { audioSettingsPageID } from "../audio/contributions";
     import { createVoiceAudio, streamVoice, voiceAvailable, voiceTurn, type VoicePhase } from "../audio/voice";
@@ -130,7 +130,7 @@
         voicePartial = partial;
     }
 
-    async function listenVoice(run: VoiceRun) {
+    async function listenVoice(run: VoiceRun, recovered = false) {
         run.turn?.abort();
         const turn = new AbortController();
         run.turn = turn;
@@ -150,8 +150,12 @@
             if (value.length > 4000 || !startMessage(value, run)) {
                 if (voice === run) { endVoice(); voiceError = "audio.voiceTranscriptError"; }
             }
-        } catch {
+        } catch (error) {
             if (voice === run && run.turn === turn && !turn.signal.aborted) {
+                if (!recovered && error instanceof Error && error.message === "device") {
+                    void listenVoice(run, true);
+                    return;
+                }
                 endVoice();
                 voiceError = "audio.voiceError";
             }
@@ -692,7 +696,8 @@
                                                 playLabel={$t("agent.audioPlay")} pauseLabel={$t("agent.audioPause")}
                                                 stopLabel={$t("agent.audioStop")} seekLabel={$t("agent.audioSeek")}
                                                 loadingLabel={$t("agent.audioLoading")} errorLabel={$t("agent.audioPlaybackFailed")}
-                                                onStop={voice ? finishVoicePlayback : speech.stop} onEnded={voice ? finishVoicePlayback : undefined} />
+                                                onStop={voice ? finishVoicePlayback : speech.stop} onEnded={voice ? finishVoicePlayback : undefined}
+                                                onError={voice ? () => { endVoice(); voiceError = "audio.voicePlaybackError"; } : undefined} />
                                         {/key}
                                     {:else if speechState.phase === "loading"}
                                         <MessageFooter>
@@ -854,24 +859,11 @@
             {/if}
         {/snippet}
         {#snippet trailingControls()}
-            {#if dictationPhase === "recording"}
-                <Button size="icon-sm" variant="outline" class="rounded-full" title={$t("agent.dictationFinish")} aria-label={$t("agent.dictationFinish")} onclick={finishDictation}>
-                    <Square aria-hidden="true" />
-                </Button>
-            {:else if dictationPhase !== "idle"}
-                <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
-            {:else}
-                <Button size="icon-sm" variant="ghost" title={$t(!microphoneReady ? "agent.microphoneUnsupported" : !transcriptionReady ? "agent.dictationUnconfigured" : "agent.dictationStart")}
-                    aria-label={$t("agent.dictationStart")} disabled={!configured || active || !!voice || !microphoneReady || !transcriptionReady}
-                    onclick={() => void startDictation()}>
-                    <Mic aria-hidden="true" />
-                </Button>
-            {/if}
-            {#if dictationPhase !== "idle"}
-                <Button size="icon-sm" variant="ghost" title={$t("agent.dictationCancel")} aria-label={$t("agent.dictationCancel")} onclick={cancelDictation}>
-                    <X aria-hidden="true" />
-                </Button>
-            {/if}
+            <AudioRecorder phase={dictationPhase}
+                disabled={!configured || active || !!voice || !microphoneReady || !transcriptionReady}
+                startLabel={$t("agent.dictationStart")} unavailableLabel={$t(!microphoneReady ? "agent.microphoneUnsupported" : "agent.dictationUnconfigured")}
+                finishLabel={$t("agent.dictationFinish")} cancelLabel={$t("agent.dictationCancel")}
+                start={() => void startDictation()} finish={finishDictation} cancel={cancelDictation} />
             <VoiceButton active={!!voice} disabled={!voice && (!configured || active || dictationPhase !== "idle" || !voiceSupported)}
                 label={$t(voice ? "audio.endVoice" : realtimeReady ? (offline ? "audio.startOffline" : "audio.startRemote") : "audio.configureVoice")}
                 toggle={() => {

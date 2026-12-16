@@ -9,5 +9,10 @@ let revision = 0;
 export async function refreshAudio() {
     const request = ++revision;
     const [config, diagnostics] = await Promise.all([audioAPI.preferences(), audioAPI.diagnostics()]);
-    if (request === revision) current.set({ config, diagnostics });
+    if (request === revision) {
+        current.update(previous => ({
+            config: previous && JSON.stringify(previous.config) === JSON.stringify(config) ? previous.config : config,
+            diagnostics,
+        }));
+    }
 }

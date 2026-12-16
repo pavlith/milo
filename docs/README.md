@@ -3,6 +3,7 @@
 Milo is a universal, extensible Linux-first desktop platform. The native host and Workbench ship seven built-in modules: Settings, Logger, Notify, Task, Action, Search and Plugins. The roadmap records verification and identifies the remaining Core MVP work. See the root README for prerequisites and commands. [Roadmap](ROADMAP.md) · [Root README](../README.md)
 
 - [Desktop AI assistant](stages/desktop/agent.md) describes the optional model connection, Chat/Agent modes and tool approval contract.
+- [Desktop Audio](stages/desktop/audio.md) — settings, voice conversations, local models and verification.
 - [Vision](VISION.md) defines the product, terminology and MVP scope.
 - [Architecture](ARCHITECTURE.md) describes the current runtime and the target boundaries between Go, Wails and Svelte.
 - [Workbench](WORKBENCH.md) describes the seven regions, the editor lifecycle, groups and UI contributions.

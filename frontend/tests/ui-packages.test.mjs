@@ -207,7 +207,8 @@ test("Plan uses the shared Trace pattern and only prepares an Agent draft", () =
     assert.ok(source.includes("onclick={onContinue}"));
     assert.ok(!source.includes("agentAPI") && !source.includes("createToolSession"));
     const assistant = read("frontend/src/lib/modules/agent/assistant.svelte");
-    for (const mode of ["ask", "plan", "agent"]) assert.ok(assistant.includes('<option value="' + mode + '">'));
+    assert.match(assistant, /<AccessSwitcher bind:value=\{mode\}/);
+    for (const mode of ["ask", "plan", "agent"]) assert.ok(assistant.includes('{ value: "' + mode + '"'));
     const draft = assistant.slice(assistant.indexOf("function continuePlan("), assistant.indexOf("function newChat("));
     assert.ok(draft.includes('mode = "agent"') && draft.includes("prompt ="));
     assert.ok(!draft.includes("submit()") && !draft.includes("advance(") && !draft.includes(".run("));

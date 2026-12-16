@@ -65,6 +65,10 @@ Workbench window's bounded Wails queue. Tasks supplement events with
 adaptive snapshot reconciliation. Output releases its subscription when
 hidden. [Background policy](PERFORMANCE.md#background-policy)
 
+### Desktop Audio
+
+The Desktop lifecycle graph starts Audio after Settings and Task. Audio owns provider capabilities, credentials, bounded speech operations, streaming sessions and model downloads. The trusted Workbench owns microphone permission, device routing and playback. AI Assistant receives voice transcripts through its existing completion path, so chat history, context receipts and confirmations work the same way for both input modes. [Audio stage](stages/desktop/audio.md)
+
 ## Action and Search boundary
 
 A Workbench action is either a local handler or a projection of registered Go metadata. Local layout, tab and dialog changes run in Svelte through the same dispatcher used by menu items and keyboard shortcuts. Go handlers run via generated Wails methods with cancellable contexts. Each side validates data and checks the context and ownership rules available at its boundary. Go receives action IDs, arguments and Workbench context flags. Trusted host services independently enforce their own state and data constraints.

@@ -87,10 +87,22 @@ func (m *localModels) status(spec modelSpec) string {
 	}
 }
 
-func (w *Workbench) Models() []ModelInfo {
+func (w *Workbench) Models(ctx context.Context) []ModelInfo {
+	models := w.service.models
 	result := make([]ModelInfo, 0, len(modelCatalog))
 	for _, spec := range modelCatalog {
-		result = append(result, ModelInfo{spec.id, spec.size, w.service.models.status(spec)})
+		status := models.status(spec)
+		if status == "installed" {
+			file, err := os.Open(models.path(spec))
+			if err == nil {
+				err = verifyModel(ctx, file, spec, io.Discard, nil)
+				file.Close()
+			}
+			if err != nil {
+				status = "invalid"
+			}
+		}
+		result = append(result, ModelInfo{spec.id, spec.size, status})
 	}
 	return result
 }
