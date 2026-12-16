@@ -10,7 +10,7 @@
     import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
     import { TextEditor } from "@milo-platform/editor/rich-text";
     import { checkedContent } from "@milo-platform/editor/schema";
-    import { emptyDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
+    import { emptyDocument, type RichDocument } from "@milo-platform/editor/document";
     import { documentResource, owner, type DocumentClient, type Ref } from "./client";
     import { referenceProviderKey, parseReferenceProvider, type ReferenceProviderKey } from "@milo-platform/plugin-ui/integrations";
     import { ResourceLink, ResourcePicker, type ResourcePickerSelection } from "@milo-platform/view/resources";

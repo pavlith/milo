@@ -486,7 +486,7 @@ test("table of contents is an addressable atom without copied heading snapshots"
 
 test("inline and block formulas persist source, reject bad structure, and undo edits", () => {
     const inline = schema.nodes.inlineMath.create({latex:"x^2"});
-    const block = schema.nodes.blockMath.create({blockId:second,latex:"\\\\frac{a}{b}"});
+    const block = schema.nodes.blockMath.create({blockId:second,latex:"\\frac{a}{b}"});
     let state = stateFor(schema.nodes.paragraph.create({blockId:first},[schema.text("Equation: "),inline]),block);
     checkedContent({version:1,content:state.doc.toJSON()});
     const inlinePosition=state.doc.firstChild.nodeSize-2;
@@ -498,10 +498,10 @@ test("inline and block formulas persist source, reject bad structure, and undo e
     assert.equal(state.selection.node.attrs.latex,"y_1");
     assert.equal(undo(state,tr=>{state=state.apply(tr)}),true);
     assert.equal(state.doc.firstChild.lastChild.attrs.latex,"x^2");
-    const rejected=state.doc.toJSON();
+    const rejected=structuredClone(state.doc.toJSON());
     rejected.content[1].attrs.latex="x\n2";
     assert.throws(()=>checkedContent({version:1,content:rejected}));
-    const untrusted=state.doc.toJSON();
+    const untrusted=structuredClone(state.doc.toJSON());
     untrusted.content[1].content=[{type:"text",text:"evil"}];
     assert.throws(()=>checkedContent({version:1,content:untrusted}));
     const copied=deserializeBlocks(serializeBlocks(state.apply(state.tr.setSelection(NodeSelection.create(state.doc,state.doc.firstChild.nodeSize)))),schema);
