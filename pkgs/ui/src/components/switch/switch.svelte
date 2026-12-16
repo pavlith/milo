@@ -18,17 +18,76 @@
     bind:checked
     data-slot="switch"
     data-size={size}
-    class={cn(
-        "data-checked:bg-primary data-unchecked:bg-input ui-focus aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 dark:data-unchecked:bg-input/80 peer group/switch relative inline-flex shrink-0 items-center rounded-full border border-transparent outline-none group-has-[:focus-visible]/field-label:border-transparent group-has-[:focus-visible]/field-label:ring-0 after:absolute after:-inset-x-3 after:-inset-y-2 aria-invalid:ring-1 data-disabled:cursor-not-allowed data-disabled:opacity-50 data-[size=default]:h-[18.4px] data-[size=default]:w-[32px] data-[size=sm]:h-[14px] data-[size=sm]:w-[24px]",
-        className
-    )}
+    class={cn("milo-ui-switch", className)}
     {...restProps}
 >
     <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        class={cn(
-            "bg-background dark:data-unchecked:bg-foreground dark:data-checked:bg-primary-foreground pointer-events-none block rounded-full ring-0 group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 group-data-[size=default]/switch:data-checked:translate-x-[calc(100%_-_2px)] group-data-[size=sm]/switch:data-checked:translate-x-[calc(100%_-_2px)] group-data-[size=default]/switch:data-unchecked:translate-x-0 group-data-[size=sm]/switch:data-unchecked:translate-x-0",
-            "rtl:data-[state=checked]:translate-x-[calc(-100%)]"
-        )}
+        class="milo-ui-switch-thumb"
     />
 </SwitchPrimitive.Root>
+
+<style>
+    /* Self-contained geometry: standalone plugin bundles need not scan
+       this package for Tailwind utilities to render the same switch. */
+    :global(.milo-ui-switch) {
+        --switch-width: 32px;
+        --switch-height: 20px;
+        --switch-thumb: 14px;
+        --switch-travel: 12px;
+        box-sizing: border-box;
+        position: relative;
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: flex-start;
+        inline-size: var(--switch-width);
+        block-size: var(--switch-height);
+        padding: 1px;
+        border: var(--milo-border-width) solid var(--input);
+        border-radius: var(--milo-radius-pill);
+        background: var(--muted);
+        cursor: pointer;
+        transition: background-color var(--milo-motion-fast), border-color var(--milo-motion-fast);
+    }
+    :global(.milo-ui-switch[data-size="sm"]) {
+        --switch-width: 24px;
+        --switch-height: 14px;
+        --switch-thumb: 10px;
+        --switch-travel: 10px;
+    }
+    :global(.milo-ui-switch-thumb) {
+        display: block;
+        flex: none;
+        inline-size: var(--switch-thumb);
+        block-size: var(--switch-thumb);
+        border-radius: var(--milo-radius-pill);
+        background: var(--foreground);
+        pointer-events: none;
+        transform: translateX(0);
+        transition: transform var(--milo-motion-fast), background-color var(--milo-motion-fast);
+    }
+    :global(.milo-ui-switch[aria-checked="true"]) {
+        background: var(--primary);
+        border-color: var(--primary);
+    }
+    :global(.milo-ui-switch[aria-checked="true"] .milo-ui-switch-thumb) {
+        background: var(--primary-foreground);
+        transform: translateX(var(--switch-travel));
+    }
+    :global(.milo-ui-switch[aria-checked="true"]:dir(rtl) .milo-ui-switch-thumb) {
+        transform: translateX(calc(-1 * var(--switch-travel)));
+    }
+    :global(.milo-ui-switch:focus-visible) {
+        outline: var(--milo-focus-width) solid var(--ring);
+        outline-offset: var(--milo-focus-offset);
+    }
+    :global(.milo-ui-switch:disabled), :global(.milo-ui-switch[data-disabled]) {
+        opacity: var(--milo-disabled-opacity);
+        cursor: not-allowed;
+    }
+    :global(.milo-ui-switch[aria-invalid="true"]) { border-color: var(--destructive); }
+    @media (prefers-reduced-motion: reduce) {
+        :global(.milo-ui-switch), :global(.milo-ui-switch-thumb) { transition: none; }
+    }
+</style>

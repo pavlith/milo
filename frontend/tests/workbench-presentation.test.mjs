@@ -263,3 +263,21 @@ test("mobile shell and shared overlays preserve keyboard, touch and safe-area co
     assert.match(overlay, /--mobile-visible-height/);
     assert.match(overlay, /--mobile-bottom/);
 });
+
+test("native and plugin settings use a self-contained horizontal switch", () => {
+    const control = read("frontend/src/lib/modules/settings/setting-control.svelte");
+    const drive = read("plugins/drive/frontend/src/settings.svelte");
+    for (const source of [control, drive]) {
+        assert.match(source, /from "@milo-platform\/ui\/switch"/);
+        assert.match(source, /<Switch\b/);
+    }
+    const sw = read("pkgs/ui/src/components/switch/switch.svelte");
+    assert.match(sw, /class=\{cn\("milo-ui-switch", className\)\}/);
+    assert.match(sw, /display: inline-flex/);
+    assert.match(sw, /--switch-width: 32px/);
+    assert.match(sw, /--switch-height: 20px/);
+    assert.match(sw, /\[aria-checked="true"\]/);
+    assert.match(sw, /translateX\(var\(--switch-travel\)\)/);
+    assert.match(sw, /:focus-visible/);
+    assert.doesNotMatch(read("pkgs/ui/src/composites/settings/settings.css"), /\[data-slot="switch"\]/);
+});
