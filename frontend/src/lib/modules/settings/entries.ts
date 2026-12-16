@@ -83,3 +83,24 @@ export function settingOptionLabel(value: string, translate: (key: string) => st
     const label = translate(key);
     return label === key ? value : label;
 }
+
+/** Desktop presentation order is independent of the persistent schema IDs. */
+export function desktopSettingsCategories(categories: readonly string[]) {
+    const preferred = ["general", "appearance", "workbench"];
+    return [...preferred.filter((category) => categories.includes(category)),
+        ...categories.filter((category) => !preferred.includes(category))];
+}
+
+export function desktopGeneralGroups(entries: readonly Setting[]) {
+    const diagnostics = entries.filter(({ schema }) => schema.id.startsWith("logger."));
+    const preferences = entries.filter(({ schema }) => !schema.id.startsWith("logger."));
+    const preferred = ["settings.general.language", "settings.general.notification-toasts"];
+    const priority = (entry: Setting) => {
+        const index = preferred.indexOf(entry.schema.id);
+        return index === -1 ? preferred.length : index;
+    };
+    return [
+        { title: "settings.group.preferences", entries: preferences.toSorted((a, b) => priority(a) - priority(b)) },
+        { title: "settings.group.diagnostics", entries: diagnostics },
+    ].filter(({ entries }) => entries.length);
+}

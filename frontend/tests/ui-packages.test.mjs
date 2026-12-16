@@ -109,7 +109,7 @@ test("UI04 composite entrypoints expose the shared contracts", () => {
 
 test("shared forms preserve native label and validation associations", () => {
     const field = read("pkgs/ui/src/composites/form-field/form-field.svelte");
-    assert.match(field, /<label for=\{id\}/);
+    assert.match(field, /<label\b[^>]*\bfor=\{id\}/);
     assert.match(field, /"aria-describedby": describedBy/);
     assert.match(field, /"aria-invalid": error \? true : undefined/);
     for (const path of [

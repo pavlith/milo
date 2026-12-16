@@ -62,7 +62,7 @@
             {#snippet children(field)}<Input {...field} bind:value={contact.jobTitle} maxlength={192} />{/snippet}
         </FormField>
     {/if}
-    <ChannelsEditor bind:channels={contact.channels} {t} {busy} showErrors={showChannelErrors} />
+    <ChannelsEditor bind:channels={contact.channels} {t} {busy} manageFocus={focusName} showErrors={showChannelErrors} />
     <FormField label={t("address")} disabled={busy}>
         {#snippet children(field)}<Textarea {...field} bind:value={contact.address} maxlength={480} rows={2}></Textarea>{/snippet}
     </FormField>

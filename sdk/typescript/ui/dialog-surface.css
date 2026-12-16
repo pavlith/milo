@@ -1,0 +1,8 @@
+/* A host-owned iframe has a definite viewport. Only opt-in shared modal
+ * layouts consume it; legacy plugin documents keep their own page scrolling. */
+html[data-milo-surface="dialog"]:has([data-slot="modal-layout"][data-embedded], [data-slot="modal-form"]),
+html[data-milo-surface="dialog"]:has([data-slot="modal-layout"][data-embedded], [data-slot="modal-form"]) :is(body, #milo-plugin) {
+    block-size: 100%;
+    min-block-size: 0;
+    overflow: hidden;
+}

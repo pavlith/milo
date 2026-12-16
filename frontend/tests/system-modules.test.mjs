@@ -11,6 +11,8 @@ import { SearchRegistry } from "@milo-platform/workbench/search/registry";
 import {
     applySettings,
     availableSettingsCategory,
+    desktopSettingsCategories,
+    desktopGeneralGroups,
     filterSettings,
     highlightSettingMatch,
     loadSettingsCategory,
@@ -417,4 +419,18 @@ test("plugin catalog cancels hidden reads and reconnects only once on resume", a
     catalog.setVisible(true);
     await catalog.refresh();
     assert.equal(connections, 2);
+});
+
+
+test("desktop settings order general preferences before diagnostics without changing schema identities", () => {
+    assert.deepEqual(desktopSettingsCategories(["appearance", "extension", "workbench", "general"]),
+        ["general", "appearance", "workbench", "extension"]);
+    const entries = ["logger.level", "settings.general.notification-toasts", "settings.general.custom", "settings.general.language"]
+        .map((id) => ({ schema: { id } }));
+    const groups = desktopGeneralGroups(entries);
+    assert.deepEqual(groups.map(({ title }) => title), ["settings.group.preferences", "settings.group.diagnostics"]);
+    assert.deepEqual(groups[0].entries, [entries[3], entries[1], entries[2]]);
+    assert.deepEqual(groups[1].entries, [entries[0]]);
+    assert.deepEqual(desktopGeneralGroups([entries[0]]), [{ title: "settings.group.diagnostics", entries: [entries[0]] }]);
+    assert.deepEqual(desktopGeneralGroups([]), []);
 });

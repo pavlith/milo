@@ -43,3 +43,46 @@ test("Contacts embed forms and feedback in host-owned dialogs", () => {
         assert.match(read("plugins/contact/shared/" + path), /<ModalForm\b/);
     }
 });
+
+test("embedded modal forms constrain scrolling to their body and keep the footer outside it", () => {
+    const surface = read("sdk/typescript/ui/surface.svelte");
+    const sizing = read("sdk/typescript/ui/dialog-surface.css");
+    const form = read("pkgs/ui/src/composites/form-field/modal-form.svelte");
+    const body = read("pkgs/ui/src/composites/modal-body.svelte");
+    const footer = read("pkgs/ui/src/composites/modal-footer.svelte");
+    const host = read("pkgs/workbench/src/desktop/components/contributed-dialog.svelte");
+    assert.match(surface, /root\.dataset\.miloSurface = connected\.surface\.kind/);
+    assert.match(sizing, /html\[data-milo-surface="dialog"\]:has\(\[data-slot="modal-layout"\]\[data-embedded\], \[data-slot="modal-form"\]\)/);
+    assert.match(sizing, /block-size: 100%;[\s\S]*min-block-size: 0;[\s\S]*overflow: hidden/);
+    assert.match(form, /data-slot="modal-form"[^>]+flex-1[^>]+overflow-hidden/);
+    assert.match(form, /<ModalBody>[\s\S]*<\/ModalBody>\s*<ModalFooter>/);
+    assert.match(body, /min-h-0[^"]+overflow-y-auto[^"]+scrollbar-gutter:stable/);
+    assert.match(body, /data-slot="modal-body-content"/);
+    assert.match(footer, /shrink-0/);
+    assert.match(host, /h-\[min\(36rem,75dvh\)\]/);
+    assert.match(host, /style:height=\{dialog\.entry\.compact && \$preferredHeight/);
+});
+
+test("desktop Contacts manages focus for dynamically added and removed channel fields", () => {
+    const fields = read("plugins/contact/shared/contact-fields.svelte");
+    const channels = read("plugins/contact/shared/channels-editor.svelte");
+    assert.match(fields, /manageFocus=\{focusName\}/);
+    assert.match(channels, /manageFocus = false/);
+    assert.match(channels, /async function addChannel[\s\S]*?if \(!manageFocus\) return;\s*await tick\(\);[\s\S]*?focus\(\{ preventScroll: true \}\)/);
+    assert.match(channels, /async function removeChannel[\s\S]*?if \(!manageFocus\) return;\s*await tick\(\);[\s\S]*?\?\? addButton/);
+});
+
+test("desktop settings and plugin management share a scrollable settings surface", () => {
+    const settings = read("frontend/src/lib/modules/settings/settings-dialog.svelte");
+    const plugins = read("frontend/src/lib/modules/plugins/management.svelte");
+    const content = read("pkgs/ui/src/composites/settings/settings-content.svelte");
+    for (const source of [settings, plugins]) {
+        assert.match(source, /<SettingsContent\b/);
+        assert.match(source, /<SettingsGroup\b/);
+        assert.match(source, /<SettingsRow\b/);
+        assert.match(source, /<InlineStatus\b/);
+    }
+    assert.match(content, /milo-settings-viewport/);
+    assert.match(settings, /await resetSettingsCategory\(target, entries\);[\s\S]*?confirmation = undefined;\s*\} catch \{\s*resetFailed = true/);
+    assert.match(plugins, /if \(await perform\(target\.id, \(\) => uninstall\(target\.id\)\)\) removal = undefined/);
+});

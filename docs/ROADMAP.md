@@ -14,6 +14,9 @@
 
 UI04 composites and collection improvements are implemented. UI04.1 consolidates editor and picker feedback, pagination retry, native confirmation and addresses frontend diagnostics from `1192b62`. Linux amd64 and Android arm64 CI passed on `4d8cdc5`; native interaction acceptance remains pending. UI04.2 adopts FormField in Mail connection forms, Contacts and My Tasks editors, SettingsGroup/SettingsRow in Mail settings, and removes duplicated form styling. Linux amd64 and Android arm64 CI passed on `7c7987b`. UI04.3 adds pagination and focus regressions, composite export/consumer checks and design-system documentation. Linux and Android CI passed on the later `7b57936` revision; native/browser interaction checks remain pending.
 
+
+Desktop settings/dialog follow-up: regular contributed editors keep a stable viewport and scroll only the form body; compact dialogs retain preferred-height sizing. Contacts channel focus, shared settings and plugin-management layouts, and retryable mutation feedback are implemented. The frontend suite (194 tests), Svelte diagnostics, TypeScript SDK check, localization validation, and all four first-party frontend builds passed. Chromium smoke checks exercised the bundled Contacts iframe (16 channels, resize and focus) and the Workbench settings dialog with service fixtures (narrow layout and failure/retry). Native Linux verification and the remaining Mail settings UX and plugin-page search improvements are pending. Android remains frozen.
+
 | Stage | Scope | Status |
 | --- | --- | --- |
 | UI03 | Package Restructuring & UI Primitives Consolidation | Completed. Workbench and five standalone packages built, SDK and frontend checks passed |

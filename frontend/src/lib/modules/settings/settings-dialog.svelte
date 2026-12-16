@@ -1,8 +1,9 @@
 <script lang="ts">
-    import { SettingsRow } from "@milo-platform/ui/settings";
+    import { SettingsContent, SettingsGroup, SettingsRow } from "@milo-platform/ui/settings";
     import ModalDialog from "@milo-platform/ui/modal-dialog";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { EmptyState } from "@milo-platform/ui/empty-state";
     import SettingControl from "./setting-control.svelte";
     import ContributionContent from "@milo-platform/workbench/components/contribution-content.svelte";
@@ -16,8 +17,12 @@
     import { t } from "$lib/i18n";
     import { PanelsTopLeft, Puzzle, RotateCcw, Settings, SunMoon } from "@lucide/svelte";
     import { onDestroy } from "svelte";
+    import { SvelteSet } from "svelte/reactivity";
+    import type { Setting } from "../../../../bindings/github.com/pavlith/milo/services/settings/models";
     import {
         availableSettingsCategory,
+        desktopSettingsCategories,
+        desktopGeneralGroups,
         filterSettings,
         filterSettingsPages,
         groupSettings,
@@ -46,18 +51,22 @@
     let query = $state("");
     let search = $state<HTMLInputElement | null>(null);
     let confirmation = $state<string>();
-    let error = $state("");
+    const errors = new SvelteSet<string>();
+    let resetting = $state(false);
+    let resetFailed = $state(false);
+    let body = $state<HTMLDivElement | null>(null);
     $effect(() => {
         if (!$settingsOpen) {
             query = "";
             confirmation = undefined;
-            error = "";
+            errors.clear();
+            resetFailed = false;
         }
     });
     let terms = $derived(settingsSearchTerms(query));
     let all = $derived($settings.status === "ready" ? ($settings.value.entries ?? []) : []);
     let grouped = $derived(groupSettings(all));
-    let categories = $derived([...grouped.keys(), "plugins"]);
+    let categories = $derived([...desktopSettingsCategories([...grouped.keys()]), "plugins"]);
     let page = $derived($pages.find(({ id }) => id === $selectedCategory));
     let pageResults = $derived(terms.length ? filterSettingsPages($pages, query, $t) : []);
     let previousPage: string | undefined;
@@ -71,6 +80,13 @@
     let category = $derived(availableSettingsCategory(categories, $selectedCategory));
     let categoryEntries = $derived(grouped.get(category) ?? []);
     let results = $derived(terms.length ? filterSettings(all, query, $t) : categoryEntries);
+    let generalGroups = $derived(desktopGeneralGroups(categoryEntries));
+    $effect(() => {
+        // Reset the scroll position for navigation, not for individual preference updates.
+        void $selectedCategory;
+        void query;
+        if (body) body.scrollTop = 0;
+    });
     let canReset = $derived(
         categoryEntries.some(({ overridden }) => overridden) &&
             !categoryEntries.some(({ schema }) => settingPending(schema))
@@ -83,12 +99,28 @@
     };
     const choiceLabel = (value: string) => settingOptionLabel(value, $t);
 
-    async function change(run: () => PromiseLike<unknown> | undefined) {
-        error = "";
+    async function change(id: string, run: () => PromiseLike<unknown> | undefined) {
+        errors.delete(id);
         try {
             await run();
-        } catch (cause) {
-            error = String(cause);
+        } catch {
+            if ($settingsOpen) errors.add(id);
+        }
+    }
+
+    async function resetCategory(target: string) {
+        if (resetting) return;
+        resetting = true;
+        resetFailed = false;
+        const entries = all.filter(({ schema }) => schema.category === target);
+        try {
+            await resetSettingsCategory(target, entries);
+            for (const { schema } of entries) errors.delete(schema.id);
+            confirmation = undefined;
+        } catch {
+            resetFailed = true;
+        } finally {
+            resetting = false;
         }
     }
 </script>
@@ -99,6 +131,47 @@
                 {part.text}
             </mark>{:else}{part.text}{/if}
     {/each}
+{/snippet}
+
+{#snippet settingRow(entry: Setting)}
+    {@const { schema, value, overridden } = entry}
+    {@const busy = settingPending(schema)}
+    {@const descriptionID = schema.id + "-description"}
+    <SettingsRow>
+        <div class="space-y-1">
+            {#if terms.length}
+                <p class="text-muted-foreground text-xs">{@render highlight(categoryLabel(schema.category))}</p>
+            {/if}
+            <label id={schema.id + "-label"} for={schema.id} class="text-sm font-medium">
+                {@render highlight($t(schema.label))}
+            </label>
+            <div id={descriptionID} class="text-muted-foreground text-xs">
+                {#if schema.description}<p>{@render highlight($t(schema.description))}</p>{/if}
+                {#if overridden}
+                    <p class="mt-1 flex flex-wrap items-center gap-x-2">
+                        <span class="bg-muted text-foreground rounded-sm px-1">{$t("settings.overridden")}</span>
+                        <span>{$t("settings.defaultValue", schema.kind === "choice"
+                            ? choiceLabel(schema.default.text ?? "")
+                            : $t(schema.default.enabled ? "settings.enabled" : "settings.disabled"))}</span>
+                    </p>
+                {/if}
+                {#if busy}<InlineStatus message={$t("settings.saving")} />{/if}
+                {#if errors.has(schema.id)}<InlineStatus tone="error" message={$t("settings.saveError")} />{/if}
+            </div>
+        </div>
+        {#snippet actions()}
+            <SettingControl id={schema.id} kind={schema.kind} text={value.text} enabled={value.enabled}
+                options={schema.options} describedBy={descriptionID} labelledBy={schema.id + "-label"}
+                disabled={busy} class="milo-settings-select"
+                change={(next) => void change(schema.id, () => updateSetting(schema, (api) => api.Set(schema.id, next)))} />
+            <Button size="icon" variant="ghost" disabled={!overridden || busy}
+                title={$t("settings.resetNamed", $t(schema.label))}
+                aria-label={$t("settings.resetNamed", $t(schema.label))}
+                onclick={() => void change(schema.id, () => updateSetting(schema, (api) => api.Reset(schema.id)))}>
+                <RotateCcw />
+            </Button>
+        {/snippet}
+    </SettingsRow>
 {/snippet}
 
 <Dialog.Root bind:open={$settingsOpen}>
@@ -188,7 +261,7 @@
                         {/if}
                     </div>
                     {#if !terms.length && !page && category !== "plugins" && $settings.status === "ready"}
-                        <Button size="xs" variant="ghost" disabled={!canReset} onclick={() => (confirmation = category)}>
+                        <Button size="xs" variant="ghost" disabled={!canReset} onclick={() => { resetFailed = false; confirmation = category; }}>
                             <RotateCcw />{$t("settings.resetCategory")}
                         </Button>
                     {/if}
@@ -207,7 +280,7 @@
                         <Management />
                     {/if}
                 {:else}
-                    <div class="milo-settings-content min-h-0 flex-1 scrollbar-thin overflow-auto">
+                    <SettingsContent bind:ref={body}>
                         {#each pageResults as item (item.id)}
                             <Button
                                 variant="ghost"
@@ -226,114 +299,45 @@
                         {:else if $settings.status === "error"}
                             <ErrorState class="py-2" message={$t($settings.error)} />
                         {:else}
-                            {#if error}<ErrorState class="py-2 wrap-anywhere" message={$t("settings.saveError")} />{/if}
-                            {#each results as { schema, value, overridden } (schema.id)}
-                                {@const busy = settingPending(schema)}
-                                {@const descriptionID = schema.id + "-description"}
-                                <SettingsRow>
-                                    <div class="space-y-1">
-                                        {#if terms.length}
-                                            <p class="text-muted-foreground">
-                                                {@render highlight(categoryLabel(schema.category))}
-                                                · {@render highlight(schema.id)}
-                                            </p>
-                                        {/if}
-                                        <label for={schema.id} class="text-sm font-medium">
-                                            {@render highlight($t(schema.label))}
-                                        </label>
-                                        <div id={descriptionID} class="text-muted-foreground text-xs">
-                                            {#if schema.description}<p>
-                                                    {@render highlight($t(schema.description))}
-                                                </p>{/if}
-                                            {#if overridden}
-                                            <p class="mt-1 flex flex-wrap items-center gap-x-2">
-                                                <span
-                                                        class="bg-muted text-foreground rounded-sm px-1"
-                                                    >
-                                                        {$t("settings.overridden")}
-                                                    </span>
-                                                <span>
-                                                    {$t(
-                                                        "settings.defaultValue",
-                                                        schema.kind === "choice"
-                                                            ? choiceLabel(schema.default.text ?? "")
-                                                            : $t(
-                                                                  schema.default.enabled
-                                                                      ? "settings.enabled"
-                                                                      : "settings.disabled"
-                                                              )
-                                                    )}
-                                                </span>
-                                            </p>
-                                            {/if}
-                                        </div>
-                                    </div>
-                                    {#snippet actions()}
-                                        <SettingControl
-                                            id={schema.id}
-                                            kind={schema.kind}
-                                            text={value.text}
-                                            enabled={value.enabled}
-                                            options={schema.options}
-                                            describedBy={descriptionID}
-                                            disabled={busy}
-                                            class="milo-settings-select"
-                                            change={(next) => void change(() =>
-                                                updateSetting(schema, (api) => api.Set(schema.id, next))
-                                            )}
-                                        />
-                                        <Button
-                                            size="icon-xs"
-                                            variant="ghost"
-                                            disabled={!overridden || busy}
-                                            title={$t("settings.resetNamed", $t(schema.label))}
-                                            aria-label={$t("settings.resetNamed", $t(schema.label))}
-                                            onclick={() =>
-                                                void change(() => updateSetting(schema, (api) => api.Reset(schema.id)))}
-                                        >
-                                            <RotateCcw />
-                                        </Button>
-                                    {/snippet}
-                                </SettingsRow>
+                            {#if !terms.length && category === "general"}
+                                {#each generalGroups as group (group.title)}
+                                    <SettingsGroup title={$t(group.title)}>
+                                        {#each group.entries as entry (entry.schema.id)}
+                                            {@render settingRow(entry)}
+                                        {/each}
+                                    </SettingsGroup>
+                                {/each}
                             {:else}
-                                {#if !pageResults.length}<EmptyState class="text-muted-foreground py-3" message={$t("settings.empty")} />{/if}
-                            {/each}
+                                {#each results as entry (entry.schema.id)}
+                                    {@render settingRow(entry)}
+                                {:else}
+                                    {#if !pageResults.length}<EmptyState class="py-3" message={$t("settings.empty")} />{/if}
+                                {/each}
+                            {/if}
                         {/if}
-                    </div>
+                    </SettingsContent>
                 {/if}
             </section>
         </div>
         <AlertDialog.Root
             open={confirmation !== undefined}
             onOpenChange={(open) => {
-                if (!open) confirmation = undefined;
+                if (!open && !resetting) confirmation = undefined;
             }}
         >
             {#if confirmation}
                 {@const target = confirmation}
-                <AlertDialog.Content>
+                <AlertDialog.Content onEscapeKeydown={(event) => { if (resetting) event.preventDefault(); }}>
                     <AlertDialog.Header>
                         <AlertDialog.Title>{$t("settings.resetCategory")}</AlertDialog.Title>
                         <AlertDialog.Description>
                             {$t("settings.confirm", categoryLabel(target))}
                         </AlertDialog.Description>
                     </AlertDialog.Header>
+                    {#if resetFailed}<ErrorState message={$t("settings.saveError")} />{/if}
                     <AlertDialog.Footer>
-                        <AlertDialog.Cancel>{$t("system.cancel")}</AlertDialog.Cancel>
-                        <AlertDialog.Action
-                            onclick={() => {
-                                const category = target;
-                                confirmation = undefined;
-                                void change(() =>
-                                    resetSettingsCategory(
-                                        category,
-                                        all.filter(({ schema }) => schema.category === category)
-                                    )
-                                );
-                            }}
-                        >
-                            {$t("settings.reset")}
-                        </AlertDialog.Action>
+                        <AlertDialog.Cancel disabled={resetting}>{$t("system.cancel")}</AlertDialog.Cancel>
+                        <Button loading={resetting} onclick={() => void resetCategory(target)}>{$t("settings.reset")}</Button>
                     </AlertDialog.Footer>
                 </AlertDialog.Content>
             {/if}

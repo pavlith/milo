@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { tick } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
     import { Select } from "@milo-platform/ui/select";
@@ -8,13 +9,38 @@
     import { channelError } from "./channel-validation";
     import type { Translate } from "./i18n";
 
-    let { channels = $bindable([]), t, showErrors = false, busy = false }: { channels?: Channel[]; t: Translate; showErrors?: boolean; busy?: boolean } = $props();
+    let { channels = $bindable([]), t, showErrors = false, busy = false, manageFocus = false }: { channels?: Channel[]; t: Translate; showErrors?: boolean; busy?: boolean; manageFocus?: boolean } = $props();
     let touched = $state<Channel[]>([]);
+    let list: HTMLDivElement;
+    let addButton: HTMLElement | null = $state(null);
+
+    async function addChannel() {
+        if (busy || channels.length >= 16) return;
+        channels = [...channels, { kind: "email", value: "" }];
+        if (!manageFocus) return;
+        await tick();
+        const fields = list.querySelectorAll<HTMLInputElement>("input");
+        const field = fields[fields.length - 1];
+        field?.focus({ preventScroll: true });
+        field?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+
+    async function removeChannel(channel: Channel, index: number) {
+        if (busy) return;
+        channels = channels.filter((_, i) => i !== index);
+        touched = touched.filter((item) => item !== channel);
+        if (!manageFocus) return;
+        await tick();
+        const fields = list.querySelectorAll<HTMLInputElement>("input");
+        const next = fields[Math.min(index, fields.length - 1)] ?? addButton;
+        next?.focus({ preventScroll: true });
+        next?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
 </script>
 
 <fieldset class="contact-form-wide contact-channels" disabled={busy}>
     <legend>{t("channels")}</legend>
-    <div class="contact-channel-list">
+    <div class="contact-channel-list" bind:this={list}>
         {#each channels as channel, index (channel)}
             <div class="contact-channel-item" role="group" aria-label={t("channel") + " " + (index + 1)}>
                 <Select disabled={busy} aria-label={t("kind") + " · " + (index + 1)} bind:value={channel.kind}>
@@ -31,14 +57,14 @@
                 </div>
                 <Button type="button" variant="ghost" size="icon" disabled={busy} title={t("remove")}
                     aria-label={t("remove") + " · " + t(channel.kind) + " " + (index + 1)}
-                    onclick={() => { channels = channels.filter((_, i) => i !== index); touched = touched.filter((item) => item !== channel); }}>
+                    onclick={() => void removeChannel(channel, index)}>
                     <XIcon aria-hidden="true" />
                 </Button>
             </div>
         {/each}
     </div>
-    <Button type="button" variant="outline" size="sm" class="contact-add-channel"
-        disabled={busy || channels.length >= 16} onclick={() => { channels = [...channels, { kind: "email", value: "" }]; }}>
+    <Button type="button" variant="outline" size="sm" class="contact-add-channel" bind:ref={addButton}
+        disabled={busy || channels.length >= 16} onclick={() => void addChannel()}>
         <PlusIcon aria-hidden="true" />{t("addChannel")}
     </Button>
 </fieldset>

@@ -225,7 +225,7 @@ test("mail compose and read surfaces reuse canonical UI on both platform entrypo
 
 test("contacts, drive and tasks share editor and collection compositions", () => {
     const surfaces = {
-        "contact/shared/channels-editor.svelte": ["FormField", "Input", "Toolbar"],
+        "contact/shared/channels-editor.svelte": ["Input", "Select", "Button", "fieldset"],
         "contact/shared/groups.svelte": ["GroupForm", "ConfirmDialog", "ListView", "ListItem", "EmptyState"],
         "contact/shared/group-form.svelte": ["FormField", "Input", "ErrorState"],
         "contact/shared/contact-editor.svelte": ["ContactForm", "SectionHeader"],

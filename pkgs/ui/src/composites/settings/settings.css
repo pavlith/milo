@@ -85,3 +85,22 @@
     background: var(--primary-foreground);
     transform: translateX(12px);
 }
+
+/* The desktop content pane, rather than the window, owns the scroll and
+ * responsive row layout. Existing embedded/mobile pages keep their layout. */
+.milo-settings-viewport {
+    flex: 1 1 0;
+    min-block-size: 0;
+    min-inline-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    container: milo-settings / inline-size;
+}
+.milo-settings-desktop .milo-settings-row { align-items: center; }
+.milo-settings-desktop .milo-settings-select { max-width: 100%; }
+@container milo-settings (max-width: 460px) {
+    .milo-settings-desktop { padding-inline: var(--milo-space-6); }
+    .milo-settings-desktop .milo-settings-copy { flex-basis: 100%; }
+    .milo-settings-desktop .milo-settings-actions { justify-content: flex-start; margin-inline-start: 0; }
+}

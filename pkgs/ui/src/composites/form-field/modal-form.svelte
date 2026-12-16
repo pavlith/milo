@@ -15,7 +15,7 @@
     } = $props();
 </script>
 
-<form class="flex h-full min-h-0 flex-col" onsubmit={submit} aria-busy={busy || undefined}>
+<form data-slot="modal-form" class="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden" onsubmit={submit} aria-busy={busy || undefined}>
     <ModalBody>
         {@render children()}
     </ModalBody>

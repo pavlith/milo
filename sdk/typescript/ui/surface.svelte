@@ -2,6 +2,7 @@
     import { onMount, type Snippet } from "svelte";
     import { appearanceColorTokens, type AppearanceColors } from "@milo-platform/theme/appearance";
     import { connect, type Locale } from "../index";
+    import "./dialog-surface.css";
 
     type Bridge = Awaited<ReturnType<typeof connect>>;
     let { children, failed, loading, onConnected }: {
@@ -73,6 +74,7 @@
             if (!alive) { connected.close(); return; }
             close = connected.close;
             const root = document.documentElement;
+            root.dataset.miloSurface = connected.surface.kind;
             let appliedColors: AppearanceColors = {};
             connected.onAppearance(({ theme, density = "compact", colors, locale: language }) => {
                 locale = language;
@@ -93,7 +95,11 @@
             close?.();
             if (alive) error = true;
         });
-        return () => { alive = false; close?.(); };
+        return () => {
+            alive = false;
+            close?.();
+            delete document.documentElement.dataset.miloSurface;
+        };
     });
 </script>
 

@@ -31,8 +31,9 @@
         requestClose={() => { void dialog.requestClose(); }}
         aria-describedby={undefined} onCloseAutoFocus={(event) => event.preventDefault()}
         onEscapeKeydown={dismiss} onInteractOutside={(event) => event.preventDefault()}>
-        <div class={["flex min-h-0 flex-col", !$preferredHeight && (dialog.entry.compact ? "h-[min(9rem,55dvh)]" : "h-[min(32rem,75dvh)]")]}
-            style:height={$preferredHeight ? `min(${$preferredHeight}px, ${dialog.entry.compact ? "65dvh" : "75dvh"})` : undefined}>
+        <div class={["flex min-h-0 flex-col overflow-hidden",
+            dialog.entry.compact ? "h-[min(9rem,55dvh)]" : "h-[min(36rem,75dvh)]"]}
+            style:height={dialog.entry.compact && $preferredHeight ? `min(${$preferredHeight}px, 65dvh)` : undefined}>
             <ContributionContent entry={dialog.entry} props={dialog.props} />
         </div>
 
