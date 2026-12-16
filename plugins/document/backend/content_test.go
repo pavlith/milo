@@ -43,6 +43,7 @@ func TestCollectionEmbedContent(t *testing.T) {
 		`{"collectionId":"` + collectionID + `"}`,
 		`{"collectionId":"` + collectionID + `","viewId":null}`,
 		`{"collectionId":"` + collectionID + `","viewId":"` + viewID + `"}`,
+		`{"collectionId":"` + collectionID + `","blockId":"` + viewID + `"}`,
 	} {
 		must(t, ValidateContent(wrap(embed(attrs))))
 	}
@@ -51,7 +52,7 @@ func TestCollectionEmbedContent(t *testing.T) {
 		`{"collectionId":"` + collectionID + `","viewId":false}`,
 		`{"collectionId":"` + collectionID + `","viewId":""}`,
 		`{"collectionId":"` + collectionID + `","records":[]}`,
-		`{"collectionId":"` + collectionID + `","blockId":"` + viewID + `"}`,
+		`{"collectionId":"` + collectionID + `","blockId":"bad"}`,
 	} {
 		if ValidateContent(wrap(embed(attrs))) == nil {
 			t.Fatalf("invalid embed accepted: %s", attrs)
@@ -80,8 +81,17 @@ func TestCollectionEmbedPersistsWithoutCopyingRecords(t *testing.T) {
 	defer s.Close()
 	stored, err := s.Get(ctx, docID)
 	must(t, err)
-	if stored == nil || string(stored.Content) != string(raw) {
-		t.Fatalf("embed was rewritten: %+v", stored)
+	if stored == nil { t.Fatal("missing document") }
+	_, entries, err := prepareBlocks(stored.Content, false)
+	must(t, err)
+	if len(entries) != 1 || entries[0].kind != "collectionEmbed" {
+		t.Fatalf("missing embed identity: %+v", entries)
+	}
+	var body map[string]any
+	must(t, json.Unmarshal(stored.Content, &body))
+	attrs := body["content"].(map[string]any)["content"].([]any)[0].(map[string]any)["attrs"].(map[string]any)
+	if attrs["collectionId"] != collectionID || attrs["viewId"] != viewID || attrs["blockId"] != entries[0].id || len(attrs) != 3 {
+		t.Fatalf("embed payload changed: %+v", attrs)
 	}
 	must(t, s.Delete(ctx, stored.Ref))
 }

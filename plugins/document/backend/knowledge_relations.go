@@ -89,7 +89,7 @@ func (s *Store) relationSnapshot(ctx context.Context, ref protocol.ResourceRef, 
 
 // Only actual editor nodes participate, never extension attributes, plain
 // text, display labels or marks. References belong to the nearest identified
-// text block; legacy unassigned blocks fall back to their document.
+// addressable block; legacy unassigned blocks fall back to their document.
 func documentRelations(source protocol.ResourceRef, document string, raw json.RawMessage) (protocol.ResourceRelations, error) {
 	return documentRelationsLimit(source, document, raw, protocol.MaxResourceEdges)
 }
@@ -123,7 +123,7 @@ func documentRelationsLimit(source protocol.ResourceRef, document string, raw js
 	walk = func(node map[string]any, parent protocol.ResourceRef) error {
 		kind := node["type"].(string)
 		attrs, _ := attributes(node)
-		if textBlock(kind) {
+		if addressableBlock(kind) {
 			parent = doc
 			if id, ok := attrs["blockId"].(string); ok {
 				parent = protocol.ResourceRef{Owner: ID, Type: "block", ID: id}
@@ -133,6 +133,12 @@ func documentRelationsLimit(source protocol.ResourceRef, document string, raw js
 				if err := add(doc, parent, "contains"); err != nil {
 					return err
 				}
+			}
+		}
+		if kind == "collectionEmbed" {
+			target := protocol.ResourceRef{Owner: ID, Type: "collection", ID: attrs["collectionId"].(string)}
+			if err := add(parent, target, "embeds"); err != nil {
+				return err
 			}
 		}
 		if kind == "resourceReference" {

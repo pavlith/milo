@@ -29,3 +29,15 @@ test("explicit allocation rejects collisions and invalid stored identities", () 
     assert.throws(() => blockIDs(doc({ type: "table", attrs: { blockId: first } })));
     assert.throws(() => assignBlockIDs(doc({ type: "paragraph" }), () => "bad"));
 });
+
+test("each embed receives its own identity in the shared block namespace", () => {
+    const embed = {type:"collectionEmbed",attrs:{collectionId:first,viewId:null}};
+    const ids = [first,second];
+    const saved = assignBlockIDs(doc(embed,embed), () => ids.shift());
+    assert.deepEqual([...blockIDs(saved)],[first,second]);
+    assert.equal(saved.content.content[1].attrs.collectionId,first);
+    assert.throws(() => blockIDs(doc(
+        {type:"paragraph",attrs:{blockId:first}},
+        {...embed,attrs:{...embed.attrs,blockId:first}},
+    )));
+});

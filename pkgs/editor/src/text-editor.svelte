@@ -23,7 +23,7 @@
     import { Input } from "@milo-platform/ui/input";
     import { validReference, validCollectionEmbed } from "./extensions.ts";
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
-    import { validBlockID } from "@milo-platform/editor/blocks";
+    import { isAddressableBlock, validBlockID } from "@milo-platform/editor/blocks";
     import { matchSlash, filterSlash, moveSlash, executeSlash, executeSlashReference, insertCollectionAtParagraph, type SlashMatch, type SlashCommandID } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { connectEditor, type EditorHandle } from "@milo-platform/editor/adapter";
@@ -128,16 +128,22 @@
     // selector constructed from a resource URI. It never changes content.
     export function focusBlock(id: string): boolean {
         if (!editor || !validBlockID(id)) return false;
-        let position: number | undefined;
+        let position: number | undefined, atom = false;
         editor.state.doc.descendants((node, pos) => {
-            if (node.isTextblock && node.attrs.blockId === id) position = pos + 1;
+            if (isAddressableBlock(node.type.name) && node.attrs.blockId === id) {
+                atom = node.type.name === "collectionEmbed";
+                position = atom ? pos : pos + 1;
+            }
             return position === undefined;
         });
-        return position !== undefined && editor.commands.focus(position, { scrollIntoView: true });
+        if (position === undefined) return false;
+        return atom ? editor.chain().setNodeSelection(position).focus().scrollIntoView().run()
+            : editor.commands.focus(position, { scrollIntoView: true });
     }
     export function selectedBlockID(): string | undefined {
         const selection = editor?.state.selection;
         if (!selection) return;
+        if (selection instanceof NodeSelection && selection.node.type.name === "collectionEmbed" && validBlockID(selection.node.attrs.blockId)) return selection.node.attrs.blockId as string;
         for (let depth = selection.$from.depth; depth >= 0; depth--) {
             const node = selection.$from.node(depth);
             if (node.isTextblock && validBlockID(node.attrs.blockId)) return node.attrs.blockId as string;

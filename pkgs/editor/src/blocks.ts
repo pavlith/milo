@@ -1,8 +1,8 @@
 import { parseDocument, serializeDocument, type Node, type RichDocument } from "./document.ts";
 
-// E01b.2 only addresses text blocks. Structural list/table containers and
-// embedded collections need their own identity policy in Documents (D02).
-export const addressableBlockTypes = ["paragraph", "heading", "codeBlock"] as const;
+// Structural list/table containers remain unaddressed. Collection embeds
+// share the persistent identity namespace of text blocks.
+export const addressableBlockTypes = ["paragraph", "heading", "codeBlock", "collectionEmbed"] as const;
 
 export function isAddressableBlock(type: string): boolean {
     return addressableBlockTypes.some(name => name === type);
@@ -18,7 +18,7 @@ function visit(node: Node, fn: (node: Node) => void) {
 }
 
 // Missing/null IDs are allowed in drafts. Existing IDs must be unique
-// within the document, and must occur only on addressable text blocks.
+// within the document, and must occur only on addressable blocks.
 export function blockIDs(document: RichDocument): Set<string> {
     const ids = new Set<string>();
     visit(document.content, node => {

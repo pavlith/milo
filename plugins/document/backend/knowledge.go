@@ -10,7 +10,7 @@ import (
 )
 
 // ResolveKnowledge exports only live metadata of documents and persisted
-// addressable text blocks; neither the body nor block text is returned.
+// addressable blocks; neither the body nor block text is returned.
 func (s *Store) ResolveKnowledge(ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
 	var ref protocol.ResourceRef
 	if protocol.Decode(input, &ref) != nil || !ref.Valid() || ref.Owner != ID || !local.ValidID(ref.ID) {

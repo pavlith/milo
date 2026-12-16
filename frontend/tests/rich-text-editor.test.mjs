@@ -80,8 +80,8 @@ test("embedded collections round-trip as independent atomic references", () => {
         { type: "paragraph" }, embed, { ...embed, attrs: { collectionId } },
     ] } };
     const saved = parseDocument(serializeDocument({ version: 1, content: checkedContent(doc) }));
-    assert.deepEqual(saved.content.content[1], embed);
-    assert.deepEqual(saved.content.content[2].attrs, { collectionId, viewId: null });
+    assert.deepEqual(saved.content.content[1], { ...embed, attrs: { ...embed.attrs, blockId: null } });
+    assert.deepEqual(saved.content.content[2].attrs, { collectionId, viewId: null, blockId: null });
     assert.equal(blockIDs(saved).size, 0);
     assert.deepEqual(checkedContent(saved), checkedContent(doc));
 });
@@ -93,7 +93,7 @@ test("embedded collections reject invalid IDs, payloads, marks and children", ()
         {}, { collectionId: "bad" }, { collectionId: 123 },
         { collectionId: "A".repeat(32) }, { collectionId, viewId: "" },
         { collectionId, viewId: false }, { collectionId, records: [] },
-        { collectionId, blockId: "b".repeat(32) },
+        { collectionId, blockId: "bad" },
     ]) assert.throws(() => checkedContent(wrap({ type: "collectionEmbed", attrs })));
     for (const extra of [{ content: [{ type: "paragraph" }] }, { marks: [{ type: "bold" }] }]) {
         assert.throws(() => checkedContent(wrap({ type: "collectionEmbed", attrs: { collectionId }, ...extra })));

@@ -160,3 +160,18 @@ func TestDocumentRelationPagesPinnedToRevision(t *testing.T) {
 		t.Fatal("invalid offset accepted")
 	}
 }
+
+func TestCollectionEmbedGraphIdentity(t *testing.T) {
+	s,err:=Open(t.Context(),t.TempDir())
+	must(t,err)
+	defer s.Close()
+	doc:=protocol.ResourceRef{Owner:ID,Type:"document",ID:strings.Repeat("a",32)}
+	block:=protocol.ResourceRef{Owner:ID,Type:"block",ID:strings.Repeat("b",32)}
+	collection:=protocol.ResourceRef{Owner:ID,Type:"collection",ID:strings.Repeat("c",32)}
+	raw:=json.RawMessage(fmt.Sprintf(`{"version":1,"content":{"type":"doc","content":[{"type":"collectionEmbed","attrs":{"blockId":%q,"collectionId":%q}}]}}`,block.ID,collection.ID))
+	must(t,s.Save(t.Context(),SaveRequest{Ref:Ref{ID:doc.ID},Title:"Project",Content:raw}))
+	if got:=readDocumentRelations(t,s,doc).Edges;len(got)!=1 || got[0]!=(protocol.ResourceEdge{Target:block,Kind:"contains"}) { t.Fatalf("document edges: %+v",got) }
+	if got:=readDocumentRelations(t,s,block).Edges;len(got)!=1 || got[0]!=(protocol.ResourceEdge{Target:collection,Kind:"embeds"}) { t.Fatalf("embed edges: %+v",got) }
+	must(t,s.Save(t.Context(),SaveRequest{Ref:Ref{ID:doc.ID,Revision:1},Title:"Project",Content:json.RawMessage(empty)}))
+	if _,err:=s.KnowledgeRelations(t.Context(),relationInput(t,block));err==nil { t.Fatal("deleted embed resolved") }
+}

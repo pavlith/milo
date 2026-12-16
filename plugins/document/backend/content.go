@@ -123,14 +123,14 @@ func validateNode(value any, root bool, ids map[string]bool) error {
 	}
 	if raw := attrs["blockId"]; raw != nil {
 		id, ok := raw.(string)
-		if !ok || !local.ValidID(id) || ids[id] || (kind != "paragraph" && kind != "heading" && kind != "codeBlock") {
+		if !ok || !local.ValidID(id) || ids[id] || !addressableBlock(kind) {
 			return local.Invalid()
 		}
 		ids[id] = true
 	}
 	if kind == "collectionEmbed" {
 		collectionID, ok := attrs["collectionId"].(string)
-		if !ok || !local.ValidID(collectionID) || !only(attrs, "collectionId", "viewId") {
+		if !ok || !local.ValidID(collectionID) || !only(attrs, "collectionId", "viewId", "blockId") {
 			return local.Invalid()
 		}
 		if raw := attrs["viewId"]; raw != nil {
@@ -207,7 +207,7 @@ func validateNode(value any, root bool, ids map[string]bool) error {
 	return nil
 }
 
-// ValidateContent checks bounded JSON, exact envelope, text-block identity
+// ValidateContent checks bounded JSON, exact envelope, block identity
 // and reference syntax. A reference is never an authorization grant.
 func ValidateContent(raw json.RawMessage) error {
 	_, err := validatedContent(raw)
