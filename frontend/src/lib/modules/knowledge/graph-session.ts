@@ -1,12 +1,15 @@
 import type { EditorSession } from "@milo-platform/workbench/editors/lifecycle";
 import type { GraphCanvasState } from "@milo-platform/view/graph";
-import type { GraphDirection, KnowledgeGraphResult, TypePresentation } from "./graph-data";
+import type { GraphDirection, GraphProjection, KnowledgeGraphResult, TypePresentation } from "./graph-data";
 import type { RelationCatalog } from "./relation-presentation";
 import { defaultGraphFilters, type GraphFilters } from "./graph-filters";
 
 export interface GraphSession extends EditorSession {
     base?: KnowledgeGraphResult;
-    graph?: KnowledgeGraphResult;
+    graph?: GraphProjection;
+    globalAfter: string;
+    globalNext: string;
+    globalBack: string[];
     expansions: Map<string, KnowledgeGraphResult>;
     depth: number;
     direction: GraphDirection;
@@ -22,5 +25,5 @@ export interface GraphSession extends EditorSession {
 
 // The editor manager retains this state while switching between tabs.
 export function createGraphSession(): GraphSession {
-    return { selected: "", presentation: new Map(), providers: new Map(), relationPresentation: new Map(), filters: defaultGraphFilters(), expansions: new Map(), depth: 2, direction: "both", back: [], forward: [], dispose() {} };
+    return { globalAfter: "", globalNext: "", globalBack: [], selected: "", presentation: new Map(), providers: new Map(), relationPresentation: new Map(), filters: defaultGraphFilters(), expansions: new Map(), depth: 2, direction: "both", back: [], forward: [], dispose() {} };
 }

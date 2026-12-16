@@ -3,14 +3,16 @@ import type { LiveResourcePresentation } from "@milo-platform/plugin-ui/integrat
 import type { GraphNode, GraphEdge } from "@milo-platform/view/graph";
 import { relationLabel, type RelationPresentation } from "./relation-presentation.ts";
 
-export type KnowledgeGraphResult = {
-    seed: ResourceRef;
+export type GraphProjection = {
+    seed?: ResourceRef;
     nodes: { resource: ResourceProjection; depth: number }[];
     edges: ResourceRelation[];
     truncated: boolean;
     incomplete: boolean;
     incomingIndexed: boolean;
 };
+
+export type KnowledgeGraphResult = GraphProjection & { seed: ResourceRef };
 
 function object(value: unknown): value is Record<string, unknown> {
     return !!value && typeof value === "object" && !Array.isArray(value);
@@ -44,7 +46,7 @@ export function parseGraph(value: unknown, seed: string): KnowledgeGraphResult {
 }
 
 export type TypePresentation = { title: { en: string; ru?: string }; icon?: string };
-export function graphNodes(graph: KnowledgeGraphResult, presentation: ReadonlyMap<string, TypePresentation>, locale: string, live: ReadonlyMap<string, LiveResourcePresentation> = new Map()): GraphNode[] {
+export function graphNodes(graph: GraphProjection, presentation: ReadonlyMap<string, TypePresentation>, locale: string, live: ReadonlyMap<string, LiveResourcePresentation> = new Map()): GraphNode[] {
     return graph.nodes.map(({resource,depth}) => {
         const group = resource.ref.owner + "/" + resource.ref.type;
         const meta = presentation.get(group);
@@ -59,7 +61,7 @@ export function graphNodes(graph: KnowledgeGraphResult, presentation: ReadonlyMa
             detail, icon: current?.icon ?? meta?.icon, status };
     });
 }
-export function graphEdges(graph: KnowledgeGraphResult, presentation: ReadonlyMap<string, RelationPresentation> = new Map(), locale = "en"): GraphEdge[] {
+export function graphEdges(graph: GraphProjection, presentation: ReadonlyMap<string, RelationPresentation> = new Map(), locale = "en"): GraphEdge[] {
     return graph.edges.map(edge => {
         const label = relationLabel(presentation, edge.source.owner, edge.kind, "outgoing", locale);
         return { source: resourceURI(edge.source), target: resourceURI(edge.target), kind: edge.kind,
@@ -70,7 +72,7 @@ export function graphEdges(graph: KnowledgeGraphResult, presentation: ReadonlyMa
 export type GraphNeighbor = { id: string; title: string; kind: string };
 
 // Only describe edges actually returned by the bounded graph query.
-export function graphNeighbors(graph: KnowledgeGraphResult, selected: string): { incoming: GraphNeighbor[]; outgoing: GraphNeighbor[] } {
+export function graphNeighbors(graph: GraphProjection, selected: string): { incoming: GraphNeighbor[]; outgoing: GraphNeighbor[] } {
     const titles = new Map(graph.nodes.map(({ resource }) => [resourceURI(resource.ref), resource.title]));
     const incoming: GraphNeighbor[] = [], outgoing: GraphNeighbor[] = [];
     if (!titles.has(selected)) return { incoming, outgoing };
@@ -172,4 +174,40 @@ export function composeGraph(base: KnowledgeGraphResult, expansions: GraphExpans
             edges: [...edges.values()], truncated, incomplete, incomingIndexed },
         expansions: applied,
     };
+}
+
+
+export type GlobalGraphPage = { graph: GraphProjection; next: string };
+export const maxGlobalPageNodes = 24;
+export const maxGlobalPageEdges = 8;
+
+// No synthetic root or invented edges: layout columns group real resources
+// by owner, independently of the local graph's hop-depth semantics.
+export function parseGlobalGraph(value: unknown, after: string): GlobalGraphPage {
+    if (!object(value) || !Array.isArray(value.nodes) || value.nodes.length > maxGlobalPageNodes ||
+        !Array.isArray(value.edges) || value.edges.length > maxGlobalPageEdges ||
+        typeof value.incomplete !== "boolean" || typeof value.next !== "string" ||
+        value.next.length > 41 || (value.next !== "" && (!/^(?:-1|0|[1-9][0-9]*):(?:-1|0|[1-9][0-9]*)$/.test(value.next) ||
+            value.next === "-1:-1" || value.next === after))) throw Error("Invalid global graph");
+    const resources: ResourceProjection[] = [];
+    const ids = new Set<string>();
+    for (const resource of value.nodes) {
+        if (!validResourceProjection(resource)) throw Error("Invalid global node");
+        const id = resourceURI(resource.ref);
+        if (ids.has(id)) throw Error("Duplicate global node");
+        ids.add(id);
+        resources.push(resource);
+    }
+    const edges: ResourceRelation[] = [], keys = new Set<string>();
+    for (const edge of value.edges) {
+        if (!validResourceRelation(edge) || !ids.has(resourceURI(edge.source)) || !ids.has(resourceURI(edge.target)))
+            throw Error("Invalid global edge");
+        const key = resourceRelationKey(edge);
+        if (keys.has(key)) throw Error("Duplicate global edge");
+        keys.add(key);
+        edges.push(edge);
+    }
+    const owners = [...new Set(resources.map(resource => resource.ref.owner))].sort();
+    const nodes = resources.map(resource => ({ resource, depth: owners.indexOf(resource.ref.owner) + 1 }));
+    return { graph: { nodes, edges, truncated: false, incomplete: value.incomplete, incomingIndexed: true }, next: value.next };
 }

@@ -466,3 +466,28 @@ Both endpoints must opt into universal resource resolution. The API remains
 native-only; peer frames and agent tools cannot call it. Reading does not
 refresh or mutate the index. Explicit Inspect/RefreshRelations still performs
 index reconciliation. No schema or provider manifest changes are required.
+
+
+## K04f — global indexed graph
+
+A Workbench-only GlobalGraph page scans at most eight resource rows and eight
+relation candidates using independent index row cursors. No cached title or
+unverified relation is exposed: each resource is resolved live, each relation
+checked against its owning source's live snapshot, and both endpoints are
+authorized. Stale/missing results are omitted and unavailable/denied results
+flag incomplete. Pages contain at most 24 resources and eight edges. No index
+writes, schema changes or enumeration of domain databases. Cursor positions
+are best-effort across concurrent index writes, not a transaction snapshot;
+refresh starts at the beginning when the first page is selected.
+
+A dedicated singleton Global Knowledge Graph is available via the Knowledge
+sidebar and command center. It shares the local graph renderer, inspector,
+manifest presentation, live resolver and filters. Real nodes are grouped by
+owner columns with no artificial root. Next/previous index pages replace the
+bounded window rather than accumulate unbounded graph state. The local graph
+command opens a seed-addressed neighborhood from a selected global node.
+Global filters apply to the currently loaded page; no seed exception.
+Index coverage remains dependent on existing publication/refresh mechanisms.
+Full workspace discovery, aggregated clusters and AI retrieval are not
+included. Backend and frontend regression tests added; binding generator,
+build, and Linux runtime acceptance pending.

@@ -12,11 +12,11 @@
     import { ResourcePreview } from "@milo-platform/view/resources";
     import { liveResourceLinks, previewResource, openResourceReference, type LiveResourcePresentation } from "@milo-platform/plugin-ui/integrations";
     import { knowledgeResources } from "./resources";
-    import { KnowledgeGraph } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
-    import { graphNodes, graphEdges, parseGraph, graphNeighbors, composeGraph, maxExpansions, maxLocalNodes, maxLocalEdges, type GraphDirection, type TypePresentation, type KnowledgeGraphResult } from "./graph-data";
+    import { KnowledgeGlobalGraph, KnowledgeGraph } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
+    import { graphNodes, graphEdges, parseGraph, parseGlobalGraph, graphNeighbors, composeGraph, maxGlobalPageNodes, maxGlobalPageEdges, maxExpansions, maxLocalNodes, maxLocalEdges, type GraphDirection, type TypePresentation, type KnowledgeGraphResult } from "./graph-data";
     import GraphFilterMenu from "./graph-filter-menu.svelte";
     import { filterGraph, graphFilterOptions, pruneGraphFilters, type GraphFilters } from "./graph-filters";
-    import { openGraphID } from "./contributions";
+    import { globalGraphEditorID, openGraphID } from "./contributions";
     import { createGraphSession, type GraphSession } from "./graph-session";
 
     let { tab, context }: EditorRendererProps = $props();
@@ -26,7 +26,12 @@
     const subscribe = liveResourceLinks(resourceAPI);
     const preview = (address: string, signal: AbortSignal) => previewResource(resourceAPI, address, signal);
     let live = $state.raw(new Map<string, LiveResourcePresentation>());
+    let global = $derived(tab.editorTypeId === globalGraphEditorID);
     let seed = $derived(tab.resource ?? "");
+    let globalAfter = $state(session.globalAfter);
+    let globalNext = $state(session.globalNext);
+    let globalBack = $state.raw(session.globalBack);
+    let canvasVersion = $state(0);
     let graph = $state.raw(session.graph);
     let presentation = $state.raw(session.presentation);
     let providers = $state.raw(session.providers);
@@ -43,7 +48,7 @@
     let forward = $state.raw(session.forward);
     let expanded = $derived(expansions.has(selectedNode));
     let expansionLimit = $derived(expansions.size >= maxExpansions || (graph?.nodes.length ?? 0) >= maxLocalNodes || (graph?.edges.length ?? 0) >= maxLocalEdges);
-    function saveCanvas(canvas: GraphCanvasState) { session.canvas = canvas; }
+    function saveCanvas(canvas: GraphCanvasState, version: number) { if (version === canvasVersion) session.canvas = canvas; }
     let busy = $state(false), failed = $state(false), opening = $state(false), openFailed = $state(false);
     let controller: AbortController | undefined;
     let navigation: AbortController | undefined;
@@ -63,8 +68,8 @@
 
     $effect(() => {
         const visible = visibleIDs, root = seed;
-        if (visible.size && !visible.has(selectedNode) && !busy && !opening) {
-            selectedNode = session.selected = root;
+        if (!visible.has(selectedNode) && !busy && !opening) {
+            selectedNode = session.selected = global ? (visible.values().next().value ?? "") : (visible.has(root) ? root : "");
             openFailed = false;
         }
     });
@@ -160,8 +165,8 @@
         failed = false;
     }
 
-    async function loadGraph() {
-        if (busy || opening || !seed) return;
+    async function loadGraph(after = globalAfter, history = globalBack) {
+        if (busy || opening || (!global && !seed)) return;
         const request = new AbortController();
         const address = seed;
         const requestedDepth = depth, requestedDirection = direction;
@@ -169,8 +174,11 @@
         failed = false;
         busy = true;
         try {
-            const data = await KnowledgeGraph(address, requestedDepth, requestedDirection, 64, 128).cancelOn(request.signal);
-            const next = parseGraph(JSON.parse(data), address);
+            const data = await (global ? KnowledgeGlobalGraph(after) :
+                KnowledgeGraph(address, requestedDepth, requestedDirection, 64, 128)).cancelOn(request.signal);
+            const raw: unknown = JSON.parse(data);
+            const globalPage = global ? parseGlobalGraph(raw, after) : undefined;
+            const next = globalPage ? undefined : parseGraph(raw, address);
             if (request.signal.aborted) return;
             const types = new Map<string, TypePresentation>();
             const owners = new Map<string, { en: string; ru?: string }>();
@@ -195,7 +203,23 @@
             relationPresentation = session.relationPresentation = relations;
             appliedDepth = session.depth = requestedDepth;
             appliedDirection = session.direction = requestedDirection;
-            commitGraph(next, new Map());
+            if (globalPage) {
+                const changedPage = globalAfter !== after;
+                graph = session.graph = globalPage.graph;
+                globalAfter = session.globalAfter = after;
+                globalNext = session.globalNext = globalPage.next;
+                globalBack = session.globalBack = history;
+                filters = session.filters = pruneGraphFilters(filters, graphFilterOptions(globalPage.graph, presentation, providers, $language, live, relationPresentation));
+                if (changedPage) {
+                    selectedNode = session.selected = "";
+                    back = session.back = [];
+                    forward = session.forward = [];
+                    // The new page will fit on its next mount. The old canvas
+                    // saves on destroy; ignore that snapshot during this reset.
+                    session.canvas = undefined;
+                    canvasVersion++;
+                }
+            } else if (next) commitGraph(next, new Map());
         } catch {
             if (!request.signal.aborted) failed = true;
         } finally {
@@ -224,6 +248,13 @@
         void actions.invoke({ id: openGraphID, args: { resource: selectedNode } }, "milo.knowledge");
     }
 
+    function nextPage() {
+        if (globalNext) void loadGraph(globalNext, [...globalBack, globalAfter].slice(-64));
+    }
+    function previousPage() {
+        if (globalBack.length) void loadGraph(globalBack.at(-1)!, globalBack.slice(0, -1));
+    }
+
     function cancel() {
         controller?.abort();
         controller = undefined;
@@ -235,13 +266,17 @@
 
 <div class="graph-editor">
     <header>
-        <div><h2>{$t("knowledge.graph")}</h2><p class="hint address">{seed}</p></div>
+        <div><h2>{$t(global ? "knowledge.globalGraph" : "knowledge.graph")}</h2>{#if !global}<p class="hint address">{seed}</p>{/if}</div>
         <Button size="sm" variant="outline" disabled={busy || opening} onclick={() => void loadGraph()}>{$t("knowledge.graphRefresh")}</Button>
         {#if busy}<Button size="sm" variant="ghost" onclick={cancel}>{$t("system.cancel")}</Button>{/if}
     </header>
     <div class="query-controls">
         <Button size="sm" variant="outline" disabled={busy || opening || !previousVisible} onclick={() => navigate(true)}>{$t("knowledge.graphBack")}</Button>
         <Button size="sm" variant="outline" disabled={busy || opening || !nextVisible} onclick={() => navigate(false)}>{$t("knowledge.graphForward")}</Button>
+        {#if global}
+            <Button size="sm" variant="outline" disabled={busy || opening || !globalBack.length} onclick={previousPage}>{$t("knowledge.globalPrevious")}</Button>
+            <Button size="sm" variant="outline" disabled={busy || opening || !globalNext} onclick={nextPage}>{$t("knowledge.globalNext")}</Button>
+        {:else}
         <label>{$t("knowledge.graphDepth")}
             <select bind:value={depth} disabled={busy || opening}>
                 {#each [1, 2, 3, 4] as hops}<option value={hops}>{hops}</option>{/each}
@@ -254,23 +289,29 @@
                 <option value="outgoing">{$t("knowledge.outgoing")}</option>
             </select>
         </label>
-        {#if graph}<GraphFilterMenu {filters} {options} disabled={busy || opening} onChange={changeFilters} />{/if}
+        {/if}
+        {#if graph}<GraphFilterMenu {filters} {options} {global} disabled={busy || opening} onChange={changeFilters} />{/if}
     </div>
-    {#if settingsPending}<p class="hint" role="status">{$t("knowledge.graphApplySettings")}</p>{/if}
-    <p class="hint">{$t("knowledge.graphScope")}</p>
+    {#if !global && settingsPending}<p class="hint" role="status">{$t("knowledge.graphApplySettings")}</p>{/if}
+    <p class="hint">{$t(global ? "knowledge.globalScope" : "knowledge.graphScope")}</p>
     {#if busy}<p role="status">{$t("pane.loading")}</p>{/if}
     {#if failed}<p role="alert">{$t("knowledge.unavailable")}</p>{/if}
     {#if graph}
-        <p class="hint">{visibleIDs.size}/{nodes.length} {$t("knowledge.graphNodes")} · {edges.length}/{graph.edges.length} {$t("knowledge.graphEdges")} · {$t("knowledge.filterLoadedLimits")}: {maxLocalNodes}/{maxLocalEdges} · {expansions.size}/{maxExpansions} {$t("knowledge.graphExpansions")}</p>
-        {#if expansionLimit}<p role="status" class="hint">{$t("knowledge.graphExpansionLimit")}</p>{/if}
+        <p class="hint">{visibleIDs.size}/{nodes.length} {$t("knowledge.graphNodes")} · {edges.length}/{graph.edges.length} {$t("knowledge.graphEdges")} · {$t("knowledge.filterLoadedLimits")}: {global ? maxGlobalPageNodes : maxLocalNodes}/{global ? maxGlobalPageEdges : maxLocalEdges}{#if !global} · {expansions.size}/{maxExpansions} {$t("knowledge.graphExpansions")}{/if}</p>
+        {#if global && !nodes.length}<p role="status" class="hint">{$t("knowledge.globalEmpty")}</p>{/if}
+        {#if global && globalNext}<p class="hint">{$t("knowledge.globalMore")}</p>{/if}
+        {#if !global && expansionLimit}<p role="status" class="hint">{$t("knowledge.graphExpansionLimit")}</p>{/if}
         {#if graph.truncated}<p role="status" class="hint">{$t("knowledge.graphTruncated")}</p>{/if}
         {#if graph.incomplete}<p role="status" class="hint">{$t("knowledge.graphIncomplete")}</p>{/if}
         <div class="workspace">
             <section class="canvas" aria-label={$t("knowledge.graph")}>
-                <Graph {nodes} {edges} {hiddenNodes} highlightSelected={filters.highlightSelected} selected={selectedNode} onSelect={select} initialState={session.canvas} onStateChange={saveCanvas} labels={{
+                {#key canvasVersion}
+                    {@const version = canvasVersion}
+                    <Graph {nodes} {edges} {hiddenNodes} highlightSelected={filters.highlightSelected} selected={selectedNode} onSelect={select} initialState={session.canvas} onStateChange={(state) => saveCanvas(state, version)} labels={{
                         canvas: $t("knowledge.graph"), zoomIn: $t("knowledge.zoomIn"), zoomOut: $t("knowledge.zoomOut"),
                         fit: $t("knowledge.fit"), pan: $t("knowledge.graphPan")
-                }} />
+                    }} />
+                {/key}
             </section>
             <aside aria-label={$t("knowledge.nodeInspector")}>
                 <h3>{$t("knowledge.nodeInspector")}</h3>
@@ -290,8 +331,10 @@
                     {#if selectedPresentation?.revision}<p class="hint address">{$t("knowledge.revision")}: {selectedPresentation.revision}</p>{/if}
                     <div class="buttons">
                         <Button size="sm" disabled={busy || opening || selectedPresentation?.status !== "available"} onclick={() => void openResource()}>{$t("knowledge.openResource")}</Button>
-                        <Button size="sm" variant="outline" disabled={busy || opening || selectedNode === seed || selectedPresentation?.status !== "available"} onclick={focusGraph}>{$t("knowledge.focusGraph")}</Button>
-                        {#if expanded}
+                        <Button size="sm" variant="outline" disabled={busy || opening || selectedNode === seed || selectedPresentation?.status !== "available"} onclick={focusGraph}>{$t(global ? "knowledge.globalOpenLocal" : "knowledge.focusGraph")}</Button>
+                        {#if global}
+                            <!-- Global pages are independent bounded index windows. -->
+                        {:else if expanded}
                             <Button size="sm" variant="outline" disabled={busy || opening} onclick={collapseSelected}>{$t("knowledge.graphCollapse")}</Button>
                         {:else}
                             <Button size="sm" variant="outline" disabled={busy || opening || settingsPending || expansionLimit || selectedPresentation?.status !== "available"} onclick={() => void expandSelected()}>{$t("knowledge.graphExpand")}</Button>

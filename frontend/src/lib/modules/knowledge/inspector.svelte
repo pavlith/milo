@@ -7,7 +7,7 @@
     import { List, Query } from "../../../../bindings/github.com/pavlith/milo/services/search/workbench";
     import { resourceAddress } from "./discovery";
     import { useActions } from "@milo-platform/workbench/actions/context";
-    import { openGraphID } from "./contributions";
+    import { openGlobalGraphID, openGraphID } from "./contributions";
     import { knowledgeRelations } from "./resources";
     import { KnowledgeInspect } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
 
@@ -164,6 +164,7 @@
 
 <div class="knowledge-inspector">
     <p class="hint">{$t("knowledge.description")}</p>
+    <Button size="sm" variant="outline" onclick={() => void actions.invoke({ id: openGlobalGraphID }, "milo.knowledge")}>{$t("knowledge.globalGraph")}</Button>
     <section>
         <label for="knowledge-search">{$t("knowledge.search")}</label>
         <input id="knowledge-search" bind:value={search} disabled={searching || busy} maxlength="192" />

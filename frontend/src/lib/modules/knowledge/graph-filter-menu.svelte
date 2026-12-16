@@ -5,8 +5,8 @@
     import { t } from "$lib/i18n";
     import { defaultGraphFilters, graphFilterCount, toggleGraphFilter, type FilterGroup, type FilterOptions, type GraphFilters } from "./graph-filters";
 
-    let { filters, options, disabled = false, onChange }: {
-        filters: GraphFilters; options: FilterOptions; disabled?: boolean;
+    let { filters, options, disabled = false, global = false, onChange }: {
+        filters: GraphFilters; options: FilterOptions; disabled?: boolean; global?: boolean;
         onChange: (filters: GraphFilters) => void;
     } = $props();
     const groups = [
@@ -28,7 +28,7 @@
             <strong>{$t("knowledge.graphFilters")}</strong>
             <Button size="sm" variant="ghost" disabled={disabled || !count} onclick={() => onChange(defaultGraphFilters())}>{$t("knowledge.filterReset")}</Button>
         </div>
-        <p class="hint">{$t("knowledge.filterScope")}</p>
+        <p class="hint">{$t(global ? "knowledge.globalFilterScope" : "knowledge.filterScope")}</p>
         {#each groups as group (group.id)}
             <fieldset disabled={disabled}>
                 <legend>{$t(group.title)}</legend>

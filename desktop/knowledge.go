@@ -97,3 +97,27 @@ func (h *Host) KnowledgeGraph(ctx context.Context, uri string, depth int, direct
 	raw, err := json.Marshal(result)
 	return string(raw), err
 }
+
+
+// KnowledgeGlobalGraph is a bounded, local-user Workbench index query.
+// It is not a complete scan of plugin databases or an agent endpoint.
+func (h *Host) KnowledgeGlobalGraph(ctx context.Context, after string) (string, error) {
+	if h.knowledge == nil || h.stopping.Load() {
+		return "", knowledge.ErrUnavailable
+	}
+	page, err := h.knowledge.GlobalGraph(ctx, after, func(ref protocol.ResourceRef) bool {
+		return ref.Valid()
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, knowledge.ErrInvalid):
+			return "", knowledge.ErrInvalid
+		case errors.Is(err, context.Canceled):
+			return "", context.Canceled
+		default:
+			return "", knowledge.ErrUnavailable
+		}
+	}
+	raw, err := json.Marshal(page)
+	return string(raw), err
+}

@@ -14,6 +14,14 @@ export function KnowledgeBacklinks(uri: string, after: number): $CancellableProm
 }
 
 /**
+ * KnowledgeGlobalGraph is a bounded, local-user Workbench index query.
+ * It is not a complete scan of plugin databases or an agent endpoint.
+ */
+export function KnowledgeGlobalGraph(after: string): $CancellablePromise<string> {
+    return $Call.ByID(887569108, after);
+}
+
+/**
  * KnowledgeGraph is a bounded local-user Workbench query, not a plugin or
  * agent RPC. All endpoints are resolved by their live owning providers.
  */

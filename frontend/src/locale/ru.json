@@ -1,5 +1,13 @@
 {
     "knowledge.graph": "Граф знаний",
+    "knowledge.globalGraph": "Глобальный граф знаний",
+    "knowledge.globalPrevious": "Предыдущая страница индекса",
+    "knowledge.globalNext": "Следующая страница индекса",
+    "knowledge.globalScope": "Проверенные ресурсы и связи локального Knowledge Index. Столбцы группируют провайдеров. Это не полный обход рабочего пространства.",
+    "knowledge.globalEmpty": "На этой странице нет проверенных ресурсов индекса. Перейдите к следующей странице, если она доступна.",
+    "knowledge.globalMore": "На следующей странице есть дополнительные кандидаты индекса.",
+    "knowledge.globalOpenLocal": "Открыть локальный граф",
+    "knowledge.globalFilterScope": "Фильтры действуют только на загруженную страницу индекса.",
     "knowledge.graphFilters": "Фильтры графа",
     "knowledge.filterProviders": "Провайдеры",
     "knowledge.filterTypes": "Типы ресурсов",

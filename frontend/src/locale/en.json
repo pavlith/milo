@@ -1,5 +1,13 @@
 {
     "knowledge.graph": "Knowledge graph",
+    "knowledge.globalGraph": "Global knowledge graph",
+    "knowledge.globalPrevious": "Previous index page",
+    "knowledge.globalNext": "Next index page",
+    "knowledge.globalScope": "Verified resources and relations from the local Knowledge Index. Columns group providers. This is not a complete workspace scan.",
+    "knowledge.globalEmpty": "No verified indexed resources on this page. Continue to the next page if available.",
+    "knowledge.globalMore": "More index candidates are available on the next page.",
+    "knowledge.globalOpenLocal": "Open local graph",
+    "knowledge.globalFilterScope": "Filters affect this loaded index page only.",
     "knowledge.graphFilters": "Graph filters",
     "knowledge.filterProviders": "Providers",
     "knowledge.filterTypes": "Resource types",

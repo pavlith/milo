@@ -1,6 +1,6 @@
 import { resourceURI, type ResourceRef } from "@milo-platform/plugin-ui/resource";
 import type { LiveResourcePresentation } from "@milo-platform/plugin-ui/integrations";
-import type { KnowledgeGraphResult, TypePresentation } from "./graph-data";
+import type { GraphProjection, TypePresentation } from "./graph-data";
 import { relationLabel, type RelationPresentation } from "./relation-presentation.ts";
 
 export type FilterGroup = "providers" | "types" | "relations";
@@ -38,7 +38,7 @@ function label(value: Localized | undefined, locale: string, fallback: string) {
 // Facets come from the complete loaded graph, never the filtered projection.
 // Counts therefore remain stable and an excluded facet can always be restored.
 export function graphFilterOptions(
-    graph: KnowledgeGraphResult,
+    graph: GraphProjection,
     types: ReadonlyMap<string, TypePresentation>,
     providers: ReadonlyMap<string, Localized>,
     locale: string,
@@ -79,12 +79,12 @@ export function pruneGraphFilters(filters: GraphFilters, options: FilterOptions)
 
 // The seed is deliberately retained as an orientation anchor, even when its
 // owner/type/status is excluded. No hidden node is bypassed by a synthetic edge.
-export function filterGraph(
-    graph: KnowledgeGraphResult,
+export function filterGraph<T extends GraphProjection>(
+    graph: T,
     filters: GraphFilters,
     live: ReadonlyMap<string, LiveResourcePresentation>,
-): KnowledgeGraphResult {
-    const seed = resourceURI(graph.seed);
+): T {
+    const seed = graph.seed ? resourceURI(graph.seed) : "";
     const providers = new Set(filters.providers), types = new Set(filters.types), relations = new Set(filters.relations);
     let nodes = graph.nodes.filter(({ resource }) => {
         const ref = resource.ref, id = resourceURI(ref);

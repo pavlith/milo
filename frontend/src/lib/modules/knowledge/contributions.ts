@@ -7,8 +7,10 @@ export const knowledgeViewID = "milo.knowledge.view";
 const openID = "milo.knowledge.open";
 export const graphEditorID = "milo.knowledge.graph";
 export const openGraphID = "milo.knowledge.open-graph";
+export const globalGraphEditorID = "milo.knowledge.global-graph";
+export const openGlobalGraphID = "milo.knowledge.open-global-graph";
 
-export function registerKnowledge(registry: ContributionRegistry, open: () => void, openGraph: (address: string) => void | Promise<void>) {
+export function registerKnowledge(registry: ContributionRegistry, open: () => void, openGraph: (address: string) => void | Promise<void>, openGlobalGraph: () => void | Promise<void>) {
     return registry.activate("milo.knowledge", (add) => {
         add("view", { id: knowledgeViewID, title: "knowledge.title", kind: "custom", region: "secondary", order: -90 }, {
             icon: Network,
@@ -19,6 +21,16 @@ export function registerKnowledge(registry: ContributionRegistry, open: () => vo
             load: () => import("./graph-editor.svelte"),
             describe: (resource) => parseResourceRef(resource) ? { title: "knowledge.graph" } : undefined,
             createSession: createGraphSession,
+        });
+        add("editor", { id: globalGraphEditorID, title: "knowledge.globalGraph", kind: "singleton", preview: false }, {
+            icon: Network,
+            load: () => import("./graph-editor.svelte"),
+            createSession: createGraphSession,
+        });
+        add("action", { id: openGlobalGraphID, title: "knowledge.globalGraph" }, {
+            icon: Network,
+            available: ({ layer }) => layer !== "modal",
+            run: openGlobalGraph,
         });
         add("action", { id: openGraphID, title: "knowledge.graph", listed: false }, {
             icon: Network,
