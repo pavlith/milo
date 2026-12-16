@@ -448,3 +448,7 @@ It does not guarantee persistence on process termination or renderer relocation.
 ### External browser requests
 
 The optional `browser.open` permission exposes `openExternal(url, signal?)` to an active plugin UI. The host checks a bounded HTTP(S) URL and returns an authorization only; the trusted desktop Workbench shows the plugin ID and full URL in a native confirmation dialog, checks the activation again, then opens the system browser. One confirmation is active globally. Backend processes, cancelled requests, expired activations, non-HTTP schemes and credentials are denied. No sandbox navigation, remote metadata fetch, or network grant is implied.
+
+### Link metadata requests
+
+The optional UI-only permission `link.metadata` exposes `linkMetadata(url, signal?)`. The trusted desktop controller confirms the exact URL and only then calls the separate host fetch operation (not in the plugin frame allowlist). The host checks the active grant and session, restricts requests to public IPv4 HTTPS on port 443, pins DNS results, disables proxies, cookies, compression and redirects, enforces an 8-second timeout, 32 KiB header limit, 512 KiB HTML read budget and two concurrent requests. Only plain title and description are returned. No automatic fetch, remote images, persistent cache or raw HTML is exposed.

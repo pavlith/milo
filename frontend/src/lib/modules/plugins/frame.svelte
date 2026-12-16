@@ -266,6 +266,7 @@
                         "integration.call",
                         "file.save",
                         "browser.open",
+                        "link.metadata",
                         "settings.open",
                         "resource.close",
                         "resource.canonicalize",

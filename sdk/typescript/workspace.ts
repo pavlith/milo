@@ -1,9 +1,12 @@
 import type { PluginIntegrations } from "#integrations";
 import { BridgeError, type ActionReference } from "@milo-platform/plugin-ui";
 
+export type LinkMetadata = { title: string; description: string };
+
 export type OwnedTransport = {
     integrations?: PluginIntegrations;
     openExternal?: (url: string, signal?: AbortSignal) => Promise<boolean>;
+    linkMetadata?: (url: string, signal?: AbortSignal) => Promise<LinkMetadata | null>;
     query: <T>(id: string, input: Record<string, unknown>, signal?: AbortSignal) => Promise<T>;
     invoke: (reference: ActionReference) => Promise<boolean>;
 };

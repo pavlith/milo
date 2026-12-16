@@ -266,6 +266,16 @@ export function connectPlugins(
                             return false;
                         }
                         const result: unknown = JSON.parse(reply.json);
+                        if (method === "link.metadata") {
+                            const requested = JSON.parse(payload)?.url;
+                            if (typeof result !== "string" || requested !== result || signal.aborted) return null;
+                            if (!await nativePlugins.confirmMetadata(result, owner, get(language)) || signal.aborted) return null;
+                            // Only the trusted controller can issue this second method.
+                            // The frame allowlist deliberately excludes link.metadata.fetch.
+                            const fetched = await withSignal(signal, () => server.Call(owner, session, "link.metadata.fetch", payload));
+                            if (fetched.error) throw Object.assign(new Error(fetched.error.message), { code: fetched.error.code });
+                            return JSON.parse(fetched.json);
+                        }
                         if (method === "browser.open") {
                             const requested = JSON.parse(payload)?.url;
                             if (typeof result !== "string" || requested !== result || signal.aborted) return false;

@@ -83,6 +83,8 @@ func (w *Workbench) Call(ctx context.Context, id, token, method, payload string)
 	timeout := time.Second
 	if method == integrationResolve {
 		timeout = 5 * time.Second
+	} else if method == linkMetadataFetch {
+		timeout = 8 * time.Second
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

@@ -19,7 +19,8 @@
         "search.register",
         "integration.provide",
         "integration.call",
-        "browser.open"
+        "browser.open",
+        "link.metadata"
     ],
     "localization": {
         "en": "locale/en.json",

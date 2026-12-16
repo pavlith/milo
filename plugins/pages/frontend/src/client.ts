@@ -48,6 +48,7 @@ export function documentClient(transport: OwnedTransport) {
     return {
         subscribeResource,
         openExternal: (url: string, signal?: AbortSignal) => transport.openExternal?.(url, signal) ?? Promise.resolve(false),
+        linkMetadata: (url: string, signal?: AbortSignal) => transport.linkMetadata?.(url, signal) ?? Promise.resolve(null),
         readResourceMedia: (uri: string, signal?: AbortSignal) => readResourceMedia(transport.integrations, uri, signal),
         previewResource: (uri: string, signal?: AbortSignal) => previewResource(transport.integrations, uri, signal),
         listPages: (search: string, after: string, signal?: AbortSignal) => query<{items: Summary[]; next: string}>("list", { search, after }, signal),

@@ -27,7 +27,7 @@ const (
 var (
 	identifier  = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$`)
 	version     = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*)?$`)
-	permissions = []string{"action.register", "action.invoke", "search.register", "logger.write", "notify.publish", "settings.theme", "task.run", "data.query", fileSaveGrant, browserOpenGrant, integrationCall, integrationProvide}
+	permissions = []string{"action.register", "action.invoke", "search.register", "logger.write", "notify.publish", "settings.theme", "task.run", "data.query", fileSaveGrant, browserOpenGrant, linkMetadataGrant, integrationCall, integrationProvide}
 )
 
 func owns(owner, id string) bool {

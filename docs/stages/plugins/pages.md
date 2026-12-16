@@ -150,3 +150,7 @@ CI for fc58d0f passed Pages type checking, Go tests, 29 editor/collection tests 
 ### P01c.10b.1 — Host-confirmed browser opening (verification pending)
 
 The bookmark card optionally exposes Open in browser through the shared editor callback and plugin SDK. The desktop Workbench owns a global confirmation gate, checks the UI-only browser.open grant before and after consent, and calls the native browser manager. Go validates the exact URL; no automatic request, inline navigation, remote HTML or new network privilege is introduced. Frame disposal aborts pending requests. Remote metadata and native acceptance remain pending.
+
+### P01c.10b.2a — Confirmed link metadata (verification pending)
+
+Bookmarks offer an explicit Fetch metadata action. The existing native confirmation infrastructure mediates the new UI-only link.metadata permission. Public IPv4 HTTPS, DNS pinning, verified TLS, no redirect/proxy, bounded response and cancellation provide a deliberately narrow initial network contract. Title/description (including Open Graph text) populate a draft, never silently save or overwrite newly typed values. The dependency-free head parser is conservative; unsupported pages retain manual input. Favicon, site name, redirects, IPv6, non-UTF-8 pages, cache and native acceptance remain pending.

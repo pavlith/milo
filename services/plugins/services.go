@@ -163,6 +163,29 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 		return h.resolveResources(ctx, a, ui, params)
 	case integrationCall, integrationAvailable:
 		return h.integrate(ctx, a, ui, method == integrationAvailable, params)
+	case linkMetadataGrant, linkMetadataFetch:
+		if !ui || !a.grant(linkMetadataGrant) {
+			return nil, denied()
+		}
+		var req struct { URL string `json:"url"` }
+		if protocol.Decode(params, &req) != nil || !validMetadataURL(req.URL) {
+			return nil, invalid()
+		}
+		if method == linkMetadataGrant {
+			return req.URL, nil
+		}
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		stop := context.AfterFunc(a.ctx, cancel)
+		defer stop()
+		metadata, err := fetchLinkMetadata(ctx, req.URL)
+		if ctx.Err() != nil {
+			return nil, &protocol.Error{Code: protocol.Cancelled, Message: "request cancelled"}
+		}
+		if err != nil {
+			return nil, unavailable()
+		}
+		return metadata, nil
 	case browserOpenGrant:
 		if !ui || !a.grant(browserOpenGrant) {
 			return nil, denied()

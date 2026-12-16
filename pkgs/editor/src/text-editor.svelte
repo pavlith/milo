@@ -53,14 +53,15 @@
         mountResourceReference?: ResourceReferenceMount;
         mountResourceAttachment?: ResourceReferenceMount;
         attachmentLabels?: Record<"width" | "align" | "left" | "center" | "right" | "caption", string>;
-        bookmarkLabels?: Record<"url" | "title" | "description" | "save" | "copy" | "copied" | "copyFailed", string> & { open?: string; openFailed?: string };
+        bookmarkLabels?: Record<"url" | "title" | "description" | "save" | "copy" | "copied" | "copyFailed", string> & { open?: string; openFailed?: string; fetch?: string; fetching?: string; fetchFailed?: string };
         onOpenExternal?: (url: string, signal: AbortSignal) => Promise<boolean>;
+        onFetchBookmarkMetadata?: (url: string, signal: AbortSignal) => Promise<{ title: string; description: string } | null>;
         collectionPicker?: Snippet<[(collectionId: string, viewId: string | null) => boolean, () => void]>;
         attachmentPicker?: Snippet<[(uri: string, label: string) => boolean, () => void, "attachment" | "image" | "file", File | undefined]>;
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string; attachment?: string; image?: string; file?: string; bookmark?: string; transferSingle?: string; transferPosition?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, attachmentLabels, bookmarkLabels, onOpenExternal, collectionPicker, attachmentPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, attachmentLabels, bookmarkLabels, onOpenExternal, onFetchBookmarkMetadata, collectionPicker, attachmentPicker }: Props = $props();
     let element: HTMLElement;
     let body: HTMLDivElement;
     let slashMenuElement = $state<HTMLDivElement>();
@@ -231,6 +232,41 @@
     let transferError = $state<"transferSingle" | "transferPosition">();
     let bookmarkDraft = $state<BookmarkData>({ url: "", title: "", description: "" });
     let bookmarkEdit = $state.raw<{ instance: Editor; state: EditorState }>();
+    let metadataRequest: AbortController | undefined;
+    let metadataBusy = $state(false);
+    let metadataFailed = $state(false);
+    function cancelMetadata() {
+        metadataRequest?.abort();
+        metadataRequest = undefined;
+        metadataBusy = false;
+        metadataFailed = false;
+    }
+    // Any new draft, closed picker or change of URL invalidates the response.
+    $effect(() => {
+        void bookmarkDraft.url;
+        void bookmarkEdit;
+        void pendingPicker;
+        return () => { untrack(cancelMetadata); };
+    });
+    async function fetchBookmarkMetadata() {
+        const load = onFetchBookmarkMetadata;
+        const { url, title, description } = bookmarkDraft;
+        if (!load || metadataBusy || !editable || !url.startsWith("https://") || !validBookmark({url, title, description})) return;
+        const request = new AbortController();
+        metadataRequest = request;
+        metadataBusy = true;
+        metadataFailed = false;
+        try {
+            const result = await load(url, request.signal);
+            if (request.signal.aborted || metadataRequest !== request || bookmarkDraft.url !== url) return;
+            if (!result) return;
+            if (!validBookmark({ url, title: result.title, description: result.description })) throw Error("Invalid metadata");
+            // Do not overwrite text entered while the request was in progress.
+            if (bookmarkDraft.title === title && result.title) bookmarkDraft.title = result.title;
+            if (bookmarkDraft.description === description && result.description) bookmarkDraft.description = result.description;
+        } catch { if (!request.signal.aborted && metadataRequest === request) metadataFailed = true; }
+        finally { if (metadataRequest === request) { metadataRequest = undefined; metadataBusy = false; } }
+    }
     let slash = $derived.by(() => {
         void transaction;
         return editable && focused && !showReference && !pendingPicker && editor ? matchSlash(editor.state) : undefined;
@@ -325,12 +361,14 @@
         bookmarkEdit = { instance: editor, state: editor.state };
     }
     function closeBookmark() {
+        cancelMetadata();
         bookmarkEdit = undefined;
         if (pendingPicker?.kind === "bookmark") cancelPicker();
         else editor?.commands.focus();
     }
     function saveBookmark() {
         if (!editor?.isEditable || !validBookmark(bookmarkDraft)) return;
+        cancelMetadata();
         const edit = bookmarkEdit;
         if (edit) {
             if (editor !== edit.instance || editor.state.doc !== edit.state.doc ||
@@ -745,6 +783,12 @@
         {#if bookmarkLabels && (pendingPicker?.kind === "bookmark" || bookmarkEdit)}
             <div class="reference-fields">
                 <label>{bookmarkLabels.url}<Input bind:value={bookmarkDraft.url} placeholder="https://example.com" maxlength={2048} /></label>
+                {#if onFetchBookmarkMetadata && bookmarkLabels.fetch}
+                    <Button size="sm" variant="outline" disabled={metadataBusy || !bookmarkDraft.url.startsWith("https://") || !validBookmark(bookmarkDraft)} onclick={fetchBookmarkMetadata}>
+                        {metadataBusy ? bookmarkLabels.fetching ?? bookmarkLabels.fetch : bookmarkLabels.fetch}
+                    </Button>
+                    {#if metadataFailed}<small role="alert">{bookmarkLabels.fetchFailed}</small>{/if}
+                {/if}
                 <label>{bookmarkLabels.title}<Input bind:value={bookmarkDraft.title} maxlength={256} /></label>
                 <label>{bookmarkLabels.description}<Input bind:value={bookmarkDraft.description} maxlength={1024} /></label>
                 <Button size="sm" disabled={!validBookmark(bookmarkDraft)} onclick={saveBookmark}>{bookmarkLabels.save}</Button>
