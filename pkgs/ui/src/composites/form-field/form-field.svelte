@@ -39,4 +39,6 @@
     .horizontal .control { flex: 1 1 14rem; }
     p { margin: 0; font-size: var(--milo-text-caption); color: var(--muted-foreground); }
     .error { color: var(--destructive); }
+    .field[data-disabled] > label { opacity: var(--milo-disabled-opacity); }
+    .field[data-invalid] > label { color: var(--destructive); }
 </style>
