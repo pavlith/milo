@@ -78,7 +78,7 @@ func (s *Store) syncMailbox(ctx context.Context, accountID, folderID string, cre
 	name := inboxName
 	if folderID != "" {
 		var reset bool
-		if err := s.db.QueryRowContext(ctx, `SELECT f.name,i.reset_inbox FROM folders f JOIN imap_accounts i ON i.account_id=f.account_id WHERE f.id=? AND f.account_id=?`, folderID, accountID).Scan(&name,&reset); err != nil {
+		if err := s.db.QueryRowContext(ctx, `SELECT f.name,i.reset_inbox FROM folders f JOIN imap_accounts i ON i.account_id=f.account_id WHERE f.id=? AND f.account_id=?`, folderID, accountID).Scan(&name, &reset); err != nil {
 			return ErrMessageStale
 		}
 		if reset && name != inboxName {
@@ -219,9 +219,12 @@ func plaintextPreview(input io.Reader) string {
 }
 
 func readPlaintextEntity(entity *message.Entity, depth int) (string, bool) {
+	if depth == 0 || len(entity.Header.Values("Content-Type")) > 1 || len(entity.Header.Values("Content-Disposition")) > 1 {
+		return "", false
+	}
 	mediaType, typeParams, err := entity.Header.ContentType()
 	disposition, dispositionParams, dispositionErr := entity.Header.ContentDisposition()
-	if depth == 0 || err != nil || (dispositionErr != nil && entity.Header.Has("Content-Disposition")) ||
+	if err != nil || (dispositionErr != nil && entity.Header.Has("Content-Disposition")) ||
 		strings.EqualFold(disposition, "attachment") || typeParams["name"] != "" || dispositionParams["filename"] != "" {
 		return "", false
 	}
@@ -229,6 +232,11 @@ func readPlaintextEntity(entity *message.Entity, depth int) (string, bool) {
 		// The raw prefix can end in the middle of a MIME part or encoding unit.
 		text, _ := io.ReadAll(io.LimitReader(entity.Body, maxTextBytes))
 		return boundedUTF8(string(text), maxTextBytes), true
+	}
+	// A digest's implicit child type is message/rfc822. Skip the digest so
+	// forwarded message parts cannot be mistaken for this message's body.
+	if mediaType == "multipart/digest" {
+		return "", false
 	}
 	parts := entity.MultipartReader()
 	if parts == nil {

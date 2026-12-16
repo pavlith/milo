@@ -135,14 +135,16 @@ func TestIMAPInboxSync(t *testing.T) {
 	if got := readPage().Messages[0]; !got.Unread || got.Flagged {
 		t.Fatalf("remote flags not cleared: %+v", got)
 	}
-	if err := store.setUnread(ctx, first.FolderID, []int64{first.ID}, false, fixtureSecret{id:id, password:"wrong"}, roots); !errors.Is(err, ErrIMAPLogin) {
+	if err := store.setUnread(ctx, first.FolderID, []int64{first.ID}, false, fixtureSecret{id: id, password: "wrong"}, roots); !errors.Is(err, ErrIMAPLogin) {
 		t.Fatalf("failed flag update: %v", err)
 	}
 	if got := readPage().Messages[0]; !got.Unread {
 		t.Fatal("failed remote operation changed cache")
 	}
 	var validity uint32
-	if err := store.db.QueryRowContext(ctx, "SELECT uid_validity FROM folders WHERE id=?", first.FolderID).Scan(&validity); err != nil { t.Fatal(err) }
+	if err := store.db.QueryRowContext(ctx, "SELECT uid_validity FROM folders WHERE id=?", first.FolderID).Scan(&validity); err != nil {
+		t.Fatal(err)
+	}
 	if err := storeMessageFlag(ctx, config, fixturePassword, roots, inboxName, validity^1, []uint32{first.UID}, imap.FlagSeen, true); !errors.Is(err, ErrMessageStale) {
 		t.Fatalf("stale UIDVALIDITY accepted: %v", err)
 	}
@@ -308,6 +310,9 @@ func TestIMAPPlaintextPreview(t *testing.T) {
 			"Content-Transfer-Encoding: quoted-printable\r\n\r\nCaf=E9\r\n--example--\r\n", "Café"},
 		{"HTML only", "Content-Type: text/html\r\n\r\n<p>HTML</p>", ""},
 		{"named text attachment", "Content-Type: text/plain; name=notes.txt\r\nContent-Disposition: inline\r\n\r\nAttachment data", ""},
+		{"ambiguous disposition", "Content-Type: text/plain\r\nContent-Disposition: inline\r\nContent-Disposition: attachment\r\n\r\nAttachment data", ""},
+		{"implicit digest attachment", "Content-Type: multipart/digest; boundary=example\r\n\r\n" +
+			"--example\r\n\r\nSubject: Forwarded\r\n\r\nAttachment data\r\n--example--\r\n", ""},
 		{"attached multipart", "Content-Type: multipart/mixed; boundary=example\r\n\r\n" +
 			"--example\r\nContent-Type: multipart/mixed; boundary=attached\r\nContent-Disposition: attachment\r\n\r\n" +
 			"--attached\r\nContent-Type: text/plain\r\n\r\nAttachment data\r\n--attached--\r\n" +
@@ -369,46 +374,84 @@ func appendFixture(t *testing.T, user *imapmemserver.User, subject string) {
 }
 
 func TestIMAPFolderDiscoveryAndMove(t *testing.T) {
-	ctx:=t.Context()
-	store,err:=Open(ctx,t.TempDir())
-	if err!=nil { t.Fatal(err) }
-	defer store.Close()
-	listener,roots:=fixtureTLS(t)
-	config:=fixtureConfig(listener)
-	user:=imapmemserver.NewUser(fixtureUser,fixturePassword)
-	for _,name:=range []string{inboxName,"Projects"} {
-		if err:=user.Create(name,nil); err!=nil { t.Fatal(err) }
+	ctx := t.Context()
+	store, err := Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
 	}
-	appendFixture(t,user,"Move fixture")
-	mem:=imapmemserver.New()
+	defer store.Close()
+	listener, roots := fixtureTLS(t)
+	config := fixtureConfig(listener)
+	user := imapmemserver.NewUser(fixtureUser, fixturePassword)
+	for _, name := range []string{inboxName, "Projects"} {
+		if err := user.Create(name, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	appendFixture(t, user, "Move fixture")
+	mem := imapmemserver.New()
 	mem.AddUser(user)
-	server:=imapserver.New(&imapserver.Options{
-		Caps: imap.CapSet{imap.CapIMAP4rev1:{},imap.CapMove:{},imap.CapUIDPlus:{}},
-		NewSession:func(*imapserver.Conn)(imapserver.Session,*imapserver.GreetingData,error){return mem.NewSession(),nil,nil},
+	server := imapserver.New(&imapserver.Options{
+		Caps: imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapMove: {}, imap.CapUIDPlus: {}},
+		NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
+			return mem.NewSession(), nil, nil
+		},
 	})
-	go func(){if err:=server.Serve(listener);err!=nil&&!errors.Is(err,net.ErrClosed){t.Errorf("fixture: %v",err)}}()
-	t.Cleanup(func(){_ = server.Close()})
-	account,err:=store.AddIMAPAccount(ctx,config)
-	if err!=nil {t.Fatal(err)}
-	credentials:=fixtureSecret{id:account,password:fixturePassword}
-	if err:=store.syncInbox(ctx,account,credentials,roots);err!=nil {t.Fatal(err)}
-	folders,err:=store.listFolders(ctx,account,"",20)
-	if err!=nil||len(folders.Folders)!=2 {t.Fatalf("catalog: %+v, %v",folders,err)}
-	source,target:=remoteFolderID(account,inboxName),remoteFolderID(account,"Projects")
-	if folders.Folders[0].ID!=source {t.Fatalf("INBOX not first: %+v",folders)}
-	page,err:=store.ListMessages(ctx,source,0,20)
-	if err!=nil||len(page.Messages)!=1 {t.Fatalf("source: %+v, %v",page,err)}
-	id:=page.Messages[0].ID
-	if err:=store.moveMessage(ctx,source,target,id,credentials,roots);err!=nil {t.Fatal(err)}
-	if _,err:=store.ReadMessage(ctx,source,id);!errors.Is(err,sql.ErrNoRows){t.Fatalf("source cached after move: %v",err)}
-	if err:=store.syncMailbox(ctx,account,target,credentials,roots);err!=nil {t.Fatal(err)}
-	page,err=store.ListMessages(ctx,target,0,20)
-	if err!=nil||len(page.Messages)!=1||page.Messages[0].Subject!="Move fixture" {t.Fatalf("destination: %+v, %v",page,err)}
-	if err:=store.setUnread(ctx,target,[]int64{page.Messages[0].ID},false,credentials,roots);err!=nil {t.Fatal(err)}
-	if err:=store.syncMailbox(ctx,account,target,credentials,roots);err!=nil {t.Fatal(err)}
-	page,err=store.ListMessages(ctx,target,0,20)
-	if err!=nil||len(page.Messages)!=1||page.Messages[0].Unread {t.Fatalf("folder read flag: %+v, %v",page,err)}
-	if err:=store.syncInbox(ctx,account,credentials,roots);err!=nil {t.Fatal(err)}
-	page,err=store.ListMessages(ctx,source,0,20)
-	if err!=nil||len(page.Messages)!=0 {t.Fatalf("remote source: %+v, %v",page,err)}
+	go func() {
+		if err := server.Serve(listener); err != nil && !errors.Is(err, net.ErrClosed) {
+			t.Errorf("fixture: %v", err)
+		}
+	}()
+	t.Cleanup(func() { _ = server.Close() })
+	account, err := store.AddIMAPAccount(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	credentials := fixtureSecret{id: account, password: fixturePassword}
+	if err := store.syncInbox(ctx, account, credentials, roots); err != nil {
+		t.Fatal(err)
+	}
+	folders, err := store.listFolders(ctx, account, "", 20)
+	if err != nil || len(folders.Folders) != 2 {
+		t.Fatalf("catalog: %+v, %v", folders, err)
+	}
+	source, target := remoteFolderID(account, inboxName), remoteFolderID(account, "Projects")
+	if folders.Folders[0].ID != source {
+		t.Fatalf("INBOX not first: %+v", folders)
+	}
+	page, err := store.ListMessages(ctx, source, 0, 20)
+	if err != nil || len(page.Messages) != 1 {
+		t.Fatalf("source: %+v, %v", page, err)
+	}
+	id := page.Messages[0].ID
+	if err := store.moveMessage(ctx, source, target, id, credentials, roots); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.ReadMessage(ctx, source, id); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("source cached after move: %v", err)
+	}
+	if err := store.syncMailbox(ctx, account, target, credentials, roots); err != nil {
+		t.Fatal(err)
+	}
+	page, err = store.ListMessages(ctx, target, 0, 20)
+	if err != nil || len(page.Messages) != 1 || page.Messages[0].Subject != "Move fixture" {
+		t.Fatalf("destination: %+v, %v", page, err)
+	}
+	if err := store.setUnread(ctx, target, []int64{page.Messages[0].ID}, false, credentials, roots); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.syncMailbox(ctx, account, target, credentials, roots); err != nil {
+		t.Fatal(err)
+	}
+	page, err = store.ListMessages(ctx, target, 0, 20)
+	if err != nil || len(page.Messages) != 1 || page.Messages[0].Unread {
+		t.Fatalf("folder read flag: %+v, %v", page, err)
+	}
+	if err := store.syncInbox(ctx, account, credentials, roots); err != nil {
+		t.Fatal(err)
+	}
+	page, err = store.ListMessages(ctx, source, 0, 20)
+	if err != nil || len(page.Messages) != 0 {
+		t.Fatalf("remote source: %+v, %v", page, err)
+	}
 }
