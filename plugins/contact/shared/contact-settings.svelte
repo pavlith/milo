@@ -5,6 +5,7 @@
     import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { Button } from "@milo-platform/ui/button";
     import { newID, type ContactClient } from "./client";
+    import CardDAVSettings from "./carddav-settings.svelte";
     import { translator, type Locale } from "./i18n";
 
     let { client, locale, mobile = false, onChanged, saveVCard }: {
@@ -71,6 +72,7 @@
 </script>
 
 <SettingsContent {mobile}>
+    {#if !mobile}<CardDAVSettings {client} {locale} {onChanged} />{/if}
     <SettingsGroup title={t("vcardTitle")} description={t("vcardHelp")}>
         <SettingsRow>
             <strong>{t("vcardImport")}</strong>

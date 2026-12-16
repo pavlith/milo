@@ -163,7 +163,6 @@ func (s *Store) CardDAV(ctx context.Context, req cardDAVRequest) (cardDAVStatus,
 	done:=d.done
 	job:=d.status
 	go func() {
-		defer close(done)
 		work,cancel:=context.WithTimeout(d.ctx,60*time.Second)
 		defer cancel()
 		var result cardDAVStatus
@@ -207,6 +206,7 @@ func (s *Store) CardDAV(ctx context.Context, req cardDAVRequest) (cardDAVStatus,
 		}
 		d.mu.Lock()
 		d.status=result
+		close(done)
 		d.done=nil
 		d.mu.Unlock()
 	}()
@@ -353,6 +353,10 @@ func (s *Store) applyCardDAV(ctx context.Context,a cardDAVAccount,cards []cardDA
 			err=tx.QueryRowContext(ctx,"SELECT uid FROM carddav_links WHERE account=? AND href=? AND uid<>?",account,record.Href,record.UID).Scan(&other)
 			if err==nil { out.Conflicts++;continue }
 			if !errors.Is(err,sql.ErrNoRows) { return err }
+			if etag==record.ETag {
+				if _,err:=tx.ExecContext(ctx,"UPDATE carddav_links SET href=? WHERE account=? AND uid=?",record.Href,account,record.UID);err!=nil { return err }
+				continue
+			}
 			current,err:=readContact(ctx,tx,id)
 			if err!=nil { return err }
 			if current==nil || current.ID!=id || current.Revision!=revision || current.Kind!=record.Contact.Kind { out.Conflicts++;continue }

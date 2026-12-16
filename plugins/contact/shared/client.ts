@@ -1,6 +1,11 @@
 import { ownedClient, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
 
 export const owner = "pavlith.contact";
+export type CardDAVStatus = {
+    account?: { endpoint: string; username: string };
+    job?: string; operation?: "connect" | "sync" | "disconnect"; state: "idle" | "running" | "done" | "failed";
+    error?: "keyring" | "remote"; total: number; added: number; updated: number; conflicts: number; missing: number;
+};
 export const channelKinds = ["email", "phone", "website", "social"] as const;
 export type Channel = { kind: typeof channelKinds[number]; value: string };
 export type Kind = "person" | "organization";
@@ -49,6 +54,8 @@ export function contactClient(bridge: OwnedTransport, dataChanged?: () => void) 
     }
     const ref = ({ id, revision }: Ref) => ({ id, revision });
     return {
+        cardDAV: (input: { command: "status" | "connect" | "sync" | "disconnect"; endpoint?: string; username?: string; password?: string }, signal?: AbortSignal) =>
+            query<CardDAVStatus>("carddav", input, signal),
         vcardImport: (input: { command: "begin" | "write" | "preview" | "commit" | "cancel"; token: string; offset?: number; data?: string }, signal?: AbortSignal) =>
             query<{ count: number; next: number }>("vcard-import", input, signal),
         prepareVCard: (signal?: AbortSignal) => query<{ token: string; count: number }>("vcard-prepare", {}, signal),
