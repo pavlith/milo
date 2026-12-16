@@ -15,6 +15,7 @@ export interface Action {
     "activity"?: string;
     "dialog"?: string;
     "acceptsArguments"?: boolean;
+    "agentTool"?: string;
 }
 
 export interface Capabilities {

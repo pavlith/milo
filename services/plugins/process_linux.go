@@ -6,6 +6,8 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"slices"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -35,6 +37,10 @@ func startProcess(executable, directory string, handler protocol.Handler) (*proc
 	defer inRead.Close()
 	cmd := exec.Command(executable)
 	cmd.Dir = directory
+	// Model configuration belongs to the native host, not plugin subprocesses.
+	cmd.Env = slices.DeleteFunc(cmd.Environ(), func(entry string) bool {
+		return strings.HasPrefix(entry, "MILO_AI_")
+	})
 	cmd.Stdin, cmd.Stdout = inRead, outWrite
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 	if err := cmd.Start(); err != nil {

@@ -28,6 +28,7 @@
     import { nativeCommandIcon } from "$lib/modules/command-icons";
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { registerSystemContributions } from "$lib/modules/contributions";
+    import { agentViewID, provideAgentRegistry, registerAgent } from "$lib/modules/agent/contributions";
     import { connectPlugins } from "$lib/modules/plugins/controller";
     import SystemFooter from "$lib/modules/footer.svelte";
     import SystemPanel from "@milo-platform/workbench/components/panel.svelte";
@@ -88,6 +89,7 @@
     lifetime.add(platform.dispose);
     onDestroy(() => { void lifetime.dispose(); });
     provideActions(actions);
+    provideAgentRegistry(contributions);
     const system = createSystemState(platform.system, runtime);
     provideSystemState(system);
     const { settings } = system;
@@ -205,6 +207,8 @@
         if (selectPanel(id)) layout?.setOpen("panel", true);
     }, preferences, settings);
     lifetime.add(systemContributions.dispose);
+    const disposeAgent = registerAgent(contributions, () => layout?.revealSecondaryView(agentViewID));
+    lifetime.add(() => { void disposeAgent(); });
     registerBuiltinSearch(
         contributions,
         () => $actions,

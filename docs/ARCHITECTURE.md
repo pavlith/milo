@@ -71,6 +71,10 @@ A Workbench action is either a local handler or a projection of registered Go me
 
 Search providers run independently. The Workbench merges results as each local provider or Go call completes. It preserves provider ordering and discards responses from superseded requests. Provider lookup, deadlines and limits are enforced in Go for native providers. The Workbench cancels their generated Wails calls when queries change, a provider is removed or the dialog closes. Native catalog changes use typed window-scoped invalidation events. Frontend-only handlers, icons and provider code stay in Svelte. [Action and Search contracts](MODULES.md#action)
 
+## Optional desktop AI assistant
+
+AI01 adds a trusted Secondary Sidebar view with a native model transport. The model receives no execution authority: tool proposals are validated and confirmed in the Workbench, then dispatched through the existing Search and Action registries. Plugin backend actions explicitly opt into the reserved agent owner. The provider configuration is process-owned; messages and search projections are bounded. See [AI assistant](stages/desktop/agent.md).
+
 ## Contribution registration
 
 The trusted Workbench uses the Contribution Registry to register activities, views, editors, menus, Header actions, panel tabs, status items, actions and search providers. It forwards registrations to their authoritative registries and tracks their disposers by owner. Metadata and trusted runtime values are supplied separately. The shell consumes live catalogs for navigation, panels, controls and status. Editor cleanup uses the same protected close flow as tab closing. [Workbench contract](WORKBENCH.md#contribution-registry)

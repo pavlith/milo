@@ -52,6 +52,7 @@ export function connectCommandBackend(
                                     : undefined,
                                 requires: requires?.filter(known),
                                 delegates: delegates ?? undefined,
+                                listed: delegates?.includes("milo.agent") ? false : undefined,
                             },
                             {
                                 icon: icon ? iconFor?.(icon) : undefined,

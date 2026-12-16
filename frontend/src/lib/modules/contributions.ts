@@ -46,7 +46,7 @@ export function registerSystemContributions(
             {
                 id: actionIDs.settings,
                 title: "tab.settings",
-                delegates: [workbenchOwner],
+                delegates: [workbenchOwner, "milo.agent"],
                 binding: { key: ",", code: "Comma", editable: true },
             },
             {
@@ -80,7 +80,7 @@ export function registerSystemContributions(
         );
         add(
             "action",
-            { id: actionIDs.output, title: "output.title", delegates: [workbenchOwner] },
+            { id: actionIDs.output, title: "output.title", delegates: [workbenchOwner, "milo.agent"] },
             {
                 icon: Terminal,
                 available,
@@ -101,7 +101,7 @@ export function registerSystemContributions(
         add("statusItem", { id: "milo.task.progress", title: "task.title", pinned: true }, { component: TaskProgress });
         add(
             "action",
-            { id: actionIDs.tasks, title: "task.title", delegates: ["*"] },
+            { id: actionIDs.tasks, title: "task.title", delegates: ["*", "milo.agent"] },
             {
                 icon: ListTodo,
                 available,
@@ -118,7 +118,7 @@ export function registerSystemContributions(
         );
         add(
             "action",
-            { id: actionIDs.notifications, title: "notify.title", delegates: [workbenchOwner] },
+            { id: actionIDs.notifications, title: "notify.title", delegates: [workbenchOwner, "milo.agent"] },
             {
                 icon: Bell,
                 available,

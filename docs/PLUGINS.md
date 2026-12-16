@@ -72,6 +72,8 @@ A package is an unpacked directory with a UTF-8 `manifest.json` and one or both 
 }
 ```
 
+A backend action can optionally declare `agentTool`, a nonempty argument-contract description of at most 512 UTF-8 bytes. The host delegates that action to the reserved `milo.agent` owner. The assistant presents every invocation and its arguments for user approval; plugin-side validation remains mandatory. Editor and dialog contributions cannot opt in through this field. Do not expose broad or destructive operations; prefer narrow insert-only or previewable actions. [Desktop AI assistant](stages/desktop/agent.md)
+
 All contribution IDs are unique within the manifest and start with the plugin ID and a dot. Metadata can include `order` and a host icon name (`box`, `file`, `search`, `terminal`). Activities can own Primary Sidebar views. Secondary Sidebar views omit `activity`. Panels, footer status items and editors use the same HTML entrypoint. The UI SDK identifies the rendered surface by kind and ID. API v1 editor frames hold transient UI state and have no save, restore or dirty-state protocol.
 
 ### Opening resource editors

@@ -17,6 +17,7 @@ func Handler() milo.Handler {
 	return local.Handler(ID, Open, local.Operations[*Store]{
 		Actions: map[string]func(*Store, context.Context, map[string]string) error{
 			"save":            local.ActionJSON((*Store).Save),
+			"agent-create":    (*Store).AgentCreate,
 			"status":          local.ActionJSON((*Store).SetStatus),
 			"delete":          local.ActionJSON((*Store).Delete),
 			"project-create":  local.ActionJSON((*Store).CreateProject),

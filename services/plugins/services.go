@@ -60,6 +60,10 @@ func (h *Host) register(a *session) error {
 				return a.backend.invoke(ctx, protocol.Reference{ID: item.ID, Args: args})
 			},
 		}
+		if item.AgentTool != "" {
+			def.Delegates = []string{"milo.agent"}
+			def.Description = item.AgentTool
+		}
 		if item.AcceptsArguments {
 			def.Validate = action.ValidArguments
 		}

@@ -1,4 +1,5 @@
 {
+    "agentCreate": "Создать задачу",
     "filters": "Фильтры",
     "removeFilter": "Убрать фильтр",
     "resetFilters": "Сбросить фильтры",

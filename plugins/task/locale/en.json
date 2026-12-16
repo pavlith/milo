@@ -1,4 +1,5 @@
 {
+    "agentCreate": "Create task",
     "filters": "Filters",
     "removeFilter": "Remove filter",
     "resetFilters": "Reset filters",

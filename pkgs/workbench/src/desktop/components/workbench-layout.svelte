@@ -168,6 +168,16 @@
         return panelReady;
     }
 
+    export function revealSecondaryView(id: string) {
+        if (!secondaryViews.some((view) => view.id === id)) return;
+        if (viewState.collapsed.has(id)) {
+            const collapsed = new Set(viewState.collapsed);
+            collapsed.delete(id);
+            updateViewState({ ...viewState, collapsed });
+        }
+        setOpen("secondary", true);
+    }
+
     export function setOpen(region: ResizableRegion, open: boolean) {
         const pane = getPane(region);
         if (!pane || !canToggle(region)) return;

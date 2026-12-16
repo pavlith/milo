@@ -4,6 +4,8 @@
 
 ## Active work
 
+- AI01 adds the optional Desktop AI Assistant, Chat/Agent modes, approved workspace search and registered action execution, and an insert-only My Tasks tool. Implementation in progress; provider, build and native acceptance pending. [AI assistant](stages/desktop/agent.md)
+
 On Linux amd64, `task dev:x11` builds and activates the workspace plugins. A native X11 run under Xvfb confirmed startup of Contacts, Drive, Mail and My Tasks. The plugin host test covers precedence over an installed copy and isolation from other installed plugins.
 
 - UI01–UI02 implemented the shared UI inventory, tokens, density and plugin appearance contract. `task ai:check`, the Workbench and Mail frontend builds, and a Chromium smoke for density, focus, appearance and reduced motion passed. Native platform acceptance belongs to UI08. [Design system](DESIGN_SYSTEM.md)

@@ -222,6 +222,9 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 			(item.EditorPlacement != "" && (item.EditorPlacement != "beside" || !editor.Resource)) {
 			return fmt.Errorf("action requires a grant and a backend or owned surface: %s", item.ID)
 		}
+		if item.AgentTool != "" && (item.Editor != "" || item.Dialog != "" || strings.TrimSpace(item.AgentTool) == "" || len(item.AgentTool) > 512) {
+			return fmt.Errorf("invalid agent tool: %s", item.ID)
+		}
 		actions[item.ID] = item
 	}
 	views := make(map[string]protocol.View)

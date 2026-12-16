@@ -76,6 +76,7 @@ type Action struct {
 	Activity         string `json:"activity,omitempty"`
 	Dialog           string `json:"dialog,omitempty"`
 	AcceptsArguments bool   `json:"acceptsArguments,omitempty"`
+	AgentTool        string `json:"agentTool,omitempty"`
 }
 
 type SearchProvider struct {

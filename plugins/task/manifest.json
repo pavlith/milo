@@ -81,6 +81,13 @@
                 "editor": "pavlith.task.browser"
             },
             {
+                "id": "pavlith.task.agent-create",
+                "title": "Create task",
+                "titleKey": "agentCreate",
+                "acceptsArguments": true,
+                "agentTool": "Create a new personal task in the default status. Arguments: title (required, up to 220 characters), notes (optional, up to 512 UTF-8 bytes), due (optional ISO date YYYY-MM-DD), priority (optional low, normal or high; default normal). Creates a new task only; never edits or deletes existing tasks."
+            },
+            {
                 "id": "pavlith.task.save",
                 "title": "Save",
                 "titleKey": "save",
