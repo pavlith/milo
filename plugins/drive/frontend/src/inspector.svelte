@@ -32,14 +32,15 @@
     loading={t("loading")} empty={t("selectDetails")} failed={t("failed")} retry={t("retry")}>
     {#snippet children({ entry, parentName, parentID })}
         {@const Icon = fileIcon(entry)}
+        {@const created = entry.created}
         <ContentHeader label={entry.name} title={entry.name}>
             {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
             {#snippet summary()}<EntityBadge label={t(entry.kind)} />{/snippet}
         </ContentHeader>
         <PropertySection title={t("details")}>
         <PropertyList stacked>
-            {#if entry.created}<AttributePresenter label={t("created")}>
-                {#snippet value()}<DateValue value={entry.created} {formatter} />{/snippet}
+            {#if created}<AttributePresenter label={t("created")}>
+                {#snippet value()}<DateValue value={created} {formatter} />{/snippet}
             </AttributePresenter>{/if}
             <AttributePresenter label={t("updated")}>
                 {#snippet value()}<DateValue value={entry.updated} {formatter} />{/snippet}

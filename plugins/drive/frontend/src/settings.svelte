@@ -219,6 +219,6 @@
 {#snippet option(label: Key, checked: boolean, update: (value: boolean) => void, disabled = false)}
     <SettingsRow>
         {t(label)}
-        {#snippet actions()}<Switch aria-label={t(label)} {checked} disabled={disabled || busy} bind:checked={() => checked, (next) => { if (!disabled && !busy && next !== checked) update(next); }} />{/snippet}
+        {#snippet actions()}<Switch aria-label={t(label)} disabled={disabled || busy} bind:checked={() => checked, (next) => { if (!disabled && !busy && next !== checked) update(next); }} />{/snippet}
     </SettingsRow>
 {/snippet}
