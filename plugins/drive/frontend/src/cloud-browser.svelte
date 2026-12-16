@@ -187,7 +187,7 @@
                 </EntityLink>
                 {/if}
 {/snippet}
-{#snippet searchControl()}<SearchInput value={search} label={t("filterInView")} clearLabel={t("clear")} maxlength={192} change={value => { search = value; }} />
+{#snippet searchControl()}<SearchInput value={search} label={t(cloud ? "filterLoaded" : "filterInView")} clearLabel={t("clear")} maxlength={192} change={value => { search = value; }} />
     {#if !cloud && !trash}<FilterButton label={t("searchAll")} active={global} onclick={() => { global = !global; }} />{/if}
 {/snippet}
 {#snippet viewControl()}<ViewSelector label={t("view")} value={layout} list={t("list")} table={t("table")} change={value => { layout = value; }} />{/snippet}

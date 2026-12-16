@@ -57,6 +57,7 @@
     "selectDetails": "Open a file or folder to see its details.",
     "folderCreated": "Folder created.",
     "filterInView": "Filter this folder",
+    "filterLoaded": "Filter loaded items",
     "columns": "Columns",
     "resetColumns": "Reset columns",
     "moveColumn": "Move column",
