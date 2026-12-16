@@ -62,7 +62,7 @@ func handler(open func(context.Context, string) (*Store, error), desktop bool) m
 		},
 	}
 	if desktop {
-		for _, name := range []string{"list", "entry", "account", "preferences", "auth-begin", "auth-finish", "disconnect",
+		for _, name := range []string{"list", "entry", "account", "sync-status", "preferences", "auth-begin", "auth-finish", "disconnect",
 			"clear-cache", "operation", "operation-status", "transfer-begin", "transfer-copy", "transfers", "transfer-command", "preview", "open-file", "open-link"} {
 			operations.Data["desktop-"+name] = desktopData(name)
 		}

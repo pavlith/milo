@@ -79,6 +79,7 @@ type desktopDrive struct {
 	previews       []previewCache
 	previewSlots   chan struct{}
 	syncRunning bool
+	syncStatus metadataSyncStatus
 }
 
 func openDesktop(ctx context.Context, dir string) (*Store, error) {
@@ -359,6 +360,8 @@ func (d *desktopDrive) dispatch(ctx context.Context, name string, raw json.RawMe
 		return nil, d.open(entry.PublicURL)
 	case "account":
 		return d.status(ctx), nil
+	case "sync-status":
+		return d.metadataStatus(), nil
 	case "preferences":
 		return d.preferences(ctx, req.Patch)
 	case "auth-begin":

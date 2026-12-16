@@ -15,7 +15,7 @@
     import FileOperation from "../../shared/file-operation.svelte";
     import { sizeLabel, type Entry } from "../../shared/client";
     import { cloudRecent, cloudRoot, cloudShared, cloudTrash, isCloud, rootFor,
-        type Account, type Bridge, type DesktopClient, type Preferences } from "../../shared/desktop-client";
+        type Account, type Bridge, type DesktopClient, type Preferences, type SyncStatus } from "../../shared/desktop-client";
     import { errorLabel, entryActions, readState } from "../../shared/desktop-presentation";
     import { translator, type Locale } from "../../shared/i18n";
 
@@ -25,6 +25,9 @@
     let scroller = $state<HTMLElement | null>(null);
     let account = $state.raw<Account>();
     let prefs = $state.raw<Preferences>();
+    let syncStatus = $state.raw<SyncStatus>();
+    let lastSyncCycle = 0;
+    const syncLabels = { idle: "syncIdle", waiting: "syncWaiting", scanning: "syncScanning", paused: "syncPaused", complete: "syncComplete" } as const;
     let selected = $state<string>(typeof saved.selected === "string" ? saved.selected : cloudRoot);
     let expanded = $state.raw(new Set<string>(Array.isArray(saved.expanded)
         ? saved.expanded.filter((id): id is string => typeof id === "string") : [cloudRoot]));
@@ -91,6 +94,7 @@
             if (request.signal.aborted) return;
             account = status;
             prefs = settings;
+            if (status.status !== "connected") { syncStatus = undefined; lastSyncCycle = 0; }
             version++;
             if (!opened && !active && settings.restoreFolder && settings.lastFolder &&
                 (!isCloud(settings.lastFolder) || status.status === "connected")) {
@@ -128,6 +132,23 @@
     }
 
     onMount(() => {
+        const syncScope = new AbortController();
+        let syncPending = false;
+        async function pollSync() {
+            if (document.hidden || account?.status !== "connected" || syncPending) return;
+            syncPending = true;
+            try {
+                const next = await client.syncStatus(syncScope.signal);
+                if (syncScope.signal.aborted || account?.status !== "connected") return;
+                syncStatus = next;
+                if (next.lastComplete && next.lastComplete !== lastSyncCycle) {
+                    if (lastSyncCycle) version++;
+                    lastSyncCycle = next.lastComplete;
+                }
+            } catch { /* Account refresh handles connectivity errors. */ }
+            finally { syncPending = false; }
+        }
+        const syncTimer = setInterval(() => { void pollSync(); }, 5000);
         const oldScroll = scroll;
         void refresh().then(async () => { await tick(); if (scroller) scroller.scrollTop = oldScroll; });
         const release = bridge.onRefresh(refresh);
@@ -141,7 +162,7 @@
                 lastTransfer = mark;
             } catch { /* The Transfers panel provides transfer status. */ }
         }, 1900);
-        return () => { pending?.abort(); release(); changed(); clearInterval(timer); };
+        return () => { syncScope.abort(); clearInterval(syncTimer); pending?.abort(); release(); changed(); clearInterval(timer); };
     });
 </script>
 
@@ -191,6 +212,13 @@
         {#snippet icon()}<Trash aria-hidden="true" />{/snippet}
     </NavigationItem>
     {#if failed}<ErrorState class="sidebar-feedback" message={failed} />{/if}
+    {#if account?.status === "connected" && syncStatus}
+        <div class="sync-status" role="status">
+            <small>{t(syncLabels[syncStatus.state])}{#if syncStatus.pages} · {t("syncPages")}: {syncStatus.pages}{/if}</small>
+            {#if syncStatus.capped}<small>{t("syncCapped")}</small>{/if}
+            {#if syncStatus.lastComplete}<small>{t("syncLastComplete")}: {new Date(syncStatus.lastComplete).toLocaleString(locale)}</small>{/if}
+        </div>
+    {/if}
     {#if account?.status === "connected" && account.total && account.used !== undefined}
         <div class="space">
             <Progress max={account.total} value={Math.min(account.total, account.used)} aria-label={t("usedSpace")} />
@@ -201,5 +229,6 @@
 <FileOperation bind:this={operations} {bridge} {client} {t} confirmTrash={prefs?.confirmTrash} />
 
 <style>
+    .sync-status { padding: var(--milo-space-3); display: grid; gap: var(--milo-space-1); color: var(--muted-foreground); }
     .space { margin-block-start: auto; padding: var(--milo-space-3); display: grid; gap: var(--milo-space-2); }
 </style>

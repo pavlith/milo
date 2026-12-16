@@ -189,6 +189,7 @@ func (d *desktopDrive) resetAccountLocked() {
 	d.accountCancel()
 	d.accountContext, d.accountCancel = context.WithCancel(d.ctx)
 	d.syncRunning = false
+	d.syncStatus = metadataSyncStatus{}
 	d.previews = nil
 	d.operations = make(map[string]*operationResult)
 	d.transfers = nil

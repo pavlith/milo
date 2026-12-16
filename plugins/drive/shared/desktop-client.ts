@@ -10,6 +10,8 @@ export type Preferences = {
 };
 export type Account = { status: "disconnected" | "connected" | "authorization" | "network" | "rateLimit" | "access" | "keyring";
     login?: string; displayName?: string; used?: number; total?: number; picker: boolean };
+export type SyncStatus = { state: "idle" | "waiting" | "scanning" | "paused" | "complete"; pages: number;
+    lastStep?: number; lastComplete?: number; capped: boolean; error?: string };
 export type Operation = "mkdir" | "rename" | "move" | "copy" | "trash" | "restore" | "publish" | "unpublish";
 export type Transfer = { id: string; name: string; direction: "uploadFiles" | "download" | "pdf" | "copy";
     state: "queued" | "running" | "completed" | "cancelled" | "failed"; done: number; total: number; error?: string };
@@ -48,6 +50,7 @@ export function desktopClient(bridge: Bridge) {
         list: (input: DesktopList, signal?: AbortSignal) => request<Directory>("list", input, signal),
         entry: (resource: string, signal?: AbortSignal) => request<Entry>("entry", { resource }, signal),
         account: (signal?: AbortSignal) => request<Account>("account", {}, signal),
+        syncStatus: (signal?: AbortSignal) => request<SyncStatus>("sync-status", {}, signal),
         preferences: (signal?: AbortSignal) => request<Preferences>("preferences", {}, signal),
         setPreferences: (patch: Partial<Preferences>) => change<Preferences>("preferences", { patch }),
         remember: (lastFolder: string) => request<Preferences>("preferences", { patch: { lastFolder } }),

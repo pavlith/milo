@@ -16,8 +16,8 @@
     import { paged } from "@milo-platform/view/pagination";
     import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
     import { toggleSelection, selectPage, resolveSelection } from "@milo-platform/view/selection";
-    import { sizeLabel, type Entry, type PathItem } from "../../shared/client";
-    import { desktopClient, cloudTrash, cloudShared, cloudRecent, isCloud, rootFor, type Bridge, type Preferences, type Layout, type Operation } from "../../shared/desktop-client";
+    import { sizeLabel, type Entry, type PathItem, type Directory } from "../../shared/client";
+    import { desktopClient, cloudTrash, cloudShared, cloudRecent, isCloud, rootFor, type Bridge, type Preferences, type Layout, type Operation, type DesktopList } from "../../shared/desktop-client";
     import { translator, type Locale } from "../../shared/i18n";
     import FileIcon from "@lucide/svelte/icons/file";
     import FolderIcon from "@lucide/svelte/icons/folder";
@@ -56,12 +56,47 @@
     const selectedSort = $derived(columns.sort);
     const serverSort = $derived(selectedSort && !(cloud && selectedSort.column === "type") ? (selectedSort.direction === "descending" ? "-" : "") + selectedSort.column : sortKey);
     const dateFormat = $derived(new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }));
+    const snapshots = new Map<string, string>();
+    let probeIndex = 0;
+    let viewEpoch = 0;
+    let probe: AbortController | undefined;
+    function listInput(after: string): DesktopList {
+        return { resource, after, sort: serverSort, mixed: !foldersFirst,
+            search: cloud && !cloudSearch ? undefined : search, global: cloud ? cloudSearch : global && !trash };
+    }
+    function pageSignature(result: Directory) {
+        return JSON.stringify([result.path, result.next, result.items.map(item => [
+            item.id, item.parent, item.name, item.kind, item.size, item.mime, item.updated,
+            item.created, item.revision, item.version, item.trashed, item.publicURL,
+        ])]);
+    }
     const entries = paged(async (after, signal) => {
-        const result = await client.list({ resource, after, sort: serverSort, mixed: !foldersFirst,
-            search: cloud && !cloudSearch ? undefined : search, global: cloud ? cloudSearch : global && !trash }, signal);
-        if (!after && !signal.aborted) path = result.path;
+        const result = await client.list(listInput(after), signal);
+        if (!signal.aborted) {
+            if (!after) { path = result.path; snapshots.clear(); }
+            snapshots.set(after, pageSignature(result));
+        }
         return result;
     }, "", (entry: Entry) => entry.id);
+
+    async function checkExternalChanges() {
+        if (document.hidden || !cloud || cloudSearch || entries.loading || !entries.loaded || probe ||
+            dropFolder || !snapshots.size) return;
+        const request = new AbortController();
+        probe = request;
+        const epoch = viewEpoch;
+        const cursors = [...snapshots.keys()];
+        const cursor = cursors[probeIndex++ % cursors.length];
+        const previous = snapshots.get(cursor);
+        try {
+            const result = await client.list(listInput(cursor), request.signal);
+            if (!request.signal.aborted && epoch === viewEpoch && !entries.loading &&
+                snapshots.get(cursor) === previous && pageSignature(result) !== previous) {
+                await entries.refresh();
+            }
+        } catch { /* Keep the last good listing; manual refresh reports errors. */ }
+        finally { if (probe === request) probe = undefined; }
+    }
     const rows = $derived(cloud && !cloudSearch && search.trim() ? entries.items.filter(entry =>
         entry.name.toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale))) : entries.items);
     const selectedEntries = $derived(resolveSelection(rows, selected, entry => entry.id));
@@ -78,8 +113,11 @@
     });
     $effect(() => {
         resource; serverSort; foldersFirst; cloudSearch; if (!cloud || cloudSearch) { search; global; }
-        untrack(() => { entries.invalidate(true); void entries.refresh(); });
-        return () => entries.invalidate();
+        untrack(() => {
+            viewEpoch++; probe?.abort(); snapshots.clear(); probeIndex = 0;
+            entries.invalidate(true); void entries.refresh();
+        });
+        return () => { viewEpoch++; probe?.abort(); entries.invalidate(); };
     });
     $effect(() => {
         const id = resource;
@@ -197,7 +235,8 @@
         loadPrefs();
         const release = bridge.onDataChanged(() => { void entries.refresh(); loadPrefs(); });
         const refresh = bridge.onRefresh(() => { void entries.refresh(); });
-        return () => { scope.abort(); release(); refresh(); };
+        const timer = setInterval(() => { void checkExternalChanges(); }, 30000);
+        return () => { scope.abort(); probe?.abort(); release(); refresh(); clearInterval(timer); };
     });
     function refresh() { void entries.refresh(); }
     function changeLayout(value: Layout) {

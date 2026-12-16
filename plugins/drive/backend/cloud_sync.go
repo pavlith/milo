@@ -221,6 +221,34 @@ func (s *folderScan) add(id string) {
 	s.queue = append(s.queue, folderScanItem{id: id})
 }
 
+// Status contains only progress counters, not account identifiers or paths.
+type metadataSyncStatus struct {
+	State string `json:"state"`
+	Pages int `json:"pages"`
+	LastStep int64 `json:"lastStep,omitempty"`
+	LastComplete int64 `json:"lastComplete,omitempty"`
+	Capped bool `json:"capped"`
+	Error string `json:"error,omitempty"`
+}
+
+func (d *desktopDrive) metadataStatus() metadataSyncStatus {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	out := d.syncStatus
+	if out.State == "" {
+		out.State = "idle"
+	}
+	return out
+}
+
+func (d *desktopDrive) reportMetadata(scope context.Context, update func(*metadataSyncStatus)) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.accountContext == scope && !d.closed && scope.Err() == nil {
+		update(&d.syncStatus)
+	}
+}
+
 // Start only after a successful account status check, not at process
 // startup. Account cancellation and Store.Close stop this worker.
 func (d *desktopDrive) startMetadataSync(account string) {
@@ -231,6 +259,7 @@ func (d *desktopDrive) startMetadataSync(account string) {
 	}
 	scope := d.accountContext
 	d.syncRunning = true
+	d.syncStatus.State, d.syncStatus.Error = "waiting", ""
 	d.live.Go(func() {
 		defer func() {
 			d.mu.Lock()
@@ -250,6 +279,10 @@ func (d *desktopDrive) startMetadataSync(account string) {
 				return
 			case <-timer.C:
 			}
+			d.reportMetadata(scope, func(status *metadataSyncStatus) {
+				if status.State == "complete" { status.Pages, status.Capped = 0, false }
+				status.State, status.Error = "scanning", ""
+			})
 			ctx, cancel := context.WithTimeout(scope, 12*time.Second)
 			y, err := d.cloud(ctx)
 			if err == nil && y.token.Account != account {
@@ -257,14 +290,29 @@ func (d *desktopDrive) startMetadataSync(account string) {
 				return
 			}
 			delay := 30*time.Second
+			pages := 0
 			if err == nil && !fileDone {
 				offset, err = y.syncFilePage(ctx, offset)
 				fileDone = err == nil && offset == 0
+				if err == nil { pages++ }
 			}
 			if err == nil && !folderDone {
 				folderDone, err = folders.step(ctx, y)
+				if err == nil { pages++ }
 			}
 			cancel()
+			d.reportMetadata(scope, func(status *metadataSyncStatus) {
+				status.Pages += pages
+				if pages > 0 { status.LastStep = time.Now().UnixMilli() }
+				status.Capped = folders.capped
+				status.State = "waiting"
+				if err != nil {
+					status.State, status.Error = "paused", reason(err)
+				} else if fileDone && folderDone {
+					status.State = "complete"
+					if !folders.capped { status.LastComplete = time.Now().UnixMilli() }
+				}
+			})
 			if err != nil {
 				if errors.Is(err, errAuth) || errors.Is(err, errDisconnected) || errors.Is(err, errKeyring) {
 					return
@@ -275,6 +323,7 @@ func (d *desktopDrive) startMetadataSync(account string) {
 				offset = 0
 				folders = newFolderScan()
 				fileDone, folderDone = false, false
+				// Keep the completed cycle visible until the next scan begins.
 			}
 			timer.Reset(delay)
 		}
