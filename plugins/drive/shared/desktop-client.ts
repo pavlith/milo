@@ -11,7 +11,7 @@ export type Preferences = {
 export type Account = { status: "disconnected" | "connected" | "authorization" | "network" | "rateLimit" | "access" | "keyring";
     login?: string; displayName?: string; used?: number; total?: number; picker: boolean };
 export type Operation = "mkdir" | "rename" | "move" | "copy" | "trash" | "restore" | "publish" | "unpublish";
-export type Transfer = { id: string; name: string; direction: "uploadFiles" | "download" | "pdf";
+export type Transfer = { id: string; name: string; direction: "uploadFiles" | "download" | "pdf" | "copy";
     state: "queued" | "running" | "completed" | "cancelled" | "failed"; done: number; total: number; error?: string };
 export type DesktopList = { resource: string; after?: string; sort?: string; folders?: boolean; mixed?: boolean; search?: string; global?: boolean };
 export type Preview = { mime: string; data: string; next: number; size: number; ticket?: string };
@@ -59,7 +59,9 @@ export function desktopClient(bridge: Bridge) {
             request<string>("operation", { operation, entries: entries.map(({id, revision}) => ({id, revision})), parent, name }),
         operationStatus: (id: string, signal?: AbortSignal) =>
             request<{done: boolean; error?: string; entry?: Entry}>("operation-status", { id }, signal),
-        beginTransfer: (direction: Transfer["direction"], resource: string) =>
+        copyBetween: (entries: Entry[], parent: string) =>
+            change<void>("transfer-copy", { operation: "copy", entries: entries.map(({id, revision}) => ({id, revision})), parent }),
+        beginTransfer: (direction: Exclude<Transfer["direction"], "copy">, resource: string) =>
             request<void>("transfer-begin", { direction, resource }),
         transfers: (signal?: AbortSignal) => request<Transfer[]>("transfers", {}, signal),
         transferCommand: (id: string, command: "cancel" | "retry") =>

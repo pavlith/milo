@@ -327,10 +327,13 @@ func (d *desktopDrive) dispatch(ctx context.Context, name string, raw json.RawMe
 			return nil, err
 		}
 		return provider.list(ctx, req)
-	case "operation":
+	case "operation", "transfer-copy":
 		var op fileOperation
 		if protocol.Decode(raw, &op) != nil {
 			return nil, local.Invalid()
+		}
+		if name == "transfer-copy" {
+			return nil, d.beginProviderCopy(op)
 		}
 		return d.startOperation(ctx, op)
 	}

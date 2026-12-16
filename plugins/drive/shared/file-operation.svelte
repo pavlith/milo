@@ -8,7 +8,7 @@
     import { onDestroy } from "svelte";
     import FolderPicker from "./folder-picker.svelte";
     import type { Entry } from "./client";
-    import { DriveError, rootFor, type Bridge, type DesktopClient, type Operation } from "./desktop-client";
+    import { DriveError, rootFor, cloudRoot, type Bridge, type DesktopClient, type Operation } from "./desktop-client";
     import { errorLabel } from "./desktop-presentation";
     import type { Key, Translate } from "./i18n";
 
@@ -19,6 +19,10 @@
     let entries = $state.raw<Entry[]>([]);
     let parent = $state("root");
     let destination = $state("root");
+    let destinationRoot = $state("root");
+    const crossCopyAllowed = $derived(operation === "copy" && entries.length > 0 && entries.every(item =>
+        item.kind === "file" && !item.trashed && item.size >= 0 && item.size <= 16 * 1024 * 1024));
+    const crossCopy = $derived(rootFor(destination) !== rootFor(entries[0]?.id ?? parent));
     let name = $state("");
     let open = $state(false);
     let busy = $state(false);
@@ -41,6 +45,7 @@
         entries = items;
         parent = folder ?? items[0]?.parent ?? "root";
         destination = folder ?? rootFor(items[0]?.id ?? parent);
+        destinationRoot = rootFor(destination);
         name = items[0]?.name ?? "";
         failed = "";
         link = op === "publish" ? items[0]?.publicURL ?? "" : "";
@@ -54,6 +59,12 @@
         busy = true;
         failed = "";
         try {
+            if (chooseFolder && crossCopy) {
+                if (!crossCopyAllowed) throw new DriveError("unsupported");
+                await client.copyBetween(entries, destination);
+                open = false;
+                return;
+            }
             const id = await client.startOperation(operation, operation === "mkdir" ? [] : entries,
                 chooseFolder ? destination : operation === "mkdir" ? parent : undefined, enterName ? name.trim() : undefined);
             for (let count = 0; count < 610; count++) {
@@ -111,7 +122,18 @@
                         {#snippet children(control)}<Input {...control} maxlength={240} bind:value={name} />{/snippet}
                     </FormField>
                 {:else if chooseFolder}
-                    <FolderPicker root={rootFor(parent)} {client} {t} bind:value={destination} />
+                    {#if crossCopyAllowed}
+                        <div class="plugin-row">
+                            <Button variant={destinationRoot === "root" ? "primary" : "outline"} disabled={busy}
+                                onclick={() => { destinationRoot = "root"; destination = "root"; }}>{t("localFiles")}</Button>
+                            <Button variant={destinationRoot === cloudRoot ? "primary" : "outline"} disabled={busy}
+                                onclick={() => { destinationRoot = cloudRoot; destination = cloudRoot; }}>{t("yandex")}</Button>
+                        </div>
+                    {/if}
+                    {#if crossCopy}<InlineStatus message={t("crossCopyInfo")} />{/if}
+                    {#key destinationRoot}
+                        <FolderPicker root={destinationRoot} {client} {t} bind:value={destination} />
+                    {/key}
                 {/if}
             </ModalForm>
         {/if}
