@@ -31,3 +31,21 @@ type ResourceRelations struct {
 	Source ResourceRef    `json:"source"`
 	Edges  []ResourceEdge `json:"edges"`
 }
+
+// Paged relations are optional and host-only. A request is pinned to the
+// revision obtained from resolve. Offset is a count of distinct edges.
+const MaxPagedResourceEdges = 1024
+
+type ResourceRelationRequest struct {
+	Source   ResourceRef `json:"source"`
+	Revision string      `json:"revision"`
+	Offset   int         `json:"offset"`
+}
+
+type ResourceRelationPage struct {
+	Source   ResourceRef    `json:"source"`
+	Revision string         `json:"revision"`
+	Offset   int            `json:"offset"`
+	Edges    []ResourceEdge `json:"edges"`
+	Next     int            `json:"next"`
+}

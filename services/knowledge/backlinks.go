@@ -69,7 +69,7 @@ func (s *Service) Backlinks(parent context.Context, ref protocol.ResourceRef, af
 func (s *Service) verifyBacklink(parent context.Context, edge Relation) (Resource, bool, error) {
 	s.mu.Lock()
 	owner := s.owners[edge.Source.Owner]
-	if owner == nil || !owner.active() || owner.relations == nil {
+	if owner == nil || !owner.active() || (owner.relations == nil && owner.pages == nil) {
 		s.mu.Unlock()
 		return Resource{}, false, ErrUnavailable
 	}
@@ -83,12 +83,18 @@ func (s *Service) verifyBacklink(parent context.Context, edge Relation) (Resourc
 	if resource.Ref != edge.Source || !resource.valid() {
 		return Resource{}, false, ErrInvalid
 	}
-	snapshot, err := owner.relations(ctx, edge.Source)
+	snapshot, err := owner.readRelations(ctx, resource)
 	if err != nil {
 		return Resource{}, false, err
 	}
-	if snapshot.Source != edge.Source || snapshot.Edges == nil || len(snapshot.Edges) > protocol.MaxResourceEdges {
-		return Resource{}, false, ErrInvalid
+	if owner.pages != nil {
+		current, err := owner.resolve(ctx, edge.Source)
+		if err != nil {
+			return Resource{}, false, err
+		}
+		if current.Ref != resource.Ref || !current.valid() || current.Revision != resource.Revision {
+			return Resource{}, false, ErrUnavailable
+		}
 	}
 	found := false
 	seen := make(map[Relation]bool, len(snapshot.Edges))

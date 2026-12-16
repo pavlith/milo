@@ -119,3 +119,44 @@ func TestLegacyRelationsIgnoreArbitraryExtensionAttributes(t *testing.T) {
 		t.Fatalf("legacy snapshot: %+v", got)
 	}
 }
+
+func TestDocumentRelationPagesPinnedToRevision(t *testing.T) {
+	ctx := t.Context()
+	s, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer s.Close()
+	doc := protocol.ResourceRef{Owner: ID, Type: "document", ID: strings.Repeat("a", 32)}
+	var nodes []string
+	for i := 1; i <= 130; i++ {
+		nodes = append(nodes, fmt.Sprintf(`{"type":"paragraph","attrs":{"blockId":"%032x"}}`, i))
+	}
+	raw := json.RawMessage(`{"version":1,"content":{"type":"doc","content":[` + strings.Join(nodes, ",") + `]}}`)
+	must(t, s.Save(ctx, SaveRequest{Ref: Ref{ID: doc.ID}, Title: "Large", Content: raw}))
+	read := func(offset int, revision string) (protocol.ResourceRelationPage, error) {
+		input, err := json.Marshal(protocol.ResourceRelationRequest{Source: doc, Revision: revision, Offset: offset})
+		must(t, err)
+		reply, err := s.KnowledgeRelationPage(ctx, input)
+		if err != nil {
+			return protocol.ResourceRelationPage{}, err
+		}
+		var page protocol.ResourceRelationPage
+		must(t, protocol.Decode(reply.Value, &page))
+		return page, nil
+	}
+	for offset, want := range map[int]int{0:64, 64:64, 128:2} {
+		page, err := read(offset, "1")
+		must(t, err)
+		if len(page.Edges) != want || page.Revision != "1" || page.Offset != offset ||
+			page.Edges[0].Target.ID != fmt.Sprintf("%032x", offset+1) ||
+			(want == 64 && page.Next != offset+64) || (want < 64 && page.Next != 0) {
+			t.Fatalf("page: %+v", page)
+		}
+	}
+	must(t, s.Save(ctx, SaveRequest{Ref: Ref{ID: doc.ID, Revision: 1}, Title: "Changed", Content: raw}))
+	if _, err := read(64, "1"); err == nil {
+		t.Fatal("mixed revisions accepted")
+	}
+	if _, err := read(1, "2"); err == nil {
+		t.Fatal("invalid offset accepted")
+	}
+}

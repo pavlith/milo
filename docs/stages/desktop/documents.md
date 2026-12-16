@@ -221,6 +221,24 @@ including save-time allocation for a copied draft without HTML identity.
 These are not browser tests of the Tiptap command and clipboard pipeline;
 real split/merge/paste/undo and cross-tab focus acceptance remain required.
 
+## D02b.3a — revision-pinned relation pages
+
+Documents now declares the host-only relations-page operation instead of
+the legacy single snapshot operation. Each page contains at most 64 distinct
+edges and is pinned to the source revision obtained through resolve.
+The Knowledge Service collects at most 1,024 edges, rejects inconsistent
+revisions, duplicate edges, malformed offsets and truncated snapshots, and
+rechecks the source revision before replacing projected edges. Backlink
+verification uses the same complete reader. Legacy providers retain their
+64-edge limit. The limit is a safety bound, not an unlimited graph API.
+No schema migration is necessary; pages are never persisted separately.
+
+Resolution of every target remains live and authorized; time budgets and
+the cross-store consistency caveat still apply. The Inspector continues
+to render the complete bounded result, not a virtualized graph. Large
+snapshots currently reparse the committed body per page. Browser acceptance
+and new: draft-route canonicalization remain follow-up tasks.
+
 ## Verification
 
 D01a adds store, persistence, stale revision, tombstone, pagination,

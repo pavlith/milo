@@ -23,7 +23,7 @@ func validKnowledgeProvider(provider protocol.CapabilityProvider) bool {
 				return false
 			}
 			resolve = true
-		case "relations":
+		case "relations", "relations-page":
 			if relations {
 				return false
 			}
@@ -47,16 +47,30 @@ func (h *Host) registerKnowledge(a *session) error {
 		if !validKnowledgeProvider(provider) {
 			return knowledge.ErrInvalid
 		}
-		var resolveHandler, relationHandler string
+		var resolveHandler, relationHandler, pageHandler string
 		for _, op := range provider.Operations {
 			if !owns(a.Manifest.ID, op.Handler) {
 				return knowledge.ErrInvalid
 			}
 			if op.Name == "resolve" {
 				resolveHandler = op.Handler
+			} else if op.Name == "relations-page" {
+				pageHandler = op.Handler
 			} else {
 				relationHandler = op.Handler
 			}
+		}
+		resolve := func(ctx context.Context, ref protocol.ResourceRef) (knowledge.Resource, error) {
+			return resolveKnowledge(ctx, a, resolveHandler, ref)
+		}
+		if pageHandler != "" {
+			_, err := h.services.Knowledge.AttachPagedProvider(&a.scope, a.Manifest.ID, resolve,
+				func(ctx context.Context, req protocol.ResourceRelationRequest) (protocol.ResourceRelationPage, error) {
+					var result protocol.ResourceRelationPage
+					err := callKnowledgeInput(ctx, a, pageHandler, req.Source, req, &result)
+					return result, err
+				})
+			return err
 		}
 		var snapshot knowledge.RelationResolver
 		if relationHandler != "" {
@@ -67,15 +81,17 @@ func (h *Host) registerKnowledge(a *session) error {
 			}
 		}
 		_, err := h.services.Knowledge.AttachProvider(&a.scope, a.Manifest.ID,
-			func(ctx context.Context, ref protocol.ResourceRef) (knowledge.Resource, error) {
-				return resolveKnowledge(ctx, a, resolveHandler, ref)
-			}, snapshot)
+			resolve, snapshot)
 		return err
 	}
 	return nil
 }
 
 func callKnowledge(ctx context.Context, a *session, handler string, ref protocol.ResourceRef, output any) error {
+	return callKnowledgeInput(ctx, a, handler, ref, ref, output)
+}
+
+func callKnowledgeInput(ctx context.Context, a *session, handler string, ref protocol.ResourceRef, request any, output any) error {
 	if !a.ready.Load() || a.ctx.Err() != nil || !a.backend.available() || ref.Owner != a.Manifest.ID {
 		return knowledge.ErrUnavailable
 	}
@@ -86,7 +102,7 @@ func callKnowledge(ctx context.Context, a *session, handler string, ref protocol
 	if a.ctx.Err() != nil {
 		return knowledge.ErrUnavailable
 	}
-	input, err := json.Marshal(ref)
+	input, err := json.Marshal(request)
 	if err != nil {
 		return err
 	}

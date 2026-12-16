@@ -124,8 +124,8 @@
                         "handler": "pavlith.document.knowledge-resolve"
                     },
                     {
-                        "name": "relations",
-                        "handler": "pavlith.document.knowledge-relations"
+                        "name": "relations-page",
+                        "handler": "pavlith.document.knowledge-relations-page"
                     }
                 ]
             }

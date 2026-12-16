@@ -52,7 +52,7 @@ func (s *Service) inspect(parent context.Context, ref protocol.ResourceRef, incl
 		s.mu.Unlock()
 		return Inspection{}, ErrUnavailable
 	}
-	supported := owner.relations != nil
+	supported := owner.relations != nil || owner.pages != nil
 	s.mu.Unlock()
 	if requireRelations && !supported {
 		return Inspection{}, ErrUnavailable
@@ -78,18 +78,9 @@ func (s *Service) inspect(parent context.Context, ref protocol.ResourceRef, incl
 	if !includeRelations || !supported {
 		return result, nil
 	}
-	readCtx, finish := owner.operation(ctx)
-	snapshot, err := owner.relations(readCtx, ref)
-	readErr := readCtx.Err()
-	finish()
-	if readErr != nil {
-		return Inspection{}, readErr
-	}
+	snapshot, err := owner.readRelations(ctx, resource)
 	if err != nil {
 		return Inspection{}, err
-	}
-	if snapshot.Source != ref || snapshot.Edges == nil || len(snapshot.Edges) > protocol.MaxResourceEdges {
-		return Inspection{}, ErrInvalid
 	}
 	edges := make([]Relation, 0, len(snapshot.Edges))
 	seen := make(map[Relation]bool, len(snapshot.Edges))
@@ -115,6 +106,17 @@ func (s *Service) inspect(parent context.Context, ref protocol.ResourceRef, incl
 		}
 		live = append(live, edge)
 		result.Outgoing = append(result.Outgoing, Neighbor{Kind: edge.Kind, Resource: target})
+	}
+	if owner.pages != nil {
+		// Target resolution may take time. Recheck the source revision
+		// before publishing; the cache is still not a distributed transaction.
+		current, err := s.Resolve(ctx, ref)
+		if err != nil {
+			return Inspection{}, err
+		}
+		if current.Revision != resource.Revision {
+			return Inspection{}, ErrUnavailable
+		}
 	}
 	if err := owner.withStore(ctx, func(ctx context.Context, db *store) error {
 		return db.replaceProjected(ctx, ref, live)

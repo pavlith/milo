@@ -18,6 +18,7 @@ type Owner struct {
 	resolve Resolver
 	refresh chan struct{}
 	relations RelationResolver
+	pages RelationPageResolver
 	snapshotGate chan struct{}
 }
 
@@ -29,6 +30,18 @@ func (s *Service) AttachOwner(scope *lifecycle.Scope, id string, resolve Resolve
 
 // AttachProvider adds an optional complete outgoing relation reader.
 func (s *Service) AttachProvider(scope *lifecycle.Scope, id string, resolve Resolver, relations RelationResolver) (*Owner, error) {
+	return s.attachProvider(scope, id, resolve, relations, nil)
+}
+
+// AttachPagedProvider opts into bounded, revision-pinned pages.
+func (s *Service) AttachPagedProvider(scope *lifecycle.Scope, id string, resolve Resolver, pages RelationPageResolver) (*Owner, error) {
+	if pages == nil {
+		return nil, ErrInvalid
+	}
+	return s.attachProvider(scope, id, resolve, nil, pages)
+}
+
+func (s *Service) attachProvider(scope *lifecycle.Scope, id string, resolve Resolver, relations RelationResolver, pages RelationPageResolver) (*Owner, error) {
 	if scope == nil || resolve == nil || !(protocol.ResourceRef{Owner: id, Type: "resource", ID: "1"}).Valid() {
 		return nil, ErrInvalid
 	}
@@ -38,7 +51,7 @@ func (s *Service) AttachProvider(scope *lifecycle.Scope, id string, resolve Reso
 		return nil, ErrUnavailable
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
-	owner := &Owner{service: s, id: id, ctx: ctx, cancel: cancel, resolve: resolve, refresh: make(chan struct{}, 1), relations: relations, snapshotGate: make(chan struct{}, 1)}
+	owner := &Owner{service: s, id: id, ctx: ctx, cancel: cancel, resolve: resolve, refresh: make(chan struct{}, 1), relations: relations, pages: pages, snapshotGate: make(chan struct{}, 1)}
 	if err := scope.Add(func(context.Context) error {
 		s.mu.Lock()
 		defer s.mu.Unlock()
