@@ -29,6 +29,8 @@ func Handler() milo.Handler {
 			"label-edit":     local.ActionJSON((*Store).EditLabel),
 			"label-delete":   local.ActionJSON((*Store).DeleteLabel),
 			"move":           local.ActionJSON((*Store).Move),
+			"view-save":      local.ActionJSON((*Store).SaveView),
+			"view-delete":    local.ActionJSON((*Store).DeleteView),
 		},
 		Data: map[string]func(*Store, context.Context, json.RawMessage) (any, error){
 			"list":        local.DataJSON((*Store).List),
@@ -44,6 +46,12 @@ func Handler() milo.Handler {
 			}),
 			"labelCatalog": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]Label, error) {
 				return s.LabelCatalog(ctx)
+			}),
+			"savedViews": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]SavedView, error) {
+				return s.SavedViews(ctx)
+			}),
+			"getView": local.DataJSON(func(s *Store, ctx context.Context, request taskID) (*SavedView, error) {
+				return s.GetView(ctx, request.ID)
 			}),
 			"projects": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]string, error) {
 				return s.Projects(ctx)

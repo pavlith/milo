@@ -156,6 +156,18 @@
                 "title": "Move task",
                 "titleKey": "moveTask",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.view-save",
+                "title": "Save view",
+                "titleKey": "saveView",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.task.view-delete",
+                "title": "Delete view",
+                "titleKey": "deleteView",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [

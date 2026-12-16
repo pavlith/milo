@@ -24,9 +24,8 @@ include projectId (read-only at this stage). List requests can filter by project
 or by the existing project name. The projects query remains compatible.
 
 The new projectCatalog and statusCatalog queries expose stable project identities
-and status definitions. The current UI intentionally keeps the existing three
-status choices. Project editing, custom status editing, labels and manual
-ordering are subsequent steps; no new dependencies or SDK changes are required.
+and status definitions. The initial UI kept three status choices; subsequent stages added custom statuses,
+labels and manual ordering without new dependencies or SDK changes.
 
 ## Verification
 
@@ -66,3 +65,14 @@ manual order by default unless the user chooses another sort; keyboard-accessibl
 move buttons are available in manual List and Board. Failed moves reload the
 server order rather than persisting an optimistic local rearrangement.
 The generic Board supports optional drag callbacks, not task-specific logic.
+
+## Schema version 6: saved views
+
+A named view stores its revision, stable project/status/label references, search,
+priority, sort, layout and list grouping. The board remains grouped by status;
+list grouping supports none, status, project and priority. A view is opened using
+`view:<id>` in the existing browser editor. Changes are local until explicitly
+saved; Save as new opens a separate view. Deleting a view never deletes tasks.
+Foreign keys protect catalog entries referenced by a view from deletion.
+Grouping is applied to loaded pages; grouped lists disable manual rearrangement. Views are limited to 200, names are
+case-insensitively unique, and updates/deletes check revisions. Desktop only.

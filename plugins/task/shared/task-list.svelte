@@ -1,17 +1,19 @@
 <script lang="ts">
+    import { Input } from "@milo-platform/ui/input";
     import LabelChips from "./label-chips.svelte";
     import { EntityLink } from "@milo-platform/view/presentation";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { SearchInput } from "@milo-platform/ui/search-input";
-    import { ListView, ListItem } from "@milo-platform/view/list";
+    import { ListView, ListItem, GroupedList } from "@milo-platform/view/list";
     import { Board, createCollectionDrag, dropPlacement, type DropPlacement } from "@milo-platform/view/board";
     import { FilterChips, FilterPopover, ValueSelector } from "@milo-platform/view/filters";
     import { CollectionView } from "@milo-platform/plugin-ui/view";
     import { DirectoryToolbar } from "@milo-platform/view/layout";
     import { paged } from "@milo-platform/view/pagination";
-    import { filters, builtinStatuses, statusResource, statusLabel, priorities, type Label, type StatusDefinition, type Filters, type Status, type Task, type TaskClient } from "./client";
+    import { filters, builtinStatuses, statusResource, statusLabel, priorities, savedViewID, savedViewResource, viewGroups, type ViewConfig, type ViewGroup, type SavedView, type Project, type Label, type StatusDefinition, type Filters, type Status, type Task, type TaskClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
     let { client, locale, resource = "all", mobile = false, onTitle, onDataChanged, onChanged }: {
@@ -22,6 +24,18 @@
     let t = $derived(translator(locale));
     const query = $state<Filters>(untrack(() => ({ ...filters(), status: statusResource(resource) })));
     let layout = $state<"list" | "board">("list");
+    let groupBy = $state<ViewGroup>("none");
+    const viewID = untrack(() => savedViewID(resource));
+    let view = $state<SavedView>();
+    let viewReady = $state(!viewID);
+    let viewError = $state(false);
+    let viewLoading = $state(false);
+    let viewMissing = $state(false);
+    let viewForm = $state(false);
+    let viewName = $state("");
+    let deletePending = $state(false);
+    let viewWarning = $state(false);
+    const viewScope = new AbortController();
     let layoutTouched = false;
     let sortTouched = false;
     const sectionStatus = $derived(statusResource(resource));
@@ -34,30 +48,35 @@
         ...(query.status !== sectionStatus ? [{ id: "status", label: query.status ? statusLabel(query.status, definitions, t) : t("all"), clear: () => { query.status = sectionStatus; } }] : []),
         ...(query.priority ? [{ id: "priority", label: t(query.priority), clear: () => { query.priority = ""; } }] : []),
         ...(query.labelId ? [{ id: "label", label: labels.find(item => item.id === query.labelId)?.name ?? t("label"), clear: () => { query.labelId = ""; } }] : []),
-        ...(query.project ? [{ id: "project", label: query.project, clear: () => { query.project = ""; } }] : []),
+        ...(query.projectId ? [{ id: "project", label: projects.find(item => item.id === query.projectId)?.name ?? t("project"), clear: () => { query.projectId = ""; } }] : []),
     ]);
     function resetFilters() {
-        query.search = ""; query.status = sectionStatus; query.priority = ""; query.project = ""; query.labelId = "";
+        query.search = ""; query.status = sectionStatus; query.priority = ""; query.project = ""; query.projectId = ""; query.labelId = "";
         if (!filterOpen) filterTrigger?.focus();
     }
     function removeFilter(clear: () => void) { clear(); filterTrigger?.focus(); }
-    let projects = $state.raw<string[]>([]);
+    let projects = $state.raw<Project[]>([]);
     let warning = $state(false);
     let acting = $state(false);
     let moveWarning = $state(false);
     const tasks = paged((after, signal) => client.list($state.snapshot(query), after, signal), "", (task: Task) => task.id);
     const drag = createCollectionDrag<Task>();
     const orderFiltered = $derived(!!(query.search.trim() || query.project || query.projectId || query.priority || query.labelId || query.parent));
-    const manual = $derived(!mobile && query.sort === "manual" && !orderFiltered && !acting && !tasks.loading);
+    const manual = $derived(!mobile && (layout === "board" || groupBy === "none") && query.sort === "manual" && !orderFiltered && !acting && !tasks.loading);
     let statusOptions = $derived(definitions.map(({ id }) => ({ value: id, label: statusLabel(id, definitions, t) })));
     let priorityOptions = $derived(priorities.map((value) => ({ value, label: t(value) })));
 
     $effect(() => {
-        query.search; query.project; query.status; query.priority; query.sort; query.labelId;
+        query.search; query.project; query.projectId; query.status; query.priority; query.sort; query.labelId;
+        if (!viewReady || viewMissing) return;
         untrack(() => { tasks.invalidate(true); void tasks.refresh(); });
         return () => tasks.invalidate();
     });
     $effect(() => {
+        if (viewID) {
+            if (view) onTitle?.({ en: view.name, ru: view.name });
+            return;
+        }
         const label = statusResource(resource);
         onTitle?.({ en: label ? statusLabel(label, definitions, translator("en")) : translator("en")("title"),
             ru: label ? statusLabel(label, definitions, translator("ru")) : translator("ru")("title") });
@@ -67,28 +86,121 @@
     async function refreshCatalogs(signal: AbortSignal) {
         const request = ++catalogRequest;
         try {
-            const [names, next, nextLabels] = await Promise.all([client.projects(), client.statusCatalog(signal), client.labelCatalog(signal)]);
+            const [names, next, nextLabels] = await Promise.all([client.projectCatalog(signal), client.statusCatalog(signal), client.labelCatalog(signal)]);
             if (signal.aborted || request !== catalogRequest) return;
             projects = names;
             definitions = next;
             labels = nextLabels;
-            if (query.labelId && !nextLabels.some(item => item.id === query.labelId)) query.labelId = "";
-            if (query.project && !names.includes(query.project)) query.project = "";
-            if (query.status && query.status !== sectionStatus && !next.some(item => item.id === query.status)) query.status = sectionStatus;
+            if (!viewID && query.labelId && !nextLabels.some(item => item.id === query.labelId)) query.labelId = "";
+            if (query.projectId && !names.some(item => item.id === query.projectId) && !viewID) query.projectId = "";
+            if (!viewID && query.status && query.status !== sectionStatus && !next.some(item => item.id === query.status)) query.status = sectionStatus;
         } catch { if (!signal.aborted && request === catalogRequest) warning = true; }
+    }
+
+    async function loadView() {
+        if (!viewID || viewScope.signal.aborted || viewLoading) return;
+        viewLoading = true;
+        viewError = false;
+        viewReady = false;
+        viewMissing = false;
+        try {
+            const saved = await client.getView(viewID, viewScope.signal);
+            if (viewScope.signal.aborted) return;
+            if (!saved) { viewMissing = true; return; }
+            view = saved;
+            viewName = saved.name;
+            const { layout: nextLayout, groupBy: nextGroup, ...filter } = saved.config;
+            Object.assign(query, filters(), filter);
+            layout = nextLayout;
+            groupBy = nextGroup;
+            layoutTouched = true;
+            sortTouched = true;
+            viewReady = true;
+        } catch { if (!viewScope.signal.aborted) viewError = true; }
+        finally { if (!viewScope.signal.aborted) viewLoading = false; }
+    }
+
+    function config(): ViewConfig {
+        return { search: query.search, projectId: query.projectId ?? "", status: query.status,
+            priority: query.priority, labelId: query.labelId, sort: query.sort, layout, groupBy };
+    }
+
+    async function saveCurrent(asNew: boolean) {
+        const name = viewName.trim();
+        if (acting || !name) return;
+        acting = true;
+        viewWarning = false;
+        try {
+            if (asNew || !view) {
+                const id = await client.createView(name, config());
+                onChanged?.();
+                viewForm = false;
+                await client.browse(savedViewResource(id));
+            } else {
+                await client.saveView(view, name, config());
+                const updated = await client.getView(view.id, viewScope.signal);
+                if (!updated) throw Error("View unavailable");
+                view = updated;
+                viewName = updated.name;
+                viewForm = false;
+                onChanged?.();
+            }
+        } catch { if (!viewScope.signal.aborted) viewWarning = true; }
+        finally { if (!viewScope.signal.aborted) acting = false; }
+    }
+
+    async function removeView() {
+        if (!view || acting) return;
+        acting = true;
+        viewWarning = false;
+        try {
+            await client.deleteView(view);
+            onChanged?.();
+            viewMissing = true;
+            viewReady = false;
+            deletePending = false;
+            await client.browse();
+        } catch { if (!viewScope.signal.aborted) viewWarning = true; }
+        finally { if (!viewScope.signal.aborted) acting = false; }
+    }
+
+    function groupKey(task: Task) {
+        if (groupBy === "project") return task.projectId || "";
+        if (groupBy === "priority") return task.priority;
+        return task.status;
+    }
+    function groupTitle(key: string) {
+        if (groupBy === "project") return projects.find(item => item.id === key)?.name ?? (key ? tasks.items.find(item => item.projectId === key)?.project || key : t("noProject"));
+        if (groupBy === "priority") return priorityOptions.find(item => item.value === key)?.label ?? key;
+        return statusLabel(key, definitions, t);
+    }
+
+    // Do not overwrite local filter edits when another surface saves the view.
+    // The revision check on Save rejects concurrent edits; Discard reloads them.
+    async function checkViewExists(signal: AbortSignal) {
+        if (!viewID || !viewReady || viewMissing) return;
+        try {
+            const saved = await client.getView(viewID, signal);
+            if (!signal.aborted && !saved) { viewMissing = true; viewReady = false; }
+        } catch { /* preserve the current view on a transient query failure */ }
     }
 
     onMount(() => {
         const scope = new AbortController();
-        void client.preferences(scope.signal).then(value => {
+        if (viewID) void loadView();
+        else void client.preferences(scope.signal).then(value => {
             if (!scope.signal.aborted && !layoutTouched) {
                 layout = value.layout;
                 if (layout === "board" && !mobile && !sortTouched) query.sort = "manual";
             }
         }).catch(() => {});
         void refreshCatalogs(scope.signal);
-        const release = onDataChanged?.(() => { void refreshCatalogs(scope.signal); void tasks.refresh(); });
-        return () => { scope.abort(); release?.(); };
+        const release = onDataChanged?.(() => {
+            void refreshCatalogs(scope.signal);
+            void checkViewExists(scope.signal);
+            if (viewReady && !viewMissing) void tasks.refresh();
+        });
+        return () => { scope.abort(); viewScope.abort(); release?.(); };
     });
 
     async function run(operation: () => Promise<void>, refresh = false) {
@@ -131,6 +243,17 @@
 </script>
 
 <section class={["plugin-page plugin-stack", mobile && "plugin-mobile"]} aria-label={t("title")}>
+    {#if viewMissing}
+        <ErrorState message={t("viewMissing")}>
+            {#snippet retry()}<Button variant="outline" onclick={() => run(() => client.browse())}>{t("all")}</Button>{/snippet}
+        </ErrorState>
+    {:else if viewError}
+        <ErrorState message={t("viewFailed")}>
+            {#snippet retry()}<Button variant="outline" onclick={loadView}>{t("retry")}</Button>{/snippet}
+        </ErrorState>
+    {:else if !viewReady}
+        <LoadingState message={t("loading")} />
+    {:else}
     <CollectionView page={tasks} loading={t("loading")} failed={t("failed")} empty={t("empty")} searching={activeFilters.length > 0} noResults={t("noResults")}
         next={tasks.next ? { label: t("more"), load: tasks.more } : undefined}>
         {#snippet toolbar()}
@@ -142,7 +265,26 @@
                 <FilterChips label={t("filters")} filters={activeFilters} removeLabel={label => t("removeFilter") + " · " + label}
                     resetLabel={t("resetFilters")} reset={resetFilters} onRemove={removeFilter} />
             {/if}
-            {#if !mobile && query.sort === "manual"}
+            {#if !mobile && viewForm}
+                <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); void saveCurrent(!view); }}>
+                    <label>{t("viewName")}<Input type="text" bind:value={viewName} maxlength={120} required disabled={acting} /></label>
+                    <div class="task-order-actions">
+                        <Button type="submit" variant="primary" disabled={acting || !viewName.trim()}>{t("saveView")}</Button>
+                        {#if view}<Button variant="outline" disabled={acting || !viewName.trim()} onclick={() => saveCurrent(true)}>{t("saveViewAs")}</Button>{/if}
+                        <Button variant="outline" disabled={acting} onclick={() => { viewForm = false; }}>{t("cancel")}</Button>
+                    </div>
+                </form>
+            {/if}
+            {#if deletePending}
+                <p>{t("viewDeleteConfirm")}</p>
+                <div class="task-order-actions">
+                    <Button variant="outline" disabled={acting} onclick={removeView}>{t("deleteView")}</Button>
+                    <Button variant="outline" disabled={acting} onclick={() => { deletePending = false; }}>{t("cancel")}</Button>
+                </div>
+            {/if}
+            {#if viewWarning}<ErrorState message={t("viewFailed")} />{/if}
+            {#if view}<small>{t("viewHelp")}</small>{/if}
+            {#if !mobile && query.sort === "manual" && (layout === "board" || groupBy === "none")}
                 <small>{t(orderFiltered ? "manualFiltered" : "manualHelp")}</small>
             {/if}
             {#if warning}<ErrorState message={t("actionFailed")} />{/if}
@@ -153,22 +295,24 @@
             <Board columns={statusOptions.filter(({ value }) => !query.status || query.status === value)}
                 items={tasks.items} columnOf={(task) => task.status} keyOf={(task) => task.id} card={item} label={t("board")} showCounts empty={t("empty")}
                 dragEnabled={manual} onMove={(task, status, anchor, placement) => { void move(task, status, anchor, placement); }} />
+        {:else if tasks.items.length && groupBy !== "none"}
+            <GroupedList items={tasks.items} group={groupKey} title={groupTitle} keyOf={(task) => task.id} row={taskRow} />
         {:else if tasks.items.length}
-            <ListView items={tasks.items} keyOf={(task) => task.id} aria-label={t("title")}>
-                {#snippet row(task)}
-                    <ListItem class="plugin-list-row" interactive draggable={manual}
-                        ondragstart={(event) => { if (manual && event.target === event.currentTarget) drag.start(event, task, manual); }}
-                        ondragend={drag.end}
-                        ondragover={(event) => drag.over(event, manual)}
-                        ondrop={(event) => {
-                            const placement = dropPlacement(event);
-                            drag.drop(event, manual, (source) => { void move(source, "", task, placement); });
-                        }}>{@render item(task)}</ListItem>
-                {/snippet}
-            </ListView>
+            <ListView items={tasks.items} keyOf={(task) => task.id} aria-label={t("title")} row={taskRow} />
         {/if}
     </CollectionView>
+    {/if}
 </section>
+{#snippet taskRow(task: Task)}
+    <ListItem class="plugin-list-row" interactive draggable={manual}
+        ondragstart={(event) => { if (manual && event.target === event.currentTarget) drag.start(event, task, manual); }}
+        ondragend={drag.end}
+        ondragover={(event) => drag.over(event, manual)}
+        ondrop={(event) => {
+            const placement = dropPlacement(event);
+            drag.drop(event, manual, (source) => { void move(source, "", task, placement); });
+        }}>{@render item(task)}</ListItem>
+{/snippet}
 {#snippet item(task: Task)}
     {#if mobile}
         <Button class="plugin-grow" variant="ghost" onclick={() => run(() => client.open(task.id))}>{task.title}</Button>
@@ -178,7 +322,7 @@
     <small>{[task.project, t(task.priority), task.due ? new Intl.DateTimeFormat(locale, { timeZone: "UTC" }).format(new Date(task.due)) : ""].filter(Boolean).join(" · ")}</small>
     <LabelChips labels={labels.filter(label => task.labelIds.includes(label.id))} />
     <ValueSelector label={t("status")} value={task.status} options={statusOptions} disabled={acting} change={(status) => change(task, status)} />
-    {#if !mobile && query.sort === "manual" && !orderFiltered}
+    {#if !mobile && query.sort === "manual" && !orderFiltered && (layout === "board" || groupBy === "none")}
         <div class="task-order-actions">
             <Button variant="ghost" disabled={!manual || !neighbor(task, -1)} onclick={() => step(task, -1)}>{t("moveUp")}</Button>
             <Button variant="ghost" disabled={!manual || !neighbor(task, 1)} onclick={() => step(task, 1)}>{t("moveDown")}</Button>
@@ -193,6 +337,13 @@
 {#snippet commands()}
     <Button variant="primary" onclick={() => run(() => client.create())}>{t("new")}</Button>
     <Button variant="ghost" disabled={tasks.loading} onclick={() => tasks.refresh()}>{t("refresh")}</Button>
+    {#if !mobile}
+        <Button variant="outline" disabled={acting} onclick={() => { viewName = view?.name ?? ""; viewForm = !viewForm; deletePending = false; }}>{t("saveView")}</Button>
+        {#if view}
+            <Button variant="ghost" disabled={acting} onclick={() => { deletePending = true; viewForm = false; }}>{t("deleteView")}</Button>
+            <Button variant="ghost" disabled={acting || viewLoading} onclick={() => { viewForm = false; deletePending = false; viewWarning = false; void loadView(); }}>{t("discard")}</Button>
+        {/if}
+    {/if}
 {/snippet}
 
 {#snippet filterFields()}
@@ -205,8 +356,8 @@
             options={[{ value: "", label: t("all") }, ...labels.map(({ id, name }) => ({ value: id, label: name }))]} />
     {/if}
     {#if projects.length}
-        <ValueSelector label={t("project")} value={query.project} change={(value) => { query.project = value; }}
-            options={[{ value: "", label: t("all") }, ...projects.map((name) => ({ value: name, label: name }))]} />
+        <ValueSelector label={t("project")} value={query.projectId ?? ""} change={(value) => { query.projectId = value; query.project = ""; }}
+            options={[{ value: "", label: t("all") }, ...projects.map(({ id, name }) => ({ value: id, label: name }))]} />
     {/if}
 {/snippet}
 {#snippet directoryFilters()}
@@ -219,6 +370,9 @@
 {#snippet viewFields()}
     <ValueSelector label={t("view")} value={layout} change={(value) => { layoutTouched = true; layout = value; if (value === "board" && !mobile && !sortTouched) query.sort = "manual"; }}
         options={[{ value: "list", label: t("list") }, { value: "board", label: t("board") }]} />
+    {#if !mobile && layout === "list"}
+        <ValueSelector label={t("groupBy")} value={groupBy} options={viewGroups.map(value => ({ value, label: t(value) }))} change={(value) => { groupBy = value; }} />
+    {/if}
     <ValueSelector label={t("sort")} value={query.sort} change={(value) => { sortTouched = true; query.sort = value; }}
         options={[{ value: "title", label: t("name") }, { value: "due", label: t("due") }, { value: "priority", label: t("priority") }, ...(!mobile ? [{ value: "manual" as const, label: t("manual") }] : [])]} />
 {/snippet}

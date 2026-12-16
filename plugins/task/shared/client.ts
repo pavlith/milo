@@ -37,6 +37,15 @@ export type Task = Ref & {
     parent: string; title: string; notes: string; project: string; status: Status; priority: Priority; due: string; updated: number;
 };
 export type Filters = { search: string; project: string; projectId?: string; labelId: string; status: "" | Status; priority: "" | Priority; sort: "title" | "due" | "priority" | "manual"; parent: string };
+export const viewGroups = ["none", "status", "project", "priority"] as const;
+export type ViewGroup = typeof viewGroups[number];
+export type ViewConfig = Pick<Filters, "search" | "status" | "priority" | "labelId" | "sort"> & { projectId: string; layout: "list" | "board"; groupBy: ViewGroup };
+export type SavedView = Ref & { name: string; config: ViewConfig };
+export function savedViewResource(id: string) { return "view:" + id; }
+export function savedViewID(resource: string) {
+    const id = resource.startsWith("view:") ? resource.slice(5) : "";
+    return validResourceID(id) ? id : "";
+}
 export const filters = (): Filters => ({ search: "", project: "", labelId: "", status: "", priority: "", sort: "due", parent: "" });
 
 export function taskResource(resource: string): { id: string; fresh?: boolean; parent?: string } | undefined {
@@ -56,7 +65,7 @@ export function taskClient(transport: OwnedTransport) {
             query<{ items: Task[]; next: string }>("list", { ...input, after }, signal),
         get: (id: string, signal?: AbortSignal) => query<Task | null>("get", { id }, signal),
         projects: () => query<string[]>("projects"),
-        projectCatalog: () => query<Project[]>("projectCatalog"),
+        projectCatalog: (signal?: AbortSignal) => query<Project[]>("projectCatalog", {}, signal),
         statusCatalog: (signal?: AbortSignal) => query<StatusDefinition[]>("statusCatalog", {}, signal),
         createProject: (name: string) => mutate("project-create", { id: resourceID(), name }),
         renameProject: (project: Project, name: string) => mutate("project-rename", { id: project.id, expectedName: project.name, name }),
@@ -70,6 +79,15 @@ export function taskClient(transport: OwnedTransport) {
         editLabel: (label: Label, name: string, color: LabelColor) => mutate("label-edit",
             { id: label.id, name, color, expectedName: label.name, expectedColor: label.color }),
         deleteLabel: (label: Label) => mutate("label-delete", label),
+        savedViews: (signal?: AbortSignal) => query<SavedView[]>("savedViews", {}, signal),
+        getView: (id: string, signal?: AbortSignal) => query<SavedView | null>("getView", { id }, signal),
+        createView: async (name: string, config: ViewConfig) => {
+            const id = resourceID();
+            await mutate("view-save", { id, revision: 0, name, config });
+            return id;
+        },
+        saveView: (view: SavedView, name: string, config: ViewConfig) => mutate("view-save", { ...ref(view), name, config }),
+        deleteView: (view: Ref) => mutate("view-delete", ref(view)),
         save: (task: Task) => mutate("save", task),
         status: (task: Ref, status: Status) => mutate("status", { ...ref(task), status }),
         move: (task: Ref, status: string, placement: "before" | "after" | "end", anchor?: Ref) =>
