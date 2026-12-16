@@ -98,7 +98,7 @@ function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<Sla
 
 // Recheck the live selection rather than executing an old UI range. Dry-run
 // the chain first; actual deletion and formatting share one transaction.
-export function executeSlash(editor: Editor, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection" | "attachment" | "image" | "file" | "bookmark">): boolean {
+export function executeSlash(editor: Editor, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection" | "attachment" | "image" | "file" | "bookmark" | "math">): boolean {
     if (!current(editor, match)) return false;
     if (id === "divider") return insertBlockAtParagraph(editor, "horizontalRule", match);
     if (id === "columns") return insertBlockAtParagraph(editor, "columnLayout", match);

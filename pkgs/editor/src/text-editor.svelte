@@ -869,7 +869,7 @@
         {/if}
         {#if pendingPicker?.kind === "collection" && collectionPicker}
             {@render collectionPicker(chooseCollection, cancelPicker)}
-        {:else if pendingPicker && pendingPicker.kind !== "collection" && pendingPicker.kind !== "bookmark" && pendingPicker.kind !== "math" && attachmentPicker
+        {:else if pendingPicker && pendingPicker.kind !== "collection" && pendingPicker.kind !== "bookmark" && pendingPicker.kind !== "math" && attachmentPicker}
             {@render attachmentPicker(chooseAttachment, cancelPicker, pendingPicker.kind, pendingPicker.file)}
         {/if}
         {#if transferError && labels[transferError]}<p role="alert">{labels[transferError]}</p>{/if}
