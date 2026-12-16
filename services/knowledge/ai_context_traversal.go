@@ -18,7 +18,8 @@ func (s *Service) TraverseAIContext(access *AIContextAccess, authorize func(prot
 	}
 	q := access.grant.request
 	allowed := func(ref protocol.ResourceRef) bool {
-		return access.Allows(ref, AIContextMetadata) && authorize(ref) &&
+		return access.Allows(ref, AIContextMetadata) &&
+			(q.Depth == 0 || access.Allows(ref, AIContextRelations)) && authorize(ref) &&
 			access.Allows(ref, AIContextMetadata)
 	}
 	if !allowed(q.Seed) {

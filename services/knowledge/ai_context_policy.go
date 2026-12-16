@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	MaxAIContextLifetime = time.Minute
+	MaxAIContextLifetime   = time.Minute
 	MaxAIContextScopeTypes = 16
 )
 
@@ -19,32 +19,34 @@ var ErrAIContextAccess = errors.New("AI resource context access denied")
 type AIContextAccessKind string
 
 const (
-	AIContextMetadata AIContextAccessKind = "metadata"
-	AIContextContent AIContextAccessKind = "content"
+	AIContextMetadata  AIContextAccessKind = "metadata"
+	AIContextRelations AIContextAccessKind = "relations"
+	AIContextContent   AIContextAccessKind = "content"
 )
 
 // AIContextTypeScope matches one exact owner/type pair, never a wildcard.
 type AIContextTypeScope struct {
 	Owner string
-	Type string
+	Type  string
 }
 
 // AIContextScope is supplied by the trusted approval controller, not the
 // model. The approved seed is implicit; all other resources must match an
 // explicitly approved ref or exact owner/type pair. No transitive grants.
 type AIContextScope struct {
-	Refs []protocol.ResourceRef
+	Refs  []protocol.ResourceRef
 	Types []AIContextTypeScope
 }
 
 type aiContextGrant struct {
-	request AIContextRequest
-	refs map[protocol.ResourceRef]bool
-	types map[AIContextTypeScope]bool
-	ctx context.Context
-	cancel context.CancelFunc
-	used atomic.Bool
-	traversed atomic.Bool
+	request          AIContextRequest
+	refs             map[protocol.ResourceRef]bool
+	types            map[AIContextTypeScope]bool
+	ctx              context.Context
+	cancel           context.CancelFunc
+	used             atomic.Bool
+	traversed        atomic.Bool
+	contentAssembled atomic.Bool
 }
 
 // AIContextPolicy is an ephemeral, single-operation approval. A copied
@@ -134,9 +136,13 @@ func (a *AIContextAccess) Context() context.Context {
 }
 
 // Allows is a scope and lifetime check, not a substitute for provider
-// authorization or traversal bounds. Content is always denied in v1.
+// authorization or traversal bounds. An explicitly approved positive
+// depth enables relations. Text requires a separate content approval.
 func (a *AIContextAccess) Allows(ref protocol.ResourceRef, kind AIContextAccessKind) bool {
-	if a == nil || !a.grant.active() || !ref.Valid() || kind != AIContextMetadata {
+	if a == nil || !a.grant.active() || !ref.Valid() {
+		return false
+	}
+	if kind != AIContextMetadata && (kind != AIContextRelations || a.grant.request.Depth == 0) {
 		return false
 	}
 	return a.grant.refs[ref] || a.grant.types[AIContextTypeScope{Owner: ref.Owner, Type: ref.Type}]
@@ -161,6 +167,11 @@ func (a *AIContextAccess) Encode(result AIContextResult) ([]byte, error) {
 	}
 	for _, node := range result.Nodes {
 		if !a.Allows(node.Resource.Ref, AIContextMetadata) {
+			return nil, ErrAIContextAccess
+		}
+	}
+	for _, edge := range result.Edges {
+		if !a.Allows(edge.Source, AIContextRelations) || !a.Allows(edge.Target, AIContextRelations) {
 			return nil, ErrAIContextAccess
 		}
 	}

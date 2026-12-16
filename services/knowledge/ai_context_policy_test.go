@@ -44,6 +44,20 @@ func TestAIContextPolicyDefaultDeny(t *testing.T) {
 	}
 }
 
+func TestAIContextPolicyRelationsRequirePositiveApprovedDepth(t *testing.T) {
+	q, _ := aiContextFixture()
+	q.Depth = 0
+	p := newTestAIContextPolicy(t, t.Context(), q, AIContextScope{})
+	access, err := p.Begin(q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer access.Close()
+	if !access.Allows(q.Seed, AIContextMetadata) || access.Allows(q.Seed, AIContextRelations) {
+		t.Fatal("metadata-only access granted relations")
+	}
+}
+
 func TestAIContextPolicyExactScopeAndCopy(t *testing.T) {
 	q, result := aiContextFixture()
 	b := result.Nodes[1].Resource.Ref
