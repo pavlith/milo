@@ -764,37 +764,57 @@ build and Linux acceptance pending.
 
 ## LC11 — approved semantic content retrieval
 
-A separate host-only resource-content operation returns revision-pinned,
-bounded plain text. The one-use native ContentApproval does not extend
-metadata approval. Documents and blocks reuse owned-text extraction;
-Tasks export notes, Contacts job title and notes only, Mail stored plain
-text only. Mail migration three increments a content revision on subject
-or body changes and requeues metadata. No automatic caching of task notes,
-contact private fields or mail bodies in the shared FTS index. Drive,
-collection/view and record body retrieval remain unsupported here.
+| Stage | Implementation |
+| --- | --- |
+| LC11a | Host-only Go and TypeScript disclosure contract with canonical identity, revision binding, stable resource-local fragment IDs, plain-text kind, UTF-8 limits and explicit unsupported or partial outcomes. Search index projections remain a separate capability. |
+| LC11b | Metadata and relations are separately scoped; excerpt access requires explicit content approval. Native approvals expire within one minute, bind to the current request and recipient, and are consumed once. Cancellation and provider lifecycle checks cover retrieval and egress. |
+| LC11c | Documents expose owned text and headings, exact block text, collection schema, typed isolated record cells, approved Rollup values, and saved-view structure. Embedded resources, link targets and attachments require their own grants. |
+| LC11d | Tasks, Contacts, Mail and local Drive export independent allowlisted projections. Mail attachment metadata comes from stored IMAP structure and reading an excerpt never fetches an attachment. Drive supports bounded metadata and reports file bodies as unsupported. |
+| LC11e | Initial Agent discovery uses live title metadata. A local FTS5 review lets the user explicitly select exact, revision-pinned content matches to include in search results. The native context pipeline uses scoped FTS5/BM25, live verification, authorized outgoing relations and verified indexed backlinks. |
+| LC11f | Deterministic ranking combines seed priority, exact titles, scoped FTS relevance, graph depth, relation relevance, resource type, owner diversity and live fragment relevance. Duplicate fragments are dropped and the metadata graph remains connected. |
+| LC11g | The native receipt stores exact sent resources, excerpts, revisions, relations, inclusion depth and budgets locally. Active fragment citations use the format `[[fragment:milo://owner/type/id#fragmentId]]`; metadata citations use `[[source:milo://owner/type/id]]`. |
+| LC11h | Contract and provider tests cover versioned content, lifecycle and visibility, scoped retrieval and ranking. HTTP transport tests use local mocks for OpenAI-compatible and ChatGPT Subscription payloads, with no external inference or real keys. |
 
-Ask, Plan and Agent can request get_resource_content using a current-turn
-search handle. A distinct confirmation explicitly authorizes sending
-content within the listed canonical scope. The native host first obtains
-a bounded verified graph, then ranks only separately approved graph nodes
-using existing FTS5 and directed graph search ordering, depth and stable
-URI. The seed has priority. Search snippets are not sent as source text.
-At most four provider reads, 1024 UTF-8 bytes per excerpt, 6000 escaped
-JSON bytes and 2048 estimated tokens apply to the combined context.
-Unsupported, missing, stale or omitted sources may make the result
-incomplete. The provider-owned body is read live, not from FTS.
-The ranking is lexical/structural, not embedding similarity or a
-complete search of private bodies.
+Ask, Plan and Agent reuse current-turn search handles and the existing
+confirmation and completion paths. The selected resource is the graph seed.
+The exact approval list sets the maximum scope. A relation never grants
+access to a resource, and graph expansion only uses the explicitly approved
+scope. Local search review can include a source title only on explicit
+selection and successful revision revalidation. Body snippets stay local.
 
-The native receipt contains the exact serialized context, separated
-from conversation history; the inspector shows excerpts, revisions,
-partial markers and live navigation. Metadata citations use
-[[source:milo://owner/type/id]]; text citations use
-[[content:milo://owner/type/id]] and are active only with a corresponding
-same-turn delivered excerpt. Neither proves a model claim is correct.
-Historical excerpts and current live resources can differ. The current
-frontend is the trusted approval controller, and the grant is kept alive
-through model egress. This is not a cross-provider atomic snapshot.
-User replies may repeat disclosed information in conversation history.
-No new dependencies, vector store, or Wails RPC. CI and desktop
-acceptance must be verified before treating the stage as released.
+At most four provider reads, 1024 UTF-8 bytes per excerpt, 12 graph nodes,
+24 edges, depth 2, 6000 escaped JSON bytes and 2048 estimated tokens apply
+to the combined context. The token estimate uses bytes as a provider-neutral
+heuristic. Missing, stale, unsupported and omitted data can make the result
+incomplete. Domain projections are read live. The process does not cache AI
+excerpts or add an AI database, vector index, or dependencies.
+
+Rollups read a bounded set of exact, same-owner record dependencies from
+approved outgoing graph edges. Documents checks the complete live target
+set in one transaction. If a target is missing, unapproved or stale, or
+the computed line cannot fit without losing provenance, the rollup is
+omitted and the excerpt is partial. The receipt includes revisions of the
+records used for emitted values.
+
+The Context Inspector displays the historical disclosure and links to the
+current resource or graph. Block references open the document at the
+block anchor, and record references open the collection at the record.
+Only same-turn receipts can resolve an exact citation. The provider may
+repeat information in its own replies, which remain in the chat history.
+The host sends the raw receipt payload once.
+
+
+### Verification and limits
+
+The Linux verification path runs SDK and desktop checks, frontend tests,
+plugin checks and tests, regenerated binding comparison, and production
+builds. Local HTTP tests cover real Tasks and Drive projections in the
+outbound request as well as both model transport formats. Agent and
+Knowledge have targeted race coverage.
+
+The first-party body index currently includes Documents projections.
+Other plugins can still supply approved live fragments through Knowledge.
+Mail can supply only the locally cached preview and attachment metadata. Existing cache rows with no reliable MIME envelope need a
+normal sync before Knowledge can disclose body text. Drive supports local
+entries and has no trusted file-text extraction path. Contact organizations
+that are separate resources require their own exact scope.

@@ -257,6 +257,27 @@ provider snapshot. Resource identity is always `milo://<owner>/<type>/<id>`;
 labels and navigation actions are not identity. Rebuild the host and all
 affected plugins together.
 
+### Knowledge content capability
+
+A plugin can declare `resource-content` under its host-only
+`milo.knowledge.resource` version 1 capability. The handler takes
+`ResourceContentRequest` with an exact owned `ResourceRef`, current revision,
+and maximum UTF-8 bytes. Return the same ref and revision, a stable
+resource-local `fragmentId`, `kind: "text"` and approved plain text. Set
+`partial` for shortened or incomplete projections. For a live resource with
+an unsupported projection, return `supported: false`, empty text and no
+fragment fields. SDK helpers bound text on a UTF-8 boundary. The separate
+`search-content` operation defines what may be indexed locally.
+
+Validate the revision against the domain store. Exclude credentials,
+internal configuration, raw editor payloads, and embedded or attached
+resources from the projection. For derived values, use only exact current
+revisions in the optional `dependencies` array, check the entire dependency
+set in the same snapshot, and return the subset that actually contributed.
+The host checks consent, provider activation, scope, revision and the wire
+budget before transmission.
+
+
 ### Resource type presentation
 
 A resource reference provider can declare `presentation` with a literal

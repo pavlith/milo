@@ -4,6 +4,11 @@
 
 ## Active work
 
+- LC11a–LC11h extend Knowledge and AI Assistant with approved revision-bound
+  content, scoped FTS5 and graph retrieval, exact fragment citations, and
+  local context receipts. The next increment is a user-reviewed context
+  scope for richer collection and file sources. [Knowledge](stages/desktop/knowledge.md#lc11--approved-semantic-content-retrieval) · [AI Assistant](stages/desktop/agent.md#lc11--knowledge-assisted-completions)
+
 - D02a adds durable text-block IDs and a transactional identity catalog to Documents, with legacy backfill and metadata-only block resolution. Graph relations and block navigation remain D02b. [Documents stage](stages/desktop/documents.md#d02a--persistent-text-block-identities)
 
 - D01b.2 adds the independent Documents Linux manifest, sidebar and Huly editor, bounded transfer client and packaging with Huly source notices. Build and native acceptance pending. [Documents stage](stages/desktop/documents.md)

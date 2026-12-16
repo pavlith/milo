@@ -111,3 +111,25 @@ markers matched to receipts from the same user turn into numbered buttons;
 unknown markers remain inert text. Citations are provenance links, not
 verification of factual claims. New chat clears the local receipts.
 No new RPC, persistence, content grants or dependencies.
+
+
+## LC11 — knowledge-assisted completions
+
+All three modes use `search_workspace`, `get_resource_context` and
+`get_resource_content`. The user chooses whether to send verified relations
+and confirms content separately. Search titles are live Knowledge metadata.
+An explicit local review can add selected content-match titles, with exact
+revision checks before sharing. The model supplies the query or opaque handle.
+The Workbench supplies the exact scope, chosen permissions and recipient.
+
+The existing native completion bridges hold a single-use approval for at
+most one minute and revalidate the provider and source revisions before
+constructing the outbound payload. OpenAI-compatible and subscription
+transports carry the same context semantics. The model receives excerpts as
+untrusted tool data and is instructed to cite exact fragment addresses. The
+local Context Inspector retains the sent data separately from the messages.
+Cancellation invalidates active access. A provider may retain data that it
+already received.
+
+See [LC11 Knowledge](knowledge.md#lc11--approved-semantic-content-retrieval)
+for provider coverage, retrieval limits, and verification.
