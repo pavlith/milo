@@ -57,6 +57,13 @@
         return actions.status(id, owner) !== "enabled";
     };
 
+    // The paths follow the dividers and rounded corners of the Lucide panel icons.
+    const paneFills: Record<ResizableRegion, string> = {
+        primary: "M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4Z",
+        panel: "M3 15h18v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
+        secondary: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4Z",
+    };
+
     const tooltip = Tooltip.createTether<string>();
     const report = (error: unknown) => console.error("Could not control the window", error);
 
@@ -90,7 +97,8 @@
     pressed?: boolean,
     disabled = false,
     destructive = false,
-    accessibleLabel = label
+    accessibleLabel = label,
+    paneFill?: string
 )}
     <Tooltip.Trigger tether={tooltip} payload={label}>
         {#snippet child({ props })}
@@ -103,13 +111,21 @@
                 aria-pressed={pressed}
                 {disabled}
                 class={[
-                    "aria-pressed:bg-selection aria-pressed:text-selection-foreground",
+                    !paneFill && "aria-pressed:bg-selection aria-pressed:text-selection-foreground",
                     Icon ? "size-7" : "h-7 w-auto px-2",
                     destructive && "hover:bg-destructive hover:text-destructive-foreground",
                 ]}
                 onclick={run}
             >
-                {#if Icon}<Icon class="size-toolbar-icon" />{:else}<span>{label}</span>{/if}
+                {#if Icon}
+                    <Icon class="size-toolbar-icon" aria-hidden="true">
+                        {#if pressed && paneFill}
+                            <path d={paneFill} fill="currentColor" stroke="none" />
+                        {/if}
+                    </Icon>
+                {:else}
+                    <span>{label}</span>
+                {/if}
             </Button>
         {/snippet}
     </Tooltip.Trigger>
@@ -227,7 +243,8 @@
                             isRegionOpen(region),
                             actionDisabled({ id }),
                             false,
-                            label
+                            label,
+                            paneFills[region]
                         )}
                     {/each}
                 </Toolbar>
