@@ -1,15 +1,23 @@
-import { parseResourceRef, resourceURI, validResourceExcerpt, maxResourceContentDependencies, maxResourceContentFragments, type ResourceProjection, type ResourceExcerpt } from "@milo-platform/plugin-ui/resource";
-import { parseAIContext, type AIContextRequest, type AIContextResult } from "../knowledge/ai-context.ts";
+import { parseResourceRef, resourceURI, validResourceExcerpt, resourceContentVersion, maxResourceContentDependencies, maxResourceContentFragments, type ResourceProjection, type ResourceExcerpt } from "@milo-platform/plugin-ui/resource";
+import { aiContextVersion, parseAIContext, type AIContextRequest, type AIContextResult } from "../knowledge/ai-context.ts";
 import { decodeReply, type Completion, type Message } from "./protocol.ts";
-import { contextBudget, type ContextBudgetUsage } from "./context-budget.ts";
+import { contextBudget, estimateContextTokens, type ContextBudgetUsage } from "./context-budget.ts";
 
-export type ContentExcerpt = ResourceExcerpt;
 export type ContextReceipt = {
     callId: string; graph: AIContextResult; bytes: number; estimatedTokens: number; budget: ContextBudgetUsage;
-    content?: { excerpts: ContentExcerpt[]; truncated: boolean; incomplete: boolean };
+    content?: { fragments: ResourceExcerpt[]; truncated: boolean; incomplete: boolean };
 };
-export type ContextSource = { address: string; resource: ResourceProjection; number: number; excerpt?: ContentExcerpt; excerpts?: ContentExcerpt[]; fragmentReceipts?: ReadonlyMap<string, number> };
-export type CitationPart = { text: string; source?: ContextSource; receiptIndex?: number };
+type FragmentCitation = { excerpt: ResourceExcerpt; key: string; receiptIndex: number; title: string };
+type ContextSource = {
+    address: string;
+    resource: ResourceProjection;
+    number: number;
+    fragments: ReadonlyMap<string, FragmentCitation>;
+};
+type CitationTarget =
+    | { kind: "resource"; source: ContextSource }
+    | { kind: "fragment"; fragment: FragmentCitation };
+export type CitationPart = { text: string; target?: CitationTarget };
 
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const exact = (v: Record<string, unknown>, keys: string[]) =>
@@ -33,9 +41,9 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
     const seed = seedAddress && parseResourceRef(seedAddress);
     if (!seed || receipt.callId !== approval.callId || typeof receipt.json !== "string" ||
         receipt.bytes !== new TextEncoder().encode(receipt.json).length ||
-        receipt.estimatedTokens !== Math.ceil((receipt.bytes as number) / 3) + 32 ||
+        receipt.estimatedTokens !== estimateContextTokens(receipt.bytes as number) ||
         (receipt.bytes as number) > contextBudget.bytes || (receipt.estimatedTokens as number) > contextBudget.estimatedTokens) throw Error("Invalid context receipt");
-    const q: AIContextRequest = { version: 1, seed, depth: approval.relations ? contextBudget.depth : 0, direction: approval.relations ? "both" : "outgoing", maxNodes: contextBudget.resources, maxEdges: contextBudget.relations, maxBytes: contextBudget.bytes };
+    const q: AIContextRequest = { version: aiContextVersion, seed, depth: approval.relations ? contextBudget.depth : 0, direction: approval.relations ? "both" : "outgoing", maxNodes: contextBudget.resources, maxEdges: contextBudget.relations, maxBytes: contextBudget.bytes };
     let graphRaw = receipt.json;
     let content: ContextReceipt["content"];
     if (approval.content) {
@@ -43,7 +51,7 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
         if (!object(value) || !exact(value, ["graph", "contents", "truncated", "incomplete"]) ||
             !Array.isArray(value.contents) || value.contents.length > contextBudget.fragments || typeof value.truncated !== "boolean" || typeof value.incomplete !== "boolean") throw Error("Invalid content receipt");
         graphRaw = JSON.stringify(value.graph);
-        content = { excerpts: value.contents, truncated: value.truncated, incomplete: value.incomplete };
+        content = { fragments: value.contents, truncated: value.truncated, incomplete: value.incomplete };
     }
     const graph = parseAIContext(graphRaw, q);
     const allowed = new Set(approval.scope.map(item => item.address));
@@ -52,7 +60,7 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
         const nodes = new Map(graph.nodes.map(({ resource }) => [resourceURI(resource.ref), resource]));
         const seen = new Set<string>();
         const totals = new Map<string, { bytes: number; count: number }>();
-        for (const item of content.excerpts) {
+        for (const item of content.fragments) {
             const address = resourceURI(item?.ref);
             const resource = nodes.get(address);
             if (!resource || !object(item)) throw Error("Invalid content source");
@@ -64,7 +72,7 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
                 return dependency?.revision ? [{ ref: dependency.ref, revision: dependency.revision }] : [];
             }).slice(0, maxResourceContentDependencies);
             if (!validResourceExcerpt(item, {
-                version: 1, ref: resource.ref, revision: resource.revision, maxBytes: contextBudget.excerptBytes, dependencies,
+                version: resourceContentVersion, ref: resource.ref, revision: resource.revision, maxBytes: contextBudget.excerptBytes, dependencies,
             })) throw Error("Invalid content excerpt");
             const key = address + "#" + item.fragmentId;
             const total = totals.get(address) ?? { bytes: 0, count: 0 };
@@ -84,7 +92,6 @@ export function decodeCompletion(raw: string, request: Completion): { reply: Mes
  * Preserve first occurrence numbering and latest delivered metadata. */
 export function turnSources(messages: readonly Message[], receipts: Readonly<Record<number, ContextReceipt>>, index: number): ContextSource[] {
     const sources = new Map<string, ContextSource>();
-    const delivered = new Map<string, string>();
     const ambiguous = new Set<string>();
     let start = index;
     while (start >= 0 && messages[start]?.role !== "user") start--;
@@ -95,26 +102,19 @@ export function turnSources(messages: readonly Message[], receipts: Readonly<Rec
         for (const { resource } of receipt.graph.nodes) {
             const address = resourceURI(resource.ref);
             const previous = sources.get(address);
-            const fragments = new Map<string, ContentExcerpt>();
-            const fragmentReceipts = new Map<string, number>();
-            if (previous?.resource.revision === resource.revision) {
-                for (const excerpt of previous.excerpts ?? []) fragments.set(excerpt.fragmentId, excerpt);
-                for (const [id, at] of previous.fragmentReceipts ?? []) fragmentReceipts.set(id, at);
-            }
-            for (const excerpt of receipt.content?.excerpts ?? []) {
+            const fragments = new Map(previous?.fragments);
+            for (const excerpt of receipt.content?.fragments ?? []) {
                 if (resourceURI(excerpt.ref) !== address) continue;
                 const key = address + "#" + excerpt.fragmentId;
-                const signature = JSON.stringify(excerpt);
-                // The model marker has no revision or window identifier. Never
-                // resolve it to a different historical text when reused in a turn.
-                if (delivered.has(key) && delivered.get(key) !== signature) ambiguous.add(key);
-                delivered.set(key, signature);
-                fragments.set(excerpt.fragmentId, excerpt);
-                fragmentReceipts.set(excerpt.fragmentId, i);
+                const earlier = fragments.get(key);
+                // A marker carries neither a revision nor the window sent to the model.
+                if (earlier && JSON.stringify(earlier.excerpt) !== JSON.stringify(excerpt)) {
+                    ambiguous.add(key);
+                    fragments.delete(key);
+                }
+                if (!ambiguous.has(key)) fragments.set(key, { excerpt, key, receiptIndex: i, title: resource.title });
             }
-            const excerpts = [...fragments.values()].filter(excerpt => !ambiguous.has(address + "#" + excerpt.fragmentId));
-            sources.set(address, { address, resource, number: previous?.number ?? sources.size + 1,
-                ...(excerpts.length ? { excerpt: excerpts[0], excerpts, fragmentReceipts } : {}) });
+            sources.set(address, { address, resource, number: previous?.number ?? sources.size + 1, fragments });
         }
     }
     return [...sources.values()];
@@ -123,19 +123,22 @@ export function turnSources(messages: readonly Message[], receipts: Readonly<Rec
 /** Unknown or malformed model references remain inert, ordinary text. */
 export function citationParts(text: string, sources: readonly ContextSource[]): CitationPart[] {
     const known = new Map(sources.map(source => [source.address, source]));
-    const fragments = new Map(sources.flatMap(source => (source.excerpts ?? [])
-        .map((excerpt, index) => [source.address + "#" + excerpt.fragmentId, {
-            source: { ...source, excerpt }, receiptIndex: source.fragmentReceipts?.get(excerpt.fragmentId), index,
-        }] as const)));
+    const fragments = new Map(sources.flatMap(source => [...source.fragments.values()]
+        .map((fragment, index) => [fragment.key, { source, fragment, number: index + 1 }] as const)));
     const parts: CitationPart[] = [];
     let cursor = 0;
     for (const match of text.matchAll(/\[\[(source|fragment):(milo:\/\/[^\s\[\]]{1,485})\]\]/g)) {
-        const fragment = match[1] === "fragment" ? fragments.get(match[2]) : undefined;
-        const source = match[1] === "fragment" ? fragment?.source : known.get(match[2]);
-        if (!source || match.index === undefined || (fragment && fragment.receiptIndex === undefined)) continue;
+        const cited = match[1] === "fragment" ? fragments.get(match[2]) : undefined;
+        const source = match[1] === "fragment" ? cited?.source : known.get(match[2]);
+        if (!source || match.index === undefined) continue;
         if (match.index > cursor) parts.push({ text: text.slice(cursor, match.index) });
-        parts.push(fragment ? { text: "[" + source.number + "." + (fragment.index + 1) + "]", source, receiptIndex: fragment.receiptIndex }
-            : { text: "[" + source.number + "]", source });
+        parts.push(cited ? {
+            text: "[" + source.number + "." + cited.number + "]",
+            target: { kind: "fragment", fragment: cited.fragment },
+        } : {
+            text: "[" + source.number + "]",
+            target: { kind: "resource", source },
+        });
         cursor = match.index + match[0].length;
     }
     if (cursor < text.length) parts.push({ text: text.slice(cursor) });
@@ -144,7 +147,7 @@ export function citationParts(text: string, sources: readonly ContextSource[]): 
 
 /** Display only delivered data. Admission order is not a numeric relevance score. */
 export function receiptSourceGroups(receipt: ContextReceipt) {
-    const passages = receipt.content?.excerpts ?? [];
+    const passages = receipt.content?.fragments ?? [];
     return receipt.graph.nodes.map(node => {
         const address = resourceURI(node.resource.ref);
         return { ...node, address, passages: passages.flatMap((excerpt, index) =>
@@ -154,9 +157,9 @@ export function receiptSourceGroups(receipt: ContextReceipt) {
 
 /** A document passage may point to a separately verified, same-revision block.
  * An arbitrary provider fragment ID is not a resource address. */
-export function fragmentNavigationAddress(receipt: ContextReceipt, excerpt: ContentExcerpt): string {
+export function fragmentNavigationAddress(receipt: ContextReceipt, excerpt: ResourceExcerpt): string {
     const address = resourceURI(excerpt.ref);
-    if (!receipt.content?.excerpts.includes(excerpt) || excerpt.ref.type !== "document") return address;
+    if (!receipt.content?.fragments.includes(excerpt) || excerpt.ref.type !== "document") return address;
     const target = receipt.graph.nodes.find(({ resource }) => resource.ref.owner === excerpt.ref.owner &&
         resource.ref.type === "block" && resource.ref.id === excerpt.fragmentId && resource.revision === excerpt.revision);
     if (target && receipt.graph.edges.some(edge => edge.kind === "contains" &&

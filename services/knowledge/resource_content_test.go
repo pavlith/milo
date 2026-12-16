@@ -41,30 +41,30 @@ func TestResourceContentApprovalAndLiveRevision(t *testing.T) {
 	a := newGrant()
 	bad := q
 	bad.MaxBytes++
-	if _, err := s.ReadResourceContent(a, bad, allow); !errors.Is(err, ErrAIContextAccess) {
+	if _, err := s.readResourceContent(t.Context(), a, bad, allow); !errors.Is(err, ErrAIContextAccess) {
 		t.Fatal(err)
 	}
-	if _, err := s.ReadResourceContent(a, q, func(protocol.ResourceRef) bool { return false }); !errors.Is(err, ErrAIContextAccess) {
+	if _, err := s.readResourceContent(t.Context(), a, q, func(protocol.ResourceRef) bool { return false }); !errors.Is(err, ErrAIContextAccess) {
 		t.Fatal(err)
 	}
 	if calls != 0 {
 		t.Fatal("unauthorized provider call")
 	}
-	got, err := s.ReadResourceContent(a, q, allow)
+	got, err := s.readResourceContent(t.Context(), a, q, allow)
 	if err != nil || got.Fragments[0].Text != "owned text" {
 		t.Fatalf("%+v %v", got, err)
 	}
 	copy := *a
-	if _, err := s.ReadResourceContent(&copy, q, allow); !errors.Is(err, ErrAIContextAccess) {
+	if _, err := s.readResourceContent(t.Context(), &copy, q, allow); !errors.Is(err, ErrAIContextAccess) {
 		t.Fatal("replayed grant")
 	}
 	resource.Revision = "r2"
-	if _, err := s.ReadResourceContent(newGrant(), q, allow); !errors.Is(err, ErrUnavailable) {
+	if _, err := s.readResourceContent(t.Context(), newGrant(), q, allow); !errors.Is(err, ErrUnavailable) {
 		t.Fatal("stale revision accepted")
 	}
 	a = newGrant()
 	a.Revoke()
-	if _, err := s.ReadResourceContent(a, q, allow); !errors.Is(err, ErrAIContextAccess) {
+	if _, err := s.readResourceContent(t.Context(), a, q, allow); !errors.Is(err, ErrAIContextAccess) {
 		t.Fatal("revoked grant accepted")
 	}
 	if calls != 1 {
@@ -115,25 +115,25 @@ func TestResourceContentDependenciesCheckedBeforeAndAfterProviderRead(t *testing
 	grant := newGrant()
 	q.Dependencies[0].Revision = "changed"
 	allow := func(protocol.ResourceRef) bool { return true }
-	if _, err := s.ReadResourceContent(grant, q, allow); !errors.Is(err, ErrAIContextAccess) {
+	if _, err := s.readResourceContent(t.Context(), grant, q, allow); !errors.Is(err, ErrAIContextAccess) {
 		t.Fatal("changed approval accepted", err)
 	}
 	q.Dependencies[0] = dependency
-	if _, err := s.ReadResourceContent(newGrant(), q, func(ref protocol.ResourceRef) bool { return ref == source }); !errors.Is(err, ErrAIContextAccess) {
+	if _, err := s.readResourceContent(t.Context(), newGrant(), q, func(ref protocol.ResourceRef) bool { return ref == source }); !errors.Is(err, ErrAIContextAccess) {
 		t.Fatal("unapproved dependency accepted", err)
 	}
 	targetRevision = "stale"
-	if _, err := s.ReadResourceContent(newGrant(), q, allow); !errors.Is(err, ErrUnavailable) || calls != 0 {
+	if _, err := s.readResourceContent(t.Context(), newGrant(), q, allow); !errors.Is(err, ErrUnavailable) || calls != 0 {
 		t.Fatal("stale dependency reached provider", err, calls)
 	}
 	targetRevision = dependency.Revision
 	changeDuringRead = true
-	if _, err := s.ReadResourceContent(newGrant(), q, allow); !errors.Is(err, ErrUnavailable) || calls != 1 {
+	if _, err := s.readResourceContent(t.Context(), newGrant(), q, allow); !errors.Is(err, ErrUnavailable) || calls != 1 {
 		t.Fatal("changed dependency escaped provider", err, calls)
 	}
 	targetRevision = dependency.Revision
 	changeDuringRead = false
-	content, err := s.ReadResourceContent(newGrant(), q, allow)
+	content, err := s.readResourceContent(t.Context(), newGrant(), q, allow)
 	if err != nil || len(content.Fragments[0].Dependencies) != 1 || content.Fragments[0].Dependencies[0] != dependency {
 		t.Fatal("valid dependency lost from content", content, err)
 	}
@@ -202,11 +202,11 @@ func TestContentReadRejectsProviderResultAfterInvalidation(t *testing.T) {
 				t.Fatal(err)
 			}
 			authorize := func(r protocol.ResourceRef) bool { return allowed && r == ref }
-			got, err := s.ReadResourceContent(grant, q, authorize)
+			got, err := s.readResourceContent(t.Context(), grant, q, authorize)
 			if err == nil || got.Supported || len(got.Fragments) != 0 || calls != 1 {
 				t.Fatalf("invalidated content escaped: %+v, %v, calls=%d", got, err, calls)
 			}
-			if _, err := s.ReadResourceContent(grant, q, authorize); !errors.Is(err, ErrAIContextAccess) {
+			if _, err := s.readResourceContent(t.Context(), grant, q, authorize); !errors.Is(err, ErrAIContextAccess) {
 				t.Fatalf("failed grant replay accepted: %v", err)
 			}
 		})
@@ -259,7 +259,7 @@ func TestContentReadRejectsMalformedFragments(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer grant.Revoke()
-			got, err := s.ReadResourceContent(grant, q, func(r protocol.ResourceRef) bool { return r == ref })
+			got, err := s.readResourceContent(t.Context(), grant, q, func(r protocol.ResourceRef) bool { return r == ref })
 			if !errors.Is(err, ErrInvalid) || got.Supported || len(got.Fragments) != 0 {
 				t.Fatalf("malformed provider response escaped: %+v, %v", got, err)
 			}

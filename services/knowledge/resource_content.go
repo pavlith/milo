@@ -63,14 +63,8 @@ func (a *ContentApproval) Context() context.Context {
 	return ctx
 }
 
-// ReadResourceContent never reads cached FTS text. A separate caller
-// authorization and a live owner read are mandatory. The caller must keep
-// the grant active through any later transport and separately budget JSON.
-func (s *Service) ReadResourceContent(a *ContentApproval, q protocol.ResourceContentRequest, authorize func(protocol.ResourceRef) bool) (protocol.ResourceContent, error) {
-	return s.readResourceContent(a.Context(),a,q,authorize)
-}
-
-func (s *Service) readResourceContent(parent context.Context,a *ContentApproval, q protocol.ResourceContentRequest, authorize func(protocol.ResourceRef) bool) (protocol.ResourceContent, error) {
+// readResourceContent requires a separate approval and a live owner read.
+func (s *Service) readResourceContent(parent context.Context, a *ContentApproval, q protocol.ResourceContentRequest, authorize func(protocol.ResourceRef) bool) (protocol.ResourceContent, error) {
 	if parent.Err() != nil || a == nil || a.grant == nil || !q.Valid() || !sameContentRequest(q, a.grant.request) ||
 		authorize == nil || a.Context().Err() != nil || !authorize(q.Ref) ||
 		!a.grant.used.CompareAndSwap(false, true) {
@@ -86,7 +80,7 @@ func (s *Service) readResourceContent(parent context.Context,a *ContentApproval,
 	s.mu.Unlock()
 	readParent, cancel := context.WithCancel(parent)
 	defer cancel()
-	stop := context.AfterFunc(a.Context(),cancel)
+	stop := context.AfterFunc(a.Context(), cancel)
 	defer stop()
 	ctx, done := owner.operation(readParent)
 	defer done()
@@ -108,7 +102,9 @@ func (s *Service) readResourceContent(parent context.Context,a *ContentApproval,
 	}
 	providerRequest := q
 	providerRequest.Dependencies = slices.Clone(q.Dependencies)
-	if err := reserveContextProviderCall(ctx,true); err != nil { return protocol.ResourceContent{},err }
+	if err := reserveContextProviderCall(ctx, true); err != nil {
+		return protocol.ResourceContent{}, err
+	}
 	result, err := read(ctx, providerRequest)
 	if err != nil {
 		return protocol.ResourceContent{}, err

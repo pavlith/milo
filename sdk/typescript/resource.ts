@@ -94,10 +94,19 @@ export function parseResourceDescriptor(value: unknown, expected?: ResourceRef):
     }
 }
 
+export const resourceContentVersion = 1;
+export const maxResourceContentBytes = 8192;
+export const maxResourceContentDependencies = 8;
+export const maxResourceContentFragments = 4;
+const maxResourceContentQueryBytes = 192;
+const maxResourceContentHeadingBytes = 256;
+const maxResourceContentPosition = 1000000;
+const maxResourceFragmentIDBytes = 64;
+
 /** Host-only, revision-bound disclosure contract. Search results confer no access. */
 export type ResourceContentDependency = { ref: ResourceRef; revision: string };
-export type ResourceContentRequest = { version: 1; ref: ResourceRef; revision: string; maxBytes: number; maxFragments?: number; query?: string; dependencies?: ResourceContentDependency[] };
-type ResourceContentIdentity = { version: 1; ref: ResourceRef; revision: string };
+export type ResourceContentRequest = { version: typeof resourceContentVersion; ref: ResourceRef; revision: string; maxBytes: number; maxFragments?: number; query?: string; dependencies?: ResourceContentDependency[] };
+type ResourceContentIdentity = { version: typeof resourceContentVersion; ref: ResourceRef; revision: string };
 export type ResourceFragment = {
     fragmentId: string; kind: "text"; text: string; partial: boolean;
     position?: number; heading?: string; dependencies?: ResourceContentDependency[];
@@ -109,9 +118,6 @@ export type ResourceContent = ResourceContentIdentity & (
 /** One admitted, revision-bound fragment in the model context and local receipt. */
 export type ResourceExcerpt = ResourceContentIdentity & ResourceFragment & { supported: true };
 
-export const maxResourceContentBytes = 8192;
-export const maxResourceContentDependencies = 8;
-export const maxResourceContentFragments = 4;
 const fragmentIdPattern = /^[a-z0-9][a-z0-9_-]*$/;
 
 function validContentRevision(value: unknown): value is string {
@@ -134,11 +140,11 @@ function validContentDependencies(value: unknown, source: ResourceRef): value is
 
 export function validResourceContentRequest(value: unknown): value is ResourceContentRequest {
     return object(value) && onlyKeys(value, ["version", "ref", "revision", "maxBytes", "maxFragments", "query", "dependencies"]) &&
-        value.version === 1 && projectionRef(value.ref) && validContentRevision(value.revision) &&
+        value.version === resourceContentVersion && projectionRef(value.ref) && validContentRevision(value.revision) &&
         typeof value.maxBytes === "number" && Number.isInteger(value.maxBytes) &&
         value.maxBytes > 0 && value.maxBytes <= maxResourceContentBytes &&
         (value.maxFragments === undefined || (typeof value.maxFragments === "number" && Number.isInteger(value.maxFragments) && value.maxFragments >= 0 && value.maxFragments <= maxResourceContentFragments)) &&
-        (value.query === undefined || projectionText(value.query, 192)) && validContentDependencies(value.dependencies, value.ref);
+        (value.query === undefined || projectionText(value.query, maxResourceContentQueryBytes)) && validContentDependencies(value.dependencies, value.ref);
 }
 
 export function validResourceContent(value: unknown, request: ResourceContentRequest): value is ResourceContent {
@@ -175,10 +181,10 @@ function validContentIdentity(value: Record<string, unknown>, request: ResourceC
 function validContentFragment(value: unknown, request: ResourceContentRequest): value is ResourceFragment {
     return object(value) &&
         onlyKeys(value, ["fragmentId", "kind", "text", "partial", "position", "heading", "dependencies"]) &&
-        matches(value.fragmentId, fragmentIdPattern, 64) && value.kind === "text" &&
+        matches(value.fragmentId, fragmentIdPattern, maxResourceFragmentIDBytes) && value.kind === "text" &&
         projectionText(value.text, request.maxBytes) && typeof value.partial === "boolean" &&
-        (value.position === undefined || (typeof value.position === "number" && Number.isInteger(value.position) && value.position >= 0 && value.position <= 1000000)) &&
-        (value.heading === undefined || projectionText(value.heading, 256)) && validContentDependencies(value.dependencies, request.ref) &&
+        (value.position === undefined || (typeof value.position === "number" && Number.isInteger(value.position) && value.position >= 0 && value.position <= maxResourceContentPosition)) &&
+        (value.heading === undefined || projectionText(value.heading, maxResourceContentHeadingBytes)) && validContentDependencies(value.dependencies, request.ref) &&
         (value.dependencies?.every(dependency => request.dependencies?.some(pinned =>
             sameRef(dependency.ref, pinned.ref) && dependency.revision === pinned.revision)) ?? true);
 }

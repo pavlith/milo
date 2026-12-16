@@ -366,7 +366,13 @@
                                 <BubbleContent class="whitespace-pre-wrap">{message.content}</BubbleContent>
                             </Bubble>
                         {:else}
-                            <p class="whitespace-pre-wrap wrap-anywhere">{#each citationParts(message.content, turnSources(messages, receipts, index)) as part}{#if part.source}<button type="button" class="citation" disabled={active || sourceOpening} title={part.receiptIndex !== undefined && part.source.excerpt ? part.source.resource.title + " · " + part.source.excerpt.revision : part.source.resource.title} onclick={() => { if (part.receiptIndex !== undefined && part.source?.excerpt) citationSelection = { index: part.receiptIndex, key: part.source.address + "#" + part.source.excerpt.fragmentId }; else void openSource(part.source!.address); }}>{part.text}</button>{:else}{part.text}{/if}{/each}</p>
+                            <p class="whitespace-pre-wrap wrap-anywhere">{#each citationParts(message.content, turnSources(messages, receipts, index)) as part}{@const target = part.target}{#if target}
+                                <button type="button" class="citation" disabled={active || sourceOpening}
+                                    title={target.kind === "fragment" ? target.fragment.title + " · " + target.fragment.excerpt.revision : target.source.resource.title}
+                                    onclick={() => {
+                                        if (target.kind === "fragment") citationSelection = { index: target.fragment.receiptIndex, key: target.fragment.key };
+                                        else void openSource(target.source.address);
+                                    }}>{part.text}</button>{:else}{part.text}{/if}{/each}</p>
                         {/if}
                     </MessageContent>
                 </ChatMessage>

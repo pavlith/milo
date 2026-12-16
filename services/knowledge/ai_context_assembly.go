@@ -11,7 +11,8 @@ import (
 // AIContextTokenOverhead is a fixed allowance for the context envelope.
 // This heuristic is not a tokenizer or a bound on provider billing.
 const (
-	AIContextTokenOverhead = 32
+	AIContextTokenOverhead      = 32
+	AIContextBytesPerToken      = 3
 	MaxAIContextEstimatedTokens = 4096
 )
 
@@ -24,16 +25,16 @@ func EstimateAIContextTokens(wireBytes int) int {
 	if wireBytes <= 0 {
 		return 0
 	}
-	return (wireBytes-1)/3 + 1 + AIContextTokenOverhead
+	return (wireBytes-1)/AIContextBytesPerToken + 1 + AIContextTokenOverhead
 }
 
 // AIContextAssembly is local to the trusted caller. JSON is the exact
 // guarded encoding whose size was measured; Result is its source projection.
 // Neither is a model transport or proof of continuing authorization.
 type AIContextAssembly struct {
-	Result AIContextResult
-	JSON []byte
-	Bytes int
+	Result          AIContextResult
+	JSON            []byte
+	Bytes           int
 	EstimatedTokens int
 }
 

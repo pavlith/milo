@@ -43,7 +43,7 @@
             <dt>{$t("agent.contextRelations")}</dt><dd>{receipt.graph.edges.length} / {contextBudget.relations}</dd>
             <dt>{$t("agent.contextBytes")}</dt><dd>{receipt.bytes} / {contextBudget.bytes}</dd>
             <dt>{$t("agent.contextTokens")}</dt><dd>≈ {receipt.estimatedTokens} / {contextBudget.estimatedTokens}</dd>
-            <dt>{$t("agent.contentExcerpts")}</dt><dd>{receipt.content?.excerpts.length ?? 0} / {contextBudget.fragments}</dd>
+            <dt>{$t("agent.contentExcerpts")}</dt><dd>{receipt.content?.fragments.length ?? 0} / {contextBudget.fragments}</dd>
             <dt>{$t("agent.contextProviderCalls")}</dt><dd>{receipt.budget.providerCalls} / {contextBudget.providerCalls}</dd>
             <dt>{$t("agent.contextContentReads")}</dt><dd>{receipt.budget.contentReads} / {contextBudget.contentSources}</dd>
             <dt>{$t("agent.contextElapsed")}</dt><dd>{receipt.budget.elapsedMillis} / {contextBudget.retrievalMillis}</dd>

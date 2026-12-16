@@ -3,6 +3,7 @@ package protocol
 import (
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -14,13 +15,14 @@ const (
 	MaxResourceContentBytes        = 8192
 	MaxResourceContentDependencies = 8
 	ResourceContentTextKind        = "text"
-	MaxResourceContentFragments   = 4
-	MaxResourceContentQueryBytes  = 192
+	MaxResourceContentFragments    = 4
+	MaxResourceContentQueryBytes   = 192
 	MaxResourceContentHeadingBytes = 256
-	MaxResourceContentPosition    = 1000000
+	MaxResourceContentPosition     = 1000000
+	maxResourceFragmentIDBytes     = 64
 )
 
-var resourceFragmentID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+var resourceFragmentID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,` + strconv.Itoa(maxResourceFragmentIDBytes-1) + `}$`)
 
 type ResourceContentRequest struct {
 	Version  int         `json:"version"`

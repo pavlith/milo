@@ -39,7 +39,7 @@ test("only same-turn delivered canonical references become clickable citations",
     const messages = [{ role: "user", content: "Q" }, reply, { role: "user", content: "Another" }, reply];
     const sources = turnSources(messages, { 1: receipt }, 1);
     const text = "A [[source:" + address + "]] B [[source:milo://example.notes/block/secret]]";
-    assert.deepEqual(citationParts(text, sources).map(p => [p.text, p.source?.address]), [
+    assert.deepEqual(citationParts(text, sources).map(p => [p.text, p.target?.source.address]), [
         ["A ", undefined], ["[1]", address], [" B [[source:milo://example.notes/block/secret]]", undefined]
     ]);
     assert.deepEqual(turnSources(messages, { 1: receipt }, 3), []);
@@ -59,17 +59,17 @@ test("content receipts require explicit approval, exact revisions and bounded ex
     assert.throws(() => decodeCompletion(good, request));
     assert.throws(() => decodeCompletion(raw(), approved));
     const { receipt } = decodeCompletion(good, approved);
-    assert.deepEqual(receipt.content.excerpts, [excerpt]);
+    assert.deepEqual(receipt.content.fragments, [excerpt]);
     for (const bad of [[{ ...excerpt, revision: "wrong" }], [{ ...excerpt, ref: { ...ref, id: "secret" } }],
         [excerpt, excerpt], [{ ...excerpt, text: "x".repeat(1025) }], [{ ...excerpt, text: "\u0000" }],
         [{ ...excerpt, text: "\ud800" }], [{ ...excerpt, text: "界".repeat(342) }], [{ ...excerpt, fragmentId: "forged#id" }], [{ ...excerpt, kind: "binary" }]]) assert.throws(() => decodeCompletion(contentRaw(bad), approved));
     const messages = [{ role: "user", content: "Q" }, reply];
     const citation = "[[fragment:" + address + "#body]]";
-    assert.equal(citationParts(citation, turnSources(messages, { 1: receipt }, 1))[0].source.excerpt.text, "Evidence");
+    assert.equal(citationParts(citation, turnSources(messages, { 1: receipt }, 1))[0].target.fragment.excerpt.text, "Evidence");
     const forged = "[[fragment:" + address + "#other]]";
     assert.deepEqual(citationParts(forged, turnSources(messages, { 1: receipt }, 1)), [{ text: forged }]);
     const metadata = decodeCompletion(raw(), request).receipt;
-    assert.equal(citationParts(citation, turnSources(messages, { 1: metadata }, 1))[0].source, undefined);
+    assert.equal(citationParts(citation, turnSources(messages, { 1: metadata }, 1))[0].target, undefined);
 });
 
 test("relation receipts require an independent opt-in", () => {
@@ -115,7 +115,7 @@ test("computed fragments must bind exactly to approved outgoing source revisions
         const bytes = new TextEncoder().encode(json).length;
         return raw({ callId: "c", json, bytes, estimatedTokens: Math.ceil(bytes / 3) + 32 });
     };
-    assert.deepEqual(decodeCompletion(envelope(excerpt), approved).receipt.content.excerpts, [excerpt]);
+    assert.deepEqual(decodeCompletion(envelope(excerpt), approved).receipt.content.fragments, [excerpt]);
     for (const dependencies of [[{ ref: target, revision: "old" }], [{ ref, revision: "r1" }],
         [{ ref: { ...target, id: "foreign" }, revision: "r2" }], [...excerpt.dependencies, ...excerpt.dependencies]]) {
         assert.throws(() => decodeCompletion(envelope({ ...excerpt, dependencies }), approved));
@@ -136,7 +136,7 @@ test("distinct same-resource passages retain their exact citation and aggregate 
     const { receipt } = decodeCompletion(envelope([a, b]), approved);
     const messages = [{ role: "user", content: "Q" }, reply];
     const sources = turnSources(messages, { 1: receipt }, 1);
-    assert.equal(citationParts("[[fragment:" + address + "#second]]", sources)[0].source.excerpt.text, "Two");
+    assert.equal(citationParts("[[fragment:" + address + "#second]]", sources)[0].target.fragment.excerpt.text, "Two");
     assert.throws(() => decodeCompletion(envelope([a, a]), approved));
     assert.throws(() => decodeCompletion(envelope([{ ...a, text: "x".repeat(600) }, { ...b, text: "x".repeat(600) }]), approved));
     assert.throws(() => decodeCompletion(envelope([{ ...a, additional: [b] }]), approved));
@@ -160,16 +160,20 @@ test("fragment citations select the exact historical receipt and reject ambiguou
     const messages = [{ role: "user", content: "Q" }, reply, reply, reply, { role: "user", content: "Next" }, reply];
     const marker = "[[fragment:" + address + "#body]]";
     const source = citationParts(marker, turnSources(messages, { 1: first, 2: second }, 3))[0];
-    assert.equal(source.receiptIndex, 1);
-    assert.equal(source.source.excerpt.text, "One");
-    assert.equal(citationParts(marker, turnSources(messages, { 1: first }, 5))[0].source, undefined);
+    assert.equal(source.target.fragment.receiptIndex, 1);
+    assert.equal(source.target.fragment.excerpt.text, "One");
+    assert.equal(citationParts(marker, turnSources(messages, { 1: first }, 5))[0].target, undefined);
+    const laterMetadata = receiptFor([], "r2");
+    const historical = citationParts(marker, turnSources(messages, { 1: first, 2: laterMetadata }, 3))[0].target.fragment;
+    assert.equal(historical.excerpt.revision, "r1");
+    assert.equal(historical.receiptIndex, 1);
     const changed = receiptFor([{ ...excerpt, text: "Changed window", partial: true }]);
     const revised = receiptFor([{ ...excerpt, revision: "r2", text: "New revision" }], "r2");
     for (const conflict of [changed, revised]) {
         assert.deepEqual(citationParts(marker, turnSources(messages, { 1: first, 2: conflict }, 3)), [{ text: marker }]);
     }
-    assert.equal(citationParts(marker, turnSources(messages, { 1: first, 2: first }, 3))[0].receiptIndex, 2);
-    assert.equal(citationParts(reply.content, turnSources(messages, { 1: first }, 3))[0].receiptIndex, undefined);
+    assert.equal(citationParts(marker, turnSources(messages, { 1: first, 2: first }, 3))[0].target.fragment.receiptIndex, 2);
+    assert.equal(citationParts(reply.content, turnSources(messages, { 1: first }, 3)).find(part => part.target).target.kind, "resource");
 });
 
 test("source explorer groups only actual excerpts and opens verified block anchors", () => {
@@ -183,7 +187,7 @@ test("source explorer groups only actual excerpts and opens verified block ancho
         { resource: { ref: doc, title: "Doc", revision: "r1" }, depth: 0 },
         { resource: { ref: block, title: "Block", revision: "r1" }, depth: 1 }],
         edges: [{ source: doc, target: block, kind: "contains" }] },
-        content: { excerpts: [other, excerpt], truncated: false, incomplete: false } };
+        content: { fragments: [other, excerpt], truncated: false, incomplete: false } };
     const groups = receiptSourceGroups(receipt);
     assert.deepEqual(groups.map(g => [g.address, g.passages.map(p => p.order)]), [[docAddress, [2]], [blockAddress, [1]]]);
     assert.equal(groups[0].passages[0].excerpt.text, "<script>untrusted</script>");

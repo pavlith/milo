@@ -37,7 +37,11 @@ func knowledgeContent(s *Store, ctx context.Context, input json.RawMessage) (pro
 		}
 		if supported {
 			fragmentID, partial = "file-text", false
-			text += "\n\n" + body
+			window, clipped := local.RelevantTextWindow(body, request.Query, request.MaxBytes-len(text)-2)
+			partial = clipped
+			if window != "" {
+				text += "\n\n" + window
+			}
 		} else {
 			text = "body: unsupported\n" + text
 		}
