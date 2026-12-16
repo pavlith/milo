@@ -33,7 +33,9 @@ test("Shared editor schema round-trips block IDs and inert resource references",
     ] } };
     const json = checkedContent(document);
     assert.equal(json.content[0].attrs.blockId, id);
-    assert.deepEqual(json.content[0].content[0], reference);
+    // ProseMirror may represent attrs with a null prototype; the contract
+    // is the persisted JSON, not the engine's object prototype.
+    assert.deepEqual(JSON.parse(JSON.stringify(json.content[0].content[0])), reference);
     assert.deepEqual([...blockIDs({ version: 1, content: json })], [id]);
     for (const attrs of [
         { uri: "javascript:alert(1)", label: "x" },
