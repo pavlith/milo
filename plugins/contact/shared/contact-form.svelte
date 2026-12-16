@@ -29,13 +29,12 @@
     let validText = $derived(textOK(draft.name.trim(), 192) && textOK(draft.jobTitle, 192) &&
         textOK(draft.address, 480) && textOK(draft.notes, 1200));
     let validChannels = $derived(channelsValid(draft.channels));
-    let showChannelErrors = $state(false);
+    let showChannelErrors = $derived(!validChannels);
     let disabled = $derived(busy || readingImage || !draft.name.trim() || !validText || !validChannels || (!dirty && !!draft.revision));
     $effect(() => onStatus(dirty || readingImage, busy));
 
     async function save(event: SubmitEvent) {
         event.preventDefault();
-        if (!validChannels) { showChannelErrors = true; return; }
         if (disabled) return;
         const snapshot = $state.snapshot(draft);
         snapshot.channels = snapshot.channels.filter(({ value }) => value.trim().length > 0);
