@@ -72,8 +72,10 @@ func (s *Service) localTranscribe(ctx context.Context, config Config, data []byt
 	if language == "" {
 		language = "auto"
 	}
+	// A dash input also becomes the default output name. Set a basename to
+	// retain the CLI's stdout segment callback. No file format is enabled.
 	out, err := runEngine(ctx, "whisper-cli", bytes.NewReader(wavePCM(pcm, whisperRate)), maxTranscript,
-		"-m", path, "-f", "-", "-l", language, "-t", strconv.Itoa(min(runtime.NumCPU(), 4)), "-ng", "-np", "-nt")
+		"-m", path, "-f", "-", "-l", language, "-t", strconv.Itoa(min(runtime.NumCPU(), 4)), "-ng", "-np", "-nt", "-of", "milo")
 	if err != nil {
 		return "", err
 	}
