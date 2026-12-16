@@ -52,17 +52,17 @@
     <table {...attributes} data-table-id={tableId} class={["data-table", attributes.class]} class:sticky
         aria-busy={attributes["aria-busy"] ?? (page?.page.loading || undefined)} style:min-inline-size={minWidth}>
         <colgroup>
-            {#if selection}<col />{/if}
+            {#if selection}<col class="selection-col" />{/if}
             {#each columns as column (column.id)}
                 <col data-column-id={column.id} style:width={column.width} />
             {/each}
-            {#if actions}<col />{/if}
+            {#if actions}<col class="actions-col" />{/if}
         </colgroup>
         <thead>
             <tr>
                 {#if selection}
-                    <th scope="col" class="control selection-control" aria-label={selection.header ? selection.label : undefined}>
-                        {#if selection.header}{@render selection.header()}{:else}{selection.label}{/if}
+                    <th scope="col" class="control selection-control" aria-label={selection.label} title={selection.label}>
+                        {#if selection.header}{@render selection.header()}{/if}
                     </th>
                 {/if}
                 {#each columns as column (column.id)}
@@ -79,8 +79,8 @@
                     </th>
                 {/each}
                 {#if actions}
-                    <th scope="col" class="control actions-control" aria-label={actions.header ? actions.label : undefined}>
-                        {#if actions.header}{@render actions.header()}{:else}{actions.label}{/if}
+                    <th scope="col" class="control actions-control" aria-label={actions.label} title={actions.label}>
+                        {#if actions.header}{@render actions.header()}{/if}
                     </th>
                 {/if}
             </tr>
@@ -126,7 +126,11 @@
     th, td { padding: var(--milo-space-2) var(--milo-space-3); border-block-end: var(--milo-border-width) solid var(--border); text-align: start; overflow-wrap: anywhere; }
     td { block-size: var(--milo-row); box-sizing: border-box; }
     th :global(button), td :global(button) { max-inline-size: 100%; white-space: normal; text-align: start; }
-    .control { width: 1%; }
+    .control { width: 1%; white-space: nowrap; overflow-wrap: normal; text-align: center; padding-inline: var(--milo-space-2); }
+    .selection-col { width: 2rem; }
+    .actions-col { width: 2.75rem; }
+    th { overflow-wrap: normal; }
+    .control :global(button) { white-space: nowrap; }
     .sticky th { position: sticky; inset-block-start: 0; z-index: 1; background: var(--background); }
     th :global(.sort-button) { justify-content: flex-start; min-inline-size: 0; padding-inline: var(--milo-space-2); }
     .sort-title { min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

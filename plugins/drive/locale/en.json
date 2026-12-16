@@ -130,6 +130,7 @@
     "remoteTooLarge": "The file exceeds the Yandex Disk upload limit.",
     "unsupported": "This operation is unavailable for the selected item.",
     "fileChanged": "The file changed during the transfer.",
+    "syncTitle": "Metadata synchronization",
     "syncIdle": "Metadata scan is idle",
     "syncWaiting": "Waiting for next metadata page",
     "syncScanning": "Scanning metadata",

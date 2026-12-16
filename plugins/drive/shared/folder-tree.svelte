@@ -10,6 +10,7 @@
     import Chevron from "@lucide/svelte/icons/chevron-right";
     import type { Entry } from "./client";
     import type { DesktopClient } from "./desktop-client";
+    import { startDriveDrag, acceptDriveDrag, readDriveDrag } from "./drag";
     import type { Translate } from "./i18n";
 
     let { client, parent, active, expanded, reveal, refresh, t, toggle, select, actions: entryControls, drop }: {
@@ -17,9 +18,10 @@
         reveal: readonly string[]; refresh: number; t: Translate;
         toggle: (id: string) => void; select: (id: string) => void;
         actions?: (entry: Entry) => SidebarControl[];
-        drop?: (source: string, parent: string) => void;
+        drop?: (sources: string[], parent: string, copy?: boolean) => void;
     } = $props();
 
+    let dropTarget = $state("");
     const page = paged((after, signal) => client.list({ resource: parent, after, folders: true }, signal), "", (entry: Entry) => entry.id);
     let sought = $derived(reveal[reveal.indexOf(parent) + 1]);
     $effect(() => {
@@ -37,18 +39,18 @@
     {#snippet header(entry, open, controls)}
         <NavigationItem label={entry.name} selected={entry.id === active} data-tree-node={controls}
             actionItems={entryControls?.(entry)} actionPolicy="overflow" contextMenu onclick={() => select(entry.id)}
+            class={dropTarget === entry.id ? "drive-drop-target" : undefined}
             draggable={drop ? "true" : undefined}
-            ondragstart={drop ? (event) => {
-                if (!event.dataTransfer) return;
-                event.dataTransfer.effectAllowed = "move";
-                event.dataTransfer.setData("application/x-milo-drive", entry.id);
-            } : undefined}
-            ondragover={drop ? (event) => {
-                if (event.dataTransfer?.types.includes("application/x-milo-drive")) event.preventDefault();
-            } : undefined}
+            ondragstart={drop ? (event) => startDriveDrag(event, [entry.id]) : undefined}
+            ondragover={drop ? (event) => { if (acceptDriveDrag(event)) dropTarget = entry.id; } : undefined}
+            ondragleave={() => { dropTarget = ""; }}
+            ondragend={() => { dropTarget = ""; }}
             ondrop={drop ? (event) => {
-                const id = event.dataTransfer?.getData("application/x-milo-drive");
-                if (id && id !== entry.id) { event.preventDefault(); drop?.(id, entry.id); }
+                dropTarget = "";
+                if (!acceptDriveDrag(event)) return;
+                event.stopPropagation();
+                const ids = readDriveDrag(event.dataTransfer);
+                if (ids.length) drop?.(ids, entry.id, event.ctrlKey);
             } : undefined}>
             {#snippet icon()}<Folder aria-hidden="true" />{/snippet}
             {#snippet actions()}
@@ -69,3 +71,7 @@
 {:else if page.next}
     <Button size="xs" variant="ghost" disabled={page.loading} onclick={page.more}>{t("more")}</Button>
 {/if}
+
+<style>
+    :global(.drive-drop-target) { outline: var(--milo-focus-width) solid var(--ring); outline-offset: -2px; }
+</style>

@@ -4,8 +4,11 @@ import { driveClient, owner, type Entry, type Directory } from "./client";
 
 export type Bridge = Awaited<ReturnType<typeof connect>>;
 export type Layout = "table" | "list" | "grid";
+export type DriveColumn = "name" | "size" | "type" | "created" | "updated";
+export const driveColumns: readonly DriveColumn[] = ["name", "size", "type", "created", "updated"];
+export const defaultDriveColumns: DriveColumn[] = ["name", "size", "type", "updated"];
 export type Preferences = {
-    layout: Layout; foldersFirst: boolean; images: boolean; restoreFolder: boolean;
+    layout: Layout; columns: DriveColumn[]; foldersFirst: boolean; images: boolean; restoreFolder: boolean;
     confirmTrash: boolean; askDownload: boolean; downloadDir: string; lastFolder: string;
 };
 export type Account = { status: "disconnected" | "connected" | "authorization" | "network" | "rateLimit" | "access" | "keyring";

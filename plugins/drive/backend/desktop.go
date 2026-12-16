@@ -20,6 +20,7 @@ import (
 
 type preferences struct {
 	Layout        string `json:"layout"`
+	Columns       []string `json:"columns"`
 	FoldersFirst  bool   `json:"foldersFirst"`
 	Images        bool   `json:"images"`
 	RestoreFolder bool   `json:"restoreFolder"`
@@ -31,6 +32,7 @@ type preferences struct {
 
 type preferencesPatch struct {
 	Layout        *string `json:"layout"`
+	Columns       *[]string `json:"columns"`
 	FoldersFirst  *bool   `json:"foldersFirst"`
 	Images        *bool   `json:"images"`
 	RestoreFolder *bool   `json:"restoreFolder"`
@@ -123,11 +125,25 @@ func assign[T any](field *T, value *T) {
 	}
 }
 
+func validDriveColumns(columns []string) bool {
+	seen := map[string]bool{}
+	for _, column := range columns {
+		switch column {
+		case "name", "size", "type", "created", "updated":
+		default:
+			return false
+		}
+		if seen[column] { return false }
+		seen[column] = true
+	}
+	return seen["name"] && columns[0] == "name"
+}
+
 func (d *desktopDrive) preferences(ctx context.Context, patch *preferencesPatch) (preferences, error) {
 	d.cfgMu.Lock()
 	defer d.cfgMu.Unlock()
 	home, _ := os.UserHomeDir()
-	p := preferences{Layout: "table", Images: true, FoldersFirst: true, RestoreFolder: true,
+	p := preferences{Layout: "table", Columns: []string{"name","size","type","updated"}, Images: true, FoldersFirst: true, RestoreFolder: true,
 		ConfirmTrash: true, AskDownload: d.picker != "", DownloadDir: filepath.Join(home, "Downloads")}
 	var raw []byte
 	err := d.store.QueryRowContext(ctx, "SELECT value FROM desktop_preferences WHERE id=1").Scan(&raw)
@@ -137,11 +153,13 @@ func (d *desktopDrive) preferences(ctx context.Context, patch *preferencesPatch)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return p, err
 	}
+	if !validDriveColumns(p.Columns) { p.Columns = []string{"name","size","type","updated"} }
 	if patch == nil {
 		return p, nil
 	}
 
 	assign(&p.Layout, patch.Layout)
+	assign(&p.Columns, patch.Columns)
 	assign(&p.FoldersFirst, patch.FoldersFirst)
 	assign(&p.Images, patch.Images)
 	assign(&p.RestoreFolder, patch.RestoreFolder)
@@ -149,7 +167,7 @@ func (d *desktopDrive) preferences(ctx context.Context, patch *preferencesPatch)
 	assign(&p.AskDownload, patch.AskDownload)
 	assign(&p.DownloadDir, patch.DownloadDir)
 	assign(&p.LastFolder, patch.LastFolder)
-	if (p.Layout != "table" && p.Layout != "list" && p.Layout != "grid") ||
+	if !validDriveColumns(p.Columns) || (p.Layout != "table" && p.Layout != "list" && p.Layout != "grid") ||
 		!filepath.IsAbs(p.DownloadDir) || !local.TextOK(p.DownloadDir, 4096) ||
 		!local.TextOK(p.LastFolder, 64) {
 		return p, local.Invalid()

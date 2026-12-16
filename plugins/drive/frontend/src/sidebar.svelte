@@ -3,7 +3,7 @@
     import { EmptyState } from "@milo-platform/ui/empty-state";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { Button } from "@milo-platform/ui/button";
-    import { Progress } from "@milo-platform/ui/progress";
+    import { acceptDriveDrag, readDriveDrag, planDriveDrop } from "../../shared/drag";
     import { NavigationItem, PrimarySidebar, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
     import { treeKeyboard } from "@milo-platform/view/tree";
     import Cloud from "@lucide/svelte/icons/cloud";
@@ -13,9 +13,9 @@
     import Trash from "@lucide/svelte/icons/trash-2";
     import FolderTree from "../../shared/folder-tree.svelte";
     import FileOperation from "../../shared/file-operation.svelte";
-    import { sizeLabel, type Entry } from "../../shared/client";
+    import { type Entry } from "../../shared/client";
     import { cloudRecent, cloudRoot, cloudShared, cloudTrash, isCloud, rootFor,
-        type Account, type Bridge, type DesktopClient, type Preferences, type SyncStatus } from "../../shared/desktop-client";
+        type Account, type Bridge, type DesktopClient, type Preferences } from "../../shared/desktop-client";
     import { errorLabel, entryActions, readState } from "../../shared/desktop-presentation";
     import { translator, type Locale } from "../../shared/i18n";
 
@@ -25,9 +25,8 @@
     let scroller = $state<HTMLElement | null>(null);
     let account = $state.raw<Account>();
     let prefs = $state.raw<Preferences>();
-    let syncStatus = $state.raw<SyncStatus>();
+    let rootDrop = $state("");
     let lastSyncCycle = 0;
-    const syncLabels = { idle: "syncIdle", waiting: "syncWaiting", scanning: "syncScanning", paused: "syncPaused", complete: "syncComplete" } as const;
     let selected = $state<string>(typeof saved.selected === "string" ? saved.selected : cloudRoot);
     let expanded = $state.raw(new Set<string>(Array.isArray(saved.expanded)
         ? saved.expanded.filter((id): id is string => typeof id === "string") : [cloudRoot]));
@@ -94,7 +93,7 @@
             if (request.signal.aborted) return;
             account = status;
             prefs = settings;
-            if (status.status !== "connected") { syncStatus = undefined; lastSyncCycle = 0; }
+            if (status.status !== "connected") { lastSyncCycle = 0; }
             version++;
             if (!opened && !active && settings.restoreFolder && settings.lastFolder &&
                 (!isCloud(settings.lastFolder) || status.status === "connected")) {
@@ -123,12 +122,22 @@
         }));
     }
 
-    async function drop(source: string, target: string) {
-        if (rootFor(source) !== rootFor(target) || source === target) return;
+    async function drop(sources: string[], target: string, copy = false) {
+        failed = "";
         try {
-            const entry = await client.entry(source);
-            if (!entry.trashed && entry.parent !== target) operations.show("move", [entry], target);
+            const plan = await planDriveDrop(client, sources, target, copy);
+            if (plan.entries.length) operations.show(plan.operation, plan.entries, target);
         } catch (error) { failed = errorLabel(error, t); }
+    }
+    function rootOver(event: DragEvent, target: string) {
+        if (acceptDriveDrag(event)) rootDrop = target;
+    }
+    function rootDropped(event: DragEvent, target: string) {
+        rootDrop = "";
+        if (!acceptDriveDrag(event)) return;
+        event.stopPropagation();
+        const ids = readDriveDrag(event.dataTransfer);
+        if (ids.length) void drop(ids, target, event.ctrlKey);
     }
 
     onMount(() => {
@@ -140,7 +149,6 @@
             try {
                 const next = await client.syncStatus(syncScope.signal);
                 if (syncScope.signal.aborted || account?.status !== "connected") return;
-                syncStatus = next;
                 if (next.lastComplete && next.lastComplete !== lastSyncCycle) {
                     if (lastSyncCycle) version++;
                     lastSyncCycle = next.lastComplete;
@@ -168,7 +176,10 @@
 
 <PrimarySidebar standalone aria-label={t("title")} bind:ref={scroller}
     onscroll={(event) => { if (account) scroll = event.currentTarget.scrollTop; }}>
-    <NavigationItem label={t("yandex")} selected={selected === cloudRoot} onclick={() => browse(cloudRoot)}>
+    <NavigationItem label={t("yandex")} selected={selected === cloudRoot} onclick={() => browse(cloudRoot)}
+        class={rootDrop === cloudRoot ? "drive-drop-target" : undefined}
+        ondragover={(event) => { if (account?.status === "connected") rootOver(event, cloudRoot); }}
+        ondragleave={() => { rootDrop = ""; }} ondrop={(event) => { if (account?.status === "connected") rootDropped(event, cloudRoot); }}>
         {#snippet icon()}<Cloud aria-hidden="true" />{/snippet}
     </NavigationItem>
     {#if account?.status === "connected"}
@@ -198,6 +209,8 @@
         </EmptyState>
     {/if}
     <NavigationItem label={t("localFiles")} selected={selected === "root"} onclick={() => browse("root")}
+        class={rootDrop === "root" ? "drive-drop-target" : undefined}
+        ondragover={(event) => rootOver(event, "root")} ondragleave={() => { rootDrop = ""; }} ondrop={(event) => rootDropped(event, "root")}
         actionItems={[{ id: "expand", label: t(expanded.has("root") ? "collapseFolder" : "expandFolder"),
             run: () => toggle("root") }]} actionPolicy="overflow">
         {#snippet icon()}<Folder aria-hidden="true" />{/snippet}
@@ -212,23 +225,9 @@
         {#snippet icon()}<Trash aria-hidden="true" />{/snippet}
     </NavigationItem>
     {#if failed}<ErrorState class="sidebar-feedback" message={failed} />{/if}
-    {#if account?.status === "connected" && syncStatus}
-        <div class="sync-status" role="status">
-            <small>{t(syncLabels[syncStatus.state])}{#if syncStatus.pages} · {t("syncPages")}: {syncStatus.pages}{/if}</small>
-            {#if syncStatus.capped}<small>{t("syncCapped")}</small>{/if}
-            {#if syncStatus.lastComplete}<small>{t("syncLastComplete")}: {new Date(syncStatus.lastComplete).toLocaleString(locale)}</small>{/if}
-        </div>
-    {/if}
-    {#if account?.status === "connected" && account.total && account.used !== undefined}
-        <div class="space">
-            <Progress max={account.total} value={Math.min(account.total, account.used)} aria-label={t("usedSpace")} />
-            <small>{t("usedSpace")} {sizeLabel(account.used, locale)} · {t("freeSpace")} {sizeLabel(Math.max(0, account.total - account.used), locale)}</small>
-        </div>
-    {/if}
 </PrimarySidebar>
 <FileOperation bind:this={operations} {bridge} {client} {t} confirmTrash={prefs?.confirmTrash} />
 
 <style>
-    .sync-status { padding: var(--milo-space-3); display: grid; gap: var(--milo-space-1); color: var(--muted-foreground); }
-    .space { margin-block-start: auto; padding: var(--milo-space-3); display: grid; gap: var(--milo-space-2); }
+    :global(.drive-drop-target) { outline: var(--milo-focus-width) solid var(--ring); outline-offset: -2px; }
 </style>

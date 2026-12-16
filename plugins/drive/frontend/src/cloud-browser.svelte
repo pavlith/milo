@@ -4,23 +4,27 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { EntityActionMenu } from "@milo-platform/ui/action-menu";
     import { SearchInput } from "@milo-platform/ui/search-input";
-    import { FilterButton, ValueSelector } from "@milo-platform/view/filters";
+    import { FilterButton } from "@milo-platform/view/filters";
+    import { Checkbox } from "@milo-platform/ui/checkbox";
+    import { Toolbar } from "@milo-platform/ui/toolbar";
+    import { batchLimit, startDriveDrag, acceptDriveDrag, readDriveDrag, planDriveDrop } from "../../shared/drag";
     import { ListView, ListItem } from "@milo-platform/view/list";
     import { CollectionView } from "@milo-platform/plugin-ui/view";
     import Thumbnail from "./thumbnail.svelte";
     import { Breadcrumbs } from "@milo-platform/ui/breadcrumbs";
     import FileOperation from "../../shared/file-operation.svelte";
     import { entryActions, errorLabel, resourceKey } from "../../shared/desktop-presentation";
-    import { createTableColumns, DataTable, TableText, TableToolbar, type ColumnStorage, type TableColumn } from "@milo-platform/view/table";
+    import { createTableColumns, DataTable, TableText, type ColumnStorage, type TableColumn } from "@milo-platform/view/table";
     import { DateValue, EntityLabel, EntityLink } from "@milo-platform/view/presentation";
     import { paged } from "@milo-platform/view/pagination";
     import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
     import { toggleSelection, selectPage, resolveSelection } from "@milo-platform/view/selection";
     import { sizeLabel, type Entry, type PathItem, type Directory } from "../../shared/client";
-    import { desktopClient, cloudTrash, cloudShared, cloudRecent, isCloud, rootFor, type Bridge, type Preferences, type Layout, type Operation, type DesktopList } from "../../shared/desktop-client";
+    import { desktopClient, cloudTrash, cloudShared, cloudRecent, isCloud, rootFor, type Bridge, type Preferences, type Layout, type Operation, type DesktopList, defaultDriveColumns } from "../../shared/desktop-client";
     import { translator, type Locale } from "../../shared/i18n";
     import FileIcon from "@lucide/svelte/icons/file";
     import FolderIcon from "@lucide/svelte/icons/folder";
+    import RefreshIcon from "@lucide/svelte/icons/refresh-cw";
 
     let { bridge, locale, resource, columnStorage }: {
         bridge: Bridge; locale: Locale; resource: string; columnStorage?: ColumnStorage;
@@ -31,30 +35,37 @@
     let foldersFirst = $state(true);
     let search = $state("");
     let global = $state(false);
-    let layout = $state<Layout>("table");
-    const layouts: readonly Layout[] = ["table", "list", "grid"];
+    const layout = $derived<Layout>(prefs?.layout ?? "table");
     let path = $state.raw<PathItem[]>([]);
     const cloud = $derived(isCloud(resource));
     const trash = $derived(resource === "trash" || resource === cloudTrash);
     let error = $state("");
     let operations: FileOperation;
-    const batchLimit = 24;
     let selected = $state.raw<string[]>([]);
     let dropFolder = $state("");
     let prefs = $state.raw<Preferences>();
     const writable = $derived(!trash && resource !== cloudShared && resource !== cloudRecent);
     const cloudSearch = $derived(cloud && writable && global && !!search.trim());
     const tableId = $derived(cloud ? "drive.cloud" : "drive.local");
-    const schema = $derived<TableColumn[]>([
-        { id: "name", title: t("name"), sortable: !cloudSearch, hideable: false },
-        { id: "size", title: t("size"), sortable: !cloudSearch, align: "end" },
-        { id: "type", title: t("type"), sortable: !cloud },
-        { id: "created", title: t("created"), sortable: !cloudSearch },
-        { id: "updated", title: t("updated"), sortable: !cloudSearch },
-    ]);
-    const columns = $derived(createTableColumns(tableId, () => schema, columnStorage));
+    const schema = $derived<TableColumn[]>((prefs?.columns ?? defaultDriveColumns).map(id => ({
+        id, title: t(id), sortable: !cloudSearch && !(cloud && id === "type"),
+        ...(id === "name" ? { hideable: false, width: "40%" } : {}),
+        ...(id === "size" ? { align: "end" as const, width: "7rem" } : {}),
+        ...(id === "type" ? { width: "8rem" } : {}),
+    })));
+    // Keep sorting as an immediate browser action; visibility and order
+    // are owned by Drive preferences, not by per-surface column overrides.
+    const sortStorage: ColumnStorage = {
+        read: id => {
+            const saved = columnStorage?.read(id);
+            return saved ? { version: 1, order: [], hidden: [], sort: saved.sort } : undefined;
+        },
+        write: (id, value) => columnStorage?.write(id, value ? { version: 1, order: [], hidden: [], sort: value.sort } : null),
+    };
+    const columns = $derived(createTableColumns(tableId, () => schema, sortStorage));
     const selectedSort = $derived(columns.sort);
-    const serverSort = $derived(selectedSort && !(cloud && selectedSort.column === "type") ? (selectedSort.direction === "descending" ? "-" : "") + selectedSort.column : sortKey);
+    const serverSort = $derived(selectedSort && schema.some(column => column.id === selectedSort.column && column.sortable) ?
+        (selectedSort.direction === "descending" ? "-" : "") + selectedSort.column : sortKey);
     const dateFormat = $derived(new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }));
     const snapshots = new Map<string, string>();
     let probeIndex = 0;
@@ -146,48 +157,27 @@
     function batch(operation: Operation) {
         if (selectedEntries.length) operations.show(operation, [...selectedEntries]);
     }
-    const dragType = "application/x-milo-drive-batch";
-    const singleDragType = "application/x-milo-drive";
     function dragTarget(node: HTMLElement, entry: Entry) {
         let item = entry;
-        function update(next: Entry) {
-            item = next;
-            node.draggable = !item.trashed;
-        }
+        function update(next: Entry) { item = next; node.draggable = !item.trashed; }
         update(entry);
-        const accepts = (event: DragEvent) => item.kind === "folder" && !item.trashed &&
-            !!event.dataTransfer && (event.dataTransfer.types.includes(dragType) || event.dataTransfer.types.includes(singleDragType));
         const start = (event: DragEvent) => {
-            if (!event.dataTransfer || item.trashed) { event.preventDefault(); return; }
-            const items = selected.includes(item.id) ? selectedEntries : [item];
-            const ids = items.filter(value => !value.trashed).map(value => value.id);
-            if (!ids.length) { event.preventDefault(); return; }
-            event.dataTransfer.effectAllowed = "move";
-            event.dataTransfer.setData(dragType, JSON.stringify(ids));
-            if (ids.length === 1) event.dataTransfer.setData(singleDragType, ids[0]);
+            if (item.trashed) { event.preventDefault(); return; }
+            startDriveDrag(event, (selected.includes(item.id) ? selectedEntries : [item]).filter(value => !value.trashed).map(value => value.id));
         };
         const over = (event: DragEvent) => {
-            if (!accepts(event) || !event.dataTransfer) return;
-            event.preventDefault();
-            event.dataTransfer.dropEffect = "move";
-            dropFolder = item.id;
+            if (item.kind === "folder" && !item.trashed && acceptDriveDrag(event)) dropFolder = item.id;
         };
         const leave = (event: DragEvent) => {
             if (event.relatedTarget instanceof Node && node.contains(event.relatedTarget)) return;
             if (dropFolder === item.id) dropFolder = "";
         };
         const drop = (event: DragEvent) => {
-            if (!accepts(event) || !event.dataTransfer) return;
-            event.preventDefault();
+            if (item.kind !== "folder" || item.trashed || !acceptDriveDrag(event)) return;
             event.stopPropagation();
             dropFolder = "";
-            try {
-                const raw = event.dataTransfer.getData(dragType);
-                const ids: unknown = raw ? JSON.parse(raw) : [event.dataTransfer.getData(singleDragType)];
-                if (!Array.isArray(ids) || !ids.length || ids.length > batchLimit ||
-                    !ids.every(id => typeof id === "string" && /^(yd:)?[0-9a-f]{32}$/.test(id))) return;
-                void moveDropped([...new Set<string>(ids)], item.id);
-            } catch { /* Ignore malformed drag payloads. */ }
+            const ids = readDriveDrag(event.dataTransfer);
+            if (ids.length) void moveDropped(ids, item.id, event.ctrlKey);
         };
         const end = () => { dropFolder = ""; };
         node.addEventListener("dragstart", start);
@@ -203,14 +193,11 @@
             node.removeEventListener("dragend", end);
         } };
     }
-    async function moveDropped(ids: string[], target: string) {
-        if (ids.some(id => id === target || rootFor(id) !== rootFor(target))) return;
+    async function moveDropped(ids: string[], target: string, copy = false) {
         error = "";
         try {
-            const items = await Promise.all(ids.map(id => client.entry(id)));
-            if (items.some(entry => entry.trashed || entry.parent === target ||
-                entry.id === target || rootFor(entry.id) !== rootFor(target))) return;
-            operations.show("move", items, target);
+            const plan = await planDriveDrop(client, ids, target, copy);
+            if (plan.entries.length) operations.show(plan.operation, plan.entries, target);
         } catch (cause) { error = errorLabel(cause, t); }
     }
     async function download(entry: Entry) {
@@ -227,7 +214,6 @@
         const scope = new AbortController();
         const loadPrefs = () => void client.preferences(scope.signal).then(value => {
             if (!scope.signal.aborted) {
-                if (!prefs || prefs.layout !== value.layout) layout = value.layout;
                 prefs = value;
                 foldersFirst = value.foldersFirst;
             }
@@ -239,9 +225,8 @@
         return () => { scope.abort(); probe?.abort(); release(); refresh(); clearInterval(timer); };
     });
     function refresh() { void entries.refresh(); }
-    function changeLayout(value: Layout) {
-        layout = value;
-    }
+    const allSelected = $derived(rows.length > 0 && selected.length === Math.min(rows.length, batchLimit));
+    function togglePage() { selected = allSelected ? [] : selectPage(rows, entry => entry.id, batchLimit); }
 </script>
 
 <section class="plugin-page plugin-stack" aria-label={t("title")}>
@@ -252,29 +237,32 @@
             navigate: () => { void client.open(item.id); } })) : []),
         ...(resourceKey(resource) && resource !== rootFor(resource) ? [{ id: resource, label: t(resourceKey(resource)!), current: true }] : []),
     ]} />
-    <TableToolbar label={t("view")} actions={refreshAction} filters={searchControl} view={viewControl}
-        columns={layout === "table" ? { columns, title: t("columns"), resetLabel: t("resetColumns"),
-            moveLabel: (title) => t("moveColumn") + " · " + title, hint: t("moveColumnHint") } : undefined} />
-    {#if writable}
-        <div class="plugin-row">
-            <Button variant="outline" onclick={() => operations.show("mkdir", [], resource)}>{t("newFolder")}</Button>
-            <Button variant="outline" onclick={upload}>{t("uploadFiles")}</Button>
-        </div>
-    {/if}
+    <Toolbar aria-label={t("actions")} class="drive-toolbar">
+        {#if writable}
+            <Button size="sm" onclick={() => operations.show("mkdir", [], resource)}>{t("newFolder")}</Button>
+            <Button size="sm" variant="outline" onclick={upload}>{t("uploadFiles")}</Button>
+        {/if}
+        <div class="drive-search">{@render searchControl()}</div>
+        <Button size="icon-sm" variant="ghost" aria-label={t("refresh")} title={t("refresh")} onclick={refresh}><RefreshIcon aria-hidden="true" /></Button>
+    </Toolbar>
     {#if error}<ErrorState message={error} />{/if}
-    <SelectionToolbar label={t("actions")} count={selectedEntries.length} limit={batchLimit}
-        selectedLabel={count => t("selectedItems") + ": " + count} selectLabel={t("selectAll")} clearLabel={t("clearSelection")}
-        selectPage={() => { selected = selectPage(rows, entry => entry.id, batchLimit); }}
-        clear={() => { selected = []; }} pageAvailable={rows.length > 0} disabled={entries.loading}
-        actions={batchActions} />
+    {#if selectedEntries.length}
+        <SelectionToolbar label={t("actions")} count={selectedEntries.length} limit={batchLimit}
+            selectedLabel={count => t("selectedItems") + ": " + count} selectLabel={t("selectAll")} clearLabel={t("clearSelection")}
+            selectPage={() => { selected = selectPage(rows, entry => entry.id, batchLimit); }}
+            clear={() => { selected = []; }} pageAvailable={rows.length > 0} disabled={entries.loading}
+            actions={batchActions} />
+    {:else if layout !== "table" && rows.length}
+        <div class="drive-select"><Checkbox checked={false} aria-label={t("selectAll")} onchange={togglePage} /><small>{t("selectAll")}</small></div>
+    {/if}
     {#if layout === "table"}
-    <DataTable {tableId} items={rows} columns={columns.visible} keyOf={(entry) => entry.id}
+    <DataTable {tableId} items={rows} columns={schema} keyOf={(entry) => entry.id}
         minWidth="32rem" aria-label={t("title")} sort={cloudSearch ? undefined : selectedSort} sortBy={columns.sortBy}
         page={{ page: entries, loading: t("loading"), failed: t("failed"), empty: t("empty"),
             searching: !!search.trim(), noResults: t(cloudSearch && entries.next ? "searchMoreHint" : "noResults"),
             retry: retryEntries, feedbackAfter: true,
             next: entries.next ? { label: t(cloudSearch ? "continueSearch" : "more"), load: entries.more } : undefined }}
-        selected={entry => selected.includes(entry.id)} selection={{ label: t("selectItem"), render: selectionCell }}
+        selected={entry => selected.includes(entry.id)} selection={{ label: t("selectAll"), render: selectionCell, header: selectionHeader }}
         actions={{ label: t("actions"), render: rowActions }}>
         {#snippet cell(entry, column)}
             {#if column.id === "name"}
@@ -331,8 +319,9 @@
     {/if}
 </section>
 <FileOperation bind:this={operations} {bridge} {client} {t} confirmTrash={prefs?.confirmTrash} />
+{#snippet selectionHeader()}<Checkbox aria-label={t("selectAll")} checked={allSelected} indeterminate={selected.length > 0 && !allSelected} disabled={!rows.length || entries.loading} onchange={togglePage} />{/snippet}
 {#snippet selectionCell(entry: Entry)}
-    <input type="checkbox" aria-label={t("selectItem") + " · " + entry.name}
+    <Checkbox aria-label={t("selectItem") + " · " + entry.name}
         checked={selected.includes(entry.id)} disabled={!selected.includes(entry.id) && selected.length >= batchLimit}
         onchange={() => { selected = toggleSelection(selected, entry.id, batchLimit); }} />
 {/snippet}
@@ -346,7 +335,6 @@
     {/if}
 {/snippet}
 {#snippet rowActions(entry: Entry)}<EntityActionMenu label={t("actions") + " · " + entry.name} actions={actions(entry)} />{/snippet}
-{#snippet refreshAction()}<Button variant="ghost" onclick={refresh}>{t("refresh")}</Button>{/snippet}
 {#snippet retryEntries()}<Button variant="outline" onclick={entries.retry}>{t("retry")}</Button>{/snippet}
 
 {#snippet nameCell(entry: Entry)}
@@ -368,13 +356,12 @@
 {#snippet searchControl()}<SearchInput value={search} label={t(cloud && global && writable ? "searchAll" : cloud ? "filterLoaded" : "filterInView")} clearLabel={t("clear")} maxlength={192} change={value => { search = value; }} />
     {#if writable}<FilterButton label={t("searchAll")} active={global} onclick={() => { global = !global; }} />{/if}
 {/snippet}
-{#snippet viewControl()}<ValueSelector label={t("view")} value={layout}
-    options={layouts.map(value => ({ value, label: t(value) }))} change={changeLayout} />{/snippet}
-
 <style>
+    .drive-search { display: flex; align-items: center; flex: 1; justify-content: flex-end; gap: var(--milo-space-2); min-inline-size: 0; flex-wrap: wrap; }
+    .drive-select { display: flex; align-items: center; gap: var(--milo-space-2); }
     .drive-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: var(--milo-space-3); }
     .drive-tile { min-inline-size: 0; display: grid; gap: var(--milo-space-1); padding: var(--milo-space-2);
-        border: 1px solid var(--milo-border, currentColor); border-radius: 0.5rem; }
+        border: var(--milo-border-width) solid var(--border); border-radius: var(--milo-radius-control); }
     .drive-tile-preview { display: block; inline-size: 100%; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
     .drive-tile-preview:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
     .drive-tile-info { display: flex; align-items: center; justify-content: space-between; gap: var(--milo-space-1); min-inline-size: 0; }

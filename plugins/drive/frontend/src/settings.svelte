@@ -5,12 +5,13 @@
     import { Input } from "@milo-platform/ui/input";
     import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { SettingsContent, SettingsGroup, SettingsRow } from "@milo-platform/ui/settings";
+    import { Checkbox } from "@milo-platform/ui/checkbox";
     import { Switch } from "@milo-platform/ui/switch";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState } from "@milo-platform/ui/loading-state";
     import { sizeLabel } from "../../shared/client";
-    import type { Account, Bridge, DesktopClient, Layout, Preferences } from "../../shared/desktop-client";
+    import { driveColumns, defaultDriveColumns, type DriveColumn, type SyncStatus, type Account, type Bridge, type DesktopClient, type Layout, type Preferences } from "../../shared/desktop-client";
     import { errorLabel } from "../../shared/desktop-presentation";
     import { translator, type Key, type Locale } from "../../shared/i18n";
 
@@ -18,6 +19,8 @@
     let t = $derived(translator(locale));
     let account = $state.raw<Account>();
     let settings = $state.raw<Preferences>();
+    let syncStatus = $state.raw<SyncStatus>();
+    const syncLabels = { idle: "syncIdle", waiting: "syncWaiting", scanning: "syncScanning", paused: "syncPaused", complete: "syncComplete" } as const;
     let clientID = $state("");
     let code = $state("");
     let clientSecret = $state("");
@@ -52,7 +55,35 @@
         code = ""; address = ""; auth = false;
         await refresh();
     }
-    onMount(() => { void run(refresh); return bridge.onDataChanged(() => { if (!busy) void run(refresh); }); });
+    function toggleColumn(id: DriveColumn, checked: boolean) {
+        if (!settings || id === "name") return;
+        const columns = settings.columns ?? defaultDriveColumns;
+        void patch({ columns: checked ? [...columns, id] : columns.filter(column => column !== id) });
+    }
+    function moveColumn(id: DriveColumn, delta: number) {
+        if (!settings) return;
+        const columns = [...(settings.columns ?? defaultDriveColumns)];
+        const index = columns.indexOf(id);
+        const target = index + delta;
+        if (index < 1 || target < 1 || target >= columns.length) return;
+        [columns[index], columns[target]] = [columns[target], columns[index]];
+        void patch({ columns });
+    }
+    onMount(() => {
+        const scope = new AbortController();
+        let pending = false;
+        async function poll() {
+            if (pending || document.hidden || account?.status !== "connected") return;
+            pending = true;
+            try { const value = await client.syncStatus(scope.signal); if (!scope.signal.aborted) syncStatus = value; }
+            catch { /* Account settings report connection problems. */ }
+            finally { pending = false; }
+        }
+        void run(refresh).then(poll);
+        const release = bridge.onDataChanged(() => { if (!busy) void run(refresh); });
+        const timer = setInterval(() => { void poll(); }, 5000);
+        return () => { scope.abort(); clearInterval(timer); release(); };
+    });
 </script>
 
 <SettingsContent>
@@ -108,6 +139,17 @@
                 </form>
             {/if}
         </SettingsGroup>
+        {#if currentAccount.status === "connected" && syncStatus}
+            <SettingsGroup title={t("syncTitle")}>
+                <SettingsRow>
+                    <strong>{t(syncLabels[syncStatus.state])}</strong>
+                    <p>{t("syncPages")}: {syncStatus.pages}</p>
+                    {#if syncStatus.capped}<p>{t("syncCapped")}</p>{/if}
+                    {#if syncStatus.lastComplete}<p>{t("syncLastComplete")}: {new Date(syncStatus.lastComplete).toLocaleString(locale)}</p>{/if}
+                    {#if syncStatus.error}<p>{syncStatus.error}</p>{/if}
+                </SettingsRow>
+            </SettingsGroup>
+        {/if}
         <SettingsGroup title={t("transfers")}>
             <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); void patch({ downloadDir: path.trim() }); }}>
                 <FormField label={t("downloadFolder")} required disabled={busy}>
@@ -129,6 +171,25 @@
             {@render option("foldersFirst", currentSettings.foldersFirst, (checked) => patch({ foldersFirst: checked }))}
             {@render option("images", currentSettings.images, (checked) => patch({ images: checked }))}
             {@render option("restoreFolder", currentSettings.restoreFolder, (checked) => patch({ restoreFolder: checked }))}
+        </SettingsGroup>
+        <SettingsGroup title={t("columns")}>
+            {@const visible = currentSettings.columns ?? defaultDriveColumns}
+            {#each [...visible, ...driveColumns.filter(id => !visible.includes(id))] as id (id)}
+                <SettingsRow>
+                    <label class="plugin-row"><Checkbox checked={visible.includes(id)} disabled={busy || id === "name"}
+                        onchange={(event) => toggleColumn(id, event.currentTarget.checked)} />{t(id)}</label>
+                    {#snippet actions()}
+                        {#if id !== "name" && visible.includes(id)}
+                            <Button size="icon-sm" variant="ghost" disabled={busy || visible.indexOf(id) <= 1} aria-label={t("moveColumn") + " · " + t(id) + " ↑"} onclick={() => moveColumn(id, -1)}>↑</Button>
+                            <Button size="icon-sm" variant="ghost" disabled={busy || visible.indexOf(id) === visible.length - 1} aria-label={t("moveColumn") + " · " + t(id) + " ↓"} onclick={() => moveColumn(id, 1)}>↓</Button>
+                        {/if}
+                    {/snippet}
+                </SettingsRow>
+            {/each}
+            <SettingsRow>
+                {t("resetColumns")}
+                {#snippet actions()}<Button variant="outline" disabled={busy} onclick={() => patch({ columns: [...defaultDriveColumns] })}>{t("resetColumns")}</Button>{/snippet}
+            </SettingsRow>
         </SettingsGroup>
         <SettingsGroup title={t("advanced")}>
             {@render option("confirmTrash", currentSettings.confirmTrash, (checked) => patch({ confirmTrash: checked }))}
