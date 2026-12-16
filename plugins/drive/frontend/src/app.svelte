@@ -5,6 +5,8 @@
     import Surface from "@milo-platform/plugin-ui/ui/surface.svelte";
     import Inspector from "./inspector.svelte";
     import Browser from "../../shared/browser.svelte";
+    import CloudBrowser from "./cloud-browser.svelte";
+    import { isCloud } from "../../shared/desktop-client";
     import FolderDialog from "./folder-dialog.svelte";
     import { driveClient, owner } from "../../shared/client";
     import { translator } from "../../shared/i18n";
@@ -18,6 +20,8 @@
     {#snippet children(bridge, locale)}
         {#if bridge.surface.id === owner + ".inspector"}
             <Inspector {bridge} {locale} resource={resources[0]?.resource} />
+        {:else if bridge.surface.kind === "editor" && isCloud(bridge.surface.resource ?? "")}
+            <CloudBrowser {bridge} {locale} resource={bridge.surface.resource ?? "yandex"} columnStorage={bridge.columnStorage} />
         {:else if bridge.surface.kind === "editor"}
             {@const client = driveClient(bridge, (id, version, signal) => bridge.saveFile(owner + ".version-file", id, { version }, signal))}
             <Browser {client} {locale} resource={bridge.surface.resource} onTitle={bridge.setResourceTitle} onDataChanged={bridge.onDataChanged} columnStorage={bridge.columnStorage} />
