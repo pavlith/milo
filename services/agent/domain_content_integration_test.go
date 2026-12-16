@@ -58,11 +58,11 @@ func TestAgentContextWithTaskAndDriveProviders(t *testing.T) {
 	}
 
 	const notes = "Review the artifact signature"
-	const hidden = "File body must stay in Drive"
+	const fileText = "Approved release checklist body"
 	const filename = "Release checklist.txt"
 	upload := strings.Repeat("c", 32)
-	action(drive, file.Owner+".upload-begin", drivebackend.Upload{ID: upload, Entry: file.ID, Name: filename, Size: len(hidden), MIME: "text/plain"})
-	action(drive, file.Owner+".upload-write", drivebackend.UploadBlock{ID: upload, Data: base64.StdEncoding.EncodeToString([]byte(hidden))})
+	action(drive, file.Owner+".upload-begin", drivebackend.Upload{ID: upload, Entry: file.ID, Name: filename, Size: len(fileText), MIME: "text/plain"})
+	action(drive, file.Owner+".upload-write", drivebackend.UploadBlock{ID: upload, Data: base64.StdEncoding.EncodeToString([]byte(fileText))})
 	action(drive, file.Owner+".upload-finish", drivebackend.EntryID{ID: upload})
 	action(tasks, task.Owner+".save", taskbackend.Task{Ref: taskbackend.Ref{ID: task.ID}, Title: "Release task", Notes: notes, Status: "doing", Priority: "high"})
 	action(tasks, task.Owner+".relation-add", taskbackend.RelationChange{TaskID: task.ID, Relation: taskbackend.Relation{
@@ -132,15 +132,15 @@ func TestAgentContextWithTaskAndDriveProviders(t *testing.T) {
 		}
 		last := payload.Messages[len(payload.Messages)-1].Content
 		if err := json.Unmarshal([]byte(last), &tool); err != nil || tool.Status != "content_read" ||
-			len(tool.Context.Graph.Edges) != 1 || len(tool.Context.Contents) != 2 || strings.Contains(last, hidden) {
+			len(tool.Context.Graph.Edges) != 1 || len(tool.Context.Contents) != 2 || !strings.Contains(last, fileText) {
 			t.Errorf("unexpected cross-plugin model payload: %s (%v)", last, err)
 		} else {
 			taskContent, fileContent := tool.Context.Contents[0], tool.Context.Contents[1]
 			if taskContent.Ref != task || taskContent.FragmentID != "task" || taskContent.Revision != "1" || !strings.Contains(taskContent.Text, notes) {
 				t.Errorf("unexpected task fragment: %+v", taskContent)
 			}
-			if fileContent.Ref != file || fileContent.FragmentID != "entry-metadata" || fileContent.Revision != "1" || !fileContent.Partial ||
-				!strings.Contains(fileContent.Text, filename) || !strings.Contains(fileContent.Text, "body: unsupported") {
+			if fileContent.Ref != file || fileContent.FragmentID != "file-text" || fileContent.Revision != "1" || fileContent.Partial ||
+				!strings.Contains(fileContent.Text, filename) || !strings.Contains(fileContent.Text, fileText) {
 				t.Errorf("unexpected Drive fragment: %+v", fileContent)
 			}
 		}
@@ -158,7 +158,7 @@ func TestAgentContextWithTaskAndDriveProviders(t *testing.T) {
 	workbench := &Workbench{endpoint: server.URL, model: "local-test", client: server.Client(), knowledge: svc}
 	reply, err := workbench.Complete(ctx, string(payload))
 	check(err)
-	if !strings.Contains(reply, notes) || !strings.Contains(reply, filename) || strings.Contains(reply, hidden) {
+	if !strings.Contains(reply, notes) || !strings.Contains(reply, filename) || !strings.Contains(reply, fileText) {
 		t.Fatalf("unexpected local receipt: %s", reply)
 	}
 }

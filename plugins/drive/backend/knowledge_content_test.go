@@ -24,7 +24,7 @@ func TestDriveKnowledgeContent(t *testing.T) {
 	}
 	must(t, backend.Activate(ctx, nil, protocol.Init{ID: ID}))
 	must(t, store.Folder(ctx, Location{Ref: Ref{ID: folderID}, Name: "Проекты"}))
-	body := "PRIVATE BODY"
+	body := "Approved text"
 	must(t, store.BeginUpload(ctx, Upload{ID: stageID, Entry: fileID, Parent: folderID, Name: "Notes.txt", Size: len(body), MIME: `text/plain; name="hidden"`}))
 	must(t, store.WriteBlock(ctx, UploadBlock{stageID, 0, base64.StdEncoding.EncodeToString([]byte(body))}))
 	must(t, store.FinishUpload(ctx, EntryID{stageID}))
@@ -60,9 +60,16 @@ func TestDriveKnowledgeContent(t *testing.T) {
 
 	file, err := readContent(request)
 	must(t, err)
-	want := "body: unsupported\nname: Notes.txt\nkind: file\nsize: 12 bytes\nMIME: text/plain"
-	if !file.Supported || file.FragmentID != "entry-metadata" || !file.Partial || file.Text != want {
+	want := "name: Notes.txt\nkind: file\nsize: 13 bytes\nMIME: text/plain\n\n" + body
+	if !file.Supported || file.FragmentID != "file-text" || file.Partial || file.Text != want {
 		t.Fatalf("unexpected file projection: %+v", file)
+	}
+	boundedRequest := request
+	boundedRequest.MaxBytes = 16
+	bounded, err := readContent(boundedRequest)
+	must(t, err)
+	if !bounded.Partial || len(bounded.Text) > boundedRequest.MaxBytes {
+		t.Fatalf("unbounded file excerpt: %+v", bounded)
 	}
 	must(t, store.Move(ctx, Location{Ref: Ref{ID: fileID, Revision: 1}, Parent: folderID, Name: "Moved.txt"}))
 	assertCode(request, protocol.Unavailable)
@@ -95,4 +102,28 @@ func TestDriveKnowledgeContent(t *testing.T) {
 	assertCode(request, protocol.Unavailable)
 	must(t, backend.Deactivate(ctx))
 	assertCode(request, protocol.Unavailable)
+}
+
+func TestKnowledgeTextMediaAndEncoding(t *testing.T) {
+	for _, tc := range []struct {
+		media, raw, want string
+		supported bool
+	}{
+		{"text/plain", "\ufeffИтог\r\nготов", "Итог\nготов", true},
+		{"text/markdown", "# Heading", "# Heading", true},
+		{"text/csv", "a,b\n1,2", "a,b\n1,2", true},
+		{"application/json", "{\"a\":1}", "{\"a\":1}", true},
+		{"application/xml", "<a>text</a>", "<a>text</a>", true},
+		{"text/x-go", "package main", "package main", true},
+		{"text/html", "<html><head><title>hidden</title></head><body><p>visible &amp; text</p><script>hidden</script><style>hidden</style></body></html>", "visible & text", true},
+		{"application/octet-stream", "pretend text", "", false},
+		{"application/pdf", "%PDF-1.7", "", false},
+		{"text/plain", "\x00binary", "", false},
+		{"text/plain", "\xff", "", false},
+	} {
+		got, ok := decodeKnowledgeText([]byte(tc.raw), knowledgeTextMedia(tc.media))
+		if ok != tc.supported || got != tc.want {
+			t.Errorf("%s: got %q %t, want %q %t", tc.media, got, ok, tc.want, tc.supported)
+		}
+	}
 }

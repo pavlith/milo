@@ -10,9 +10,8 @@ import (
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
-// Drive exports selected local metadata only. An upload's MIME declaration
-// does not establish that its contents are safe to project. This operation
-// never opens file bytes, contacts a cloud provider, or reads child resources.
+// Drive exports selected local metadata and explicitly approved local text.
+// This operation never contacts a cloud provider or reads child resources.
 func knowledgeContent(s *Store, ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
 	var request protocol.ResourceContentRequest
 	if protocol.Decode(input, &request) != nil || !request.Valid() ||
@@ -29,10 +28,30 @@ func knowledgeContent(s *Store, ctx context.Context, input json.RawMessage) (pro
 
 	isFile := entry.Kind == "file"
 	text := fmt.Sprintf("name: %s\nkind: %s", entry.Name, entry.Kind)
+	fragmentID, partial := "entry-metadata", isFile
 	if isFile {
-		text = fmt.Sprintf("body: unsupported\n%s\nsize: %d bytes\nMIME: %s", text, entry.Size, entry.MIME)
+		text = fmt.Sprintf("%s\nsize: %d bytes\nMIME: %s", text, entry.Size, entry.MIME)
+		body, supported, err := s.knowledgeFileText(ctx, entry)
+		if err != nil {
+			return protocol.IntegrationResult{}, err
+		}
+		if supported {
+			fragmentID, partial = "file-text", false
+			text += "\n\n" + body
+		} else {
+			text = "body: unsupported\n" + text
+		}
 	}
-	result, ok := protocol.BoundResourceFragment(request, "entry-metadata", text, isFile)
+	// The version bytes are immutable, but entry visibility and the current
+	// revision may change while reading. Recheck even for metadata fallback.
+	after, err := s.Get(ctx, request.Ref.ID)
+	if err != nil {
+		return protocol.IntegrationResult{}, err
+	}
+	if after != entry || ctx.Err() != nil {
+		return protocol.IntegrationResult{}, local.Unavailable()
+	}
+	result, ok := protocol.BoundResourceFragment(request, fragmentID, text, partial)
 	if !ok {
 		return protocol.IntegrationResult{}, local.Invalid()
 	}
