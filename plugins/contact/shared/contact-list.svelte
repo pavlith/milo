@@ -6,7 +6,7 @@
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { LoadingState, Skeleton } from "@milo-platform/ui/loading-state";
     import { SelectionToolbar } from "@milo-platform/view/selection-toolbar";
-    import { clearSelection, reconcileSelection, resolveSelection, selectedCount, selectPage, singleSelectedResource } from "@milo-platform/view/selection";
+    import { clearSelection, reconcileSelection, resolveSelection, selectedCount, selectPage, singleSelectedResource, toggleSelection as toggleSelectedKey } from "@milo-platform/view/selection";
     import { onMount, tick, untrack } from "svelte";
     import type { HTMLButtonAttributes } from "svelte/elements";
     import { Button, buttonVariants } from "@milo-platform/ui/button";
@@ -26,6 +26,7 @@
     import BuildingIcon from "@lucide/svelte/icons/building-2";
     import CheckSquareIcon from "@lucide/svelte/icons/square-check";
     import PencilIcon from "@lucide/svelte/icons/pencil";
+    import RefreshIcon from "@lucide/svelte/icons/refresh-cw";
     import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
     import PlusIcon from "@lucide/svelte/icons/plus";
     import SettingsIcon from "@lucide/svelte/icons/sliders-horizontal";
@@ -74,7 +75,6 @@
     let canGroup = $derived(groups.length > 0 && !scope.group);
     let desktopTable = $derived(!mobile && layout === "table" && section !== "groups" && !missingGroup);
     let filters = $derived([
-        ...(!mobile && view.search.trim() ? [{ id: "search", label: view.search.trim(), clear: () => { view.search = ""; } }] : []),
         ...(!scope.kind && view.kind ? [{ id: "kind", label: t(view.kind), clear: () => { view.kind = ""; } }] : []),
         ...(!scope.favorite && view.favorite ? [{ id: "favorite", label: t("favorites"), clear: () => { view.favorite = false; } }] : []),
         ...(view.organization ? [{ id: "organization", label: organizationName || t("organization"),
@@ -95,6 +95,7 @@
     let menu: ActionMenu;
     let surface: HTMLElement;
     const selectionLimit = 24;
+    let selectionTrigger = $state<HTMLButtonElement | null>(null);
     let menuGroups = $derived.by((): ActionGroup[] => {
         const item = menuItem;
         if (!item) return [];
@@ -234,8 +235,7 @@
     }
     function resetFilters() {
         view = { ...viewFor(section), sort: view.sort };
-        if (mobile || filtersOpen) searchInput?.focus();
-        else filterTrigger?.focus();
+        if (mobile || !filtersOpen) searchInput?.focus();
     }
     function clearFilter(clear: () => void) {
         clear();
@@ -284,6 +284,10 @@
         selectMode = !selectMode;
         selection = clearSelection();
         inspected = undefined;
+    }
+    function finishSelection() {
+        toggleSelection();
+        if (!mobile) (list.items.length ? selectionTrigger : searchInput)?.focus();
     }
     async function launch(operation: () => Promise<void>) {
         failed = false;
@@ -335,15 +339,23 @@
 </script>
 
 <section class={["plugin-page contact-directory", mobile && "plugin-mobile", desktopTable && "contact-directory-table"]} aria-label={t("contacts")} tabindex="-1" bind:this={surface}>
-    {#if mobile || (!desktopTable && section !== "groups" && !missingGroup)}
-        <Toolbar aria-label={t("contacts")} class={["contact-toolbar", mobile && "contact-toolbar-mobile"]}>
-            {#if mobile}
-                <ContactsTabs {t} active={section} change={switchSection} groupName={sectionGroup?.name} mobile />
-                {#if section !== "groups" && !missingGroup}{@render directoryActions()}{@render searchControl()}{/if}
-            {:else}
-                {@render directoryActions()}
+    {#if mobile}
+        <Toolbar aria-label={t("contacts")} class="contact-toolbar contact-toolbar-mobile">
+            <ContactsTabs {t} active={section} change={switchSection} groupName={sectionGroup?.name} mobile />
+            {#if section !== "groups" && !missingGroup}
+                <div class="contact-directory-actions">
+                    {@render directoryFilters()}
+                    {@render directoryOptions()}
+                    {@render newContact()}
+                </div>
+                <div class="contact-search">{@render searchControl()}</div>
             {/if}
         </Toolbar>
+    {:else if section !== "groups" && !missingGroup}
+        <DirectoryToolbar label={t("actions")} class="contact-toolbar" primary={newContact} search={searchControl}
+            filters={directoryFilters} view={directoryOptions} actions={directoryActions}
+            columns={desktopTable ? { columns, title: t("columns"), resetLabel: t("resetColumns"),
+                moveLabel: (title) => t("moveColumn", title), hint: t("moveColumnHint") } : undefined} />
     {/if}
     {#if failed}<ErrorState class="contact-directory-feedback" message={t("actionFailed")} />{/if}
     {#if groupError}
@@ -373,12 +385,14 @@
         {#if selectMode}
             <div class="contact-selection">
                 <SelectionToolbar label={t("bulk")} count={selectedCount(selection)} limit={selectionLimit}
-                    selectedLabel={(count) => t("selected") + " " + count} selectLabel={t("selectPage")} clearLabel={t("clear")}
+                    selectedLabel={(count) => t("selected") + " " + count}
+                    selectLabel={mobile ? t("selectPage") : t("selectFirst", Math.min(list.items.length, selectionLimit))}
+                    clearLabel={t("clear")}
                     pageAvailable={!!list.items.length} {busy}
                     selectPage={() => { selection = selectPage(list.items, (item) => item.id, selectionLimit); }}
                     clear={() => { selection = clearSelection(); }}>
                     {#snippet actions(disabled)}
-                        <Button variant="ghost" onclick={toggleSelection}>{t("done")}</Button>
+                        <Button variant="ghost" disabled={!mobile && busy} onclick={finishSelection}>{t(mobile ? "done" : "exitSelection")}</Button>
                         <Button variant="outline" {disabled} onclick={() => batch("favorite", selected())}>{t("favorite")}</Button>
                         <Button variant="outline" {disabled} onclick={() => batch("unfavorite", selected())}>{t("unfavorite")}</Button>
                         {#if groups.length}
@@ -403,7 +417,7 @@
                     sort={tableSort} sortBy={({ direction }) => setSort(direction === "ascending" ? "name" : "reverse")}
                     selected={(item) => selection.includes(item.id)}
                     selection={selectMode ? { label: t("select"), render: selectItem } : undefined}
-                    actions={{ label: t("actions"), render: itemActions, header: directoryActions }}>
+                    actions={{ label: t("actions"), render: itemActions, width: "var(--contact-table-actions-width)" }}>
                     {#snippet cell(item, column)}
                         {#if column.id === "name"}{@render openItem(item)}
                         {:else}
@@ -431,10 +445,8 @@
 </section>
 
 {#snippet searchControl()}
-    <div class="contact-search">
-        <SearchInput bind:ref={searchInput} value={view.search} label={t(mobile ? "filterContacts" : "filterInView")} clearLabel={t("clearSearch")} maxlength={192}
-            change={(value) => { view.search = value; }} />
-    </div>
+    <SearchInput bind:ref={searchInput} value={view.search} label={t(mobile ? "filterContacts" : "filterInView")} clearLabel={t("clearSearch")} maxlength={192}
+        change={(value) => { view.search = value; }} />
 {/snippet}
 
 {#snippet resetFilterAction()}
@@ -442,23 +454,18 @@
 {/snippet}
 
 {#snippet directoryActions()}
-    {#if mobile}
-        <div class="contact-directory-actions">
-            {@render directoryFilters()}
-            {@render directoryOptions()}
-            {@render newContact()}
-        </div>
-    {:else}
-        <DirectoryToolbar label={t("actions")} filters={directoryFilters} actions={directoryOptions} compact={desktopTable}
-            columns={desktopTable ? { columns, title: t("columns"), resetLabel: t("resetColumns"),
-                moveLabel: (title) => t("moveColumn", title), hint: t("moveColumnHint") } : undefined} />
-    {/if}
+    <Button bind:ref={selectionTrigger} variant="ghost" size="icon" aria-label={t("select")} title={t("select")}
+        aria-pressed={selectMode} disabled={busy || (!list.items.length && !selectMode)} onclick={toggleSelection}>
+        <CheckSquareIcon aria-hidden="true" />
+    </Button>
+    <Button variant="ghost" size="icon" aria-label={t("reload")} title={t("reload")} disabled={list.loading} onclick={refresh}>
+        <RefreshIcon aria-hidden="true" />
+    </Button>
 {/snippet}
 
 {#snippet directoryFilters()}
         {#if !scope.kind || !scope.favorite || canGroup || (!mobile && scope.kind !== "organization")}
             <FilterPopover bind:open={filtersOpen} bind:ref={filterTrigger} label={t("filters")} count={filters.length} class="contact-popover">
-                    {#if !mobile}{@render searchControl()}{/if}
                     {#if !scope.kind}
                         <ValueSelector label={t("kind")} value={view.kind} change={(kind) => { view.kind = kind; if (kind === "organization") view.organization = undefined; }}
                             options={[{ value: "", label: t("everyone") }, { value: "person", label: t("person") }, { value: "organization", label: t("organization") }]} />
@@ -505,11 +512,13 @@
                 {#if (mobile || layout === "list") && !view.kind}
                     <label class="contact-toggle"><Checkbox bind:checked={grouped} /> {t("grouped")}</label>
                 {/if}
-                <Button variant="ghost" disabled={!list.items.length && !selectMode} aria-pressed={selectMode}
-                    onclick={() => { toggleSelection(); optionsOpen = false; }}>
-                    <CheckSquareIcon aria-hidden="true" />{t(selectMode ? "done" : "select")}
-                </Button>
-                <Button variant="ghost" disabled={list.loading} onclick={() => { refresh(); optionsOpen = false; }}>{t("reload")}</Button>
+                {#if mobile}
+                    <Button variant="ghost" disabled={!list.items.length && !selectMode} aria-pressed={selectMode}
+                        onclick={() => { toggleSelection(); optionsOpen = false; }}>
+                        <CheckSquareIcon aria-hidden="true" />{t(selectMode ? "done" : "select")}
+                    </Button>
+                    <Button variant="ghost" disabled={list.loading} onclick={() => { refresh(); optionsOpen = false; }}>{t("reload")}</Button>
+                {/if}
             </Popover.Content>
         </Popover.Root>
 {/snippet}
@@ -542,7 +551,13 @@
 
 {#snippet openItem(item: Summary)}
     {#snippet rowButton(props: HTMLButtonAttributes = {})}
-        <button {...props} class="ui-focus contact-open" type="button" title={mobile ? undefined : item.name} onclick={() => openDetails(item)}>
+        <button {...props} class="ui-focus contact-open" type="button" title={mobile ? undefined : item.name}
+            aria-pressed={!mobile && selectMode ? selection.includes(item.id) : undefined}
+            onclick={() => {
+                if (!mobile && selectMode) {
+                    if (!busy) selection = toggleSelectedKey(selection, item.id, selectionLimit);
+                } else void openDetails(item);
+            }}>
             <ContactPresenter value={item} desktop={!mobile} showDetails={!desktopTable} secondary={mobile ? item.email || item.phone : undefined} />
             {#if desktopTable}
                 <span class="contact-compact-details">

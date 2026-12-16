@@ -74,6 +74,8 @@
     "selectContact": "Select contact",
     "clear": "Clear selection",
     "selectPage": "Select visible",
+    "selectFirst": "Select first {0}",
+    "exitSelection": "Exit selection mode",
     "selected": "Selected",
     "actions": "Actions",
     "favorite": "Add to favorites",

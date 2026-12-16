@@ -31,6 +31,8 @@ Use functional types for data and capabilities, variants for appearance and inde
 
 For paginated workspaces, build a `CollectionView` from the plugin SDK. Compose its toolbar using the shared Toolbar and SearchInput, and use the domain’s paged state and keyed list, table or board. `CollectionView` handles feedback order and the load-more action. Place search input where its query scope is clear. Use `ObjectSearchBox` for independent pickers, with asynchronous cancellation and keyboard access to results. Keep global and command search in the Workbench Command Center.
 
+On desktop, Contacts and Drive use a persistent DirectoryToolbar above the results for search, filters and directory actions. Table headers own column sorting and optional selection controls. In selection mode, activating a resource name toggles that resource. The bulk toolbar shows how many loaded results its select action will pick within the limit and provides separate controls to clear the selection and exit the mode.
+
 
 - Toolbar provides wrapping groups, spacing, search and caller-provided overflow. Use `variant="chrome"` for fixed Workbench rails: it does not wrap or override explicit control sizes, and the caller owns horizontal overflow. Use localized names for groups and icon actions. SelectionToolbar in `view/selection-toolbar` composes it for bounded page selection and bulk actions; consumers own limits and selected keys.
 - Use NavigationItem with native disclosure controls, SectionHeader for optional actions and counters, and Breadcrumbs for caller-owned navigation. Keep Workbench editor headers and plugin-specific actions distinct.

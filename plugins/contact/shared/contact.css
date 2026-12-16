@@ -8,17 +8,13 @@
     grid-template-columns: minmax(0, 1fr);
     padding: var(--milo-space-4) var(--milo-space-6);
 }
-/* The desktop table owns the header row; do not reserve a second toolbar. */
 .contact-directory-table {
     padding: 0;
-    gap: var(--milo-space-2);
 }
-.contact-directory-table > :is(.contact-filter-chips, .contact-selection, .contact-directory-feedback, .contact-status, .contact-load-more) {
+.contact-directory-table > :is(.contact-toolbar, .contact-filter-chips, .contact-selection, .contact-directory-feedback, .contact-status, .contact-load-more) {
     margin-inline: var(--milo-space-6);
 }
-.contact-directory-table > :is(.contact-filter-chips, .contact-selection, .contact-directory-feedback) {
-    margin-block-start: var(--milo-space-2);
-}
+.contact-directory-table > .contact-toolbar { margin-block-start: var(--milo-space-4); }
 .contact-toolbar { min-inline-size: 0; }
 .contact-search { flex: 1 1 9rem; min-inline-size: 0; max-inline-size: 24rem; }
 .contact-directory-actions {
@@ -53,7 +49,6 @@
     font-size: var(--milo-text-caption);
     border: var(--milo-border-width) solid var(--border);
 }
-.contact-popover .contact-search { flex: none; width: 100%; max-inline-size: none; }
 .contact-empty {
     justify-self: center;
     padding: clamp(2rem, 11cqi, 6rem) var(--milo-space-4);
@@ -77,7 +72,10 @@
     color: inherit;
     cursor: pointer;
 }
-.contact-table { table-layout: fixed; }
+.contact-table {
+    --contact-table-actions-width: calc(var(--milo-control) + var(--milo-icon-size) + 2 * var(--milo-space-2) + var(--milo-space-6));
+    table-layout: fixed;
+}
 .contact-directory-table .contact-table thead th {
     block-size: calc(var(--milo-row) + var(--milo-space-2));
     padding-block: var(--milo-space-1);
@@ -98,12 +96,8 @@
     justify-content: flex-start;
 }
 .contact-table th.contact-table-name[aria-sort] .sort-button { color: var(--foreground); }
-.contact-table th.actions-control {
-    width: calc(3 * var(--milo-control) + var(--milo-space-6) + var(--milo-space-3) + 2 * var(--milo-space-2));
-}
 .contact-table th.selection-control { width: calc(var(--milo-control) + var(--milo-space-3)); font-size: 0; }
 .contact-table td.selection-control { text-align: center; }
-.contact-table .contact-directory-actions { gap: var(--milo-space-2); justify-content: flex-end; color: var(--foreground); }
 .contact-directory-table .contact-table tr > :first-child { padding-inline-start: var(--milo-space-6); }
 .contact-directory-table .contact-table tr > :last-child { padding-inline-end: var(--milo-space-6); }
 .contact-table tr > td {
@@ -307,6 +301,7 @@
     .contact-create[data-slot="button"] { inline-size: var(--milo-control); padding-inline: 0; }
     .contact-table :is(.contact-email, col[data-column-id="email"]) { display: none; }
     .contact-table th.contact-table-name { width: auto; }
+    .contact-table { --contact-table-actions-width: calc(var(--milo-control) + var(--milo-icon-size) + 2 * var(--milo-space-2) + var(--milo-space-3)); }
     .contact-compact-details:has(.contact-compact-email) { display: grid; }
     .contact-compact-details > .contact-compact-email { display: block; }
     .contact-directory-table .contact-table tr > :first-child { padding-inline-start: var(--milo-space-3); }

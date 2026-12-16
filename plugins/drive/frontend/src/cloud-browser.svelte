@@ -43,6 +43,8 @@
     let global = $state(false);
     let filterOpen = $state(false);
     let filterTrigger = $state<HTMLButtonElement | null>(null);
+    let searchInput = $state<HTMLInputElement | null>(null);
+    let selectionTrigger = $state<HTMLButtonElement | null>(null);
     let selectMode = $state(false);
     let path = $state.raw<PathItem[]>([]);
     const cloud = $derived(isCloud(resource));
@@ -57,12 +59,15 @@
     const writable = $derived(!trash && resource !== cloudShared && resource !== cloudRecent);
     const cloudSearch = $derived(cloud && writable && global && !!search.trim());
     const filters = $derived([
-        ...(search.trim() ? [{ id: "search", label: search.trim(), clear: () => { search = ""; } }] : []),
         ...(writable && global ? [{ id: "scope", label: t("searchAll"), clear: () => { global = false; } }] : []),
     ]);
-    function resetFilters() { search = ""; global = false; if (!filterOpen) filterTrigger?.focus(); }
+    function resetFilters() { search = ""; global = false; if (!filterOpen) searchInput?.focus(); }
     function clearFilter(clear: () => void) { clear(); filterTrigger?.focus(); }
     function toggleSelectMode() { selectMode = !selectMode; if (!selectMode) selected = []; }
+    function finishSelection() {
+        toggleSelectMode();
+        (rows.length ? selectionTrigger : searchInput)?.focus();
+    }
     const tableId = $derived(cloud ? "drive.cloud" : "drive.local");
     const schema = $derived<TableColumn[]>((prefs?.columns ?? defaultDriveColumns).map(id => ({
         id, title: t(id), sortable: !cloudSearch && !(cloud && id === "type"),
@@ -281,8 +286,10 @@
         return () => { scope.abort(); probe?.abort(); release(); refresh(); clearInterval(timer); };
     });
     function refresh() { void entries.refresh(); }
-    const allSelected = $derived(rows.length > 0 && selected.length === Math.min(rows.length, batchLimit));
-    function togglePage() { selected = allSelected ? [] : selectPage(rows, entry => entry.id, batchLimit); }
+    const firstKeys = $derived(selectPage(rows, entry => entry.id, batchLimit));
+    const firstSelected = $derived(firstKeys.length > 0 && firstKeys.every(id => selected.includes(id)));
+    const selectLabel = $derived(t("selectFirst", firstKeys.length));
+    function togglePage() { selected = firstSelected ? [] : firstKeys; }
 </script>
 
 <section class="plugin-page plugin-stack drive-directory" class:drop-target={dropCurrent} use:currentDropTarget aria-label={t("title")}>
@@ -293,18 +300,16 @@
             navigate: () => { void client.open(item.id); } })) : []),
         ...(resourceKey(resource) && resource !== rootFor(resource) ? [{ id: resource, label: t(resourceKey(resource)!), current: true }] : []),
     ]} />
-    {#if writable || layout !== "table"}
-        <DirectoryToolbar label={t("actions")} primary={writable ? primaryActions : undefined}
-            filters={layout !== "table" ? directoryFilters : undefined} actions={layout !== "table" ? directoryActions : undefined} />
-    {/if}
+    <DirectoryToolbar label={t("actions")} primary={writable ? primaryActions : undefined} search={searchControl}
+        filters={writable ? directoryFilters : undefined} actions={directoryActions} />
     {#if filters.length}<FilterChips label={t("filters")} {filters} removeLabel={label => t("removeFilter") + " · " + label}
         resetLabel={t("resetFilters")} reset={resetFilters} onRemove={clearFilter} />{/if}
     {#if error}<ErrorState message={error} />{/if}
     {#if selectMode}
         <div class="drive-selection">
             <SelectionToolbar label={t("actions")} count={selectedEntries.length} limit={batchLimit}
-                selectedLabel={count => t("selectedItems") + ": " + count} selectLabel={t("selectAll")} clearLabel={t("clearSelection")}
-                selectPage={() => { selected = selectPage(rows, entry => entry.id, batchLimit); }}
+                selectedLabel={count => t("selectedItems") + ": " + count} {selectLabel} clearLabel={t("clearSelection")}
+                selectPage={() => { selected = firstKeys; }}
                 clear={() => { selected = []; }} pageAvailable={rows.length > 0} disabled={entries.loading}
                 actions={batchActions} />
         </div>
@@ -316,8 +321,8 @@
             searching: !!search.trim(), noResults: t(entries.next ? "searchMoreHint" : "noResults"),
             retry: retryEntries, feedbackAfter: true, feedback: directoryEmpty ? emptyDirectory : undefined,
             next: entries.next ? { label: t(cloudSearch ? "continueSearch" : "more"), load: entries.more } : undefined }}
-        selected={entry => selected.includes(entry.id)} selection={selectMode ? { label: t("selectAll"), render: selectionCell, header: selectionHeader } : undefined}
-        actions={{ label: t("actions"), render: rowActions, header: directoryControls, width: "8rem" }}>
+        selected={entry => selected.includes(entry.id)} selection={selectMode ? { label: t("select"), render: selectionCell, header: selectionHeader } : undefined}
+        actions={{ label: t("actions"), render: rowActions }}>
         {#snippet cell(entry, column)}
             {#if column.id === "name"}
                 {@render nameCell(entry)}
@@ -347,7 +352,9 @@
                                     <Thumbnail {client} {entry} enabled={false} />
                                 {:else}
                                     <button type="button" class="drive-tile-preview" use:dragTarget={entry}
-                                        class:drop-target={dropFolder === entry.id} aria-label={t("open") + " · " + entry.name}
+                                        class:drop-target={dropFolder === entry.id}
+                                        aria-label={selectMode ? entry.name : t("open") + " · " + entry.name}
+                                        aria-pressed={selectMode ? selected.includes(entry.id) : undefined}
                                         onclick={() => { if (selectMode) selected = toggleSelection(selected, entry.id, batchLimit); else void open(entry); }}>
                                         <Thumbnail {client} {entry} enabled={prefs?.images ?? true} />
                                     </button>
@@ -377,12 +384,15 @@
     {/if}
 </section>
 <FileOperation bind:this={operations} {bridge} {client} {t} confirmTrash={prefs?.confirmTrash} />
-{#snippet selectionHeader()}<Checkbox aria-label={t("selectAll")} checked={allSelected} indeterminate={selected.length > 0 && !allSelected} disabled={!rows.length || entries.loading} onchange={togglePage} />{/snippet}
+{#snippet selectionHeader()}
+    <Checkbox aria-label={selectLabel} checked={firstSelected} indeterminate={selected.length > 0 && !firstSelected}
+        disabled={!rows.length || entries.loading} onchange={togglePage} />
+{/snippet}
 {#snippet selectionCell(entry: Entry)}
     <SelectionCheckbox bind:value={selected} id={entry.id} label={t("selectItem") + " · " + entry.name} limit={batchLimit} />
 {/snippet}
 {#snippet batchActions(disabled: boolean)}
-    <Button variant="ghost" onclick={toggleSelectMode}>{t("done")}</Button>
+    <Button variant="ghost" onclick={finishSelection}>{t("exitSelection")}</Button>
     {#if canRestore}
         <Button variant="outline" {disabled} onclick={() => batch("restore")}>{t("restoreTrash")}</Button>
     {:else}
@@ -397,7 +407,8 @@
 {#snippet nameCell(entry: Entry)}
     {#snippet target(props: HTMLButtonAttributes)}
         <button {...props} type="button" use:dragTarget={entry} class:drop-target={dropFolder === entry.id} class="ui-focus drive-entity"
-            title={entry.name} onclick={() => { if (selectMode || entry.trashed) { selectMode = true; selected = toggleSelection(selected, entry.id, batchLimit); } else void open(entry); }}>
+            title={entry.name} aria-pressed={selectMode ? selected.includes(entry.id) : undefined}
+            onclick={() => { if (selectMode || entry.trashed) { selectMode = true; selected = toggleSelection(selected, entry.id, batchLimit); } else void open(entry); }}>
             <FilePresenter {entry} />
         </button>
     {/snippet}
@@ -420,22 +431,20 @@
     <Button size="sm" onclick={() => operations.show("mkdir", [], resource)}><FolderPlusIcon aria-hidden="true" />{t("newFolder")}</Button>
     <Button size="sm" variant="outline" onclick={upload}><UploadIcon aria-hidden="true" />{t("uploadFiles")}</Button>
 {/snippet}
-{#snippet directoryControls()}
-    <DirectoryToolbar label={t("actions")} filters={directoryFilters} actions={directoryActions} compact />
+{#snippet searchControl()}
+    <SearchInput bind:ref={searchInput} value={search}
+        label={t(global ? "searchAll" : cloud ? "filterLoaded" : "filterInView")}
+        clearLabel={t("clear")} maxlength={192} change={value => { search = value; }} />
 {/snippet}
 {#snippet directoryFilters()}
     <FilterPopover bind:open={filterOpen} bind:ref={filterTrigger} label={t("filters")} count={filters.length}>
-        <SearchInput value={search} label={t(cloud && global && writable ? "searchAll" : cloud ? "filterLoaded" : "filterInView")}
-            clearLabel={t("clear")} maxlength={192} change={value => { search = value; }} />
-        {#if writable}
-            <label class="drive-filter-scope"><Checkbox bind:checked={global} />{t("searchAll")}</label>
-        {/if}
+        <label class="drive-filter-scope"><Checkbox bind:checked={global} />{t("searchAll")}</label>
         {#if filters.length}<Button variant="outline" onclick={resetFilters}>{t("resetFilters")}</Button>{/if}
     </FilterPopover>
 {/snippet}
 {#snippet directoryActions()}
-    <Button size="icon" variant="ghost" aria-pressed={selectMode} aria-label={t(selectMode ? "done" : "select")}
-        title={t(selectMode ? "done" : "select")} disabled={!rows.length && !selectMode} onclick={toggleSelectMode}><CheckSquareIcon aria-hidden="true" /></Button>
+    <Button bind:ref={selectionTrigger} size="icon" variant="ghost" aria-pressed={selectMode} aria-label={t("select")}
+        title={t("select")} disabled={!rows.length && !selectMode} onclick={toggleSelectMode}><CheckSquareIcon aria-hidden="true" /></Button>
     <Button size="icon" variant="ghost" aria-label={t("refresh")} title={t("refresh")} disabled={entries.loading}
         onclick={refresh}><RefreshIcon aria-hidden="true" /></Button>
 {/snippet}

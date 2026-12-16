@@ -24,10 +24,11 @@ test("desktop Contacts restores local search and sort only in the same directory
     assert.equal(directoryState("all", true, saved).view.search.length, 64);
 });
 
-test("desktop collection keeps filter and view controls in its native table header even without rows", () => {
+test("desktop Contacts keeps directory controls above both table and list, even without rows", () => {
     const contacts = read("plugins/contact/shared/contact-list.svelte");
     assert.match(contacts, /\{#if desktopTable\}\s*<DataTable/);
-    assert.match(contacts, /header: directoryActions/);
+    assert.match(contacts, /<DirectoryToolbar[^>]+search=\{searchControl\}[^>]+view=\{directoryOptions\}/);
+    assert.doesNotMatch(contacts, /header: directoryActions/);
     assert.match(contacts, /scroll=\{false\} sticky/);
     assert.match(contacts, /feedbackAfter=\{desktopTable\}/);
     assert.match(contacts, /sort=\{tableSort\} sortBy=/);
@@ -59,7 +60,8 @@ test("Contacts and Drive share directory tools while keeping provider settings o
         assert.match(source, /<SelectionToolbar\b/);
         assert.match(source, /selection=\{selectMode \?/);
     }
-    assert.match(drive, /header: directoryControls/);
+    assert.match(drive, /<DirectoryToolbar[^>]+search=\{searchControl\}/);
+    assert.doesNotMatch(drive, /header: directoryControls/);
     assert.doesNotMatch(drive, /<ColumnManager\b|<ViewSelector\b/);
     assert.match(drive, /page: visiblePage/);
     assert.match(drive, /<SelectionCheckbox\b/);
