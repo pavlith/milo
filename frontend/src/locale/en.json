@@ -404,6 +404,8 @@
     "agent.new": "New chat",
     "agent.chatHistory": "Chats",
     "agent.noChats": "No conversations yet.",
+    "agent.showAllChats": "View all ({0})",
+    "agent.showRecent": "Show recent",
     "agent.sessionHistory": "Chats are kept for this application session only.",
     "agent.settings": "AI Assistant settings",
     "agent.stop": "Stop",
