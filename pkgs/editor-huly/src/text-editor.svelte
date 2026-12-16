@@ -20,6 +20,7 @@
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
     import { validReference } from "./extensions.ts";
+    import { matchSlash, filterSlash, moveSlash, executeSlash, executeSlashReference, type SlashMatch, type SlashCommandID } from "./slash-commands.ts";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { connectEditor, type EditorHandle } from "@milo-platform/editor/adapter";
     import { emptyDocument, parseDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
@@ -28,7 +29,7 @@
     interface Props {
         content?: RichDocument;
         editable?: boolean;
-        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference", string>;
+        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string>;
     }
 
     let { content = $bindable(emptyDocument()), editable = true, labels }: Props = $props();
@@ -41,6 +42,58 @@
     let referenceAddress = $state("");
     let referenceLabel = $state("");
     let applied = "";
+    let focused = $state(false);
+    let dismissed = $state("");
+    let slashIndex = $state(0);
+    let pendingReference = $state.raw<SlashMatch>();
+    let slash = $derived.by(() => {
+        void transaction;
+        return editable && focused && !showReference && editor ? matchSlash(editor.state) : undefined;
+    });
+    let slashOptions = $derived(slash && slash.key !== dismissed ? filterSlash(slash.query, labels).filter(id =>
+        id !== "table" || editor?.state.selection.$from.parent.attrs.blockId == null) : []);
+    let slashOpen = $derived(!!slash && slash.key !== dismissed);
+    let selectionIndex = $derived(Math.min(slashIndex, Math.max(0, slashOptions.length - 1)));
+
+    function updateSlash() {
+        const next = editor ? matchSlash(editor.state) : undefined;
+        if (!next || next.key !== dismissed) dismissed = "";
+        slashIndex = 0;
+    }
+
+    function chooseSlash(id: SlashCommandID) {
+        if (!editor || !slash || slash.key === dismissed || !slashOptions.includes(id)) return;
+        const match = slash;
+        if (id === "reference") {
+            pendingReference = match;
+            showReference = true;
+            return;
+        }
+        if (executeSlash(editor, match, id)) {
+            dismissed = match.key;
+            editor.commands.focus();
+        } else {
+            failed = true;
+        }
+    }
+
+    function slashKeyDown(event: KeyboardEvent): boolean {
+        if (!slashOpen || !slash || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
+        if (event.key === "Escape") {
+            dismissed = slash.key;
+            return true;
+        }
+        if (!slashOptions.length) return false;
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            slashIndex = moveSlash(selectionIndex, event.key === "ArrowDown" ? 1 : -1, slashOptions.length);
+            return true;
+        }
+        if (event.key === "Enter") {
+            chooseSlash(slashOptions[selectionIndex]);
+            return true;
+        }
+        return false;
+    }
 
     // These are the adapted upstream editor methods. The host retains
     // persistence and dirty-state ownership via the bound JSON content.
@@ -58,11 +111,29 @@
         }).run();
     }
 
+    function cancelReference() {
+        if (pendingReference) dismissed = pendingReference.key;
+        pendingReference = undefined;
+        showReference = false;
+        referenceAddress = "";
+        referenceLabel = "";
+        editor?.commands.focus();
+    }
+
     function insertReference() {
-        if (insertResourceReference(referenceAddress.trim(), referenceLabel.trim())) {
+        const uri = referenceAddress.trim();
+        const label = referenceLabel.trim();
+        const inserted = pendingReference
+            ? !!editor && executeSlashReference(editor, pendingReference, uri, label)
+            : insertResourceReference(uri, label);
+        if (inserted) {
+            pendingReference = undefined;
             referenceAddress = "";
             referenceLabel = "";
             showReference = false;
+            editor?.commands.focus();
+        } else {
+            failed = true;
         }
     }
 
@@ -77,14 +148,26 @@
                 const extensions = [...editorKit(), boundedTransactions(() => { failed = true; })];
                 const json = checkedContent(document);
                 instance?.destroy();
+                pendingReference = undefined;
+                showReference = false;
+                dismissed = "";
+                focused = false;
                 instance = new Editor({
                     enableContentCheck: true,
                     element: options.element,
                     content: json,
                     editable: untrack(() => editable),
                     extensions,
-                    editorProps: { attributes: { class: "milo-rich-content", tabindex: "0", role: "textbox", "aria-multiline": "true", "aria-label": untrack(() => labels.editor), spellcheck: "true" } },
-                    onTransaction: () => { transaction++; },
+                    editorProps: {
+                        attributes: { class: "milo-rich-content", tabindex: "0", role: "textbox", "aria-multiline": "true", "aria-label": untrack(() => labels.editor), spellcheck: "true" },
+                        handleKeyDown: (view, event) => !view.composing && slashKeyDown(event),
+                    },
+                    onFocus: () => { focused = true; },
+                    onBlur: () => { focused = false; },
+                    onTransaction: ({ transaction: tr }) => {
+                        transaction++;
+                        if (tr.docChanged || tr.selectionSet) updateSlash();
+                    },
                     onUpdate: ({ editor }) => {
                         const next: RichDocument = { version: 1, content: editor.getJSON() as RichDocument["content"] };
                         applied = serializeDocument(next);
@@ -124,7 +207,13 @@
         } catch { failed = true; }
     });
 
-    $effect(() => { handle?.setEditable(editable); });
+    $effect(() => {
+        handle?.setEditable(editable);
+        if (!editable) {
+            pendingReference = undefined;
+            showReference = false;
+        }
+    });
 
     function active(name: string, attrs?: Record<string, unknown>) {
         // Selection changes update the toolbar even without content edits.
@@ -148,7 +237,7 @@
                 <Button size="sm" variant="ghost" onclick={() => editor?.chain().focus().addRowAfter().run()}>{labels.addRow}</Button>
                 <Button size="sm" variant="ghost" onclick={() => editor?.chain().focus().deleteTable().run()}>{labels.deleteTable}</Button>
             {/if}
-            <Button size="sm" variant="ghost" disabled={!editor} aria-expanded={showReference} onclick={() => { showReference = !showReference; }}>{labels.reference}</Button>
+            <Button size="sm" variant="ghost" disabled={!editor} aria-expanded={showReference} onclick={() => { if (showReference) cancelReference(); else { pendingReference = undefined; showReference = true; } }}>{labels.reference}</Button>
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().undo().run()}>{labels.undo}</Button>
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().redo().run()}>{labels.redo}</Button>
         </Toolbar>
@@ -157,11 +246,29 @@
                 <label>{labels.referenceAddress}<Input bind:value={referenceAddress} placeholder="milo://owner/type/id" maxlength={419} /></label>
                 <label>{labels.referenceLabel}<Input bind:value={referenceLabel} maxlength={256} /></label>
                 <Button size="sm" disabled={!editor || !validReference(referenceAddress.trim(), referenceLabel.trim())} onclick={insertReference}>{labels.insertReference}</Button>
+                <Button size="sm" variant="ghost" onclick={cancelReference}>{labels.cancel}</Button>
             </div>
         {/if}
     {/if}
     {#if failed}<p role="alert" class="error">{labels.invalid}</p>{/if}
     <div class="editor-surface" bind:this={element}></div>
+    {#if slashOpen}
+        <div class="slash-menu" role="group" aria-label={labels.slashMenu}>
+            <p class="slash-heading">{labels.slashMenu}</p>
+            {#if !slashOptions.length}
+                <p role="status">{labels.slashEmpty}</p>
+            {:else}
+                <span class="sr-only" role="status">{labels[slashOptions[selectionIndex]]}</span>
+                {#each slashOptions as id, index (id)}
+                    <Button size="sm" variant={index === selectionIndex ? "secondary" : "ghost"}
+                        aria-current={index === selectionIndex ? "true" : undefined}
+                        onmousedown={(event) => event.preventDefault()} onclick={() => chooseSlash(id)}>
+                        {labels[id]}
+                    </Button>
+                {/each}
+            {/if}
+        </div>
+    {/if}
 </div>
 
 <style>
@@ -182,6 +289,10 @@
     .editor-surface :global(td), .editor-surface :global(th) { border: 1px solid var(--border); min-width: 4rem; padding: .35rem; position: relative; }
     .editor-surface :global(th) { background: var(--muted); font-weight: 600; }
     .editor-surface :global(.selectedCell::after) { content: ""; position: absolute; inset: 0; background: var(--accent); opacity: .35; pointer-events: none; }
+    .slash-menu { display: grid; gap: var(--milo-space-1); max-height: 16rem; overflow: auto; padding: var(--milo-space-2); border-top: 1px solid var(--border); background: var(--background); }
+    .slash-heading { color: var(--muted-foreground); font-size: .85em; }
+    .slash-menu :global([data-slot="button"]) { justify-content: flex-start; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     .reference-fields { display: grid; gap: var(--milo-space-2); padding: var(--milo-space-2); border-top: 1px solid var(--border); }
     .reference-fields label { display: grid; gap: var(--milo-space-1); }
     .editor-surface :global(.milo-resource-reference) { background: var(--muted); color: var(--foreground); border: 1px solid var(--border); border-radius: var(--radius); padding-inline: .25em; }

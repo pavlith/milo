@@ -1,0 +1,92 @@
+import type { ChainedCommands, Editor } from "@tiptap/core";
+import { closeHistory } from "@tiptap/pm/history";
+import type { EditorState } from "@tiptap/pm/state";
+import { validReference } from "./extensions.ts";
+
+export const slashCommands = [
+    { id: "paragraph", keywords: "paragraph text" },
+    { id: "heading1", keywords: "heading h1 title" },
+    { id: "heading2", keywords: "heading h2 subtitle" },
+    { id: "heading3", keywords: "heading h3" },
+    { id: "bullets", keywords: "bullet list unordered" },
+    { id: "ordered", keywords: "numbered ordered list" },
+    { id: "quote", keywords: "quote blockquote" },
+    { id: "code", keywords: "code block" },
+    { id: "table", keywords: "table rows columns" },
+    { id: "reference", keywords: "reference link resource" },
+] as const;
+
+export type SlashCommandID = typeof slashCommands[number]["id"];
+export interface SlashMatch { from: number; to: number; query: string; key: string }
+
+// Only an otherwise empty top-level paragraph containing a slash query
+// is eligible. No selection, inline atom, nested list, table or code block
+// can accidentally become a command. Offsets are ProseMirror positions.
+export function matchSlash(state: Pick<EditorState, "selection">): SlashMatch | undefined {
+    const { selection } = state;
+    const { $from } = selection;
+    if (!selection.empty || $from.depth !== 1 || $from.parent.type.name !== "paragraph" ||
+        $from.parentOffset !== $from.parent.content.size) return;
+    const text = $from.parent.textBetween(0, $from.parentOffset, "\n", "\uFFFC");
+    const match = /^\/([\p{L}\p{N} _-]{0,48})$/u.exec(text);
+    if (!match || match[0] !== text) return;
+    const from = $from.start();
+    const to = $from.pos;
+    return { from, to, query: match[1], key: from + ":" + to + ":" + text };
+}
+
+export function filterSlash(query: string, labels: Record<SlashCommandID, string>): SlashCommandID[] {
+    const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    return slashCommands.filter(item => {
+        const haystack = (item.keywords + " " + labels[item.id]).toLocaleLowerCase();
+        return terms.every(term => haystack.includes(term));
+    }).map(item => item.id);
+}
+
+export function moveSlash(index: number, delta: number, count: number): number {
+    return count > 0 ? ((index + delta) % count + count) % count : 0;
+}
+
+function current(editor: Editor, match: SlashMatch): boolean {
+    return editor.isEditable && matchSlash(editor.state)?.key === match.key;
+}
+
+function begin(chain: ChainedCommands, match: SlashMatch): ChainedCommands {
+    return chain.command(({ tr }) => { closeHistory(tr); return true; })
+        .deleteRange({ from: match.from, to: match.to });
+}
+
+function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<SlashCommandID, "reference">, blockId: unknown) {
+    const commands = begin(chain, match);
+    // Keep an existing text-block ID on text-type changes. A table insertion
+    // replaces the draft paragraph; document-level deletion policy is D02.
+    switch (id) {
+        case "paragraph": return commands.setNode("paragraph", { blockId });
+        case "heading1": return commands.setNode("heading", { level: 1, blockId });
+        case "heading2": return commands.setNode("heading", { level: 2, blockId });
+        case "heading3": return commands.setNode("heading", { level: 3, blockId });
+        case "bullets": return commands.toggleBulletList();
+        case "ordered": return commands.toggleOrderedList();
+        case "quote": return commands.toggleBlockquote();
+        case "code": return commands.setNode("codeBlock", { blockId });
+        case "table": return commands.insertTable({ rows: 3, cols: 3, withHeaderRow: true });
+    }
+}
+
+// Recheck the live selection rather than executing an old UI range. Dry-run
+// the chain first; actual deletion and formatting share one transaction.
+export function executeSlash(editor: Editor, match: SlashMatch, id: Exclude<SlashCommandID, "reference">): boolean {
+    if (!current(editor, match)) return false;
+    const blockId = editor.state.selection.$from.parent.attrs.blockId ?? null;
+    // Do not silently discard a persistent text block ID to create a table.
+    if (id === "table" && blockId !== null) return false;
+    if (!commandChain(editor.can().chain(), match, id, blockId).run()) return false;
+    return commandChain(editor.chain(), match, id, blockId).run();
+}
+
+export function executeSlashReference(editor: Editor, match: SlashMatch, uri: string, label: string): boolean {
+    if (!current(editor, match) || !validReference(uri, label)) return false;
+    const node = { type: "resourceReference", attrs: { uri, label } };
+    if (!begin(editor.can().chain(), match).insertContent(node).run()) return false;
+    return begin(editor.chain(), match).insertContent(node).run();
+}

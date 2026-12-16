@@ -101,6 +101,29 @@ external dependencies are added. Unit tests cover identity allocation,
 round trips, malformed references and collisions. Browser interaction and
 full CI are still pending. No production document store is added.
 
+## E01b.2b — slash commands
+
+The local Huly adapter now offers a keyboard-driven command panel for a
+complete top-level paragraph starting with /. It filters commands by
+English aliases and caller-provided localized labels. Arrow keys select,
+Enter executes and Escape dismisses without deleting typed text. IME
+composition is ignored. The panel is in the editor surface, not a floating
+positioned menu. It contains paragraph, H1–H3, lists, quote, code, table
+and resource-reference commands. No new external dependency is added.
+
+Commands recheck the current editor range, dry-run their Tiptap chain and
+group slash deletion and formatting in one transaction with a history
+boundary. Text-type conversions preserve the existing text-block ID;
+table replacement is disabled for a paragraph with a persistent ID.
+Reference insertion waits for valid address and label; cancellation
+retains the slash text. No command resolves a resource or invokes host
+actions. This does not complete D02 identity behavior or browser acceptance.
+
+Unit tests cover slash matching, query filtering, keyboard index movement
+and refusal of stale/invalid input. Actual browser editing, pointer and
+IME interactions, focus, history, floating toolbar and production
+licensing/packaging still require acceptance.
+
 ## Verification
 
 E01a contract tests cover transport round trips, malformed data and limits,

@@ -190,7 +190,8 @@ discovery and mutation-driven indexing remain follow-ups.
 | E01a | Shared editor document and adapter foundation (see [Editor foundation](editor.md)) |
 | E01b.1 | Isolated Huly Svelte editor port and local kit (playground; verification pending) |
 | E01b.2a | Explicit block identity and inert resource-reference nodes |
-| E01b.2b | Slash menu, toolbar and browser acceptance before production integration |
+| E01b.2b | Slash command panel and keyboard navigation (browser acceptance pending) |
+| E01b.3 | Browser acceptance, floating toolbar and distribution readiness before production integration |
 | D01–D04 | Documents plugin, durable block identity, typed collections and embedded views using existing View components |
 | K04–K06 | Local graph view, full-text and optional vector indexing with explicit source scopes and deletion |
 | AI06+ | Opt-in persistent chat and memory, bounded knowledge retrieval with provenance and existing approval flow |
