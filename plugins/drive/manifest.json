@@ -264,6 +264,10 @@
                     {
                         "name": "media-read",
                         "handler": "pavlith.drive.reference-media-read"
+                    },
+                    {
+                        "name": "file-search",
+                        "handler": "pavlith.drive.reference-file-search"
                     }
                 ],
                 "presentation": {

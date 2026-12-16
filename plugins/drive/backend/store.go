@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/pavlith/milo/sdk/go/local"
+	"github.com/pavlith/milo/sdk/go/protocol"
 	_ "modernc.org/sqlite"
 )
 
@@ -106,6 +107,7 @@ type ListRequest struct {
 	Sort    string
 	Folders bool
 	Mixed   bool
+	fileFilter string // internal reference search only
 }
 
 const live = `WITH RECURSIVE live(id) AS (
@@ -230,6 +232,14 @@ func (s *Store) List(ctx context.Context, input ListRequest) (Directory, error) 
 	key := "CASE e.kind WHEN 'folder' THEN '0' ELSE '1' END || e.name_key"
 	if input.Folders {
 		conditions = append(conditions, "e.kind='folder'")
+	}
+	if input.fileFilter != "" {
+		conditions = append(conditions, "e.kind='file'")
+		if input.fileFilter == "image" {
+			conditions = append(conditions, "lower(trim(substr(v.mime,1,instr(v.mime||';',';')-1))) IN ('image/png','image/jpeg','image/gif','image/webp','image/bmp')",
+				"v.size>0", "v.size<=?")
+			args = append(args, protocol.MaxResourceMediaBytes)
+		}
 	}
 	order := key + ",e.id"
 	if input.Desktop {

@@ -60,7 +60,7 @@ export function pluginIntegrations(
 /** Peer reference providers are selected by resource identity, never by a domain capability name. */
 export type ReferenceProvider = Pick<ResourceRef, "owner" | "type">;
 export type ReferenceProviderInfo = ReferenceProvider & {
-    operations: readonly ("search" | "open" | "resolve" | "preview" | "media-read")[];
+    operations: readonly ("search" | "open" | "resolve" | "preview" | "media-read" | "file-search")[];
     presentation?: { title: { en: string; ru: string }; icon?: string };
 };
 
@@ -74,8 +74,8 @@ export function parseReferenceProviderInfo(value: unknown): ReferenceProviderInf
     const ref = { owner: item.owner, type: item.type, id: "x" };
     if (!validResourceRef(ref) || !Array.isArray(item.operations) ||
         !item.operations.includes("search") || !item.operations.includes("open") ||
-        item.operations.some(op => op !== "search" && op !== "open" && op !== "resolve" && op !== "preview" && op !== "media-read") ||
-        ((item.operations.includes("preview") || item.operations.includes("media-read")) && !item.operations.includes("resolve")) || new Set(item.operations).size !== item.operations.length) return;
+        item.operations.some(op => op !== "search" && op !== "open" && op !== "resolve" && op !== "preview" && op !== "media-read" && op !== "file-search") ||
+        ((item.operations.includes("preview") || item.operations.includes("media-read") || item.operations.includes("file-search")) && !item.operations.includes("resolve")) || new Set(item.operations).size !== item.operations.length) return;
     const provider: ReferenceProviderInfo = { owner: ref.owner, type: ref.type, operations: [...item.operations] };
     const presentation = item.presentation;
     if (presentation && typeof presentation === "object" && "title" in presentation) {
@@ -349,4 +349,25 @@ export async function readResourceMedia(api: PluginIntegrations | undefined, uri
         if (offset === bytes.length) return { mime, revision, bytes };
     }
     throw Error("Too many media blocks");
+}
+
+export type ResourceFileFilter = "file" | "image";
+
+/** Search a provider's files with a server-side filter before pagination. */
+export async function searchResourceFiles(api: PluginIntegrations | undefined, provider: ReferenceProvider,
+    kind: ResourceFileFilter, search: string, after = "", signal?: AbortSignal): Promise<{ items: ResourceMatch[]; next: string }> {
+    const term = search.trim();
+    if ((kind !== "file" && kind !== "image") || !term || new TextEncoder().encode(term).length > 192 ||
+        typeof after !== "string" || after.length > 1024 || !/^[A-Za-z0-9_=-]*$/.test(after)) throw Error("Invalid file search");
+    signal?.throwIfAborted();
+    const capability = referenceCapability(provider);
+    if (!api || !await api.available(capability, "file-search", signal)) throw Error("File provider unavailable");
+    signal?.throwIfAborted();
+    const value = await api.call<unknown>(capability, "file-search", { kind, search: term, after }, signal);
+    signal?.throwIfAborted();
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("Invalid file search page");
+    const page = value as Record<string, unknown>;
+    if (!Array.isArray(page.items) || page.items.length > 24 || typeof page.next !== "string" ||
+        page.next.length > 1024 || !/^[A-Za-z0-9_=-]*$/.test(page.next) || (!!page.next && page.next === after)) throw Error("Invalid file search page");
+    return { items: referenceMatches(provider.owner, provider.type, page.items), next: page.next };
 }

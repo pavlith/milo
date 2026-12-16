@@ -15,7 +15,7 @@
 -->
 <!-- Modified for Milo: local kit, JSON ownership, abort-bound lifecycle and toolbar. -->
 <script lang="ts">
-    import { Braces, ChevronRight, Columns2, Database, Paperclip, Heading1, Heading2, Heading3, Link, List, ListChecks, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
+    import { Braces, ChevronRight, Columns2, Database, Paperclip, Image, File, Heading1, Heading2, Heading3, Link, List, ListChecks, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
     import { Editor } from "@tiptap/core";
     import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
     import { onMount, untrack, type Snippet } from "svelte";
@@ -53,8 +53,8 @@
         mountResourceReference?: ResourceReferenceMount;
         mountResourceAttachment?: ResourceReferenceMount;
         collectionPicker?: Snippet<[(collectionId: string, viewId: string | null) => boolean, () => void]>;
-        attachmentPicker?: Snippet<[(uri: string, label: string) => boolean, () => void]>;
-        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string; attachment?: string };
+        attachmentPicker?: Snippet<[(uri: string, label: string) => boolean, () => void, "attachment" | "image" | "file"]>;
+        labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { collection?: string; attachment?: string; image?: string; file?: string };
     }
 
     let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, collectionPicker, attachmentPicker }: Props = $props();
@@ -71,7 +71,7 @@
     let dragging: EditorState | undefined;
     const dragType = "application/x-milo-editor-blocks";
     const commandIcons = { paragraph: Pilcrow, heading1: Heading1, heading2: Heading2, heading3: Heading3,
-        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, toggle: ChevronRight, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, attachment: Paperclip, collection: Database };
+        bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, toggle: ChevronRight, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, attachment: Paperclip, image: Image, file: File, collection: Database };
     const menuActions = ["duplicateBlock", "moveBlockUp", "moveBlockDown", "deleteBlock"] as const;
     let blockRange = $derived.by(() => {
         void transaction;
@@ -216,7 +216,7 @@
     let dismissed = $state("");
     let slashIndex = $state(0);
     let pendingReference = $state.raw<SlashMatch>();
-    type PickerKind = "collection" | "attachment";
+    type PickerKind = "collection" | "attachment" | "image" | "file";
     let pendingPicker = $state.raw<{ kind: PickerKind; instance: Editor; state: EditorState; match?: SlashMatch }>();
     let slash = $derived.by(() => {
         void transaction;
@@ -225,7 +225,7 @@
     let slashOptions = $derived(slash && slash.key !== dismissed ? filterSlash(slash.query, labels).filter(id =>
         (id !== "table" || editor?.state.selection.$from.parent.attrs.blockId == null) &&
         (id !== "collection" || !!collectionPicker && !!labels.collection) &&
-        (id !== "attachment" || !!attachmentPicker && !!labels.attachment)) : []);
+        ((id !== "attachment" && id !== "image" && id !== "file") || !!attachmentPicker && !!labels[id])) : []);
     let slashOpen = $derived(!!slash && slash.key !== dismissed);
     let selectionIndex = $derived(Math.min(slashIndex, Math.max(0, slashOptions.length - 1)));
     let groupedCommands = $derived(slashGroups.map(group => ({
@@ -253,7 +253,7 @@
     function chooseSlash(id: SlashCommandID) {
         if (!editor || !slash || slash.key === dismissed || !slashOptions.includes(id)) return;
         const match = slash;
-        if (id === "collection" || id === "attachment") { openPicker(id, match); return; }
+        if (id === "collection" || id === "attachment" || id === "image" || id === "file") { openPicker(id, match); return; }
         if (id === "reference") {
             pendingReference = match;
             showReference = true;
@@ -393,7 +393,9 @@
         return finishPicker("collection", (instance, match) => insertCollectionAtParagraph(instance, collectionId, viewId, match));
     }
     function chooseAttachment(uri: string, label: string): boolean {
-        return finishPicker("attachment", (instance, match) => insertResourceAttachmentAtParagraph(instance, uri, label, match));
+        const kind = pendingPicker?.kind;
+        if (!kind || kind === "collection") return false;
+        return finishPicker(kind, (instance, match) => insertResourceAttachmentAtParagraph(instance, uri, label, match));
     }
 
     function cancelReference() {
@@ -609,12 +611,12 @@
             {/if}
             <Button size="sm" variant="ghost" disabled={!editor || !!pendingPicker} aria-expanded={showReference} onclick={() => { if (showReference) cancelReference(); else { pendingReference = undefined; showReference = true; } }}>{labels.reference}</Button>
             {#if collectionPicker && labels.collection}
-                <Button size="sm" variant="ghost" disabled={!canPickBlock() || showReference || pendingPicker?.kind === "attachment"}
+                <Button size="sm" variant="ghost" disabled={!canPickBlock() || showReference || (!!pendingPicker && pendingPicker.kind !== "collection")}
                     aria-expanded={pendingPicker?.kind === "collection"}
                     onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => pendingPicker ? cancelPicker() : openPicker("collection")}>{labels.collection}</Button>
             {/if}
             {#if attachmentPicker && labels.attachment}
-                <Button size="sm" variant="ghost" disabled={!canPickBlock() || showReference || pendingPicker?.kind === "collection"}
+                <Button size="sm" variant="ghost" disabled={!canPickBlock() || showReference || (!!pendingPicker && pendingPicker.kind !== "attachment")}
                     aria-expanded={pendingPicker?.kind === "attachment"}
                     onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => pendingPicker ? cancelPicker() : openPicker("attachment")}>{labels.attachment}</Button>
             {/if}
@@ -626,8 +628,8 @@
         </Toolbar>
         {#if pendingPicker?.kind === "collection" && collectionPicker}
             {@render collectionPicker(chooseCollection, cancelPicker)}
-        {:else if pendingPicker?.kind === "attachment" && attachmentPicker}
-            {@render attachmentPicker(chooseAttachment, cancelPicker)}
+        {:else if pendingPicker && pendingPicker.kind !== "collection" && attachmentPicker}
+            {@render attachmentPicker(chooseAttachment, cancelPicker, pendingPicker.kind)}
         {/if}
         {#if showReference}
             <div class="reference-fields">

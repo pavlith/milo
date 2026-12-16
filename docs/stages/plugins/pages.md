@@ -112,3 +112,9 @@ Inline rendering, cloud files, file-only selection and browser/native acceptance
 Resource attachments mount the shared ResourceLink with an optional media loader. The same persistent attachment JSON and reference edge are used; no media bytes or browser URL enter the document. The shared preview loads near the viewport, limits active transfers to two, checks the current live revision, cancels obsolete loads and clears images when the target becomes unavailable. The isolated frame keeps its existing data-only image CSP. Non-image or unsupported resources retain the ordinary openable resource card. The same host-provided view works in editable and readonly mode.
 
 This increment covers existing local Drive raster files within the transport limit. Dedicated image-only selection, cloud media, new file import, captions, sizing controls and native browser acceptance remain pending.
+
+### P01c.8–P01c.9d.1 — Dedicated file and image pickers (verification pending)
+
+The shared slash menu offers /image and /file alongside the general /attachment command. Providers opt into the UI-only file-search operation. Drive applies file and supported raster MIME/size filters before keyset pagination and retains ancestor visibility checks. Pages uses the existing ResourcePicker and inserts the existing addressable attachment block. No storage format changes, write permissions or direct file access are introduced. MIME metadata selects candidates; the existing media transport still verifies actual signatures before displaying bytes.
+
+Upload, paste/drop, captions, resizing, cloud media and native acceptance remain pending.

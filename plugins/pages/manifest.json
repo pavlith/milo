@@ -504,7 +504,8 @@
                     "open",
                     "resolve",
                     "preview",
-                    "media-read"
+                    "media-read",
+                    "file-search"
                 ]
             }
         ]

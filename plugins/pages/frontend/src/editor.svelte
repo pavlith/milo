@@ -31,7 +31,7 @@
         addRow: t("addRow"), deleteTable: t("deleteTable"), undo: t("undo"), redo: t("redo"), invalid: t("invalid"),
         reference: t("reference"), referenceAddress: t("referenceAddress"), referenceLabel: t("referenceLabel"),
         insertReference: t("insertReference"), paragraph: t("paragraph"), heading1: t("heading1"), heading2: t("heading2"),
-        heading3: t("heading3"), collection: t("embedInsert"), attachment: t("editorAttachment"), slashMenu: t("slashMenu"), slashEmpty: t("slashEmpty"), cancel: t("cancel"),
+        heading3: t("heading3"), collection: t("embedInsert"), attachment: t("editorAttachment"), image: t("editorImage"), file: t("editorFile"), slashMenu: t("slashMenu"), slashEmpty: t("slashEmpty"), cancel: t("cancel"),
     });
     let colorLabels = $derived({
         colors: t("editorColors"), textColor: t("editorTextColor"), highlight: t("editorHighlight"), background: t("editorBackground"),
@@ -97,6 +97,18 @@
             id: match.uri, label: match.label, detail: match.uri,
         }));
         return { items, next: "" };
+    }
+
+    async function discoverFiles(kind: "file" | "image", signal: AbortSignal) {
+        return (await client.referenceProviders(signal)).filter(provider =>
+            provider.operations.includes("file-search") && (kind === "file" || provider.operations.includes("media-read")))
+            .map(provider => ({ value: referenceProviderKey(provider), ...provider.presentation }));
+    }
+    async function searchFiles(kind: "file" | "image", key: ReferenceProviderKey, search: string, cursor: string, signal: AbortSignal) {
+        const provider = parseReferenceProvider(key);
+        if (!provider) throw Error("Invalid provider");
+        const page = await client.findFiles(provider, kind, search, cursor, signal);
+        return { items: page.items.map(item => ({ id: item.uri, label: item.label, detail: item.uri })), next: page.next };
     }
 
     function togglePicker() {
@@ -379,11 +391,12 @@
             {#snippet collectionPicker(choose, cancel)}
                 <CollectionPicker client={collections} {locale} {choose} {cancel} />
             {/snippet}
-            {#snippet attachmentPicker(choose, cancel)}
-                <ResourcePicker discover={discoverPicker} load={searchPicker} {locale}
-                    labels={{ type: t("editorAttachment"), search: t("resourceSearch"), find: t("find"), loading: t("resourceLoading"),
+            {#snippet attachmentPicker(choose, cancel, kind)}
+                <ResourcePicker discover={kind === "attachment" ? discoverPicker : signal => discoverFiles(kind, signal)}
+                    load={kind === "attachment" ? searchPicker : (key, search, cursor, signal) => searchFiles(kind, key, search, cursor, signal)} {locale}
+                    labels={{ type: kind === "image" ? t("editorImage") : kind === "file" ? t("editorFile") : t("editorAttachment"), search: t("resourceSearch"), find: t("find"), loading: t("resourceLoading"),
                         failed: t("referenceFailed"), empty: t("noReferences"), noProviders: t("noResourceProviders"),
-                        retry: t("retry"), cancel: t("cancel") }}
+                        retry: t("retry"), cancel: t("cancel"), more: t("editorMoreFiles") }}
                     disabled={busy || referenceBusy} onPick={({ item }) => { referenceFailed = !choose(item.id, item.label); }}
                     onCancel={cancel} />
             {/snippet}

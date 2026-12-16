@@ -27,10 +27,10 @@ func validCapability(capability protocol.Capability) bool {
 
 func validReferenceProvider(owner string, provider protocol.CapabilityProvider) bool {
 	if provider.Version != 1 || !(protocol.ResourceRef{Owner: owner, Type: provider.ResourceType, ID: "x"}).Valid() ||
-		(len(provider.Operations) < 2 || len(provider.Operations) > 5) {
+		(len(provider.Operations) < 2 || len(provider.Operations) > 6) {
 		return false
 	}
-	var search, open, resolve, preview, media bool
+	var search, open, resolve, preview, media, files bool
 	for _, operation := range provider.Operations {
 		switch operation.Name {
 		case "search":
@@ -52,11 +52,16 @@ func validReferenceProvider(owner string, provider protocol.CapabilityProvider) 
 				return false
 			}
 			media = true
+		case "file-search":
+			if files || operation.Action != "" {
+				return false
+			}
+			files = true
 		default:
 			return false
 		}
 	}
-	return search && open && (!(preview || media) || resolve)
+	return search && open && (!(preview || media || files) || resolve)
 }
 
 func validReferenceRequest(req protocol.IntegrationRequest, available bool) bool {
@@ -64,11 +69,15 @@ func validReferenceRequest(req protocol.IntegrationRequest, available bool) bool
 		return req.Provider == "" && req.ResourceType == ""
 	}
 	ref := protocol.ResourceRef{Owner: req.Provider, Type: req.ResourceType, ID: "x"}
-	if req.Version != 1 || !ref.Valid() || (req.Operation != "search" && req.Operation != "open" && req.Operation != "preview" && req.Operation != "media-read") {
+	if req.Version != 1 || !ref.Valid() || (req.Operation != "search" && req.Operation != "open" && req.Operation != "preview" && req.Operation != "media-read" && req.Operation != "file-search") {
 		return false
 	}
 	if available {
 		return true
+	}
+	if req.Operation == "file-search" {
+		var input protocol.ResourceFileSearchRequest
+		return protocol.Decode(req.Input, &input) == nil && input.Valid()
 	}
 	if req.Operation == "media-read" {
 		var input protocol.ResourceMediaRequest
@@ -150,7 +159,7 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 		names := make(map[string]bool)
 		for _, operation := range use.Operations {
 			if !operationName.MatchString(operation) || names[operation] ||
-				(use.ID == protocol.ResourceReferencesCapabilityID && (use.Version != 1 || (operation != "search" && operation != "open" && operation != "resolve" && operation != "preview" && operation != "media-read"))) {
+				(use.ID == protocol.ResourceReferencesCapabilityID && (use.Version != 1 || (operation != "search" && operation != "open" && operation != "resolve" && operation != "preview" && operation != "media-read" && operation != "file-search"))) {
 				return fmt.Errorf("invalid capability requirement operation: %s", operation)
 			}
 			names[operation] = true
@@ -261,7 +270,7 @@ func (h *Host) integrate(ctx context.Context, source *session, ui, available boo
 		(available && len(req.Input) != 0) || (!available && !protocol.ValidObject(req.Input)) || !validReferenceRequest(req, available) {
 		return nil, invalid()
 	}
-	if req.ID == protocol.ResourceReferencesCapabilityID && (req.Operation == "preview" || req.Operation == "media-read") && !ui {
+	if req.ID == protocol.ResourceReferencesCapabilityID && (req.Operation == "preview" || req.Operation == "media-read" || req.Operation == "file-search") && !ui {
 		if available {
 			return false, nil
 		}
@@ -335,6 +344,13 @@ func (h *Host) performIntegration(ctx context.Context, source *session, req prot
 			protocol.Decode(result.Value, &block) != nil ||
 			!block.ValidFor(protocol.ResourceRef{Owner: req.Provider, Type: req.ResourceType, ID: input.ID}, input) {
 			return nil, &protocol.Error{Code: protocol.Internal, Message: "invalid resource media block"}
+		}
+	}
+	if req.ID == protocol.ResourceReferencesCapabilityID && req.Operation == "file-search" {
+		var page protocol.ResourceFileSearchPage
+		if !ui || result.Action != nil || protocol.Decode(result.Value, &page) != nil ||
+			!page.ValidFor(req.Provider, req.ResourceType) {
+			return nil, &protocol.Error{Code: protocol.Internal, Message: "invalid file search page"}
 		}
 	}
 	if len(result.Value) == 0 {

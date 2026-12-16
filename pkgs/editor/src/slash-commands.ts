@@ -23,7 +23,9 @@ export const slashCommands = [
     { id: "code", group: "structure", keywords: "code block" },
     { id: "table", group: "structure", keywords: "table rows columns" },
     { id: "reference", group: "resources", keywords: "reference link resource" },
-    { id: "attachment", group: "resources", keywords: "attachment attach file resource card файл вложение" },
+    { id: "attachment", group: "resources", keywords: "attachment attach resource card вложение" },
+    { id: "image", group: "resources", keywords: "image picture photo изображение фото" },
+    { id: "file", group: "resources", keywords: "file document attachment файл" },
     { id: "collection", group: "resources", keywords: "collection embed database коллекция коллекцию база данных" },
 ] as const;
 
@@ -50,7 +52,7 @@ export function matchSlash(state: Pick<EditorState, "selection">): SlashMatch | 
     return { from, to, query: match[1], key: from + ":" + to + ":" + text };
 }
 
-export function filterSlash(query: string, labels: Record<Exclude<SlashCommandID, "collection" | "attachment">, string> & { collection?: string; attachment?: string }): SlashCommandID[] {
+export function filterSlash(query: string, labels: Record<Exclude<SlashCommandID, "collection" | "attachment" | "image" | "file">, string> & { collection?: string; attachment?: string; image?: string; file?: string }): SlashCommandID[] {
     const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
     return slashCommands.filter(item => {
         const haystack = (item.keywords + " " + (labels[item.id] ?? "")).toLocaleLowerCase();
@@ -71,7 +73,7 @@ function begin(chain: ChainedCommands, match: SlashMatch): ChainedCommands {
         .deleteRange({ from: match.from, to: match.to });
 }
 
-function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection" | "attachment" | "divider" | "columns" | "toggle">, blockId: unknown) {
+function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection" | "attachment" | "image" | "file" | "divider" | "columns" | "toggle">, blockId: unknown) {
     const commands = begin(chain, match);
     // Keep an existing text-block ID on text-type changes. A table insertion
     // replaces the draft paragraph; document-level deletion policy is D02.
@@ -92,7 +94,7 @@ function commandChain(chain: ChainedCommands, match: SlashMatch, id: Exclude<Sla
 
 // Recheck the live selection rather than executing an old UI range. Dry-run
 // the chain first; actual deletion and formatting share one transaction.
-export function executeSlash(editor: Editor, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection" | "attachment">): boolean {
+export function executeSlash(editor: Editor, match: SlashMatch, id: Exclude<SlashCommandID, "reference" | "collection" | "attachment" | "image" | "file">): boolean {
     if (!current(editor, match)) return false;
     if (id === "divider") return insertBlockAtParagraph(editor, "horizontalRule", match);
     if (id === "columns") return insertBlockAtParagraph(editor, "columnLayout", match);

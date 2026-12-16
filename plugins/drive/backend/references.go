@@ -41,3 +41,20 @@ func openReference(s *Store, ctx context.Context, input json.RawMessage) (protoc
 	}
 	return protocol.IntegrationResult{Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": entry.ID}}}, nil
 }
+
+func searchReferenceFiles(s *Store, ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
+	var req protocol.ResourceFileSearchRequest
+	if protocol.Decode(input, &req) != nil || !req.Valid() {
+		return protocol.IntegrationResult{}, local.Invalid()
+	}
+	page, err := s.List(ctx, ListRequest{Global: true, Search: req.Search, After: req.After, fileFilter: req.Kind})
+	if err != nil {
+		return protocol.IntegrationResult{}, err
+	}
+	result := protocol.ResourceFileSearchPage{Items: []protocol.ResourceFileMatch{}, Next: page.Next}
+	for _, entry := range page.Items {
+		result.Items = append(result.Items, protocol.ResourceFileMatch{ID: entry.ID, Name: entry.Name})
+	}
+	value, err := json.Marshal(result)
+	return protocol.IntegrationResult{Value: value}, err
+}
