@@ -14,7 +14,7 @@ Create tasks and subtasks, edit notes, project labels, status, priority and due 
 
 ## Build and install
 
-Run `task drive:package` and `task task:package`. On Linux, install the printed package directories and activate **Drive** and **My Tasks** from **Edit → Plugins**. Android includes both as bundles and activates them from **Settings → Plugins**.
+Run `task drive:package` and `task task:package`. On Linux, install the printed package directories and activate **Drive** and **My Tasks** from **Plugins** in the Activity Bar. Android includes both as bundles and activates them from **Settings → Plugins**.
 
 Cloud synchronization, sharing permissions, assignment to other users and drag-and-drop ordering are outside these local plugins.
 

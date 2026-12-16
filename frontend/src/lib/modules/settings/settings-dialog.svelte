@@ -177,8 +177,8 @@
 <Dialog.Root bind:open={$settingsOpen}>
     <ModalDialog
         size="lg"
-        title={$t("tab.settings")}
-        closeLabel={$t("workbench.layout.close", $t("tab.settings"))}
+        title={$t(category === "plugins" && !terms.length ? "plugins.title" : "tab.settings")}
+        closeLabel={$t("workbench.layout.close", $t(category === "plugins" && !terms.length ? "plugins.title" : "tab.settings"))}
         onCloseAutoFocus={settingsFocus.restore}
         onOpenAutoFocus={(event) => {
             if (!search) return;

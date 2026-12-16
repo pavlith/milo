@@ -29,6 +29,7 @@ export function registerSystemContributions(
             "activity",
             {
                 id: "milo.settings.activity",
+                order: 100,
                 title: "tab.settings",
                 placement: "footer",
                 action: { id: actionIDs.settings },

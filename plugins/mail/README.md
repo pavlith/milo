@@ -7,7 +7,7 @@ From the repository root:
     task mail:verify
     task mail:package
 
-In a Milo Linux build with resource editor support, open **Edit → Plugins**, install the
+In a Milo Linux build with resource editor support, open **Plugins** in the Activity Bar, install the
 absolute path to `plugins/mail/dist/package`, review the permissions
 and activate Mail. Select Mail in the activity bar and open a folder from the account tree. The Primary Sidebar header refreshes local accounts and expanded folders without recreating the view. Account-level sync remains a separate action.
 Use **Create demo mailbox** to insert a reserved synthetic account with two

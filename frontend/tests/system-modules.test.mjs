@@ -27,6 +27,7 @@ import {
     taskElapsed,
     taskReconcileInterval,
 } from "../src/lib/modules/task/tasks.ts";
+import { createSettingsNavigation, settingsOpen } from "../src/lib/modules/settings/dialog.ts";
 import { registerWorkbenchMenu } from "../src/lib/workbench-menu.ts";
 
 test("settings search matches labels, categories and identifiers, and reset replaces an override", () => {
@@ -108,6 +109,16 @@ test("system menu placements carry the module action IDs and dispose together", 
         () => false,
         () => false
     );
+    const roots = get(menu).get(undefined);
+    assert.deepEqual(roots.filter((entry) => entry.visible?.() !== false).map(({ id }) => id), [
+        "milo.workbench.file", "milo.workbench.view",
+    ]);
+    assert.deepEqual(get(menu).get("milo.workbench.file").map(({ action }) => action), ["milo.workbench.quit"]);
+    const hidden = registry.register("example", "menu", {
+        id: "example.menu", kind: "item", parent: "milo.workbench.edit", action: "example.open",
+    }, {});
+    assert.equal(menu.isEnabled(get(menu).get("milo.workbench.edit")[0]), false);
+    hidden();
     const items = get(menu).get("milo.workbench.view.system");
     assert.deepEqual(
         items.map(({ action, owner }) => [action, owner]),
@@ -118,6 +129,28 @@ test("system menu placements carry the module action IDs and dispose together", 
     );
     dispose();
     assert.equal(get(menu).get("milo.workbench.view.system"), undefined);
+});
+
+test("opening Plugins independently does not replace the last Settings category", () => {
+    const values = new Map();
+    const storage = {
+        getItem: (key) => values.get(key) ?? null,
+        setItem: (key, value) => values.set(key, value),
+    };
+    saveSettingsCategory("appearance", storage);
+    const navigation = createSettingsNavigation(storage);
+    settingsOpen.set(true); // Do not request DOM focus in this unit test.
+    try {
+        navigation.openCategory("plugins");
+        assert.equal(get(navigation.selectedCategory), "plugins");
+        assert.equal(loadSettingsCategory(storage), "appearance");
+        navigation.openCategory();
+        assert.equal(get(navigation.selectedCategory), "appearance");
+        saveSettingsCategory("plugins", storage);
+        assert.equal(get(createSettingsNavigation(storage).selectedCategory), "general");
+    } finally {
+        settingsOpen.set(false);
+    }
 });
 
 test("Output pauses away from the bottom and resumes within rounding tolerance", () => {

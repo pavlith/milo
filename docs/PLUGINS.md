@@ -1,6 +1,6 @@
 # Plugin SDK and host
 
-Milo supports explicitly trusted local developer packages on Linux amd64 and arm64. Open **Edit → Plugins**, use **Choose Folder** or enter the absolute path to a built package directory, and choose **Install**. Search installed packages by name, ID or version, and filter by lifecycle status. Review the API version, entrypoints, declared permissions and any diagnostics before choosing **Activate**. Installation does not start code, and Milo starts with installed packages disabled on each launch. Native backends run as the current OS user and can access files and the network outside the SDK. Actual OS isolation and public distribution belong to Stage 12.
+Milo supports explicitly trusted local developer packages on Linux amd64 and arm64. Open **Plugins** in the Activity Bar, use **Choose Folder** or enter the absolute path to a built package directory, and choose **Install**. Search installed packages by name, ID or version, and filter by lifecycle status. Review the API version, entrypoints, declared permissions and any diagnostics before choosing **Activate**. Installation does not start code, and Milo starts with installed packages disabled on each launch. Native backends run as the current OS user and can access files and the network outside the SDK. Actual OS isolation and public distribution belong to Stage 12.
 
 **Deactivate** first closes the plugin's tabs through the Workbench's protected editor close flow. It then removes the activation's contributions, cancels registered operations and stops its subprocess. Failed activation rolls back partial registrations. Use **Retry Activation** to retry a failed package after resolving its diagnostic. Lifecycle operations are serialized per package. An unexpected exit marks the package failed and removes its available contributions. The row menu offers **Uninstall** for an inactive package and asks for confirmation before removing its files. Plugin-owned data stays in `$XDG_DATA_HOME/milo-platform/plugins/data/<id>`, with the usual XDG default of `~/.local/share`. Installed versions live under `plugins/packages/<id>/<version>` within the Milo data root. Reinstalling requires uninstalling the previous package first.
 
@@ -242,7 +242,7 @@ version, JSON-RPC lifecycle methods and isolated-frame handshake stay at version
 
 Desktop Mail older than 0.1.2, Contacts older than 0.1.1 and Drive older than
 0.1.1 use retired first-party grants and must be replaced with current builds.
-Uninstall the inactive package from **Edit → Plugins** and install the new
+Uninstall the inactive package from **Plugins** in the Activity Bar and install the new
 package directory. Uninstall preserves owner data and the replacement opens it
 under the same plugin ID. Use the updated APK for Android bundles.
 The retired first-party bridge methods and grants have no aliases.

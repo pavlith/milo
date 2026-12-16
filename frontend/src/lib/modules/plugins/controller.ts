@@ -377,15 +377,15 @@ export function connectPlugins(
             }
         );
         add(
-            "menu",
+            "activity",
             {
-                id: "milo.plugins.menu",
-                kind: "item",
-                parent: "milo.workbench.edit",
-                action: actionID,
-                order: 20,
+                id: "milo.plugins.activity",
+                title: "plugins.title",
+                placement: "footer",
+                order: 90,
+                action: { id: actionID },
             },
-            {}
+            { icon: Puzzle }
         );
     });
     navigation.management.set(controls);

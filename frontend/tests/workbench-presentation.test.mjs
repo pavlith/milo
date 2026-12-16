@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { mobileViewportMetrics, dismissNativeOverlay } from "@milo-platform/workbench/mobile/viewport";
-import { splitHeaderActions } from "@milo-platform/workbench/components/header-actions";
+import { commandCenterWidth, splitHeaderActions } from "@milo-platform/workbench/components/header-actions";
 import { tabNavigationTarget } from "@milo-platform/workbench/components/editor-area/tab-navigation";
 import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
 const read = (path) => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
@@ -71,6 +71,20 @@ test("header action overflow keeps registry order and text actions reachable at 
     assert.deepEqual(wide.overflow, [items[0], items[3]]);
     assert.deepEqual(splitHeaderActions(items, 0), { inline: [], overflow: items });
     assert.deepEqual(splitHeaderActions([], 1200), { inline: [], overflow: [] });
+});
+
+test("the header reserves symmetric space for a centered, responsive search and command control", () => {
+    assert.equal(commandCenterWidth(1280, 120, 280), 460);
+    assert.equal(commandCenterWidth(960, 120, 280), 368);
+    assert.equal(commandCenterWidth(720, 120, 190), 308);
+    assert.equal(commandCenterWidth(720, 190, 120), 308);
+    assert.equal(commandCenterWidth(0, 0, 0), 76);
+    const header = read("pkgs/workbench/src/desktop/components/workbench-header.svelte");
+    assert.match(header, /\{#each layoutRegions as region/);
+    assert.match(header, /aria-pressed=\{pressed\}/);
+    assert.match(header, /actions\.invoke\(\{ id: actionIDs\.search \}\)/);
+    assert.match(header, /actions\.invoke\(\{ id: actionIDs\.commands \}\)/);
+    assert.doesNotMatch(header, /layoutChoice|PanelsTopLeft/);
 });
 
 test("desktop shell shares non-wrapping chrome without replacing pane or menu contracts", () => {

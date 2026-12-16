@@ -17,7 +17,7 @@ Each activation opens a private SQLite database with versioned migrations. Perso
 
 ## Install and use
 
-Build with `task contact:package`. In Linux Milo, install `plugins/contact/dist/package` in **Edit → Plugins**, review the permissions and activate **Contacts**. In the Android APK, activate the bundled **Contacts** from **Settings → Plugins**. The plugin supports English and Russian and follows the selected Workbench theme.
+Build with `task contact:package`. In Linux Milo, install `plugins/contact/dist/package` in **Plugins** in the Activity Bar, review the permissions and activate **Contacts**. In the Android APK, activate the bundled **Contacts** from **Settings → Plugins**. The plugin supports English and Russian and follows the selected Workbench theme.
 
 On Linux, open Contacts from the Activity Bar. The Primary Sidebar lists All contacts, People, Organizations and Favorites, followed by collapsible Groups. Hover over the header or focus its controls to reveal Refresh. The **+** menu opens New contact, New organization and New group. Hover or move keyboard focus to a group row to edit or delete it. Deletion removes the group and its memberships while keeping the contacts. If the deleted group's tab was focused, Contacts returns to All contacts.
 

@@ -120,6 +120,8 @@
     "mobile.action.arguments": "Недопустимые аргументы для «{0}».",
     "mobile.action.failed": "Не удалось выполнить «{0}».",
     "workbench.search": "Поиск",
+    "workbench.header.commandCenter": "Поиск и команды",
+    "workbench.header.commands": "Команды",
     "workbench.search.global": "Поиск в Milo",
     "workbench.search.description": "Найдите редактор, настройку или команду. Введите > для команд или ? для сочетаний клавиш.",
     "workbench.search.scope": "Источник поиска",

@@ -282,7 +282,7 @@
 <SettingsLanguage />
 
 <div class="contents" inert={paletteOpen || !!$activeDialog}>
-    <WorkbenchHeader {appName} {customTitlebar} {windowControls} items={$headerActions} {isRegionOpen} {isFocusMode}>
+    <WorkbenchHeader {appName} {customTitlebar} {windowControls} items={$headerActions} {isRegionOpen}>
         {#snippet applicationMenu()}<AppMenu {menu} />{/snippet}
     </WorkbenchHeader>
 

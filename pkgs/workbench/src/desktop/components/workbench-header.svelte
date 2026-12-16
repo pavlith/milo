@@ -11,7 +11,6 @@
         DropdownMenu,
         DropdownMenuContent,
         DropdownMenuItem,
-        DropdownMenuSeparator,
         DropdownMenuTrigger,
     } from "@milo-platform/ui/dropdown-menu";
     import { DropdownMenu as MenuPrimitive } from "bits-ui";
@@ -24,11 +23,11 @@
     import type { HeaderAction } from "@milo-platform/workbench/contributions";
     import type { ResizableRegion } from "@milo-platform/workbench/state";
     import { layoutRegions } from "@milo-platform/workbench/actions/layout";
-    import { Check, Copy, Ellipsis, Focus, Minus, PanelsTopLeft, RotateCcw, Search, Square, X } from "@lucide/svelte";
+    import { Check, Copy, Ellipsis, Minus, Search, Square, Terminal, X } from "@lucide/svelte";
     import type { WindowControls } from "@milo-platform/workbench/model/platform";
     import type { Snippet } from "svelte";
     import mark from "./milo-mark.svg";
-    import { splitHeaderActions } from "./header-actions.ts";
+    import { commandCenterWidth, splitHeaderActions } from "./header-actions.ts";
 
     interface Props {
         appName: string;
@@ -37,16 +36,21 @@
         applicationMenu: Snippet;
         items: readonly HeaderAction[];
         isRegionOpen: (region: ResizableRegion) => boolean;
-        isFocusMode: () => boolean;
     }
 
-    let { appName, customTitlebar, windowControls, applicationMenu, items, isRegionOpen, isFocusMode }: Props = $props();
+    let { appName, customTitlebar, windowControls, applicationMenu, items, isRegionOpen }: Props = $props();
     const actions = useActions();
     let searchBinding = $derived($actions.find(({ id }) => id === actionIDs.search)?.binding);
     let searchShortcut = $derived(searchBinding ? formatShortcut(searchBinding) : "");
+    let commandBinding = $derived($actions.find(({ id }) => id === actionIDs.commands)?.binding);
+    let commandShortcut = $derived(commandBinding ? formatShortcut(commandBinding) : "");
+    const shortcutLabel = (label: string, shortcut: string) => shortcut ? label + " (" + shortcut + ")" : label;
     let header = $state<HTMLElement>();
     let maximized = $state(false);
     let headerWidth = $state(0);
+    let leftWidth = $state(0);
+    let rightWidth = $state(0);
+    let centerWidth = $derived(commandCenterWidth(headerWidth, leftWidth, rightWidth));
     let { inline: inlineActions, overflow: overflowActions } = $derived(splitHeaderActions(items, headerWidth));
     const actionDisabled = (id: HeaderAction["action"], owner?: string) => {
         $actions;
@@ -85,7 +89,8 @@
     controls?: string,
     pressed?: boolean,
     disabled = false,
-    destructive = false
+    destructive = false,
+    accessibleLabel = label
 )}
     <Tooltip.Trigger tether={tooltip} payload={label}>
         {#snippet child({ props })}
@@ -93,7 +98,7 @@
                 {...props}
                 size="icon-xs"
                 variant="ghost"
-                aria-label={label}
+                aria-label={accessibleLabel}
                 aria-controls={controls}
                 aria-pressed={pressed}
                 {disabled}
@@ -110,36 +115,16 @@
     </Tooltip.Trigger>
 {/snippet}
 
-{#snippet layoutChoice(id: string, label: string, Icon: NonNullable<HeaderAction["icon"]>, checked: boolean)}
-    {@const binding = $actions.find((action) => action.id === id)?.binding}
-    <MenuPrimitive.CheckboxItem
-        class="menu-row"
-        {checked}
-        disabled={actionDisabled({ id })}
-        onSelect={() => void actions.invoke({ id })}
-    >
-        <span class="size-toolbar-icon grid shrink-0 place-items-center" aria-hidden="true">
-            {#if checked}<Check />{/if}
-        </span>
-        <Icon />
-        <span class="min-w-0 truncate" title={label}>{label}</span>
-        {#if binding}
-            <span class="text-muted-foreground ms-auto shrink-0 ps-4 text-xs whitespace-nowrap">
-                {formatShortcut(binding)}
-            </span>
-        {/if}
-    </MenuPrimitive.CheckboxItem>
-{/snippet}
-
 <Tooltip.Provider>
     <header
         bind:this={header}
         bind:clientWidth={headerWidth}
         data-region="header"
         class:frameless={customTitlebar}
-        class="bg-sidebar h-workbench-header grid shrink-0 grid-cols-[auto_minmax(0,18rem)_auto] items-center justify-between gap-2 border-b px-2 select-none"
+        class="workbench-header bg-sidebar h-workbench-header grid shrink-0 items-center gap-2 border-b px-2 select-none"
+        style:--command-center-width={centerWidth + "px"}
     >
-        <div class="flex max-w-[40vw] min-w-0 items-center gap-1.5">
+        <div class="flex w-fit max-w-full min-w-0 items-center gap-1.5" bind:clientWidth={leftWidth}>
             <div class="bg-foreground grid size-5 shrink-0 place-items-center rounded-sm">
                 <img src={mark} alt={appName} class="size-5 invert dark:invert-0" />
             </div>
@@ -147,135 +132,131 @@
                 {@render applicationMenu()}
             </div>
         </div>
-        <Tooltip.Trigger tether={tooltip} payload={`${$t("workbench.search.global")} (${searchShortcut})`}>
-            {#snippet child({ props })}
-                <Button
-                    {...props}
-                    data-header-control
-                    variant="ghost"
-                    size="icon-xs"
-                    class="size-7 justify-self-center"
-                    aria-label={$t("workbench.search.global")}
-                    aria-haspopup="dialog"
-                    data-command-center
-                    onclick={() => void actions.invoke({ id: actionIDs.search })}
-                >
-                    <Search aria-hidden="true" />
-                </Button>
-            {/snippet}
-        </Tooltip.Trigger>
-        <Toolbar variant="chrome" class="justify-self-end" style="--milo-toolbar-gap: 2px" data-header-control>
-            {#each inlineActions as item (item.id)}
-                {@render control(
-                    $t(item.title),
-                    item.icon,
-                    () => void actions.invoke(item.action, item.owner),
-                    item.controls,
-                    item.pressed?.(),
-                    actionDisabled(item.action, item.owner)
-                )}
-            {/each}
-            {#if overflowActions.length}
-                <DropdownMenu>
-                    <DropdownMenuTrigger>
-                        {#snippet child({ props })}
-                            <Button
-                                {...props}
-                                variant="ghost"
-                                size="icon-xs"
-                                class="size-7"
-                                aria-label={$t("workbench.header.moreActions")}
-                            >
-                                <Ellipsis />
-                            </Button>
-                        {/snippet}
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" class="max-w-[min(18rem,calc(100vw-1rem))]">
-                        {#each overflowActions as item (item.id)}
-                            {#if item.pressed}
-                                <MenuPrimitive.CheckboxItem
-                                    class="menu-row"
-                                    checked={item.pressed()}
-                                    disabled={actionDisabled(item.action, item.owner)}
-                                    onSelect={() => void actions.invoke(item.action, item.owner)}
+        <div class="command-center" data-header-control role="group" aria-label={$t("workbench.header.commandCenter")}>
+            <Tooltip.Trigger tether={tooltip} payload={shortcutLabel($t("workbench.search.global"), searchShortcut)}>
+                {#snippet child({ props })}
+                    <Button {...props} variant="ghost" size="xs" class="command-center-search"
+                        aria-label={$t("workbench.search.global")} aria-haspopup="dialog"
+                        disabled={actionDisabled({ id: actionIDs.search })} data-command-center
+                        onclick={() => void actions.invoke({ id: actionIDs.search })}>
+                        <Search aria-hidden="true" />
+                        <span class="command-center-search-label truncate">{$t("workbench.search")}</span>
+                        {#if searchShortcut}<kbd class="command-center-shortcut" aria-hidden="true">{searchShortcut}</kbd>{/if}
+                    </Button>
+                {/snippet}
+            </Tooltip.Trigger>
+            <Tooltip.Trigger tether={tooltip} payload={shortcutLabel($t("workbench.command"), commandShortcut)}>
+                {#snippet child({ props })}
+                    <Button {...props} variant="ghost" size="xs" class="command-center-action"
+                        aria-label={$t("workbench.command")} aria-haspopup="dialog"
+                        disabled={actionDisabled({ id: actionIDs.commands })}
+                        onclick={() => void actions.invoke({ id: actionIDs.commands })}>
+                        <Terminal aria-hidden="true" />
+                        <span class="command-center-action-label">{$t("workbench.header.commands")}</span>
+                    </Button>
+                {/snippet}
+            </Tooltip.Trigger>
+        </div>
+        <div class="w-max justify-self-end" bind:clientWidth={rightWidth} data-header-control>
+            <Toolbar variant="chrome" style="--milo-toolbar-gap: 2px" data-header-control>
+                {#each inlineActions as item (item.id)}
+                    {@render control(
+                        $t(item.title),
+                        item.icon,
+                        () => void actions.invoke(item.action, item.owner),
+                        item.controls,
+                        item.pressed?.(),
+                        actionDisabled(item.action, item.owner)
+                    )}
+                {/each}
+                {#if overflowActions.length}
+                    <DropdownMenu>
+                        <DropdownMenuTrigger>
+                            {#snippet child({ props })}
+                                <Button
+                                    {...props}
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    class="size-7"
+                                    aria-label={$t("workbench.header.moreActions")}
                                 >
-                                    <span class="size-toolbar-icon grid place-items-center">
-                                        {#if item.pressed()}<Check />{/if}
-                                    </span>
-                                    {#if item.icon}<item.icon />{/if}
-                                    <span class="min-w-0 truncate">{$t(item.title)}</span>
-                                </MenuPrimitive.CheckboxItem>
-                            {:else}
-                                <DropdownMenuItem
-                                    disabled={actionDisabled(item.action, item.owner)}
-                                    onSelect={() => void actions.invoke(item.action, item.owner)}
-                                >
-                                    {#if item.icon}<item.icon />{/if}
-                                    <span class="min-w-0 truncate">{$t(item.title)}</span>
-                                </DropdownMenuItem>
-                            {/if}
-                        {/each}
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            {/if}
+                                    <Ellipsis />
+                                </Button>
+                            {/snippet}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" class="max-w-[min(18rem,calc(100vw-1rem))]">
+                            {#each overflowActions as item (item.id)}
+                                {#if item.pressed}
+                                    <MenuPrimitive.CheckboxItem
+                                        class="menu-row"
+                                        checked={item.pressed()}
+                                        disabled={actionDisabled(item.action, item.owner)}
+                                        onSelect={() => void actions.invoke(item.action, item.owner)}
+                                    >
+                                        <span class="size-toolbar-icon grid place-items-center">
+                                            {#if item.pressed()}<Check />{/if}
+                                        </span>
+                                        {#if item.icon}<item.icon />{/if}
+                                        <span class="min-w-0 truncate">{$t(item.title)}</span>
+                                    </MenuPrimitive.CheckboxItem>
+                                {:else}
+                                    <DropdownMenuItem
+                                        disabled={actionDisabled(item.action, item.owner)}
+                                        onSelect={() => void actions.invoke(item.action, item.owner)}
+                                    >
+                                        {#if item.icon}<item.icon />{/if}
+                                        <span class="min-w-0 truncate">{$t(item.title)}</span>
+                                    </DropdownMenuItem>
+                                {/if}
+                            {/each}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                {/if}
 
-            <DropdownMenu>
-                <DropdownMenuTrigger>
-                    {#snippet child({ props })}
-                        <Button {...props} variant="ghost" size="xs" aria-label={$t("workbench.layout.customize")}>
-                            <PanelsTopLeft />
-                            <span class="hidden min-[860px]:inline">{$t("workbench.layout.customize")}</span>
-                        </Button>
-                    {/snippet}
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" class="min-w-[min(17.5rem,calc(100vw-1rem))]">
+                <Toolbar variant="chrome" class={inlineActions.length || overflowActions.length ? "ms-1 border-s ps-1" : ""}
+                    style="--milo-toolbar-gap: 2px" aria-label={$t("workbench.layout.customize")}>
                     {#each layoutRegions as region (region)}
-                        {@render layoutChoice(
-                            paneAction(region),
-                            $t("workbench." + region),
+                        {@const id = paneAction(region)}
+                        {@const binding = $actions.find((action) => action.id === id)?.binding}
+                        {@const label = $t("workbench." + region)}
+                        {@render control(
+                            shortcutLabel($t(isRegionOpen(region) ? "workbench.command.hide" : "workbench.command.show", label), binding ? formatShortcut(binding) : ""),
                             paneIcons[region],
-                            isRegionOpen(region)
+                            () => void actions.invoke({ id }),
+                            region,
+                            isRegionOpen(region),
+                            actionDisabled({ id }),
+                            false,
+                            label
                         )}
                     {/each}
-                    <DropdownMenuSeparator />
-                    {@render layoutChoice(actionIDs.focusMode, $t("workbench.layout.focus"), Focus, isFocusMode())}
-                    <DropdownMenuItem
-                        disabled={actionDisabled({ id: actionIDs.resetLayout })}
-                        onSelect={() => void actions.invoke({ id: actionIDs.resetLayout })}
-                    >
-                        <span class="size-toolbar-icon shrink-0" aria-hidden="true"></span>
-                        <RotateCcw />
-                        <span class="min-w-0 truncate" title={$t("workbench.layout.reset")}>
-                            {$t("workbench.layout.reset")}
-                        </span>
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-            {#if customTitlebar}
-                {@const maximizeLabel = $t(maximized ? "workbench.window.restore" : "workbench.window.maximize")}
-                <Toolbar variant="chrome" class="ms-1 border-s ps-1" style="--milo-toolbar-gap: 2px">
-                    {@render control(
-                        $t("workbench.window.minimize"),
-                        Minus,
-                        () => void windowControls.minimize().catch(report)
-                    )}
-                    {@render control(
-                        maximizeLabel,
-                        maximized ? Copy : Square,
-                        () => void windowControls.toggleMaximize().catch(report)
-                    )}
-                    {@render control(
-                        $t("workbench.window.close"),
-                        X,
-                        () => void windowControls.close().catch(report),
-                        undefined,
-                        undefined,
-                        false,
-                        true
-                    )}
                 </Toolbar>
-            {/if}
-        </Toolbar>
+                {#if customTitlebar}
+                    {@const maximizeLabel = $t(maximized ? "workbench.window.restore" : "workbench.window.maximize")}
+                    <Toolbar variant="chrome" class="ms-1 border-s ps-1" style="--milo-toolbar-gap: 2px">
+                        {@render control(
+                            $t("workbench.window.minimize"),
+                            Minus,
+                            () => void windowControls.minimize().catch(report)
+                        )}
+                        {@render control(
+                            maximizeLabel,
+                            maximized ? Copy : Square,
+                            () => void windowControls.toggleMaximize().catch(report)
+                        )}
+                        {@render control(
+                            $t("workbench.window.close"),
+                            X,
+                            () => void windowControls.close().catch(report),
+                            undefined,
+                            undefined,
+                            false,
+                            true
+                        )}
+                    </Toolbar>
+                {/if}
+            </Toolbar>
+        </div>
     </header>
     <Tooltip.Root tether={tooltip}>
         {#snippet children({ payload })}
@@ -285,6 +266,68 @@
 </Tooltip.Provider>
 
 <style>
+    .workbench-header {
+        grid-template-columns: minmax(0, 1fr) minmax(0, var(--command-center-width)) minmax(max-content, 1fr);
+    }
+
+    .command-center {
+        box-sizing: border-box;
+        display: flex;
+        align-items: stretch;
+        min-inline-size: 0;
+        block-size: 28px;
+        overflow: hidden;
+        border: var(--milo-border-width) solid var(--border);
+        border-radius: var(--milo-radius-control);
+        background: var(--background);
+        container: command-center / inline-size;
+    }
+
+    .command-center :global([data-slot="button"]) {
+        block-size: 100%;
+        min-block-size: 0;
+        border-radius: 0;
+        gap: var(--milo-space-2);
+        padding-inline: var(--milo-space-3);
+        font-weight: 400;
+    }
+
+    .command-center :global(.command-center-search) {
+        flex: 1 1 0;
+        min-inline-size: 0;
+        justify-content: flex-start;
+        color: var(--muted-foreground);
+    }
+
+    .command-center :global(.command-center-action) {
+        flex: none;
+        border-inline-start: var(--milo-border-width) solid var(--border);
+    }
+
+    .command-center-shortcut {
+        margin-inline-start: auto;
+        padding: 1px 4px;
+        color: var(--muted-foreground);
+        border: var(--milo-border-width) solid var(--border);
+        border-radius: var(--milo-radius-sm, 3px);
+        font-size: 10px;
+        line-height: 1.25;
+        white-space: nowrap;
+    }
+
+    @container command-center (max-width: 20rem) {
+        .command-center-shortcut { display: none; }
+    }
+
+    @container command-center (max-width: 12rem) {
+        .command-center-action-label { display: none; }
+    }
+
+    @container command-center (max-width: 7rem) {
+        .command-center-search-label { display: none; }
+        .command-center :global(.command-center-search) { justify-content: center; }
+    }
+
     .frameless {
         --wails-draggable: drag;
     }

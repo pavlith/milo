@@ -120,6 +120,8 @@
     "mobile.action.arguments": "{0} received invalid arguments.",
     "mobile.action.failed": "Could not run {0}.",
     "workbench.search": "Search",
+    "workbench.header.commandCenter": "Search and commands",
+    "workbench.header.commands": "Commands",
     "workbench.search.global": "Search Milo",
     "workbench.search.description": "Find editors, preferences and commands. Type > for commands or ? for keyboard shortcuts.",
     "workbench.search.scope": "Search source",

@@ -219,7 +219,7 @@
     title={$t(shortcutMode ? "workbench.shortcuts" : commandMode ? "workbench.command" : "workbench.search")}
     description={$t(shortcutMode ? "workbench.shortcuts.description" : commandMode ? "workbench.command.description" : "workbench.search.description")}
     class={[
-        "top-[min(12vh,6rem)]! sm:max-w-[32rem]",
+        "top-[calc(var(--milo-workbench-header)+0.5rem)]! sm:max-w-[32rem]",
         "[&_[data-slot=command]]:h-auto! [&_[data-slot=command]]:min-h-0 [&_[data-slot=command]]:p-0!",
         "[&_[data-slot=command-input-wrapper]]:border-b [&_[data-slot=command-input-wrapper]]:py-3! [&_[data-slot=command-input-wrapper]]:pr-14! [&_[data-slot=command-input-wrapper]]:pl-3!",
         "[&_[data-slot=input-group]]:h-9! [&_[data-slot=input-group]]:rounded-md!",

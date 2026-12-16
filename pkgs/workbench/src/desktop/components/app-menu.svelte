@@ -4,6 +4,7 @@
     const { translate: t } = useWorkbenchPresentation();
     import type { MenuRegistry } from "@milo-platform/workbench/menu";
     import { useActions } from "@milo-platform/workbench/actions/context";
+    import { actionIDs, workbenchOwner } from "@milo-platform/workbench/actions/ids";
     import { titleOf } from "@milo-platform/workbench/actions/registry";
     import { formatShortcut } from "@milo-platform/workbench/actions/shortcuts";
 
@@ -16,7 +17,7 @@
 
 {#snippet entries(parent: string)}
     {#each $menu.get(parent) ?? [] as entry (entry.id)}
-        {#if entry.visible?.() !== false}
+        {#if entry.visible?.() !== false && (parent !== workbenchOwner + ".file" || entry.id === actionIDs.quit + ".menu")}
             {#if entry.kind === "item"}
                 {@const action = $actions.find(({ id }) => id === entry.action)}
                 {@const disabled =

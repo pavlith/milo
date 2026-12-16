@@ -36,7 +36,7 @@ Comprehensive testing and performance measurements are deferred to Stage 10.3.6.
 
 ## Stage 10.3.2 verification
 
-The Header uses contribution overflow and a Customize Layout menu. Activity selection persists independently of PaneForge geometry and resumes when the owner’s contribution returns. Focus Mode hides auxiliary panes without writing their temporary visibility to storage. Reset Layout reapplies the configured pane defaults. [Workbench behavior](../../WORKBENCH.md#paneforge-integration)
+The Header uses contribution overflow and direct pane toggle buttons (previously a Customize Layout menu). Activity selection persists independently of PaneForge geometry and resumes when the owner’s contribution returns. Focus Mode hides auxiliary panes without writing their temporary visibility to storage. Reset Layout reapplies the configured pane defaults. [Workbench behavior](../../WORKBENCH.md#paneforge-integration)
 
 | Check | Result |
 | --- | --- |
