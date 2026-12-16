@@ -8,9 +8,9 @@ const output = resolve("dist/package");
 const manifest = await readPackageManifest(".");
 const binary = join("dist/backend/linux-amd64", manifest.asset);
 const editorSource = process.argv.includes("--editor-source");
-const editorFiles = ["LICENSE", "NOTICE.md", "package.json", "src/index.ts", "src/schema.ts",
+const editorFiles = ["licenses/EPL-2.0.txt", "licenses/MIT.txt", "NOTICE.md", "package.json", "src/document.ts", "src/adapter.ts", "src/blocks.ts", "src/index.ts", "src/schema.ts",
     "src/extensions.ts", "src/slash-commands.ts", "src/text-editor.svelte"];
-const editorSourcePath = file => join("licenses/editor-huly/source", file);
+const editorSourcePath = file => join("licenses/editor/source", file);
 
 async function verify(directory) {
     for (const file of ["manifest.json", manifest.binary, manifest.html, ...manifest.locales, "LICENSE",
@@ -61,7 +61,7 @@ async function assemble() {
             copy("frontend/dist/frontend-licenses.md", "licenses/frontend.md"),
             copy("frontend/node_modules/tailwindcss/LICENSE", "licenses/tailwindcss.txt"),
             copy(join(root, "LICENSE"), "LICENSE"),
-            ...(editorSource ? editorFiles.map(file => copy(join(root, "pkgs/editor-huly", file), editorSourcePath(file))) : []),
+            ...(editorSource ? editorFiles.map(file => copy(join(root, "pkgs/editor", file), editorSourcePath(file))) : []),
         ]);
         await chmod(join(next, manifest.binary), 0o755);
         execFileSync("bash", [join(root, "build/go-licenses.sh"), binary, join(next, "licenses/go")], { stdio: "inherit" });

@@ -37,9 +37,6 @@ importers:
       '@milo-platform/editor':
         specifier: workspace:*
         version: link:../pkgs/editor
-      '@milo-platform/editor-huly':
-        specifier: workspace:*
-        version: link:../pkgs/editor-huly
       '@milo-platform/plugin-ui':
         specifier: workspace:*
         version: link:../sdk/typescript
@@ -111,13 +108,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8(@types/node@26.6.10)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.8.1)
 
-  pkgs/editor: {}
-
-  pkgs/editor-huly:
+  pkgs/editor:
     dependencies:
-      '@milo-platform/editor':
-        specifier: workspace:*
-        version: link:../editor
       '@milo-platform/plugin-ui':
         specifier: workspace:*
         version: link:../../sdk/typescript
@@ -349,9 +341,6 @@ importers:
       '@milo-platform/editor':
         specifier: workspace:*
         version: link:../../../pkgs/editor
-      '@milo-platform/editor-huly':
-        specifier: workspace:*
-        version: link:../../../pkgs/editor-huly
       '@lucide/svelte':
         specifier: ^1.80.0
         version: 1.80.0(svelte@5.59.1(@typescript-eslint/types@8.58.1))

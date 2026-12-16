@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkedContent } from "@milo-platform/editor-huly/schema";
+import { checkedContent } from "@milo-platform/editor/schema";
 import { emptyDocument } from "@milo-platform/editor/document";
 import { assignBlockIDs, blockIDs } from "@milo-platform/editor/blocks";
 
-test("Huly port accepts starter kit and tables", () => {
+test("Shared editor accepts starter kit and tables", () => {
     assert.equal(checkedContent(emptyDocument()).type, "doc");
     const paragraph = { type: "paragraph", content: [{ type: "text", text: "Milo", marks: [{ type: "bold" }] }] };
     const table = { type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", content: [paragraph] }] }] };
@@ -13,7 +13,7 @@ test("Huly port accepts starter kit and tables", () => {
     assert.equal(result.content[1].type, "table");
 });
 
-test("Huly port rejects unknown nodes, marks, attributes and unsafe table widths", () => {
+test("Shared editor rejects unknown nodes, marks, attributes and unsafe table widths", () => {
     for (const node of [
         { type: "resourceReference", attrs: { id: "x" } },
         { type: "paragraph", attrs: { blockId: "x" } },
@@ -23,7 +23,7 @@ test("Huly port rejects unknown nodes, marks, attributes and unsafe table widths
     ]) assert.throws(() => checkedContent({ version: 1, content: { type: "doc", content: [node] } }));
 });
 
-test("Huly schema round-trips block IDs and inert resource references", () => {
+test("Shared editor schema round-trips block IDs and inert resource references", () => {
     const id = "a".repeat(32);
     const uri = "milo://example.notes/block/abc";
     const reference = { type: "resourceReference", attrs: { uri, label: "<local resource>" } };

@@ -137,3 +137,7 @@ tests because the bundled manifests retained sidebar actions targeting
 removed Desktop views. The follow-up clears those Desktop-only actions in
 Mail, Drive and Tasks, like Contacts, without relaxing host validation or
 changing mobile UI code. The follow-up and E01b.1 still require CI confirmation.
+
+## Unified editor package
+
+The former `pkgs/editor-huly` package is now part of `pkgs/editor`. Consumers import the same component, schema and slash commands from `@milo-platform/editor/*`. The existing document, block and adapter contracts remain unchanged. The package preserves both MIT and EPL-2.0 licenses and source provenance; Documents packaging includes both licenses and the editor source. The root lockfile has a single editor importer. This consolidation does not change the pinned Tiptap version. Tiptap 3 migration and frozen-lockfile, type-check and browser verification remain separate acceptance work.

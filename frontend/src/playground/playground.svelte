@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { TextEditor } from "@milo-platform/editor-huly/rich-text";
+    import { TextEditor } from "@milo-platform/editor/rich-text";
     import { emptyDocument } from "@milo-platform/editor/document";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
@@ -63,7 +63,7 @@
 </script>
 
 <main bind:this={surface} tabindex="-1" class="playground">
-    <section><h2>Huly rich-text editor</h2><TextEditor bind:content={richDocument} labels={editorLabels} /></section>
+    <section><h2>Rich-text editor</h2><TextEditor bind:content={richDocument} labels={editorLabels} /></section>
     <header>
         <h1>Milo UI Playground</h1>
         <p>Development-only fixture. All data and actions are local.</p>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchSlash, filterSlash, moveSlash, slashCommands, executeSlash, executeSlashReference } from "@milo-platform/editor-huly/slash-commands";
+import { matchSlash, filterSlash, moveSlash, slashCommands, executeSlash, executeSlashReference } from "@milo-platform/editor/slash-commands";
 
 const state = (text, { empty = true, depth = 1, type = "paragraph", offset = text.length } = {}) => ({
     selection: { empty, $from: {

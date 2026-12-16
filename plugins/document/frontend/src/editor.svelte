@@ -4,8 +4,8 @@
     import { Input } from "@milo-platform/ui/input";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
-    import { TextEditor } from "@milo-platform/editor-huly/rich-text";
-    import { checkedContent } from "@milo-platform/editor-huly/schema";
+    import { TextEditor } from "@milo-platform/editor/rich-text";
+    import { checkedContent } from "@milo-platform/editor/schema";
     import { emptyDocument, serializeDocument, type RichDocument } from "@milo-platform/editor/document";
     import { documentResource, type DocumentClient, type Ref } from "./client";
     import { translator, type Locale } from "./i18n";

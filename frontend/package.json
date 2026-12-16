@@ -15,7 +15,6 @@
     },
     "dependencies": {
         "@milo-platform/editor": "workspace:*",
-        "@milo-platform/editor-huly": "workspace:*",
         "@milo-platform/plugin-ui": "workspace:*",
         "@milo-platform/theme": "workspace:*",
         "@milo-platform/ui": "workspace:*",

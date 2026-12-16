@@ -8,7 +8,6 @@
     },
     "dependencies": {
         "@milo-platform/editor": "workspace:*",
-        "@milo-platform/editor-huly": "workspace:*",
         "@lucide/svelte": "^1.80.0",
         "@milo-platform/plugin-ui": "workspace:*",
         "@milo-platform/theme": "workspace:*",
