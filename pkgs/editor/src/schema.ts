@@ -1,18 +1,34 @@
 import { Extension, getSchema } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
-import Table from "@tiptap/extension-table";
-import TableRow from "@tiptap/extension-table-row";
-import TableHeader from "@tiptap/extension-table-header";
-import TableCell from "@tiptap/extension-table-cell";
+import { Table, TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
+import { OrderedList } from "@tiptap/extension-list";
 import { Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import { blockIDs } from "@milo-platform/editor/blocks";
 import { BlockIdentity, ResourceReference, validReference } from "./extensions.ts";
 import { parseDocument, serializeDocument, type Node, type RichDocument, type Attributes } from "@milo-platform/editor/document";
 
+// The v3 ordered-list extension adds a list-style attribute. Keep the v1
+// persisted document schema compatible with the original v2 editor.
+const CompatibleOrderedList = OrderedList.extend({
+    addAttributes() {
+        const attributes = { ...this.parent?.() };
+        delete attributes.type;
+        return attributes;
+    },
+});
+
 export function editorKit() {
     return [
-        StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
+        StarterKit.configure({
+            heading: { levels: [1, 2, 3] },
+            orderedList: false,
+            link: false,
+            underline: false,
+            trailingNode: false,
+            listKeymap: false,
+        }),
+        CompatibleOrderedList,
         Table.configure({ resizable: false }),
         TableRow, TableHeader, TableCell, BlockIdentity, ResourceReference,
     ];

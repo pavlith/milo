@@ -53,3 +53,16 @@ test("Shared editor schema round-trips block IDs and inert resource references",
     const draft = assignBlockIDs(emptyDocument(), () => id);
     assert.equal(checkedContent(draft).content[0].attrs.blockId, id);
 });
+
+
+test("Tiptap 3 keeps the existing document schema and rejects newly enabled marks", () => {
+    const list = { type: "orderedList", attrs: { start: 2 }, content: [
+        { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Milo" }] }] },
+    ] };
+    const result = checkedContent({ version: 1, content: { type: "doc", content: [list] } });
+    assert.equal(result.content[0].attrs.start, 2);
+    assert.equal(Object.hasOwn(result.content[0].attrs, "type"), false);
+    assert.throws(() => checkedContent({ version: 1, content: { type: "doc", content: [
+        { type: "paragraph", content: [{ type: "text", text: "Milo", marks: [{ type: "underline" }] }] },
+    ] } }));
+});

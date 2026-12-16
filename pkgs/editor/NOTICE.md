@@ -13,6 +13,5 @@ local Tiptap extensions and Svelte 5 props; add Milo toolbar, bounded schema
 validation and explicit failure handling. Source and full license are in
 this package. The original Milo document, block and adapter contracts remain MIT. Huly-derived code remains EPL-2.0; see licenses/EPL-2.0.txt. The unified package does not relicense either portion.
 
-Tiptap dependency versions and transitive lock records are taken from the
-same upstream revision's foundations/core/common/config/rush/pnpm-lock.yaml.
+The initial port used upstream Tiptap 2.26.3. The unified package now targets Tiptap 3.35.2 independently of Huly.
 No Huly runtime service or network endpoint is used.
