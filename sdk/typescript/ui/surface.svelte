@@ -28,14 +28,18 @@
                 const body = root.querySelector<HTMLElement>('[data-slot="modal-body"]');
                 const footer = root.querySelector<HTMLElement>('[data-slot="modal-footer"]');
                 if (!body || !footer) return;
-                const bodyRect = body.getBoundingClientRect();
-                const padding = getComputedStyle(body);
-                const contentBottom = Array.from(body.children).reduce(
-                    (bottom, child) => Math.max(bottom, child.getBoundingClientRect().bottom - bodyRect.top),
+                // scrollHeight stays stable while the user scrolls inside the form.
+                // Measure the content wrapper rather than the viewport-sized body.
+                const bodyStyle = getComputedStyle(body);
+                const verticalPadding = (Number.parseFloat(bodyStyle.paddingTop) || 0) +
+                    (Number.parseFloat(bodyStyle.paddingBottom) || 0);
+                const contentHeight = Math.max(
                     0,
+                    ...Array.from(body.children, (child) =>
+                        (child as HTMLElement).scrollHeight || child.getBoundingClientRect().height),
                 );
-                const contentHeight = contentBottom + (Number.parseFloat(padding.paddingBottom) || 0);
-                const preferred = Math.ceil(contentHeight + footer.getBoundingClientRect().height);
+                const preferred = Math.ceil(contentHeight + verticalPadding +
+                    footer.getBoundingClientRect().height);
                 if (preferred >= 80 && preferred !== previous) {
                     previous = preferred;
                     connected.setDialogHeight(preferred);
