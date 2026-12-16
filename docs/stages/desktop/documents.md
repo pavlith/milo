@@ -438,3 +438,38 @@ retain page boundaries. Drag/drop and manual card ordering are deliberately
 not enabled; moving a card requires an explicit edit of the grouped property.
 No record, cell or graph relation is duplicated. CI/browser acceptance
 remains required.
+
+## D03f.1 — directed collection relations
+
+Migration 6 adds collection_relations (typed relation definitions with
+stable IDs, source/target collection, immutable cardinality one/many and
+revision) and collection_record_links (normalized link sets with composite
+foreign keys to both record owners and the relation definition). Scalar
+reference properties are unchanged. Relations occupy a separate schema
+namespace for now, not a scalar property kind.
+
+A collection can define up to 16 live relations, each record can link to
+up to 32 targets per many relation or one per one relation. Same-collection
+relations are permitted; a record cannot link to itself. These are directed
+relations, not automatic reciprocal fields or global one-to-one uniqueness.
+Names are unique within the relation namespace. Rename retains identity;
+target/cardinality changes require a new definition.
+
+Owner-scoped SDK operations list/save/delete relation definitions and
+read/replace the full link set of a single record/relation. Writes compare
+collection and (as applicable) relation or record revision, validate all
+live target records in the declared collection, reject duplicates and
+foreign IDs, and commit atomically. An empty array clears links.
+No target title is copied. Read results are bounded ID sets.
+
+Deleting a relation removes its links and retains a tombstone. Deleting a
+record removes outgoing and incoming links, advancing affected live source
+record and collection revisions in the same transaction. Deleting a
+collection also retires incoming/outgoing definitions and clears their
+links, bumping affected external source revisions. No cascading record
+deletion is performed. Target rename does not affect link identity.
+
+The frontend transport is prepared; relation editor/picker, reverse
+navigation, graph projection, view integration and rollups are not yet
+implemented. Tests cover migration, lifecycle, CAS and deletion semantics;
+CI execution is required.

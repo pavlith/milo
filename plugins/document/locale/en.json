@@ -151,5 +151,8 @@
     "viewBoard": "Board",
     "viewList": "List",
     "viewGrid": "Grid",
-    "viewBoardPage": "Columns and counts reflect this page. Edit a card's grouping property to move it."
+    "viewBoardPage": "Columns and counts reflect this page. Edit a card's grouping property to move it.",
+    "relationSave": "Save relation",
+    "relationDelete": "Delete relation",
+    "relationLinksSave": "Save linked records"
 }

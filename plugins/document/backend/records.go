@@ -246,6 +246,7 @@ func (s *Store) DeleteRecord(ctx context.Context, req RecordDeleteRequest) error
  WHERE id=? AND collection_id=? AND revision=? AND deleted=0`, time.Now().UnixMilli(), req.RecordID, req.ID, req.RecordRevision)); err != nil {
 			return err
 		}
+		if err := removeRecordLinks(ctx, tx, req.ID, req.RecordID); err != nil { return err }
 		_, err := tx.ExecContext(ctx, "DELETE FROM collection_cells WHERE collection_id=? AND record_id=?", req.ID, req.RecordID)
 		return err
 	})

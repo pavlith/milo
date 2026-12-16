@@ -151,6 +151,24 @@
                 "title": "Delete view",
                 "titleKey": "viewDelete",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.relation-save",
+                "title": "Save relation",
+                "titleKey": "relationSave",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.relation-delete",
+                "title": "Delete relation",
+                "titleKey": "relationDelete",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.relation-links-save",
+                "title": "Save linked records",
+                "titleKey": "relationLinksSave",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [

@@ -278,6 +278,7 @@ func (s *Store) DeleteCollection(ctx context.Context, ref Ref) error {
  WHERE collection_id=? AND deleted=0`, time.Now().UnixMilli(), ref.ID); err != nil {
 			return err
 		}
+		if err := removeCollectionLinks(ctx, tx, ref.ID); err != nil { return err }
 		_, err := tx.ExecContext(ctx, "DELETE FROM collection_cells WHERE collection_id=?", ref.ID)
 		return err
 	})

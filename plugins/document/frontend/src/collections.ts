@@ -15,6 +15,7 @@ export const collectionLayouts = ["table", "board", "list", "grid"] as const;
 export type CollectionLayout = typeof collectionLayouts[number];
 export type CollectionViewConfig = { version: 1; layout?: CollectionLayout; query: RecordView; columns: string[]; hidden: string[] };
 export type SavedView = Summary & { config: CollectionViewConfig; valid: boolean };
+export type CollectionRelation = Ref & { name: string; targetCollectionId: string; cardinality: "one" | "many" };
 export type RecordPage = { items: CollectionRecord[]; next: string };
 export type CellPage = { items: CellChange[]; next: string };
 export type RecordWrite = { id: string; revision: number; title: string; blockId: string };
@@ -42,6 +43,14 @@ export function collectionClient(transport: OwnedTransport) {
         saveView: ({ id, revision }: Ref, view: Ref, title: string, config: CollectionViewConfig) =>
             mutate("view-save", { id, revision, viewId: view.id, viewRevision: view.revision, title, config }),
         removeView: ({ id, revision }: Ref, view: Ref) => mutate("view-delete", { id, revision, viewId: view.id, viewRevision: view.revision }),
+        relations: ({ id, revision }: Ref, signal?: AbortSignal) => query<CollectionRelation[]>("relation-list", { id, revision }, signal),
+        saveRelation: ({ id, revision }: Ref, relation: CollectionRelation) => mutate("relation-save", { id, revision,
+            relationId: relation.id, relationRevision: relation.revision, name: relation.name, targetCollectionId: relation.targetCollectionId, cardinality: relation.cardinality }),
+        removeRelation: ({ id, revision }: Ref, relation: Ref) => mutate("relation-delete", { id, revision, relationId: relation.id, relationRevision: relation.revision }),
+        relationLinks: ({ id, revision }: Ref, recordId: string, relationId: string, signal?: AbortSignal) =>
+            query<string[]>("relation-links", { id, revision, recordId, relationId }, signal),
+        saveRelationLinks: ({ id, revision }: Ref, record: Ref, relationId: string, targetIds: readonly string[]) =>
+            mutate("relation-links-save", { id, revision, recordId: record.id, recordRevision: record.revision, relationId, targetIds }),
         record: (id: string, signal?: AbortSignal) => query<CollectionRecord | null>("record-get", { id }, signal),
         cells: ({ id, revision }: Ref, recordId: string, after = "", signal?: AbortSignal) =>
             query<CellPage>("record-cells", { id, revision, recordId, after }, signal),
