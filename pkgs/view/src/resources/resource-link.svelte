@@ -2,12 +2,15 @@
     import { untrack } from "svelte";
     import { resourceIcon } from "./icons";
     import EntityLink from "../presentation/entity-link.svelte";
-    type Presentation = { status: "available" | "missing" | "unavailable"; title?: string; icon?: string };
+    import ResourcePreview from "./resource-preview.svelte";
+    import type { PreviewLoader } from "./preview-types";
+    type Presentation = { status: "available" | "missing" | "unavailable"; title?: string; icon?: string; typeTitle?: { en: string; ru: string }; revision?: string };
     let { label, address, icon, unavailable = false, unavailableLabel, disabled = false, open,
-        subscribe, locale = "en", inline = false }: {
+        subscribe, preview, locale = "en", inline = false }: {
         label: string; address?: string; icon?: string; unavailable?: boolean; unavailableLabel?: string;
         disabled?: boolean; open?: () => void;
         subscribe?: (uri: string, receive: (value: Presentation) => void) => () => void;
+        preview?: PreviewLoader;
         locale?: "en" | "ru"; inline?: boolean;
     } = $props();
     let live = $state.raw<Presentation>();
@@ -27,6 +30,7 @@
     <Icon aria-hidden="true" />
     <span class="label">{display}{#if unavailableNow}<small>{reason}</small>{/if}</span>
 {/snippet}
+<span class="resource-with-preview" class:inline>
 {#if inline}
     <span class="inline-resource" data-resource-status={status} title={unavailableNow ? reason : address}>{@render presentation()}</span>
 {:else}
@@ -34,7 +38,14 @@
         {@render presentation()}
     </EntityLink>
 {/if}
+{#if address && subscribe}
+    <ResourcePreview {address} title={display} {status} typeTitle={live?.typeTitle?.[locale]} icon={live?.icon ?? icon}
+        revision={live?.revision} {locale} load={preview} open={disabled ? undefined : open} />
+{/if}
+</span>
 <style>
+    .resource-with-preview { display: inline-flex; align-items: center; gap: .15rem; min-width: 0; max-width: 100%; }
+    .resource-with-preview.inline { display: inline-flex; vertical-align: baseline; }
     .label { display: grid; min-inline-size: 0; overflow-wrap: anywhere; }
     small { color: var(--muted-foreground); }
     .inline-resource { display: inline-flex; align-items: baseline; gap: .25em; vertical-align: baseline; }

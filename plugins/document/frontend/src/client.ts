@@ -2,7 +2,7 @@ import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@
 import { parseDocument, serializeDocument, maxDocumentBytes, type RichDocument } from "@milo-platform/editor/document";
 import { checksum } from "./checksum";
 import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
-import { liveResourceLinks, referenceMatches, searchResourceReferences, openResourceReference, discoverResourceReferences, type ReferenceProvider } from "@milo-platform/plugin-ui/integrations";
+import { previewResource, liveResourceLinks, referenceMatches, searchResourceReferences, openResourceReference, discoverResourceReferences, type ReferenceProvider } from "@milo-platform/plugin-ui/integrations";
 
 export const owner = "pavlith.document";
 export type Ref = { id: string; revision: number };
@@ -39,6 +39,7 @@ export function documentClient(transport: OwnedTransport) {
     const subscribeResource = liveResourceLinks(transport.integrations);
     return {
         subscribeResource,
+        previewResource: (uri: string, signal?: AbortSignal) => previewResource(transport.integrations, uri, signal),
         list: (search = "", after = "", signal?: AbortSignal) => query<Page>("list", { search, after }, signal),
         open: (id: string) => open("open", id),
         async openBlock(documentId: string, blockId: string) {

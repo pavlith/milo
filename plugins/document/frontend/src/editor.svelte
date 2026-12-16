@@ -244,7 +244,7 @@
     function mountResourceReference(element: HTMLElement, uri: string, label: string) {
         const component = mount(ResourceLink, {
             target: element, context: embedContext,
-            props: { address: uri, label, subscribe: client.subscribeResource, get locale() { return locale; }, inline: true },
+            props: { address: uri, label, subscribe: client.subscribeResource, preview: client.previewResource, open: () => void openReference(uri), get locale() { return locale; }, inline: true },
         });
         return () => { void unmount(component); };
     }

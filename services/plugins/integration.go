@@ -27,10 +27,10 @@ func validCapability(capability protocol.Capability) bool {
 
 func validReferenceProvider(owner string, provider protocol.CapabilityProvider) bool {
 	if provider.Version != 1 || !(protocol.ResourceRef{Owner: owner, Type: provider.ResourceType, ID: "x"}).Valid() ||
-		(len(provider.Operations) < 2 || len(provider.Operations) > 3) {
+		(len(provider.Operations) < 2 || len(provider.Operations) > 4) {
 		return false
 	}
-	var search, open, resolve bool
+	var search, open, resolve, preview bool
 	for _, operation := range provider.Operations {
 		switch operation.Name {
 		case "search":
@@ -42,11 +42,16 @@ func validReferenceProvider(owner string, provider protocol.CapabilityProvider) 
 				return false
 			}
 			resolve = true
+		case "preview":
+			if preview || operation.Action != "" {
+				return false
+			}
+			preview = true
 		default:
 			return false
 		}
 	}
-	return search && open
+	return search && open && (!preview || resolve)
 }
 
 func validReferenceRequest(req protocol.IntegrationRequest, available bool) bool {
@@ -54,7 +59,7 @@ func validReferenceRequest(req protocol.IntegrationRequest, available bool) bool
 		return req.Provider == "" && req.ResourceType == ""
 	}
 	ref := protocol.ResourceRef{Owner: req.Provider, Type: req.ResourceType, ID: "x"}
-	if req.Version != 1 || !ref.Valid() || (req.Operation != "search" && req.Operation != "open") {
+	if req.Version != 1 || !ref.Valid() || (req.Operation != "search" && req.Operation != "open" && req.Operation != "preview") {
 		return false
 	}
 	if available {
@@ -133,7 +138,7 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 		names := make(map[string]bool)
 		for _, operation := range use.Operations {
 			if !operationName.MatchString(operation) || names[operation] ||
-				(use.ID == protocol.ResourceReferencesCapabilityID && (use.Version != 1 || (operation != "search" && operation != "open" && operation != "resolve"))) {
+				(use.ID == protocol.ResourceReferencesCapabilityID && (use.Version != 1 || (operation != "search" && operation != "open" && operation != "resolve" && operation != "preview"))) {
 				return fmt.Errorf("invalid capability requirement operation: %s", operation)
 			}
 			names[operation] = true
@@ -212,7 +217,7 @@ func (h *Host) resolveIntegration(source *session, req protocol.IntegrationReque
 	var target *session
 	var operation protocol.CapabilityOperation
 	for id, candidate := range h.sessions {
-		if candidate == source || (req.Provider != "" && id != req.Provider) || (target != nil && id >= target.Manifest.ID) || !candidate.ready.Load() ||
+		if (candidate == source && !(ui && req.ID == protocol.ResourceReferencesCapabilityID && req.Operation == "preview")) || (req.Provider != "" && id != req.Provider) || (target != nil && id >= target.Manifest.ID) || !candidate.ready.Load() ||
 			candidate.ctx.Err() != nil || candidate.backend == nil || !candidate.backend.available() ||
 			!candidate.grant(integrationProvide) || candidate.Manifest.Capabilities == nil {
 			continue
@@ -238,6 +243,12 @@ func (h *Host) integrate(ctx context.Context, source *session, ui, available boo
 		!validCapability(req.Capability) || !operationName.MatchString(req.Operation) ||
 		(available && len(req.Input) != 0) || (!available && !protocol.ValidObject(req.Input)) || !validReferenceRequest(req, available) {
 		return nil, invalid()
+	}
+	if req.ID == protocol.ResourceReferencesCapabilityID && req.Operation == "preview" && !ui {
+		if available {
+			return false, nil
+		}
+		return nil, denied()
 	}
 	if req.ID == protocol.KnowledgeCapabilityID {
 		if available {
@@ -281,6 +292,16 @@ func (h *Host) integrate(ctx context.Context, source *session, ui, available boo
 	}
 	if err != nil {
 		return operationFailure(err)
+	}
+	if req.ID == protocol.ResourceReferencesCapabilityID && req.Operation == "preview" {
+		var input struct {
+			ID string `json:"id"`
+		}
+		var preview *protocol.ResourcePreview
+		if result.Action != nil || protocol.Decode(req.Input, &input) != nil || protocol.Decode(result.Value, &preview) != nil ||
+			(preview != nil && !preview.ValidFor(protocol.ResourceRef{Owner: req.Provider, Type: req.ResourceType, ID: input.ID})) {
+			return nil, &protocol.Error{Code: protocol.Internal, Message: "invalid resource preview"}
+		}
 	}
 	if len(result.Value) == 0 {
 		result.Value = json.RawMessage("null")

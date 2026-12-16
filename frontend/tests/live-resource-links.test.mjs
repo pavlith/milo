@@ -25,7 +25,7 @@ test("live links deduplicate, refresh titles and recover from missing and unavai
     try {
         await waitFor(() => a.length && b.length);
         assert.equal(calls, 1);
-        assert.deepEqual(a[0], { status: "available", title: "Initial", icon: "table" });
+        assert.deepEqual(a[0], { status: "available", title: "Initial", icon: "table", typeTitle: undefined, revision: "" });
         title = "Renamed";
         await waitFor(() => a.at(-1)?.title === "Renamed");
         status = "missing";

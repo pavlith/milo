@@ -285,6 +285,10 @@
                     {
                         "name": "resolve",
                         "handler": "pavlith.task.knowledge-resolve"
+                    },
+                    {
+                        "name": "preview",
+                        "handler": "pavlith.task.reference-preview"
                     }
                 ],
                 "presentation": {
@@ -301,7 +305,8 @@
                 "operations": [
                     "search",
                     "open",
-                    "resolve"
+                    "resolve",
+                    "preview"
                 ]
             }
         ]

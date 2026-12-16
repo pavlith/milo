@@ -48,5 +48,8 @@ func resourceOperations(provider protocol.CapabilityProvider) []string {
 	if slices.ContainsFunc(provider.Operations, func(op protocol.CapabilityOperation) bool { return op.Name == "resolve" }) {
 		result = append(result, "resolve")
 	}
+	if slices.ContainsFunc(provider.Operations, func(op protocol.CapabilityOperation) bool { return op.Name == "preview" }) {
+		result = append(result, "preview")
+	}
 	return result
 }

@@ -371,7 +371,8 @@
                 "operations": [
                     "search",
                     "open",
-                    "resolve"
+                    "resolve",
+                    "preview"
                 ]
             }
         ]

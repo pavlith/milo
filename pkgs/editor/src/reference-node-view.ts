@@ -20,6 +20,7 @@ export function referenceNodeView(mount: ResourceReferenceMount): NodeViewRender
             update(next) { return next.type === node.type && next.attrs.uri === uri && next.attrs.label === label; },
             selectNode() { dom.classList.add("ProseMirror-selectednode"); },
             deselectNode() { dom.classList.remove("ProseMirror-selectednode"); },
+            stopEvent(event) { return event.target instanceof Element && !!event.target.closest('[data-resource-preview-trigger]'); },
             ignoreMutation() { return true; },
             destroy() { const cleanup = dispose; dispose = undefined; cleanup?.(); },
         };

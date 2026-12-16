@@ -60,7 +60,7 @@ export function pluginIntegrations(
 /** Peer reference providers are selected by resource identity, never by a domain capability name. */
 export type ReferenceProvider = Pick<ResourceRef, "owner" | "type">;
 export type ReferenceProviderInfo = ReferenceProvider & {
-    operations: readonly ("search" | "open" | "resolve")[];
+    operations: readonly ("search" | "open" | "resolve" | "preview")[];
     presentation?: { title: { en: string; ru: string }; icon?: string };
 };
 
@@ -74,8 +74,8 @@ export function parseReferenceProviderInfo(value: unknown): ReferenceProviderInf
     const ref = { owner: item.owner, type: item.type, id: "x" };
     if (!validResourceRef(ref) || !Array.isArray(item.operations) ||
         !item.operations.includes("search") || !item.operations.includes("open") ||
-        item.operations.some(op => op !== "search" && op !== "open" && op !== "resolve") ||
-        new Set(item.operations).size !== item.operations.length) return;
+        item.operations.some(op => op !== "search" && op !== "open" && op !== "resolve" && op !== "preview") ||
+        (item.operations.includes("preview") && !item.operations.includes("resolve")) || new Set(item.operations).size !== item.operations.length) return;
     const provider: ReferenceProviderInfo = { owner: ref.owner, type: ref.type, operations: [...item.operations] };
     const presentation = item.presentation;
     if (presentation && typeof presentation === "object" && "title" in presentation) {
@@ -179,7 +179,7 @@ export async function resolveResource(api: PluginIntegrations | undefined, ref: 
 }
 
 
-export type LiveResourcePresentation = { status: ResourceDescriptor["status"]; title?: string; icon?: string };
+export type LiveResourcePresentation = { status: ResourceDescriptor["status"]; title?: string; icon?: string; typeTitle?: { en: string; ru: string }; revision?: string };
 export type LiveResourceSubscription = (uri: string, receive: (value: LiveResourcePresentation) => void) => () => void;
 
 /** Ephemeral metadata, scoped to a caller transport, never persisted. */
@@ -208,7 +208,7 @@ export function liveResourceLinks(api: PluginIntegrations | undefined, interval 
         try {
             const providers = await discoverResourceReferences(api, request.signal).catch(() => []);
             request.signal.throwIfAborted();
-            const icons = new Map(providers.map(p => [referenceProviderKey(p), p.presentation?.icon]));
+            const presentations = new Map(providers.map(p => [referenceProviderKey(p), p.presentation]));
             for (let i = 0; i < snapshot.length; i += maxResourceResolveBatch) {
                 request.signal.throwIfAborted();
                 const batch = snapshot.slice(i, i + maxResourceResolveBatch).filter(([key, entry]) => entries.get(key) === entry);
@@ -218,7 +218,8 @@ export function liveResourceLinks(api: PluginIntegrations | undefined, interval 
                     batch.forEach(([key, entry], index) => {
                         const item = values[index];
                         publish(key, entry, item.status === "available"
-                            ? { status: item.status, title: item.resource.title, icon: icons.get(referenceProviderKey(entry.ref)) }
+                            ? { status: item.status, title: item.resource.title, icon: presentations.get(referenceProviderKey(entry.ref))?.icon,
+                                typeTitle: presentations.get(referenceProviderKey(entry.ref))?.title, revision: item.resource.revision }
                             : { status: item.status });
                     });
                 } catch {
@@ -253,4 +254,49 @@ export function liveResourceLinks(api: PluginIntegrations | undefined, interval 
             }
         };
     };
+}
+
+
+export type ResourcePreviewField = { label: { en: string; ru: string }; value: string };
+export type ResourcePreview = { ref: ResourceRef; fields: ResourcePreviewField[] };
+function previewText(value: unknown, limit: number): value is string {
+    return typeof value === "string" && !!value.trim() && !/[\p{Cs}]/u.test(value) &&
+        !/\p{Cc}/u.test(value.replace(/[\n\t]/g, "")) && new TextEncoder().encode(value).length <= limit;
+}
+function previewObject(value: unknown): value is Record<string, unknown> {
+    return !!value && typeof value === "object" && !Array.isArray(value);
+}
+function exactKeys(value: Record<string, unknown>, keys: string[]) {
+    return Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+}
+export function parseResourcePreview(value: unknown, ref: ResourceRef): ResourcePreview | undefined {
+    if (!previewObject(value) || !exactKeys(value, ["ref", "fields"]) ||
+        !previewObject(value.ref) || !exactKeys(value.ref, ["owner", "type", "id"]) ||
+        !validResourceRef(value.ref) || resourceURI(value.ref) !== resourceURI(ref) ||
+        !Array.isArray(value.fields) || value.fields.length > 8) return;
+    const fields: ResourcePreviewField[] = [];
+    for (const field of value.fields) {
+        if (!previewObject(field) || !exactKeys(field, ["label", "value"]) ||
+            !previewObject(field.label) || !exactKeys(field.label, ["en", "ru"]) ||
+            !previewText(field.label.en, 80) || !previewText(field.label.ru, 80) || !previewText(field.value, 512)) return;
+        fields.push({ label: { en: field.label.en, ru: field.label.ru }, value: field.value });
+    }
+    return { ref: { ...ref }, fields };
+}
+
+/** Lazy, read-only extension. Providers without preview retain the generic card. */
+export async function previewResource(api: PluginIntegrations | undefined, uri: string, signal?: AbortSignal): Promise<ResourcePreviewField[]> {
+    const ref = parseResourceRef(uri);
+    if (!ref) throw Error("Invalid resource reference");
+    signal?.throwIfAborted();
+    if (!api) throw Error("Resource preview unavailable");
+    const capability = referenceCapability(ref);
+    if (!await api.available(capability, "preview", signal)) return [];
+    signal?.throwIfAborted();
+    const raw = await api.call<unknown>(capability, "preview", { id: ref.id }, signal);
+    signal?.throwIfAborted();
+    if (raw === null) return [];
+    const preview = parseResourcePreview(raw, ref);
+    if (!preview) throw Error("Invalid resource preview");
+    return preview.fields;
 }

@@ -510,7 +510,7 @@
     {@const value = row.values[property.id]}
     {#if property.kind === "reference" && typeof value === "string" && value}
         <div class="controls">
-            <ResourceLink label={value} address={value} subscribe={documents.subscribeResource} {locale} open={() => void openCellReference(value)} />
+            <ResourceLink label={value} address={value} subscribe={documents.subscribeResource} preview={documents.previewResource} {locale} open={() => void openCellReference(value)} />
             <Button size="xs" variant="ghost" disabled={locked} aria-label={row.title + " · " + property.name + " · " + t("edit")} onclick={() => editCell(row,property)}>{t("edit")}</Button>
         </div>
     {:else}
