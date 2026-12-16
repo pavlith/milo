@@ -594,3 +594,27 @@ follow-ups. No cross-owner traversal or AI disclosure is introduced.
 Manual indexing remains available. A permanently failing item can delay
 later changes for that owner until corrected. Tests and migration/runtime
 acceptance require CI verification.
+
+## LC10f.2 — ephemeral AI resource access policy
+
+The internal approval controller can mint a single-use policy only after
+approval of the exact versioned request and explicit resource scope. The
+seed is explicitly approved as part of the request. Additional resources
+require an exact canonical reference or an explicitly approved exact
+owner/type pair (no wildcard, owner-only or transitive grants). Scope
+lists are copied and bounded; the approval cannot be reused, even through
+copies of the handle or concurrent acquisition. Metadata is the only
+permitted access kind in v1; all content access, including FTS snippets,
+is denied. Approval lifetime is at most one minute, bounded by the parent
+context and revocable at any time.
+
+Acquisition binds every request field, including direction and budgets.
+Retrieval must use the grant context and check scope before resolving
+each endpoint, in addition to the provider's own live authorization.
+The guarded encoder revalidates the result and all resource scopes before
+encoding, enforces the existing wire budget, and rechecks the lifetime
+before returning bytes. It is not a transport or a live provider check.
+Caller integration must bind approval to the actual recipient/session,
+discard buffered results after cancellation, and recheck before egress.
+No UI approval workflow, RPC, agent tool, content grant or database
+migration is introduced here. Bounded traversal is the next stage.
