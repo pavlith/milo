@@ -14,7 +14,7 @@ const manifests = new Map(["plugins", "examples"].filter(area => existsSync(reso
         })
 ));
 // This exact platform contract is host-owned, not a first-party domain capability.
-const platformCapabilities = new Set(["milo.knowledge.resource"]);
+const platformCapabilities = new Set(["milo.knowledge.resource", "milo.resource.references"]);
 const domainIDs = new Set([...manifests.values()].flatMap(manifest => [
     manifest.id,
     ...(manifest.capabilities?.provides ?? []).map(capability => capability.id).filter(id => !platformCapabilities.has(id)),

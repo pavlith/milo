@@ -216,8 +216,9 @@
                 ]
             },
             {
-                "id": "drive.references",
+                "id": "milo.resource.references",
                 "version": 1,
+                "resourceType": "entry",
                 "operations": [
                     {
                         "name": "search",

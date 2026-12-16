@@ -145,8 +145,8 @@ and resource references, not other tasks or resources. Relations are edited
 only after saving the current task draft and do not rewrite task revisions.
 
 External links contain a canonical resource URI and a short cached title, not a
-copy of a resource (schema version 9 below). Task uses public, versioned capabilities: contacts.directory
-v1 (existing), mail.references v1 and drive.references v1. The providers validate
+copy of a resource (schema version 9 below). Task uses the shared versioned
+milo.resource.references v1 capability with explicit owner/type selection. The providers validate
 search/open and return host-routed actions. Mail searches local subjects/senders,
 uses local message row identity and resolves the current folder on open; remote
 moves/resync can invalidate a row. Drive searches local entries only, not cloud

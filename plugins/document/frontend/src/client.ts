@@ -2,7 +2,7 @@ import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@
 import { parseDocument, serializeDocument, maxDocumentBytes, type RichDocument } from "@milo-platform/editor/document";
 import { checksum } from "./checksum";
 import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
-import { referenceProviders, referenceMatches, searchResourceReferences, openResourceReference } from "@milo-platform/plugin-ui/integrations";
+import { referenceMatches, searchResourceReferences, openResourceReference } from "@milo-platform/plugin-ui/integrations";
 
 export const owner = "pavlith.document";
 export type Ref = { id: string; revision: number };
@@ -13,6 +13,13 @@ type Chunk = Ref & { offset: number; size: number; data: string };
 export type Page = { items: Summary[]; next: string };
 const readBytes = 32768, writeBytes = 4096;
 
+// Static picker categories are presentation policy until provider discovery is added.
+const referenceProviders = {
+    task: { owner: "pavlith.task", type: "task" },
+    contact: { owner: "pavlith.contact", type: "contact" },
+    message: { owner: "pavlith.mail", type: "message" },
+    entry: { owner: "pavlith.drive", type: "entry" },
+} as const;
 export type ReferenceKind = "document" | "block" | keyof typeof referenceProviders;
 export type ReferenceMatch = { uri: string; label: string };
 

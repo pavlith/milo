@@ -211,31 +211,7 @@
         ],
         "requires": [
             {
-                "id": "tasks.references",
-                "version": 1,
-                "operations": [
-                    "search",
-                    "open"
-                ]
-            },
-            {
-                "id": "contacts.directory",
-                "version": 1,
-                "operations": [
-                    "search",
-                    "open"
-                ]
-            },
-            {
-                "id": "mail.references",
-                "version": 1,
-                "operations": [
-                    "search",
-                    "open"
-                ]
-            },
-            {
-                "id": "drive.references",
+                "id": "milo.resource.references",
                 "version": 1,
                 "operations": [
                     "search",

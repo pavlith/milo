@@ -233,3 +233,22 @@ can represent document blocks, records and future resource types; current UI
 search/open coverage and grants remain unchanged until provider unification.
 Task dependency rules, cascade deletion, duplicate checks and the shared
 64-edge bound are retained. Go regression tests are added; execution pending.
+
+## LC08c.1 — owner/type-addressed peer reference providers
+
+The shared capability milo.resource.references v1 is now used by Tasks, Mail,
+Drive and Contacts, with explicit provider and resourceType request selectors.
+The host validates the declared type, operations and activation, and never
+substitutes another provider. A plugin may declare multiple resource types
+with distinct owned handlers and navigation actions. The generic SDK no longer
+embeds first-party owners or domain capability IDs. Documents and My Tasks use
+the shared contract; their picker categories remain local until discovery is
+added. contacts.directory remains a distinct domain API with a kind filter;
+contacts.recipients and mail.compose are unchanged. The manifest requirement
+now grants lookup/open to any opted-in provider of this shared contract, not
+arbitrary actions or Knowledge access.
+
+Host routing, SDK transport and architecture regression tests are included.
+Documents provider registration, provider enumeration and the common picker
+remain follow-ups. Rebuild affected plugins and host together; generator,
+Go, frontend and full Linux verification remain pending.

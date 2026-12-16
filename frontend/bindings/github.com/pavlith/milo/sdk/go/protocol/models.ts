@@ -32,6 +32,7 @@ export interface CapabilityOperation {
 export interface CapabilityProvider {
     "id": string;
     "version": number;
+    "resourceType"?: string;
     "operations": CapabilityOperation[] | null;
 }
 

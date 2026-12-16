@@ -236,8 +236,9 @@
                 ]
             },
             {
-                "id": "mail.references",
+                "id": "milo.resource.references",
                 "version": 1,
+                "resourceType": "message",
                 "operations": [
                     {
                         "name": "search",

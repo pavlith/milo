@@ -252,3 +252,96 @@ func TestCapabilityDialogRouteAuthorization(t *testing.T) {
 		t.Fatal("backend-only action accepted as a UI route")
 	}
 }
+
+func TestResourceReferenceRouting(t *testing.T) {
+	capability := protocol.Capability{ID: protocol.ResourceReferencesCapabilityID, Version: 1}
+	source := testBundle()
+	source.Manifest.Permissions = []string{integrationCall}
+	source.Manifest.Capabilities = &protocol.Capabilities{Requires: []protocol.CapabilityUse{{
+		Capability: capability, Operations: []string{"search", "open"},
+	}}}
+	provide := func(owner string, types ...string) Bundle {
+		bundle := testBundle()
+		bundle.Manifest.ID = owner
+		bundle.Manifest.Permissions = []string{integrationProvide, "action.register"}
+		bundle.Manifest.Capabilities = &protocol.Capabilities{}
+		editor := owner + ".editor"
+		bundle.Manifest.Contributes.Editors = []protocol.Editor{{Entry: protocol.Entry{ID: editor, Title: "Example"}}}
+		bundle.Manifest.Contributes.Actions = nil
+		handlers := map[string]func(context.Context, json.RawMessage) (protocol.IntegrationResult, error){}
+		for _, kind := range types {
+			search, open := owner+".search-"+kind, owner+".open-"+kind
+			bundle.Manifest.Capabilities.Provides = append(bundle.Manifest.Capabilities.Provides, protocol.CapabilityProvider{
+				Capability: capability, ResourceType: kind,
+				Operations: []protocol.CapabilityOperation{
+					{Name: "search", Handler: search},
+					{Name: "open", Handler: open, Action: open},
+				},
+			})
+			bundle.Manifest.Contributes.Actions = append(bundle.Manifest.Contributes.Actions, protocol.Action{
+				Entry: protocol.Entry{ID: open, Title: "Open"}, Editor: editor,
+			})
+			handlers[search] = func(context.Context, json.RawMessage) (protocol.IntegrationResult, error) {
+				value, err := json.Marshal([]map[string]string{{"id": "r1", "name": owner + "/" + kind}})
+				return protocol.IntegrationResult{Value: value}, err
+			}
+			handlers[open] = func(context.Context, json.RawMessage) (protocol.IntegrationResult, error) {
+				return protocol.IntegrationResult{Action: &protocol.Reference{ID: open}}, nil
+			}
+		}
+		bundle.Backend = func() milo.Handler { return milo.Handler{Integrations: handlers} }
+		return bundle
+	}
+	alpha := provide("example.alpha", "record")
+	beta := provide("example.beta", "record", "block")
+	host, _ := testHost(t, func(dir string, services Services) *Host {
+		host, err := newBundled(dir, services, nil, "android-arm64", []Bundle{source, alpha, beta})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return host
+	})
+	w := NewWorkbench(host)
+	token := startPlugin(t, w, fixture)
+	startPlugin(t, w, alpha.Manifest.ID)
+	betaToken := startPlugin(t, w, beta.Manifest.ID)
+	call := func(owner, kind, operation, input string) Reply {
+		req := protocol.IntegrationRequest{Capability: capability, Provider: owner, ResourceType: kind, Operation: operation, Input: json.RawMessage(input)}
+		raw, err := json.Marshal(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		method := integrationCall
+		if input == "" {
+			method = integrationAvailable
+		}
+		return w.Call(t.Context(), fixture, token, method, string(raw))
+	}
+	for _, kind := range []string{"record", "block"} {
+		if reply := call(beta.Manifest.ID, kind, "search", `{"search":"x"}`); reply.Error != nil || !strings.Contains(reply.JSON, "example.beta/"+kind) {
+			t.Fatalf("wrong provider/type: %+v", reply)
+		}
+		reply := call(beta.Manifest.ID, kind, "open", `{"id":"r1"}`)
+		var result integrationReply
+		if reply.Error != nil || json.Unmarshal([]byte(reply.JSON), &result) != nil || result.Route == nil ||
+			result.Route.Target != beta.Manifest.ID || result.Route.Session != betaToken || result.Route.Action.ID != beta.Manifest.ID+".open-"+kind {
+			t.Fatalf("wrong open route: %+v", reply)
+		}
+	}
+	if reply := call(alpha.Manifest.ID, "block", "search", ""); reply.Error != nil || reply.JSON != "false" {
+		t.Fatalf("undeclared resource type available: %+v", reply)
+	}
+	for _, reply := range []Reply{
+		call("", "record", "search", `{"search":"x"}`),
+		call(beta.Manifest.ID, "record", "open", `{"id":"bad/id"}`),
+		call(beta.Manifest.ID, "record", "search", `{"search":"x","extra":true}`),
+	} {
+		if reply.Error == nil || reply.Error.Code != protocol.InvalidArguments {
+			t.Fatalf("invalid reference call accepted: %+v", reply)
+		}
+	}
+	w.Deactivate(beta.Manifest.ID, betaToken)
+	if reply := call(beta.Manifest.ID, "record", "search", `{"search":"x"}`); reply.Error == nil || reply.Error.Code != protocol.Unavailable {
+		t.Fatalf("inactive owner fell back to another provider: %+v", reply)
+	}
+}

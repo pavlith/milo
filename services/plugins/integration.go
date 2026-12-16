@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/pavlith/milo/sdk/go/protocol"
@@ -23,6 +24,52 @@ func validCapability(capability protocol.Capability) bool {
 		capability.Version > 0 && capability.Version <= 65535
 }
 
+func validReferenceProvider(owner string, provider protocol.CapabilityProvider) bool {
+	if provider.Version != 1 || !(protocol.ResourceRef{Owner: owner, Type: provider.ResourceType, ID: "x"}).Valid() ||
+		len(provider.Operations) != 2 {
+		return false
+	}
+	var search, open bool
+	for _, operation := range provider.Operations {
+		switch operation.Name {
+		case "search":
+			search = operation.Action == ""
+		case "open":
+			open = operation.Action != ""
+		default:
+			return false
+		}
+	}
+	return search && open
+}
+
+func validReferenceRequest(req protocol.IntegrationRequest, available bool) bool {
+	if req.ID != protocol.ResourceReferencesCapabilityID {
+		return req.Provider == "" && req.ResourceType == ""
+	}
+	ref := protocol.ResourceRef{Owner: req.Provider, Type: req.ResourceType, ID: "x"}
+	if req.Version != 1 || !ref.Valid() || (req.Operation != "search" && req.Operation != "open") {
+		return false
+	}
+	if available {
+		return true
+	}
+	if req.Operation == "search" {
+		var input struct {
+			Search string `json:"search"`
+		}
+		return protocol.Decode(req.Input, &input) == nil && len(input.Search) <= 192 && strings.TrimSpace(input.Search) != ""
+	}
+	var input struct {
+		ID string `json:"id"`
+	}
+	if protocol.Decode(req.Input, &input) != nil {
+		return false
+	}
+	ref.ID = input.ID
+	return ref.Valid()
+}
+
 func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend bool) error {
 	caps := m.Capabilities
 	if caps == nil {
@@ -33,16 +80,28 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 		(len(caps.Requires) > 0 && !grants[integrationCall]) {
 		return errors.New("invalid plugin capability declarations or grants")
 	}
-	provided := make(map[protocol.Capability]bool)
+	type providerKey struct {
+		protocol.Capability
+		resourceType string
+	}
+	provided := make(map[providerKey]bool)
 	for _, provider := range caps.Provides {
+		key := providerKey{provider.Capability, provider.ResourceType}
+		if provider.ID == protocol.ResourceReferencesCapabilityID {
+			if !validReferenceProvider(m.ID, provider) {
+				return errors.New("invalid resource reference provider")
+			}
+		} else if provider.ResourceType != "" {
+			return errors.New("resourceType is reserved for resource reference providers")
+		}
 		if provider.ID == protocol.KnowledgeCapabilityID && !validKnowledgeProvider(provider) {
 			return errors.New("invalid host knowledge provider")
 		}
-		if !validCapability(provider.Capability) || provided[provider.Capability] ||
+		if !validCapability(provider.Capability) || provided[key] ||
 			len(provider.Operations) == 0 || len(provider.Operations) > 32 {
 			return fmt.Errorf("invalid capability provider: %s", provider.ID)
 		}
-		provided[provider.Capability] = true
+		provided[key] = true
 		names := make(map[string]bool)
 		for _, operation := range provider.Operations {
 			if !operationName.MatchString(operation.Name) || names[operation.Name] || !owns(m.ID, operation.Handler) ||
@@ -62,7 +121,8 @@ func validateCapabilities(m protocol.Manifest, grants map[string]bool, backend b
 		required[use.Capability] = true
 		names := make(map[string]bool)
 		for _, operation := range use.Operations {
-			if !operationName.MatchString(operation) || names[operation] {
+			if !operationName.MatchString(operation) || names[operation] ||
+				(use.ID == protocol.ResourceReferencesCapabilityID && (use.Version != 1 || (operation != "search" && operation != "open"))) {
 				return fmt.Errorf("invalid capability requirement operation: %s", operation)
 			}
 			names[operation] = true
@@ -90,13 +150,13 @@ func (h *Host) resolveIntegration(source *session, req protocol.IntegrationReque
 	var target *session
 	var operation protocol.CapabilityOperation
 	for id, candidate := range h.sessions {
-		if candidate == source || (target != nil && id >= target.Manifest.ID) || !candidate.ready.Load() ||
+		if candidate == source || (req.Provider != "" && id != req.Provider) || (target != nil && id >= target.Manifest.ID) || !candidate.ready.Load() ||
 			candidate.ctx.Err() != nil || candidate.backend == nil || !candidate.backend.available() ||
 			!candidate.grant(integrationProvide) || candidate.Manifest.Capabilities == nil {
 			continue
 		}
 		for _, provider := range candidate.Manifest.Capabilities.Provides {
-			if provider.Capability != req.Capability {
+			if provider.Capability != req.Capability || provider.ResourceType != req.ResourceType {
 				continue
 			}
 			for _, item := range provider.Operations {
@@ -114,7 +174,7 @@ func (h *Host) integrate(ctx context.Context, source *session, ui, available boo
 	var req protocol.IntegrationRequest
 	if len(params) > protocol.MaxDataRequest || protocol.Decode(params, &req) != nil ||
 		!validCapability(req.Capability) || !operationName.MatchString(req.Operation) ||
-		(available && len(req.Input) != 0) || (!available && !protocol.ValidObject(req.Input)) {
+		(available && len(req.Input) != 0) || (!available && !protocol.ValidObject(req.Input)) || !validReferenceRequest(req, available) {
 		return nil, invalid()
 	}
 	if req.ID == protocol.KnowledgeCapabilityID {

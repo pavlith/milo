@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { referenceProviders, referenceMatches, searchResourceReferences, openResourceReference } from "../../sdk/typescript/integrations.ts";
+import { pluginIntegrations, referenceMatches, searchResourceReferences, openResourceReference } from "../../sdk/typescript/integrations.ts";
 
 test("reference directory produces canonical bounded matches without trusting provider identity", () => {
     const matches = referenceMatches("pavlith.mail", "message", [
@@ -17,23 +17,42 @@ test("reference directory produces canonical bounded matches without trusting pr
 });
 
 test("shared search and open use only the declared peer provider and canonical target", async () => {
+    const provider = { owner: "pavlith.mail", type: "message" };
     const calls = [];
     const api = {
-        available: async (cap, operation) => { calls.push([cap.id, operation]); return true; },
-        call: async (cap, operation, input) => { calls.push([cap.id, operation, input]); return [{id: "42", name: "Subject"}]; },
-        open: async (cap, operation, input) => { calls.push([cap.id, operation, input]); return true; },
+        available: async (cap, operation) => { calls.push([cap, operation]); return cap.provider === provider.owner && cap.resourceType === provider.type; },
+        call: async (cap, operation, input) => { calls.push([cap, operation, input]); return [{id: "42", name: "Subject"}]; },
+        open: async (cap, operation, input) => { calls.push([cap, operation, input]); return true; },
     };
-    const [match] = await searchResourceReferences(api, referenceProviders.message, " subject ");
+    const [match] = await searchResourceReferences(api, provider, " subject ");
     await openResourceReference(api, match.ref);
+    const cap = { id: "milo.resource.references", version: 1, provider: provider.owner, resourceType: provider.type };
     assert.deepEqual(calls, [
-        ["mail.references", "search"], ["mail.references", "search", {search: "subject"}],
-        ["mail.references", "open"], ["mail.references", "open", {id: "42"}],
+        [cap, "search"], [cap, "search", {search: "subject"}],
+        [cap, "open"], [cap, "open", {id: "42"}],
     ]);
     await assert.rejects(openResourceReference(api, {...match.ref, owner: "pavlith.drive"}), /Resource unavailable/);
     await assert.rejects(openResourceReference({...api, open: async () => false}, match.ref), /Resource unavailable/);
-    await assert.rejects(searchResourceReferences({...api, available: async () => false}, referenceProviders.message, "x"), /Provider unavailable/);
-    await assert.rejects(searchResourceReferences(api, referenceProviders.message, "я".repeat(97)), /Invalid search/);
+    await assert.rejects(searchResourceReferences({...api, available: async () => false}, provider, "x"), /Provider unavailable/);
+    await assert.rejects(searchResourceReferences(api, provider, "я".repeat(97)), /Invalid search/);
     const controller = new AbortController();
     controller.abort();
-    await assert.rejects(searchResourceReferences(api, referenceProviders.message, "x", controller.signal), {name: "AbortError"});
+    await assert.rejects(searchResourceReferences(api, provider, "x", controller.signal), {name: "AbortError"});
+});
+
+test("reference selectors survive the integration bridge", async () => {
+    const calls = [];
+    const api = pluginIntegrations(async (method, params) => {
+        calls.push([method, JSON.parse(JSON.stringify(params))]);
+        return method === "integration.available" ? true : { value: [{ id: "r1", name: "Record" }], opened: true };
+    });
+    const [match] = await searchResourceReferences(api, { owner: "example.custom", type: "record" }, "record");
+    await openResourceReference(api, match.ref);
+    const selector = { id: "milo.resource.references", version: 1, provider: "example.custom", resourceType: "record" };
+    assert.deepEqual(calls, [
+        ["integration.available", { ...selector, operation: "search" }],
+        ["integration.call", { ...selector, operation: "search", input: { search: "record" } }],
+        ["integration.available", { ...selector, operation: "open" }],
+        ["integration.call", { ...selector, operation: "open", input: { id: "r1" } }],
+    ]);
 });

@@ -263,6 +263,22 @@
     "capabilities": {
         "provides": [
             {
+                "id": "milo.resource.references",
+                "version": 1,
+                "resourceType": "contact",
+                "operations": [
+                    {
+                        "name": "search",
+                        "handler": "pavlith.contact.directory-search"
+                    },
+                    {
+                        "name": "open",
+                        "handler": "pavlith.contact.directory-open",
+                        "action": "pavlith.contact.open"
+                    }
+                ]
+            },
+            {
                 "id": "milo.knowledge.resource",
                 "version": 1,
                 "operations": [

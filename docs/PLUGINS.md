@@ -170,9 +170,9 @@ editor or dialog action for UI navigation.
 
 A consumer grants `integration.call` and includes the exact operations it uses,
 for example `"requires": [{"id":"example.directory","version":1,"operations":["find","open"]}]`
-inside `capabilities`. Resolution uses the lexicographically first ready
-provider for the requested version and operation. The caller cannot select a
-different owner or invoke arbitrary actions. The host can select another provider
+inside `capabilities`. Ordinary capabilities use the lexicographically first ready
+provider for the requested version and operation. Only the resource reference
+contract below permits explicit owner/type selection; callers cannot invoke arbitrary actions. The host can select another provider
 on a subsequent call when availability changes. A failed operation is never
 retried automatically.
 
@@ -197,6 +197,41 @@ deadline and are cancelled when either activation ends, the isolated surface
 closes or the consumer aborts the request. Linux uses `integration/invoke` over
 the existing SDK peer. Trusted Android bundles call the same handler through
 the Go service. Both transports use the activation catalog as the registry.
+
+### Resource reference capability
+
+`milo.resource.references` version 1 is the shared peer lookup contract, distinct
+from the host-only Knowledge service. A provider declares one entry per supported
+`resourceType`, with exactly a read-only `search` handler and an `open` handler
+whose action is fixed to an owned editor or dialog. A manifest can declare
+multiple types with different handlers and actions. For example:
+
+```json
+{
+  "id": "milo.resource.references",
+  "version": 1,
+  "resourceType": "record",
+  "operations": [
+    {"name": "search", "handler": "example.data.search-record"},
+    {"name": "open", "handler": "example.data.open-record", "action": "example.data.open"}
+  ]
+}
+```
+
+A consumer declares the capability and the operations once; this opts into
+lookup/open across all active providers of that contract. The request selector
+contains `provider` (owner) and `resourceType` (type); the host never falls back
+to a different owner or type. Both selectors are mandatory for this capability
+and rejected on other capabilities. Search takes `{search}` (1–192 UTF-8 bytes
+after trimming by the SDK), and returns up to 24 minimal `{id,name}` matches;
+open takes `{id}` and returns the fixed, live-resolved navigation action.
+The host checks grants, activation, selector syntax and input. The provider
+owns domain-specific validation and existence checks. The SDK
+`searchResourceReferences(api, {owner,type}, search, signal?)` and
+`openResourceReference(api, ref, signal?)` use the canonical ResourceRef contract.
+No peer access to Knowledge projections or arbitrary actions is introduced.
+Provider enumeration and the common picker are separate follow-ups. Rebuild the
+host and all affected plugins together.
 
 ## File export
 

@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 )
 
+// ResourceReferencesCapabilityID is a peer capability routed to an explicit resource owner and type.
+const ResourceReferencesCapabilityID = "milo.resource.references"
+
 type Capability struct {
 	ID      string `json:"id"`
 	Version int    `json:"version"`
@@ -23,7 +26,8 @@ type CapabilityOperation struct {
 
 type CapabilityProvider struct {
 	Capability
-	Operations []CapabilityOperation `json:"operations"`
+	ResourceType string                `json:"resourceType,omitempty"`
+	Operations   []CapabilityOperation `json:"operations"`
 }
 
 type Capabilities struct {
@@ -33,8 +37,10 @@ type Capabilities struct {
 
 type IntegrationRequest struct {
 	Capability
-	Operation string          `json:"operation"`
-	Input     json.RawMessage `json:"input,omitempty"`
+	Provider     string          `json:"provider,omitempty"`
+	ResourceType string          `json:"resourceType,omitempty"`
+	Operation    string          `json:"operation"`
+	Input        json.RawMessage `json:"input,omitempty"`
 }
 
 // IntegrationResult is returned by a provider. The host resolves Action against

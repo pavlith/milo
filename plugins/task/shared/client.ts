@@ -1,5 +1,5 @@
 import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
-import { referenceProviders, searchResourceReferences, openResourceReference } from "@milo-platform/plugin-ui/integrations";
+import { searchResourceReferences, openResourceReference } from "@milo-platform/plugin-ui/integrations";
 import { parseResourceRef, resourceURI } from "@milo-platform/plugin-ui/resource";
 
 export const owner = "pavlith.task";
@@ -18,7 +18,11 @@ export const relationKinds = ["blocks", "blockedBy", "related", "contact", "mail
 export type RelationKind = typeof relationKinds[number];
 export type Relation = { id: string; kind: "blocks" | "blockedBy" | "related" | "references"; target: string; title: string; status?: string };
 export type RelationTarget = { id: string; name: string };
-const relationCapabilities = { contact: referenceProviders.contact, mail: referenceProviders.message, drive: referenceProviders.entry };
+const relationCapabilities = {
+    contact: { owner: "pavlith.contact", type: "contact" },
+    mail: { owner: "pavlith.mail", type: "message" },
+    drive: { owner: "pavlith.drive", type: "entry" },
+} as const;
 function externalCapability(kind: RelationKind) { return kind === "contact" || kind === "mail" || kind === "drive" ? relationCapabilities[kind] : undefined; }
 function linkTitle(name: string, id: string) {
     const clean = name.replace(/\p{Cc}/gu, " ").trim() || id;

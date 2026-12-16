@@ -1,6 +1,6 @@
 import { resourceURI, validResourceRef, type ResourceRef } from "./resource.ts";
 
-export type Capability = { id: string; version: number };
+export type Capability = { id: string; version: number; provider?: string; resourceType?: string };
 
 export interface PluginIntegrations {
     available(capability: Capability, operation: string, signal?: AbortSignal): Promise<boolean>;
@@ -11,27 +11,30 @@ export interface PluginIntegrations {
 export function pluginIntegrations(
     request: <T>(method: string, params: object, signal?: AbortSignal) => Promise<T>
 ): PluginIntegrations {
+    const selector = ({ id, version, provider, resourceType }: Capability) => ({
+        id, version,
+        ...(provider !== undefined ? { provider } : {}),
+        ...(resourceType !== undefined ? { resourceType } : {}),
+    });
     return {
-        available: ({ id, version }, operation, signal) =>
-            request("integration.available", { id, version, operation }, signal),
-        async call<T>({ id, version }: Capability, operation: string, input: Record<string, unknown>, signal?: AbortSignal) {
-            return (await request<{ value: T }>("integration.call", { id, version, operation, input }, signal)).value;
+        available: (capability, operation, signal) =>
+            request("integration.available", { ...selector(capability), operation }, signal),
+        async call<T>(capability: Capability, operation: string, input: Record<string, unknown>, signal?: AbortSignal) {
+            return (await request<{ value: T }>("integration.call", { ...selector(capability), operation, input }, signal)).value;
         },
-        async open({ id, version }, operation, input, signal) {
-            return (await request<{ opened?: boolean }>("integration.call", { id, version, operation, input }, signal)).opened === true;
+        async open(capability, operation, input, signal) {
+            return (await request<{ opened?: boolean }>("integration.call", { ...selector(capability), operation, input }, signal)).opened === true;
         },
     };
 }
 
-/** First-party peer reference directory. The host still checks every grant,
- * declared operation and provider activation; this is not the Knowledge API. */
-export const referenceProviders = {
-    task: { owner: "pavlith.task", type: "task", id: "tasks.references", version: 1 },
-    contact: { owner: "pavlith.contact", type: "contact", id: "contacts.directory", version: 1 },
-    message: { owner: "pavlith.mail", type: "message", id: "mail.references", version: 1 },
-    entry: { owner: "pavlith.drive", type: "entry", id: "drive.references", version: 1 },
-} as const;
-export type ReferenceProvider = typeof referenceProviders[keyof typeof referenceProviders];
+/** Peer reference providers are selected by resource identity, never by a domain capability name. */
+export type ReferenceProvider = Pick<ResourceRef, "owner" | "type">;
+
+function referenceCapability(provider: ReferenceProvider): Capability {
+    if (!validResourceRef({ ...provider, id: "x" })) throw Error("Invalid reference provider");
+    return { id: "milo.resource.references", version: 1, provider: provider.owner, resourceType: provider.type };
+}
 export type ResourceMatch = { ref: ResourceRef; uri: string; label: string };
 
 export function referenceMatches(owner: string, type: string, items: unknown): ResourceMatch[] {
@@ -53,18 +56,19 @@ export async function searchResourceReferences(api: PluginIntegrations | undefin
     const term = search.trim();
     if (!term || new TextEncoder().encode(term).length > 192) throw Error("Invalid search");
     signal?.throwIfAborted();
-    if (!api || !await api.available(provider, "search", signal)) throw Error("Provider unavailable");
+    const capability = referenceCapability(provider);
+    if (!api || !await api.available(capability, "search", signal)) throw Error("Provider unavailable");
     signal?.throwIfAborted();
-    const items = await api.call<unknown>(provider, "search", { search: term }, signal);
+    const items = await api.call<unknown>(capability, "search", { search: term }, signal);
     signal?.throwIfAborted();
     return referenceMatches(provider.owner, provider.type, items);
 }
 
 export async function openResourceReference(api: PluginIntegrations | undefined, ref: ResourceRef, signal?: AbortSignal): Promise<void> {
     if (!validResourceRef(ref)) throw Error("Invalid reference");
-    const provider = Object.values(referenceProviders).find(item => item.owner === ref.owner && item.type === ref.type);
+    const capability = referenceCapability(ref);
     signal?.throwIfAborted();
-    if (!provider || !api || !await api.available(provider, "open", signal)) throw Error("Resource unavailable");
+    if (!api || !await api.available(capability, "open", signal)) throw Error("Resource unavailable");
     signal?.throwIfAborted();
-    if (!await api.open(provider, "open", { id: ref.id }, signal)) throw Error("Resource unavailable");
+    if (!await api.open(capability, "open", { id: ref.id }, signal)) throw Error("Resource unavailable");
 }
