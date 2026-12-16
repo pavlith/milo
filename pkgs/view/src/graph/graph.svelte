@@ -6,7 +6,7 @@
     import { fitViewport, zoomAt, type GraphViewport } from "./viewport";
     import type { GraphNode, GraphEdge, GraphLabels, GraphPoint, GraphCanvasState } from "./types";
 
-    let { nodes, edges, labels, selected = "", onSelect, initialState, onStateChange }: {
+    let { nodes, edges, labels, selected = "", onSelect, initialState, onStateChange, hiddenNodes, highlightSelected = false }: {
         nodes: readonly GraphNode[];
         edges: readonly GraphEdge[];
         labels: GraphLabels;
@@ -14,6 +14,8 @@
         onSelect: (id: string) => void;
         initialState?: GraphCanvasState;
         onStateChange?: (state: GraphCanvasState) => void;
+        hiddenNodes?: ReadonlySet<string>;
+        highlightSelected?: boolean;
     } = $props();
 
     const graphID = $props.id();
@@ -33,14 +35,17 @@
     function point(id: string) {
         return Object.hasOwn(positions, id) ? positions[id] : undefined;
     }
+    let displayedNodes = $derived(nodes.filter(node => !hiddenNodes?.has(node.id)));
+    let highlighted = $derived(new Set([selected, ...edges.filter(edge => edge.source === selected || edge.target === selected).flatMap(edge => [edge.source, edge.target])]));
     let visibleEdges = $derived(edges.flatMap(edge => {
+        if (hiddenNodes?.has(edge.source) || hiddenNodes?.has(edge.target)) return [];
         const from = point(edge.source), to = point(edge.target);
         return from && to ? [{ ...edge, ...edgeEndpoints(from, to) }] : [];
     }));
 
     function fit() {
         if (!surface) return;
-        const points = nodes.flatMap(node => { const p = point(node.id); return p ? [p] : []; });
+        const points = displayedNodes.flatMap(node => { const p = point(node.id); return p ? [p] : []; });
         const left = Math.min(0, ...points.map(p => p.x - 24));
         const top = Math.min(0, ...points.map(p => p.y - 24));
         const right = Math.max(1, ...points.map(p => p.x + nodeWidth + 24));
@@ -120,14 +125,14 @@
             <svg class="edges" aria-hidden="true" width="1" height="1">
                 <defs><marker id={arrow} markerWidth="7" markerHeight="7" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L7,3 L0,6 Z" fill="currentColor" /></marker></defs>
                 {#each visibleEdges as edge (JSON.stringify([edge.source,edge.target,edge.kind]))}
-                    <line x1={edge.start.x} y1={edge.start.y} x2={edge.end.x} y2={edge.end.y} marker-end={`url(#${arrow})`}><title>{edge.label ?? edge.kind}</title></line>
+                    <line class:dimmed={highlightSelected && !!selected && edge.source !== selected && edge.target !== selected} class:emphasized={highlightSelected && !!selected && (edge.source === selected || edge.target === selected)} x1={edge.start.x} y1={edge.start.y} x2={edge.end.x} y2={edge.end.y} marker-end={`url(#${arrow})`}><title>{edge.label ?? edge.kind}</title></line>
                 {/each}
             </svg>
-            {#each nodes as node (node.id)}
+            {#each displayedNodes as node (node.id)}
                 {@const p = point(node.id)}
                 {@const Icon = resourceIcon(node.icon)}
                 {#if p}
-                    <button type="button" class="node" class:chosen={selected === node.id} class:seed={node.depth === 0} class:unavailable={!!node.status}
+                    <button type="button" class="node" class:chosen={selected === node.id} class:seed={node.depth === 0} class:unavailable={!!node.status} class:dimmed={highlightSelected && !!selected && !highlighted.has(node.id)}
                         style:left={p.x + "px"} style:top={p.y + "px"} style:width={nodeWidth + "px"} style:height={nodeHeight + "px"}
                         style:--node-color={`var(--chart-${groupColor(node.group)}, var(--primary))`}
                         aria-pressed={selected === node.id} title={[node.label, node.detail, node.status].filter(Boolean).join(" · ")}
@@ -150,6 +155,9 @@
     .plane { position: absolute; inset: 0 auto auto 0; transform-origin: 0 0; width: 0; height: 0; }
     .edges { position: absolute; overflow: visible; pointer-events: none; color: var(--muted-foreground); }
     line { stroke: currentColor; stroke-width: 1.5; opacity: .8; }
+    line.dimmed, .node.dimmed { opacity: .3; }
+    line.emphasized { stroke-width: 2.5; opacity: 1; }
+    .node.dimmed:focus-visible, .node.dimmed:hover { opacity: 1; }
     .node { position: absolute; display: flex; align-items: center; gap: 7px; padding: 8px; text-align: start; border: 1px solid var(--border); border-inline-start: 4px solid var(--node-color); border-radius: var(--radius); background: var(--card); color: var(--card-foreground); cursor: grab; user-select: none; }
     .node :global(svg) { width: 16px; height: 16px; flex: none; color: var(--node-color); }
     .node span { display: grid; min-width: 0; gap: 2px; }

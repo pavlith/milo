@@ -416,3 +416,29 @@ family wins. Documents uses this for collection-defined relations, preserving
 each definition's canonical predicate. Per-definition display names are not
 included in public manifest metadata. Tasks and Documents declare their actual
 emitted predicates. No second index, schema migration or agent API is added.
+
+
+## K04e — graph resource and relation filters
+
+The local graph editor exposes the existing FilterPopover with observed
+provider, owner/type and source-owner/predicate facets. Options and counts
+come from the entire loaded graph, not the filtered view. Manifest-localized
+plugin/type names and live type presentation are reused, with canonical
+fallbacks. Relation labels reuse the manifest-owned exact/family presentation catalog,
+with the canonical predicate as fallback.
+New facets default to enabled; obsolete exclusions are pruned on graph
+replacement/collapse. Filters are per editor session, not workspace settings.
+
+Filtering is a reversible projection over the composed graph: it never
+queries the backend, mutates snapshots, changes expansion budgets or invents
+links. The seed stays visible as an orientation anchor; hidden endpoints
+remove their incident edges, and optional isolated-node filtering applies
+after relation filtering. Missing/unavailable nodes may be hidden, pending
+live resolutions are not considered missing. The inspector and navigation
+use visible neighbors; hidden selection falls back to the seed and history
+skips hidden entries. The generic Graph surface retains the full layout
+while rendering only visible nodes, fits visible bounds, and optionally
+emphasizes selected incident edges. Positions and viewport survive toggles.
+
+Added facet/projection tests. No new dependencies, migrations, backend or
+SDK changes. Frontend checks and Linux desktop acceptance pending.

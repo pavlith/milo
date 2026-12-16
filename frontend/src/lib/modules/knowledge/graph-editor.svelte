@@ -8,12 +8,14 @@
     import { readRelationTypes, relationLabel, type RelationCatalog } from "./relation-presentation";
     import { language, t } from "$lib/i18n";
     import { nativePlugins } from "$lib/platform/plugins";
-    import { pluginText } from "../plugins/localization";
+    import { pluginName, pluginText } from "../plugins/localization";
     import { ResourcePreview } from "@milo-platform/view/resources";
     import { liveResourceLinks, previewResource, openResourceReference, type LiveResourcePresentation } from "@milo-platform/plugin-ui/integrations";
     import { knowledgeResources } from "./resources";
     import { KnowledgeGraph } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
     import { graphNodes, graphEdges, parseGraph, graphNeighbors, composeGraph, maxExpansions, maxLocalNodes, maxLocalEdges, type GraphDirection, type TypePresentation, type KnowledgeGraphResult } from "./graph-data";
+    import GraphFilterMenu from "./graph-filter-menu.svelte";
+    import { filterGraph, graphFilterOptions, pruneGraphFilters, type GraphFilters } from "./graph-filters";
     import { openGraphID } from "./contributions";
     import { createGraphSession, type GraphSession } from "./graph-session";
 
@@ -27,7 +29,9 @@
     let seed = $derived(tab.resource ?? "");
     let graph = $state.raw(session.graph);
     let presentation = $state.raw(session.presentation);
+    let providers = $state.raw(session.providers);
     let relationPresentation = $state.raw(session.relationPresentation);
+    let filters = $state.raw(session.filters);
     let selectedNode = $state(session.selected);
     let depth = $state(session.depth);
     let direction = $state<GraphDirection>(session.direction);
@@ -44,7 +48,26 @@
     let controller: AbortController | undefined;
     let navigation: AbortController | undefined;
     let nodes = $derived(graph ? graphNodes(graph, presentation, $language, live) : []);
-    let edges = $derived(graph ? graphEdges(graph, relationPresentation, $language) : []);
+    let options = $derived(graph ? graphFilterOptions(graph, presentation, providers, $language, live, relationPresentation) : { providers: [], types: [], relations: [] });
+    let visibleGraph = $derived(graph ? filterGraph(graph, filters, live) : undefined);
+    let visibleIDs = $derived(new Set(visibleGraph?.nodes.map(({ resource }) => resourceURI(resource.ref)) ?? []));
+    let hiddenNodes = $derived(new Set(nodes.filter(node => !visibleIDs.has(node.id)).map(node => node.id)));
+    let edges = $derived(visibleGraph ? graphEdges(visibleGraph, relationPresentation, $language) : []);
+    let previousVisible = $derived(back.findLast(id => id !== selectedNode && visibleIDs.has(id)));
+    let nextVisible = $derived(forward.findLast(id => id !== selectedNode && visibleIDs.has(id)));
+
+    function changeFilters(next: GraphFilters) {
+        if (busy || opening) return;
+        filters = session.filters = next;
+    }
+
+    $effect(() => {
+        const visible = visibleIDs, root = seed;
+        if (visible.size && !visible.has(selectedNode) && !busy && !opening) {
+            selectedNode = session.selected = root;
+            openFailed = false;
+        }
+    });
     let selected = $derived(graph?.nodes.find(node => resourceURI(node.resource.ref) === selectedNode)?.resource);
     let selectedGraphNode = $derived(nodes.find(node => node.id === selectedNode));
     let selectedPresentation = $derived(live.get(selectedNode));
@@ -66,10 +89,10 @@
             }
         });
     });
-    let neighbors = $derived(graph ? graphNeighbors(graph, selectedNode) : { incoming: [], outgoing: [] });
+    let neighbors = $derived(visibleGraph ? graphNeighbors(visibleGraph, selectedNode) : { incoming: [], outgoing: [] });
 
     function select(id: string, record = true) {
-        if (busy || opening || id === selectedNode || !nodes.some(node => node.id === id)) return;
+        if (busy || opening || id === selectedNode || !visibleIDs.has(id)) return;
         if (record) {
             back = session.back = [...back, selectedNode].filter(Boolean).slice(-64);
             forward = session.forward = [];
@@ -81,13 +104,14 @@
     function navigate(previous: boolean) {
         if (busy || opening) return;
         const stack = previous ? back : forward;
-        const target = stack.at(-1);
-        if (!target) return;
+        const index = stack.findLastIndex(id => id !== selectedNode && visibleIDs.has(id));
+        if (index < 0) return;
+        const target = stack[index];
         if (previous) {
-            back = session.back = stack.slice(0, -1);
+            back = session.back = stack.slice(0, index);
             forward = session.forward = [...forward, selectedNode].slice(-64);
         } else {
-            forward = session.forward = stack.slice(0, -1);
+            forward = session.forward = stack.slice(0, index);
             back = session.back = [...back, selectedNode].slice(-64);
         }
         select(target, false);
@@ -98,6 +122,7 @@
         session.base = base;
         graph = session.graph = next.graph;
         expansions = session.expansions = next.expansions;
+        filters = session.filters = pruneGraphFilters(filters, graphFilterOptions(next.graph, presentation, providers, $language, live, relationPresentation));
         const ids = new Set(next.graph.nodes.map(node => resourceURI(node.resource.ref)));
         if (!ids.has(selectedNode)) selectedNode = session.selected = resourceURI(base.seed);
         back = session.back = back.filter(id => ids.has(id));
@@ -148,6 +173,7 @@
             const next = parseGraph(JSON.parse(data), address);
             if (request.signal.aborted) return;
             const types = new Map<string, TypePresentation>();
+            const owners = new Map<string, { en: string; ru?: string }>();
             let relations: RelationCatalog = new Map();
             try {
                 const catalog = await nativePlugins.connect();
@@ -155,6 +181,7 @@
                 relations = readRelationTypes(packages ?? []);
                 for (const item of packages ?? []) {
                     if (item.state !== "active") continue;
+                    owners.set(item.id, pluginName(item));
                     for (const provider of item.manifest.capabilities?.provides ?? []) {
                         if (provider.id !== "milo.resource.references" || !provider.resourceType || !provider.presentation) continue;
                         const meta = provider.presentation;
@@ -164,6 +191,7 @@
             } catch { /* Optional presentation. */ }
             if (request.signal.aborted) return;
             presentation = session.presentation = types;
+            providers = session.providers = owners;
             relationPresentation = session.relationPresentation = relations;
             appliedDepth = session.depth = requestedDepth;
             appliedDirection = session.direction = requestedDirection;
@@ -212,8 +240,8 @@
         {#if busy}<Button size="sm" variant="ghost" onclick={cancel}>{$t("system.cancel")}</Button>{/if}
     </header>
     <div class="query-controls">
-        <Button size="sm" variant="outline" disabled={busy || opening || !back.length} onclick={() => navigate(true)}>{$t("knowledge.graphBack")}</Button>
-        <Button size="sm" variant="outline" disabled={busy || opening || !forward.length} onclick={() => navigate(false)}>{$t("knowledge.graphForward")}</Button>
+        <Button size="sm" variant="outline" disabled={busy || opening || !previousVisible} onclick={() => navigate(true)}>{$t("knowledge.graphBack")}</Button>
+        <Button size="sm" variant="outline" disabled={busy || opening || !nextVisible} onclick={() => navigate(false)}>{$t("knowledge.graphForward")}</Button>
         <label>{$t("knowledge.graphDepth")}
             <select bind:value={depth} disabled={busy || opening}>
                 {#each [1, 2, 3, 4] as hops}<option value={hops}>{hops}</option>{/each}
@@ -226,26 +254,27 @@
                 <option value="outgoing">{$t("knowledge.outgoing")}</option>
             </select>
         </label>
+        {#if graph}<GraphFilterMenu {filters} {options} disabled={busy || opening} onChange={changeFilters} />{/if}
     </div>
     {#if settingsPending}<p class="hint" role="status">{$t("knowledge.graphApplySettings")}</p>{/if}
     <p class="hint">{$t("knowledge.graphScope")}</p>
     {#if busy}<p role="status">{$t("pane.loading")}</p>{/if}
     {#if failed}<p role="alert">{$t("knowledge.unavailable")}</p>{/if}
     {#if graph}
-        <p class="hint">{nodes.length}/{maxLocalNodes} {$t("knowledge.graphNodes")} · {edges.length}/{maxLocalEdges} {$t("knowledge.graphEdges")} · {expansions.size}/{maxExpansions} {$t("knowledge.graphExpansions")}</p>
+        <p class="hint">{visibleIDs.size}/{nodes.length} {$t("knowledge.graphNodes")} · {edges.length}/{graph.edges.length} {$t("knowledge.graphEdges")} · {$t("knowledge.filterLoadedLimits")}: {maxLocalNodes}/{maxLocalEdges} · {expansions.size}/{maxExpansions} {$t("knowledge.graphExpansions")}</p>
         {#if expansionLimit}<p role="status" class="hint">{$t("knowledge.graphExpansionLimit")}</p>{/if}
         {#if graph.truncated}<p role="status" class="hint">{$t("knowledge.graphTruncated")}</p>{/if}
         {#if graph.incomplete}<p role="status" class="hint">{$t("knowledge.graphIncomplete")}</p>{/if}
         <div class="workspace">
             <section class="canvas" aria-label={$t("knowledge.graph")}>
-                <Graph {nodes} {edges} selected={selectedNode} onSelect={select} initialState={session.canvas} onStateChange={saveCanvas} labels={{
+                <Graph {nodes} {edges} {hiddenNodes} highlightSelected={filters.highlightSelected} selected={selectedNode} onSelect={select} initialState={session.canvas} onStateChange={saveCanvas} labels={{
                         canvas: $t("knowledge.graph"), zoomIn: $t("knowledge.zoomIn"), zoomOut: $t("knowledge.zoomOut"),
                         fit: $t("knowledge.fit"), pan: $t("knowledge.graphPan")
                 }} />
             </section>
             <aside aria-label={$t("knowledge.nodeInspector")}>
                 <h3>{$t("knowledge.nodeInspector")}</h3>
-                {#if selected && selectedGraphNode}
+                {#if selected && selectedGraphNode && visibleIDs.has(selectedNode)}
                     {#key selectedNode}
                         <div class="buttons">
                             <strong>{selectedGraphNode.label}</strong>
