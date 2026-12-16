@@ -18,7 +18,7 @@ func assemblyFixture() (AIContextRequest, AIContextResult) {
 	a, b := q.Seed, r.Nodes[1].Resource.Ref
 	c, d := b, b
 	c.ID, d.ID = "c", "d"
-	r.Nodes[1].Resource.Title = strings.Repeat("Б", 220)
+	r.Nodes[1].Resource.Title = strings.Repeat("Б", 256)
 	r.Nodes = append(r.Nodes,
 		GraphNode{Resource: Resource{Ref: c, Title: "Near", Revision: "r3"}, Depth: 1},
 		GraphNode{Resource: Resource{Ref: d, Title: "Far", Revision: "r4"}, Depth: 2})
