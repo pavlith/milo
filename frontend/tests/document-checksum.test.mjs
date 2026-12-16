@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { sha256Fallback, checksum } from "../../plugins/document/frontend/src/checksum.ts";
+import { sha256Fallback, checksum } from "../../plugins/pages/frontend/src/checksum.ts";
 
 test("document transfer checksum matches SHA-256 across padding and UTF-8 boundaries", async () => {
     const encoder = new TextEncoder();

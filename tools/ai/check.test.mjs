@@ -203,12 +203,12 @@ test("first-party packaging reuses workspace dependencies and the common Taskfil
     const tasks = read("Taskfile.yml");
     const aggregate = tasks.split("  plugins:package:\n")[1]?.split("\n  linux:build:")[0];
     assert.ok(aggregate);
-    for (const plugin of ["mail", "contact", "drive", "task", "document"]) {
+    for (const plugin of ["mail", "contact", "drive", "project", "pages"]) {
         const taskfile = read("plugins/" + plugin + "/Taskfile.yml");
         assert.match(taskfile, /flatten: true/);
         assert.match(taskfile, /taskfile: \.\.\/\.\.\/build\/plugins\/Taskfile\.yml/);
         assert.ok(aggregate.includes("- task: " + plugin + ":package"));
-        assert.equal(taskfile.includes("--editor-source"), plugin === "document");
+        assert.equal(taskfile.includes("--editor-source"), plugin === "pages");
     }
     const dev = read("build/linux/dev.sh");
     assert.ok(dev.indexOf("pnpm install --frozen-lockfile") < dev.indexOf("task plugins:package"));

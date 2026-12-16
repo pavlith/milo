@@ -290,34 +290,34 @@ tasks:
     cmds:
       - task --dir plugins/drive android-check ARCH={{.ARCH}}
 
-  task:package:
-    desc: Build the standalone Linux My Tasks plugin package
+  project:package:
+    desc: Build the standalone Linux Projects plugin package
     cmds:
-      - task --dir plugins/task package
+      - task --dir plugins/project package
 
-  task:verify:
-    desc: Check and test the independent My Tasks plugin
+  project:verify:
+    desc: Check and test the independent Projects plugin
     cmds:
-      - task --dir plugins/task check
-      - task --dir plugins/task test
+      - task --dir plugins/project check
+      - task --dir plugins/project test
 
-  task:android-check:
+  project:android-check:
     desc: Cross-compile the My Tasks backend for Android
     vars:
       ARCH: '{{default "arm64" .ARCH}}'
     cmds:
-      - task --dir plugins/task android-check ARCH={{.ARCH}}
+      - task --dir plugins/project android-check ARCH={{.ARCH}}
 
-  document:verify:
-    desc: Check and test the independent Documents plugin
+  pages:verify:
+    desc: Check and test the independent Pages plugin
     cmds:
-      - task --dir plugins/document check
-      - task --dir plugins/document test
+      - task --dir plugins/pages check
+      - task --dir plugins/pages test
 
-  document:package:
-    desc: Build the standalone Linux Documents plugin package
+  pages:package:
+    desc: Build the standalone Linux Pages plugin package
     cmds:
-      - task --dir plugins/document package
+      - task --dir plugins/pages package
 
   verify:checks:
     desc: Run host, Workbench and SDK checks and tests with existing dependencies
@@ -329,8 +329,8 @@ tasks:
       - task: mail:verify
       - task: contact:verify
       - task: drive:verify
-      - task: task:verify
-      - task: document:verify
+      - task: project:verify
+      - task: pages:verify
 
   verify:
     desc: Install dependencies, verify host, Workbench, SDKs and plugins, then build
@@ -346,8 +346,8 @@ tasks:
       - task: mail:package
       - task: contact:package
       - task: drive:package
-      - task: task:package
-      - task: document:package
+      - task: project:package
+      - task: pages:package
 
   linux:build:
     desc: Build the Linux production binary
@@ -419,7 +419,7 @@ tasks:
       - task: drive:android-check
         vars:
           ARCH: '{{.ARCH}}'
-      - task: task:android-check
+      - task: project:android-check
         vars:
           ARCH: '{{.ARCH}}'
       - pnpm -C frontend test:all

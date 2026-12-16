@@ -162,7 +162,7 @@ test("collection layouts preserve scroll ownership and caller-owned sorting", ()
 test("Mail and Tasks use shared directory controls without replacing their domain views", () => {
     const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
     const mail = read("plugins/mail/shared/inbox.svelte");
-    const tasks = read("plugins/task/shared/task-list.svelte");
+    const tasks = read("plugins/project/shared/task-list.svelte");
     for (const source of [mail, tasks]) {
         assert.match(source, /<DirectoryToolbar\b[^>]+search=\{/);
         assert.match(source, /<FilterPopover\b/);
@@ -186,18 +186,18 @@ test("directory rows and selection surfaces share visual states", () => {
     assert.match(list, /interactive && "interactive"/);
     assert.match(list, /:is\(:hover, :focus-within\)/);
     assert.match(list, /var\(--milo-disabled-opacity\)/);
-    for (const path of ["plugins/contact/shared/contact-list.svelte", "plugins/drive/frontend/src/cloud-browser.svelte", "plugins/mail/shared/inbox.svelte", "plugins/task/shared/task-list.svelte"]) {
+    for (const path of ["plugins/contact/shared/contact-list.svelte", "plugins/drive/frontend/src/cloud-browser.svelte", "plugins/mail/shared/inbox.svelte", "plugins/project/shared/task-list.svelte"]) {
         assert.match(read(path), /<ListItem[^>]+interactive/);
     }
     assert.match(read("pkgs/view/src/collections/selection-toolbar/selection-toolbar.svelte"), /class="view-selection-toolbar"/);
-    for (const plugin of ["drive", "mail", "task"]) {
+    for (const plugin of ["drive", "mail", "project"]) {
         assert.match(read("plugins/" + plugin + "/frontend/src/inspector.svelte"), /<PropertySection title=\{t\("details"\)\}/);
     }
 });
 
 test("primary sidebars share section, feedback, and persisted navigation state", () => {
     const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
-    for (const plugin of ["contact", "drive", "mail", "task"]) {
+    for (const plugin of ["contact", "drive", "mail", "project"]) {
         const sidebar = read("plugins/" + plugin + "/frontend/src/sidebar.svelte");
         assert.match(sidebar, /<PrimarySidebar\b/);
         assert.match(sidebar, /<SidebarSection\b/);

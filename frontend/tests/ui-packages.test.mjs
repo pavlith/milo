@@ -121,7 +121,7 @@ test("shared forms preserve native label and validation associations", () => {
     assert.match(field, /"aria-invalid": error \? true : undefined/);
     for (const path of [
         "plugins/mail/shared/account-form.svelte", "plugins/mail/shared/smtp-form.svelte",
-        "plugins/contact/shared/contact-fields.svelte", "plugins/task/shared/task-editor.svelte",
+        "plugins/contact/shared/contact-fields.svelte", "plugins/project/shared/task-editor.svelte",
         "plugins/drive/shared/directory.svelte",
     ]) {
         const source = read(path);
@@ -222,7 +222,7 @@ test("standalone plugins share one canonical stylesheet and source inventory", (
     for (const directory of ["components", "composites", "feedback"]) {
         assert.ok(shared.includes('@source "../' + directory + '";'), directory);
     }
-    for (const plugin of ["contact", "document", "drive", "mail", "task"]) {
+    for (const plugin of ["contact", "pages", "drive", "mail", "project"]) {
         const styles = read("plugins/" + plugin + "/frontend/src/style.css");
         assert.match(styles, /^@import "tailwindcss";\n@import "@milo-platform\/ui\/plugin\.css";/);
         assert.doesNotMatch(styles, /@import "@milo-platform\/(?:theme\/plugin|ui\/(?:controls|workspace|settings|tailwind))\.css"/);

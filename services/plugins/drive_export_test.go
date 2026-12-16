@@ -9,8 +9,8 @@ import (
 
 	"github.com/pavlith/milo/plugins/drive"
 	driveBackend "github.com/pavlith/milo/plugins/drive/backend"
-	"github.com/pavlith/milo/plugins/task"
-	taskBackend "github.com/pavlith/milo/plugins/task/backend"
+	"github.com/pavlith/milo/plugins/project"
+	taskBackend "github.com/pavlith/milo/plugins/project/backend"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 

@@ -15,7 +15,7 @@ test("resource selection is scoped by provider, unique and bounded", () => {
 
 test("Documents and Tasks use the same resource picker without domain dependencies", () => {
     const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
-    for (const path of ["plugins/document/frontend/src/editor.svelte", "plugins/task/shared/task-relations.svelte"]) {
+    for (const path of ["plugins/pages/frontend/src/editor.svelte", "plugins/project/shared/task-relations.svelte"]) {
         const source = read(path);
         assert.match(source, /from "@milo-platform\/view\/resources"/);
         assert.match(source, /<ResourcePicker\b/);
@@ -27,7 +27,7 @@ test("Documents and Tasks use the same resource picker without domain dependenci
     assert.match(picker, /const results = paged/);
     assert.match(picker, /request\.abort\(\); results\.invalidate\(\)/);
     for (const picker of ["collection-picker", "relation-picker"]) {
-        const source = read("plugins/document/frontend/src/" + picker + ".svelte");
+        const source = read("plugins/pages/frontend/src/" + picker + ".svelte");
         assert.match(source, /<ResourcePicker\b/);
         assert.match(source, /cursor: string, signal: AbortSignal/);
     }

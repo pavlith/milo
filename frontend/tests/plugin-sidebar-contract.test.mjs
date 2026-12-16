@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
 
-for (const plugin of ["contact", "drive", "mail", "task"]) {
+for (const plugin of ["contact", "drive", "mail", "project"]) {
     test(plugin + " uses the common desktop sidebar contracts", () => {
         const root = "plugins/" + plugin + "/";
         const primary = read(root + "frontend/src/sidebar.svelte");
@@ -31,7 +31,7 @@ for (const plugin of ["contact", "drive", "mail", "task"]) {
 
 
 test("all desktop plugin creation contributions target their navigation view", () => {
-    for (const plugin of ["contact", "drive", "mail", "task"]) {
+    for (const plugin of ["contact", "drive", "mail", "project"]) {
         const manifest = JSON.parse(read("plugins/" + plugin + "/manifest.json"));
         const primary = manifest.contributes.views.find(view => view.region === "primary");
         const create = manifest.contributes.sidebarActions.filter(action => action.placement === "create");
@@ -41,21 +41,21 @@ test("all desktop plugin creation contributions target their navigation view", (
 });
 
 test("desktop sidebar refresh and selection follow the host contract", () => {
-    for (const plugin of ["contact", "drive", "mail", "task"]) {
+    for (const plugin of ["contact", "drive", "mail", "project"]) {
         const sidebar = read("plugins/" + plugin + "/frontend/src/sidebar.svelte");
         assert.match(sidebar, /onRefresh/);
         assert.match(sidebar, /onDataChanged/);
         assert.match(sidebar, /latestRequest\(\)/);
     }
-    for (const path of ["plugins/task/shared/task-list.svelte", "plugins/contact/shared/contact-list.svelte", "plugins/drive/frontend/src/cloud-browser.svelte"]) {
+    for (const path of ["plugins/project/shared/task-list.svelte", "plugins/contact/shared/contact-list.svelte", "plugins/drive/frontend/src/cloud-browser.svelte"]) {
         assert.match(read(path), /singleSelectedResource\(/);
     }
 });
 
 
 test("task inspector selection is wired to the task collection rather than settings", () => {
-    const app = read("plugins/task/frontend/src/app.svelte");
-    const sidebar = read("plugins/task/frontend/src/sidebar.svelte");
+    const app = read("plugins/project/frontend/src/app.svelte");
+    const sidebar = read("plugins/project/frontend/src/sidebar.svelte");
     assert.match(app, /<TaskList[^>]*onSelectEntity=\{bridge\.setViewSelection\}/);
     assert.doesNotMatch(app, /<Preferences[^>]*onSelectEntity/);
     assert.match(sidebar, /actionItems=\{projectActions\(project\)\}/);

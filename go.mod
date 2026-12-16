@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/pavlith/milo/plugins/drive v0.0.0
-	github.com/pavlith/milo/plugins/task v0.0.0
+	github.com/pavlith/milo/plugins/project v0.0.0
 	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261216
 )
 
@@ -44,4 +44,4 @@ replace github.com/pavlith/milo/plugins/contact => ./plugins/contact
 
 replace github.com/pavlith/milo/plugins/drive => ./plugins/drive
 
-replace github.com/pavlith/milo/plugins/task => ./plugins/task
+replace github.com/pavlith/milo/plugins/project => ./plugins/project

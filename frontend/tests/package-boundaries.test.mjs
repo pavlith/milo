@@ -97,7 +97,7 @@ function dependencyManifest(file) {
 test("package boundary detection covers host aliases, package names, SDK paths and trusted Android composition", () => {
     const generic = resolve(root, "pkgs/workbench/src/runtime/model/test.ts");
     for (const specifier of ["$lib/platform/types", "@wailsio/runtime", "@milo-platform/frontend",
-        "../../../../../frontend/bindings/events/index", "../../../../../plugins/mail/shared/client", "@milo-platform/task-ui",
+        "../../../../../frontend/bindings/events/index", "../../../../../plugins/mail/shared/client", "@milo-platform/project-ui",
         "@hcengineering/core"]) {
         assert.equal(forbidden(generic, specifier), true, specifier);
     }
@@ -109,14 +109,14 @@ test("package boundary detection covers host aliases, package names, SDK paths a
     assert.equal(computedImport(generic, source), false);
     assert.equal(computedImport(generic, 'const x = import(path);'), true);
 
-    const plugin = resolve(root, "plugins/task/shared/client.ts");
+    const plugin = resolve(root, "plugins/project/shared/client.ts");
     assert.equal(forbidden(plugin, "../../../sdk/typescript/workspace"), true);
     assert.equal(forbidden(plugin, "@milo-platform/plugin-ui/workspace"), false);
     assert.equal(forbidden(plugin, "../../drive/shared/client"), true);
     assert.equal(forbidden(plugin, "$lib/platform/plugins"), true);
-    assert.equal(forbidden(resolve(root, "plugins/task/mobile/surface.svelte"), "$lib/platform/plugins"), false);
-    assert.equal(forbidden(resolve(root, "frontend/src/lib/workbench/mobile/plugins.ts"), "@milo-platform/task-ui"), true);
-    assert.equal(forbidden(resolve(root, "frontend/src/composition/android-plugins.ts"), "@milo-platform/task-ui"), false);
+    assert.equal(forbidden(resolve(root, "plugins/project/mobile/surface.svelte"), "$lib/platform/plugins"), false);
+    assert.equal(forbidden(resolve(root, "frontend/src/lib/workbench/mobile/plugins.ts"), "@milo-platform/project-ui"), true);
+    assert.equal(forbidden(resolve(root, "frontend/src/composition/android-plugins.ts"), "@milo-platform/project-ui"), false);
 });
 
 test("shared packages, plugins and host composition preserve source boundaries and declare imports", () => {
@@ -179,7 +179,7 @@ test("workspace package dependencies are declared with workspace versions and fo
 });
 
 test("first-party plugins share the isolated frontend package and SDK contract", () => {
-    const names = ["mail", "contact", "drive", "task"];
+    const names = ["mail", "contact", "drive", "project"];
     const reference = manifests.get("plugins/mail");
     const icons = readManifest(".").devDependencies["@lucide/svelte"];
     for (const name of names) {
@@ -195,7 +195,7 @@ test("first-party plugins share the isolated frontend package and SDK contract",
             assert.ok(existsSync(resolve(root, path, directory)), path + "/" + directory);
         }
         const manifest = JSON.parse(readFileSync(resolve(root, path, "manifest.json"), "utf8"));
-        assert.equal(manifest.id, "pavlith." + name);
+        assert.equal(manifest.id, "pavlith." + (name === "project" ? "task" : name));
         assert.ok(manifest.entrypoints, path);
         for (const locale of ["en", "ru"]) {
             assert.ok(existsSync(resolve(root, path, "locale", locale + ".json")), path + "/" + locale);

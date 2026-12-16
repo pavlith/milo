@@ -2,7 +2,7 @@
 
 ## D01a: private persistence
 
-The independent Go module `plugins/document` owns `documents.sqlite` in
+The independent Go module `plugins/pages` owns `documents.sqlite` in
 its future SDK activation data directory. It uses the SDK's private file
 permissions, WAL, foreign-key setup and transactional migrations, and the
 same pinned SQLite driver as My Tasks. No root-module dependency, host
@@ -91,8 +91,8 @@ The build keeps the 1 MiB HTML cap. The Documents packaging task includes
 the modified Huly source and license/notice using an explicit packager
 option; license review remains necessary before release.
 
-Build with `task document:package`, then install the resulting
-`plugins/document/dist/package` directory in the Desktop plugin manager.
+Build with `task pages:package`, then install the resulting
+`plugins/pages/dist/package` directory in the Desktop plugin manager.
 The root Linux verification task now builds this package. The backend
 and manifest expose only title metadata to search and Knowledge. D02
 block allocation, graph projection, folders and collections are not
@@ -549,3 +549,7 @@ Collection embeds and record relations use the shared resource picker.
 Documents owns collection and record filtering, selection cardinality,
 revision-bound record cursors and the final embed revision check.
 [Release consolidation](lc13.md)
+
+## Pages: hierarchical navigation and plugin naming
+
+The plugin is presented as Pages (Страницы), with source under `plugins/pages`, a `pages` executable and `pages:verify` / `pages:package` tasks. Existing canonical owner/type identities and SQLite storage paths remain unchanged to preserve saved resource references. The Primary Sidebar uses the shared tree components with nested pages and folders. Deleting a parent page promotes its children; deleting a nonempty folder is rejected. Native acceptance remains pending.

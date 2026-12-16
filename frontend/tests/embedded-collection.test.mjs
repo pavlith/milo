@@ -1,7 +1,7 @@
-import { visibleProperties } from "../../plugins/document/frontend/src/collection-layout.ts";
+import { visibleProperties } from "../../plugins/pages/frontend/src/collection-layout.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readEmbeddedCollection } from "../../plugins/document/frontend/src/embedded-collection.ts";
+import { readEmbeddedCollection } from "../../plugins/pages/frontend/src/embedded-collection.ts";
 
 const id = "a".repeat(32), viewId = "b".repeat(32), recordId = "c".repeat(32), prop = "d".repeat(32);
 const collection = { id, revision: 1, title: "Projects", properties: [{id:prop,name:"Hours",kind:"number",position:0}] };

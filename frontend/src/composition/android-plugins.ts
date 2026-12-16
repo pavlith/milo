@@ -1,7 +1,7 @@
 import mail from "../../../plugins/mail/mobile/contribution";
 import contacts from "../../../plugins/contact/mobile/contribution";
 import drive from "../../../plugins/drive/mobile/contribution";
-import tasks from "../../../plugins/task/mobile/contribution";
+import tasks from "../../../plugins/project/mobile/contribution";
 import type { BundledUI } from "../lib/workbench/mobile/plugins";
 
 export const androidPlugins = {

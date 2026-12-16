@@ -464,7 +464,7 @@ importers:
         specifier: 'catalog:'
         version: 8.4.4(@types/node@26.6.12)(jiti@2.7.0)
 
-  plugins/document/frontend:
+  plugins/pages/frontend:
     dependencies:
       '@lucide/svelte':
         specifier: 'catalog:'
@@ -587,7 +587,7 @@ importers:
         specifier: 'catalog:'
         version: 8.4.4(@types/node@26.6.12)(jiti@2.7.0)
 
-  plugins/task/frontend:
+  plugins/project/frontend:
     dependencies:
       '@lucide/svelte':
         specifier: 'catalog:'

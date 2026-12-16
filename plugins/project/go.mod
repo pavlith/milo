@@ -1,4 +1,4 @@
-module github.com/pavlith/milo/plugins/document
+module github.com/pavlith/milo/plugins/project
 
 go 1.26.0
 

@@ -6,4 +6,5 @@ includes:
     dir: .
     flatten: true
     vars:
-      PLUGIN: task
+      PLUGIN: pages
+      PLUGIN_PACKAGE_ARGS: --editor-source

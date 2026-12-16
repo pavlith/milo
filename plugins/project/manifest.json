@@ -1,14 +1,14 @@
 {
     "id": "pavlith.task",
-    "name": "My tasks",
+    "name": "Projects",
     "nameKey": "title",
     "version": "0.1.0",
     "apiVersion": "1",
-    "description": "Track personal tasks by project, status and due date.",
+    "description": "Organize projects, tasks, workflows and saved views.",
     "descriptionKey": "description",
     "entrypoints": {
         "backend": {
-            "linux-amd64": "backend/linux-amd64/task"
+            "linux-amd64": "backend/linux-amd64/project"
         },
         "frontend": "frontend/index.html"
     },
@@ -29,7 +29,7 @@
         "activities": [
             {
                 "id": "pavlith.task.activity",
-                "title": "My tasks",
+                "title": "Projects",
                 "titleKey": "title",
                 "icon": "tasks"
             }
@@ -37,7 +37,7 @@
         "views": [
             {
                 "id": "pavlith.task.sidebar",
-                "title": "My tasks",
+                "title": "Projects",
                 "titleKey": "title",
                 "region": "primary",
                 "activity": "pavlith.task.activity",
@@ -53,14 +53,14 @@
         "editors": [
             {
                 "id": "pavlith.task.editor",
-                "title": "My tasks",
+                "title": "Projects",
                 "titleKey": "title",
                 "resource": true,
                 "icon": "tasks"
             },
             {
                 "id": "pavlith.task.browser",
-                "title": "My tasks",
+                "title": "Projects",
                 "titleKey": "title",
                 "resource": true,
                 "icon": "tasks"
@@ -76,7 +76,7 @@
             },
             {
                 "id": "pavlith.task.browse",
-                "title": "My tasks",
+                "title": "Projects",
                 "titleKey": "title",
                 "acceptsArguments": true,
                 "editor": "pavlith.task.browser"
@@ -213,7 +213,7 @@
         "searchProviders": [
             {
                 "id": "pavlith.task.search",
-                "title": "My tasks",
+                "title": "Projects",
                 "titleKey": "title",
                 "scope": "pavlith.task.directory"
             }
@@ -221,7 +221,7 @@
         "settingsPages": [
             {
                 "id": "pavlith.task.settings",
-                "title": "My tasks",
+                "title": "Projects",
                 "titleKey": "title",
                 "icon": "tasks",
                 "order": 40,

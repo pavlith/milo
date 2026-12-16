@@ -8,7 +8,7 @@
     "descriptionKey": "description",
     "entrypoints": {
         "backend": {
-            "linux-amd64": "backend/linux-amd64/document"
+            "linux-amd64": "backend/linux-amd64/pages"
         },
         "frontend": "frontend/index.html"
     },

@@ -1,1 +1,1 @@
-import "../../plugins/document/frontend/tests/cell-values.mjs";
+import "../../plugins/pages/frontend/tests/cell-values.mjs";

@@ -1,4 +1,4 @@
-module github.com/pavlith/milo/plugins/task
+module github.com/pavlith/milo/plugins/pages
 
 go 1.26.0
 

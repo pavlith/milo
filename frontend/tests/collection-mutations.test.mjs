@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyRecordMutation, recordCellValue } from "../../plugins/document/frontend/src/collection-mutations.ts";
+import { applyRecordMutation, recordCellValue } from "../../plugins/pages/frontend/src/collection-mutations.ts";
 const collection = { id:"a".repeat(32), revision:7 };
 const row = { id:"b".repeat(32), revision:4, title:"Milo", blockId:"c".repeat(32) };
 const property = { id:"d".repeat(32),kind:"number" };

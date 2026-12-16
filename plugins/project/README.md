@@ -1,6 +1,6 @@
-# My Tasks: domain storage
+# Projects: domain storage
 
-The task plugin owns its SQLite database. The Workbench and plugin SDK remain
+The Projects plugin owns its SQLite database. The Workbench and plugin SDK remain
 domain-independent. The schema is migrated by the existing SDK migration helper.
 
 ## Schema version 3
@@ -30,8 +30,8 @@ and status definitions.
 ## Verification
 
 Migration and catalog regression tests are in backend/domain_test.go. Run
-`cd plugins/task && go test ./...` with the repository's Go toolchain and
-`task task:package` from the root to check the plugin package.
+`cd plugins/project && go test ./...` with the repository's Go toolchain and
+`task project:package` from the root to check the plugin package.
 
 ## Catalog management
 

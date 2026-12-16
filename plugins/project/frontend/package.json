@@ -1,5 +1,5 @@
 {
-    "name": "@milo-platform/task-ui",
+    "name": "@milo-platform/project-ui",
     "version": "0.1.0",
     "private": true,
     "type": "module",
