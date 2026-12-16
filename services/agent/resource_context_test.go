@@ -10,7 +10,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/sdk/go/protocol"
 	"github.com/pavlith/milo/services/knowledge"
@@ -33,7 +35,44 @@ func contextCompletion(t *testing.T) completion {
 	if err := json.Unmarshal([]byte(fixture), &c); err != nil {
 		t.Fatal(err)
 	}
+	c.ResourceContext.ApprovalID = uuid.NewString()
+	c.ResourceContext.ApprovedAt = time.Now().UnixMilli()
+	c.ResourceContext.Recipient = contextRecipient{Provider: "api"}
 	return c
+}
+
+func TestResourceContextApprovalExpiryAndRecipient(t *testing.T) {
+	now := time.Now()
+	w := &Workbench{}
+	for _, mutate := range []func(*completion){
+		func(c *completion) { c.ResourceContext.ApprovalID = "missing" },
+		func(c *completion) { c.ResourceContext.ApprovedAt = now.Add(-time.Minute).UnixMilli() },
+		func(c *completion) { c.ResourceContext.ApprovedAt = now.Add(time.Second).UnixMilli() },
+		func(c *completion) { c.ResourceContext.Recipient.Provider = "chatgpt" },
+		func(c *completion) { c.ResourceContext.Recipient.Model = "other" },
+		func(c *completion) {
+			c.Provider, c.Account, c.Model = "chatgpt", "account", "model"
+			c.ResourceContext.Recipient = contextRecipient{Provider: "chatgpt", Account: "other", Model: c.Model}
+		},
+	} {
+		c := contextCompletion(t)
+		c.ResourceContext.ApprovedAt = now.UnixMilli()
+		mutate(&c)
+		if _, err := w.claimResourceContext(c, now); !errors.Is(err, errInvalid) {
+			t.Fatalf("invalid recipient or approval time accepted: %+v", c.ResourceContext)
+		}
+	}
+	c := contextCompletion(t)
+	c.ResourceContext.ApprovedAt = now.UnixMilli()
+	c.Provider, c.Account, c.Model = "chatgpt", "account", "model"
+	c.ResourceContext.Recipient = contextRecipient{Provider: c.Provider, Account: c.Account, Model: c.Model}
+	deadline, err := w.claimResourceContext(c, now)
+	if err != nil || deadline != time.UnixMilli(c.ResourceContext.ApprovedAt).Add(time.Minute) {
+		t.Fatal("approved recipient rejected", err)
+	}
+	if _, err := w.claimResourceContext(c, now); !errors.Is(err, errInvalid) {
+		t.Fatal("ChatGPT approval replay accepted", err)
+	}
 }
 
 func TestResourceContextApprovalBinding(t *testing.T) {

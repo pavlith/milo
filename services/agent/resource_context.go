@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"regexp"
 	"time"
 
 	"github.com/pavlith/milo/sdk/go/protocol"
@@ -11,18 +12,67 @@ import (
 
 const maxContextScope = 12
 
+const maxRecentContextApprovals = 1024
+
+var contextApprovalID = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$`)
+
+type contextRecipient struct {
+	Provider string `json:"provider"`
+	Account  string `json:"account,omitempty"`
+	Model    string `json:"model,omitempty"`
+}
+
 // This field belongs to the trusted Workbench completion request, not the
 // model's function arguments. The approved scope and recipient are bound
 // to this one native request; no resource context is stored or replayed.
 type resourceContextApproval struct {
-	CallID    string `json:"callId"`
-	Handle    string `json:"handle"`
-	Content   bool   `json:"content,omitempty"`
-	Relations bool   `json:"relations,omitempty"`
-	Scope     []struct {
+	ApprovalID string           `json:"approvalId"`
+	ApprovedAt int64            `json:"approvedAt"`
+	Recipient  contextRecipient `json:"recipient"`
+	CallID     string           `json:"callId"`
+	Handle     string           `json:"handle"`
+	Content    bool             `json:"content,omitempty"`
+	Relations  bool             `json:"relations,omitempty"`
+	Scope      []struct {
 		Handle  string `json:"handle"`
 		Address string `json:"address"`
 	} `json:"scope"`
+}
+
+// claimResourceContext consumes the trusted frontend's one-use approval
+// before any provider read, including when a failed call is later retried.
+func (w *Workbench) claimResourceContext(c completion, now time.Time) (time.Time, error) {
+	a := c.ResourceContext
+	if a == nil || !contextApprovalID.MatchString(a.ApprovalID) {
+		return time.Time{}, errInvalid
+	}
+	recipient := contextRecipient{Provider: "api"}
+	if c.Provider == "chatgpt" {
+		if !boundedText(c.Account, 256) || !boundedText(c.Model, 200) {
+			return time.Time{}, errInvalid
+		}
+		recipient = contextRecipient{Provider: c.Provider, Account: c.Account, Model: c.Model}
+	}
+	approved := time.UnixMilli(a.ApprovedAt)
+	deadline := approved.Add(knowledge.MaxAIContextLifetime)
+	if a.Recipient != recipient || approved.After(now) || !deadline.After(now) {
+		return time.Time{}, errInvalid
+	}
+	w.contextMu.Lock()
+	defer w.contextMu.Unlock()
+	for id, expires := range w.usedApprovals {
+		if !expires.After(now) {
+			delete(w.usedApprovals, id)
+		}
+	}
+	if _, used := w.usedApprovals[a.ApprovalID]; used || len(w.usedApprovals) >= maxRecentContextApprovals {
+		return time.Time{}, errInvalid
+	}
+	if w.usedApprovals == nil {
+		w.usedApprovals = make(map[string]time.Time)
+	}
+	w.usedApprovals[a.ApprovalID] = deadline
+	return deadline, nil
 }
 
 // Receipt is constructed from the exact native payload, never the model reply.
@@ -170,19 +220,30 @@ func (w *Workbench) prepareResourceContext(ctx context.Context, c *completion) (
 	if w.knowledge == nil {
 		return ctx, noop, errConfig
 	}
-	policy, err := knowledge.NewAIContextPolicy(ctx, q, scope, time.Minute)
+	deadline, err := w.claimResourceContext(*c, time.Now())
 	if err != nil {
+		return ctx, noop, err
+	}
+	approved, cancel := context.WithDeadline(ctx, deadline)
+	policy, err := knowledge.NewAIContextPolicy(approved, q, scope, knowledge.MaxAIContextLifetime)
+	if err != nil {
+		cancel()
 		return ctx, noop, errProvider
 	}
 	access, err := policy.Begin(q)
 	if err != nil {
 		policy.Revoke()
+		cancel()
 		return ctx, noop, errProvider
 	}
 	ok := false
+	close := func() {
+		access.Close()
+		cancel()
+	}
 	defer func() {
 		if !ok {
-			access.Close()
+			close()
 		}
 	}()
 	result, err := w.knowledge.TraverseAIContext(access, func(ref protocol.ResourceRef) bool { return ref.Valid() })
@@ -238,7 +299,7 @@ func (w *Workbench) prepareResourceContext(ctx context.Context, c *completion) (
 	// Keep the grant alive through the outbound provider request; cancellation
 	// and expiry cancel the HTTP request. The input copy is never persisted.
 	ok = true
-	return access.Context(), access.Close, nil
+	return access.Context(), close, nil
 }
 
 // Recover only the query associated with the approved seed handle, not a new

@@ -156,16 +156,18 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 		return ContentContextAssembly{}, ErrAIContextBudget
 	}
 	excerpts := make([]protocol.ResourceContent, 0, MaxContentContextSources)
-	for i, node := range nodes {
+	attempts := 0
+	for _, node := range nodes {
 		ref := node.Resource.Ref
 		if !allow(ref) {
 			result.Incomplete = true
 			continue
 		}
-		if i == MaxContentContextSources {
+		if attempts == MaxContentContextSources {
 			result.Truncated = true
 			break
 		}
+		attempts++
 		g := grants[ref]
 		content, err := s.ReadResourceContent(g, g.grant.request, allow)
 		if err != nil || !content.Supported {
@@ -210,12 +212,17 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 		// If escaped wire bytes do not fit, compact at a rune boundary.
 		// A partial excerpt remains explicitly marked as such.
 		for {
+			visible := strings.Join(strings.Fields(content.Text), " ")
+			if visible == "" || seen[visible] {
+				break
+			}
 			trial := result
 			trial.Contents = append(result.Contents, content)
 			trial.Truncated = trial.Truncated || content.Partial
 			if _, ok := encode(trial); ok {
 				result = trial
 				seen[key] = true
+				seen[visible] = true
 				break
 			}
 			result.Truncated = true

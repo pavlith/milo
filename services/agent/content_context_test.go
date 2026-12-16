@@ -155,6 +155,9 @@ func TestContentNativeEgressAndHistory(t *testing.T) {
 	if err != nil || !strings.Contains(reply, "PRIVATE-EXCERPT") || reads != 2 {
 		t.Fatal("content receipt", err, reads)
 	}
+	if _, err = w.Complete(t.Context(), string(raw)); !errors.Is(err, errInvalid) || reads != 2 || requests.Load() != 2 {
+		t.Fatal("native approval replay", err, reads, requests.Load())
+	}
 	c.ResourceContext = nil
 	c.Messages = append(c.Messages, message{Role: "assistant", Content: "Hello"}, message{Role: "user", Content: "Next"})
 	raw, _ = json.Marshal(c)
