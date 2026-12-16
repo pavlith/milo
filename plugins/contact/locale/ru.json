@@ -15,6 +15,7 @@
     "newEntry": "Создать",
     "search": "Поиск контактов",
     "filterContacts": "Фильтр по контактам",
+    "removeFilter": "Убрать фильтр: {0}",
     "resetFilters": "Сбросить фильтры",
     "clearSearch": "Очистить поиск",
     "searchOrg": "Найти организацию",

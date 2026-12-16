@@ -1,4 +1,4 @@
-import { sectionResource, validContactID, viewFor } from "./client";
+import { sectionResource, validContactID, viewFor } from "./client.ts";
 
 export type PresentationState = { initial: string | undefined; save: (value: string) => void };
 
@@ -16,7 +16,7 @@ export function directoryState(resource: string, mobile: boolean, initial?: stri
     const sameSection = saved.section === section;
     const view = viewFor(section);
     if (sameSection) {
-        if (mobile && typeof saved.search === "string") view.search = saved.search.slice(0, 64);
+        if (typeof saved.search === "string") view.search = saved.search.slice(0, mobile ? 64 : 192);
         if (!view.kind && (saved.kind === "person" || saved.kind === "organization")) view.kind = saved.kind;
         if (!mobile && validContactID(saved.organization)) view.organization = saved.organization;
         if (saved.favorite === true) view.favorite = true;

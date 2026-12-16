@@ -28,7 +28,7 @@
         rowClass?: (item: T) => string | undefined;
         selected?: (item: T) => boolean;
         selection?: { label: string; render: Snippet<[T]> };
-        actions?: { label: string; render: Snippet<[T]> };
+        actions?: { label: string; render: Snippet<[T]>; header?: Snippet };
         sort?: TableSort;
         sortBy?: (sort: TableSort) => void;
         scroll?: boolean;
@@ -52,29 +52,35 @@
         </colgroup>
         <thead>
             <tr>
-                {#if selection}<th scope="col" class="control">{selection.label}</th>{/if}
+                {#if selection}<th scope="col" class="control selection-control">{selection.label}</th>{/if}
                 {#each columns as column (column.id)}
                     {@const direction = sort?.column === column.id ? sort.direction : undefined}
                     <th scope="col" class={column.cellClass} style:text-align={column.align} aria-sort={direction}>
                         {#if column.sortable && sortBy}
-                            <Button variant="ghost" onclick={() => sortColumn(column.id)}>
-                                {column.title}
-                                {#if direction}<span aria-hidden="true">{direction === "ascending" ? "↑" : "↓"}</span>{/if}
+                            <Button variant="ghost" size="xs" class="sort-button" title={column.title} onclick={() => sortColumn(column.id)}>
+                                <span class="sort-title">{column.title}</span>
+                                <span class="sort-indicator" class:unsorted={!direction} aria-hidden="true">
+                                    {direction === "ascending" ? "↑" : direction === "descending" ? "↓" : "↕"}
+                                </span>
                             </Button>
                         {:else}{column.title}{/if}
                     </th>
                 {/each}
-                {#if actions}<th scope="col" class="control">{actions.label}</th>{/if}
+                {#if actions}
+                    <th scope="col" class="control actions-control" aria-label={actions.header ? actions.label : undefined}>
+                        {#if actions.header}{@render actions.header()}{:else}{actions.label}{/if}
+                    </th>
+                {/if}
             </tr>
         </thead>
         <tbody>
             {#each items as item (keyOf(item))}
                 <tr class={rowClass?.(item)} data-selected={selected?.(item) || undefined}>
-                    {#if selection}<td class="control">{@render selection.render(item)}</td>{/if}
+                    {#if selection}<td class="control selection-control">{@render selection.render(item)}</td>{/if}
                     {#each columns as column (column.id)}
                         <td class={column.cellClass} style:text-align={column.align}>{@render cell(item, column)}</td>
                     {/each}
-                    {#if actions}<td class="control">{@render actions.render(item)}</td>{/if}
+                    {#if actions}<td class="control actions-control">{@render actions.render(item)}</td>{/if}
                 </tr>
             {/each}
         </tbody>
@@ -99,6 +105,10 @@
     td { block-size: var(--milo-row); box-sizing: border-box; }
     th :global(button), td :global(button) { max-inline-size: 100%; white-space: normal; text-align: start; }
     .control { width: 1%; }
-    .sticky th { position: sticky; inset-block-start: 0; background: var(--background); }
+    .sticky th { position: sticky; inset-block-start: 0; z-index: 1; background: var(--background); }
+    th :global(.sort-button) { justify-content: flex-start; min-inline-size: 0; padding-inline: var(--milo-space-2); }
+    .sort-title { min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .sort-indicator { flex: none; font-size: var(--milo-font-size); }
+    .sort-indicator.unsorted { opacity: .65; }
     tr[data-selected] td { background: var(--selection); color: var(--selection-foreground); }
 </style>

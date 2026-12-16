@@ -15,7 +15,7 @@
     import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@milo-platform/ui/context-menu";
     import * as Popover from "@milo-platform/ui/popover";
     import { Segmented } from "@milo-platform/ui/segmented";
-    import { DataTable } from "@milo-platform/view/table";
+    import { DataTable, type TableSort } from "@milo-platform/view/table";
     import { FilterButton, ValueSelector } from "@milo-platform/view/filters";
     import { GroupedList, ListView, ListItem } from "@milo-platform/view/list";
     import { EmptyState } from "@milo-platform/ui/empty-state";
@@ -65,7 +65,9 @@
     let organizationOpen = $state(false);
     let organizationVersion = $state(0);
     let canGroup = $derived(groups.length > 0 && !scope.group);
+    let desktopTable = $derived(!mobile && layout === "table" && section !== "groups" && !missingGroup);
     let filters = $derived([
+        ...(!mobile && view.search.trim() ? [{ id: "search", label: view.search.trim(), clear: () => { view.search = ""; } }] : []),
         ...(!scope.kind && view.kind ? [{ id: "kind", label: t(view.kind), clear: () => { view.kind = ""; } }] : []),
         ...(!scope.favorite && view.favorite ? [{ id: "favorite", label: t("favorites"), clear: () => { view.favorite = false; } }] : []),
         ...(view.organization ? [{ id: "organization", label: organizationName || t("organization"),
@@ -101,8 +103,13 @@
     let empty = $derived(list.loaded && !list.loading && !list.failed && !list.items.length);
     let searchInput = $state<HTMLInputElement | null>(null);
     let optionsOpen = $state(false);
+    let filtersOpen = $state(false);
+    let filterTrigger = $state<HTMLButtonElement | null>(null);
+    let optionsTrigger = $state<HTMLButtonElement | null>(null);
+    let tableSort = $derived<TableSort | undefined>(view.sort === "updated" ? undefined
+        : { column: "name", direction: view.sort === "reverse" ? "descending" : "ascending" });
     let columns = $derived([
-        { id: "name", title: t("name"), cellClass: "contact-table-name" },
+        { id: "name", title: t(scope.kind === "organization" ? "orgName" : "name"), cellClass: "contact-table-name", sortable: true },
         { id: "email", title: t("email"), cellClass: "contact-email" },
         { id: "phone", title: t("phone"), cellClass: "contact-phone" },
     ]);
@@ -163,7 +170,7 @@
         // The current page count is updated together with the loaded rows.
         list.items;
         presentation?.save(JSON.stringify({
-            section, ...$state.snapshot(view), search: mobile ? view.search : undefined, layout, grouped, scroll: position, pages: list.count,
+            section, ...$state.snapshot(view), layout, grouped, scroll: position, pages: list.count,
         }));
     });
 
@@ -192,7 +199,19 @@
     }
     function resetFilters() {
         view = { ...viewFor(section), sort: view.sort };
-        searchInput?.focus();
+        if (mobile || filtersOpen) searchInput?.focus();
+        else filterTrigger?.focus();
+    }
+    function clearFilter(clear: () => void) {
+        clear();
+        if (!mobile) filterTrigger?.focus();
+    }
+    async function changeLayout(next: "list" | "table") {
+        if (next === layout) return;
+        optionsOpen = false;
+        layout = next;
+        await tick();
+        optionsTrigger?.focus();
     }
     function openGroup(id: string) {
         const next = "group:" + id;
@@ -273,8 +292,8 @@
     }
 </script>
 
-<section class={["plugin-page contact-directory", mobile && "plugin-mobile"]} aria-label={t("contacts")} tabindex="-1" bind:this={surface}>
-    {#if mobile || (section !== "groups" && !missingGroup)}
+<section class={["plugin-page contact-directory", mobile && "plugin-mobile", desktopTable && "contact-directory-table"]} aria-label={t("contacts")} tabindex="-1" bind:this={surface}>
+    {#if mobile || (!desktopTable && section !== "groups" && !missingGroup)}
         <Toolbar aria-label={t("contacts")} class={["contact-toolbar", mobile && "contact-toolbar-mobile"]}>
             {#if mobile}
                 <ContactsTabs {t} active={section} change={switchSection} groupName={sectionGroup?.name} mobile />
@@ -284,9 +303,9 @@
             {/if}
         </Toolbar>
     {/if}
-    {#if failed}<ErrorState message={t("actionFailed")} />{/if}
+    {#if failed}<ErrorState class="contact-directory-feedback" message={t("actionFailed")} />{/if}
     {#if groupError}
-        <ErrorState message={t("groupsFailed")}>
+        <ErrorState class="contact-directory-feedback" message={t("groupsFailed")}>
             {#snippet retry()}<Button variant="outline" onclick={loadGroups}>{t("retry")}</Button>{/snippet}
         </ErrorState>
     {/if}
@@ -308,8 +327,10 @@
         {#if filters.length}
             <div class="contact-filter-chips" aria-label={t("filters")}>
                 {#each filters as filter (filter.id)}
-                    <FilterButton label={filter.label + " ×"} active onclick={filter.clear} />
+                    <FilterButton label={filter.label + " ×"} active title={filter.label}
+                        aria-label={mobile ? undefined : t("removeFilter", filter.label)} onclick={() => clearFilter(filter.clear)} />
                 {/each}
+                {#if !mobile}<Button variant="ghost" size="xs" onclick={resetFilters}>{t("resetFilters")}</Button>{/if}
             </div>
         {/if}
         {#if selectMode}
@@ -335,24 +356,27 @@
             </div>
         {/if}
         <CollectionView class="contact-status" page={list} loading={t("loading")} failed={t("failed")} empty={t("empty")}
-            {searching} noResults={t("noResults")} feedback={empty ? directoryEmpty : undefined}
+            {searching} noResults={t("noResults")} feedback={empty ? directoryEmpty : undefined} feedbackAfter={desktopTable}
             next={list.next ? { label: t("more"), load: list.more, class: "contact-load-more" } : undefined}>
             {#snippet retry()}<Button variant="outline" onclick={list.retry}>{t("retry")}</Button>{/snippet}
-            {#if list.items.length}
-                {#if layout === "table" && !mobile}
-                    <DataTable items={list.items} {columns} keyOf={(item) => item.id} minWidth="0" class="contact-table" aria-label={t("contacts")}
-                        selected={(item) => selection.includes(item.id)}
-                        selection={selectMode ? { label: t("select"), render: selectItem } : undefined}
-                        actions={{ label: t("actions"), render: itemActions }}>
-                        {#snippet cell(item, column)}
-                            {#if column.id === "name"}{@render openItem(item)}
-                            {:else}
-                                {@const value = column.id === "email" ? item.email : item.phone}
-                                <span class="contact-cell-text" title={value || undefined}>{value}</span>
-                            {/if}
-                        {/snippet}
-                    </DataTable>
-                {:else if grouped && !view.kind}
+            {#if desktopTable}
+                <DataTable items={list.items} {columns} keyOf={(item) => item.id} minWidth="0" class="contact-table" aria-label={t("contacts")}
+                    scroll={false} sticky aria-busy={list.loading}
+                    sort={tableSort} sortBy={({ direction }) => { view.sort = direction === "ascending" ? "name" : "reverse"; }}
+                    selected={(item) => selection.includes(item.id)}
+                    selection={selectMode ? { label: t("select"), render: selectItem } : undefined}
+                    actions={{ label: t("actions"), render: itemActions, header: directoryActions }}>
+                    {#snippet cell(item, column)}
+                        {#if column.id === "name"}{@render openItem(item)}
+                        {:else}
+                            {@const value = column.id === "email" ? item.email : item.phone}
+                            <span class={["contact-cell-text", !value && "contact-cell-empty"]} title={value || undefined}
+                                aria-label={value ? undefined : t("none")}>{value || "—"}</span>
+                        {/if}
+                    {/snippet}
+                </DataTable>
+            {:else if list.items.length}
+                {#if grouped && !view.kind}
                     <GroupedList items={list.items} group={(item) => item.kind} title={(key) => t(key === "person" ? "persons" : "organizations")}
                         keyOf={(item) => item.id} row={listRow} />
                 {:else}
@@ -371,7 +395,7 @@
 
 {#snippet searchControl()}
     <div class="contact-search">
-        <SearchInput bind:ref={searchInput} value={view.search} label={t("filterContacts")} clearLabel={t("clearSearch")} maxlength={192}
+        <SearchInput bind:ref={searchInput} value={view.search} label={t(mobile ? "filterContacts" : "search")} clearLabel={t("clearSearch")} maxlength={192}
             change={(value) => { view.search = value; }} />
     </div>
 {/snippet}
@@ -383,13 +407,15 @@
 {#snippet directoryActions()}
     <div class="contact-directory-actions">
         {#if !scope.kind || !scope.favorite || canGroup || (!mobile && scope.kind !== "organization")}
-            <Popover.Root>
-                <Popover.Trigger class={buttonVariants({ variant: "ghost", size: "icon", class: "contact-filter-trigger" })}
-                    data-active={filters.length > 0 || undefined} aria-label={t("filters")} title={t("filters")}>
+            <Popover.Root bind:open={filtersOpen}>
+                <Popover.Trigger bind:ref={filterTrigger} class={buttonVariants({ variant: "ghost", size: "icon", class: "contact-filter-trigger" })}
+                    data-active={filters.length > 0 || undefined}
+                    aria-label={t("filters") + (!mobile && filters.length ? " (" + filters.length + ")" : "")} title={t("filters")}>
                     <FilterIcon aria-hidden="true" />
                     {#if filters.length}<span class="contact-filter-dot" aria-hidden="true"></span>{/if}
                 </Popover.Trigger>
                 <Popover.Content align="end" class="contact-popover" aria-label={t("filters")}>
+                    {#if !mobile}{@render searchControl()}{/if}
                     {#if !scope.kind}
                         <ValueSelector label={t("kind")} value={view.kind} change={(kind) => { view.kind = kind; if (kind === "organization") view.organization = undefined; }}
                             options={[{ value: "", label: t("everyone") }, { value: "person", label: t("person") }, { value: "organization", label: t("organization") }]} />
@@ -415,18 +441,19 @@
                     {#if !scope.favorite}
                         <label class="contact-toggle"><Checkbox bind:checked={view.favorite} /> {t("favorites")}</label>
                     {/if}
+                    {#if !mobile && searching}<Button variant="outline" onclick={resetFilters}>{t("resetFilters")}</Button>{/if}
                 </Popover.Content>
             </Popover.Root>
         {/if}
         <Popover.Root bind:open={optionsOpen}>
-            <Popover.Trigger class={buttonVariants({ variant: "ghost", size: "icon" })} aria-label={t("options")} title={t("options")}>
+            <Popover.Trigger bind:ref={optionsTrigger} class={buttonVariants({ variant: "ghost", size: "icon" })} aria-label={t("options")} title={t("options")}>
                 <SettingsIcon aria-hidden="true" />
             </Popover.Trigger>
             <Popover.Content align="end" class="contact-popover" aria-label={t("options")}>
                 {#if !mobile}
                     <Segmented label={t("view")} value={layout}
                         options={[{ value: "list", label: t("list") }, { value: "table", label: t("table") }]}
-                        change={(next) => { layout = next; }} />
+                        change={changeLayout} />
                 {/if}
                 <ValueSelector label={t("sort")} value={view.sort} change={(sort) => { view.sort = sort; }}
                     options={[{ value: "name", label: t("byName") }, { value: "reverse", label: t("reverse") }, { value: "updated", label: t("updated") }]} />
@@ -472,8 +499,14 @@
 
 {#snippet openItem(item: Summary)}
     {#snippet rowButton()}
-        <button class="ui-focus contact-open" type="button" onclick={() => launch(() => client.open(item.id))}>
+        <button class="ui-focus contact-open" type="button" title={mobile ? undefined : item.name} onclick={() => launch(() => client.open(item.id))}>
             <ContactPresenter value={item} secondary={mobile ? item.email || item.phone : undefined} />
+            {#if desktopTable && (item.email || item.phone)}
+                <span class="contact-compact-details">
+                    {#if item.email}<span class="contact-compact-email" title={item.email}>{item.email}</span>{/if}
+                    {#if item.phone}<span class="contact-compact-phone" title={item.phone}>{item.phone}</span>{/if}
+                </span>
+            {/if}
         </button>
     {/snippet}
     {#if mobile}
@@ -516,6 +549,9 @@
                     <EllipsisIcon aria-hidden="true" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" class="contact-menu">
+                    <DropdownMenuItem onSelect={() => launch(() => client.open(item.id))}>
+                        <ContactRoundIcon aria-hidden="true" />{t("open")}
+                    </DropdownMenuItem>
                     <DropdownMenuItem disabled={busy} onSelect={() => launch(() => client.edit(item.kind, item.id))}>
                         <PencilIcon aria-hidden="true" />{t("edit")}
                     </DropdownMenuItem>

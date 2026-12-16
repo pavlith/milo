@@ -1,5 +1,5 @@
 <script lang="ts">
-    import ChevronDown from "@lucide/svelte/icons/chevron-down";
+    import ChevronRight from "@lucide/svelte/icons/chevron-right";
     import Ellipsis from "@lucide/svelte/icons/ellipsis";
     import SidebarActionMenu from "./sidebar-action-menu.svelte";
     import SidebarIconAction from "./sidebar-icon-action.svelte";
@@ -38,7 +38,9 @@
         aria-busy={busy || undefined} aria-current={selected ? "page" : undefined} aria-expanded={expanded} aria-controls={controls} title={attributes.title ?? label}
         data-selected={selected || undefined}>
         {#if icon}{@render icon()}
-        {:else if variant === "section" && expanded !== undefined}<ChevronDown class={["disclosure", !expanded && "collapsed"]} aria-hidden="true" />{/if}
+        {:else if variant === "section" && expanded !== undefined}
+            <span class="disclosure" aria-hidden="true"><ChevronRight /></span>
+        {/if}
         <span class="label">{label}</span>
         {#if count !== undefined}<span class="count" aria-label={countLabel}>{count}</span>{/if}
         {@render badge?.()}
@@ -97,8 +99,16 @@
     .navigation-item:not(:disabled):hover { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
     .navigation-item[data-selected], .navigation-item[data-selected]:hover { background: var(--selection); color: var(--selection-foreground); }
     .section { font-weight: 600; }
-    .disclosure { transition: transform var(--milo-motion-fast) ease-out; }
-    .disclosure.collapsed { transform: rotate(-90deg); }
+    /* Rotate a real, scoped DOM element rather than the icon component. */
+    .disclosure {
+        display: grid;
+        place-items: center;
+        flex: none;
+        inline-size: var(--milo-icon-size);
+        block-size: var(--milo-icon-size);
+        transition: transform var(--milo-motion-normal) ease-out;
+    }
+    .navigation-item[aria-expanded="true"] > .disclosure { transform: rotate(90deg); }
     .navigation-item:disabled { opacity: var(--milo-disabled-opacity); cursor: default; }
     .navigation-item :global(svg) { flex-shrink: 0; inline-size: var(--milo-icon-size); block-size: var(--milo-icon-size); }
     .label { flex: 1; min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

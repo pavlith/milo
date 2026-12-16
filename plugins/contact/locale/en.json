@@ -15,6 +15,7 @@
     "newEntry": "New",
     "search": "Search contacts",
     "filterContacts": "Filter contacts",
+    "removeFilter": "Remove filter: {0}",
     "resetFilters": "Reset filters",
     "clearSearch": "Clear search",
     "searchOrg": "Find an organization",

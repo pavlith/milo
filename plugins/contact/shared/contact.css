@@ -8,6 +8,17 @@
     grid-template-columns: minmax(0, 1fr);
     padding: var(--milo-space-4) var(--milo-space-6);
 }
+/* The desktop table owns the header row; do not reserve a second toolbar. */
+.contact-directory-table {
+    padding: 0;
+    gap: var(--milo-space-2);
+}
+.contact-directory-table > :is(.contact-filter-chips, .contact-selection, .contact-directory-feedback, .contact-status, .contact-load-more) {
+    margin-inline: var(--milo-space-6);
+}
+.contact-directory-table > :is(.contact-filter-chips, .contact-selection, .contact-directory-feedback) {
+    margin-block-start: var(--milo-space-2);
+}
 .contact-toolbar { min-inline-size: 0; }
 .contact-search { flex: 1 1 9rem; min-inline-size: 0; max-inline-size: 24rem; }
 .contact-directory-actions {
@@ -50,6 +61,16 @@
 .contact-filter-chips, .contact-row-actions { display: flex; align-items: center; gap: var(--milo-space-2); }
 .contact-filter-chips { flex-wrap: wrap; }
 .contact-filter-chips button { max-inline-size: 100%; overflow-wrap: anywhere; }
+.contact-directory:not(.plugin-mobile) .contact-filter-chips [aria-pressed="true"] {
+    max-inline-size: min(100%, 16rem);
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--milo-text-caption);
+    border: var(--milo-border-width) solid var(--border);
+}
+.contact-popover .contact-search { flex: none; width: 100%; max-inline-size: none; }
 .contact-selection {
     padding: var(--milo-space-3);
     border-radius: var(--milo-radius-control);
@@ -63,7 +84,7 @@
 .contact-empty svg { inline-size: 1.4rem; block-size: 1.4rem; }
 .contact-status { color: var(--muted-foreground); }
 .contact-directory-row { padding-inline: var(--milo-space-2); border-radius: var(--milo-radius-control); }
-.contact-directory-row:hover:not([data-selected]), .contact-table tbody tr:hover:not([data-selected]) { background: var(--accent); color: var(--accent-foreground); }
+.contact-directory-row:hover:not([data-selected]) { background: var(--accent); color: var(--accent-foreground); }
 .contact-row-actions { justify-content: flex-end; }
 .contact-star { flex: none; inline-size: var(--milo-icon-size); block-size: var(--milo-icon-size); color: var(--primary); }
 .contact-open {
@@ -80,19 +101,70 @@
     cursor: pointer;
 }
 .contact-table { table-layout: fixed; }
-.contact-table th { color: var(--muted-foreground); font-weight: 500; }
-.contact-table th:last-child { width: calc(2 * var(--milo-control) + var(--milo-space-3)); }
-.contact-table th.control { font-size: 0; }
-.contact-table > :is(thead, tbody) > tr > :first-child.control { width: calc(var(--milo-control) + var(--milo-space-3)); }
-.contact-table tr > td { padding-block: 0; border-block-end-color: color-mix(in srgb, var(--border) 52%, transparent); }
-.contact-table .contact-open { padding-inline: 0; }
-.contact-cell-text, .contact-directory .contact-text > small {
+.contact-directory-table .contact-table thead th {
+    block-size: calc(var(--milo-row) + var(--milo-space-2));
+    padding-block: var(--milo-space-1);
+    color: var(--muted-foreground);
+    background: var(--muted);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.contact-table th.contact-table-name { width: 42%; }
+.contact-table th.contact-table-name .sort-button {
+    inline-size: 100%;
+    padding-inline: 0;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    justify-content: flex-start;
+}
+.contact-table th.contact-table-name[aria-sort] .sort-button { color: var(--foreground); }
+.contact-table th.actions-control {
+    width: calc(2 * var(--milo-control) + var(--milo-space-6) + var(--milo-space-3) + var(--milo-space-2));
+}
+.contact-table th.selection-control { width: calc(var(--milo-control) + var(--milo-space-3)); font-size: 0; }
+.contact-table td.selection-control { text-align: center; }
+.contact-table .contact-directory-actions { gap: var(--milo-space-2); justify-content: flex-end; color: var(--foreground); }
+.contact-directory-table .contact-table tr > :first-child { padding-inline-start: var(--milo-space-6); }
+.contact-directory-table .contact-table tr > :last-child { padding-inline-end: var(--milo-space-6); }
+.contact-table tr > td {
+    padding-block: var(--milo-space-1);
+    border-block-end-color: color-mix(in srgb, var(--border) 68%, transparent);
+    transition: background-color var(--milo-motion-fast);
+}
+.contact-table tbody tr:not([data-selected]):is(:hover, :focus-within) td {
+    background: color-mix(in srgb, var(--accent) 72%, var(--background));
+}
+.contact-table .contact-open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--milo-space-1);
+    min-block-size: var(--milo-row);
+    padding: var(--milo-space-1) 0;
+}
+.contact-table .contact-open:hover .contact-text > span:first-child { text-decoration: underline; text-underline-offset: 2px; }
+.contact-cell-text, .contact-directory .contact-text > small,
+.contact-table .contact-text > span:first-child, .contact-compact-details > span {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+.contact-cell-empty { color: var(--muted-foreground); }
 .contact-directory .contact-presenter { max-inline-size: 100%; }
+.contact-table .contact-row-actions { min-inline-size: 0; }
+.contact-compact-details {
+    display: none;
+    min-inline-size: 0;
+    padding-inline-start: calc(1.75rem + var(--milo-space-3));
+    color: var(--muted-foreground);
+    font-size: var(--milo-text-caption);
+    line-height: 1.3;
+}
+.contact-compact-details > span { display: none; }
+.contact-presenter { max-inline-size: 100%; }
 .contact-table .contact-row-actions { min-inline-size: 0; }
 .contact-presenter {
     display: inline-flex;
@@ -263,6 +335,9 @@
 
 @container (max-width: 34rem) {
     .contact-table :is(.contact-phone, col:nth-last-child(2)) { display: none; }
+    .contact-table th.contact-table-name { width: 52%; }
+    .contact-compact-details:has(.contact-compact-phone) { display: grid; }
+    .contact-compact-details > .contact-compact-phone { display: block; }
     .contact-form-fields { grid-template-columns: minmax(0, 1fr); }
     .contact-attributes > div { grid-template-columns: minmax(0, 1fr); gap: var(--milo-space-1); }
 }
@@ -270,5 +345,9 @@
     .contact-create .contact-create-label { display: none; }
     .contact-create[data-slot="button"] { inline-size: var(--milo-control); padding-inline: 0; }
     .contact-table :is(.contact-email, col:nth-last-child(3)) { display: none; }
-    .contact-table .contact-table-name { width: auto; }
+    .contact-table th.contact-table-name { width: auto; }
+    .contact-compact-details { display: grid; }
+    .contact-compact-details > .contact-compact-email { display: block; }
+    .contact-directory-table .contact-table tr > :first-child { padding-inline-start: var(--milo-space-3); }
+    .contact-directory-table .contact-table tr > :last-child { padding-inline-end: var(--milo-space-3); }
 }
