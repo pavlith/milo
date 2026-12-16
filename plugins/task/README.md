@@ -16,17 +16,16 @@ domain-independent. The schema is migrated by the existing SDK migration helper.
   migration. The old database is not readable by versions that only support
   schema version 2; back up the database before upgrading if rollback is needed.
 
-## Compatible API
+## Project API
 
-The existing editor still writes the project name through the save action.
-Project creation and task saving use one transaction. Task responses now also
-include projectId. New tasks may use that ID directly; existing editor updates
-continue to use the project name. List requests can filter by projectId
-or by the existing project name. The projects query remains compatible.
+Project creation is an explicit catalog action. Task writes and list filters
+use only `projectId`, with an empty ID for no project. The display name
+`project` is derived from the catalog and is not used to assign or create projects.
+Text search can still match project names. Both Desktop and Android editors
+use the same project catalog and stable IDs.
 
-The new projectCatalog and statusCatalog queries expose stable project identities
-and status definitions. The initial UI kept three status choices; subsequent stages added custom statuses,
-labels and manual ordering without new dependencies or SDK changes.
+The projectCatalog and statusCatalog queries expose stable project identities
+and status definitions.
 
 ## Verification
 
@@ -126,10 +125,8 @@ global page loading, not independent column cursors. No schema change.
 
 The desktop editor separates title/notes from a responsive properties section
 inside the document surface. Status, priority, project, date and searchable
-label choices are edited in the same draft and saved together. The explicit
-write-only projectSelection field supports stable project IDs (including an
-empty string to clear the project). Omitted projectSelection preserves the
-legacy name-based editor behavior; the new-task projectId path is unchanged.
+label choices are edited in the same draft and saved together. The projectId field is the sole assignment contract, including an empty
+string to clear the project.
 The editor subscribes to data changes and host refresh. Clean drafts reload;
 dirty drafts are preserved and revision conflicts block saving until discard.
 A once-saved new-task editor does not recreate a deleted task on refresh.

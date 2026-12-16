@@ -11,11 +11,13 @@ func TestTaskEditorAndBoard(t *testing.T) {
 	store, err := Open(ctx, dir)
 	must(t, err)
 	defer func() { _ = store.Close() }()
-	first := Task{Ref: Ref{ID: fmt.Sprintf("%032x", 1)}, Title: "Проверить сборку", Status: "todo", Priority: "high", Project: "Milo", Due: "2026-12-10", Notes: "Проверка Linux"}
+	project := Project{ID: fmt.Sprintf("%032x", 100), Name: "Milo"}
+	must(t, store.CreateProject(ctx, project))
+	first := Task{Ref: Ref{ID: fmt.Sprintf("%032x", 1)}, Title: "Проверить сборку", Status: "todo", Priority: "high", ProjectID: project.ID, Due: "2026-12-10", Notes: "Проверка Linux"}
 	must(t, store.Save(ctx, first))
-	child := Task{Ref: Ref{ID: fmt.Sprintf("%032x", 2)}, Parent: first.ID, Title: "Проверить Android", Status: "todo", Priority: "normal", Project: "Milo"}
+	child := Task{Ref: Ref{ID: fmt.Sprintf("%032x", 2)}, Parent: first.ID, Title: "Проверить Android", Status: "todo", Priority: "normal", ProjectID: project.ID}
 	must(t, store.Save(ctx, child))
-	page, err := store.List(ctx, ListRequest{Search: "ПРОВЕРКА linux", Project: "milo", Status: "todo", Priority: "high"})
+	page, err := store.List(ctx, ListRequest{Search: "ПРОВЕРКА linux", ProjectID: project.ID, Status: "todo", Priority: "high"})
 	must(t, err)
 	if len(page.Items) != 1 || page.Items[0].ID != first.ID || page.Items[0].Notes != "" {
 		t.Fatalf("search: %+v", page)

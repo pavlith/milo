@@ -61,8 +61,6 @@ type Task struct {
 	Updated   int64  `json:"updated"`
 	LabelIDs  []string `json:"labelIds"`
 	ChildCount int `json:"childCount"`
-	// ProjectSelection is write-only. Nil retains legacy name-based editing.
-	ProjectSelection *string `json:"projectSelection,omitempty"`
 }
 
 const taskRows = " FROM tasks LEFT JOIN projects p ON p.id=tasks.project_id"
@@ -97,10 +95,10 @@ func (s *Store) Get(ctx context.Context, id string) (*Task, error) {
 }
 
 func (s *Store) Save(ctx context.Context, task Task) error {
-	task.Title, task.Project = strings.TrimSpace(task.Title), strings.TrimSpace(task.Project)
+	task.Title = strings.TrimSpace(task.Title)
 	if !local.ValidID(task.ID) || task.Revision < 0 || !local.TextOK(task.Title, 220) || task.Title == "" ||
-		!local.TextOK(task.Project, 120) || !local.TextOK(task.Notes, 3800) ||
-		!slices.Contains(priorities, task.Priority) || strings.ContainsFunc(task.Title+task.Project, unicode.IsControl) ||
+		(task.ProjectID != "" && !local.ValidID(task.ProjectID)) || !local.TextOK(task.Notes, 3800) ||
+		!slices.Contains(priorities, task.Priority) || strings.ContainsFunc(task.Title, unicode.IsControl) ||
 		(task.Parent != "" && (!local.ValidID(task.Parent) || task.Parent == task.ID)) {
 		return local.Invalid()
 	}
@@ -113,31 +111,14 @@ func (s *Store) Save(ctx context.Context, task Task) error {
 		if err := validateStatus(ctx, tx, task.Status); err != nil {
 			return err
 		}
-		var projectID string
-		if task.ProjectSelection != nil || (task.Revision == 0 && task.ProjectID != "") {
-			// An explicit selection can assign or clear a project without
-			// resurrecting a renamed/deleted project from an old draft.
-			id := task.ProjectID
-			if task.ProjectSelection != nil {
-				id = *task.ProjectSelection
-			}
-			if id != "" {
-				if !local.ValidID(id) {
-					return local.Invalid()
-				}
-				if err := tx.QueryRowContext(ctx, "SELECT id FROM projects WHERE id=?", id).Scan(&projectID); err != nil {
-					if errors.Is(err, sql.ErrNoRows) {
-						return local.Unavailable()
-					}
-					return err
-				}
-			}
-		} else {
-			// Existing name-based editor updates stay backward compatible.
-			var err error
-			projectID, err = resolveProject(ctx, tx, task.Project)
-			if err != nil {
+		projectID := task.ProjectID
+		if projectID != "" {
+			var exists bool
+			if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM projects WHERE id=?)", projectID).Scan(&exists); err != nil {
 				return err
+			}
+			if !exists {
+				return local.Unavailable()
 			}
 		}
 		now := time.Now().UnixMilli()
@@ -192,7 +173,6 @@ func (s *Store) Delete(ctx context.Context, ref Ref) error {
 
 type ListRequest struct {
 	Search    string `json:"search"`
-	Project   string `json:"project"`
 	ProjectID string `json:"projectId"`
 	Status    string `json:"status"`
 	Priority  string `json:"priority"`
@@ -211,7 +191,7 @@ type Page struct {
 }
 
 func (s *Store) listConditions(ctx context.Context, input ListRequest) ([]string, []any, error) {
-	if !local.TextOK(input.Search, 192) || !local.TextOK(input.Project, 120) ||
+	if !local.TextOK(input.Search, 192) ||
 		(input.Parent != "" && (!local.ValidID(input.Parent) || input.RootsOnly)) ||
 		(input.ProjectID != "" && !local.ValidID(input.ProjectID)) ||
 		(input.LabelID != "" && !local.ValidID(input.LabelID)) ||
@@ -237,7 +217,6 @@ func (s *Store) listConditions(ctx context.Context, input ListRequest) ([]string
 	for _, term := range strings.Fields(strings.ToLower(input.Search)) {
 		add("instr(search || ' ' || coalesce(p.name_key,''),?)>0", term)
 	}
-	add("p.name_key=?", strings.ToLower(input.Project))
 	add("project_id=?", input.ProjectID)
 	add("status=?", input.Status)
 	add("priority=?", input.Priority)

@@ -65,9 +65,6 @@ func Handler() milo.Handler {
 			"get-view": local.DataJSON(func(s *Store, ctx context.Context, request taskID) (*SavedView, error) {
 				return s.GetView(ctx, request.ID)
 			}),
-			"projects": local.DataJSON(func(s *Store, ctx context.Context, _ struct{}) ([]string, error) {
-				return s.Projects(ctx)
-			}),
 		},
 		Search: map[string]func(*Store, context.Context, protocol.Query) ([]protocol.Result, error){
 			"search": func(s *Store, ctx context.Context, query protocol.Query) ([]protocol.Result, error) {

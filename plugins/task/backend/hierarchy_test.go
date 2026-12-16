@@ -11,9 +11,11 @@ func TestTaskHierarchyAndCounts(t *testing.T) {
 	must(t, err)
 	defer s.Close()
 	id := func(n int) string { return fmt.Sprintf("%032x", n) }
-	must(t, s.Save(ctx, Task{Ref: Ref{ID: id(1)}, Title: "Root", Status: "todo", Priority: "normal", Project: "Milo"}))
+	project := Project{ID: id(200), Name: "Milo"}
+	must(t, s.CreateProject(ctx, project))
+	must(t, s.Save(ctx, Task{Ref: Ref{ID: id(1)}, Title: "Root", Status: "todo", Priority: "normal", ProjectID: project.ID}))
 	for i := 2; i < pageSize+4; i++ {
-		must(t, s.Save(ctx, Task{Ref: Ref{ID: id(i)}, Parent: id(1), Title: "Child", Status: "doing", Priority: "normal", Project: "Milo"}))
+		must(t, s.Save(ctx, Task{Ref: Ref{ID: id(i)}, Parent: id(1), Title: "Child", Status: "doing", Priority: "normal", ProjectID: project.ID}))
 	}
 	must(t, s.Save(ctx, Task{Ref: Ref{ID: id(100)}, Parent: id(2), Title: "Grandchild", Status: "done", Priority: "normal"}))
 	root, err := s.List(ctx, ListRequest{RootsOnly: true})
@@ -33,7 +35,7 @@ func TestTaskHierarchyAndCounts(t *testing.T) {
 	if len(grand.Items) != 1 || grand.Items[0].ID != id(100) {
 		t.Fatal(grand)
 	}
-	counts, err := s.StatusCounts(ctx, ListRequest{Project: "Milo", After: first.Next})
+	counts, err := s.StatusCounts(ctx, ListRequest{ProjectID: project.ID, After: first.Next})
 	must(t, err)
 	if counts["todo"] != 1 || counts["doing"] != pageSize+2 || counts["done"] != 0 {
 		t.Fatal(counts)

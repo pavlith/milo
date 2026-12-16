@@ -71,7 +71,7 @@
     ]);
     const searching = $derived(!!query.search.trim() || activeFilters.length > 0);
     function resetFilters() {
-        query.search = ""; query.status = sectionStatus; query.priority = ""; query.project = ""; query.projectId = sectionProject; query.labelId = ""; query.scope = sectionScope;
+        query.search = ""; query.status = sectionStatus; query.priority = ""; query.projectId = sectionProject; query.labelId = ""; query.scope = sectionScope;
         if (filterOpen) filterOpen = false;
         else searchInput?.focus();
     }
@@ -91,7 +91,7 @@
     let quickInput = $state<HTMLInputElement | null>(null);
     let quickFailed = $state(false);
     const treeAvailable = $derived(!mobile && layout === "list" && groupBy === "none" &&
-        !query.search.trim() && !query.scope && !query.project && !query.projectId && !query.status && !query.priority && !query.labelId && !query.parent);
+        !query.search.trim() && !query.scope && !query.projectId && !query.status && !query.priority && !query.labelId && !query.parent);
     const treeMode = $derived(treeRequested && treeAvailable);
     const tasks = paged(async (after, signal) => {
         const input = { ...$state.snapshot(query), rootsOnly: treeMode };
@@ -122,12 +122,12 @@
     const inspectedTask = $derived(singleSelectedResource(visibleTasks, selected, task => task.id));
     $effect(() => { if (!mobile) onSelectEntity?.(inspectedTask); });
     onMount(() => () => { if (!mobile) onSelectEntity?.(undefined); });
-    const orderFiltered = $derived(!!(query.search.trim() || query.scope || query.project || query.projectId || query.priority || query.labelId || query.parent));
+    const orderFiltered = $derived(!!(query.search.trim() || query.scope || query.projectId || query.priority || query.labelId || query.parent));
     const manual = $derived(!mobile && !treeMode && (layout === "board" || groupBy === "none") && query.sort === "manual" && !orderFiltered && !acting && !tasks.loading && !tasks.failed && !selectionMode);
     let priorityOptions = $derived(priorities.map((value) => ({ value, label: t(value) })));
 
     $effect(() => {
-        query.search; query.project; query.projectId; query.status; query.priority; query.sort; query.labelId; query.scope; treeMode; layout; groupBy;
+        query.search; query.projectId; query.status; query.priority; query.sort; query.labelId; query.scope; treeMode; layout; groupBy;
         if (!viewReady || viewMissing || projectMissing) return;
         untrack(() => {
             selected = [];
@@ -357,7 +357,7 @@
         acting = true;
         quickFailed = false;
         try {
-            await client.quickCreate(title, { projectId: project?.id, status: quickStatus,
+            await client.quickCreate(title, { projectId: project?.id ?? "", status: quickStatus,
                 priority: query.priority || "normal", labelIds: query.labelId ? [query.labelId] : [], due });
             quickTitle = "";
             quickOpen = false;
@@ -562,7 +562,7 @@
             options={[{ value: "", label: t("all") }, ...labels.map(({ id, name }) => ({ value: id, label: name }))]} />
     {/if}
     {#if projects.length && !sectionProject}
-        <ValueSelector label={t("project")} value={query.projectId ?? ""} change={(value) => { query.projectId = value; query.project = ""; }}
+        <ValueSelector label={t("project")} value={query.projectId ?? ""} change={(value) => { query.projectId = value; }}
             options={[{ value: "", label: t("all") }, ...projects.map(({ id, name }) => ({ value: id, label: name }))]} />
     {/if}
 {/snippet}

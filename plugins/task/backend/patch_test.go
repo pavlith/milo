@@ -59,7 +59,7 @@ func TestCreateTaskByStableProjectID(t *testing.T) {
 	project := Project{ID: strings.Repeat("a", 32), Name: "Milo"}
 	must(t, s.CreateProject(ctx, project))
 	must(t, s.RenameProject(ctx, ProjectRename{ID: project.ID, ExpectedName: project.Name, Name: "Milo next"}))
-	task := Task{Ref: Ref{ID: strings.Repeat("b", 32)}, Title: "Quick", Project: project.Name, ProjectID: project.ID, Status: "todo", Priority: "normal"}
+	task := Task{Ref: Ref{ID: strings.Repeat("b", 32)}, Title: "Quick", ProjectID: project.ID, Status: "todo", Priority: "normal"}
 	must(t, s.Save(ctx, task))
 	got, err := s.Get(ctx, task.ID)
 	must(t, err)

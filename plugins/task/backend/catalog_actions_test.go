@@ -20,7 +20,7 @@ func TestCatalogManagement(t *testing.T) {
 	if s.CreateStatus(ctx, CustomStatus{ID: strings.Repeat("d", 32), Name: "review", Category: "started"}) == nil {
 		t.Fatal("duplicate status accepted")
 	}
-	task := Task{Ref: Ref{ID: strings.Repeat("e", 32)}, Title: "Test", Project: project.Name, Status: custom.ID, Priority: "normal"}
+	task := Task{Ref: Ref{ID: strings.Repeat("e", 32)}, Title: "Test", ProjectID: project.ID, Status: custom.ID, Priority: "normal"}
 	must(t, s.Save(ctx, task))
 	before, err := s.Get(ctx, task.ID)
 	must(t, err)

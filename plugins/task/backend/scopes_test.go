@@ -16,6 +16,8 @@ func TestNavigationScopes(t *testing.T) {
 	completed := fmt.Sprintf("%032x", 101)
 	must(t, s.CreateStatus(ctx, CustomStatus{ID: cancelled, Name: "Cancelled", Category: "cancelled"}))
 	must(t, s.CreateStatus(ctx, CustomStatus{ID: completed, Name: "Released", Category: "completed"}))
+	project := Project{ID: fmt.Sprintf("%032x", 102), Name: "Milo"}
+	must(t, s.CreateProject(ctx, project))
 	rows := []struct{ title, due, status string }{
 		{"Past", "2026-12-15", "todo"}, {"Today", "2026-12-16", "doing"},
 		{"Future", "2026-12-17", "todo"}, {"Undated", "", "todo"},
@@ -23,7 +25,7 @@ func TestNavigationScopes(t *testing.T) {
 		{"Released", "", completed}, {"Done today", "2026-12-16", "done"},
 	}
 	for i, row := range rows {
-		must(t, s.Save(ctx, Task{Ref: Ref{ID: fmt.Sprintf("%032x", i+1)}, Title: row.title, Due: row.due, Status: row.status, Priority: "normal", Project: "Milo"}))
+		must(t, s.Save(ctx, Task{Ref: Ref{ID: fmt.Sprintf("%032x", i+1)}, Title: row.title, Due: row.due, Status: row.status, Priority: "normal", ProjectID: project.ID}))
 	}
 	for scope, count := range map[string]int{"": 8, "today": 1, "upcoming": 1, "overdue": 1, "completed": 3} {
 		page, err := s.List(ctx, ListRequest{Scope: scope, Today: "2026-12-16"})

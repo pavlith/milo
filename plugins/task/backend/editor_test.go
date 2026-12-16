@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestExplicitProjectSelection(t *testing.T) {
+func TestProjectIDAssignment(t *testing.T) {
 	ctx := t.Context()
 	s, err := Open(ctx, t.TempDir())
 	must(t, err)
@@ -14,27 +14,27 @@ func TestExplicitProjectSelection(t *testing.T) {
 	b := Project{ID: strings.Repeat("b", 32), Name: "Website"}
 	must(t, s.CreateProject(ctx, a))
 	must(t, s.CreateProject(ctx, b))
-	task := Task{Ref: Ref{ID: strings.Repeat("c", 32)}, Title: "Document", Notes: "Preserved notes", Status: "todo", Priority: "normal", Project: a.Name}
+	task := Task{Ref: Ref{ID: strings.Repeat("c", 32)}, Title: "Document", Notes: "Preserved notes", Status: "todo", Priority: "normal", ProjectID: a.ID}
 	must(t, s.Save(ctx, task))
 	got, err := s.Get(ctx, task.ID)
 	must(t, err)
-	got.ProjectSelection = &b.ID
+	got.ProjectID = b.ID
 	must(t, s.Save(ctx, *got))
 	got, err = s.Get(ctx, task.ID)
 	must(t, err)
-	if got.ProjectID != b.ID || got.Project != b.Name || got.Notes != task.Notes || got.Revision != 2 || got.ProjectSelection != nil {
+	if got.ProjectID != b.ID || got.Project != b.Name || got.Notes != task.Notes || got.Revision != 2 {
 		t.Fatalf("unexpected saved task: %+v", got)
 	}
 	stale := *got
 	must(t, s.RenameProject(ctx, ProjectRename{ID: b.ID, ExpectedName: b.Name, Name: "Renamed"}))
-	stale.ProjectSelection = &a.ID
+	stale.ProjectID = a.ID
 	if s.Save(ctx, stale) == nil {
 		t.Fatal("stale editor overwrote renamed project")
 	}
 	got, err = s.Get(ctx, task.ID)
 	must(t, err)
 	missing := strings.Repeat("d", 32)
-	got.ProjectSelection = &missing
+	got.ProjectID = missing
 	if s.Save(ctx, *got) == nil {
 		t.Fatal("missing explicit project accepted")
 	}
@@ -43,8 +43,7 @@ func TestExplicitProjectSelection(t *testing.T) {
 	if got.ProjectID != b.ID || got.Project != "Renamed" || got.Notes != task.Notes || got.Revision != 3 {
 		t.Fatalf("failed edit changed task: %+v", got)
 	}
-	empty := ""
-	got.ProjectSelection = &empty
+	got.ProjectID = ""
 	must(t, s.Save(ctx, *got))
 	got, err = s.Get(ctx, task.ID)
 	must(t, err)
@@ -52,10 +51,11 @@ func TestExplicitProjectSelection(t *testing.T) {
 		t.Fatalf("clear: %+v", got)
 	}
 	got.Project = a.Name
+	// A display name alone cannot assign or create a project.
 	must(t, s.Save(ctx, *got))
 	got, err = s.Get(ctx, task.ID)
 	must(t, err)
-	if got.ProjectID != a.ID {
-		t.Fatal("legacy name-based save lost", got)
+	if got.ProjectID != "" || got.Project != "" {
+		t.Fatal("display name assigned a project", got)
 	}
 }

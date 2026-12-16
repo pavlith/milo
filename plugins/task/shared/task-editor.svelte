@@ -54,7 +54,7 @@
     );
     // Derived child counts and catalog names must not mark a draft dirty.
     const snapshot = (value: Task) => JSON.stringify({ title: value.title, notes: value.notes,
-        project: mobile ? value.project : value.projectId ?? "", status: value.status, priority: value.priority,
+        projectId: value.projectId, status: value.status, priority: value.priority,
         due: value.due, labelIds: [...value.labelIds].sort() });
     let dirty = $derived(!!task && snapshot(task) !== original);
     let labels = $state.raw<Label[]>([]);
@@ -95,7 +95,7 @@
         try {
             const ref = taskResource(resource);
             if (!ref) { assign(undefined); return; }
-            const [stored, nextStatuses, nextLabels, nextProjects] = await Promise.all([client.get(ref.id), client.statusCatalog(), client.labelCatalog(), mobile ? Promise.resolve([] as Project[]) : client.projectCatalog()]);
+            const [stored, nextStatuses, nextLabels, nextProjects] = await Promise.all([client.get(ref.id), client.statusCatalog(), client.labelCatalog(), client.projectCatalog()]);
             if (current !== revision) return;
             definitions = nextStatuses;
             labels = nextLabels;
@@ -105,11 +105,11 @@
                 const ancestor = ref.parent ? await client.get(ref.parent) : undefined;
                 if (current !== revision) return;
                 if (ref.parent && !ancestor) { assign(undefined); return; }
-                const project = ref.projectId ? (mobile ? await client.projectCatalog() : nextProjects).find(item => item.id === ref.projectId) : undefined;
+                const project = ref.projectId ? nextProjects.find(item => item.id === ref.projectId) : undefined;
                 if (current !== revision) return;
                 if (ref.projectId && !project) { assign(undefined); return; }
-                value = newTask(ref.id, ancestor?.id, project?.name ?? ancestor?.project);
-                if (!mobile) value.projectId = project?.id ?? ancestor?.projectId ?? "";
+                value = newTask(ref.id, ancestor?.id, project?.id ?? ancestor?.projectId ?? "");
+                value.project = project?.name ?? ancestor?.project ?? "";
                 if (ref.today) value.due = localDate();
                 parent = ancestor ?? null;
             } else if (value?.parent) {
@@ -183,7 +183,7 @@
         busy = true;
         saveFailed = false;
         try {
-            await client.save(value, mobile ? undefined : value.projectId ?? "");
+            await client.save(value);
             const saved = await client.get(value.id);
             if (current !== revision) return;
             if (!saved) throw Error("Saved task unavailable");
@@ -376,9 +376,8 @@
         {#snippet children(field)}<Input {...field} type="date" bind:value={current.due} />{/snippet}
         </FormField>
     {/snippet}
-    <FormField label={t("project")}>
-        {#snippet children(field)}<Input {...field} type="text" maxlength={120} bind:value={current.project} />{/snippet}
-    </FormField>
+    <ValueSelector label={t("project")} value={current.projectId} options={projectOptions} disabled={busy}
+        change={value => { current.projectId = value; current.project = projects.find(item => item.id === value)?.name ?? ""; }} />
     {#if labels.length}
         <fieldset class="plugin-stack" disabled={busy}>
             <legend>{t("labels")}</legend>

@@ -85,8 +85,10 @@ func TestProjectAndStatusCatalogs(t *testing.T) {
 		statuses[1].Category != "started" || statuses[2].Category != "completed" {
 		t.Fatalf("statuses: %+v", statuses)
 	}
-	first := Task{Ref: Ref{ID: strings.Repeat("a", 32)}, Title: "One", Project: "Milo", Status: "todo", Priority: "normal"}
-	second := Task{Ref: Ref{ID: strings.Repeat("b", 32)}, Title: "Two", Project: "milo", Status: "doing", Priority: "normal"}
+	project := Project{ID: strings.Repeat("c", 32), Name: "Milo"}
+	must(t, store.CreateProject(ctx, project))
+	first := Task{Ref: Ref{ID: strings.Repeat("a", 32)}, Title: "One", ProjectID: project.ID, Status: "todo", Priority: "normal"}
+	second := Task{Ref: Ref{ID: strings.Repeat("b", 32)}, Title: "Two", ProjectID: project.ID, Status: "doing", Priority: "normal"}
 	must(t, store.Save(ctx, first))
 	must(t, store.Save(ctx, second))
 	a, err := store.Get(ctx, first.ID)
@@ -98,7 +100,7 @@ func TestProjectAndStatusCatalogs(t *testing.T) {
 	}
 	stale := first
 	stale.Revision = 42
-	stale.Project = "Should roll back"
+	stale.Project = "Ignored display name"
 	if store.Save(ctx, stale) == nil {
 		t.Fatal("stale write accepted")
 	}
@@ -110,7 +112,7 @@ func TestProjectAndStatusCatalogs(t *testing.T) {
 	if len(projects) != 1 || projects[0].ID != a.ProjectID {
 		t.Fatalf("orphan project after stale write: %+v", projects)
 	}
-	a.Project = ""
+	a.ProjectID = ""
 	must(t, store.Save(ctx, *a))
 	cleared, err := store.Get(ctx, a.ID)
 	must(t, err)
