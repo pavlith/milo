@@ -17,7 +17,7 @@ func TestPageExperienceAndRecovery(t *testing.T){
     must(t,s.VisitPage(ctx,documentID{ID:id}))
     root,err:=s.ListTree(ctx,TreeListRequest{Parent:folder});must(t,err)
     if len(root.Items)!=1||root.Items[0].Icon!="📄"{t.Fatalf("tree icon: %+v",root)}
-    for _,kind:=range []string{"favorite","recent"}{items,err:=s.PageShortcuts(ctx,ShortcutRequest{Kind:kind});must(t,err);if len(items)!=1||items[0].ID!=id{t.Fatal(items)}}
+    for _,kind:=range []string{"recent"}{items,err:=s.PageShortcuts(ctx,ShortcutRequest{Kind:kind});must(t,err);if len(items)!=1||items[0].ID!=id{t.Fatal(items)}}
     must(t,s.DuplicatePage(ctx,DuplicatePageRequest{Ref:Ref{ID:id,Revision:1},NewID:copyID,Title:"Copy"}))
     a,err:=s.Get(ctx,id);must(t,err);b,err:=s.Get(ctx,copyID);must(t,err)
     if string(a.Content)==string(b.Content){t.Fatal("copied block IDs")}

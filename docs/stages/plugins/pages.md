@@ -17,7 +17,8 @@ The Pages plugin owns its local SQLite database. Tiptap JSON is the document bod
 | P01 Block editor | P01a block actions and stable range operations. P01b drag, clipboard, block selection and formatting UX. P01c rich blocks, media, code, math and table controls. P01d atomic cross-page transfers and resource reconciliation. |
 | P02 Page experience | P02a autosave, conflicts and draft recovery. P02b page title, navigation, presentation, favorites, recents and menus. |
 | P03 Records as pages | P03a–g record lifecycle, common editor, properties, relations, rollups, Peek, navigation and cloning. P03h collection templates. P03i canonical discovery and verified retrieval. P03j saved-view navigation and regression coverage. See the acceptance status below. |
-| P04 Advanced properties | P04a typed values, configuration, defaults and conversions. P04b resource-backed editors and computed property presentation. |
+| P04 Primary Sidebar | [P04a–P04k unified sidebar, ordered tree, inline rename, favorites, state and trash](pages-sidebar.md). |
+| AP04 Advanced properties | Typed values, configuration, defaults, conversions, resource-backed editors and computed presentation; retained as a separate future scope. |
 | P05 Database UI | P05a saved full-set queries. P05b unified toolbar, inline editing, bulk actions and board interactions. |
 | P06 Shared views | P06a table, board, list and gallery behavior. P06b calendar, timeline and charts. |
 | P07 Formulas | P07a Go parser, evaluation and dependency graph. P07b authoring UI, sorting, filtering and index extraction. |

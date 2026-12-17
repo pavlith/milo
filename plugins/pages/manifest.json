@@ -60,7 +60,13 @@
                 "resource": true,
                 "icon": "table"
             },
-            {"id":"pavlith.document.template-editor","title":"Templates","titleKey":"templates","resource":true,"icon":"file"}
+            {
+                "id": "pavlith.document.template-editor",
+                "title": "Templates",
+                "titleKey": "templates",
+                "resource": true,
+                "icon": "file"
+            }
         ],
         "actions": [
             {
@@ -70,8 +76,21 @@
                 "acceptsArguments": true,
                 "editor": "pavlith.document.editor"
             },
-            {"id":"pavlith.document.record-page-beside","title":"Open beside","titleKey":"recordPageBeside","acceptsArguments":true,"editor":"pavlith.document.editor","editorPlacement":"beside"},
-            {"id":"pavlith.document.record-page-center","title":"Open in center","titleKey":"recordPageCenter","acceptsArguments":true,"dialog":"pavlith.document.record-page-dialog"},
+            {
+                "id": "pavlith.document.record-page-beside",
+                "title": "Open beside",
+                "titleKey": "recordPageBeside",
+                "acceptsArguments": true,
+                "editor": "pavlith.document.editor",
+                "editorPlacement": "beside"
+            },
+            {
+                "id": "pavlith.document.record-page-center",
+                "title": "Open in center",
+                "titleKey": "recordPageCenter",
+                "acceptsArguments": true,
+                "dialog": "pavlith.document.record-page-dialog"
+            },
             {
                 "id": "pavlith.document.write-begin",
                 "title": "Save page",
@@ -139,8 +158,18 @@
                 "titleKey": "recordSave",
                 "acceptsArguments": true
             },
-            { "id": "pavlith.document.record-page-ensure", "title": "Open record page", "titleKey": "recordPageOpen", "acceptsArguments": true },
-            { "id": "pavlith.document.record-duplicate", "title": "Duplicate record", "titleKey": "recordDuplicate", "acceptsArguments": true },
+            {
+                "id": "pavlith.document.record-page-ensure",
+                "title": "Open record page",
+                "titleKey": "recordPageOpen",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.record-duplicate",
+                "title": "Duplicate record",
+                "titleKey": "recordDuplicate",
+                "acceptsArguments": true
+            },
             {
                 "id": "pavlith.document.record-delete",
                 "title": "Delete record",
@@ -222,12 +251,6 @@
                 "acceptsArguments": true
             },
             {
-                "id": "pavlith.document.tree-delete-folder",
-                "title": "Delete empty folder",
-                "titleKey": "treeDeleteFolder",
-                "acceptsArguments": true
-            },
-            {
                 "id": "pavlith.document.draft-discard",
                 "title": "Discard draft",
                 "titleKey": "draftDiscard",
@@ -251,14 +274,86 @@
                 "titleKey": "pageDuplicate",
                 "acceptsArguments": true
             },
-            {"id":"pavlith.document.template-open","title":"Edit template","titleKey":"templateEdit","acceptsArguments":true,"editor":"pavlith.document.template-editor"},
-            {"id":"pavlith.document.template-save","title":"Templates","titleKey":"templates","acceptsArguments":true},
-            {"id":"pavlith.document.template-delete","title":"Templates","titleKey":"templates","acceptsArguments":true},
-            {"id":"pavlith.document.template-default","title":"Templates","titleKey":"templates","acceptsArguments":true},
-            {"id":"pavlith.document.template-duplicate","title":"Templates","titleKey":"templates","acceptsArguments":true},
-            {"id":"pavlith.document.template-from-record","title":"Templates","titleKey":"templates","acceptsArguments":true},
-            {"id":"pavlith.document.record-from-template","agentTool":"Create a record from an explicitly identified template after user approval. Pass compact JSON in p0: {id:collectionId,revision:collectionRevision,templateId,templateRevision,recordId:new 32-hex ID,documentId:new 32-hex ID,title,changes:[{propertyId,value}]}. Template IDs and revisions must be supplied by the user or verified plugin context; never guess. The plugin checks schema, targets, limits and all revisions transactionally. Split p0..p15 at 512 UTF-8 bytes.","title":"Templates","titleKey":"templates","acceptsArguments":true},
-            {"id":"pavlith.document.template-draft-copy","title":"Copy template draft","titleKey":"pageDraftCopy","acceptsArguments":true}
+            {
+                "id": "pavlith.document.template-open",
+                "title": "Edit template",
+                "titleKey": "templateEdit",
+                "acceptsArguments": true,
+                "editor": "pavlith.document.template-editor"
+            },
+            {
+                "id": "pavlith.document.template-save",
+                "title": "Templates",
+                "titleKey": "templates",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.template-delete",
+                "title": "Templates",
+                "titleKey": "templates",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.template-default",
+                "title": "Templates",
+                "titleKey": "templates",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.template-duplicate",
+                "title": "Templates",
+                "titleKey": "templates",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.template-from-record",
+                "title": "Templates",
+                "titleKey": "templates",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.record-from-template",
+                "agentTool": "Create a record from an explicitly identified template after user approval. Pass compact JSON in p0: {id:collectionId,revision:collectionRevision,templateId,templateRevision,recordId:new 32-hex ID,documentId:new 32-hex ID,title,changes:[{propertyId,value}]}. Template IDs and revisions must be supplied by the user or verified plugin context; never guess. The plugin checks schema, targets, limits and all revisions transactionally. Split p0..p15 at 512 UTF-8 bytes.",
+                "title": "Templates",
+                "titleKey": "templates",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.template-draft-copy",
+                "title": "Copy template draft",
+                "titleKey": "pageDraftCopy",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.page-rename",
+                "title": "page-rename",
+                "titleKey": "rename",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.favorite-move",
+                "title": "favorite-move",
+                "titleKey": "pageFavorites",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.trash-entry",
+                "title": "trash-entry",
+                "titleKey": "remove",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.trash-restore",
+                "title": "trash-restore",
+                "titleKey": "sidebarRestore",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.trash-purge",
+                "title": "trash-purge",
+                "titleKey": "sidebarPurge",
+                "acceptsArguments": true
+            }
         ],
         "sidebarActions": [
             {
@@ -299,7 +394,13 @@
                 "titleKey": "treeNewFolder",
                 "compact": true
             },
-            {"id":"pavlith.document.record-page-dialog","title":"Record page","titleKey":"recordPageDialog","resource":true,"reuseEditor":"pavlith.document.editor"}
+            {
+                "id": "pavlith.document.record-page-dialog",
+                "title": "Record page",
+                "titleKey": "recordPageDialog",
+                "resource": true,
+                "reuseEditor": "pavlith.document.editor"
+            }
         ],
         "searchProviders": [
             {

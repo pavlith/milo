@@ -371,5 +371,13 @@
     "templateSetDefault": "Set as default",
     "templateClearDefault": "Clear default",
     "templateSaveRecord": "Save as template",
-    "templateNone": "No templates yet"
+    "templateNone": "No templates yet",
+    "sidebarRestore": "Restore",
+    "sidebarPurge": "Delete permanently",
+    "sidebarTrash": "Trash",
+    "sidebarTrashMove": "Move to trash",
+    "sidebarTrashConfirm": "Move this item to trash? Child pages remain available and can be restored with their parent.",
+    "sidebarPurgeConfirm": "Permanently remove this item from trash? This cannot be undone. Child pages will be kept.",
+    "sidebarSearch": "Search pages",
+    "sidebarGraph": "Open local graph"
 }

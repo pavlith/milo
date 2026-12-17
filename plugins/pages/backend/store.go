@@ -50,7 +50,7 @@ func (s *Store) Close() error {
 }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema, treeSchema, blockKindSchema, pageExperienceSchema, recordPageSchema, recordKnowledgeSchema, templateSchema, recordProjectionSchema, canonicalRecordIndexSchema)
+	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema, treeSchema, blockKindSchema, pageExperienceSchema, recordPageSchema, recordKnowledgeSchema, templateSchema, recordProjectionSchema, canonicalRecordIndexSchema, sidebarSchema)
 	if err != nil {
 		return nil, err
 	}
@@ -175,19 +175,9 @@ func (s *Store) Save(ctx context.Context, request SaveRequest) error {
 	})
 }
 
-// Delete retains a small identity tombstone but removes the body and title
-// from active storage. This is not a secure physical erasure guarantee.
+// Delete moves a page into recoverable trash; resource identities remain reserved.
 func (s *Store) Delete(ctx context.Context, ref Ref) error {
-	if !local.ValidID(ref.ID) || ref.Revision < 1 {
-		return local.Invalid()
-	}
-	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
-		if err := local.Changed(tx.ExecContext(ctx, `UPDATE documents SET deleted=1,title='',title_key='',content='{}',
- revision=revision+1,updated=?,blocks_indexed=1 WHERE id=? AND revision=? AND deleted=0`, time.Now().UnixMilli(), ref.ID, ref.Revision)); err != nil {
-			return err
-		}
-		return replaceBlocks(ctx, tx, ref.ID, nil)
-	})
+	return s.TrashEntry(ctx, TrashRequest{Ref: ref, Kind: "page"})
 }
 
 type ListRequest struct {
