@@ -8,7 +8,7 @@
     import { Select } from "@milo-platform/ui/select";
     import { onMount, untrack } from "svelte";
     import { observeStatus } from "./status.svelte";
-    import { blankDraft, draftArgs, newDraftId, type Folder, type Locale, type MailClient, type Message, type ContentStatus, type Attachment, embedInlinePreviews } from "./client";
+    import { type Folder, type Locale, type MailClient, type Message, type ContentStatus, type Attachment, embedInlinePreviews } from "./client";
     import { dateFormatter, folderLabel, jobLabel, translator } from "./i18n";
     import { latestRequest } from "@milo-platform/view/pagination";
     import { Button } from "@milo-platform/ui/button";
@@ -37,7 +37,7 @@
     let date = $derived(dateFormatter(locale));
     let message = $state.raw<Message>();
     let failed = $state(false);
-    let actionError = $state<"seenFailed" | "favoriteFailed" | "moveFailed" | "moveLoadFailed" | "draftOpenFailed" | "draftQuoteTooLong">();
+    let actionError = $state<"seenFailed" | "favoriteFailed" | "moveFailed" | "moveLoadFailed" | "draftOpenFailed" | "replyHeadersMissing">();
     let moving = $state(false);
     let moved = $state(false);
     let destinations = $state.raw<Folder[]>([]);
@@ -165,23 +165,18 @@
         } catch { if (!disposed) contactFailed = true; }
         finally { contactBusy = false; }
     }
-    async function composeResponse(forward: boolean) {
+    async function composeResponse(mode: "reply" | "reply-all" | "forward") {
         if(!message || disposed || composing) return;
-        composing=true;
         actionError=undefined;
+        if(mode !== "forward" && !message.ReplyHeadersAvailable) {
+            actionError="replyHeadersMissing";
+            return;
+        }
+        composing=true;
         try {
-            const source=await client.folder(message.FolderID);
-            if(!source?.accountId || !source.remote) throw new Error("account unavailable");
-            const draft=blankDraft(newDraftId(),source.accountId);
-            draft.to=forward ? "" : senderParts(message.From).address;
-            const subject=(message.Subject || t("noSubject")).replace(/[\u0000-\u001f\u007f]/g," ");
-            draft.subject=(forward ? "Fwd: " : /^re:/i.test(subject) ? "" : "Re: ")+subject;
-            draft.body="\n\n"+message.TextBody.split(/\r?\n/).map(line=>"> "+line).join("\n");
-            try{draftArgs(draft);}catch{actionError="draftQuoteTooLong";return;}
-            await client.saveDraft(draft);
-            await client.openDraft(draft.id);
-        }catch{if(!disposed)actionError="draftOpenFailed";}
-        finally{composing=false;}
+            await client.responseDraft(resource,mode);
+        } catch { if(!disposed)actionError="draftOpenFailed"; }
+        finally { composing=false; }
     }
 
     async function chooseDestination(more = false) {
@@ -338,7 +333,7 @@
             {#if resource && !moved && !failed}
                 <Conversation {client} {resource} {locale} revision={job.current?.revision ?? 0} currentID={message.ID} />
             {/if}
-            {#if content?.remote && !content.hydrated}
+            {#if content?.remote && (!content.hydrated || !message.ReplyHeadersAvailable)}
                 <div class="mail-chrome mail-flex">
                     <Button variant="outline" disabled={job.busy || moved || failed} onclick={() => prepare()}>{t("loadContent")}</Button>
                 </div>
@@ -401,8 +396,9 @@
 {#snippet messageActions(message: Message)}
     <Button variant="ghost" size="icon" class={message.Flagged ? "mail-starred" : ""} title={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-label={t(message.Flagged ? "favoriteRemove" : "favoriteAdd")} aria-pressed={!!message.Flagged} disabled={job.busy || moved || failed} onclick={favorite}><Star filled={!!message.Flagged} /></Button>
     <Button variant="ghost" disabled={job.busy || moved || failed} onclick={() => mark(!message!.Unread)}>{t(message.Unread ? "markRead" : "markUnread")}</Button>
-    <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse(false)}>{t("reply")}</Button>
-    <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse(true)}>{t("forward")}</Button>
+    <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse("reply")}>{t("reply")}</Button>
+    <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse("reply-all")}>{t("replyAll")}</Button>
+    <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse("forward")}>{t("forward")}</Button>
     <Button variant="ghost" disabled={job.busy || moved || failed} onclick={() => chooseDestination()}>{t("move")}</Button>
     {#if contactAvailable}
         <Button variant="ghost" disabled={contactBusy} onclick={openContact}>{t(contactFound ? "openContact" : "addContact")}</Button>

@@ -259,5 +259,9 @@
     "smtpAuthFailed": "SMTP authentication failed.",
     "smtpUTF8Unsupported": "The server does not support international email addresses.",
     "smtpAccepted": "Accepted by the SMTP server (not proof of final delivery).",
-    "smtpAttemptFailed": "Previous submission failed."
+    "smtpAttemptFailed": "Previous submission failed.",
+    "replyAll": "Reply all",
+    "replyHeadersMissing": "Load message content before replying so the original recipient headers are available.",
+    "responseQuotePartial": "The quote contains only part of the original cached message. Review before sending.",
+    "forwardAttachmentsOmitted": "Original attachments are not included in this forwarded draft."
 }

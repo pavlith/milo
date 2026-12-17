@@ -112,3 +112,5 @@ v1 cache gaps are also eligible. The reverse cursor reaches one at completion. C
 reduces transferred flag records on supporting large mailboxes.
 
 - M06a — native SMTP submission transport (mandatory verified TLS/STARTTLS, advertised PLAIN or LOGIN, SMTPUTF8 gating), separated RFC822 builder, durable per-attempt Message-ID and delivery receipts (SQLite v9). Explicit final 4xx/5xx rejection is retryable manually; ambiguous DATA results never replay. Provider-created Sent copies remain discoverable by existing IMAP synchronization. No automatic IMAP APPEND or delivery claim beyond SMTP acceptance.
+
+- M06b — structured private envelope headers without Bcc, local Reply/Reply All/Forward draft builder, account-scoped source verification, deduplicated visible recipients, bounded plaintext quoting and server-owned threading headers (SQLite v10). Original attachments are not automatically forwarded; source metadata survives message deletion. Existing cached messages without structured headers require explicit hydration before replies. No automatic sending.
