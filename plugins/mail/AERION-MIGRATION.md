@@ -54,7 +54,14 @@ Aerion source.
   attributes, blocked images and links, bounded output, plaintext fallback and
   shared sandboxed reader with deny-by-default CSP. Sanitizes on read; no raw HTML
   in the reader or knowledge projection. Uses x/net/html v0.56.0, also used by Aerion.
-- M04c–d — on-demand full content/attachments and CID handling.
+- M04c — explicit message hydration (up to 1 MiB raw, existing reader body
+  projection limits), verified UID/UIDVALIDITY section downloads (8 MiB decoded,
+  12 MiB encoded), private 64 MiB FIFO attachment cache, digest-scoped chunked
+  FileSource exports, and shared reader actions. Existing native desktop save
+  and Android document export/share are reused. SQLite v5. First 32 attachment
+  descriptors are returned in the bounded status projection; large and
+  multipart-container attachments need further support.
+- M04d — inline raster CID handling.
   Reference internal/email and internal/sync/parse.go.
 - M05 — search, message threading and remote folder operations.
 - M06 — SMTP compose, drafts, reply/forward, attachment sending and reliable

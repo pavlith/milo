@@ -51,7 +51,7 @@
         setResourceTitle = bridge.setResourceTitle;
         setResourceDirty = bridge.setResourceDirty;
         surface = bridge.surface;
-        client = mailClient(bridge);
+        client = mailClient(bridge, (source, resource, options, signal) => bridge.saveFile(source, resource, options, signal));
         if (surface.kind === "editor" && surface.id === inboxId) void readFolder();
     }
 </script>

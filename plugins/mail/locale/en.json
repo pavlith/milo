@@ -219,5 +219,14 @@
     "sender": "Sender",
     "received": "Received",
     "filterInFolder": "Filter this mailbox",
-    "read": "Read"
+    "read": "Read",
+    "loadContent": "Load message content",
+    "prepareAttachment": "Prepare attachment",
+    "saveAttachment": "Save attachment",
+    "attachmentCached": "Attachment cached",
+    "attachments": "Attachments",
+    "contentRunning": "Loading content…",
+    "contentReady": "Content ready",
+    "contentFailed": "Could not load or save content.",
+    "contentTooLarge": "Content exceeds the supported size."
 }

@@ -90,3 +90,5 @@ work. The current action transport is bounded to 16 arguments of 512 UTF-8 bytes
 each: drafts have at most 5,000 bytes of body and 512 bytes per header field,
 with the combined serialized JSON constrained by that transport. Longer
 quoted messages are rejected rather than silently truncated.
+
+Message content and attachments can be loaded explicitly from the shared reader. Hydration reads up to 1 MiB of the raw message and retains the existing bounded text/HTML projection. Attachments are retrieved by verified UID and MIME section, not filename; limits are 12 MiB encoded and 8 MiB decoded per file. A private 64 MiB cache evicts oldest entries. Native desktop file export uses the existing FileSource contract, and Android uses document export or sharing where supported. The first 32 downloadable parts are shown. External HTML resources remain blocked.

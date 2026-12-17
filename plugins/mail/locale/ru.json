@@ -219,5 +219,14 @@
     "sender": "Отправитель",
     "received": "Получено",
     "filterInFolder": "Фильтр текущего ящика",
-    "read": "Прочитано"
+    "read": "Прочитано",
+    "loadContent": "Загрузить содержимое письма",
+    "prepareAttachment": "Загрузить вложение",
+    "saveAttachment": "Сохранить вложение",
+    "attachmentCached": "Вложение в кеше",
+    "attachments": "Вложения",
+    "contentRunning": "Загрузка содержимого…",
+    "contentReady": "Содержимое загружено",
+    "contentFailed": "Не удалось загрузить или сохранить содержимое.",
+    "contentTooLarge": "Превышен допустимый размер содержимого."
 }

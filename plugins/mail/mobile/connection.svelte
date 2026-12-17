@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
+    import { usePlatform } from "$lib/platform/context";
     import { getMobileContext } from "$lib/workbench/mobile/context";
     import Pluginsurface from "$lib/workbench/mobile/plugin-surface.svelte";
     import { LoadingState } from "@milo-platform/ui/loading-state";
@@ -12,11 +13,15 @@
 
     let { children: content }: { children: Snippet<[MailClient, Locale, MailView]> } = $props();
     const { runtime } = getMobileContext();
+    const platform = usePlatform();
+    const native = platform.kind === "android" ? platform.native : null;
+    const save = native?.exportDocument;
+    const share = native?.share;
 </script>
 
 <Pluginsurface {owner}>
     {#snippet children(connection, locale)}
-        {@const client = mailClient(connection)}
+        {@const client = mailClient(connection, undefined, save ?? (share ? (copy, signal) => share({file:copy}, signal) : undefined))}
         {@render content(client, locale, mailView(runtime, connection))}
     {/snippet}
     {#snippet loading(locale)}<LoadingState class="mail-ui milo-form mail-muted" message={translator(locale)("loading")} />{/snippet}

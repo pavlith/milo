@@ -92,7 +92,7 @@ export function observeStatus(client: MailClient, changed?: () => void) {
         },
         start: (kind: Operation, args: Record<string, string>) => run(kind, () => client.start(kind, args)),
         cancel: () =>
-            current?.kind === "sync" && current.id
+            current && (current.kind === "sync" || current.kind === "hydrate" || current.kind === "attachment") && current.id
                 ? run("cancel", () => client.cancel(current!.id!))
                 : Promise.resolve(false),
         refresh: () => refresh(),

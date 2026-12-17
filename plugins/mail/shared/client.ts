@@ -80,9 +80,19 @@ export interface AccountSyncHealth {
     failures?: SyncFailure[];
 }
 
+export interface Attachment {
+    section: string; name: string; mediaType: string; encodedSize: number; digest?: string; size?: number;
+}
+export interface ContentStatus {
+    remote: boolean; hydrated: boolean; partial: boolean; attachments: Attachment[];
+}
+type AttachmentCopy = { name: string; mediaType: string; bytes: Uint8Array<ArrayBuffer> };
+type NativeAttachmentSave = (copy: AttachmentCopy, signal: AbortSignal) => Promise<void>;
+type HostAttachmentSave = (source: string, resource: string, options: Record<string, unknown>, signal: AbortSignal) => Promise<boolean>;
+
 export interface Status {
     id?: string;
-    kind?: "add" | "update" | "password" | "sync" | "seen" | "favorite" | "move" | "smtp" | "send";
+    kind?: "add" | "update" | "password" | "sync" | "seen" | "favorite" | "move" | "smtp" | "send" | "hydrate" | "attachment";
     state: "" | "running" | "done" | "failed" | "cancelled";
     accountId?: string;
     error?: string;
@@ -102,7 +112,7 @@ interface Transport extends OwnedTransport {
 
 export type MailClient = ReturnType<typeof mailClient>;
 
-export function mailClient(transport: Transport) {
+export function mailClient(transport: Transport, hostSave?: HostAttachmentSave, mobileSave?: NativeAttachmentSave) {
     const { query, invoke, open } = ownedClient(owner, transport);
     return {
         subscribeVisible: transport.subscribeVisible,
@@ -132,12 +142,35 @@ export function mailClient(transport: Transport) {
             return { items: page.Messages, next: page.NextBeforeID };
         },
         message: (resource: string | undefined, signal?: AbortSignal) => query<Message>("message", messageQuery(resource), signal),
+        contentStatus: (resource: string | undefined, signal?: AbortSignal) => query<ContentStatus>("content-status", messageQuery(resource), signal),
+        canSaveAttachment: !!(hostSave || mobileSave),
+        async saveAttachment(resource: string, item: Attachment, signal: AbortSignal) {
+            if (!item.digest) throw new Error("attachment not prepared");
+            const options = { section: item.section, digest: item.digest };
+            if (hostSave) return hostSave(owner + ".attachment-file", resource, options, signal);
+            if (!mobileSave) throw new Error("export unavailable");
+            const request = { resource, options };
+            const info = await query<{name:string; size:number; mime?:string}>("attachment-info", {...request, offset:0}, signal);
+            if (!Number.isSafeInteger(info.size) || info.size < 0 || info.size > 8 * 1024 * 1024) throw new Error("attachment limit");
+            const bytes = new Uint8Array(info.size);
+            for (let offset=0; offset<bytes.length;) {
+                signal.throwIfAborted();
+                const block = await query<{data:string; next:number}>("attachment-read", {...request, offset}, signal);
+                const chunk = Uint8Array.from(atob(block.data), c=>c.charCodeAt(0));
+                if (!chunk.length || block.next !== offset+chunk.length || block.next > bytes.length) throw new Error("invalid attachment block");
+                bytes.set(chunk,offset);
+                offset=block.next;
+            }
+            signal.throwIfAborted();
+            await mobileSave({name:info.name,mediaType:info.mime || "application/octet-stream",bytes},signal);
+            return true;
+        },
         status: () => query<Status>("imap-status"),
         density: () => query<Density>("density"),
         setDensity: (density: Density) => invoke("density-set", { density }),
         async start(kind: Operation, args: Record<string, string>) {
             const job = Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(36)).join("-");
-            await invoke(kind === "seen" ? "seen-set" : kind === "favorite" ? "favorite-set" : kind === "move" ? "move-message" : kind === "smtp" ? "smtp-save" : kind === "send" ? "draft-send" : "imap-" + kind, { ...args, job });
+            await invoke(kind === "seen" ? "seen-set" : kind === "favorite" ? "favorite-set" : kind === "move" ? "move-message" : kind === "smtp" ? "smtp-save" : kind === "send" ? "draft-send" : kind === "hydrate" ? "content-hydrate" : kind === "attachment" ? "attachment-prepare" : "imap-" + kind, { ...args, job });
             return job;
         },
         cancel: (job: string) => invoke("imap-cancel", { job }),

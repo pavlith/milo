@@ -8,7 +8,7 @@
     import { Select } from "@milo-platform/ui/select";
     import { onMount, untrack } from "svelte";
     import { observeStatus } from "./status.svelte";
-    import { blankDraft, draftArgs, newDraftId, type Folder, type Locale, type MailClient, type Message } from "./client";
+    import { blankDraft, draftArgs, newDraftId, type Folder, type Locale, type MailClient, type Message, type ContentStatus, type Attachment } from "./client";
     import { dateFormatter, folderLabel, jobLabel, translator } from "./i18n";
     import { latestRequest } from "@milo-platform/view/pagination";
     import { Button } from "@milo-platform/ui/button";
@@ -47,6 +47,27 @@
     const moveRequest = latestRequest();
     let autoWanted = $state(false);
     let disposed = false;
+    const contentLifetime = new AbortController();
+    let content = $state.raw<ContentStatus>();
+    let contentError = $state(false);
+    let exporting = $state(false);
+    let contentJob = $derived(job.lastStarted && job.current?.id === job.lastStarted &&
+        (job.current.kind === "hydrate" || job.current.kind === "attachment") ? job.current : undefined);
+    async function prepare(section?: string) {
+        if (!message || job.busy || disposed) return;
+        contentError = false;
+        const args: Record<string,string> = {folderId:message.FolderID,id:String(message.ID)};
+        if (section) args.section=section;
+        if (!await job.start(section ? "attachment" : "hydrate",args) && !disposed) contentError=true;
+    }
+    async function saveAttachment(item: Attachment) {
+        if (!resource || exporting || disposed) return;
+        exporting=true;
+        contentError=false;
+        try { await client.saveAttachment(resource,item,contentLifetime.signal); }
+        catch { if (!disposed) contentError=true; }
+        finally { exporting=false; }
+    }
     let loading = false;
     let autoAttempted = false;
     const job = observeStatus(untrack(() => client), () => {
@@ -220,6 +241,10 @@
             if (current()) {
                 message = result;
                 onLoaded?.(result);
+                try {
+                    const status = await client.contentStatus(resource, contentLifetime.signal);
+                    if (current()) content=status;
+                } catch { if (current()) content=undefined; }
                 // Only on the first successful open, not on revision refresh or
                 // after the user deliberately marks this open message unread.
                 if (auto && !autoAttempted) {
@@ -236,7 +261,7 @@
 
     onMount(() => {
         void load();
-        return () => { disposed = true; request.invalidate(); moveRequest.invalidate(); };
+        return () => { disposed = true; contentLifetime.abort(); request.invalidate(); moveRequest.invalidate(); };
     });
 </script>
 
@@ -295,6 +320,36 @@
                 <ContentHeader label={t("metadata.message")}>
                     {#snippet summary()}{@render messageMetadata(message!)}{/snippet}
                 </ContentHeader>
+            {/if}
+            {#if content?.remote && !content.hydrated}
+                <div class="mail-chrome mail-flex">
+                    <Button variant="outline" disabled={job.busy || moved || failed} onclick={() => prepare()}>{t("loadContent")}</Button>
+                </div>
+            {/if}
+            {#if contentError || contentJob?.state === "failed"}
+                <ErrorState class="mail-chrome mail-error" message={t(contentError ? "contentFailed" : jobLabel(contentJob))} />
+            {:else if contentJob?.state === "running"}
+                <div class="mail-chrome mail-flex"><InlineStatus message={t("contentRunning")} />
+                    <Button variant="ghost" onclick={() => job.cancel()}>{t("cancelSync")}</Button>
+                </div>
+            {/if}
+            {#if content?.attachments.length}
+                <div class="mail-chrome mail-stack">
+                    <strong>{t("attachments")}</strong>
+                    {#each content.attachments as item (item.section)}
+                        <div class="mail-flex mail-html-controls">
+                            <span>{item.name}</span>
+                            <span class="mail-muted">{Math.ceil((item.digest ? item.size ?? 0 : item.encodedSize)/1024)} KiB</span>
+                            {#if item.digest && client.canSaveAttachment}
+                                <Button variant="outline" disabled={exporting || moved || failed} onclick={() => saveAttachment(item)}>{t("saveAttachment")}</Button>
+                            {:else if !item.digest}
+                                <Button variant="outline" disabled={!content.remote || job.busy || moved || failed} onclick={() => prepare(item.section)}>{t("prepareAttachment")}</Button>
+                            {:else}
+                                <span class="mail-muted">{t("attachmentCached")}</span>
+                            {/if}
+                        </div>
+                    {/each}
+                </div>
             {/if}
             {#if message.HTMLBody}
                 <div class="mail-chrome mail-flex mail-html-controls">
