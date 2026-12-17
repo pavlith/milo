@@ -310,5 +310,9 @@
     "treeDeleteConfirm": "Delete the empty folder “{0}”?",
     "treeExpand": "Expand",
     "treeCollapse": "Collapse",
-    "treeFailed": "Could not change the page tree. Refresh and check whether the operation completed before retrying."
+    "treeFailed": "Could not change the page tree. Refresh and check whether the operation completed before retrying.",
+    "draftDiscard": "Discard draft",
+    "pageOptions": "Page options",
+    "pageVisit": "Record page visit",
+    "pageDuplicate": "Duplicate page"
 }

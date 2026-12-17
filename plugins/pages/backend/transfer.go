@@ -28,6 +28,8 @@ type BeginWrite struct {
 	Title  string `json:"title"`
 	Size   int    `json:"size"`
 	SHA256 string `json:"sha256"`
+	Recovery bool `json:"recovery,omitempty"`
+	Previous string `json:"previous,omitempty"`
 }
 
 type WriteChunk struct {
@@ -85,12 +87,13 @@ func (s *Store) Begin(ctx context.Context, req BeginWrite) error {
 	if len(s.drafts) >= maxDrafts {
 		return local.Unavailable()
 	}
-	item, err := s.Metadata(ctx, req.ID)
-	if err != nil {
-		return err
-	}
-	if (item == nil && req.Revision != 0) || (item != nil && item.Revision != req.Revision) {
-		return local.Unavailable()
+	if req.Recovery {
+		if req.Previous != "" && !local.ValidID(req.Previous) { return local.Invalid() }
+	} else {
+		if req.Previous != "" { return local.Invalid() }
+		item, err := s.Metadata(ctx, req.ID)
+		if err != nil { return err }
+		if (item == nil && req.Revision != 0) || (item != nil && item.Revision != req.Revision) { return local.Unavailable() }
 	}
 	s.drafts[req.Transfer] = &draft{header: req, body: make([]byte, 0, req.Size), touch: now}
 	return nil
@@ -161,6 +164,7 @@ func (s *Store) Commit(ctx context.Context, req TransferID) error {
 	if hex.EncodeToString(digest[:]) != d.header.SHA256 {
 		return local.Invalid()
 	}
+	if d.header.Recovery { return s.saveRecovery(ctx, d.header, json.RawMessage(d.body)) }
 	return s.Save(ctx, SaveRequest{Ref: d.header.Ref, Title: d.header.Title, Content: json.RawMessage(d.body)})
 }
 

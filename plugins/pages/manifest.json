@@ -220,6 +220,30 @@
                 "title": "Delete empty folder",
                 "titleKey": "treeDeleteFolder",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.draft-discard",
+                "title": "Discard draft",
+                "titleKey": "draftDiscard",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.page-options",
+                "title": "Page options",
+                "titleKey": "pageOptions",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.page-visit",
+                "title": "Record page visit",
+                "titleKey": "pageVisit",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.document.page-duplicate",
+                "title": "Duplicate page",
+                "titleKey": "pageDuplicate",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [
