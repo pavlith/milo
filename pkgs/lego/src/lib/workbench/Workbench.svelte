@@ -2,6 +2,7 @@
     import { onMount, untrack } from 'svelte';
     import type { PaneGroup } from 'paneforge';
     import { Atom, PanelBottom, Save, Settings } from '@lucide/svelte';
+    import { initializeExtensions } from '../extensions/initialize';
     import { getThemeData } from '../services/theme';
     import ActivityBar from './chrome/ActivityBar.svelte';
     import StatusBar from './chrome/StatusBar.svelte';
@@ -33,7 +34,7 @@
     untrack(() => {
         bench.editors = editors;
         bench.workspace.beforeLoad?.(bench.api);
-        bench.controllers.extension.initView();
+        initializeExtensions(bench);
     });
     $effect(() => {
         bench.layout.outer = outer;

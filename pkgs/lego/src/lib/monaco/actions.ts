@@ -27,7 +27,7 @@ export function toCommand(input: Command | Action2 | ActionConstructor): Command
 }
 
 export function registerAction2(bench: WorkbenchState, ctor: ActionConstructor) {
-    return bench.molecule.extension.registerAction(toCommand(ctor));
+    return bench.api.extension.registerAction(toCommand(ctor));
 }
 
 export enum KeybindingWeight {

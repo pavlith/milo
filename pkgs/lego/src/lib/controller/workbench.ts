@@ -33,16 +33,7 @@ export class NotificationController extends Controller {
 export class PanelController extends Controller {
     onTabChange = (id: string) => this.bench.showPanel(id);
     onClose = () => this.bench.api.panel.close();
-    onToolbarClick = (id: string) => {
-        if (id === ids.PANEL_TOOLBOX_CLOSE) return this.onClose();
-        if (id === ids.PANEL_TOOLBOX_RESIZE || id === ids.PANEL_TOOLBOX_RESTORE_SIZE)
-            return this.bench.api.panel.toggleMaximize();
-        this.bench.events.emit('panelTool', id);
-        if (id === 'clear') {
-            if (this.bench.panelTab === 'Output') this.bench.output = [];
-            if (this.bench.panelTab === 'Notifications') this.bench.notifications.clear();
-        }
-    };
+    onToolbarClick = (id: string) => this.bench.api.panel.runToolbarAction(id);
 }
 export class ProblemsController extends Controller {
     onClick = () => this.bench.api.problems.toggleProblems();

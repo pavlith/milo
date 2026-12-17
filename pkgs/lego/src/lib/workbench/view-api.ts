@@ -1,7 +1,16 @@
 import type { WorkbenchState } from './state.svelte';
 import type { View } from '../extensions/contributions.svelte';
+import { constants as ids } from '../commands/constants';
 export function createViewServices(bench: WorkbenchState) {
     const listen = bench.events.listen;
+    function closePanel() {
+        bench.panel = false;
+        bench.events.emit('panelClose', bench.panelTab);
+    }
+    function togglePanelMaximize() {
+        bench.events.emit('panelTool', bench.maximized ? 'restore' : 'maximize');
+        bench.maximized = !bench.maximized;
+    }
     function viewService(area: View['area']) {
         return {
             add(view: Omit<View, 'area'>, option?: boolean | 'left' | 'right') {
@@ -61,14 +70,18 @@ export function createViewServices(bench: WorkbenchState) {
             onTabChange: listen('panel'),
             onTabClose: listen('panelClose'),
             onToolbarClick: listen('panelTool'),
-            close() {
-                bench.panel = false;
-                bench.events.emit('panelClose', bench.panelTab);
+            runToolbarAction(id: string) {
+                if (id === ids.PANEL_TOOLBOX_CLOSE) return closePanel();
+                if (id === ids.PANEL_TOOLBOX_RESIZE || id === ids.PANEL_TOOLBOX_RESTORE_SIZE)
+                    return togglePanelMaximize();
+                bench.events.emit('panelTool', id);
+                if (id === 'clear') {
+                    if (bench.panelTab === 'Output') bench.output = [];
+                    if (bench.panelTab === 'Notifications') bench.notifications.clear();
+                }
             },
-            toggleMaximize() {
-                bench.events.emit('panelTool', bench.maximized ? 'restore' : 'maximize');
-                bench.maximized = !bench.maximized;
-            },
+            close: closePanel,
+            toggleMaximize: togglePanelMaximize,
             setActive: (id: string) => bench.showPanel(id),
             appendOutput: (text: string) => bench.output.push(text),
             getPanel: (id: string) => bench.extensions.area('panel').find((item) => item.id === id),

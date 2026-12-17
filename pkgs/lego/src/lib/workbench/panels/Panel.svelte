@@ -34,7 +34,7 @@
                 variant="ghost"
                 size="sm"
                 aria-pressed={bench.panelTab === tab.id}
-                onclick={() => bench.controllers.panel.onTabChange(tab.id)}
+                onclick={() => bench.showPanel(tab.id)}
             >
                 {tab.title}
             </Button>
@@ -45,7 +45,7 @@
                 variant="ghost"
                 size="icon-xs"
                 aria-label={t('toolbar.clearAll')}
-                onclick={() => bench.controllers.panel.onToolbarClick('clear')}
+                onclick={() => bench.api.panel.runToolbarAction('clear')}
             >
                 <Trash2 />
             </Button>
@@ -54,7 +54,7 @@
             variant="ghost"
             size="icon-xs"
             aria-label={t(bench.maximized ? 'panel.toolbox.restoreSize' : 'panel.toolbox.maximize')}
-            onclick={() => bench.molecule.panel.toggleMaximize()}
+            onclick={() => bench.api.panel.toggleMaximize()}
         >
             {#if bench.maximized}<Minimize2 />{:else}<Maximize2 />{/if}
         </Button>
@@ -62,7 +62,7 @@
             variant="ghost"
             size="icon-xs"
             aria-label={t('panel.toolbox.closePanel')}
-            onclick={() => bench.controllers.panel.onClose()}
+            onclick={() => bench.api.panel.close()}
         >
             <X />
         </Button>

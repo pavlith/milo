@@ -39,7 +39,7 @@
 <label><input type="checkbox" bind:checked={prefs.menu} /> {prefs.t('menu.showMenuBar')}</label>
 <label><input type="checkbox" bind:checked={prefs.wrap} /> Word wrap</label>
 <label><input type="checkbox" bind:checked={prefs.minimap} /> Minimap</label>
-<Button size="sm" variant="outline" onclick={() => bench.controllers.settings.open()}>
+<Button size="sm" variant="outline" onclick={() => bench.openSettings()}>
     Edit settings.json
 </Button>
 

@@ -14,9 +14,8 @@
         const dir = event.dataTransfer?.getData('application/x-molecule-folder');
         const from = dir || event.dataTransfer?.getData('application/x-molecule-file');
         if (!from) return;
-        await bench.controllers.folderTree.onDrop(from, folder, !!dir);
+        await explorer.move(from, folder, !!dir);
     }
-    const controller = $derived(bench.controllers.folderTree);
 </script>
 
 {#snippet actions(path: string, file?: Document)}
@@ -25,7 +24,7 @@
             <Context.Item
                 disabled={item.disabled}
                 onSelect={() => {
-                    void controller.onContextMenuClick(item, path, file);
+                    void explorer.runContextAction(item, path, file);
                 }}
             >
                 {item.title}
@@ -35,7 +34,7 @@
             <Context.Item onSelect={() => bench.split(file)}>
                 {t('contextmenu.openToTheSide')}
             </Context.Item>
-            <Context.Item onSelect={() => controller.download(file)}>
+            <Context.Item onSelect={() => explorer.download(file)}>
                 {t('contextmenu.download')}
             </Context.Item>
         {:else}
@@ -46,10 +45,10 @@
                 {t('menu.newFolder')}
             </Context.Item>
         {/if}
-        <Context.Item onSelect={() => controller.rename(path, !file)}>
+        <Context.Item onSelect={() => explorer.rename(path, !file)}>
             {t('contextmenu.rename')}
         </Context.Item>
-        <Context.Item onSelect={() => controller.remove(path, !file)}>
+        <Context.Item onSelect={() => explorer.remove(path, !file)}>
             {t('contextmenu.delete')}
         </Context.Item>
     </Context.Content>
@@ -69,7 +68,7 @@
             >
                 <Context.Root>
                     <Context.Trigger
-                        oncontextmenu={() => controller.onRightClick(dir)}
+                        oncontextmenu={() => bench.events.emit('rightClick', dir)}
                         class="flex items-center gap-2 py-1 pl-2"
                     >
                         <ChevronRight class="arrow" size={14} /><FileIcon
@@ -88,11 +87,11 @@
     {/each}
     {#each explorer.children.files.get(prefix) ?? [] as file (file)}
         <Context.Root>
-            <Context.Trigger oncontextmenu={() => controller.onRightClick(file.path)} class="block">
+            <Context.Trigger oncontextmenu={() => bench.events.emit('rightClick', file.path)} class="block">
                 <button
                     class="row pl-7"
                     class:current={file === bench.active}
-                    onclick={() => controller.onSelectFile(file)}
+                    onclick={() => explorer.select(file)}
                     draggable="true"
                     ondragstart={(event) =>
                         event.dataTransfer?.setData('application/x-molecule-file', file.path)}

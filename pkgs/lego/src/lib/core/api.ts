@@ -17,7 +17,8 @@ export function createWorkbenchAPI(bench: WorkbenchState) {
         ...createExtensionServices(bench),
         ...createViewServices(bench),
         monacoService: createMonacoService(bench),
-        controllers: bench.controllers,
+        /** @deprecated Use feature runtimes directly. */
+        get controllers() { return bench.controllers; },
         event: bench.events,
         builtin: bench.builtin,
         keybinding: bench.commands.keybindings,

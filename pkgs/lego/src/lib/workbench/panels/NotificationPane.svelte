@@ -13,7 +13,7 @@
             size="icon-xs"
             variant="ghost"
             aria-label={t('editor.close')}
-            onclick={() => bench.controllers.notification.onCloseNotification(notice.id)}
+            onclick={() => bench.notifications.remove(notice.id)}
         >
             <X />
         </Button>

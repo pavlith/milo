@@ -55,7 +55,7 @@
 {#if explorer.actions.size}
     <ActionBar
         {bench}
-        onaction={(action) => bench.controllers.explorer.onClick(action.id)}
+        onaction={(action) => bench.events.emit('explorerAction', action.id)}
         items={[...explorer.actions.values()]}
         label={t('sidebar.explore.title')}
     />
@@ -91,7 +91,7 @@
             >
                 <button
                     class="min-w-0 flex-1 truncate py-1 pl-3 text-left"
-                    onclick={() => bench.controllers.editorTree.onSelect(file, group)}
+                    onclick={() => bench.open(file, group)}
                 >
                     {file.path}{bench.dirty(file) ? ' •' : ''}
                 </button>
@@ -99,7 +99,7 @@
                     size="icon-xs"
                     variant="ghost"
                     aria-label={t('editor.close') + ' ' + file.path}
-                    onclick={() => bench.controllers.editorTree.onClose(file, group)}
+                    onclick={() => bench.requestClose(file, group)}
                 >
                     <X />
                 </Button>
@@ -113,7 +113,7 @@
         <button
             class="block w-full truncate py-1 text-left hover:bg-muted"
             style:padding-left={12 + Math.min(item.depth ?? 0, 10) * 5 + 'px'}
-            onclick={() => bench.controllers.outline.onSelect(item)}
+            onclick={() => bench.explorer.selectOutline(item)}
         >
             {item.name}
         </button>
@@ -140,7 +140,7 @@
                 {bench}
                 label={item.title}
                 items={item.actions}
-                onaction={(action) => bench.controllers.explorer.onToolbarClick(item.id, action.id)}
+                onaction={(action) => bench.events.emit('panelAction', item.id, action.id)}
             />{/if}
         <item.component {bench} />
     {/snippet}

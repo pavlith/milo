@@ -12,32 +12,32 @@ function feature(id: string, ...commands: Command[]): Extension {
 export const ExtendsPanel = feature(
     'ExtendsPanel',
     ...[ids.PANEL_TOOLBOX_CLOSE, ids.PANEL_TOOLBOX_RESIZE, ids.PANEL_TOOLBOX_RESTORE_SIZE].map((id) =>
-        action(id, (b) => b.controllers.panel.onToolbarClick(id))
+        action(id, (b) => b.api.panel.runToolbarAction(id))
     )
 );
 export const ExtendsEditor = feature(
     'ExtendsEditor',
-    action(ids.EDITOR_MENU_CLOSE_OTHERS, (b) => b.active && b.controllers.editor.onCloseOther(b.active)),
+    action(ids.EDITOR_MENU_CLOSE_OTHERS, (b) => b.active && b.api.editor.closeOther(b.active)),
     action(
         ids.EDITOR_MENU_CLOSE_TO_LEFT,
-        (b) => b.active && b.controllers.editor.onCloseToLeft(b.active)
+        (b) => b.active && b.api.editor.closeToLeft(b.active)
     ),
     action(
         ids.EDITOR_MENU_CLOSE_TO_RIGHT,
-        (b) => b.active && b.controllers.editor.onCloseToRight(b.active)
+        (b) => b.active && b.api.editor.closeToRight(b.active)
     ),
-    action(ids.EDITOR_MENU_CLOSE_SAVED, (b) => b.controllers.editor.onCloseSaved())
+    action(ids.EDITOR_MENU_CLOSE_SAVED, (b) => b.api.editor.closeSaved())
 );
 export const ExtendsEditorTree = feature(
     'ExtendsEditorTree',
-    action(ids.EXPLORER_TOGGLE_SAVE_GROUP, (b) => b.controllers.editorTree.onSaveGroup(b.current)),
+    action(ids.EXPLORER_TOGGLE_SAVE_GROUP, (b) => b.saveAll(b.current)),
     action(ids.EXPLORER_TOGGLE_CLOSE_GROUP_EDITORS, (b) =>
-        b.controllers.editorTree.onCloseGroup(b.current)
+        b.api.editor.closeAll(b.current)
     ),
     action(ids.EXPLORER_TOGGLE_SAVE_ALL, (b) => b.saveAll()),
     action(ids.EXPLORER_TOGGLE_CLOSE_ALL_EDITORS, async (b) => {
         for (const group of [...b.groups]) {
-            await b.controllers.editor.onCloseAll(group);
+            await b.api.editor.closeAll(group);
             if (group.tabs.length) break;
         }
     })
@@ -74,10 +74,10 @@ export const ExtendsFolderTree = feature(
             const folder = b.directories.includes(target);
             const file = b.files.find((item) => item.path === target);
             if (!folder && !file) return;
-            if (id === ids.RENAME_COMMAND_ID) return b.controllers.folderTree.rename(target, folder);
-            if (id === ids.DOWNLOAD_COMMAND_ID) return file && b.controllers.folderTree.download(file);
+            if (id === ids.RENAME_COMMAND_ID) return b.explorer.rename(target, folder);
+            if (id === ids.DOWNLOAD_COMMAND_ID) return file && b.explorer.download(file);
             if (id === ids.OPEN_TO_SIDE_COMMAND_ID) return file && b.split(file);
-            return b.controllers.folderTree.remove(target, folder);
+            return b.explorer.remove(target, folder);
         })
     )
 );

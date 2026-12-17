@@ -20,7 +20,7 @@
         <button
             class="flex items-center gap-1"
             aria-label={t('panel.problems.title')}
-            onclick={() => bench.controllers.problems.onClick()}
+            onclick={() => bench.api.problems.toggleProblems()}
         >
             <TriangleAlert size={14} />{bench.problems.length}
         </button>
@@ -34,7 +34,7 @@
         <button
             class="flex items-center gap-1"
             aria-label={t('notification.title')}
-            onclick={() => bench.controllers.notification.onClick()}
+            onclick={() => bench.notifications.toggleNotification()}
         >
             <Bell size={14} />{bench.notifications.unread}
         </button>

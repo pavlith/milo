@@ -82,7 +82,11 @@ export class WorkbenchState {
     explorer = new Explorer(this);
     commands = new Commands(this);
     builtin = new Builtin(this);
-    readonly controllers: Controllers = createControllers(this);
+    private legacyControllers?: Controllers;
+    /** @deprecated Use the feature runtime and api directly. */
+    get controllers(): Controllers {
+        return this.legacyControllers ??= createControllers(this);
+    }
     readonly api: WorkbenchAPI;
     /** @deprecated Use api. */
     get molecule() {
@@ -102,7 +106,7 @@ export class WorkbenchState {
         this.prefs.update(workspace.settings ?? {});
         this.storage = new WorkspaceFiles(workspace);
         this.api = createWorkbenchAPI(this);
-        this.lifetime.add(() => this.events.clear());
+        this.lifetime.add(() => this.events.dispose());
         this.lifetime.add(() => this.quickAccess.dispose());
         this.lifetime.add(() => this.dialogs.dispose());
         this.lifetime.add(() => this.extensions.dispose());
@@ -111,6 +115,28 @@ export class WorkbenchState {
     /** Release instance-owned registrations, including those created before mounting. */
     disposeRegistrations() {
         this.lifetime.dispose();
+    }
+
+    selectSearchMatch(match: import('../search/state.svelte').Match) {
+        this.events.emit('resultClick', match);
+        this.jump(match.file, match.line, match.column);
+    }
+    async replaceAllMatches() {
+        const search = this.search;
+        if (!this.matches.length || this.changing || this.saving || this.lifetime.disposed) return;
+        const query = search.query;
+        const replacement = search.replacement;
+        const options = JSON.stringify(search.options);
+        if (!(await this.dialogs.confirm(this.prefs.t('search.replaceAll') + '?'))) return;
+        if (this.lifetime.disposed || this.changing || this.saving ||
+            search.query !== query || search.replacement !== replacement ||
+            JSON.stringify(search.options) !== options) return;
+        const files = [...new Set(this.matches.map((match) => match.file))];
+        if (!files.length) return;
+        this.events.emit('replaceAll', query, replacement);
+        search.replace(files);
+        for (const file of files)
+            if (this.dirty(file) && !this.groups.some((group) => group.tabs.includes(file))) this.open(file);
     }
 
     addDocument(file: Document) {
@@ -124,6 +150,12 @@ export class WorkbenchState {
         this.groups.splice(this.groups.indexOf(source) + 1, 0, group);
         if (source.active) this.open(source.active, group);
         return group;
+    }
+    runEditorAction(item: import('../extensions/contributions.svelte').Command, group = this.current, file?: Document) {
+        if (file) this.open(file, group);
+        else this.current = group;
+        this.events.emit('editorAction', item.id, group);
+        return this.commands.run(item, file ?? group.active, group);
     }
     open(file: Document, group = this.current) {
         const isNew = !group.tabs.includes(file);

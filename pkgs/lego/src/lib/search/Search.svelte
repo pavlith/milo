@@ -10,7 +10,7 @@
     let { bench }: { bench: WorkbenchState } = $props();
     const t = (key: string) => bench.prefs.t(key);
     let search = $derived(bench.search);
-    const replace = $derived(bench.controllers.search.replaceAll);
+    const replace = () => bench.replaceAllMatches();
 </script>
 
 <div class="space-y-2 p-3">
@@ -62,7 +62,7 @@
     {#each bench.matches as match}
         <button
             class="block w-full px-3 py-2 text-left hover:bg-muted"
-            onclick={() => bench.controllers.search.onResultClick(match)}
+            onclick={() => bench.selectSearchMatch(match)}
         >
             <div class="truncate text-[color:var(--ide-link)]">
                 {match.file.path}:{match.line}

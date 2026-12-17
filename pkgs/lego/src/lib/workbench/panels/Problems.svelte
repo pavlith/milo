@@ -33,7 +33,7 @@
             {@const Icon = icons[issue.severity]}
             <button
                 class="flex w-full items-center gap-2 py-1 pl-4 text-left hover:bg-muted"
-                onclick={() => bench.controllers.problems.onSelect(issue)}
+                onclick={() => bench.api.problems.select(issue)}
             >
                 <Icon
                     size={14}

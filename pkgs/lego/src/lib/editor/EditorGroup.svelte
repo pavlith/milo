@@ -24,9 +24,9 @@
         return file && [...bench.extensions.editors.values()].find((view) => view.accepts(file));
     });
     const t = (key: string) => bench.prefs.t(key);
-    const api = $derived(bench.molecule.editor);
+    const api = $derived(bench.api.editor);
     function action(item: import('../extensions/contributions.svelte').Command, file?: Document) {
-        return bench.controllers.editor.onClickActions(item, group, file);
+        return bench.runEditorAction(item, group, file);
     }
     function drop(event: DragEvent, index: number) {
         event.preventDefault();
@@ -36,7 +36,7 @@
             : bench.files.find((file) => file.path === path);
         if (!file) return;
         const sourceId = Number(event.dataTransfer?.getData('application/x-molecule-group'));
-        bench.controllers.editor.onMoveTab(
+        bench.moveTab(
             file,
             bench.groups.find((g) => g.id === sourceId),
             group,
@@ -77,7 +77,7 @@
                                 ondragover={(event) => event.preventDefault()}
                                 ondrop={(event) => drop(event, i)}
                                 title={file.path}
-                                onclick={() => bench.controllers.editor.onSelectTab(file, group)}
+                                onclick={() => bench.open(file, group)}
                             >
                                 <FileIcon {bench} path={file.path} language={file.language} />{file.path
                                     .split('/')
@@ -87,7 +87,7 @@
                                 size="icon-xs"
                                 variant="ghost"
                                 aria-label={'Close ' + file.path}
-                                onclick={() => bench.controllers.editor.onCloseTab(file, group)}
+                                onclick={() => bench.requestClose(file, group)}
                             >
                                 <X />
                             </Button>
@@ -99,7 +99,7 @@
                                 {item.title}
                             </Context.Item>
                         {/each}
-                        <Context.Item onSelect={() => bench.controllers.editor.onCloseTab(file, group)}>
+                        <Context.Item onSelect={() => bench.requestClose(file, group)}>
                             {t('editor.close')}
                         </Context.Item>
                         <Context.Item onSelect={() => api.closeOther(file, group)}>

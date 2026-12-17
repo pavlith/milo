@@ -37,3 +37,10 @@ The root pnpm workspace integration needs a regenerated lockfile before it can b
 - Use per-extension scopes for rollback and unload; existing synchronous activation is preserved.
 - Migrate demo, provider, workbench, localization and command UI to canonical APIs.
 - Keep deprecated aliases only as migration scaffolding; remove them after consumer audit, along with redundant controller and global event layers.
+
+## IDE03b — feature-owned operations
+
+- Move Explorer actions, editor actions, panel controls, search operations and built-in extension initialization out of controllers.
+- Keep deprecated controller access lazy and delegate to the feature runtime during migration.
+- Close instance event and dialog channels on lifetime disposal; late registrations cannot reopen them.
+- Reject replace-all confirmation when the query or options change while the dialog is open.

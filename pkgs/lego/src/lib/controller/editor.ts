@@ -19,12 +19,8 @@ export class EditorController extends Controller {
     onPaneSizeChange = (sizes: PaneSize[]) => this.bench.layout.setGroupSplitSize(sizes);
     getViewState = (group = this.bench.current) =>
         this.bench.editors?.instances.get(group)?.saveViewState();
-    onClickActions = (item: Command, group = this.bench.current, file?: Document) => {
-        if (file) this.bench.open(file, group);
-        else this.bench.current = group;
-        this.bench.events.emit('editorAction', item.id, group);
-        return this.bench.commands.run(item, file ?? group.active, group);
-    };
+    onClickActions = (item: Command, group = this.bench.current, file?: Document) =>
+        this.bench.runEditorAction(item, group, file);
     onClickContextMenu = this.onClickActions;
 }
 export class EditorTreeController extends Controller {

@@ -136,6 +136,42 @@ export class Explorer {
         );
         if (path && (await this.bench.change('create', path, folder))) this.reveal(path);
     }
+    async move(from: string, folder: string, isFolder: boolean) {
+        const to = (folder ? folder + '/' : '') + from.split('/').at(-1);
+        if (from === to) return false;
+        if (!(await this.bench.change('rename', from, isFolder, to))) return false;
+        this.reveal(to);
+        this.bench.events.emit('drop', from, to);
+        return true;
+    }
+    async rename(path: string, folder: boolean) {
+        const to = await this.bench.dialogs.prompt(this.bench.prefs.t('contextmenu.rename'), path);
+        if (to && to !== path) return this.bench.change('rename', path, folder, to);
+        return false;
+    }
+    async remove(path: string, folder: boolean) {
+        if (await this.bench.dialogs.confirm(this.bench.prefs.t('contextmenu.delete') + ' ' + path + '?'))
+            return this.bench.change('delete', path, folder);
+        return false;
+    }
+    download(file: Document) {
+        const link = document.createElement('a');
+        link.download = file.path.split('/').at(-1)!;
+        const url = URL.createObjectURL(new Blob([file.value]));
+        link.href = url;
+        try {
+            link.click();
+        } finally {
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+    }
+    runContextAction(item: Command, path: string, file?: Document) {
+        this.bench.events.emit('contextMenu', item.id, path);
+        return this.bench.commands.run(item, path, file);
+    }
+    selectOutline(item: OutlineEntry) {
+        if (this.bench.active) this.bench.jump(this.bench.active, item.line, item.column);
+    }
     select(file: Document) {
         this.bench.open(file);
         this.bench.events.emit('selectFile', file);

@@ -58,28 +58,37 @@ export interface WorkbenchEvents {
 
 export class Events {
     private listeners = new Map<keyof WorkbenchEvents, Set<(...args: unknown[]) => void>>();
+    private disposed = false;
     constructor(private report: (error: unknown) => void) {}
     listen =
         <K extends keyof WorkbenchEvents>(event: K) =>
         (listener: (...args: WorkbenchEvents[K]) => void) =>
             this.on(event, listener);
     on<K extends keyof WorkbenchEvents>(name: K, handler: (...args: WorkbenchEvents[K]) => void) {
+        if (this.disposed) return () => {};
         let listeners = this.listeners.get(name);
         if (!listeners) this.listeners.set(name, (listeners = new Set()));
         const listener = (...args: unknown[]) => handler(...(args as WorkbenchEvents[K]));
         listeners.add(listener);
         return () => {
             listeners.delete(listener);
+            if (!listeners.size && this.listeners.get(name) === listeners) this.listeners.delete(name);
         };
     }
     emit<K extends keyof WorkbenchEvents>(name: K, ...args: WorkbenchEvents[K]) {
+        if (this.disposed) return;
         for (const handler of [...(this.listeners.get(name) ?? [])]) {
+            if (this.disposed) break;
             try {
                 handler(...args);
             } catch (error) {
                 this.report(error);
             }
         }
+    }
+    dispose() {
+        this.disposed = true;
+        this.clear();
     }
     clear() {
         this.listeners.clear();
