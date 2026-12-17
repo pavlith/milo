@@ -5,7 +5,7 @@
     import AttachmentImport from "./attachment-import.svelte";
     import RecordPageProperties from "./record-page-properties.svelte";
  import {localTemplateBlock} from "./templates.ts";
-    import { recordPageID, pageResourceAddress, duplicateRecordTitle } from "./record-page-navigation";
+    import { defaultRecordViewAnchor, recordPageID, recordViewID, pageResourceAddress, duplicateRecordTitle } from "./record-page-navigation";
     import type { CollectionClient } from "./collections";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
@@ -23,8 +23,9 @@
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import { translator, type Locale } from "./i18n";
 
-    let { client, collections, locale, resource, templateMode = false, peek = false, onResourceAnchor, onDirty, onTitle, onChanged, onDataChanged, onCanonicalize, onClose }: {
+    let { client, collections, locale, resource, templateMode = false, peek = false, initialViewAnchor, rememberViewAnchor, onResourceAnchor, onDirty, onTitle, onChanged, onDataChanged, onCanonicalize, onClose }: {
         client: DocumentClient; collections: CollectionClient; locale: Locale; resource: string; templateMode?: boolean; peek?: boolean;
+        initialViewAnchor?: string; rememberViewAnchor?: (anchor: string) => void;
         onResourceAnchor: (listener: (value: string, acknowledge: () => void) => void) => () => void;
         onDirty: (value: boolean, saving?: boolean) => void; onTitle: (value: {en: string; ru: string}) => void;
         onChanged: () => void; onDataChanged: (listener: () => void) => () => void; onCanonicalize: (id: string) => Promise<boolean>; onClose: (resource: string) => Promise<boolean>;
@@ -84,13 +85,23 @@
     let recoveryConflict = $derived(!!recovery && (!ref || recovery.revision !== ref.revision || locked));
     let dirty = $derived(!!ref && (ref.revision === 0 || JSON.stringify([title, content]) !== original));
     let cleanPage = $derived(!!ref?.revision && !dirty && !blocked && !busy && !checkpointing && !embedDrafts && !propertyEditing && !recovery);
+    let viewId = untrack(() => recordPageID(resource) ? recordViewID(initialViewAnchor ?? "") : undefined);
+    let viewRefreshPending = $state(false);
+    let experienceRequest = 0;
+    $effect(() => {
+        if (viewRefreshPending && !loading && !busy) {
+            viewRefreshPending = false;
+            untrack(() => { if (ref?.revision) void refreshExperience(); });
+        }
+    });
     async function refreshExperience(signal?: AbortSignal) {
+        const request = ++experienceRequest;
         const id = ref?.id;
         if (!id || !ref?.revision) { experience = null; return; }
         try {
-            const value = await client.pageContext(id, signal);
-            if (alive && !signal?.aborted && ref?.id === id) { experience = value; return value; }
-        } catch { if (alive && !signal?.aborted) experienceFailed = true; }
+            const value = await client.pageContext(id, signal, viewId);
+            if (alive && request === experienceRequest && !signal?.aborted && ref?.id === id) { experience = value; return value; }
+        } catch { if (alive && request === experienceRequest && !signal?.aborted) experienceFailed = true; }
     }
     async function options(changes: Partial<PageOptions>) {
         if (!ref?.revision || !experience || (templateMode && experience.options.revision!==ref.revision) || busy || propertyEditing || checkpointing || recovery || (changes.locked === true && !cleanPage)) return;
@@ -116,12 +127,14 @@
     }
     async function openNeighbor(id: string) {
         if (!cleanPage) return;
-        try { await client.openRecordPage(id); }
+        try { await client.openRecordPage(id, "full", experience?.recordNavigation?.viewId); }
         catch { experienceFailed = true; }
     }
     async function openOwningCollection() {
-        if (!cleanPage || !experience?.recordNavigation) return;
-        try { await client.openReference(`milo://${owner}/collection/${experience.recordNavigation.collectionId}`); }
+        const navigation = experience?.recordNavigation;
+        if (!cleanPage || !navigation) return;
+        const destination = navigation.viewId ? "view/" + navigation.viewId : "collection/" + navigation.collectionId;
+        try { await client.openReference(`milo://${owner}/${destination}`); }
         catch { experienceFailed = true; }
     }
     async function copyPageLink() {
@@ -612,7 +625,17 @@
     }
 
     onMount(() => {
-        const stopAnchor = onResourceAnchor((value, acknowledge) => { pendingAnchor = { value, acknowledge }; });
+        const stopAnchor = onResourceAnchor((value, acknowledge) => {
+            const activeView = recordPageID(currentResource) ? recordViewID(value) : undefined;
+            if (activeView || (value === defaultRecordViewAnchor && recordPageID(currentResource))) {
+                viewId = activeView;
+                rememberViewAnchor?.(value);
+                acknowledge();
+                viewRefreshPending = true;
+            } else {
+                pendingAnchor = { value, acknowledge };
+            }
+        });
         void untrack(load);
         const stopData = onDataChanged(() => { if (!busy && !loading) void refreshExperience(); });
         return () => { alive = false; stopAnchor(); stopData(); scope?.abort(); referenceScope?.abort(); checkpointScope?.abort(); };
@@ -649,7 +672,7 @@
         {/if}
         <Toolbar aria-label={t("title")}>
             {#if peek}
-                <Button size="sm" variant="outline" disabled={!cleanPage} onclick={() => void client.open(ref!.id).catch(() => { experienceFailed = true; })}>{t("recordPageFull")}</Button>
+                <Button size="sm" variant="outline" disabled={!cleanPage || !experience?.recordId} onclick={() => experience?.recordId && void openNeighbor(experience.recordId)}>{t("recordPageFull")}</Button>
             {/if}
             {#if experience}
                 <DropdownMenu>

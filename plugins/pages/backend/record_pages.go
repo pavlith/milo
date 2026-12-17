@@ -126,13 +126,13 @@ type RecordPageNavigation struct {
 	CollectionID string `json:"collectionId"`
 	CollectionTitle string `json:"collectionTitle"`
 	CollectionRevision int `json:"collectionRevision"`
+	ViewID string `json:"viewId,omitempty"`
 	Previous *RecordPageNeighbor `json:"previous"`
 	Next *RecordPageNeighbor `json:"next"`
 }
 
-// Default collection order, independent of temporary view filters.
-func (s *Store) RecordNavigation(ctx context.Context,id string)(*RecordPageNavigation,error){
-	if !local.ValidID(id){return nil,local.Invalid()}
+func (s *Store) RecordNavigation(ctx context.Context,id,viewID string)(*RecordPageNavigation,error){
+	if !local.ValidID(id) || (viewID!="" && !local.ValidID(viewID)){return nil,local.Invalid()}
 	tx,err:=s.BeginTx(ctx,&sql.TxOptions{ReadOnly:true})
 	if err!=nil{return nil,err}
 	defer tx.Rollback()
@@ -143,6 +143,16 @@ func (s *Store) RecordNavigation(ctx context.Context,id string)(*RecordPageNavig
 		Scan(&nav.CollectionID,&nav.CollectionTitle,&nav.CollectionRevision,&key)
 	if errors.Is(err,sql.ErrNoRows){return nil,nil}
 	if err!=nil{return nil,err}
+	if viewID != "" {
+		view, err := readCollectionView(ctx, tx, nav.CollectionID, viewID)
+		if err != nil {
+			return nil, err
+		}
+		if view != nil && view.Valid {
+			nav.ViewID = viewID
+			return &nav, readRecordViewNeighbors(ctx, tx, id, view.Config.Query, &nav)
+		}
+	}
 	for _, direction:=range []struct{query string; target **RecordPageNeighbor}{
 		{`SELECT id,title FROM collection_records WHERE collection_id=? AND deleted=0
  AND (title_key<? OR (title_key=? AND id<?)) ORDER BY title_key DESC,id DESC LIMIT 1`,&nav.Previous},
@@ -156,4 +166,31 @@ func (s *Store) RecordNavigation(ctx context.Context,id string)(*RecordPageNavig
 		*direction.target=&item
 	}
 	return &nav,nil
+}
+
+func readRecordViewNeighbors(ctx context.Context, tx *sql.Tx, id string, view RecordViewSpec, nav *RecordPageNavigation) error {
+	from, order, args, err := recordViewQuery(ctx, tx, nav.CollectionID, view)
+	if err != nil {
+		return err
+	}
+	var previousID, previousTitle, nextID, nextTitle sql.NullString
+	err = tx.QueryRowContext(ctx, `WITH ordered AS (
+ SELECT r.id,lag(r.id) OVER positions AS previous_id,lag(r.title) OVER positions AS previous_title,
+ lead(r.id) OVER positions AS next_id,lead(r.title) OVER positions AS next_title`+
+		from+" WINDOW positions AS (ORDER BY "+order+`))
+ SELECT previous_id,previous_title,next_id,next_title FROM ordered WHERE id=?`, append(args, id)...).
+		Scan(&previousID, &previousTitle, &nextID, &nextTitle)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil // The record may have stopped matching after an edit.
+	}
+	if err != nil {
+		return err
+	}
+	if previousID.Valid {
+		nav.Previous = &RecordPageNeighbor{ID: previousID.String, Title: previousTitle.String}
+	}
+	if nextID.Valid {
+		nav.Next = &RecordPageNeighbor{ID: nextID.String, Title: nextTitle.String}
+	}
+	return nil
 }

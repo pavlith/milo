@@ -78,7 +78,7 @@ func TestKnowledgeContentProjectsOnlyOwnedResources(t *testing.T) {
 	if bounded.Fragments[0].Text != "Heading: И" || !bounded.Fragments[0].Partial || !utf8.ValidString(bounded.Fragments[0].Text) {
 		t.Fatalf("bounded UTF-8 content: %+v", bounded)
 	}
-	row, err := read("record", record, "6", 256)
+	row, err := read("record", record, "6:p3", 256)
 	must(t, err)
 	if row.Fragments[0].Text != "Selected\nCollection: Collection (milo://pavlith.document/collection/"+collection+")\nRecord revision: 1\nCollection revision: 6\nScore (number): 42" || !row.Fragments[0].Partial {
 		t.Fatalf("record content: %+v", row)
@@ -93,11 +93,11 @@ func TestKnowledgeContentProjectsOnlyOwnedResources(t *testing.T) {
 	if saved.Fragments[0].Text != "Saved view\nLayout: grid\nColumn count: 1\nSort fields: 0\nGrouped: false\nFiltered: true" || !saved.Fragments[0].Partial {
 		t.Fatalf("view content: %+v", saved)
 	}
-	if _, err := read("record", record, "5", 256); err == nil {
+	if _, err := read("record", record, "5:p3", 256); err == nil {
 		t.Fatal("stale record revision accepted")
 	}
 	must(t, store.DeleteRecord(ctx, RecordDeleteRequest{Ref: Ref{ID: collection, Revision: 6}, RecordID: record, RecordRevision: 1}))
-	if _, err := read("record", record, "7", 256); err == nil {
+	if _, err := read("record", record, "7:p3", 256); err == nil {
 		t.Fatal("deleted record returned content")
 	}
 }

@@ -2,7 +2,9 @@ package backend
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 
 	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
@@ -20,14 +22,13 @@ func (s *Store) ResolveKnowledge(ctx context.Context, input json.RawMessage) (pr
 	var revision int
 	var blockView string
 	var recordToken string
+	var indexExcluded bool
 	switch ref.Type {
 	case "document":
-		item, err := s.Metadata(ctx, ref.ID)
-		if err != nil {
+		err := s.QueryRowContext(ctx, "SELECT title,revision,NOT ("+standaloneDocument+") FROM documents WHERE id=? AND deleted=0", ref.ID).
+			Scan(&title, &revision, &indexExcluded)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return protocol.IntegrationResult{}, err
-		}
-		if item != nil {
-			title, revision = item.Title, item.Revision
 		}
 	case "collection":
 		item, err := s.CollectionMetadata(ctx, ref.ID)
@@ -38,17 +39,11 @@ func (s *Store) ResolveKnowledge(ctx context.Context, input json.RawMessage) (pr
 			title, revision = item.Title, item.Revision
 		}
 	case "record":
-		item, err := s.RecordMetadata(ctx, ref.ID)
-		if err != nil {
+		name, token, err := recordKnowledgeMetadata(ctx, s, ref.ID)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return protocol.IntegrationResult{}, err
 		}
-		if item != nil {
-			title, revision = item.Title, item.CollectionRevision
-			recordToken, err = recordKnowledgeToken(ctx, s, ref.ID)
-			if err != nil {
-				return protocol.IntegrationResult{}, err
-			}
-		}
+		title, recordToken = name, token
 	case "view":
 		item, err := s.ViewMetadata(ctx, ref.ID)
 		if err != nil {
@@ -69,14 +64,15 @@ func (s *Store) ResolveKnowledge(ctx context.Context, input json.RawMessage) (pr
 	default:
 		return protocol.IntegrationResult{}, local.Invalid()
 	}
-	if revision > 0 {
+	if revision > 0 || recordToken != "" {
 		result.Status = "found"
-		result.Resource = &protocol.ResourceProjection{
-			Ref: ref, Title: title, Revision: blockKnowledgeRevision(revision, blockView),
+		token := recordToken
+		if token == "" {
+			token = blockKnowledgeRevision(revision, blockView)
 		}
-	}
-	if result.Resource != nil && recordToken != "" {
-		result.Resource.Revision = recordToken
+		result.Resource = &protocol.ResourceProjection{
+			Ref: ref, Title: title, Revision: token, IndexExcluded: indexExcluded,
+		}
 	}
 	value, err := json.Marshal(result)
 	return protocol.IntegrationResult{Value: value}, err

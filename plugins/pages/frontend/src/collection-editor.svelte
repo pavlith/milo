@@ -85,7 +85,7 @@
     let locked = $derived(templateBusy || busy || blocked || !!draft || failed || missing || canonicalFailed);
     $effect(() => { const dirty = templateBusy || !!draft || busy && !!collection; untrack(() => onDirty(dirty)); });
     $effect(() => {
-        if (refreshPending && !busy && !draft && !blocked && !canonicalFailed) {
+        if (refreshPending && !templateBusy && !busy && !draft && !blocked && !canonicalFailed) {
             refreshPending = false;
             untrack(() => { void load(""); });
         }
@@ -241,12 +241,12 @@
         } catch { if (alive) navigationFailed = true; }
         finally { if (alive) { busy = false; await load(cursor); } }
     }
-    async function openRecordPage(row: CollectionRow, placement: RecordPagePlacement = "full") {
+    async function openRecordPage(row: CollectionRow, placement: RecordPagePlacement, viewId?: string) {
         if (locked || !collection) return;
         busy = true;
         navigationFailed = false;
         try {
-            if (alive) await documents.openRecordPage(row.id, placement);
+            if (alive) await documents.openRecordPage(row.id, placement, viewId);
         } catch { if (alive) navigationFailed = true; }
         finally { if (alive) { busy = false; await load(cursor); } }
     }
@@ -353,7 +353,7 @@
     <Toolbar aria-label={t("collections")}>
         <Button size="sm" variant="outline" disabled={busy} onclick={() => load("",true)}>{draft ? t("collectionReload") : t("reload")}</Button>
         {#if collection}
-            <TemplatePicker {client} {locale} {collection} disabled={locked} onChoose={(template)=>start({mode:"record",record:{id:resourceID(),revision:0,title:"",blockId:"",templateId:template?.id,templateRevision:template?.revision}})} onManage={()=>{managingTemplates=true;}}/>
+            <TemplatePicker {client} {locale} {collection} disabled={locked} onChoose={(template)=>start({mode:"record",record:{id:resourceID(),revision:0,title:"",blockId:"",templateId:template?.id,templateRevision:template?.revision}})} onManage={()=>{managingTemplates=true;}} {onChanged} onBusy={(value)=>{templateBusy=value;}}/>
             <Button size="sm" variant="outline" disabled={locked || collection.properties.length >= 32} onclick={() => start({mode:"property",id:resourceID(),name:"",kind:"text",create:true})}>{t("propertyNew")}</Button>
             <Button size="sm" variant="outline" disabled={locked} onclick={() => start({mode:"collection",title:collection!.title})}>{t("rename")}</Button>
             <Button size="sm" variant="outline" disabled={locked} onclick={() => start({mode:"delete",target:"collection"})}>{t("collectionDelete")}</Button>
@@ -522,7 +522,7 @@
     {/if}
     {#if collection && !failed && !missing && !viewBroken}
         <CollectionRenderer {collection} {rows} {config} {relations} {rollups} {counts} {computed} {locale}
-            renderTitle={editTitle} renderProperty={propertyValue} renderRelation={relationValue} {rowActions} {createInGroup} />
+            renderTitle={editTitle} renderProperty={propertyValue} renderRelation={relationValue} rowActions={viewRowActions} {createInGroup} />
         {#if !rows.length && !busy}<p role="status">{t(view ? "viewNoResults" : "recordEmpty")}</p>{/if}
         <div class="controls">
             <Button size="sm" variant="outline" disabled={locked || !cursor} onclick={() => load("")}>{t("previous")}</Button>
@@ -547,15 +547,18 @@
 {#snippet relationValue(row: CollectionRow, relation: CollectionRelation, linked = false)}
     <Button size="sm" variant="ghost" disabled={locked} aria-label={row.title+" · "+relation.name+" · "+t("relationCount")} onclick={() => editLinks(row,relation)}>{(linked ? linkedCounts : counts)[row.id+":"+relation.id] ?? 0} · {t("relationCount")}</Button>
 {/snippet}
-{#snippet rowActions(row: CollectionRow)}
-    <RecordPageOpenMenu {locale} size="sm" disabled={locked} onOpen={(placement) => void openRecordPage(row,placement)} onDuplicate={() => void duplicateRecord(row)} />
+{#snippet viewRowActions(row: CollectionRow)}
+    {@render rowActions(row, viewModified ? undefined : baseView?.id)}
+{/snippet}
+{#snippet rowActions(row: CollectionRow, viewId?: string)}
+    <RecordPageOpenMenu {locale} size="sm" disabled={locked} onOpen={(placement) => void openRecordPage(row,placement,viewId)} onDuplicate={() => void duplicateRecord(row)} />
     {#if linkedRecordID !== row.id}<Button size="sm" variant="ghost" disabled={locked} onclick={() => { linkedRecordID = row.id; }}>{t("relationOpen")}</Button>{/if}
     {#if row.blockId}<Button size="sm" variant="ghost" disabled={busy} onclick={() => openBlock(row)}>{t("openBlock")}</Button>{/if}
     <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",target:"record",row})}>{t("recordDelete")}</Button>
 {/snippet}
 
 {#snippet createInGroup(field:string,value:CellValue)}
- {#if collection}<TemplatePicker {client} {locale} collection={collection} disabled={locked} onChoose={(template)=>start({mode:"record",record:{id:resourceID(),revision:0,title:field==="title"?String(value??""):"",blockId:"",templateId:template?.id,templateRevision:template?.revision,changes:field&&field!=="title"?[{propertyId:field,value}]:[]}})} onManage={()=>{managingTemplates=true;}}/>{/if}
+ {#if collection}<TemplatePicker {client} {locale} collection={collection} disabled={locked} onChoose={(template)=>start({mode:"record",record:{id:resourceID(),revision:0,title:field==="title"?String(value??""):"",blockId:"",templateId:template?.id,templateRevision:template?.revision,changes:field&&field!=="title"?[{propertyId:field,value}]:[]}})} onManage={()=>{managingTemplates=true;}} {onChanged} onBusy={(value)=>{templateBusy=value;}}/>{/if}
 {/snippet}
 <style>
     .collection-page { display: flex; flex-direction: column; gap: var(--milo-space-2); padding: var(--milo-space-3); min-width: 0; height: 100%; overflow: auto; }

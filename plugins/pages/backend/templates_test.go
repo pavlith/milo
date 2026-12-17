@@ -251,7 +251,7 @@ func TestTemplateCloneRemapsInternalReferences(t *testing.T) {
 			t.Fatal("missing mapped/external reference: " + expected)
 		}
 	}
-	opts, err := s.PageContext(ctx, documentID{ID: nd})
+	opts, err := s.PageContext(ctx, PageContextRequest{ID: nd})
 	must(t, err)
 	if !opts.Options.Wide || !opts.Options.Small || opts.Options.Icon != "📘" || opts.Options.Locked || opts.Options.Favorite {
 		t.Fatal("presentation clone mismatch")

@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"encoding/json"
+	"sort"
 	"strings"
 
 	"github.com/pavlith/milo/sdk/go/local"
@@ -19,6 +20,86 @@ type referenceSearch struct {
 	Search string `json:"search"`
 }
 
+func (s *Store) searchResources(ctx context.Context, query protocol.Query) ([]protocol.Result, error) {
+	if query.Limit < 1 {
+		return nil, local.Invalid()
+	}
+	if ref, err := protocol.ParseResourceRef(query.Query); err == nil && ref.Owner == ID &&
+		(ref.Type == "block" || ref.Type == "record" || ref.Type == "document") {
+		item, action, err := s.referenceTarget(ctx, ref.Type, ref.ID)
+		if err != nil {
+			return nil, err
+		}
+		if action == nil {
+			return []protocol.Result{}, nil
+		}
+		if ref.Type == "document" {
+			if recordID, ok := strings.CutPrefix(action.Args["resource"], "record:"); ok {
+				ref.Type, ref.ID = "record", recordID
+			}
+		}
+		return []protocol.Result{{ID: ref.ID, Title: item.Name, Resource: ref.URI(), Action: action}}, nil
+	}
+	pages, err := s.listPages(ctx, ListRequest{Search: query.Query}, true)
+	if err != nil {
+		return nil, err
+	}
+	term := strings.TrimSpace(query.Query)
+	var records []referenceMatch
+	if term == "" {
+		records, err = s.recordTitleMatches(ctx, term)
+	} else {
+		records, err = s.referenceMatches(ctx, referenceSearch{Type: "record", Search: term})
+	}
+	if err != nil {
+		return nil, err
+	}
+	results := make([]protocol.Result, 0, len(pages.Items)+len(records))
+	add := func(kind, id, title, route string) {
+		ref := protocol.ResourceRef{Owner: ID, Type: kind, ID: id}
+		results = append(results, protocol.Result{ID: id, Title: title, Resource: ref.URI(),
+			Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": route}}})
+	}
+	for _, page := range pages.Items {
+		add("document", page.ID, page.Title, page.ID)
+	}
+	for _, record := range records {
+		add("record", record.ID, record.Name, recordEditorResource(record.ID))
+	}
+	sort.Slice(results, func(i, j int) bool {
+		a, b := strings.ToLower(results[i].Title), strings.ToLower(results[j].Title)
+		if a != b {
+			return a < b
+		}
+		return results[i].Resource < results[j].Resource
+	})
+	return results[:min(query.Limit, len(results))], nil
+}
+
+func (s *Store) recordTitleMatches(ctx context.Context, term string) ([]referenceMatch, error) {
+	return s.readReferenceMatches(ctx, `SELECT r.id,r.title FROM collection_records r
+ JOIN collections c ON c.id=r.collection_id
+ WHERE r.deleted=0 AND c.deleted=0 AND instr(r.title_key,?)>0
+ ORDER BY r.title_key,r.id LIMIT ?`, term)
+}
+
+func (s *Store) readReferenceMatches(ctx context.Context, query, term string) ([]referenceMatch, error) {
+	rows, err := s.QueryContext(ctx, query, strings.ToLower(term), pageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []referenceMatch{}
+	for rows.Next() {
+		var item referenceMatch
+		if err := rows.Scan(&item.ID, &item.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
 // Reference resolution is read-only. The canonical record route materializes its body only on open.
 func (s *Store) referenceTarget(ctx context.Context, kind, id string) (referenceMatch, *protocol.Reference, error) {
 	if !local.ValidID(id) {
@@ -33,16 +114,20 @@ func (s *Store) referenceTarget(ctx context.Context, kind, id string) (reference
 			return referenceMatch{}, nil, err
 		}
 		title = item.Title
-		action.Args["resource"], err = s.documentEditorResource(ctx,id)
-		if err != nil { return referenceMatch{},nil,err }
+		action.Args["resource"], err = s.documentEditorResource(ctx, id)
+		if err != nil {
+			return referenceMatch{}, nil, err
+		}
 	case "block":
 		item, err := s.BlockMetadata(ctx, id)
 		if err != nil || item == nil {
 			return referenceMatch{}, nil, err
 		}
 		title = item.Title
-		action.Args["resource"], err = s.documentEditorResource(ctx,item.DocumentID)
-		if err != nil { return referenceMatch{},nil,err }
+		action.Args["resource"], err = s.documentEditorResource(ctx, item.DocumentID)
+		if err != nil {
+			return referenceMatch{}, nil, err
+		}
 		action.Args["anchor"] = item.ID
 	case "collection":
 		item, err := s.CollectionMetadata(ctx, id)
@@ -102,43 +187,26 @@ func (s *Store) referenceMatches(ctx context.Context, req referenceSearch) ([]re
 		// Exact addresses only; never search or export block body text.
 		return items, nil
 	case "document", "collection":
-		list := s.List
-		if req.Type == "collection" {
-			list = s.ListCollections
+		var page Page
+		var err error
+		if req.Type == "document" {
+			page, err = s.listPages(ctx, ListRequest{Search: term}, true)
+		} else {
+			page, err = s.ListCollections(ctx, ListRequest{Search: term})
 		}
-		page, err := list(ctx, ListRequest{Search: term})
 		if err != nil {
 			return nil, err
 		}
 		for _, item := range page.Items {
 			items = append(items, referenceMatch{ID: item.ID, Name: item.Title})
 		}
-	case "record", "view":
-		query := `SELECT r.id,r.title FROM collection_records r
- JOIN collections c ON c.id=r.collection_id
- WHERE r.deleted=0 AND c.deleted=0 AND instr(r.title_key,?)>0
- ORDER BY r.title_key,r.id LIMIT ?`
-		if req.Type == "view" {
-			query = `SELECT v.id,v.title FROM collection_views v
+	case "record":
+		return s.recordTitleMatches(ctx, term)
+	case "view":
+		return s.readReferenceMatches(ctx, `SELECT v.id,v.title FROM collection_views v
  JOIN collections c ON c.id=v.collection_id
  WHERE v.deleted=0 AND c.deleted=0 AND instr(v.title_key,?)>0
- ORDER BY v.title_key,v.id LIMIT ?`
-		}
-		rows, err := s.QueryContext(ctx, query, strings.ToLower(term), pageSize)
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var item referenceMatch
-			if err := rows.Scan(&item.ID, &item.Name); err != nil {
-				return nil, err
-			}
-			items = append(items, item)
-		}
-		if err := rows.Err(); err != nil {
-			return nil, err
-		}
+ ORDER BY v.title_key,v.id LIMIT ?`, term)
 	}
 	return items, nil
 }
@@ -162,8 +230,9 @@ func searchReferences(kind string) func(*Store, context.Context, json.RawMessage
 
 func openReference(kind string) func(*Store, context.Context, json.RawMessage) (protocol.IntegrationResult, error) {
 	return func(s *Store, ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
-		var req documentID
-		if protocol.Decode(input, &req) != nil {
+		var req protocol.ResourceOpenRequest
+		if protocol.Decode(input, &req) != nil || !req.ValidFor(ID, kind) ||
+			(req.Context != nil && (kind != "record" || req.Context.Type != "view" || !local.ValidID(req.Context.ID))) {
 			return protocol.IntegrationResult{}, local.Invalid()
 		}
 		_, action, err := s.referenceTarget(ctx, kind, req.ID)
@@ -172,6 +241,21 @@ func openReference(kind string) func(*Store, context.Context, json.RawMessage) (
 		}
 		if action == nil {
 			return protocol.IntegrationResult{}, local.Unavailable()
+		}
+		if req.Context != nil {
+			view, err := s.ViewMetadata(ctx, req.Context.ID)
+			if err != nil {
+				return protocol.IntegrationResult{}, err
+			}
+			if view != nil {
+				record, err := s.RecordMetadata(ctx, req.ID)
+				if err != nil {
+					return protocol.IntegrationResult{}, err
+				}
+				if record != nil && record.CollectionID == view.CollectionID {
+					action.Args["anchor"] = "view:" + view.ID
+				}
+			}
 		}
 		return protocol.IntegrationResult{Action: action}, nil
 	}

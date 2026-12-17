@@ -8,25 +8,32 @@ import (
 	"strconv"
 )
 
-// Record projections depend on schema/cells and independently saved page bodies.
-// Keep body edits out of collection revisions while pinning every knowledge read.
-func recordKnowledgeToken(ctx context.Context, tx interface {
+type recordKnowledgeReader interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
-}, id string) (string, error) {
+}
+
+func recordKnowledgeToken(ctx context.Context, reader recordKnowledgeReader, id string) (string, error) {
+	_, token, err := recordKnowledgeMetadata(ctx, reader, id)
+	return token, err
+}
+
+// Pin the title, schema/cells and independently saved body to one snapshot.
+func recordKnowledgeMetadata(ctx context.Context, reader recordKnowledgeReader, id string) (string, string, error) {
+	var title string
 	var collection, body int
-	err := tx.QueryRowContext(ctx, `SELECT c.revision,coalesce(d.revision,0)
+	err := reader.QueryRowContext(ctx, `SELECT r.title,c.revision,coalesce(d.revision,0)
  FROM collection_records r JOIN collections c ON c.id=r.collection_id
  LEFT JOIN record_pages p ON p.record_id=r.id
  LEFT JOIN documents d ON d.id=p.document_id AND d.deleted=0
- WHERE r.id=? AND r.deleted=0 AND c.deleted=0`, id).Scan(&collection, &body)
+ WHERE r.id=? AND r.deleted=0 AND c.deleted=0`, id).Scan(&title, &collection, &body)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	token := strconv.Itoa(collection)
 	if body > 0 {
-		token += ":" + strconv.Itoa(body) + ":p2"
+		token += ":" + strconv.Itoa(body)
 	}
-	return token, nil
+	return title, token + ":p3", nil
 }
 
 // Page text is owned by the record; embedded resources remain separately granted.
@@ -127,5 +134,16 @@ func (s *Store) ownedRecordPassages(ctx context.Context, req protocol.ResourceCo
 const recordProjectionSchema = `
 INSERT INTO knowledge_resource_changes(resource_type,resource_id)
  SELECT 'record',record_id FROM record_pages WHERE true
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
+`
+
+// Retire previously indexed body documents while keeping their canonical
+// records and blocks in the index.
+const canonicalRecordIndexSchema = `
+INSERT INTO knowledge_resource_changes(resource_type,resource_id)
+ SELECT 'document',document_id FROM record_pages WHERE true
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
+INSERT INTO knowledge_resource_changes(resource_type,resource_id)
+ SELECT 'record',id FROM collection_records WHERE deleted=0
  ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 `

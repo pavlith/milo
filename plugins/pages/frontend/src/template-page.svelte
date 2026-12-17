@@ -29,7 +29,7 @@
    if(alive){collection=c;template=value??undefined;relations=links;}
   }catch{if(alive)failed=true;}finally{if(alive)loading=false;}
  }
- async function edit(){if(dirty||saving||busy)return;await load();if(!failed){settings=true;bridge.setResourceDirty(true);}}
+ async function edit(){if(dirty||saving||busy||loading)return;await load();if(!failed&&template){settings=true;bridge.setResourceDirty(true);}}
  async function save(value:RecordTemplate){
   if(!collection||busy)return;busy=true;failed=false;
   try{await templates.save(collection,value);settings=false;bridge.setResourceDirty(false);version++;bridge.dataChanged();await load();}
@@ -39,14 +39,14 @@
 </script>
 <Toolbar aria-label={t("templates")}>
  <strong>{t("templateEditing")}</strong>
- <Button size="sm" variant="outline" disabled={dirty||saving||busy||settings} onclick={()=>collections.open(route!.collectionId).catch(()=>{failed=true;})}>{collection?.title??t("collectionOpen")}</Button>
- <Button size="sm" variant="outline" disabled={!template||dirty||saving||busy||settings} onclick={edit}>{t("templateDefaults")}</Button>
+ <Button size="sm" variant="outline" disabled={!route||loading||dirty||saving||busy||settings} onclick={()=>{if(route)void collections.open(route.collectionId).catch(()=>{failed=true;});}}>{collection?.title??t("collectionOpen")}</Button>
+ <Button size="sm" variant="outline" disabled={loading||!template||dirty||saving||busy||settings} onclick={edit}>{t("templateDefaults")}</Button>
 </Toolbar>
 {#if template?.diagnostics.length}<p role="alert">{t("templateStale")}</p>{/if}
 {#if loading}<LoadingState message={t("loading")}/>{/if}
-{#if failed}<ErrorState message={t("templateFailed")}/><Button disabled={busy} onclick={()=>void load()}>{t("reload")}</Button>{/if}
+{#if failed}<ErrorState message={t("templateFailed")}/>{#if !settings}<Button disabled={busy||loading} onclick={()=>void load()}>{t("reload")}</Button>{/if}{/if}
 {#if settings&&template&&collection}
- <TemplateSettings value={template} {collection} {relations} client={collections} {documents} {locale} {busy} onSave={(value)=>void save(value)} onCancel={()=>{settings=false;bridge.setResourceDirty(false);}}/>
+ <TemplateSettings value={template} {collection} {relations} client={collections} {documents} {locale} {busy} onSave={(value)=>void save(value)} onCancel={()=>{settings=false;bridge.setResourceDirty(false);if(failed)void load();}}/>
 {:else if !loading&&!failed&&route}
  {#key version}<Editor client={documents} {collections} {locale} resource={route.templateId} templateMode
  onResourceAnchor={bridge.onResourceAnchor} onDirty={(value,active=false)=>{dirty=value;saving=active;bridge.setResourceDirty(value||active);}}

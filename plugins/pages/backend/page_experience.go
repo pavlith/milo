@@ -71,8 +71,13 @@ type PageExperience struct {
     RecordID string `json:"recordId"`
     RecordNavigation *RecordPageNavigation `json:"recordNavigation,omitempty"`
 }
-func (s *Store) PageContext(ctx context.Context, req documentID) (*PageExperience,error) {
-    if !local.ValidID(req.ID) { return nil,local.Invalid() }
+type PageContextRequest struct {
+    ID string `json:"id"`
+    ViewID string `json:"viewId,omitempty"`
+}
+
+func (s *Store) PageContext(ctx context.Context, req PageContextRequest) (*PageExperience,error) {
+    if !local.ValidID(req.ID) || (req.ViewID!="" && !local.ValidID(req.ViewID)) { return nil,local.Invalid() }
     result:=PageExperience{Path:[]PageCrumb{}}
     o:=&result.Options
     err:=s.QueryRowContext(ctx,`SELECT coalesce(o.revision,0),coalesce(o.icon,''),coalesce(o.cover,''),coalesce(o.favorite,0),
@@ -92,7 +97,7 @@ func (s *Store) PageContext(ctx context.Context, req documentID) (*PageExperienc
     if err:=rows.Err();err!=nil{return nil,err}
     if err:=rows.Close();err!=nil{return nil,err}
     if result.RecordID!="" {
-        result.RecordNavigation,err=s.RecordNavigation(ctx,result.RecordID)
+        result.RecordNavigation,err=s.RecordNavigation(ctx,result.RecordID,req.ViewID)
         if err!=nil{return nil,err}
     }
     return &result,nil

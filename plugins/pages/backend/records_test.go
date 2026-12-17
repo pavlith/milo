@@ -69,7 +69,7 @@ func TestRecordLifecycle(t *testing.T) {
 	source := protocol.ResourceRef{Owner:ID,Type:"record",ID:row}
 	snapshot,revision,err := s.relationSnapshot(ctx,source,64)
 	must(t,err)
-	if revision!="5" || len(snapshot.Edges)!=2 || snapshot.Edges[0].Kind!="bound-to" || snapshot.Edges[1].Target.Owner!="pavlith.task" {
+	if revision!="5:p3" || len(snapshot.Edges)!=2 || snapshot.Edges[0].Kind!="bound-to" || snapshot.Edges[1].Target.Owner!="pavlith.task" {
 		t.Fatalf("record relations: %+v %s",snapshot,revision)
 	}
 	snapshot,revision,err=s.relationSnapshot(ctx,protocol.ResourceRef{Owner:ID,Type:"collection",ID:id},64)
@@ -84,7 +84,7 @@ func TestRecordLifecycle(t *testing.T) {
 	check(7,3,0)
 	snapshot,revision,err=s.relationSnapshot(ctx,source,64)
 	must(t,err)
-	if revision!="7" || len(snapshot.Edges)!=1 { t.Fatalf("schema removal: %+v",snapshot) }
+	if revision!="7:p3" || len(snapshot.Edges)!=1 { t.Fatalf("schema removal: %+v",snapshot) }
 	if _,err:=s.ReadCells(ctx,CellReadRequest{Ref:Ref{ID:id,Revision:6},RecordID:row});err==nil { t.Fatal("stale cell page accepted") }
 	must(t,s.DeleteRecord(ctx,RecordDeleteRequest{Ref:Ref{ID:id,Revision:7},RecordID:row,RecordRevision:3}))
 	got,err:=s.RecordMetadata(ctx,row)

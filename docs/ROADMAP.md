@@ -4,7 +4,7 @@
 
 ## Active work
 
-- Pages workspace P01–P12 builds on the Documents and Editor foundations. [Pages workspace roadmap](stages/plugins/pages.md)
+- Pages workspace P01–P12 builds on the Documents and Editor foundations. P03 includes collection templates, canonical record discovery and saved-view navigation. [Pages workspace roadmap](stages/plugins/pages.md)
 
 - AU04–AU06 add the Desktop Audio module, profile preferences, voice turns in the shared AI Assistant and managed local Whisper models. AU00 and AU07 cover regression and delivery checks. See [Audio](stages/desktop/audio.md) for completed checks and remaining physical-device and provider acceptance.
 

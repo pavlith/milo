@@ -3,8 +3,6 @@ package backend
 import (
 	"context"
 	"encoding/json"
-	"strings"
-	"sort"
 
 	milo "github.com/pavlith/milo/sdk/go"
 	"github.com/pavlith/milo/sdk/go/local"
@@ -144,48 +142,7 @@ func Handler() milo.Handler {
 				}
 				return results, nil
 			},
-			"search": func(s *Store, ctx context.Context, query protocol.Query) ([]protocol.Result, error) {
-				if query.Limit < 1 {
-					return nil, local.Invalid()
-				}
-				// Exact addresses resolve through the same provider as graph and AI citations.
-				if ref, err := protocol.ParseResourceRef(query.Query); err == nil && ref.Owner == ID &&
-                    (ref.Type == "block" || ref.Type == "record" || ref.Type == "document") {
-                    item, action, err := s.referenceTarget(ctx,ref.Type,ref.ID)
-                    if err != nil { return nil,err }
-                    if action == nil { return []protocol.Result{},nil }
-                    return []protocol.Result{{ID:item.ID,Title:item.Name,Resource:ref.URI(),Action:action}},nil
-                }
-                page, err := s.List(ctx, ListRequest{Search: query.Query})
-				if err != nil {
-					return nil, err
-				}
-				results := make([]protocol.Result, 0, len(page.Items))
-                seen := map[string]bool{}
-				for _, item := range page.Items {
-					ref := protocol.ResourceRef{Owner: ID, Type: "document", ID: item.ID}
-					resource,err:=s.documentEditorResource(ctx,item.ID)
-					if err!=nil { return nil,err }
-					if strings.HasPrefix(resource,"record:") { ref.Type,ref.ID="record",strings.TrimPrefix(resource,"record:") }
-					seen[ref.URI()]=true
-					results = append(results, protocol.Result{ID: ref.ID, Title: item.Title, Resource: ref.URI(),
-						Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": resource}}})
-				}
-                if strings.TrimSpace(query.Query)!="" {
-                    records,err:=s.referenceMatches(ctx,referenceSearch{Type:"record",Search:query.Query})
-                    if err!=nil{return nil,err}
-                    for _,item:=range records{
-                        ref:=protocol.ResourceRef{Owner:ID,Type:"record",ID:item.ID}
-                        if seen[ref.URI()]{continue}
-                        results=append(results,protocol.Result{ID:item.ID,Title:item.Name,Resource:ref.URI(),Action:&protocol.Reference{ID:ID+".open",Args:map[string]string{"resource":recordEditorResource(item.ID)}}})
-                    }
-                }
-                sort.Slice(results,func(i,j int)bool{
-                    a,b:=strings.ToLower(results[i].Title),strings.ToLower(results[j].Title)
-                    if a!=b{return a<b};return results[i].Resource<results[j].Resource
-                })
-                return results[:min(query.Limit,len(results))],nil
-            },
+			"search": (*Store).searchResources,
         },
     })
 }

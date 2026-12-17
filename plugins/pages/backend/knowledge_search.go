@@ -75,7 +75,7 @@ func (s *Store) ownedDocumentText(ctx context.Context, ref protocol.ResourceRef,
 	var revision int
 	var err error
 	if ref.Type == "document" {
-		err = s.QueryRowContext(ctx, `SELECT content,revision FROM documents WHERE id=? AND deleted=0`, ref.ID).Scan(&raw, &revision)
+		err = s.QueryRowContext(ctx, "SELECT content,revision FROM documents WHERE id=? AND deleted=0 AND "+standaloneDocument, ref.ID).Scan(&raw, &revision)
 	} else {
 		blockID = ref.ID
 		err = s.QueryRowContext(ctx, `SELECT d.content,d.revision,`+blockLiveViewID+` FROM document_blocks b JOIN documents d ON d.id=b.document_id`+blockLiveViewJoin+`
@@ -179,7 +179,8 @@ func extractOwnedText(raw json.RawMessage, blockID string, structure bool, maxBy
 }
 
 // The collection revision pins both record cells and property definitions.
-// Read only live text properties, excluding references and computed rollups.
+// Include scalar values and the owning collection title. Linked resources
+// are discovered through graph relations and fetched under their own grants.
 func (s *Store) searchRecordText(ctx context.Context, req protocol.ResourceSearchContentRequest) (string, bool, error) {
 	tx, err := s.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -193,21 +194,34 @@ func (s *Store) searchRecordText(ctx context.Context, req protocol.ResourceSearc
 	if token != req.Revision {
 		return "", false, local.Unavailable()
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT p.name,cc.value FROM collection_cells cc JOIN collection_properties p
+	var collectionTitle string
+	if err := tx.QueryRowContext(ctx, `SELECT c.title FROM collection_records r JOIN collections c ON c.id=r.collection_id
+ WHERE r.id=?`, req.Ref.ID).Scan(&collectionTitle); err != nil {
+		return "", false, err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT p.name,p.kind,cc.value FROM collection_cells cc JOIN collection_properties p
  ON p.id=cc.property_id AND p.collection_id=cc.collection_id
- WHERE cc.record_id=? AND p.deleted=0 AND p.kind='text' ORDER BY p.position,p.id LIMIT ?`, req.Ref.ID, maxCollectionProperties)
+ WHERE cc.record_id=? AND p.deleted=0 AND p.kind<>'reference' ORDER BY p.position,p.id LIMIT ?`, req.Ref.ID, maxCollectionProperties)
 	if err != nil {
 		return "", false, err
 	}
 	defer rows.Close()
 	text := projectionText{maxBytes: protocol.MaxSearchContentBytes}
+	text.append(collectionTitle + "\n")
 	for rows.Next() {
-		var name, raw, value string
-		if err := rows.Scan(&name, &raw); err != nil {
+		var name, kind, raw string
+		if err := rows.Scan(&name, &kind, &raw); err != nil {
 			return "", false, err
 		}
-		if err := json.Unmarshal([]byte(raw), &value); err != nil {
+		normalized, err := NormalizeCellValue(kind, json.RawMessage(raw))
+		if err != nil {
 			return "", false, err
+		}
+		value := string(normalized)
+		if kind == "text" || kind == "date" {
+			if err := json.Unmarshal(normalized, &value); err != nil {
+				return "", false, err
+			}
 		}
 		text.append(name + ": " + value + "\n")
 		if text.partial {

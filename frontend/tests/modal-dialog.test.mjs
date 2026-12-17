@@ -147,13 +147,15 @@ test("Pages record peek routes share the existing editor and host close protecti
     assert.equal(beside.editorPlacement, "beside");
     assert.equal(beside.acceptsArguments, true);
     assert.equal(center.acceptsArguments, true);
-    assert.equal(manifest.contributes.dialogs.find(dialog => dialog.id === center.dialog).resource,true);
+    const dialog = manifest.contributes.dialogs.find(dialog => dialog.id === center.dialog);
+    assert.equal(dialog.resource, true);
+    assert.equal(dialog.reuseEditor, normal.editor);
     const app = read("plugins/pages/frontend/src/app.svelte");
     assert.match(app, /record-page-dialog"[\s\S]*?<Editor[^>]*\bpeek\b/);
     assert.match(app, /bridge\.setDialogStatus\(dirty, saving\)/);
     assert.doesNotMatch(app, /<Dialog\.Root\b/);
     const editor = read("plugins/pages/frontend/src/editor.svelte");
-    assert.match(editor, /disabled=\{!cleanPage\}[^\n]*client\.open\(ref!\.id\)/);
+    assert.match(editor, /disabled=\{!cleanPage \|\| !experience\?\.recordId\}[^\n]*openNeighbor\(experience\.recordId\)/);
     assert.match(editor, /busy \|\| checkpointing \|\| embedDrafts > 0 \|\| propertyEditing \|\| materializing\)\)/);
     for (const path of ["collection-editor.svelte","embedded-collection.svelte"]) {
         assert.match(read("plugins/pages/frontend/src/"+path), /<RecordPageOpenMenu\b/);

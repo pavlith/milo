@@ -10,7 +10,7 @@ func TestPageExperienceAndRecovery(t *testing.T){
     id,folder,copyID,token:=strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32),strings.Repeat("d",32)
     must(t,s.CreateTreeEntry(ctx,TreeCreateRequest{ID:folder,Kind:"folder",Title:"Folder"}))
     must(t,s.CreateTreeEntry(ctx,TreeCreateRequest{ID:id,Parent:folder,Kind:"page",Title:"Page"}))
-    p,err:=s.PageContext(ctx,documentID{ID:id});must(t,err)
+    p,err:=s.PageContext(ctx,PageContextRequest{ID:id});must(t,err)
     if len(p.Path)!=2||p.Path[0].ID!=folder||p.Options.Revision!=0{t.Fatalf("context: %+v",p)}
     must(t,s.SetPageOptions(ctx,SetPageOptionsRequest{ID:id,PageOptions:PageOptions{Favorite:true,Wide:true,Locked:true,Icon:"📄"}}))
     if s.Save(ctx,SaveRequest{Ref:Ref{ID:id,Revision:1},Title:"Blocked",Content:json.RawMessage(empty)})==nil{t.Fatal("locked save accepted")}
@@ -21,7 +21,7 @@ func TestPageExperienceAndRecovery(t *testing.T){
     must(t,s.DuplicatePage(ctx,DuplicatePageRequest{Ref:Ref{ID:id,Revision:1},NewID:copyID,Title:"Copy"}))
     a,err:=s.Get(ctx,id);must(t,err);b,err:=s.Get(ctx,copyID);must(t,err)
     if string(a.Content)==string(b.Content){t.Fatal("copied block IDs")}
-    p,err=s.PageContext(ctx,documentID{ID:copyID});must(t,err)
+    p,err=s.PageContext(ctx,PageContextRequest{ID:copyID});must(t,err)
     if p.Parent!=folder||!p.Options.Wide||p.Options.Locked||p.Options.Favorite{t.Fatalf("duplicate: %+v",p)}
     if !validRecoveryHeader(Ref{ID:id,Revision:1},"") || validRecoveryHeader(Ref{ID:id,Revision:1},"bad\nname") {t.Fatal("draft title policy")}
     h:=BeginWrite{Ref:Ref{ID:id,Revision:1},Transfer:token,Title:"Draft",Recovery:true}

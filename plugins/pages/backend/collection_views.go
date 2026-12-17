@@ -226,9 +226,13 @@ func (s *Store) GetView(ctx context.Context, req ViewReadRequest) (*CollectionVi
 	if err := checkCollectionRevision(ctx, tx, req.Ref); err != nil {
 		return nil, err
 	}
+	return readCollectionView(ctx, tx, req.ID, req.ViewID)
+}
+
+func readCollectionView(ctx context.Context, tx *sql.Tx, collectionID, viewID string) (*CollectionView, error) {
 	var item CollectionView
 	var raw string
-	err = tx.QueryRowContext(ctx, "SELECT "+columns+",config FROM collection_views WHERE id=? AND collection_id=? AND deleted=0", req.ViewID, req.ID).Scan(append(summaryArgs(&item.Summary), &raw)...)
+	err := tx.QueryRowContext(ctx, "SELECT "+columns+",config FROM collection_views WHERE id=? AND collection_id=? AND deleted=0", viewID, collectionID).Scan(append(summaryArgs(&item.Summary), &raw)...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -238,7 +242,7 @@ func (s *Store) GetView(ctx context.Context, req ViewReadRequest) (*CollectionVi
 	if len(raw) > maxViewConfigBytes || protocol.Decode([]byte(raw), &item.Config) != nil {
 		return nil, local.Invalid()
 	}
-	props, err := readProperties(ctx, tx, req.ID)
+	props, err := readProperties(ctx, tx, collectionID)
 	if err != nil {
 		return nil, err
 	}

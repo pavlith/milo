@@ -299,7 +299,7 @@
                 "titleKey": "treeNewFolder",
                 "compact": true
             },
-            {"id":"pavlith.document.record-page-dialog","title":"Record page","titleKey":"recordPageDialog","resource":true}
+            {"id":"pavlith.document.record-page-dialog","title":"Record page","titleKey":"recordPageDialog","resource":true,"reuseEditor":"pavlith.document.editor"}
         ],
         "searchProviders": [
             {

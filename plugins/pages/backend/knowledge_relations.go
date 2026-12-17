@@ -73,7 +73,7 @@ func (s *Store) relationSnapshot(ctx context.Context, ref protocol.ResourceRef, 
 	switch ref.Type {
 	case "document":
 		err = s.QueryRowContext(ctx, `SELECT id,content,revision FROM documents
- WHERE id=? AND deleted=0 AND blocks_indexed=1`, ref.ID).Scan(&id, &body, &revision)
+ WHERE id=? AND deleted=0 AND blocks_indexed=1 AND `+standaloneDocument, ref.ID).Scan(&id, &body, &revision)
 	case "block":
 		err = s.QueryRowContext(ctx, `SELECT d.id,d.content,d.revision,`+blockLiveViewID+` FROM document_blocks b
  JOIN documents d ON d.id=b.document_id`+blockLiveViewJoin+`

@@ -60,7 +60,7 @@ func TestDuplicateRecordCopiesCommittedContentAndLinks(t *testing.T){
 	if uri!=newURI{t.Fatalf("cell reference %s",uri)}
 	links,err:=s.ReadRelationLinks(ctx,RelationLinksRequest{Ref:Ref{ID:collection,Revision:10},RelationID:relation,RecordID:copyID});must(t,err)
 	if len(links)!=1||links[0]!=target{t.Fatalf("links: %v",links)}
-	pageContext,err:=s.PageContext(ctx,documentID{ID:copyBody});must(t,err)
+	pageContext,err:=s.PageContext(ctx,PageContextRequest{ID:copyBody});must(t,err)
 	if !pageContext.Options.Wide||!pageContext.Options.Small||pageContext.Options.Icon!="📄"||pageContext.Options.Favorite||pageContext.Options.Locked{t.Fatalf("copied options: %+v",pageContext.Options)}
 	incoming,err:=s.ReadRelationLinks(ctx,RelationLinksRequest{Ref:Ref{ID:collection,Revision:10},RelationID:relation,RecordID:target});must(t,err)
 	if len(incoming)!=1||incoming[0]!=record{t.Fatalf("incoming relation was rewritten: %v",incoming)}

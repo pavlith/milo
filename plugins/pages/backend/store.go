@@ -50,7 +50,7 @@ func (s *Store) Close() error {
 }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema, treeSchema, blockKindSchema, pageExperienceSchema, recordPageSchema, recordKnowledgeSchema, templateSchema, recordProjectionSchema)
+	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema, treeSchema, blockKindSchema, pageExperienceSchema, recordPageSchema, recordKnowledgeSchema, templateSchema, recordProjectionSchema, canonicalRecordIndexSchema)
 	if err != nil {
 		return nil, err
 	}
@@ -90,6 +90,9 @@ type SaveRequest struct {
 }
 
 const columns = "id,revision,title,created,updated"
+
+// Record bodies belong to the record projection and are omitted from page discovery.
+const standaloneDocument = "NOT EXISTS (SELECT 1 FROM record_pages WHERE document_id=documents.id)"
 
 func summaryArgs(s *Summary) []any {
 	return []any{&s.ID, &s.Revision, &s.Title, &s.Created, &s.Updated}
@@ -199,6 +202,10 @@ type Page struct {
 
 // List returns bounded metadata-only pages ordered by title and ID.
 func (s *Store) List(ctx context.Context, req ListRequest) (Page, error) {
+	return s.listPages(ctx, req, false)
+}
+
+func (s *Store) listPages(ctx context.Context, req ListRequest, standaloneOnly bool) (Page, error) {
 	if !local.TextOK(req.Search, 192) {
 		return Page{}, local.Invalid()
 	}
@@ -206,7 +213,11 @@ func (s *Store) List(ctx context.Context, req ListRequest) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	rows, err := s.QueryContext(ctx, "SELECT "+columns+`,title_key FROM documents WHERE deleted=0
+	where := " WHERE deleted=0"
+	if standaloneOnly {
+		where += " AND " + standaloneDocument
+	}
+	rows, err := s.QueryContext(ctx, "SELECT "+columns+`,title_key FROM documents`+where+`
  AND instr(title_key,?)>0 AND (title_key>? OR (title_key=? AND id>?))
  ORDER BY title_key,id LIMIT `+strconv.Itoa(pageSize+1), strings.ToLower(strings.TrimSpace(req.Search)), cursor.Key, cursor.Key, cursor.ID)
 	if err != nil {

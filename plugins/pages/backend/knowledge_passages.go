@@ -22,7 +22,7 @@ func (s *Store) ownedDocumentPassages(ctx context.Context, req protocol.Resource
 	var raw []byte
 	var revision int
 	if err := s.QueryRowContext(ctx, `SELECT content,revision FROM documents
- WHERE id=? AND deleted=0 AND blocks_indexed=1`, req.Ref.ID).Scan(&raw,&revision); err != nil {
+ WHERE id=? AND deleted=0 AND blocks_indexed=1 AND `+standaloneDocument, req.Ref.ID).Scan(&raw,&revision); err != nil {
 		return protocol.ResourceContent{}, err
 	}
 	if strconv.Itoa(revision) != req.Revision {

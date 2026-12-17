@@ -37,7 +37,7 @@
     let computed = $derived(Object.fromEntries(ready?.rollups.values.map(c => [c.recordId+":"+c.rollupId,c.value]) ?? []));
     $effect(() => { const dirty = templateBusy || !!draft || saving; untrack(() => onDirty(dirty)); });
     $effect(() => {
-        if (refreshPending && !disabled && !loading && !saving && !draft && !blocked) {
+        if (refreshPending && !templateBusy && !disabled && !loading && !saving && !draft && !blocked) {
             refreshPending = false;
             untrack(() => { void load(); });
         }
@@ -122,7 +122,7 @@
         saving = true;
         navigationFailed = false;
         try {
-            if (alive) await documents.openRecordPage(row.id, placement);
+            if (alive) await documents.openRecordPage(row.id, placement, ready.saved?.id);
         } catch { if (alive) navigationFailed = true; }
         finally { if (alive) { saving = false; await load(); } }
     }
@@ -149,7 +149,7 @@
         </div>
         <div class="actions">
             <Button size="xs" variant="ghost" disabled={loading || saving || disabled || (!!draft && !blocked)} onclick={() => load("",true)}>{blocked ? t("collectionReload") : t("reload")}</Button>
-            {#if ready}<TemplatePicker {client} {locale} collection={ready.collection} disabled={locked} onChoose={(template)=>start({mode:"record",record:{id:resourceID(),revision:0,title:"",blockId:"",templateId:template?.id,templateRevision:template?.revision}})} onManage={()=>{managingTemplates=true;}}/>{/if}
+            {#if ready}<TemplatePicker {client} {locale} collection={ready.collection} disabled={locked} onChoose={(template)=>start({mode:"record",record:{id:resourceID(),revision:0,title:"",blockId:"",templateId:template?.id,templateRevision:template?.revision}})} onManage={()=>{managingTemplates=true;}} {onChanged} onBusy={(value)=>{templateBusy=value;}}/>{/if}
             <Button size="xs" variant="outline" disabled={!snapshot || snapshot.status === "missing"} onclick={openCollection}>{t("collectionOpen")}</Button>
         </div>
     </header>
@@ -225,7 +225,7 @@
 
 
 {#snippet createInGroup(field:string,value:CellValue)}
- {#if ready?.collection}<TemplatePicker {client} {locale} collection={ready?.collection} disabled={locked} onChoose={(template)=>start({mode:"record",record:{id:resourceID(),revision:0,title:field==="title"?String(value??""):"",blockId:"",templateId:template?.id,templateRevision:template?.revision,changes:field&&field!=="title"?[{propertyId:field,value}]:[]}})} onManage={()=>{managingTemplates=true;}}/>{/if}
+ {#if ready?.collection}<TemplatePicker {client} {locale} collection={ready?.collection} disabled={locked} onChoose={(template)=>start({mode:"record",record:{id:resourceID(),revision:0,title:field==="title"?String(value??""):"",blockId:"",templateId:template?.id,templateRevision:template?.revision,changes:field&&field!=="title"?[{propertyId:field,value}]:[]}})} onManage={()=>{managingTemplates=true;}} {onChanged} onBusy={(value)=>{templateBusy=value;}}/>{/if}
 {/snippet}
 <style>
     .embed { border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; overflow: hidden; background: var(--background); }

@@ -17,7 +17,7 @@ export type TreeEntry = Ref & { parent: string; kind: TreeKind; title: string; h
 export type TreePage = { items: TreeEntry[]; next: string };
 export type PageOptions = { revision: number; icon: string; cover: string; favorite: boolean; wide: boolean; small: boolean; locked: boolean };
 export type RecordPageNeighbor = { id: string; title: string };
-export type RecordPageNavigation = { collectionId: string; collectionTitle: string; collectionRevision: number; previous: RecordPageNeighbor | null; next: RecordPageNeighbor | null };
+export type RecordPageNavigation = { collectionId: string; collectionTitle: string; collectionRevision: number; viewId?: string; previous: RecordPageNeighbor | null; next: RecordPageNeighbor | null };
 export type PageContext = { options: PageOptions; path: { id: string; kind: TreeKind; title: string }[]; treeRevision: number; parent: string; recordId: string; recordNavigation?: RecordPageNavigation };
 export type PageShortcut = { id: string; title: string; icon: string };
 export type RecoveryRef = { id: string; token: string };
@@ -46,7 +46,7 @@ function decode(value: string, expected: number) {
     return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
 
-import { recordPageAction, recordPageResource, recordPageID, type RecordPagePlacement } from "./record-page-navigation.ts";
+import { recordPageAction, recordPageResource, recordPageID, recordViewAnchor, type RecordPagePlacement } from "./record-page-navigation.ts";
 export type { RecordPagePlacement } from "./record-page-navigation.ts";
 
 export function documentClient(transport: OwnedTransport, dialog = false, template?: {collectionId:string;templateId:string}) {
@@ -122,7 +122,7 @@ export function documentClient(transport: OwnedTransport, dialog = false, templa
             await storage.mutate("template-draft-copy",{...collection,templateId:template.templateId,templateRevision:current?.revision??0,newTemplateId:id,title,token:draft.token});
             return id;
         },
-        pageContext: (id: string, signal?: AbortSignal) => query<PageContext | null>("page-context", { id }, signal),
+        pageContext: (id: string, signal?: AbortSignal, viewId?: string) => query<PageContext | null>("page-context", { id, viewId }, signal),
         pageParents: (id: string, search: string, after: string, signal?: AbortSignal) => query<{items: PageContext["path"]; next: string}>("page-parents", { id, search, after }, signal),
         pageShortcuts: (kind: "favorite" | "recent" | "draft", signal?: AbortSignal) => query<PageShortcut[]>("page-shortcuts", { kind }, signal),
         setPageOptions: (id: string, options: PageOptions) => mutate("page-options", { id, ...options }),
@@ -175,10 +175,14 @@ export function documentClient(transport: OwnedTransport, dialog = false, templa
             }
             return open("open", await editorResource(id));
         },
-        openRecordPage: (id: string, placement: RecordPagePlacement = "full") => {
-            if (!validResourceID(id)) throw Error("Invalid record page");
-            if (dialog) return openResourceReference(transport.integrations, {owner, type:"record", id});
-            return open(recordPageAction(placement), recordPageResource(id));
+        async openRecordPage(id: string, placement: RecordPagePlacement = "full", viewId?: string) {
+            const resource = recordPageResource(id);
+            const anchor = recordViewAnchor(viewId);
+            if (dialog) {
+                return openResourceReference(transport.integrations, { owner, type: "record", id }, undefined,
+                    viewId ? { owner, type: "view", id: viewId } : undefined);
+            }
+            return storage.invoke(recordPageAction(placement), {resource, anchor});
         },
         async openBlock(documentId: string, blockId: string) {
             if (!validResourceID(documentId) || !validResourceID(blockId)) throw Error("Invalid block");

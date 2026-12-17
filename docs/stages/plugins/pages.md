@@ -16,7 +16,7 @@ The Pages plugin owns its local SQLite database. Tiptap JSON is the document bod
 | --- | --- |
 | P01 Block editor | P01a block actions and stable range operations. P01b drag, clipboard, block selection and formatting UX. P01c rich blocks, media, code, math and table controls. P01d atomic cross-page transfers and resource reconciliation. |
 | P02 Page experience | P02a autosave, conflicts and draft recovery. P02b page title, navigation, presentation, favorites, recents and menus. |
-| P03 Records as pages | P03a–g record lifecycle, common editor, properties/relations/rollups, peek, navigation and cloning. P03h isolated record templates and default creation implemented; native acceptance pending. P03i knowledge integration and P03j final audit remain in progress. |
+| P03 Records as pages | P03a–g record lifecycle, common editor, properties, relations, rollups, Peek, navigation and cloning. P03h collection templates. P03i canonical discovery and verified retrieval. P03j saved-view navigation and regression coverage. See the acceptance status below. |
 | P04 Advanced properties | P04a typed values, configuration, defaults and conversions. P04b resource-backed editors and computed property presentation. |
 | P05 Database UI | P05a saved full-set queries. P05b unified toolbar, inline editing, bulk actions and board interactions. |
 | P06 Shared views | P06a table, board, list and gallery behavior. P06b calendar, timeline and charts. |
@@ -303,12 +303,6 @@ passage deduplication, approved citation anchors, preserving bindings and salvag
 an isolated checkpoint after template deletion. Recovery copies do not revive the
 deleted template or its deleted defaults.
 
-Remaining acceptance: saved-view navigation context (previous/next still use default
-collection order), global graph/search presentation of technically addressable body
-documents, complete UI scenario coverage and native desktop interaction acceptance.
-P03i/P03j and the overall P03 Definition of Done remain open.
-
-
 #### P03 verification on this increment
 
 `task ai:check BASE=8b4e7d55`, full `task linux:verify`, Pages Go tests/vet,
@@ -322,3 +316,38 @@ A bounded `task dev:x11` smoke run with isolated XDG config/data/cache directori
 built and activated development packages and reached desktop host started and
 Workbench ready before being stopped with SIGINT. This verifies startup, not
 manual visual/keyboard/interaction acceptance. Existing user profiles were not used.
+
+### P03i/P03j — Canonical discovery and saved-view navigation
+
+Schema 9 requeues body-document index entries for removal and live record entries
+for projection `p3`. The migration preserves document bodies, IDs and user data.
+Record body document IDs remain directly resolvable and open the canonical record
+editor. Only the record and its independent addressable blocks appear in Graph
+and Search discovery. Exact body addresses in Workbench Search return the Record
+URI. Materialized bodies remain available as internal block-move destinations.
+FTS now includes the owning collection title and supported scalar property values.
+Linked content continues to use separately approved graph and retrieval operations.
+
+Record pages opened from a saved standalone or embedded collection view carry
+its identity as a Workbench anchor. The same SQL filter and order drive collection
+pagination and previous/next navigation, including across page boundaries.
+The collection breadcrumb reopens the saved view, Center Peek hands it off to
+the editor, and the in-memory tab state keeps it when the surface remounts.
+Removed or invalid views fall back to collection order. A record filtered out
+by an edit has no adjacent records in that view. An unsaved view configuration
+uses the default collection navigation order.
+
+Opening a record beside an existing tab or in Center Peek focuses the existing
+editor if it is already open. Newly opened Center Peek dialogs use the shared
+editor and the existing dirty and saving close protection. The shared template
+picker offers direct creation. Failed metadata writes preserve the in-progress
+settings until the user cancels or resolves the failure.
+
+Regression coverage includes a schema-8 database with an existing materialized
+body, stale Graph and FTS candidates, exact body links, saved-view filters and
+cross-page sorting, dialog handoff, same-provider context validation, concurrent
+title edits, and single-editor reuse. Agent uses the existing approved workspace
+search, context, open-result and action tools. Explicit template creation still
+requires an observed template identity and revision. Full interactive acceptance,
+including accessibility and recovery scenarios, remains separate from automated
+contract coverage.

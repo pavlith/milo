@@ -76,14 +76,14 @@ func TestKnowledgeRollupsRequireAllCurrentDependencies(t *testing.T) {
 
 	dependency := func(record string) protocol.ResourceContentDependency {
 		return protocol.ResourceContentDependency{
-			Ref: protocol.ResourceRef{Owner: ID, Type: "record", ID: record}, Revision: strconv.Itoa(target.Revision),
+			Ref: protocol.ResourceRef{Owner: ID, Type: "record", ID: record}, Revision: strconv.Itoa(target.Revision) + ":p3",
 		}
 	}
 	read := func(budget int, deps ...protocol.ResourceContentDependency) protocol.ResourceContent {
 		t.Helper()
 		req := protocol.ResourceContentRequest{
 			Version: protocol.ResourceContentVersion, Ref: protocol.ResourceRef{Owner: ID, Type: "record", ID: row},
-			Revision: strconv.Itoa(source.Revision), MaxBytes: budget, Dependencies: deps,
+			Revision: strconv.Itoa(source.Revision) + ":p3", MaxBytes: budget, Dependencies: deps,
 		}
 		raw, err := json.Marshal(req)
 		must(t, err)

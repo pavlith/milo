@@ -28,13 +28,13 @@ func TestRecordPageLifecycle(t *testing.T) {
 	if missing!=nil { t.Fatal("retry created another body") }
 	root,err:=s.ListTree(ctx,TreeListRequest{});must(t,err)
 	if len(root.Items)!=0 { t.Fatal("record body leaked into workspace tree") }
-	context,err:=s.PageContext(ctx,documentID{ID:document});must(t,err)
+	context,err:=s.PageContext(ctx,PageContextRequest{ID:document});must(t,err)
 	if context==nil||context.RecordID!=record { t.Fatalf("page context: %+v",context) }
 	if s.MoveTreeEntry(ctx,TreeMoveRequest{Ref:Ref{ID:document,Revision:context.TreeRevision}})==nil { t.Fatal("record body moved independently") }
 
 	ref:=protocol.ResourceRef{Owner:ID,Type:"record",ID:record}
 	relations,revision,err:=s.relationSnapshot(ctx,ref,64);must(t,err)
-	if revision!="3:1:p2"||len(relations.Edges)!=1||relations.Edges[0].Target.Type!="block"||relations.Edges[0].Kind!="contains" { t.Fatalf("relations: %+v %s",relations,revision) }
+	if revision!="3:1:p3"||len(relations.Edges)!=1||relations.Edges[0].Target.Type!="block"||relations.Edges[0].Kind!="contains" { t.Fatalf("relations: %+v %s",relations,revision) }
 	must(t,s.Save(ctx,SaveRequest{Ref:Ref{ID:document,Revision:1},Title:"Renamed from page",Content:json.RawMessage(empty)}))
 	row,err:=s.RecordMetadata(ctx,record);must(t,err)
 	if row.Title!="Renamed from page"||row.Revision!=2||row.CollectionRevision!=4 { t.Fatalf("row: %+v",row) }
@@ -102,7 +102,7 @@ func TestRecordNavigationCanonicalAndReadOnly(t *testing.T) {
 	if action==nil||action.ID!=ID+".open"||action.Args["resource"]!=recordEditorResource(second){t.Fatalf("route: %+v",action)}
 	page,err:=s.RecordPageDocument(ctx,documentID{ID:second});must(t,err)
 	if page!=nil{t.Fatal("reference resolution allocated a body")}
-	nav,err:=s.RecordNavigation(ctx,second);must(t,err)
+	nav,err:=s.RecordNavigation(ctx,second,"");must(t,err)
 	if nav.CollectionID!=collection||nav.CollectionRevision!=4||nav.Previous.ID!=first||nav.Next.ID!=third {t.Fatalf("navigation: %+v",nav)}
 	must(t,s.EnsureRecordPage(ctx,EnsureRecordPageRequest{Ref:Ref{ID:collection,Revision:4},RecordID:second,RecordRevision:1,DocumentID:body}))
 	_,action,err=s.referenceTarget(ctx,"document",body);must(t,err)
@@ -111,10 +111,10 @@ func TestRecordNavigationCanonicalAndReadOnly(t *testing.T) {
 	must(t,s.QueryRowContext(ctx,"SELECT id FROM document_blocks WHERE document_id=? AND active=1 LIMIT 1",body).Scan(&block))
 	_,action,err=s.referenceTarget(ctx,"block",block);must(t,err)
 	if action.Args["resource"]!=recordEditorResource(second)||action.Args["anchor"]!=block{t.Fatalf("block route: %+v",action)}
-	context,err:=s.PageContext(ctx,documentID{ID:body});must(t,err)
+	context,err:=s.PageContext(ctx,PageContextRequest{ID:body});must(t,err)
 	if context.RecordNavigation==nil||context.RecordNavigation.Next.ID!=third{t.Fatalf("context: %+v",context)}
 	must(t,s.DeleteRecord(ctx,RecordDeleteRequest{Ref:Ref{ID:collection,Revision:5},RecordID:third,RecordRevision:1}))
-	nav,err=s.RecordNavigation(ctx,second);must(t,err)
+	nav,err=s.RecordNavigation(ctx,second,"");must(t,err)
 	if nav.Next!=nil||nav.Previous.ID!=first {t.Fatalf("deleted neighbor: %+v",nav)}
 }
 
@@ -129,4 +129,42 @@ func TestConcurrentRecordPageMaterialization(t *testing.T){
  var count int;must(t,s.QueryRowContext(ctx,"SELECT count(*) FROM record_pages WHERE record_id=?",r).Scan(&count));if count!=1{t.Fatal("multiple record pages")}
  must(t,s.QueryRowContext(ctx,"SELECT count(*) FROM documents").Scan(&count));if count!=1{t.Fatal("orphan document after concurrent ensure")}
  must(t,s.QueryRowContext(ctx,"SELECT revision FROM collections WHERE id=?",c).Scan(&count));if count!=3{t.Fatal("idempotent ensure churned collection revision")}
+}
+
+func TestConcurrentRecordAndBodyTitleEdits(t *testing.T) {
+	ctx := t.Context()
+	store, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer store.Close()
+	collection, record, document := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32)
+	must(t, store.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: collection}, Title: "Projects"}))
+	must(t, store.SaveRecord(ctx, RecordSaveRequest{Ref: Ref{ID: collection, Revision: 1}, RecordID: record, Title: "Original"}))
+	must(t, store.EnsureRecordPage(ctx, EnsureRecordPageRequest{Ref: Ref{ID: collection, Revision: 2},
+		RecordID: record, RecordRevision: 1, DocumentID: document}))
+	original, err := store.Get(ctx, document)
+	must(t, err)
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	go func() {
+		<-start
+		results <- store.SaveRecord(ctx, RecordSaveRequest{Ref: Ref{ID: collection, Revision: 3},
+			RecordID: record, RecordRevision: 1, Title: "Row edit"})
+	}()
+	go func() {
+		<-start
+		results <- store.Save(ctx, SaveRequest{Ref: original.Ref, Title: "Page edit", Content: original.Content})
+	}()
+	close(start)
+	first, second := <-results, <-results
+	if (first == nil) == (second == nil) {
+		t.Fatalf("expected exactly one title edit to commit: %v, %v", first, second)
+	}
+	row, err := store.RecordMetadata(ctx, record)
+	must(t, err)
+	body, err := store.Get(ctx, document)
+	must(t, err)
+	if row.Revision != 2 || row.CollectionRevision != 4 || body.Revision != 2 ||
+		row.Title != body.Title || (row.Title != "Row edit" && row.Title != "Page edit") {
+		t.Fatalf("record and page diverged after concurrent edits: %+v %+v", row, body.Summary)
+	}
 }

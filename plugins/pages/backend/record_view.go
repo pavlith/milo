@@ -14,8 +14,7 @@ import (
     "github.com/pavlith/milo/sdk/go/local"
 )
 
-// View specifications are read-only and use stable property IDs. Title is
-// the only synthetic field. A later stage can persist these specifications.
+// View specifications use stable property IDs. Title is the only synthetic field.
 type ViewFilter struct {
     Field string `json:"field"`
     Operator string `json:"operator"`
@@ -60,8 +59,34 @@ func (s *Store) ListRecordView(ctx context.Context, req RecordViewRequest) (Reco
     if err != nil { return RecordPage{}, err }
     defer tx.Rollback()
     if err := checkCollectionRevision(ctx, tx, req.Ref); err != nil { return RecordPage{}, err }
-    props, err := readProperties(ctx, tx, req.ID)
+    from, order, args, err := recordViewQuery(ctx, tx, req.ID, req.View)
     if err != nil { return RecordPage{}, err }
+    prefix, offset, err := viewCursor(req)
+    if err != nil { return RecordPage{}, err }
+    args = append(args, pageSize+1, offset)
+    rows, err := tx.QueryContext(ctx, "SELECT "+recordColumns+from+" ORDER BY "+order+" LIMIT ? OFFSET ?", args...)
+    if err != nil { return RecordPage{}, err }
+    defer rows.Close()
+    page := RecordPage{Items: []Record{}}
+    for rows.Next() {
+        var item Record
+        if err := rows.Scan(recordArgs(&item)...); err != nil { return RecordPage{}, err }
+        if len(page.Items) == pageSize {
+            page.Next = prefix + strconv.Itoa(offset+pageSize)
+            break
+        }
+        page.Items = append(page.Items,item)
+    }
+    if err := rows.Err(); err != nil { return RecordPage{}, err }
+    return page, rows.Close()
+}
+
+
+// recordViewQuery defines the exact membership and stable order shared by
+// collection pagination and record-page navigation.
+func recordViewQuery(ctx context.Context, tx *sql.Tx, collectionID string, view RecordViewSpec) (string, string, []any, error) {
+    props, err := readProperties(ctx, tx, collectionID)
+    if err != nil { return "", "", nil, err }
     kinds := map[string]string{"title":"text"}
     for _, prop := range props { kinds[prop.ID] = prop.Kind }
     expressions := map[string]string{"title":"r.title"}
@@ -80,68 +105,51 @@ func (s *Store) ListRecordView(ctx context.Context, req RecordViewRequest) (Reco
         return expr, kind, nil
     }
     where := " WHERE r.collection_id=? AND r.deleted=0 AND c.deleted=0"
-    args := []any{req.ID}
-    if filter := req.View.Filter; filter != nil {
+    args := []any{collectionID}
+    if filter := view.Filter; filter != nil {
         expr, kind, err := field(filter.Field)
-        if err != nil { return RecordPage{}, err }
+        if err != nil { return "", "", nil, err }
         switch filter.Operator {
         case "empty", "not-empty":
-            if len(filter.Value) != 0 && !bytes.Equal(bytes.TrimSpace(filter.Value), []byte("null")) { return RecordPage{}, local.Invalid() }
+            if len(filter.Value) != 0 && !bytes.Equal(bytes.TrimSpace(filter.Value), []byte("null")) { return "", "", nil, local.Invalid() }
             if filter.Operator == "empty" { where += " AND "+expr+" IS NULL" } else { where += " AND "+expr+" IS NOT NULL" }
         case "eq", "neq", "lt", "gt", "contains":
             value, err := NormalizeCellValue(kind, filter.Value)
-            if err != nil || string(value) == "null" { return RecordPage{}, local.Invalid() }
+            if err != nil || string(value) == "null" { return "", "", nil, local.Invalid() }
             if filter.Operator == "contains" {
-                if kind != "text" { return RecordPage{}, local.Invalid() }
+                if kind != "text" { return "", "", nil, local.Invalid() }
                 where += " AND instr("+expr+",json_extract(?,'$'))>0"
             } else {
                 if (filter.Operator == "lt" || filter.Operator == "gt") && kind != "number" && kind != "date" {
-                    return RecordPage{}, local.Invalid()
+                    return "", "", nil, local.Invalid()
                 }
                 operator := map[string]string{"eq":"=", "neq":"<>", "lt":"<", "gt":">"}[filter.Operator]
                 where += " AND "+expr+operator+"json_extract(?,'$')"
             }
             args = append(args, string(value))
-        default: return RecordPage{}, local.Invalid()
+        default: return "", "", nil, local.Invalid()
         }
     }
     var order []string
-    if req.View.Group != "" {
-        expr, _, err := field(req.View.Group)
-        if err != nil { return RecordPage{}, err }
+    if view.Group != "" {
+        expr, _, err := field(view.Group)
+        if err != nil { return "", "", nil, err }
         order = append(order, expr+" IS NULL", expr+" ASC")
     }
     seen := map[string]bool{}
-    for _, sort := range req.View.Sort {
+    for _, sort := range view.Sort {
         if seen[sort.Field] || (sort.Direction != "ascending" && sort.Direction != "descending") {
-            return RecordPage{}, local.Invalid()
+            return "", "", nil, local.Invalid()
         }
         seen[sort.Field] = true
         expr, _, err := field(sort.Field)
-        if err != nil { return RecordPage{}, err }
-        if sort.Field == req.View.Group { continue } // group order is fixed
+        if err != nil { return "", "", nil, err }
+        if sort.Field == view.Group { continue } // group order is fixed
         direction := " ASC"
         if sort.Direction == "descending" { direction = " DESC" }
         order = append(order, expr+" IS NULL", expr+direction)
     }
     order = append(order, "r.title_key ASC", "r.id ASC")
-    prefix, offset, err := viewCursor(req)
-    if err != nil { return RecordPage{}, err }
-    args = append(append(joinArgs, args...), pageSize+1, offset)
-    rows, err := tx.QueryContext(ctx, "SELECT "+recordColumns+" FROM collection_records r JOIN collections c ON c.id=r.collection_id"+
-        strings.Join(joins,"")+where+" ORDER BY "+strings.Join(order,",")+" LIMIT ? OFFSET ?", args...)
-    if err != nil { return RecordPage{}, err }
-    defer rows.Close()
-    page := RecordPage{Items: []Record{}}
-    for rows.Next() {
-        var item Record
-        if err := rows.Scan(recordArgs(&item)...); err != nil { return RecordPage{}, err }
-        if len(page.Items) == pageSize {
-            page.Next = prefix + strconv.Itoa(offset+pageSize)
-            break
-        }
-        page.Items = append(page.Items,item)
-    }
-    if err := rows.Err(); err != nil { return RecordPage{}, err }
-    return page, rows.Close()
+    from := " FROM collection_records r JOIN collections c ON c.id=r.collection_id"+strings.Join(joins,"")+where
+    return from, strings.Join(order,","), append(joinArgs,args...), nil
 }

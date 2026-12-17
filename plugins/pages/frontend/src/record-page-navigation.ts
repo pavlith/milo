@@ -17,6 +17,15 @@ export function recordPageResource(id: string): string {
     if (!/^[0-9a-f]{32}$/.test(id)) throw Error("Invalid record identity");
     return "record:" + id;
 }
+export const defaultRecordViewAnchor = "view:default";
+export function recordViewAnchor(viewId?: string): string {
+    if (viewId === undefined) return defaultRecordViewAnchor;
+    if (!/^[0-9a-f]{32}$/.test(viewId)) throw Error("Invalid view identity");
+    return "view:" + viewId;
+}
+export function recordViewID(anchor: string): string | undefined {
+    return /^view:([0-9a-f]{32})$/.exec(anchor)?.[1];
+}
 export function pageResourceAddress(owner: string, document: string, record?: string): string {
     return record ? `milo://${owner}/record/${record}` : `milo://${owner}/document/${document}`;
 }

@@ -5,6 +5,8 @@ import (
     "fmt"
     "strings"
     "testing"
+
+    "github.com/pavlith/milo/sdk/go/protocol"
 )
 
 func TestRecordViewQuery(t *testing.T) {
@@ -65,4 +67,71 @@ func TestRecordViewQuery(t *testing.T) {
     req.View.Group=""
     req.Revision--
     if _,err=s.ListRecordView(ctx,req);err==nil { t.Fatal("stale revision accepted") }
+}
+
+func TestSavedViewNavigationFiltersAndCrossesPages(t *testing.T) {
+    ctx := t.Context()
+    store, err := Open(ctx, t.TempDir())
+    must(t, err)
+    defer store.Close()
+    collection := Ref{ID: strings.Repeat("a", 32)}
+    viewID := strings.Repeat("b", 32)
+    must(t, store.SaveCollection(ctx, CollectionSaveRequest{Ref: collection, Title: "Projects"}))
+    collection.Revision++
+    for i := 1; i <= pageSize+2; i++ {
+        must(t, store.SaveRecord(ctx, RecordSaveRequest{
+            Ref: collection, RecordID: fmt.Sprintf("%032x", i), Title: fmt.Sprintf("Keep %02d", i),
+        }))
+        collection.Revision++
+    }
+    excluded := strings.Repeat("c", 32)
+    must(t, store.SaveRecord(ctx, RecordSaveRequest{Ref: collection, RecordID: excluded, Title: "Hidden"}))
+    collection.Revision++
+    query := RecordViewSpec{
+        Filter: &ViewFilter{Field: "title", Operator: "contains", Value: json.RawMessage(`"Keep"`)},
+        Sort: []ViewSort{{Field: "title", Direction: "descending"}},
+    }
+    must(t, store.SaveView(ctx, ViewSaveRequest{
+        ViewReadRequest: ViewReadRequest{Ref: collection, ViewID: viewID},
+        Title: "Descending", Config: CollectionViewConfig{Version: 1, Layout: "grid", Query: query},
+    }))
+    collection.Revision++
+    first, err := store.ListRecordView(ctx, RecordViewRequest{Ref: collection, View: query})
+    must(t, err)
+    second, err := store.ListRecordView(ctx, RecordViewRequest{Ref: collection, View: query, After: first.Next})
+    must(t, err)
+    selected := first.Items[len(first.Items)-1].ID
+    nav, err := store.RecordNavigation(ctx, selected, viewID)
+    must(t, err)
+    if nav.ViewID != viewID || nav.Previous == nil || nav.Previous.ID != first.Items[len(first.Items)-2].ID ||
+        nav.Next == nil || nav.Next.ID != second.Items[0].ID {
+        t.Fatalf("view order at page boundary: %+v", nav)
+    }
+    nav, err = store.RecordNavigation(ctx, excluded, viewID)
+    must(t, err)
+    if nav.ViewID != viewID || nav.Previous != nil || nav.Next != nil {
+        t.Fatalf("filtered out record has neighbors: %+v", nav)
+    }
+    args, err := json.Marshal(protocol.ResourceOpenRequest{
+        ID: selected, Context: &protocol.ResourceRef{Owner: ID, Type: "view", ID: viewID},
+    })
+    must(t, err)
+    opened, err := openReference("record")(store, ctx, args)
+    must(t, err)
+    if opened.Action.Args["anchor"] != "view:"+viewID || opened.Action.Args["resource"] != recordEditorResource(selected) {
+        t.Fatalf("view handoff changed the canonical route: %+v", opened.Action)
+    }
+    body, err := store.RecordPageDocument(ctx, documentID{ID: selected})
+    must(t, err)
+    if body != nil {
+        t.Fatal("navigation or reference resolution materialized a page")
+    }
+    must(t, store.DeleteView(ctx, ViewDeleteRequest{ViewReadRequest: ViewReadRequest{Ref: collection, ViewID: viewID}, ViewRevision: 1}))
+    nav, err = store.RecordNavigation(ctx, selected, viewID)
+    must(t, err)
+    fallback, err := store.RecordNavigation(ctx, selected, "")
+    must(t, err)
+    if nav.ViewID != "" || nav.Previous == nil || nav.Next == nil || *nav.Previous != *fallback.Previous || *nav.Next != *fallback.Next {
+        t.Fatalf("retired view did not restore default order: %+v", nav)
+    }
 }

@@ -32,6 +32,34 @@ test("template creation and default selection preserve collection and template C
 });
 
 import {documentClient} from "../src/client.ts";
+import { defaultRecordViewAnchor, recordViewAnchor, recordViewID } from "../src/record-page-navigation.ts";
+
+test("saved view travels as an anchor in each record placement and dialog handoff", async () => {
+    const record = "c".repeat(32), view = "d".repeat(32);
+    const actions = [], integrations = [];
+    const transport = {
+        invoke: async action => { actions.push(action); return true; },
+        query: async (id, args) => ({ id, args }),
+        integrations: { available: async () => true, open: async (...args) => { integrations.push(args); return true; } },
+    };
+    const client = documentClient(transport);
+    const anchor = recordViewAnchor(view);
+    for (const [placement, operation] of [["full", "open"], ["beside", "record-page-beside"], ["center", "record-page-center"]]) {
+        await client.openRecordPage(record, placement, view);
+        assert.deepEqual(actions.at(-1), {
+            id: "pavlith.document." + operation, args: { resource: "record:" + record, anchor },
+        });
+    }
+    await client.openRecordPage(record);
+    assert.equal(actions.at(-1).args.anchor, defaultRecordViewAnchor);
+    assert.equal(recordViewID(anchor), view);
+    assert.equal(recordViewID(defaultRecordViewAnchor), undefined);
+    assert.equal(recordViewID(anchor + ":extra"), undefined);
+    await assert.rejects(client.openRecordPage(record, "full", "invalid"));
+    await documentClient(transport, true).openRecordPage(record, "full", view);
+    assert.deepEqual(integrations[0][2], { id: record, context: { owner: "pavlith.document", type: "view", id: view } });
+    assert.deepEqual((await client.pageContext("e".repeat(32), undefined, view)).args, { id: "e".repeat(32), viewId: view });
+});
 test("template editor scopes body writes and recovery without ordinary page actions",async()=>{
  const queries=[],actions=[];
  const content={version:1,content:{type:"doc",content:[{type:"paragraph"}]}};

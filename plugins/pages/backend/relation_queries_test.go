@@ -40,7 +40,7 @@ func TestRelationQueriesAndGraph(t *testing.T) {
     seed:=protocol.ResourceRef{Owner:ID,Type:"record",ID:row}
     snapshot,revision,err:=s.relationSnapshot(ctx,seed,protocol.MaxPagedResourceEdges)
     must(t,err)
-    if revision!="6" || len(snapshot.Edges)!=2 || snapshot.Edges[0].Kind!="relation-"+relation || snapshot.Edges[1].Kind!="relation-"+second || snapshot.Edges[0].Target.ID!=linked { t.Fatalf("graph: %+v %s",snapshot,revision) }
+    if revision!="6:p3" || len(snapshot.Edges)!=2 || snapshot.Edges[0].Kind!="relation-"+relation || snapshot.Edges[1].Kind!="relation-"+second || snapshot.Edges[0].Target.ID!=linked { t.Fatalf("graph: %+v %s",snapshot,revision) }
     must(t,s.SaveRelation(ctx,RelationSaveRequest{Ref:src,RelationID:relation,RelationRevision:1,Name:"Renamed",TargetCollectionID:target,Cardinality:"one"}))
     src.Revision++
     snapshot,_,err=s.relationSnapshot(ctx,seed,protocol.MaxPagedResourceEdges)
