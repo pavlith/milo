@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 )
 
-// Raw HTML is intentionally private. No reader RPC or knowledge projection
-// reads this table until the sanitizer and safe content contract are ready.
+// Raw HTML remains private. The message reader sanitizes on every read;
+ // knowledge projections continue to use only verified cached plaintext.
 const mimeMigration = `CREATE TABLE message_mime (
 	message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
 	message_identifier TEXT NOT NULL DEFAULT '',

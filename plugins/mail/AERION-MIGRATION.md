@@ -50,7 +50,11 @@ Aerion source.
   MIME metadata cache (SQLite v4). Native implementation inspired by Aerion
   internal/sync/parse.go; no donor source copied. Existing v3 messages retain
   their previews; later on-demand hydration will populate missing MIME rows.
-- M04b–d — HTML sanitization, on-demand full content/attachments and CID handling.
+- M04b — strict parsed-tree HTML projection, allowlisted formatting, no URL-bearing
+  attributes, blocked images and links, bounded output, plaintext fallback and
+  shared sandboxed reader with deny-by-default CSP. Sanitizes on read; no raw HTML
+  in the reader or knowledge projection. Uses x/net/html v0.56.0, also used by Aerion.
+- M04c–d — on-demand full content/attachments and CID handling.
   Reference internal/email and internal/sync/parse.go.
 - M05 — search, message threading and remote folder operations.
 - M06 — SMTP compose, drafts, reply/forward, attachment sending and reliable

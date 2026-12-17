@@ -1,4 +1,8 @@
 {
+    "plainTextView": "Plain text",
+    "formattedView": "Formatted message",
+    "htmlResourcesBlocked": "Images and active links are blocked for privacy.",
+    "partialMessageBody": "Showing a partial cached message.",
     "removeFilter": "Remove filter",
     "resetFilters": "Reset filters",
     "mail": "Mail",

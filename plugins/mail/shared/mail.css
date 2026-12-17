@@ -282,3 +282,7 @@
 .mail-draft-list > li { min-width:0; }
 .mail-draft-item { display:grid; text-align:start; padding-inline-start:5px; }
 .mail-draft-item > .mail-muted { font-size:11px; }
+
+/* Isolated formatted message content; no remote resources or scripts. */
+.mail-html-controls { flex-wrap: wrap; gap: 8px; }
+.mail-html-frame { display: block; width: 100%; height: clamp(280px, 60vh, 640px); border: 0; background: transparent; }

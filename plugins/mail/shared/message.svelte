@@ -62,6 +62,11 @@
     });
     let sender = $derived(senderParts(message?.From ?? ""));
     let body = $state<HTMLParagraphElement>();
+    let plainText = $state(false);
+    let showHTML = $derived(!!message?.HTMLBody && !plainText);
+    // Only the backend's allowlisted fragment reaches srcdoc. The static
+    // policy is a second boundary; the sandbox grants no capabilities.
+    let htmlDocument = $derived(`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer"><style>html{color-scheme:light dark}body{font:15px/1.6 system-ui,sans-serif;margin:12px;overflow-wrap:anywhere}table{max-width:100%;border-collapse:collapse}td,th{padding:4px;vertical-align:top}pre{white-space:pre-wrap}blockquote{margin-inline:0;padding-inline-start:12px;border-inline-start:2px solid GrayText}</style></head><body>${message?.HTMLBody ?? ""}</body></html>`);
     let senderText = $state<HTMLElement>();
 
     function selectText(element: HTMLElement | undefined) {
@@ -291,7 +296,18 @@
                     {#snippet summary()}{@render messageMetadata(message!)}{/snippet}
                 </ContentHeader>
             {/if}
-            <p bind:this={body} class="mail-body">{message.TextBody || t("emptyBody")}</p>
+            {#if message.HTMLBody}
+                <div class="mail-chrome mail-flex mail-html-controls">
+                    <Button variant="outline" onclick={() => plainText = !plainText}>{t(showHTML ? "plainTextView" : "formattedView")}</Button>
+                    {#if message.BlockedImages || message.DisabledLinks}<span class="mail-muted">{t("htmlResourcesBlocked")}</span>{/if}
+                </div>
+            {/if}
+            {#if message.BodyPartial}<p class="mail-chrome mail-muted">{t("partialMessageBody")}</p>{/if}
+            {#if showHTML}
+                <iframe class="mail-html-frame" title={t("formattedView")} sandbox="" referrerpolicy="no-referrer" srcdoc={htmlDocument}></iframe>
+            {:else}
+                <p bind:this={body} class="mail-body">{message.TextBody || t("emptyBody")}</p>
+            {/if}
         </article>
     {:else if failed}
         <div class="mail-chrome mail-stack">
@@ -313,7 +329,7 @@
         <Button variant="ghost" disabled={contactBusy} onclick={openContact}>{t(contactFound ? "openContact" : "addContact")}</Button>
     {/if}
     <Button variant="ghost" onclick={() => selectText(senderText)} disabled={!message.From}>{t("selectSender")}</Button>
-    <Button variant="ghost" onclick={() => selectText(body)} disabled={!message.TextBody}>{t("selectText")}</Button>
+    <Button variant="ghost" onclick={() => selectText(body)} disabled={!message.TextBody || showHTML}>{t("selectText")}</Button>
 {/snippet}
 
 {#snippet messageMetadata(message: Message)}

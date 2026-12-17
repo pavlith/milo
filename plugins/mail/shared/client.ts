@@ -44,6 +44,10 @@ export interface Summary {
 
 export interface Message extends Summary {
     TextBody: string;
+    HTMLBody?: string;
+    BlockedImages?: number;
+    DisabledLinks?: number;
+    BodyPartial?: boolean;
 }
 
 export interface Draft {
