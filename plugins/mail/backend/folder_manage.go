@@ -74,8 +74,8 @@ func (s *Store) manageFolder(ctx context.Context, req folderMutation, credential
 			Scan(&name,&localValidity);err!=nil{return "",ErrMessageStale}
 	}
 	if credentials==nil{return "",ErrCredentialUnavailable}
-	password,err:=credentials.Get(ctx,req.account)
-	if err!=nil || len(password)==0{return "",ErrCredentialUnavailable}
+	password,err:=s.imapSecret(ctx,credentials,req.account,&config)
+	if err!=nil{return "",err}
 	client,release,err:=s.imapPool.acquire(ctx,req.account,config,string(password),roots)
 	if err!=nil{return "",err}
 	// A selected mailbox can change after RENAME/DELETE. Discard the

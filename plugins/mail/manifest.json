@@ -202,6 +202,12 @@
                 "title": "Edit draft attachment",
                 "titleKey": "attachments",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.mail.oauth-connect",
+                "title": "Connect OAuth account",
+                "titleKey": "oauthConnect",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [

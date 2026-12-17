@@ -101,6 +101,7 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 		},
 		Actions: map[string]func(context.Context, map[string]string) error{
 			ID + ".imap-add":      jobs.action(current, "add"),
+			ID + ".oauth-connect": jobs.oauthConnect(current),
 			ID + ".imap-update":   jobs.action(current, "update"),
 			ID + ".imap-password": jobs.action(current, "password"),
 			ID + ".imap-sync":     jobs.action(current, "sync"),
@@ -156,6 +157,10 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 			ID + ".attachment-read": attachmentFileRead(current),
 			ID + ".inline-image": inlineImageData(current),
 			ID + ".imap-accounts": listAccounts(true),
+			ID + ".oauth-providers": func(ctx context.Context,input json.RawMessage)(any,error){
+				if protocol.Decode(input,&struct{}{})!=nil{return nil,invalidInput()}
+				return availableOAuthProviders(),nil
+			},
 			ID + ".mailboxes":     listAccounts(false),
 			ID + ".draft": func(ctx context.Context, input json.RawMessage) (any, error) {
 				var req struct {

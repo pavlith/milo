@@ -149,6 +149,7 @@ func (j *accountJobs) action(current func() (*Store, error), kind string) func(c
 					return "", ErrIMAPSyncRunning
 				}
 				defer store.inboxSyncs.Delete(account)
+				if err:=store.requirePasswordAccount(ctx,account);err!=nil{return "",err}
 				if err := j.credentials.Set(ctx, account, []byte(password)); err != nil {
 					return "", ErrCredentialUnavailable
 				}
@@ -255,7 +256,7 @@ func (j *accountJobs) start(id, kind, account string, run func(context.Context) 
 	// background work. They must wait until its account lease is released.
 	backgroundDone := j.backgroundDone
 	var idleDone chan struct{}
-	if kind == "update" || kind == "password" {
+	if kind == "update" || kind == "password" || kind == "oauth" {
 		if watcher := j.idleWatchers[account]; watcher != nil {
 			watcher.retired = true
 			watcher.cancel()
@@ -266,7 +267,9 @@ func (j *accountJobs) start(id, kind, account string, run func(context.Context) 
 	if j.backgroundCancel != nil {
 		j.backgroundCancel()
 	}
-	ctx, cancel := context.WithTimeout(j.lifetime, 35*time.Second)
+	timeout:=35*time.Second
+	if kind=="oauth"{timeout=5*time.Minute}
+	ctx, cancel := context.WithTimeout(j.lifetime, timeout)
 	j.cancel = cancel
 	done := make(chan struct{})
 	j.done = done
@@ -305,7 +308,7 @@ func (j *accountJobs) start(id, kind, account string, run func(context.Context) 
 		if state == "done" || kind == "send" || kind == "folder" {
 			j.revision++
 		}
-		if state == "done" && (kind == "update" || kind == "password") {
+		if state == "done" && (kind == "update" || kind == "password" || kind == "oauth") {
 			j.resetAccountRetryLocked(account)
 			j.queueSyncLocked(account)
 		}
@@ -325,7 +328,7 @@ func (j *accountJobs) cancelSync(_ context.Context, args map[string]string) erro
 	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if (j.job.Kind == "sync" || j.job.Kind == "hydrate" || j.job.Kind == "attachment") && j.job.ID == args["job"] && j.cancel != nil {
+	if (j.job.Kind == "sync" || j.job.Kind == "hydrate" || j.job.Kind == "attachment" || j.job.Kind == "oauth") && j.job.ID == args["job"] && j.cancel != nil {
 		j.cancel()
 	}
 	return nil
@@ -340,6 +343,10 @@ func accountJobError(err error) (string, string) {
 		{ErrIMAPAccountExists, "duplicate"},
 		{ErrIMAPAccountMissing, "missing"},
 		{ErrCredentialUnavailable, "storageUnavailable"},
+		{ErrOAuthUnavailable,"oauthUnavailable"},
+		{ErrOAuthProtected,"oauthProtected"},
+		{ErrOAuthUnsupported,"oauthUnsupported"},
+		{ErrOAuthReconnect,"oauthReconnect"},
 		{ErrIMAPConnection, "tlsFailed"},
 		{ErrIMAPLogin, "loginFailed"},
 		{ErrIMAPInbox, "snapshotFailed"},

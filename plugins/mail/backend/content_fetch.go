@@ -65,10 +65,8 @@ func (s *Store) withContentSession(ctx context.Context, folder string, id int64,
 	if credentials == nil {
 		return ErrCredentialUnavailable
 	}
-	password, err := credentials.Get(ctx, v.account)
-	if err != nil || len(password) == 0 {
-		return ErrCredentialUnavailable
-	}
+	password, err := s.imapSecret(ctx,credentials,v.account,&v.config)
+	if err != nil {return err}
 	client, release, err := s.imapPool.acquire(ctx, v.account, v.config, string(password), roots)
 	if err != nil {
 		return err

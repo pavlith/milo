@@ -84,12 +84,13 @@ type Store struct {
 	db         *sql.DB
 	inboxSyncs sync.Map
 	imapPool *imapSessionPool
+	oauthMu sync.Mutex
 }
 
 // Open creates or opens a private Mail database within the host-assigned
 // plugin data directory. It does not import donor profiles or seed mail.
 func Open(ctx context.Context, dataDir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dataDir, "mail.sqlite", schema+indexChangesSchema, folderSyncMigration, condstoreMigration, mimeMigration, contentMigration, threadingMigration, mailSearchMigration, folderManagementMigration, submissionMigration, responseMigration, outgoingAttachmentMigration)
+	db, err := local.OpenSQLite(ctx, dataDir, "mail.sqlite", schema+indexChangesSchema, folderSyncMigration, condstoreMigration, mimeMigration, contentMigration, threadingMigration, mailSearchMigration, folderManagementMigration, submissionMigration, responseMigration, outgoingAttachmentMigration, oauthAccountMigration)
 	if err != nil {
 		return nil, err
 	}

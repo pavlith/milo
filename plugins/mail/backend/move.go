@@ -49,8 +49,8 @@ func (s *Store) moveMessage(ctx context.Context, source, destination string, id 
 		return err
 	}
 	if credentials == nil { return ErrCredentialUnavailable }
-	password, err := credentials.Get(ctx,account)
-	if err != nil || len(password)==0 { return ErrCredentialUnavailable }
+	password, err := s.imapSecret(ctx,credentials,account,&config)
+	if err != nil { return err }
 	if err := s.nativeMove(ctx,account,config,string(password),roots,name,target,validity,uid); err != nil { return err }
 	// Destination is not fabricated from the old UID. Its real UID and
 	// contents are discovered when the user synchronizes that folder.

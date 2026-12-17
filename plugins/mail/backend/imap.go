@@ -58,13 +58,11 @@ func (s *Store) syncMailbox(ctx context.Context, accountID, folderID string, cre
 	if credentials == nil {
 		return ErrCredentialUnavailable
 	}
-	password, err := credentials.Get(ctx, accountID)
+	password, err := s.imapSecret(ctx,credentials,accountID,&config)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if err != nil || len(password) == 0 {
-		return ErrCredentialUnavailable
-	}
+	if err != nil {return err}
 	name := inboxName
 	if folderID != "" {
 		var reset bool

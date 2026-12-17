@@ -180,13 +180,13 @@ func (j *accountJobs) startIdleSupervisorLocked(store *Store) {
 			}
 			candidates, err := store.idleCandidates(j.lifetime)
 			if err == nil {
-				j.refreshIdleWatchers(candidates)
+				j.refreshIdleWatchers(store,candidates)
 			}
 		}
 	}()
 }
 
-func (j *accountJobs) refreshIdleWatchers(candidates []idleCandidate) {
+func (j *accountJobs) refreshIdleWatchers(store *Store,candidates []idleCandidate) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.lifetime.Err() != nil || j.cancel != nil {
@@ -229,14 +229,12 @@ func (j *accountJobs) refreshIdleWatchers(candidates []idleCandidate) {
 			defer close(w.done)
 			defer w.cancel()
 			secretCtx, stop := context.WithTimeout(ctx, idleSetupTimeout)
-			password, err := j.credentials.Get(secretCtx, c.account)
+			password, err := store.imapSecret(secretCtx,j.credentials,c.account,&c.config)
 			stop()
 			if err == nil && len(password) != 0 {
 				err = watchIMAPIdle(ctx, c.config, string(password), nil, func() {
 					j.signalIdle(c.account, w)
 				})
-			} else {
-				err = ErrCredentialUnavailable
 			}
 			j.mu.Lock()
 			if j.idleWatchers[c.account] == w && !w.retired && ctx.Err() == nil {

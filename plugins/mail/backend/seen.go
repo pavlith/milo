@@ -97,10 +97,8 @@ func (s *Store) setMessageFlag(ctx context.Context, folder string, ids []int64, 
 		if credentials == nil {
 			return ErrCredentialUnavailable
 		}
-		password, err := credentials.Get(ctx, account)
-		if err != nil || len(password) == 0 {
-			return ErrCredentialUnavailable
-		}
+		password, err := s.imapSecret(ctx,credentials,account,&config)
+		if err != nil {return err}
 		if err := s.storeMessageFlag(ctx, account, config, string(password), roots, name, validity, uids, flag, enabled); err != nil {
 			return err
 		}

@@ -130,6 +130,7 @@ func (j *accountJobs) smtpSave(current func()(*Store,error))func(context.Context
 		s,err:=current();if err!=nil{return err}
 		return j.start(args["job"],"smtp",account,func(ctx context.Context)(string,error){
 			if j.credentials==nil{return "",ErrCredentialUnavailable}
+			if err:=s.requirePasswordAccount(ctx,account);err!=nil{return "",err}
 			var address string
 			if err:=s.db.QueryRowContext(ctx,"SELECT a.address FROM accounts a JOIN imap_accounts i ON i.account_id=a.id WHERE a.id=?",account).Scan(&address);err!=nil{return "",ErrSMTPConfig}
 			c,err:=normalizeIMAPConfig(IMAPConfig{Address:address,Host:args["host"],Port:uint16(port),Username:args["username"]})
@@ -157,7 +158,7 @@ func (j *accountJobs) sendDraft(current func()(*Store,error))func(context.Contex
 			d,err:=s.draft(ctx,id);if err!=nil||d.State!="draft"||d.Version!=version{return "",ErrSMTPConfig}
 			c,key,err:=s.smtpSettings(ctx,d.Account);if err!=nil{return "",ErrSMTPConfig}
 			if j.credentials==nil{return "",ErrCredentialUnavailable}
-			password,err:=j.credentials.Get(ctx,key);if err!=nil||len(password)==0{return "",ErrCredentialUnavailable}
+			password,err:=s.smtpSecret(ctx,j.credentials,d.Account,key,&c);if err!=nil{return "",err}
 			var from string
 			if err:=s.db.QueryRowContext(ctx,"SELECT address FROM accounts WHERE id=?",d.Account).Scan(&from);err!=nil{return "",ErrSMTPConfig}
 			messageID:=rand.Text()+"@milo.local"
