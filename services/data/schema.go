@@ -16,3 +16,36 @@ CREATE TABLE data_collections (
 );
 CREATE INDEX data_collections_owner ON data_collections(owner,id);
 `
+
+const registryMigration = `
+CREATE UNIQUE INDEX data_collections_owner_identity ON data_collections(owner,id);
+CREATE TABLE data_groups (
+ id TEXT PRIMARY KEY NOT NULL,
+ owner TEXT NOT NULL,
+ name TEXT NOT NULL,
+ name_key TEXT NOT NULL,
+ created INTEGER NOT NULL,
+ UNIQUE(owner,id),
+ UNIQUE(owner,name_key)
+);
+CREATE TABLE data_collection_groups (
+ owner TEXT NOT NULL,
+ collection_id TEXT PRIMARY KEY NOT NULL,
+ group_id TEXT NOT NULL,
+ FOREIGN KEY(owner,collection_id) REFERENCES data_collections(owner,id) ON DELETE CASCADE,
+ FOREIGN KEY(owner,group_id) REFERENCES data_groups(owner,id)
+);
+CREATE INDEX data_collection_groups_lookup ON data_collection_groups(owner,group_id,collection_id);
+CREATE TABLE data_fields (
+ collection_id TEXT NOT NULL REFERENCES data_collections(id) ON DELETE CASCADE,
+ id TEXT NOT NULL,
+ name TEXT NOT NULL,
+ name_key TEXT NOT NULL,
+ kind TEXT NOT NULL CHECK(kind IN ('text','number','checkbox','date','reference')),
+ required INTEGER NOT NULL CHECK(required IN (0,1)),
+ position INTEGER NOT NULL CHECK(position >= 0),
+ PRIMARY KEY(collection_id,id),
+ UNIQUE(collection_id,name_key),
+ UNIQUE(collection_id,position)
+);
+`

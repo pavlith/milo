@@ -20,7 +20,8 @@ var (
 	ErrUnavailable = errors.New("data service unavailable")
 	ErrInvalid     = errors.New("invalid data catalog request")
 	ErrNotFound    = errors.New("collection not found")
-	ErrConflict    = errors.New("collection already exists")
+	ErrConflict    = errors.New("data catalog entry already exists")
+	ErrRevision    = errors.New("collection revision conflict")
 )
 
 type Service struct {
@@ -43,7 +44,7 @@ func (s *Service) start(ctx context.Context, _ *lifecycle.Scope) error {
 	if !filepath.IsAbs(s.dir) || s.db != nil {
 		return ErrInvalid
 	}
-	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema)
+	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration)
 	if err != nil {
 		return err
 	}

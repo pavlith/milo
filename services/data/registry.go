@@ -1,0 +1,196 @@
+package data
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/pavlith/milo/sdk/go/local"
+)
+
+const MaxFields = 128
+
+type FieldKind string
+
+const (
+	FieldText      FieldKind = "text"
+	FieldNumber    FieldKind = "number"
+	FieldCheckbox  FieldKind = "checkbox"
+	FieldDate      FieldKind = "date"
+	FieldReference FieldKind = "reference"
+)
+
+type Field struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Kind     FieldKind `json:"kind"`
+	Required bool      `json:"required"`
+}
+
+type CollectionSchema struct {
+	Collection Collection `json:"collection"`
+	GroupID    string     `json:"groupId,omitempty"`
+	Fields     []Field    `json:"fields"`
+}
+
+func normalizedName(name string) (string, bool) {
+	name = strings.TrimSpace(name)
+	return name, name != "" && local.TextOK(name, 240) && !strings.ContainsFunc(name, unicode.IsControl)
+}
+
+func validKind(kind FieldKind) bool {
+	switch kind {
+	case FieldText, FieldNumber, FieldCheckbox, FieldDate, FieldReference:
+		return true
+	}
+	return false
+}
+
+// validatedFields returns a normalized copy; the caller's slice is unchanged.
+func validatedFields(fields []Field) ([]Field, error) {
+	if len(fields) > MaxFields {
+		return nil, ErrInvalid
+	}
+	result := make([]Field, len(fields))
+	ids, names := make(map[string]bool), make(map[string]bool)
+	for i, field := range fields {
+		name, ok := normalizedName(field.Name)
+		key := strings.ToLower(name)
+		if !ok || !local.ValidID(field.ID) || !validKind(field.Kind) || ids[field.ID] || names[key] {
+			return nil, ErrInvalid
+		}
+		ids[field.ID], names[key] = true, true
+		field.Name = name
+		result[i] = field
+	}
+	return result, nil
+}
+
+func collectionInTx(ctx context.Context, tx *sql.Tx, owner, id string) (Collection, error) {
+	c, err := readCollection(tx.QueryRowContext(ctx, "SELECT "+collectionColumns+" FROM data_collections WHERE owner=? AND id=?", owner, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Collection{}, ErrNotFound
+	}
+	return c, err
+}
+
+func schemaInTx(ctx context.Context, tx *sql.Tx, owner, id string) (CollectionSchema, error) {
+	c, err := collectionInTx(ctx, tx, owner, id)
+	if err != nil {
+		return CollectionSchema{}, err
+	}
+	out := CollectionSchema{Collection: c, Fields: make([]Field, 0)}
+	err = tx.QueryRowContext(ctx, "SELECT group_id FROM data_collection_groups WHERE owner=? AND collection_id=?", owner, id).Scan(&out.GroupID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return CollectionSchema{}, err
+	}
+	rows, err := tx.QueryContext(ctx, "SELECT id,name,kind,required FROM data_fields WHERE collection_id=? ORDER BY position", id)
+	if err != nil {
+		return CollectionSchema{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var field Field
+		if err := rows.Scan(&field.ID, &field.Name, &field.Kind, &field.Required); err != nil {
+			return CollectionSchema{}, err
+		}
+		out.Fields = append(out.Fields, field)
+	}
+	return out, rows.Err()
+}
+
+// GetSchema returns metadata and fields from one consistent transaction.
+func (s *Service) GetSchema(ctx context.Context, owner, id string) (CollectionSchema, error) {
+	if !validOwner(owner) || !local.ValidID(id) {
+		return CollectionSchema{}, ErrInvalid
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if !s.running() {
+		return CollectionSchema{}, ErrUnavailable
+	}
+	var out CollectionSchema
+	err := local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
+		var err error
+		out, err = schemaInTx(ctx, tx, owner, id)
+		return err
+	})
+	if err != nil {
+		return CollectionSchema{}, err
+	}
+	return out, nil
+}
+
+// ReplaceSchema replaces metadata atomically using the expected revision.
+// This stage has no physical record tables; DS03 must coordinate schema
+// changes with DDL in this same transaction before storing any records.
+func (s *Service) ReplaceSchema(ctx context.Context, owner, id string, revision int64, groupID string, fields []Field) (CollectionSchema, error) {
+	if !validOwner(owner) || !local.ValidID(id) || revision < 1 || (groupID != "" && !local.ValidID(groupID)) {
+		return CollectionSchema{}, ErrInvalid
+	}
+	normalized, err := validatedFields(fields)
+	if err != nil {
+		return CollectionSchema{}, err
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if !s.running() {
+		return CollectionSchema{}, ErrUnavailable
+	}
+	var out CollectionSchema
+	err = local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
+		c, err := collectionInTx(ctx, tx, owner, id)
+		if err != nil {
+			return err
+		}
+		if c.Revision != revision {
+			return ErrRevision
+		}
+		if groupID != "" {
+			var exists bool
+			if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM data_groups WHERE owner=? AND id=?)", owner, groupID).Scan(&exists); err != nil {
+				return err
+			}
+			if !exists {
+				return ErrNotFound
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM data_fields WHERE collection_id=?", id); err != nil {
+			return err
+		}
+		for position, field := range normalized {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO data_fields(collection_id,id,name,name_key,kind,required,position)
+ VALUES(?,?,?,?,?,?,?)`, id, field.ID, field.Name, strings.ToLower(field.Name), field.Kind, field.Required, position); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM data_collection_groups WHERE owner=? AND collection_id=?", owner, id); err != nil {
+			return err
+		}
+		if groupID != "" {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO data_collection_groups(owner,collection_id,group_id) VALUES(?,?,?)", owner, id, groupID); err != nil {
+				return err
+			}
+		}
+		result, err := tx.ExecContext(ctx, "UPDATE data_collections SET revision=revision+1,updated=? WHERE owner=? AND id=? AND revision=?", time.Now().UnixMilli(), owner, id, revision)
+		if err != nil {
+			return err
+		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return ErrRevision
+		}
+		out, err = schemaInTx(ctx, tx, owner, id)
+		return err
+	})
+	if err != nil {
+		return CollectionSchema{}, err
+	}
+	return out, nil
+}

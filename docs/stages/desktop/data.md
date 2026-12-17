@@ -20,3 +20,17 @@ Temphia source.
 
 Verification: `go test ./services/data ./services/system`; desktop host
 lifecycle: `go test ./desktop` in the supported native build environment.
+
+## DS02 — Dynamic Schema Registry
+
+Schema version 2 adds owner-scoped groups, optional collection group membership
+and ordered, stable field identities. The trusted Go API exposes CreateGroup,
+ListGroups, GetSchema and ReplaceSchema. ReplaceSchema is an atomic
+compare-and-swap on the collection revision, including group membership and
+field metadata. Cross-owner group references are rejected in the API and by
+composite foreign keys. Collection names remain unique per owner.
+
+Initial field kinds match Pages (text, number, checkbox, date, reference).
+Field values and physical record tables do not exist yet. DS03 must couple
+DDL and metadata changes in one transaction; DS04 expands field validation.
+No plugin or agent endpoint is exposed.
