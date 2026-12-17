@@ -21,10 +21,10 @@
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import { translator, type Locale } from "./i18n";
 
-    let { client, collections, locale, resource, onResourceAnchor, onDirty, onTitle, onChanged, onDataChanged, onCanonicalize, onClose }: {
-        client: DocumentClient; collections: CollectionClient; locale: Locale; resource: string;
+    let { client, collections, locale, resource, peek = false, onResourceAnchor, onDirty, onTitle, onChanged, onDataChanged, onCanonicalize, onClose }: {
+        client: DocumentClient; collections: CollectionClient; locale: Locale; resource: string; peek?: boolean;
         onResourceAnchor: (listener: (value: string, acknowledge: () => void) => void) => () => void;
-        onDirty: (value: boolean) => void; onTitle: (value: {en: string; ru: string}) => void;
+        onDirty: (value: boolean, saving?: boolean) => void; onTitle: (value: {en: string; ru: string}) => void;
         onChanged: () => void; onDataChanged: (listener: () => void) => () => void; onCanonicalize: (id: string) => Promise<boolean>; onClose: (resource: string) => Promise<boolean>;
     } = $props();
     let t = $derived(translator(locale));
@@ -106,7 +106,7 @@
         catch { copyFailed = true; }
     }
     async function pageAction(kind: "duplicate" | "child" | "move", destination = "") {
-        if (!cleanPage || !ref || !experience || experience.recordId) return;
+        if (peek || !cleanPage || !ref || !experience || experience.recordId) return;
         busy = true;
         experienceFailed = false;
         try {
@@ -318,7 +318,9 @@
 
     function validRecoveryTitle(name: string) { return !!name.trim() && new TextEncoder().encode(name.trim()).length <= 220 && !/\p{Cc}/u.test(name); }
     let validTitle = $derived(validRecoveryTitle(title));
-    $effect(() => onDirty(dirty || busy || checkpointing || embedDrafts > 0 || propertyEditing || !!recovery));
+    // Prevent modal dismissal during an in-flight write or nested draft.
+    $effect(() => onDirty(dirty || busy || checkpointing || embedDrafts > 0 || propertyEditing || !!recovery,
+        busy || checkpointing || embedDrafts > 0 || propertyEditing));
 
     // Persist a detached checkpoint earlier than the domain save. Editing
     // remains enabled; an intervening edit schedules a new snapshot.
@@ -477,7 +479,7 @@
         } finally { if (alive) busy = false; }
     }
     async function remove() {
-        if (!ref || ref.revision < 1 || busy || checkpointing || embedDrafts || propertyEditing || blocked || locked || recovery) return;
+        if (peek || !ref || ref.revision < 1 || busy || checkpointing || embedDrafts || propertyEditing || blocked || locked || recovery) return;
         busy = true;
         try {
             await client.remove(ref);
@@ -558,6 +560,9 @@
             </div>
         {/if}
         <Toolbar aria-label={t("title")}>
+            {#if peek}
+                <Button size="sm" variant="outline" disabled={!cleanPage} onclick={() => void client.open(ref!.id).catch(() => { experienceFailed = true; })}>{t("recordPageFull")}</Button>
+            {/if}
             {#if experience}
                 <DropdownMenu>
                     <DropdownMenuTrigger>
@@ -573,16 +578,16 @@
                         <DropdownMenuItem disabled={!locked && !cleanPage} onSelect={() => void options({locked: !locked})}>{t(locked ? "pageUnlock" : "pageLock")}</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => void copyPageLink()}>{t("pageCopyLink")}</DropdownMenuItem>
                         {#if experience.recordId}<DropdownMenuItem onSelect={() => void client.openReference("milo://"+owner+"/record/"+experience?.recordId).catch(() => { experienceFailed = true; })}>{t("relationOpen")}</DropdownMenuItem>{/if}
-                        <DropdownMenuItem disabled={!cleanPage || !!experience.recordId} onSelect={() => void pageAction("duplicate")}>{t("pageDuplicate")}</DropdownMenuItem>
-                        <DropdownMenuItem disabled={!cleanPage || !!experience.recordId} onSelect={() => void pageAction("child")}>{t("pageNewChild")}</DropdownMenuItem>
-                        <DropdownMenuItem disabled={!cleanPage || !!experience.recordId} onSelect={() => { pageMove = true; }}>{t("pageMoveTo")}</DropdownMenuItem>
-                        {#if experience.parent && !experience.recordId}<DropdownMenuItem disabled={!cleanPage} onSelect={() => void pageAction("move")}>{t("treeMoveRoot")}</DropdownMenuItem>{/if}
+                        <DropdownMenuItem disabled={peek || !cleanPage || !!experience.recordId} onSelect={() => void pageAction("duplicate")}>{t("pageDuplicate")}</DropdownMenuItem>
+                        <DropdownMenuItem disabled={peek || !cleanPage || !!experience.recordId} onSelect={() => void pageAction("child")}>{t("pageNewChild")}</DropdownMenuItem>
+                        <DropdownMenuItem disabled={peek || !cleanPage || !!experience.recordId} onSelect={() => { pageMove = true; }}>{t("pageMoveTo")}</DropdownMenuItem>
+                        {#if !peek && experience.parent && !experience.recordId}<DropdownMenuItem disabled={!cleanPage} onSelect={() => void pageAction("move")}>{t("treeMoveRoot")}</DropdownMenuItem>{/if}
                     </DropdownMenuContent>
                 </DropdownMenu>
             {/if}
             <Button size="sm" disabled={busy || checkpointing || !!embedDrafts || propertyEditing || blocked || !canSave || !validTitle || !editorReady || locked || !!recovery} onclick={save}>{t("save")}</Button>
             <Button size="sm" variant="outline" disabled={busy || checkpointing || !!embedDrafts || propertyEditing} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmReload.show(event.currentTarget)}>{t("reload")}</Button>
-            {#if ref.revision > 0 && experience && !experience.recordId}
+            {#if !peek && ref.revision > 0 && experience && !experience.recordId}
                 <Button size="sm" variant="outline" disabled={busy || checkpointing || !!embedDrafts || propertyEditing || blocked || locked || !!recovery} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("remove")}</Button>
             {/if}
             <span role="status">{busy ? t("saving") : dirty ? t("unsaved") : t("saved")}</span>

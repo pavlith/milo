@@ -20,7 +20,7 @@
 
 <Surface {onConnected}>
     {#snippet children(bridge, locale)}
-        {@const client = documentClient(bridge)}
+        {@const client = documentClient(bridge, bridge.surface.kind === "dialog")}
         {@const collections = collectionClient(bridge)}
         {#if bridge.surface.kind === "view"}
             <Sidebar {client} {locale} active={resources.find(item => item.id === owner + ".editor")?.resource}
@@ -33,6 +33,16 @@
                         bridge.completeDialog();
                     }} />
             </ModalLayout>
+        {:else if bridge.surface.kind === "dialog" && bridge.surface.id === owner + ".record-page-dialog" && bridge.surface.resource}
+            {@const resource = bridge.surface.resource}
+            {#key resource}
+                <Editor {client} {collections} {locale} {resource} peek
+                    onResourceAnchor={bridge.onResourceAnchor}
+                    onDirty={(dirty, saving = false) => bridge.setDialogStatus(dirty, saving)}
+                    onTitle={(value) => bridge.updateResourceTitles(owner + ".editor", resource, value)}
+                    onChanged={bridge.dataChanged} onDataChanged={bridge.onDataChanged}
+                    onCanonicalize={async () => false} onClose={async () => { bridge.requestDialogClose(); return true; }} />
+            {/key}
         {:else if bridge.surface.id === owner + ".collection-editor" && bridge.surface.resource}
             {#key bridge.surface.resource}
                 <CollectionEditor client={collections} documents={client} {locale} resource={bridge.surface.resource} onResourceAnchor={bridge.onResourceAnchor}

@@ -48,7 +48,9 @@ function decode(value: string, expected: number) {
     return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
 
-export function documentClient(transport: OwnedTransport) {
+export type RecordPagePlacement = "full" | "beside" | "center";
+
+export function documentClient(transport: OwnedTransport, dialog = false) {
     const { query, mutate, open } = ownedClient(owner, transport);
     const pageHeader = (id: string, signal?: AbortSignal) => query<Header | null>("read-header", { id }, signal);
     const subscribeResource = liveResourceLinks(transport.integrations);
@@ -118,7 +120,14 @@ export function documentClient(transport: OwnedTransport) {
         renameFolder: ({ id, revision }: Ref, title: string) => mutate("tree-rename", { id, revision, title }),
         moveTreeEntry: ({ id, revision }: Ref, parent: string) => mutate("tree-move", { id, revision, parent }),
         deleteFolder: ({ id, revision }: Ref) => mutate("tree-delete-folder", { id, revision }),
-        open: (id: string) => open("open", id),
+        open: (id: string) => dialog
+            ? openResourceReference(transport.integrations, {owner, type:"document", id}).then(() => {})
+            : open("open", id),
+        openRecordPage: (id: string, placement: RecordPagePlacement = "full") => {
+            if (!validResourceID(id)) throw Error("Invalid record page");
+            if (dialog) return openResourceReference(transport.integrations, {owner, type:"document", id}).then(() => {});
+            return open(placement === "beside" ? "record-page-beside" : placement === "center" ? "record-page-center" : "open", id);
+        },
         async openBlock(documentId: string, blockId: string) {
             if (!validResourceID(documentId) || !validResourceID(blockId)) throw Error("Invalid block");
             if (!await transport.invoke({ id: owner + ".open", args: { resource: documentId, anchor: blockId } })) throw Error("Block unavailable");
@@ -143,6 +152,10 @@ export function documentClient(transport: OwnedTransport) {
         async openReference(uri: string, signal?: AbortSignal) {
             const ref = parseResourceRef(uri);
             if (!ref) throw Error("Invalid reference");
+            if (dialog) {
+                await openResourceReference(transport.integrations, ref, signal);
+                return;
+            }
             if (ref.owner === owner && ref.type === "document" && validResourceID(ref.id)) {
                 const item = await query<Header | null>("read-header", { id: ref.id }, signal);
                 if (!item || item.id !== ref.id) throw Error("Document unavailable");

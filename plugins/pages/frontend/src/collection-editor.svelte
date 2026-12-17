@@ -12,7 +12,7 @@
     import { ResourceLink } from "@milo-platform/view/resources";
     import { resourceID, validResourceID } from "@milo-platform/plugin-ui/workspace";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
-    import { owner, type DocumentClient, type Summary } from "./client";
+    import { owner, type RecordPagePlacement, type DocumentClient, type Summary } from "./client";
     import { propertyKinds, type Collection, type CollectionClient, type CollectionProperty, type PropertyKind, type CellValue, type RecordWrite, type CollectionViewConfig, type CollectionRelation, type RelationCount, type Rollup, type RollupDefinition, type RollupValue } from "./collections";
     import { recordCellValue, applyRecordMutation } from "./collection-mutations";
     import { readCollectionPage, readReferencedRecord, type CollectionRow } from "./collection-page";
@@ -224,14 +224,14 @@
         navigationFailed = false;
         try { await documents.openReference(uri); } catch { if (alive) navigationFailed = true; }
     }
-    async function openRecordPage(row: CollectionRow) {
+    async function openRecordPage(row: CollectionRow, placement: RecordPagePlacement = "full") {
         if (locked || !collection) return;
         busy = true;
         navigationFailed = false;
         try {
             const page = await client.openRecordPage(collection, row);
             onChanged();
-            if (alive) await documents.open(page);
+            if (alive) await documents.openRecordPage(page, placement);
         } catch { if (alive) navigationFailed = true; }
         finally { if (alive) { busy = false; await load(cursor); } }
     }
@@ -533,6 +533,8 @@
 {/snippet}
 {#snippet rowActions(row: CollectionRow)}
     <Button size="sm" variant="ghost" disabled={locked} onclick={() => void openRecordPage(row)}>{t("recordPageOpen")}</Button>
+    <Button size="sm" variant="ghost" disabled={locked} onclick={() => void openRecordPage(row,"beside")}>{t("recordPageBeside")}</Button>
+    <Button size="sm" variant="ghost" disabled={locked} onclick={() => void openRecordPage(row,"center")}>{t("recordPageCenter")}</Button>
     {#if linkedRecordID !== row.id}<Button size="sm" variant="ghost" disabled={locked} onclick={() => { linkedRecordID = row.id; }}>{t("relationOpen")}</Button>{/if}
     {#if row.blockId}<Button size="sm" variant="ghost" disabled={busy} onclick={() => openBlock(row)}>{t("openBlock")}</Button>{/if}
     <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",target:"record",row})}>{t("recordDelete")}</Button>

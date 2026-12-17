@@ -69,6 +69,8 @@
                 "acceptsArguments": true,
                 "editor": "pavlith.document.editor"
             },
+            {"id":"pavlith.document.record-page-beside","title":"Open beside","titleKey":"recordPageBeside","acceptsArguments":true,"editor":"pavlith.document.editor","editorPlacement":"beside"},
+            {"id":"pavlith.document.record-page-center","title":"Open in center","titleKey":"recordPageCenter","acceptsArguments":true,"dialog":"pavlith.document.record-page-dialog"},
             {
                 "id": "pavlith.document.write-begin",
                 "title": "Save page",
@@ -285,7 +287,8 @@
                 "title": "New folder",
                 "titleKey": "treeNewFolder",
                 "compact": true
-            }
+            },
+            {"id":"pavlith.document.record-page-dialog","title":"Record page","titleKey":"recordPageDialog","resource":true}
         ],
         "searchProviders": [
             {

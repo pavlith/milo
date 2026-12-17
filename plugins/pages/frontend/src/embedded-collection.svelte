@@ -5,7 +5,7 @@
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import CollectionRenderer from "./collection-renderer.svelte";
     import { ResourceLink } from "@milo-platform/view/resources";
-    import type { DocumentClient } from "./client";
+    import type { DocumentClient, RecordPagePlacement } from "./client";
     import RelationPicker from "./relation-picker.svelte";
     import type { CollectionClient, CollectionProperty, CollectionRelation, CellValue } from "./collections";
     import type { CollectionRow } from "./collection-page";
@@ -99,14 +99,14 @@
         if (saving || blocked) return;
         draft = undefined; invalid = false; onDirty(false);
     }
-    async function openRecordPage(row: CollectionRow) {
+    async function openRecordPage(row: CollectionRow, placement: RecordPagePlacement = "full") {
         if (locked || !ready) return;
         saving = true;
         navigationFailed = false;
         try {
             const page = await client.openRecordPage(ready.collection, row);
             onChanged();
-            if (alive) await documents.open(page);
+            if (alive) await documents.openRecordPage(page, placement);
         } catch { if (alive) navigationFailed = true; }
         finally { if (alive) { saving = false; await load(); } }
     }
@@ -194,7 +194,9 @@
                         {/if}
                     {/snippet}
                     {#snippet renderRelation(row, relation)}<Button size="sm" variant="ghost" disabled={locked} onclick={() => editLinks(row,relation)}>{counts[row.id+":"+relation.id] ?? 0} · {t("relationCount")}</Button>{/snippet}
-                    {#snippet rowActions(row)}<Button size="xs" variant="ghost" disabled={locked} onclick={() => void openRecordPage(row)}>{t("recordPageOpen")}</Button><Button size="xs" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",row})}>{t("recordDelete")}</Button>{/snippet}
+                    {#snippet rowActions(row)}<Button size="xs" variant="ghost" disabled={locked} onclick={() => void openRecordPage(row)}>{t("recordPageOpen")}</Button>
+    <Button size="xs" variant="ghost" disabled={locked} onclick={() => void openRecordPage(row,"beside")}>{t("recordPageBeside")}</Button>
+    <Button size="xs" variant="ghost" disabled={locked} onclick={() => void openRecordPage(row,"center")}>{t("recordPageCenter")}</Button><Button size="xs" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",row})}>{t("recordDelete")}</Button>{/snippet}
                 </CollectionRenderer>
             </div>
         {:else}<p role="status">{t("viewNoResults")}</p>{/if}
