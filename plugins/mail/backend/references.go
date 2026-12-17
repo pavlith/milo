@@ -47,10 +47,16 @@ func messageReferences(current func() (*Store, error), open bool) func(context.C
 		if protocol.Decode(input, &req) != nil || len(req.Search) > 192 || strings.TrimSpace(req.Search) == "" {
 			return result, invalidInput()
 		}
-		term := strings.ToLower(strings.TrimSpace(req.Search))
-		rows, err := s.db.QueryContext(ctx, `SELECT id,substr(subject,1,160) FROM messages
- WHERE instr(milo_mail_lower(subject),?)>0 OR instr(milo_mail_lower(sender),?)>0
- ORDER BY received_at DESC,id DESC LIMIT 24`, term, term)
+		expression := mailSearchExpression(req.Search)
+		if expression == "" {
+			result.Value = json.RawMessage("[]")
+			return result, nil
+		}
+		// Resource pickers retain their metadata-only search boundary.
+		rows, err := s.db.QueryContext(ctx, `SELECT m.id,substr(m.subject,1,160)
+ FROM mail_fts JOIN messages m ON m.id=mail_fts.rowid
+ WHERE mail_fts MATCH ? ORDER BY bm25(mail_fts,5,3,2,2,1),m.received_at DESC,m.id DESC LIMIT 24`,
+			"{subject sender} : ("+expression+")")
 		if err != nil {
 			return result, err
 		}

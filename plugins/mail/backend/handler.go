@@ -88,6 +88,9 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 			}
 			return nil
 		},
+		Search: map[string]func(context.Context, protocol.Query) ([]protocol.Result, error){
+			ID + ".search": workbenchMailSearch(current),
+		},
 		Integrations: map[string]func(context.Context, json.RawMessage) (protocol.IntegrationResult, error){
 			ID + ".compose-recipient": jobs.composeRecipient(current),
 			ID + ".reference-search": messageReferences(current, false),

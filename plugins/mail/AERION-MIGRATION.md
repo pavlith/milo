@@ -74,7 +74,12 @@ Aerion source.
   conversation pages (20 items, up to 501 discovered members), shared
   expandable reader and existing message navigation. No subject-only merge,
   persistent synthetic thread resource, or cross-account grouping.
-- M05b–c — FTS5 search and remote folder operations.
+- M05b — SQLite external-content FTS5 (v7) with transactional triggers,
+  shared Unicode token boundaries, prefix queries, weighted BM25, ranked
+  folder/unified paging and plaintext snippets. Workbench search provider
+  returns canonical message references; resource picker retains metadata-only
+  matching. No private message body copied into the global graph index.
+- M05c — remote folder operations.
 - M06 — SMTP compose, drafts, reply/forward, attachment sending and reliable
   send reconciliation (never blindly retry ambiguous submission).
 - M07 — account authentication, OAuth and provider-specific discovery.
