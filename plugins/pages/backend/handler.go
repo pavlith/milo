@@ -136,8 +136,7 @@ func Handler() milo.Handler {
 				if query.Limit < 1 {
 					return nil, local.Invalid()
 				}
-				// Exact block-address discovery opens the canonical owning
-				// document editor, rather than a second editable copy.
+				// Exact addresses resolve through the same provider as graph and AI citations.
 				if ref, err := protocol.ParseResourceRef(query.Query); err == nil && ref.Owner == ID &&
                     (ref.Type == "block" || ref.Type == "record" || ref.Type == "document") {
                     item, action, err := s.referenceTarget(ctx,ref.Type,ref.ID)

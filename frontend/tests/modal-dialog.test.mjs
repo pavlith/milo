@@ -154,7 +154,7 @@ test("Pages record peek routes share the existing editor and host close protecti
     assert.doesNotMatch(app, /<Dialog\.Root\b/);
     const editor = read("plugins/pages/frontend/src/editor.svelte");
     assert.match(editor, /disabled=\{!cleanPage\}[^\n]*client\.open\(ref!\.id\)/);
-    assert.match(editor, /busy \|\| checkpointing \|\| embedDrafts > 0 \|\| propertyEditing\)\)/);
+    assert.match(editor, /busy \|\| checkpointing \|\| embedDrafts > 0 \|\| propertyEditing \|\| materializing\)\)/);
     for (const path of ["collection-editor.svelte","embedded-collection.svelte"]) {
         assert.match(read("plugins/pages/frontend/src/"+path), /<RecordPageOpenMenu\b/);
     }

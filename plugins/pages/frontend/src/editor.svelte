@@ -88,7 +88,7 @@
         if (!id || !ref?.revision) { experience = null; return; }
         try {
             const value = await client.pageContext(id, signal);
-            if (alive && !signal?.aborted && ref?.id === id) experience = value;
+            if (alive && !signal?.aborted && ref?.id === id) { experience = value; return value; }
         } catch { if (alive && !signal?.aborted) experienceFailed = true; }
     }
     async function options(changes: Partial<PageOptions>) {
@@ -451,11 +451,11 @@
                     assign({ id: stored.id, revision: stored.revision }, stored.title, {version: 1, content: normalized});
                     await canonicalize(stored.id);
                     await client.visitPage(stored.id).catch(() => {});
-                    await refreshExperience(request.signal);
-                    if (record && experience?.recordId !== record) throw Error("Record page owner changed");
+                    const context = await refreshExperience(request.signal);
+                    if (record && context?.recordId !== record) throw Error("Record page owner changed");
                     if (alive && !request.signal.aborted) onChanged();
                 } catch { ref = undefined; status = "unsupported"; }
-            } else if ((target.fresh && !persisted) || draft?.revision === 0) {
+            } else if (!record && ((target.fresh && !persisted) || draft?.revision === 0)) {
                 assign({ id: target.id, revision: 0 }, t("untitled"), emptyDocument());
             } else { ref = undefined; status = "missing"; }
             if (draft && alive && !request.signal.aborted) {
@@ -524,7 +524,7 @@
     function notifyEmbed() {
         for (const listener of embedListeners) listener();
         onChanged();
-        if (!loading) void refreshExperience();
+        if (!loading && !busy) void refreshExperience();
     }
     function mountResourceReference(element: HTMLElement, uri: string, label: string) {
         const component = mount(ResourceLink, {

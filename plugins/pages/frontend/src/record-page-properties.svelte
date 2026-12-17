@@ -138,7 +138,7 @@
     <div class="property-heading">
         <h2>{t("properties")}</h2>
         {#if snapshot}
-            <Button size="sm" variant="ghost" disabled={saving || relationLoading || !!draft} onclick={() => void openReference("milo://"+owner+"/collection/"+snapshot?.collection.id)}>{snapshot.collection.title}</Button>
+            <Button size="sm" variant="ghost" disabled={disabled || saving || relationLoading || !!draft} onclick={() => void openReference("milo://"+owner+"/collection/"+snapshot?.collection.id)}>{snapshot.collection.title}</Button>
         {/if}
         <Button size="sm" variant="ghost" disabled={loading || saving || relationLoading || !!draft} onclick={() => void load()}>{t("reload")}</Button>
     </div>
