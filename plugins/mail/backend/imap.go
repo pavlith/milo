@@ -112,7 +112,12 @@ func (s *Store) fetchMailbox(ctx context.Context, accountID string, config IMAPC
 		}
 		snapshot.folders = folders
 	}
-	selected, err := client.Select(name, &imap.SelectOptions{ReadOnly: true}).Wait()
+	condstore := client.Caps().Has(imap.CapCondStore)
+	selected, err := client.Select(name, &imap.SelectOptions{ReadOnly: true, CondStore: condstore}).Wait()
+	if err != nil && condstore && ctx.Err() == nil {
+		condstore = false
+		selected, err = client.Select(name, &imap.SelectOptions{ReadOnly: true}).Wait()
+	}
 	if err != nil || selected.UIDValidity == 0 {
 		return snapshot, ErrIMAPInbox
 	}
@@ -121,7 +126,7 @@ func (s *Store) fetchMailbox(ctx context.Context, accountID string, config IMAPC
 	if err != nil {
 		return inboxSnapshot{}, err
 	}
-	if err := s.reconcileCachedMessages(ctx, client, accountID, name, &snapshot, seen); err != nil {
+	if err := s.reconcileCachedMessages(ctx, client, accountID, name, &snapshot, seen, condstore, selected.HighestModSeq); err != nil {
 		return inboxSnapshot{}, err
 	}
 	return snapshot, nil

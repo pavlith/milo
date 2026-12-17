@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/emersion/go-imap/v2"
@@ -33,18 +34,22 @@ type folderSyncCheckpoint struct {
 	nextUID uint32
 	uidNext uint32
 	historyBeforeUID uint32
+	highestModSeq uint64
+	flagDeltaCycles int
 }
 
 func (s *Store) folderCheckpoint(ctx context.Context, account, name string, validity uint32) (folderSyncCheckpoint, error) {
 	var state folderSyncCheckpoint
-	err := s.db.QueryRowContext(ctx, `SELECT st.next_uid,st.uid_next,st.history_before_uid
+	var modSeq string
+	err := s.db.QueryRowContext(ctx, `SELECT st.next_uid,st.uid_next,st.history_before_uid,st.highest_modseq,st.flag_delta_cycles
 		FROM folder_sync_state st JOIN folders f ON f.id=st.folder_id
 		JOIN imap_accounts a ON a.account_id=f.account_id
 		WHERE f.account_id=? AND f.name=? AND f.uid_validity=? AND st.uid_validity=f.uid_validity
 		AND a.reset_inbox=0`, account, name, validity).
-		Scan(&state.nextUID, &state.uidNext, &state.historyBeforeUID)
+		Scan(&state.nextUID, &state.uidNext, &state.historyBeforeUID, &modSeq, &state.flagDeltaCycles)
 	if err == nil {
-		return state, nil
+		state.highestModSeq, err = strconv.ParseUint(modSeq, 10, 64)
+		return state, err
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return state, err
@@ -73,12 +78,13 @@ func (s *Store) folderCheckpoint(ctx context.Context, account, name string, vali
 
 func saveFolderCheckpoint(ctx context.Context, tx *sql.Tx, folder string, validity uint32, state folderSyncCheckpoint) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO folder_sync_state
-		(folder_id,uid_validity,next_uid,uid_next,history_before_uid,last_sync_at)
-		VALUES(?,?,?,?,?,?) ON CONFLICT(folder_id) DO UPDATE SET
+		(folder_id,uid_validity,next_uid,uid_next,history_before_uid,last_sync_at,highest_modseq,flag_delta_cycles)
+		VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(folder_id) DO UPDATE SET
 		uid_validity=excluded.uid_validity,next_uid=excluded.next_uid,
 		uid_next=excluded.uid_next,history_before_uid=excluded.history_before_uid,
-		last_sync_at=excluded.last_sync_at`,
-		folder, validity, state.nextUID, state.uidNext, state.historyBeforeUID, time.Now().Unix())
+		last_sync_at=excluded.last_sync_at,highest_modseq=excluded.highest_modseq,
+		flag_delta_cycles=excluded.flag_delta_cycles`,
+		folder, validity, state.nextUID, state.uidNext, state.historyBeforeUID, time.Now().Unix(), strconv.FormatUint(state.highestModSeq, 10), state.flagDeltaCycles)
 	return err
 }
 
