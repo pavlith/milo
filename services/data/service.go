@@ -19,9 +19,11 @@ const ID = "data"
 var (
 	ErrUnavailable = errors.New("data service unavailable")
 	ErrInvalid     = errors.New("invalid data catalog request")
-	ErrNotFound    = errors.New("collection not found")
+	ErrNotFound    = errors.New("data resource not found")
 	ErrConflict    = errors.New("data catalog entry already exists")
 	ErrRevision    = errors.New("collection revision conflict")
+	ErrRecordRevision = errors.New("record revision conflict")
+	ErrRecordSize = errors.New("record or batch exceeds value byte limit")
 	ErrValue = errors.New("invalid data field value")
 	ErrUnsafeSchema = errors.New("schema change would lose data or requires backfill")
 )

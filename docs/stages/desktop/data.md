@@ -61,3 +61,18 @@ Location is [longitude, latitude]. References and file fields accept canonical
 Milo resource URIs; existence, file kind and authorization are not checked yet.
 Select options are strings; removing an option in use is rejected. Formula,
 rollup and record CRUD remain future stages. No frontend or RPC is exposed.
+
+## DS05 — Record CRUD and Batch Operations
+
+Trusted Go callers can create, get, patch, delete and page through records.
+MutateRecords provides mixed atomic batches for one collection, at most 100
+distinct IDs. Writes check the schema revision and update/delete check the
+record revision. Values are keyed by stable field ID; omitted patch fields
+remain unchanged, explicit null clears optional values. Unknown fields and
+missing required values are rejected. SQL values are bound parameters.
+Individual records are bounded to 1 MiB of field IDs and JSON values and
+batches to 4 MiB (input and returned values separately). Lists are ID-ordered
+keyset pages with a value-byte budget. IDs are caller-provided stable hex
+identifiers; callers must not reuse deleted IDs (durable tombstones are not
+implemented yet). No schema migration, frontend or plugin RPC is introduced.
+References remain syntax-checked only until authorized resolution is added.

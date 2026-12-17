@@ -103,10 +103,14 @@ func EncodeValue(field Field, raw json.RawMessage) (any,error) {
 		var out bytes.Buffer
 		if json.Compact(&out,raw)!=nil { return fail() }; return out.String(),nil
 	case FieldMultiSelect,FieldMultiFile:
-		var values []string
-		if json.Unmarshal(raw,&values)!=nil || len(values)>MaxOptions { return fail() }
+		var items []*string
+		if json.Unmarshal(raw,&items)!=nil || len(items)>MaxOptions { return fail() }
+		values:=make([]string,0,len(items))
 		seen:=map[string]bool{}
-		for _, v:=range values {
+		for _, item:=range items {
+			if item==nil { return fail() }
+			v:=*item
+			values=append(values,v)
 			if seen[v] { return fail() }; seen[v]=true
 			if field.Kind==FieldMultiSelect {
 				if !hasOption(field,v) { return fail() }
