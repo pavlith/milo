@@ -218,18 +218,22 @@
 </div>
 
 {#snippet copyFields(current: Draft)}
-    <FormField label={t("cc")} disabled={locked}>
+    <div class="mail-stack">
+        <FormField label={t("cc")} disabled={locked}>
         {#snippet children(control)}<Input {...control} bind:value={current.cc} oninput={() => {edited();recipientEdited="cc";}} maxlength={512}/>{/snippet}
+    </FormField>
         {#if contactPickerAvailable && client.contactMail && !locked}
             <ContactRecipients api={client.contactMail} {t} value={current.cc} {mobile} active={recipientEdited==="cc"}
                 change={(value)=>{if(draft)draft.cc=value;recipientEdited=undefined;edited();}} />
         {/if}
-    </FormField>
-    <FormField label={t("bcc")} disabled={locked}>
+    </div>
+    <div class="mail-stack">
+        <FormField label={t("bcc")} disabled={locked}>
         {#snippet children(control)}<Input {...control} bind:value={current.bcc} oninput={() => {edited();recipientEdited="bcc";}} maxlength={512}/>{/snippet}
+    </FormField>
         {#if contactPickerAvailable && client.contactMail && !locked}
             <ContactRecipients api={client.contactMail} {t} value={current.bcc} {mobile} active={recipientEdited==="bcc"}
                 change={(value)=>{if(draft)draft.bcc=value;recipientEdited=undefined;edited();}} />
         {/if}
-    </FormField>
+    </div>
 {/snippet}

@@ -15,7 +15,8 @@
     "permissions": [
         "action.register",
         "action.invoke",
-        "data.query"
+        "data.query",
+        "integration.call"
     ],
     "localization": {
         "en": "locale/en.json",
@@ -79,6 +80,17 @@
                 "title": "Delete event",
                 "titleKey": "deleteEvent",
                 "acceptsArguments": true
+            }
+        ]
+    },
+    "capabilities": {
+        "requires": [
+            {
+                "id": "contacts.recipients",
+                "version": 1,
+                "operations": [
+                    "search"
+                ]
             }
         ]
     }
