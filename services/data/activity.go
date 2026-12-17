@@ -9,32 +9,15 @@ import (
 	"sort"
 	"time"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 )
 
-type ChangeEvent struct {
-	Sequence int64 `json:"sequence"`
-	TransactionID string `json:"transactionId"`
-	CollectionID string `json:"collectionId"`
-	RecordID string `json:"recordId,omitempty"`
-	Kind string `json:"kind"`
-	Revision int64 `json:"revision"`
-	At int64 `json:"at"`
-	Fields []string `json:"fields,omitempty"`
-}
+type ChangeEvent = dataapi.ChangeEvent
 
-type ChangePage struct {
-	Items []ChangeEvent `json:"items"`
-	Next int64 `json:"next"`
-	More bool `json:"more"`
-}
+type ChangePage = dataapi.ChangePage
 
-type ChangeQuery struct {
-	CollectionID string `json:"collectionId,omitempty"`
-	RecordID string `json:"recordId,omitempty"`
-	After int64 `json:"after"`
-	Limit int `json:"limit"`
-}
+type ChangeQuery = dataapi.ChangeQuery
 
 func changeTransactionID()(string,error){
 	var b [16]byte

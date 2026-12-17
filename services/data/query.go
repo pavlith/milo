@@ -5,31 +5,17 @@ import (
 	"database/sql"
 	"strings"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 )
 
 const MaxSortFields = 4
 
-type SortField struct {
-	FieldID string `json:"fieldId"`
-	Descending bool `json:"descending,omitempty"`
-}
+type SortField = dataapi.SortField
 
-type RecordQuery struct {
-	SchemaRevision int64 `json:"schemaRevision"`
-	Filter *Filter `json:"filter,omitempty"`
-	Sort []SortField `json:"sort,omitempty"`
-	Fields []string `json:"fields,omitempty"`
-	After string `json:"after,omitempty"`
-	Limit int `json:"limit"`
-	Count bool `json:"count,omitempty"`
-	Text string `json:"text,omitempty"`
-}
+type RecordQuery = dataapi.RecordQuery
 
-type QueryResult struct {
-	RecordPage
-	Total *int64 `json:"total,omitempty"`
-}
+type QueryResult = dataapi.QueryResult
 
 type querySort struct { column string; desc bool }
 

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 )
 
@@ -16,25 +17,17 @@ const (
 	MaxBatchBytes = 4 << 20
 )
 
-type MutationKind string
+type MutationKind = dataapi.MutationKind
 
 const (
-	InsertRecord MutationKind = "create"
-	PatchRecord  MutationKind = "update"
-	RemoveRecord MutationKind = "delete"
+	InsertRecord = dataapi.InsertRecord
+	PatchRecord = dataapi.PatchRecord
+	RemoveRecord = dataapi.RemoveRecord
 )
 
-type RecordMutation struct {
-	Kind     MutationKind `json:"kind"`
-	ID       string       `json:"id"`
-	Revision int64        `json:"revision,omitempty"`
-	Values   RecordValues `json:"values,omitempty"`
-}
+type RecordMutation = dataapi.RecordMutation
 
-type RecordMutationResult struct {
-	ID     string `json:"id"`
-	Record *Record `json:"record,omitempty"`
-}
+type RecordMutationResult = dataapi.RecordMutationResult
 
 func validateBatch(ops []RecordMutation) error {
 	if len(ops) == 0 || len(ops) > MaxBatchSize {

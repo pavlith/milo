@@ -5,22 +5,16 @@ import (
 	"database/sql"
 	"fmt"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
 const MaxTransactionCollections=16
 
-type CollectionMutation struct {
-	CollectionID string `json:"collectionId"`
-	SchemaRevision int64 `json:"schemaRevision"`
-	Operations []RecordMutation `json:"operations"`
-}
+type CollectionMutation = dataapi.CollectionMutation
 
-type CollectionMutationResult struct {
-	CollectionID string `json:"collectionId"`
-	Results []RecordMutationResult `json:"results"`
-}
+type CollectionMutationResult = dataapi.CollectionMutationResult
 
 // MutateCollections commits an owner-scoped, bounded transaction across
 // multiple collections. Authorization and schema revisions are checked

@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
@@ -21,23 +22,19 @@ const (
 	MaxOptions = 128
 )
 
-type FieldType struct {
-	Kind FieldKind `json:"kind"`
-	SQLite string `json:"sqlite"`
-	Options bool `json:"options"`
-}
+type FieldType = dataapi.FieldType
 
 // One registry controls both schema validation and physical storage.
 var fieldTypes = []FieldType{
-	{FieldText,"TEXT",false}, {FieldNumber,"REAL",false},
-	{FieldCheckbox,"INTEGER",false}, {FieldDate,"TEXT",false},
-	{FieldReference,"TEXT",false}, {FieldLongText,"TEXT",false},
-	{FieldDateTime,"TEXT",false}, {FieldEmail,"TEXT",false},
-	{FieldPhone,"TEXT",false}, {FieldSelect,"TEXT",true},
-	{FieldMultiSelect,"TEXT",true}, {FieldCurrency,"INTEGER",false},
-	{FieldJSON,"TEXT",false}, {FieldColor,"TEXT",false},
-	{FieldLocation,"TEXT",false}, {FieldFile,"TEXT",false},
-	{FieldMultiFile,"TEXT",false},
+	{Kind: FieldText, SQLite: "TEXT", Options: false}, {Kind: FieldNumber, SQLite: "REAL", Options: false},
+	{Kind: FieldCheckbox, SQLite: "INTEGER", Options: false}, {Kind: FieldDate, SQLite: "TEXT", Options: false},
+	{Kind: FieldReference, SQLite: "TEXT", Options: false}, {Kind: FieldLongText, SQLite: "TEXT", Options: false},
+	{Kind: FieldDateTime, SQLite: "TEXT", Options: false}, {Kind: FieldEmail, SQLite: "TEXT", Options: false},
+	{Kind: FieldPhone, SQLite: "TEXT", Options: false}, {Kind: FieldSelect, SQLite: "TEXT", Options: true},
+	{Kind: FieldMultiSelect, SQLite: "TEXT", Options: true}, {Kind: FieldCurrency, SQLite: "INTEGER", Options: false},
+	{Kind: FieldJSON, SQLite: "TEXT", Options: false}, {Kind: FieldColor, SQLite: "TEXT", Options: false},
+	{Kind: FieldLocation, SQLite: "TEXT", Options: false}, {Kind: FieldFile, SQLite: "TEXT", Options: false},
+	{Kind: FieldMultiFile, SQLite: "TEXT", Options: false},
 }
 
 func FieldTypes() []FieldType { return append([]FieldType(nil), fieldTypes...) }

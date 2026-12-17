@@ -5,20 +5,13 @@ import (
 	"strings"
 	"time"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 )
 
-type Group struct {
-	ID      string `json:"id"`
-	Owner   string `json:"owner"`
-	Name    string `json:"name"`
-	Created int64  `json:"created"`
-}
+type Group = dataapi.Group
 
-type GroupPage struct {
-	Items []Group `json:"items"`
-	Next  string  `json:"next,omitempty"`
-}
+type GroupPage = dataapi.GroupPage
 
 // CreateGroup registers an owner-scoped namespace for collections.
 func (s *Service) CreateGroup(ctx context.Context, owner, id, name string) (Group, error) {

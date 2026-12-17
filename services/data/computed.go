@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 )
 
@@ -16,22 +17,9 @@ const MaxComputed=16
 
 // ComputedSpec describes a nonrecursive numeric formula or an incoming
 // relation aggregate. Computed IDs are separate from physical field IDs.
-type ComputedSpec struct {
-	ID string `json:"id"`
-	Name string `json:"name"`
-	Kind string `json:"kind"`
-	Operation string `json:"operation"`
-	Fields []string `json:"fields,omitempty"`
-	SourceCollection string `json:"sourceCollection,omitempty"`
-	RelationField string `json:"relationField,omitempty"`
-	ValueField string `json:"valueField,omitempty"`
-}
+type ComputedSpec = dataapi.ComputedSpec
 
-type ComputedValue struct {
-	Definition ComputedSpec `json:"definition"`
-	Valid bool `json:"valid"`
-	Value *float64 `json:"value"`
-}
+type ComputedValue = dataapi.ComputedValue
 
 func computedSpecs(ctx context.Context,tx *sql.Tx,id string)([]ComputedSpec,error){
 	rows,err:=tx.QueryContext(ctx,"SELECT definition FROM data_computed WHERE collection_id=? ORDER BY id",id)

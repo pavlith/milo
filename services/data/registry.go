@@ -9,46 +9,37 @@ import (
 	"time"
 	"unicode"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 )
 
 const MaxFields = 128
 
-type FieldKind string
+type FieldKind = dataapi.FieldKind
 
 const (
-	FieldText      FieldKind = "text"
-	FieldNumber    FieldKind = "number"
-	FieldCheckbox  FieldKind = "checkbox"
-	FieldDate      FieldKind = "date"
-	FieldReference FieldKind = "reference"
-	FieldLongText FieldKind = "longtext"
-	FieldDateTime FieldKind = "datetime"
-	FieldEmail FieldKind = "email"
-	FieldPhone FieldKind = "phone"
-	FieldSelect FieldKind = "select"
-	FieldMultiSelect FieldKind = "multiselect"
-	FieldCurrency FieldKind = "currency"
-	FieldJSON FieldKind = "json"
-	FieldColor FieldKind = "color"
-	FieldLocation FieldKind = "location"
-	FieldFile FieldKind = "file"
-	FieldMultiFile FieldKind = "multifile"
+	FieldText = dataapi.FieldText
+	FieldNumber = dataapi.FieldNumber
+	FieldCheckbox = dataapi.FieldCheckbox
+	FieldDate = dataapi.FieldDate
+	FieldReference = dataapi.FieldReference
+	FieldLongText = dataapi.FieldLongText
+	FieldDateTime = dataapi.FieldDateTime
+	FieldEmail = dataapi.FieldEmail
+	FieldPhone = dataapi.FieldPhone
+	FieldSelect = dataapi.FieldSelect
+	FieldMultiSelect = dataapi.FieldMultiSelect
+	FieldCurrency = dataapi.FieldCurrency
+	FieldJSON = dataapi.FieldJSON
+	FieldColor = dataapi.FieldColor
+	FieldLocation = dataapi.FieldLocation
+	FieldFile = dataapi.FieldFile
+	FieldMultiFile = dataapi.FieldMultiFile
 )
 
-type Field struct {
-	ID       string    `json:"id"`
-	Name     string    `json:"name"`
-	Kind     FieldKind `json:"kind"`
-	Required bool      `json:"required"`
-	Options []string `json:"options,omitempty"`
-}
+type Field = dataapi.Field
 
-type CollectionSchema struct {
-	Collection Collection `json:"collection"`
-	GroupID    string     `json:"groupId,omitempty"`
-	Fields     []Field    `json:"fields"`
-}
+type CollectionSchema = dataapi.CollectionSchema
 
 func normalizedName(name string) (string, bool) {
 	name = strings.TrimSpace(name)

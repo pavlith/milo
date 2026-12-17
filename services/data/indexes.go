@@ -7,21 +7,15 @@ import (
 	"strings"
 	"time"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 )
 
 const MaxIndexes=16
 
-type IndexSpec struct {
-	ID string `json:"id"`
-	Kind string `json:"kind"`
-	Fields []string `json:"fields"`
-}
+type IndexSpec = dataapi.IndexSpec
 
-type IndexCatalog struct {
-	SchemaRevision int64 `json:"schemaRevision"`
-	Indexes []IndexSpec `json:"indexes"`
-}
+type IndexCatalog = dataapi.IndexCatalog
 
 func indexName(collection,id string)(string,error){
 	if !local.ValidID(collection)||!local.ValidID(id){return "",ErrInvalid}

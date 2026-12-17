@@ -3,30 +3,20 @@ package data
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"strings"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 )
 
 const MaxRecordBytes = 1 << 20
 
-type RecordValues map[string]json.RawMessage
+type RecordValues = dataapi.RecordValues
 
-type Record struct {
-	ID         string       `json:"id"`
-	Revision   int64        `json:"revision"`
-	Created    int64        `json:"created"`
-	Updated    int64        `json:"updated"`
-	Values     RecordValues `json:"values"`
-}
+type Record = dataapi.Record
 
-type RecordPage struct {
-	SchemaRevision int64    `json:"schemaRevision"`
-	Items          []Record `json:"items"`
-	Next           string   `json:"next,omitempty"`
-}
+type RecordPage = dataapi.RecordPage
 
 // recordTransaction loads the owner-authorized schema inside the same
 // transaction used to access physical records. Only trusted host callers

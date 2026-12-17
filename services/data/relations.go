@@ -7,24 +7,16 @@ import (
 	"errors"
 	"strings"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
 const RecordResourceOwner = "milo.data"
 
-type RecordRelation struct {
-	CollectionID string               `json:"collectionId"`
-	RecordID     string               `json:"recordId"`
-	FieldID      string               `json:"fieldId"`
-	Position     int                  `json:"position"`
-	Target       protocol.ResourceRef `json:"target"`
-}
+type RecordRelation = dataapi.RecordRelation
 
-type RelationPage struct {
-	Items      []RecordRelation `json:"items"`
-	NextOffset *int             `json:"nextOffset,omitempty"`
-}
+type RelationPage = dataapi.RelationPage
 
 func RecordReference(collectionID, recordID string) (protocol.ResourceRef, error) {
 	if !local.ValidID(collectionID) || !local.ValidID(recordID) {

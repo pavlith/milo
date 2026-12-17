@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 )
 
@@ -16,19 +17,9 @@ const MaxPageSize = 100
 
 var ownerPattern = regexp.MustCompile(`^[a-z0-9_-]+(\.[a-z0-9_-]+)*$`)
 
-type Collection struct {
-	ID       string `json:"id"`
-	Owner    string `json:"owner"`
-	Name     string `json:"name"`
-	Revision int64  `json:"revision"`
-	Created  int64  `json:"created"`
-	Updated  int64  `json:"updated"`
-}
+type Collection = dataapi.Collection
 
-type CollectionPage struct {
-	Items []Collection `json:"items"`
-	Next  string       `json:"next,omitempty"`
-}
+type CollectionPage = dataapi.CollectionPage
 
 func validOwner(owner string) bool {
 	return len(owner) <= 90 && ownerPattern.MatchString(owner)

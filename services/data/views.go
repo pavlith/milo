@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/local"
 )
 
@@ -16,32 +17,13 @@ const (
 	MaxViewBytes=65536
 )
 
-type SavedQuery struct {
-	Filter *Filter `json:"filter,omitempty"`
-	Sort []SortField `json:"sort,omitempty"`
-	Fields []string `json:"fields"`
-	Text string `json:"text,omitempty"`
-	Count bool `json:"count,omitempty"`
-}
+type SavedQuery = dataapi.SavedQuery
 
-type ViewSpec struct {
-	ID string `json:"id"`
-	Name string `json:"name"`
-	Kind string `json:"kind"`
-	Query SavedQuery `json:"query"`
-	GroupField string `json:"groupField,omitempty"`
-	DateField string `json:"dateField,omitempty"`
-}
+type ViewSpec = dataapi.ViewSpec
 
-type SavedView struct {
-	Definition ViewSpec `json:"definition"`
-	Valid bool `json:"valid"`
-}
+type SavedView = dataapi.SavedView
 
-type ViewCatalog struct {
-	SchemaRevision int64 `json:"schemaRevision"`
-	Views []SavedView `json:"views"`
-}
+type ViewCatalog = dataapi.ViewCatalog
 
 func viewQuery(v ViewSpec,revision int64,after string,limit int)RecordQuery{
 	return RecordQuery{SchemaRevision:revision,Filter:v.Query.Filter,Sort:v.Query.Sort,Fields:v.Query.Fields,Text:v.Query.Text,Count:v.Query.Count,After:after,Limit:limit}

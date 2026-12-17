@@ -1,19 +1,14 @@
 package data
 
 import (
-	"encoding/json"
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"strings"
 )
 
 const MaxFilterNodes = 64
 const MaxFilterDepth = 8
 
-type Filter struct {
-	Op       string          `json:"op"`
-	FieldID  string          `json:"fieldId,omitempty"`
-	Value    json.RawMessage `json:"value,omitempty"`
-	Children []Filter        `json:"children,omitempty"`
-}
+type Filter = dataapi.Filter
 
 type filterCompiler struct {
 	fields map[string]Field
