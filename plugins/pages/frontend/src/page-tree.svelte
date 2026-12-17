@@ -2,7 +2,7 @@
     import { untrack } from "svelte";
     import { TreeView, SidebarTreeItem } from "@milo-platform/view/tree";
     import { paged } from "@milo-platform/view/pagination";
-    import { SidebarFeedback, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
+    import { SidebarFeedback, SidebarIconAction, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
     import Folder from "@lucide/svelte/icons/folder";
     import FolderOpen from "@lucide/svelte/icons/folder-open";
     import FileText from "@lucide/svelte/icons/file-text";
@@ -10,11 +10,13 @@
     import { translator, type Locale } from "./i18n";
     import type { DocumentClient, TreeEntry } from "./client";
 
-    let { client, locale, parent, active, selected, expanded, reveal, version, toggle, select, actions, move }: {
+    let { client, locale, parent, active, selected, expanded, reveal, version, toggle, select, actions, addChild, move, onReady }: {
         client: DocumentClient; locale: Locale; parent: string; active?: string; selected?: string;
         expanded: ReadonlySet<string>; reveal: readonly string[]; version: number;
         toggle: (id: string) => void; select: (entry: TreeEntry) => void;
         actions: (entry: TreeEntry) => SidebarControl[];
+        addChild: (entry: TreeEntry) => SidebarControl;
+        onReady?: () => void;
         move: (entry: { id: string; revision: number }, parent: string) => void;
     } = $props();
     let t = $derived(translator(locale));
@@ -33,6 +35,7 @@
         if (sought && page.loaded && page.next && !page.loading && !page.failed &&
             !page.items.some(item => item.id === sought)) untrack(() => void page.more());
     });
+    $effect(() => { if (page.loaded || page.failed) onReady?.(); });
     const dragType = "application/x-milo-page-tree";
     let dropTarget = $state("");
     function start(event: DragEvent, entry: TreeEntry) {
@@ -72,11 +75,12 @@
             ondragstart={event => start(event, entry)} ondragover={event => over(event, entry.id)}
             ondragleave={() => { dropTarget = ""; }} ondragend={() => { dropTarget = ""; }}
             ondrop={event => drop(event, entry.id)}>
+            {#snippet actions()}<SidebarIconAction action={addChild(entry)} />{/snippet}
             {#snippet icon()}{#if entry.kind === "page" && entry.icon}<span aria-hidden="true">{entry.icon}</span>{:else}<Icon aria-hidden="true" />{/if}{/snippet}
         </SidebarTreeItem>
     {/snippet}
     {#snippet branchChildren(entry)}
-        <PageTree {client} {locale} parent={entry.id} {active} {selected} {expanded} {reveal} {version} {toggle} {select} {actions} {move} />
+        <PageTree {client} {locale} parent={entry.id} {active} {selected} {expanded} {reveal} {version} {toggle} {select} {actions} {addChild} {move} />
     {/snippet}
 </TreeView>
 {#if page.failed}

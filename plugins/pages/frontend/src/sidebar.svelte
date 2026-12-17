@@ -1,13 +1,15 @@
 <script lang="ts">
-    import { onMount, untrack } from "svelte";
-    import { PrimarySidebar, SidebarFeedback, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
+    import { onMount, tick, untrack } from "svelte";
+    import { PrimarySidebar, NavigationItem, SidebarSection, SidebarMenu, SidebarIconAction, SidebarFeedback, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
     import { Input } from "@milo-platform/ui/input";
     import * as Dialog from "@milo-platform/ui/dialog";
     import ModalDialog from "@milo-platform/ui/modal-dialog";
     import { FormField, ModalForm } from "@milo-platform/ui/form-field";
     import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { treeKeyboard } from "@milo-platform/view/tree";
-    import FilePlus from "@lucide/svelte/icons/file-plus";
+    import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
+    import FileText from "@lucide/svelte/icons/file-text";
+    import Plus from "@lucide/svelte/icons/plus";
     import FolderPlus from "@lucide/svelte/icons/folder-plus";
     import Pencil from "@lucide/svelte/icons/pencil";
     import ArrowUp from "@lucide/svelte/icons/arrow-up";
@@ -16,13 +18,20 @@
     import { validTreeTitle, type DocumentClient, type TreeEntry, type TreeKind, type Ref, type PageShortcut } from "./client";
     import PageTree from "./page-tree.svelte";
 
-    let { client, locale, active, onDataChanged, onRefresh, onChanged }: {
+    let { client, locale, active, onDataChanged, onRefresh, onChanged, presentation }: {
         client: DocumentClient; locale: Locale; active?: string;
         onDataChanged: (refresh: () => void) => () => void;
         onRefresh: (refresh: () => void | Promise<void>) => () => void;
         onChanged: () => void;
+        presentation: { initial?: string; save: (state: string) => void };
     } = $props();
     let t = $derived(translator(locale));
+    const saved = untrack(() => readSidebarState(presentation.initial, { expanded: ["section:favorite", "section:draft", "section:pages"] }));
+    const sidebarScroll = createSidebarScroll(saved.scrollTop);
+    let scroller = $state<HTMLElement | null>(null);
+    let scroll = $state(saved.scrollTop);
+    let treeReady = $state(false);
+    let shortcutsReady = $state(false);
     let version = $state(0);
     let shortcuts = $state.raw<{ favorite: PageShortcut[]; recent: PageShortcut[]; draft: PageShortcut[] }>({favorite:[],recent:[],draft:[]});
     const shortcutKinds = ["favorite","recent","draft"] as const;
@@ -31,12 +40,15 @@
         const request = new AbortController();
         void Promise.all(shortcutKinds.map(kind => client.pageShortcuts(kind, request.signal))).then(([favorite,recent,draft]) => {
             if (!request.signal.aborted) shortcuts = {favorite,recent,draft};
-        }).catch(() => { if (!request.signal.aborted) failed = true; });
+        }).catch(() => { if (!request.signal.aborted) failed = true; }).finally(() => {
+            if (!request.signal.aborted) shortcutsReady = true;
+        });
         return () => request.abort();
     });
-    let expanded = $state.raw<ReadonlySet<string>>(new Set());
+    let expanded = $state.raw<ReadonlySet<string>>(new Set(saved.expanded.filter(id => !id.startsWith("section:"))));
+    let sections = $state.raw<ReadonlySet<string>>(new Set(saved.expanded.filter(id => id.startsWith("section:"))));
     let reveal = $state.raw<readonly string[]>([]);
-    let selected = $state("");
+    let selected = $state(saved.selected ?? "");
     let failed = $state(false);
     let busy = $state(false);
     let formOpen = $state(false);
@@ -48,6 +60,19 @@
     const validTitle = $derived(validTreeTitle(title));
     const formTitle = $derived(t(operation === "page" ? "new" : operation === "folder" ? "treeNewFolder" : operation === "rename" ? "rename" : "treeDeleteFolder"));
 
+    $effect(() => {
+        presentation.save(sidebarStateJSON({ selected: active ?? selected, expanded: [...expanded, ...sections], scrollTop: scroll }));
+    });
+    $effect(() => {
+        if (shortcutsReady && (treeReady || !sections.has("section:pages"))) {
+            void tick().then(() => sidebarScroll.restore(scroller));
+        }
+    });
+    function toggleSection(id: string) {
+        const next = new Set(sections);
+        if (!next.delete(id)) next.add(id);
+        sections = next;
+    }
     function toggle(id: string) {
         const next = new Set(expanded);
         if (!next.delete(id)) next.add(id);
@@ -69,6 +94,7 @@
         const path = await client.treePath(id, signal);
         if (signal?.aborted || !path.length) return;
         reveal = path;
+        if (!sections.has("section:pages")) sections = new Set([...sections, "section:pages"]);
         expanded = new Set([...expanded, ...path.slice(0, -1)]);
     }
     $effect(() => {
@@ -127,9 +153,28 @@
         } catch { failed = true; refresh(); }
         finally { busy = false; }
     }
+    async function createPage(container: string) {
+        if (busy) return;
+        busy = true;
+        failed = false;
+        try {
+            const created = await client.createTreeEntry("page", container, t("untitled"));
+            selected = created;
+            if (container) expanded = new Set([...expanded, container]);
+            sections = new Set([...sections, "section:pages"]);
+            refresh();
+            onChanged();
+            await revealEntry(created);
+            await open(created);
+        } catch { failed = true; refresh(); }
+        finally { busy = false; }
+    }
+    function addChild(entry: TreeEntry): SidebarControl {
+        return { id: "page", label: t("pageNewChild"), icon: Plus, visibility: "hover-focus", disabled: busy, run: () => void createPage(entry.id) };
+    }
     function actions(entry: TreeEntry): SidebarControl[] {
         return [
-            { id: "page", label: t("new"), icon: FilePlus, disabled: busy, run: () => begin("page", entry.id) },
+            addChild(entry),
             { id: "folder", label: t("treeNewFolder"), icon: FolderPlus, disabled: busy, run: () => begin("folder", entry.id) },
             ...(entry.parent ? [{ id: "root", label: t("treeMoveRoot"), icon: ArrowUp, disabled: busy, run: () => void move(entry, "") }] : []),
             ...(entry.kind === "folder" ? [
@@ -145,20 +190,41 @@
     });
 </script>
 
-<PrimarySidebar standalone aria-label={t("title")} aria-busy={busy}>
-    {#each shortcutKinds as kind}
+<PrimarySidebar standalone aria-label={t("title")} aria-busy={busy} bind:ref={scroller}
+    onscroll={(event) => { scroll = sidebarScroll.capture(event.currentTarget) ?? scroll; }}>
+    {#each shortcutKinds as kind (kind)}
+        {@const section = "section:" + kind}
         {#if shortcuts[kind].length}
-            <details open={kind !== "recent"}>
-                <summary class="shortcut-title">{t(kind === "favorite" ? "pageFavorites" : kind === "recent" ? "pageRecent" : "pageDrafts")}</summary>
-                {#each shortcuts[kind] as item (item.id)}
-                    <button class="shortcut-item" class:active={active === item.id} onclick={() => void open(kind === "draft" ? "new:" + item.id : item.id)}>{#if item.icon}<span aria-hidden="true">{item.icon} </span>{/if}{item.title || t("untitled")}</button>
-                {/each}
-            </details>
+            <SidebarSection label={t(kind === "favorite" ? "pageFavorites" : kind === "recent" ? "pageRecent" : "pageDrafts")}
+                expanded={sections.has(section)} toggle={() => toggleSection(section)}>
+                {#snippet children()}
+                    <SidebarMenu>
+                        {#each shortcuts[kind] as item (item.id)}
+                            {@const resource = kind === "draft" ? "new:" + item.id : item.id}
+                            <li>
+                                <NavigationItem label={item.title || t("untitled")} selected={active === resource}
+                                    onclick={() => void open(resource)}>
+                                    {#snippet icon()}{#if item.icon}<span aria-hidden="true">{item.icon}</span>{:else}<FileText aria-hidden="true" />{/if}{/snippet}
+                                </NavigationItem>
+                            </li>
+                        {/each}
+                    </SidebarMenu>
+                {/snippet}
+            </SidebarSection>
         {/if}
     {/each}
-    <div use:treeKeyboard={false}>
-        <PageTree {client} {locale} parent="" {active} {selected} {expanded} {reveal} {version} {toggle} {select} {actions} {move} />
-    </div>
+    <SidebarSection label={t("treePages")} expanded={sections.has("section:pages")}
+        toggle={() => toggleSection("section:pages")}>
+        {#snippet actions()}
+            <SidebarIconAction action={{ id: "new", label: t("new"), icon: Plus, visibility: "hover-focus", disabled: busy, run: () => void createPage("") }} />
+        {/snippet}
+        {#snippet children()}
+            <div use:treeKeyboard={false}>
+                <PageTree {client} {locale} parent="" {active} {selected} {expanded} {reveal} {version} {toggle} {select} {actions} {addChild} {move}
+                    onReady={() => { treeReady = true; }} />
+            </div>
+        {/snippet}
+    </SidebarSection>
     {#if failed}<SidebarFeedback state="error" message={t("treeFailed")} retry={() => { failed = false; refresh(); }} retryLabel={t("retry")} />{/if}
 </PrimarySidebar>
 
@@ -184,8 +250,3 @@
     </ModalDialog>
 </Dialog.Root>
 
-<style>
-    .shortcut-title { padding: var(--milo-space-2); color: var(--muted-foreground); font-size: .8rem; cursor: pointer; }
-    .shortcut-item { display: block; width: 100%; padding: var(--milo-space-1) var(--milo-space-3); text-align: start; overflow-wrap: anywhere; border-radius: var(--radius); }
-    .shortcut-item:hover, .shortcut-item.active { background: var(--accent); }
-</style>

@@ -25,7 +25,8 @@
         {@const collections = collectionClient(bridge)}
         {#if bridge.surface.kind === "view"}
             <Sidebar {client} {locale} active={resources.find(item => item.id === owner + ".editor")?.resource}
-                onDataChanged={bridge.onDataChanged} onRefresh={bridge.onRefresh} onChanged={bridge.dataChanged} />
+                onDataChanged={bridge.onDataChanged} onRefresh={bridge.onRefresh} onChanged={bridge.dataChanged}
+                presentation={{ initial: bridge.surfaceState, save: bridge.setSurfaceState }} />
         {:else if bridge.surface.kind === "dialog" && bridge.surface.id === owner + ".new-folder-dialog"}
             <ModalLayout embedded>
                 <FolderDialog {client} t={translator(locale)} onStatus={bridge.setDialogStatus}
