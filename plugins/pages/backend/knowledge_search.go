@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -128,7 +127,9 @@ func extractOwnedText(raw json.RawMessage, blockID string, structure bool, maxBy
 				text.append(" " + attrs["latex"].(string) + " ")
 				return
 			}
-			if kind == "tableOfContents" { return }
+			if kind == "tableOfContents" {
+				return
+			}
 			if kind == "bookmark" {
 				attrs, _ := attributes(node)
 				text.append(" " + attrs["title"].(string) + " " + attrs["description"].(string) + " ")
@@ -185,12 +186,11 @@ func (s *Store) searchRecordText(ctx context.Context, req protocol.ResourceSearc
 		return "", false, err
 	}
 	defer tx.Rollback()
-	var revision int
-	if err := tx.QueryRowContext(ctx, `SELECT c.revision FROM collection_records r JOIN collections c ON c.id=r.collection_id
- WHERE r.id=? AND r.deleted=0 AND c.deleted=0`, req.Ref.ID).Scan(&revision); err != nil {
+	token, err := recordKnowledgeToken(ctx, tx, req.Ref.ID)
+	if err != nil {
 		return "", false, err
 	}
-	if strconv.Itoa(revision) != req.Revision {
+	if token != req.Revision {
 		return "", false, local.Unavailable()
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT p.name,cc.value FROM collection_cells cc JOIN collection_properties p
@@ -217,6 +217,13 @@ func (s *Store) searchRecordText(ctx context.Context, req protocol.ResourceSearc
 	if err := rows.Err(); err != nil {
 		return "", false, err
 	}
+	if err := rows.Close(); err != nil {
+		return "", false, err
+	}
+	bodyPartial, err := appendRecordBody(ctx, tx, req.Ref.ID, &text)
+	if err != nil {
+		return "", false, err
+	}
 	value, partial := text.result()
-	return value, partial, nil
+	return value, partial || bodyPartial, nil
 }

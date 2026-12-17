@@ -100,5 +100,7 @@ func (s *Store) collectionRelations(ctx context.Context, ref protocol.ResourceRe
         if err:=links.Err();err!=nil { return protocol.ResourceRelations{}, "", err }
 	}
 	if err := ctx.Err(); err != nil { return protocol.ResourceRelations{}, "", err }
-	return result, strconv.Itoa(revision), nil
+	token:=strconv.Itoa(revision)
+ if ref.Type=="record" { token,err=recordKnowledgeToken(ctx,tx,ref.ID); if err!=nil { return protocol.ResourceRelations{},"",err } }
+ return result, token, nil
 }

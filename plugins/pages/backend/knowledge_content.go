@@ -46,7 +46,9 @@ func (s *Store) KnowledgeContent(ctx context.Context, input json.RawMessage) (pr
 		return protocol.IntegrationResult{}, err
 	}
 	fragmentID := "body"
-	if req.Ref.Type == "block" { fragmentID = req.Ref.ID }
+	if req.Ref.Type == "block" {
+		fragmentID = req.Ref.ID
+	}
 	result, ok := protocol.BoundResourceContent(req, fragmentID, text, partial)
 	if !ok {
 		return protocol.IntegrationResult{}, local.Invalid()
@@ -76,7 +78,11 @@ func (s *Store) ownedRecordContent(ctx context.Context, req protocol.ResourceCon
 	if err != nil {
 		return "", false, nil, err
 	}
-	if strconv.Itoa(revision) != req.Revision {
+	token, err := recordKnowledgeToken(ctx, tx, req.Ref.ID)
+	if err != nil {
+		return "", false, nil, err
+	}
+	if token != req.Revision {
 		return "", false, nil, local.Unavailable()
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT p.name,p.kind,v.value FROM collection_cells v JOIN collection_properties p
@@ -114,12 +120,16 @@ func (s *Store) ownedRecordContent(ctx context.Context, req protocol.ResourceCon
 	if err := rows.Close(); err != nil {
 		return "", false, nil, err
 	}
+	bodyPartial, err := appendRecordBody(ctx, tx, req.Ref.ID, &out)
+	if err != nil {
+		return "", false, nil, err
+	}
 	dependencies, incomplete, err := appendApprovedRollups(ctx, tx, collectionID, req, &out)
 	if err != nil {
 		return "", false, nil, err
 	}
 	text, partial := out.result()
-	return text, partial || incomplete || hasExternalValues, dependencies, nil
+	return text, partial || bodyPartial || incomplete || hasExternalValues, dependencies, nil
 }
 
 func (s *Store) ownedCollectionContent(ctx context.Context, req protocol.ResourceContentRequest) (string, bool, error) {

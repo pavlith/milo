@@ -206,3 +206,28 @@ In addition to the pre-commit checkpoint, a separate 600 ms idle timer persists 
 #### Page navigation completion
 
 The move dialog now browses both pages and folders, excludes the moving subtree, and uses the existing paginated tree revision-checked mutation. Page icons appear in the sidebar tree, favorites and recents. A chunked recovery test covers an empty title, incomplete transfer invisibility, original document isolation and stale-token reads. The migration test expects schema version 4.
+
+### P03i — Record body knowledge revisions (partial)
+
+Record knowledge tokens now pin the collection revision and, when materialized,
+the independently versioned page body. Resolver, search content, retrieval content,
+relation snapshots and approved rollup dependencies use the same token. Body-only
+saves enqueue record index changes without bumping collection or record revisions.
+Owned page text is included in record search and retrieval; embedded/reference
+contents remain separately permissioned. Blocks remain individually addressable.
+
+Schema migration 6 adds transactional body-update and page-attachment index triggers
+and requeues existing record pages. No document data is rewritten or removed.
+No dependencies or public SDK contracts changed.
+
+Verification: Pages Go tests, Go vet, Svelte checking (zero errors; one existing
+`currentResource` warning), 41 frontend/editor tests, and plugin build/package passed.
+New regression coverage checks body tokens, stale search rejection, search/retrieval
+body inclusion, index invalidation, unchanged collection/record revisions, restart
+persistence, migration from schema 5, SQLite integrity and foreign keys.
+
+P03 remains incomplete: P03h templates are not implemented; P03i canonical graph
+and retrieval deduplication, citations/agent integration acceptance, and the full
+P03j navigation/concurrency/UI audit remain pending. P03a–g existing implementation
+has not received the complete acceptance audit requested for P03j. No desktop GUI
+acceptance is claimed by this increment.

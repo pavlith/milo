@@ -108,7 +108,14 @@ func approvedRollupTargets(ctx context.Context, tx *sql.Tx, collection, record, 
 		if err := rows.Scan(&id, &revision); err != nil {
 			return nil, err
 		}
-		if !revision.Valid || approved[id] != strconv.FormatInt(revision.Int64, 10) {
+		if !revision.Valid {
+			return nil, nil
+		}
+		token, tokenErr := recordKnowledgeToken(ctx, tx, id)
+		if tokenErr != nil {
+			return nil, tokenErr
+		}
+		if approved[id] != token {
 			return nil, nil
 		}
 		targets = append(targets, id)

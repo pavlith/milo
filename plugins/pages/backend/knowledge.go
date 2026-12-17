@@ -19,6 +19,7 @@ func (s *Store) ResolveKnowledge(ctx context.Context, input json.RawMessage) (pr
 	var title string
 	var revision int
 	var blockView string
+	var recordToken string
 	switch ref.Type {
 	case "document":
 		item, err := s.Metadata(ctx, ref.ID)
@@ -38,8 +39,16 @@ func (s *Store) ResolveKnowledge(ctx context.Context, input json.RawMessage) (pr
 		}
 	case "record":
 		item, err := s.RecordMetadata(ctx, ref.ID)
-		if err != nil { return protocol.IntegrationResult{}, err }
-		if item != nil { title, revision = item.Title, item.CollectionRevision }
+		if err != nil {
+			return protocol.IntegrationResult{}, err
+		}
+		if item != nil {
+			title, revision = item.Title, item.CollectionRevision
+			recordToken, err = recordKnowledgeToken(ctx, s, ref.ID)
+			if err != nil {
+				return protocol.IntegrationResult{}, err
+			}
+		}
 	case "view":
 		item, err := s.ViewMetadata(ctx, ref.ID)
 		if err != nil {
@@ -65,6 +74,9 @@ func (s *Store) ResolveKnowledge(ctx context.Context, input json.RawMessage) (pr
 		result.Resource = &protocol.ResourceProjection{
 			Ref: ref, Title: title, Revision: blockKnowledgeRevision(revision, blockView),
 		}
+	}
+	if result.Resource != nil && recordToken != "" {
+		result.Resource.Revision = recordToken
 	}
 	value, err := json.Marshal(result)
 	return protocol.IntegrationResult{Value: value}, err

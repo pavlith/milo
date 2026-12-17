@@ -34,7 +34,7 @@ func TestRecordPageLifecycle(t *testing.T) {
 
 	ref:=protocol.ResourceRef{Owner:ID,Type:"record",ID:record}
 	relations,revision,err:=s.relationSnapshot(ctx,ref,64);must(t,err)
-	if revision!="3"||len(relations.Edges)!=1||relations.Edges[0].Target.ID!=document||relations.Edges[0].Kind!="contains" { t.Fatalf("relations: %+v %s",relations,revision) }
+	if revision!="3:1"||len(relations.Edges)!=1||relations.Edges[0].Target.ID!=document||relations.Edges[0].Kind!="contains" { t.Fatalf("relations: %+v %s",relations,revision) }
 	must(t,s.Save(ctx,SaveRequest{Ref:Ref{ID:document,Revision:1},Title:"Renamed from page",Content:json.RawMessage(empty)}))
 	row,err:=s.RecordMetadata(ctx,record);must(t,err)
 	if row.Title!="Renamed from page"||row.Revision!=2||row.CollectionRevision!=4 { t.Fatalf("row: %+v",row) }
