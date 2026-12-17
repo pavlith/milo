@@ -76,3 +76,14 @@ keyset pages with a value-byte budget. IDs are caller-provided stable hex
 identifiers; callers must not reuse deleted IDs (durable tombstones are not
 implemented yet). No schema migration, frontend or plugin RPC is introduced.
 References remain syntax-checked only until authorized resolution is added.
+
+## DS06 — Query Engine
+
+QueryRecords supports bounded nested boolean filters, typed comparisons,
+literal case-sensitive text matching, array membership, null predicates,
+field projection, up to four sort fields and optional exact count.
+All identifiers derive from catalog fields; all input values are bound.
+Pagination uses the last record ID as a live anchor and the record ID as a
+tie breaker. A deleted anchor is rejected; concurrent changes to sort values
+can change page membership. Query schema revision must match. No raw SQL,
+cross-collection joins or FTS are exposed by this stage.
