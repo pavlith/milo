@@ -1,5 +1,7 @@
 {
     "moveBlockToPage": "Move to page",
+    "moveBlockUndo": "Undo move to page",
+    "moveBlockUndoFailed": "Could not undo the move. A page may have changed, been locked or deleted. Reload both pages to check the current state.",
     "findDestinationPage": "Find destination page",
     "noDestinationPages": "No destination pages found.",
     "moveBlockFailed": "Could not move the block. Reload the page before trying again.",

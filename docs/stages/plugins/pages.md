@@ -47,6 +47,30 @@ Select Block in the menu or Alt+Shift+A selects a single top-level block. Native
 
 Editor tests cover copied nested blocks, fresh IDs, references, embeds, invalid input and insertion. Pages Go checks, Pages and Workbench Svelte checks, EN/RU dictionaries and the Linux package layout passed. Chromium exercised selecting, cutting and pasting a heading with native keyboard input. WebKitGTK clipboard verification remains pending.
 
+### P01b.4 — Nested sibling block operations
+
+Block commands now target sibling blocks in the selection's common container.
+Within callouts, quotes, columns and other block containers, movement,
+duplication, deletion, conversion and background formatting operate on the
+selected children. A selection spanning containers operates on the common
+ancestor's children. Explicit container node selections continue to act on the
+whole container. Moves preserve IDs and selection direction; duplicate and
+clipboard copies clear copied identities. Deleting all children leaves an
+editable paragraph where the schema permits it.
+
+Drag targets stay within the same parent. Schema checks reject invalid list
+prefixes, column counts and clipboard replacements; generic block operations
+do not reorder or delete structural table rows/cells. Cross-page transfers
+still require a top-level block. Cross-parent dragging remains separate work;
+P01d.3 below adds an explicit single-move undo across pages.
+
+The editor lifecycle suite passes 37 tests, including seven new nested-operation
+regressions for undo/redo, selection, clipboard, schema restrictions, columns
+and cross-container ranges. `task ai:check` and the Pages production frontend
+build passed with zero Svelte errors/warnings. The final `task pages:verify`
+passes all 61 Pages/editor tests. Native Linux pointer/keyboard
+acceptance remains pending.
+
 ### P01c.1 — Ordinary document tables
 
 The shared editor enables ProseMirror column resizing. Pages adds column insertion, row and column deletion, and header-row toggling. The readonly editor displays persisted widths and excludes resize interactions. The Go and TypeScript validators agree on table-cell spans, alignment and bounded column widths, including zero for an unmeasured column in a merged cell.
@@ -63,9 +87,53 @@ The root frozen-lockfile install, Pages package assembly, EN/RU checks and Workb
 
 Pages offers an owned-page picker from the block menu on a clean, saved page. Moving an addressable top-level block appends it to the destination and checks both page revisions. Its canonical URI survives. SQLite updates both document bodies and block ownership together. Existing Graph relations and content resolve at the new location, and the same transaction advances the index cursors for both pages and the block. The destination revision advances above the former block revision.
 
-This increment exercises the transaction with the existing addressable block types before the remaining rich blocks are introduced. Nested block targeting, cross-page undo, and clean destination tabs refreshing in place remain pending. A dirty destination tab retains its draft and its next save uses the existing revision check.
+This increment exercises the transaction with the existing addressable block types before the remaining rich blocks are introduced. Nested cross-page block targeting remains pending. Clean destination refresh and explicit single-move undo are implemented in the follow-ups below. A dirty destination tab retains its draft and its next save uses the existing revision check.
 
 SQLite tests cover stale revisions, a retry, oversized-destination rollback, retained IDs, containment and reference edges, citation content and index changes. Pages Go and frontend checks, the Workbench Svelte check, Graph and plugin-host tests, EN/RU checks, and package assembly and verification passed. Chromium exercised selecting a destination and reloading the source in the packaged UI with a simulated host bridge.
+
+#### P01d.2 — Clean destination refresh
+
+Activation data-change events now check the revision of an open saved page and
+read its body only when a newer revision exists. This updates clean destination
+pages after a block transfer without reopening their tab. Dirty pages, recovery,
+active saves/checkpoints, embedded drafts and active picker/form interactions
+cannot be replaced. The same clean identity/revision guard is checked after
+each asynchronous read, so edits or navigation during a transfer retain their
+current content. Disposing the editor cancels the request. Template editors
+retain their separate storage and refresh semantics.
+
+`task pages:verify` passed: Go vet/tests, zero Svelte errors/warnings and 54
+Pages/editor tests, including six refresh tests for unchanged revisions,
+dirty/new pages, editing/navigation races, cancellation and invalid replies.
+`task ai:check`, the Pages production frontend build and documentation
+validation also passed.
+Native Linux multi-tab interaction acceptance remains pending.
+
+#### P01d.3 — Revision-pinned move undo
+
+The source editor offers Undo move to page for its latest successful transfer.
+The in-memory receipt keeps the original sibling position, block ID and the
+post-commit revisions of both pages, without retaining document content. Undo
+uses the same owned block-move action with an explicit destination placement.
+Both document bodies, block ownership and index changes update in one SQLite
+transaction. Moving back retains the block's canonical address and advances
+revisions. For a sole-block source, undo replaces only the generated empty
+paragraph, restoring the original shape.
+
+Any changed revision, missing/deleted page, lock, invalid position or nonempty
+replacement rejects the operation without publishing partial index changes.
+Unsaved edits, checkpoints, recovery and active editor forms disable the button.
+The action has EN/RU feedback. This is one explicit undo in the current mounted
+source editor, separate from ProseMirror history; it does not persist across
+closing/restarting the editor and does not provide redo.
+
+`task pages:verify` passed with zero Svelte errors/warnings and 64 Pages/editor
+tests. Backend regressions cover original order and sole-block restoration,
+canonical ownership, replay rejection, stale revisions, locks, deletion,
+invalid placement and transaction rollback. `task ai:check`, the Pages
+production frontend build and documentation validation passed. Native Linux
+multi-tab undo acceptance remains pending. Targeted move/undo backend tests
+also passed under the Go race detector.
 
 ### P01c.2 — Text color, highlight and block background
 

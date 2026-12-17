@@ -103,3 +103,117 @@ func TestMoveBlockRollsBackWhenDestinationExceedsBodyLimit(t *testing.T) {
 		t.Fatal("failed move published index changes")
 	}
 }
+
+func TestUndoBlockMoveRestoresOrderAndIdentity(t *testing.T) {
+	for _, sole := range []bool{false, true} {
+		t.Run(fmt.Sprint(sole), func(t *testing.T) {
+			ctx := t.Context()
+			s, err := Open(ctx, t.TempDir())
+			must(t, err)
+			t.Cleanup(func() { _ = s.Close() })
+			source := Ref{ID: strings.Repeat("a", 32), Revision: 1}
+			destination := Ref{ID: strings.Repeat("b", 32), Revision: 1}
+			block := strings.Repeat("c", 32)
+			node := func(id, text string) string {
+				return fmt.Sprintf(`{"type":"paragraph","attrs":{"blockId":%q},"content":[{"type":"text","text":%q}]}`, id, text)
+			}
+			nodes := node(block, "moved")
+			position := 0
+			if !sole {
+				nodes = node(strings.Repeat("d", 32), "before") + "," + nodes + "," + node(strings.Repeat("e", 32), "after")
+				position = 1
+			}
+			body := json.RawMessage(`{"version":1,"content":{"type":"doc","content":[` + nodes + `]}}`)
+			must(t, s.Save(ctx, SaveRequest{Ref: Ref{ID: source.ID}, Title: "Source", Content: body}))
+			must(t, s.Save(ctx, SaveRequest{Ref: Ref{ID: destination.ID}, Title: "Destination", Content: json.RawMessage(empty)}))
+			before, err := s.Get(ctx, source.ID)
+			must(t, err)
+			must(t, s.MoveBlock(ctx, BlockMoveRequest{Source: source, Destination: destination, BlockID: block}))
+			undo := BlockMoveRequest{Source: Ref{ID: destination.ID, Revision: 2}, Destination: Ref{ID: source.ID, Revision: 2}, BlockID: block, Placement: &BlockMovePlacement{Index: position, ReplaceEmpty: sole}}
+			must(t, s.MoveBlock(ctx, undo))
+			after, err := s.Get(ctx, source.ID)
+			must(t, err)
+			var a, b any
+			must(t, json.Unmarshal(before.Content, &a))
+			must(t, json.Unmarshal(after.Content, &b))
+			if fmt.Sprint(a) != fmt.Sprint(b) || after.Revision != 3 {
+				t.Fatalf("undo did not restore source: %s", after.Content)
+			}
+			metadata, err := s.BlockMetadata(ctx, block)
+			must(t, err)
+			if metadata == nil || metadata.DocumentID != source.ID || metadata.Revision != 3 {
+				t.Fatalf("identity not restored: %+v", metadata)
+			}
+			if s.MoveBlock(ctx, undo) == nil {
+				t.Fatal("repeated undo accepted")
+			}
+			var integrity string
+			must(t, s.QueryRowContext(ctx, "PRAGMA integrity_check").Scan(&integrity))
+			if integrity != "ok" {
+				t.Fatal(integrity)
+			}
+		})
+	}
+}
+
+func TestUndoBlockMoveRejectsConflictsAndRollsBack(t *testing.T) {
+	for _, scenario := range []string{"source-edit", "destination-edit", "locked", "deleted", "bad-index", "nonempty-replacement"} {
+		t.Run(scenario, func(t *testing.T) {
+			ctx := t.Context()
+			s, err := Open(ctx, t.TempDir())
+			must(t, err)
+			t.Cleanup(func() { _ = s.Close() })
+			source := Ref{ID: strings.Repeat("a", 32), Revision: 1}
+			destination := Ref{ID: strings.Repeat("b", 32), Revision: 1}
+			block := strings.Repeat("c", 32)
+			body := json.RawMessage(fmt.Sprintf(`{"version":1,"content":{"type":"doc","content":[{"type":"paragraph","attrs":{"blockId":%q},"content":[{"type":"text","text":"Keep me"}]}]}}`, block))
+			must(t, s.Save(ctx, SaveRequest{Ref: Ref{ID: source.ID}, Title: "Source", Content: body}))
+			must(t, s.Save(ctx, SaveRequest{Ref: Ref{ID: destination.ID}, Title: "Destination", Content: json.RawMessage(empty)}))
+			must(t, s.MoveBlock(ctx, BlockMoveRequest{Source: source, Destination: destination, BlockID: block}))
+			source.Revision = 2
+			destination.Revision = 2
+			undo := BlockMoveRequest{Source: destination, Destination: source, BlockID: block, Placement: &BlockMovePlacement{Index: 0, ReplaceEmpty: true}}
+			switch scenario {
+			case "source-edit", "destination-edit":
+				ref := source
+				if scenario == "destination-edit" {
+					ref = destination
+				}
+				doc, err := s.Get(ctx, ref.ID)
+				must(t, err)
+				must(t, s.Save(ctx, SaveRequest{Ref: ref, Title: "Changed", Content: doc.Content}))
+			case "locked":
+				must(t, s.SetPageOptions(ctx, SetPageOptionsRequest{ID: source.ID, PageOptions: PageOptions{Locked: true}}))
+			case "deleted":
+				must(t, s.Delete(ctx, source))
+			case "bad-index":
+				undo.Placement.Index = 4
+			case "nonempty-replacement":
+				undo.Source, undo.Destination = source, destination
+				undo.BlockID = ""
+				doc, err := s.Get(ctx, source.ID)
+				must(t, err)
+				envelope, err := validatedContent(doc.Content)
+				must(t, err)
+				nodes := envelope["content"].(map[string]any)["content"].([]any)
+				attrs, _ := attributes(nodes[0].(map[string]any))
+				undo.BlockID = attrs["blockId"].(string)
+			}
+			var before int64
+			must(t, s.QueryRowContext(ctx, "SELECT MAX(sequence) FROM knowledge_resource_changes").Scan(&before))
+			if s.MoveBlock(ctx, undo) == nil {
+				t.Fatal("unsafe undo accepted")
+			}
+			metadata, err := s.BlockMetadata(ctx, block)
+			must(t, err)
+			if metadata == nil || metadata.DocumentID != destination.ID {
+				t.Fatalf("failed undo changed owner: %+v", metadata)
+			}
+			var after int64
+			must(t, s.QueryRowContext(ctx, "SELECT MAX(sequence) FROM knowledge_resource_changes").Scan(&after))
+			if after != before {
+				t.Fatal("failed undo published changes")
+			}
+		})
+	}
+}

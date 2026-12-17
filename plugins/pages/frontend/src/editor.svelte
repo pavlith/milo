@@ -22,6 +22,8 @@
     import { blockIDs, hasUnassignedBlocks, validBlockID } from "@milo-platform/editor/blocks";
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import { translator, type Locale } from "./i18n";
+    import { changedPage } from "./page-refresh.ts";
+    import { blockMoveUndo, type BlockMoveUndo } from "./block-transfer.ts";
 
     let { client, collections, locale, resource, templateMode = false, peek = false, initialViewAnchor, rememberViewAnchor, onResourceAnchor, onDirty, onTitle, onChanged, onDataChanged, onCanonicalize, onClose }: {
         client: DocumentClient; collections: CollectionClient; locale: Locale; resource: string; templateMode?: boolean; peek?: boolean;
@@ -233,7 +235,8 @@
         finally { if (alive) busy = false; }
     }
     let movePicker = $state<string>();
-    let status = $state<"moveBlockFailed" | "missing" | "failed" | "unsupported" | "saveFailed" | "deleteFailed" | "saved">();
+    let moveUndo = $state.raw<BlockMoveUndo>();
+    let status = $state<"moveBlockUndoFailed" | "moveBlockFailed" | "missing" | "failed" | "unsupported" | "saveFailed" | "deleteFailed" | "saved">();
     let scope: AbortController | undefined;
     let alive = true;
     let persisted = false;
@@ -343,7 +346,10 @@
     }
     let canSave = $derived(dirty || hasUnassignedBlocks(content));
     const autosaveDelay = 1500;
-    let canMoveBlock = $derived(!!ref?.revision && !dirty && !busy && !embedDrafts && !propertyEditing && !blocked && !locked && !recovery);
+    let canMoveBlock = $derived(!!ref?.revision && !dirty && !busy && !loading && !checkpointing && !embedDrafts && !propertyEditing && !blocked && !locked && !recovery);
+    let canUndoBlockMove = $derived(!!moveUndo && cleanPage && !loading && !pickerOpen && !movePicker &&
+        !referenceBusy && !coverPicker && !pageMove && !editIcon && !!textEditor?.autosaveReady() &&
+        ref?.id === moveUndo.destination.id && ref?.revision === moveUndo.destination.revision);
 
     function selectMoveTarget(blockId: string) {
         if (!canMoveBlock) return;
@@ -374,7 +380,9 @@
         try {
             const destination = await client.pageHeader(item.id, request.signal);
             if (!destination || destination.id !== item.id || destination.revision < 1) throw Error("Missing destination");
+            const undo = blockMoveUndo(source, destination, blockId, content);
             await client.moveBlock(source, { id: destination.id, revision: destination.revision }, blockId);
+            moveUndo = undo;
             if (!alive || request.signal.aborted) return;
             movePicker = undefined;
             onChanged();
@@ -382,6 +390,21 @@
         } catch {
             if (alive && !request.signal.aborted) status = "moveBlockFailed";
         } finally { if (alive) busy = false; }
+    }
+
+    async function undoBlockMove() {
+        const undo = moveUndo;
+        if (!undo || !canUndoBlockMove || !textEditor?.autosaveReady()) return;
+        busy = true;
+        status = undefined;
+        try {
+            await client.moveBlock(undo.source, undo.destination, undo.blockId, undo.placement);
+            moveUndo = undefined;
+            if (!alive) return;
+            onChanged();
+            await load();
+        } catch { if (alive) status = "moveBlockUndoFailed"; }
+        finally { if (alive) busy = false; }
     }
 
     function validRecoveryTitle(name: string) { return !!name.trim() && new TextEncoder().encode(name.trim()).length <= 220 && !/\p{Cc}/u.test(name); }
@@ -624,6 +647,35 @@
         return () => { setDirty(false); disposed = true; void unmount(component); };
     }
 
+    let dataRefreshPending = $state(false);
+    let dataRefreshing = $state(false);
+    let dataRefreshScope: AbortController | undefined;
+    function refreshablePage() {
+        return alive && !templateMode && cleanPage && !loading && editorReady &&
+            !pickerOpen && !movePicker && !referenceBusy && !coverPicker && !pageMove && !editIcon &&
+            textEditor?.autosaveReady() ? ref : undefined;
+    }
+    async function refreshPageData() {
+        const request = new AbortController();
+        dataRefreshScope = request;
+        dataRefreshing = true;
+        dataRefreshPending = false;
+        try {
+            const page = await changedPage(refreshablePage, client.pageHeader, client.read, request.signal);
+            if (page) {
+                const normalized = checkedContent(page.content) as RichDocument["content"];
+                assign({ id: page.id, revision: page.revision }, page.title, { version: 1, content: normalized });
+            }
+            if (alive && !request.signal.aborted) await refreshExperience(request.signal);
+        } catch { if (alive && !request.signal.aborted) experienceFailed = true; }
+        finally { if (alive) dataRefreshing = false; }
+    }
+    $effect(() => {
+        if (dataRefreshPending && !dataRefreshing && !busy && !loading && !checkpointing && !embedDrafts && !propertyEditing) {
+            untrack(() => { void refreshPageData(); });
+        }
+    });
+
     onMount(() => {
         const stopAnchor = onResourceAnchor((value, acknowledge) => {
             const activeView = recordPageID(currentResource) ? recordViewID(value) : undefined;
@@ -637,8 +689,8 @@
             }
         });
         void untrack(load);
-        const stopData = onDataChanged(() => { if (!busy && !loading) void refreshExperience(); });
-        return () => { alive = false; stopAnchor(); stopData(); scope?.abort(); referenceScope?.abort(); checkpointScope?.abort(); };
+        const stopData = onDataChanged(() => { dataRefreshPending = true; });
+        return () => { alive = false; stopAnchor(); stopData(); scope?.abort(); referenceScope?.abort(); checkpointScope?.abort(); dataRefreshScope?.abort(); };
     });
 </script>
 
@@ -802,6 +854,9 @@
             <Button size="sm" variant="ghost" disabled={busy} onclick={clearRecovery}>{t("draftDiscard")}</Button>
             {#if experienceFailed}<p role="alert">{t("pageActionFailed")}</p>{/if}
         </section>
+    {/if}
+    {#if moveUndo}
+        <Button size="sm" variant="outline" disabled={!canUndoBlockMove} onclick={undoBlockMove}>{t("moveBlockUndo")}</Button>
     {/if}
     {#if status && status !== "saved"}<p role="alert">{t(status)}</p>{/if}
     <ConfirmDialog bind:this={confirmDelete} title={t("remove")} description={t("deleteConfirm")}

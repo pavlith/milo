@@ -12,9 +12,15 @@ import (
 )
 
 type BlockMoveRequest struct {
-	Source      Ref    `json:"source"`
-	Destination Ref    `json:"destination"`
-	BlockID     string `json:"blockId"`
+	Source      Ref                 `json:"source"`
+	Destination Ref                 `json:"destination"`
+	BlockID     string              `json:"blockId"`
+	Placement   *BlockMovePlacement `json:"placement,omitempty"`
+}
+
+type BlockMovePlacement struct {
+	Index        int  `json:"index"`
+	ReplaceEmpty bool `json:"replaceEmpty"`
 }
 
 func moveBody(ctx context.Context, tx *sql.Tx, ref Ref) (map[string]any, error) {
@@ -46,7 +52,8 @@ func moveDocumentContent(ctx context.Context, tx *sql.Tx, ref Ref, revision int,
 	return replaceBlocks(ctx, tx, ref.ID, entries)
 }
 
-// MoveBlock appends one top-level block to an existing page. Its owner and
+// MoveBlock places one top-level block in an existing page, appending by default.
+// An explicit placement supports revision-pinned undo. Its owner and
 // position change atomically with both document bodies and index triggers.
 func (s *Store) MoveBlock(ctx context.Context, req BlockMoveRequest) error {
 	source, destination := req.Source, req.Destination
@@ -90,7 +97,38 @@ func (s *Store) MoveBlock(ctx context.Context, req BlockMoveRequest) error {
 		root["content"] = remaining
 		target := into["content"].(map[string]any)
 		targetBlocks, _ := target["content"].([]any)
-		target["content"] = append(targetBlocks, moved)
+		position := len(targetBlocks)
+		if placement := req.Placement; placement != nil {
+			if placement.ReplaceEmpty {
+				// A move of the sole source block leaves one allocated blank
+				// paragraph. Only this empty shape can be replaced on undo.
+				if len(targetBlocks) != 1 {
+					return local.Unavailable()
+				}
+				blank := targetBlocks[0].(map[string]any)
+				children, _ := blank["content"].([]any)
+				if blank["type"] != "paragraph" || len(children) != 0 || len(blank) > 3 {
+					return local.Unavailable()
+				}
+				for key := range blank {
+					if key != "type" && key != "attrs" && key != "content" {
+						return local.Unavailable()
+					}
+				}
+				attrs, _ := attributes(blank)
+				for key := range attrs {
+					if key != "blockId" {
+						return local.Unavailable()
+					}
+				}
+				targetBlocks = nil
+			}
+			position = placement.Index
+			if position < 0 || position > len(targetBlocks) {
+				return local.Invalid()
+			}
+		}
+		target["content"] = slices.Insert(targetBlocks, position, moved)
 		now := time.Now().UnixMilli()
 		if err := moveDocumentContent(ctx, tx, source, source.Revision+1, from, now); err != nil {
 			return err

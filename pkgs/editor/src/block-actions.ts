@@ -11,18 +11,23 @@ interface BlockBoundary {
     node: Node;
 }
 
-export function blockAt(doc: Node, pos: number, bias: -1 | 1 = 1): BlockBoundary {
+export function blockAt(doc: Node, pos: number, bias: -1 | 1 = 1, depth = 0): BlockBoundary {
     const $pos = doc.resolve(pos);
-    let index = $pos.index(0);
-    if (!$pos.depth && (bias < 0 && index > 0 || index === doc.childCount)) index--;
-    return { index, start: $pos.posAtIndex(index, 0), node: doc.child(index) };
+    let index = $pos.index(depth);
+    if ($pos.depth === depth && (bias < 0 && index > 0 || index === $pos.node(depth).childCount)) index--;
+    return { index, start: $pos.posAtIndex(index, depth), node: $pos.node(depth).child(index) };
 }
 
 export function selectedBlocks(state: EditorState) {
     const { doc, selection } = state;
-    const first = blockAt(doc, selection.from, 1);
-    const last = selection.empty ? first : blockAt(doc, selection.to, -1);
-    return { first, last, from: first.start, to: last.start + last.node.nodeSize };
+    const range = selection.$from.blockRange(selection.$to);
+    const depth = range?.depth ?? 0;
+    const parent = doc.resolve(selection.from).node(depth);
+    const parentStart = selection.$from.start(depth);
+    const first = blockAt(doc, selection.from, 1, depth);
+    const last = selection.empty ? first : blockAt(doc, selection.to, -1, depth);
+    return { first, last, parent, depth, parentStart, parentEnd: parentStart + parent.content.size,
+        from: first.start, to: last.start + last.node.nodeSize };
 }
 
 export function draftCopy(node: Node): Node {
@@ -36,24 +41,30 @@ export function draftCopy(node: Node): Node {
 export type BlockAction = "addBlock" | "duplicateBlock" | "deleteBlock" | "moveBlockUp" | "moveBlockDown";
 
 export function blockAction(state: EditorState, action: BlockAction): Transaction | undefined {
-    const { doc, schema, selection } = state;
-    const { first, last, from, to } = selectedBlocks(state);
+    const { schema, selection } = state;
+    const { first, last, from, to, parent, parentStart, parentEnd } = selectedBlocks(state);
+    if (["table", "tableRow"].includes(parent.type.name)) return;
     const tr = closeHistory(state.tr);
     if (action === "addBlock") {
-        tr.insert(to, schema.nodes.paragraph.create(null, schema.text("/")));
+        const paragraph = schema.nodes.paragraph.create(null, schema.text("/"));
+        if (!parent.canReplace(last.index + 1, last.index + 1, Fragment.from(paragraph))) return;
+        tr.insert(to, paragraph);
         tr.setSelection(TextSelection.create(tr.doc, to + 2));
     } else if (action === "duplicateBlock") {
         const copies: Node[] = [];
-        for (let i = first.index; i <= last.index; i++) copies.push(draftCopy(doc.child(i)));
-        tr.insert(to, Fragment.fromArray(copies));
+        for (let i = first.index; i <= last.index; i++) copies.push(draftCopy(parent.child(i)));
+        const content = Fragment.fromArray(copies);
+        if (!parent.canReplace(last.index + 1, last.index + 1, content)) return;
+        tr.insert(to, content);
         selectMovedBlocks(tr, selection, to - from);
     } else if (action === "deleteBlock") {
-        const replacement = from === 0 && to === doc.content.size ? schema.nodes.paragraph.create() : Fragment.empty;
+        const replacement = from === parentStart && to === parentEnd ? schema.nodes.paragraph.create() : Fragment.empty;
+        if (!parent.canReplace(first.index, last.index + 1, Fragment.from(replacement))) return;
         tr.replaceWith(from, to, replacement);
         tr.setSelection(Selection.near(tr.doc.resolve(from)));
     } else {
         const up = action === "moveBlockUp";
-        const adjacent = doc.maybeChild(up ? first.index - 1 : last.index + 1);
+        const adjacent = parent.maybeChild(up ? first.index - 1 : last.index + 1);
         if (!adjacent) return;
         return moveBlocks(state, up ? from - adjacent.nodeSize : to + adjacent.nodeSize);
     }
@@ -62,11 +73,18 @@ export function blockAction(state: EditorState, action: BlockAction): Transactio
 
 export function moveBlocks(state: EditorState, target: number): Transaction | undefined {
     const { doc, selection } = state;
-    const { from, to } = selectedBlocks(state);
-    if (target < 0 || target > doc.content.size || target >= from && target <= to || doc.resolve(target).depth !== 0) return;
-    const tr = closeHistory(state.tr).delete(from, to);
-    const destination = tr.mapping.map(target);
-    tr.insert(destination, doc.slice(from, to).content);
+    const { from, to, parent, parentStart, parentEnd, depth } = selectedBlocks(state);
+    if (target < parentStart || target > parentEnd || target >= from && target <= to ||
+        doc.resolve(target).depth !== depth || doc.resolve(target).start(depth) !== parentStart ||
+        ["table", "tableRow"].includes(parent.type.name)) return;
+    const localFrom = from - parentStart, localTo = to - parentStart;
+    const destination = target > to ? target - (to - from) : target;
+    const remaining = parent.content.cut(0, localFrom).append(parent.content.cut(localTo));
+    const at = destination - parentStart;
+    const content = remaining.cut(0, at).append(parent.content.cut(localFrom, localTo)).append(remaining.cut(at));
+    if (!parent.type.validContent(content)) return;
+    const start = Math.min(from, target), end = Math.max(to, target);
+    const tr = closeHistory(state.tr).replaceWith(start, end, content.cut(start - parentStart, end - parentStart));
     selectMovedBlocks(tr, selection, destination - from);
     return tr.scrollIntoView();
 }
@@ -84,16 +102,17 @@ function selectMovedBlocks(tr: Transaction, selection: Selection, offset: number
 export type BlockType = "paragraph" | "heading";
 
 export function turnBlocksInto(state: EditorState, type: BlockType): Transaction | undefined {
-    const { doc, schema } = state;
-    const { first, last } = selectedBlocks(state);
+    const { schema } = state;
+    const { first, last, parent } = selectedBlocks(state);
     for (let index = first.index; index <= last.index; index++) {
-        const name = doc.child(index).type.name;
-        if (name !== "paragraph" && name !== "heading") return;
+        const name = parent.child(index).type.name;
+        if (name !== "paragraph" && name !== "heading" ||
+            !parent.canReplaceWith(index, index + 1, schema.nodes[type])) return;
     }
     const tr = closeHistory(state.tr);
     let position = first.start;
     for (let index = first.index; index <= last.index; index++) {
-        const node = doc.child(index);
+        const node = parent.child(index);
         if (node.type.name !== type) {
             tr.setNodeMarkup(position, schema.nodes[type], { blockId: node.attrs.blockId, background: node.attrs.background });
         }
@@ -103,11 +122,11 @@ export function turnBlocksInto(state: EditorState, type: BlockType): Transaction
 }
 
 export function setBlockBackground(state: EditorState, background: EditorColor | null): Transaction | undefined {
-    const { first, last } = selectedBlocks(state);
+    const { first, last, parent } = selectedBlocks(state);
     const tr = closeHistory(state.tr);
     let position = first.start;
     for (let index = first.index; index <= last.index; index++) {
-        const node = state.doc.child(index);
+        const node = parent.child(index);
         if (backgroundBlockTypes.includes(node.type.name) && node.attrs.background !== background) {
             tr.setNodeMarkup(position, undefined, { ...node.attrs, background });
         }

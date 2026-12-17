@@ -86,14 +86,14 @@
         return editor ? selectedBlocks(editor.state) : undefined;
     });
     let movableBlockID = $derived.by(() => {
-        if (!blockRange || blockRange.first.index !== blockRange.last.index) return undefined;
+        if (!blockRange || blockRange.depth !== 0 || blockRange.first.index !== blockRange.last.index) return undefined;
         const id = blockRange.first.node.attrs.blockId;
         return validBlockID(id) ? id : undefined;
     });
     let canColorBlocks = $derived.by(() => {
         if (!editor || !blockRange) return false;
         for (let index = blockRange.first.index; index <= blockRange.last.index; index++) {
-            if (backgroundBlockTypes.includes(editor.state.doc.child(index).type.name)) return true;
+            if (backgroundBlockTypes.includes(blockRange.parent.child(index).type.name)) return true;
         }
         return false;
     });
@@ -101,7 +101,8 @@
         if (!editor || !blockRange) return false;
         const { first, last } = blockRange;
         for (let index = first.index; index <= last.index; index++) {
-            if (!["paragraph", "heading"].includes(editor.state.doc.child(index).type.name)) return false;
+            if (!["paragraph", "heading"].includes(blockRange.parent.child(index).type.name)) return false;
+            if (!blockRange.parent.canReplaceWith(index, index + 1, editor.schema.nodes.heading)) return false;
         }
         return true;
     });
@@ -185,7 +186,10 @@
             !dragging.selection.eq(editor.state.selection) || !blockRange) return;
         const coordinates = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
         if (!coordinates) return;
-        const block = blockAt(editor.state.doc, coordinates.inside < 0 ? coordinates.pos : coordinates.inside);
+        const positionAtPointer = coordinates.pos;
+        const resolved = editor.state.doc.resolve(positionAtPointer);
+        if (resolved.depth < blockRange.depth || resolved.start(blockRange.depth) !== blockRange.parentStart) return;
+        const block = blockAt(editor.state.doc, positionAtPointer, 1, blockRange.depth);
         const element = editor.view.nodeDOM(block.start);
         if (!(element instanceof Element)) return;
         const bounds = element.getBoundingClientRect();
@@ -931,7 +935,7 @@
                         </DropdownMenuItem>
                         {#each menuActions as action (action)}
                             <DropdownMenuItem
-                                disabled={action === "moveBlockUp" && blockRange.from === 0 || action === "moveBlockDown" && blockRange.to === editor.state.doc.content.size}
+                                disabled={action === "moveBlockUp" && blockRange.from === blockRange.parentStart || action === "moveBlockDown" && blockRange.to === blockRange.parentEnd}
                                 variant={action === "deleteBlock" ? "destructive" : "default"}
                                 onSelect={() => performBlockAction(action)}>{blockLabels[action]}</DropdownMenuItem>
                         {/each}

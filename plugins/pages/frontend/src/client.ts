@@ -156,7 +156,7 @@ export function documentClient(transport: OwnedTransport, dialog = false, templa
         previewResource: (uri: string, signal?: AbortSignal) => previewResource(transport.integrations, uri, signal),
         listPages: (search: string, after: string, signal?: AbortSignal) => query<{items: Summary[]; next: string}>("list", { search, after }, signal),
         pageHeader,
-        moveBlock: (source: Ref, destination: Ref, blockId: string) => mutate("block-move", { source, destination, blockId }),
+        moveBlock: (source: Ref, destination: Ref, blockId: string, placement?: import("./block-transfer").BlockPlacement) => mutate("block-move", { source, destination, blockId, placement }),
         tree: (parent = "", after = "", signal?: AbortSignal) => query<TreePage>("tree-list", { parent, after }, signal),
         treePath: (id: string, signal?: AbortSignal) => query<string[]>("tree-path", { id }, signal),
         async createTreeEntry(kind: TreeKind, parent: string, title: string) {

@@ -11,7 +11,7 @@ const blockFormat = "application/x-milo-editor-blocks+json";
 
 function wholeBlocks(state: EditorState) {
     const { selection } = state;
-    return selection instanceof AllSelection || selection instanceof NodeSelection && selection.$from.depth === 0;
+    return selection instanceof AllSelection || selection instanceof NodeSelection && state.schema.nodes.doc.validContent(Fragment.from(selection.node));
 }
 
 export function serializeBlocks(state: EditorState): string | undefined {
@@ -27,10 +27,11 @@ export function deserializeBlocks(source: string, schema: Schema): Fragment {
 }
 
 export function pasteBlocks(state: EditorState, blocks: Fragment) {
-    const { from, to, first } = selectedBlocks(state);
+    const { from, to, first, last, parent } = selectedBlocks(state);
     const replace = wholeBlocks(state) || state.selection.empty && first.node.type.name === "paragraph" &&
         first.node.content.size === 0 && first.node.attrs.blockId == null;
     const start = replace ? from : to;
+    if (!parent.canReplace(replace ? first.index : last.index + 1, last.index + 1, blocks)) return;
     const tr = closeHistory(state.tr).replaceWith(start, to, blocks);
     tr.setSelection(Selection.near(tr.doc.resolve(start + blocks.size), -1));
     return tr.scrollIntoView();
@@ -65,7 +66,8 @@ export const BlockClipboard = Extension.create({
                     let blocks: Fragment;
                     try { blocks = deserializeBlocks(source, view.state.schema); }
                     catch { return false; }
-                    view.dispatch(pasteBlocks(view.state, blocks));
+                    const tr = pasteBlocks(view.state, blocks);
+                    if (tr) view.dispatch(tr);
                     event.preventDefault();
                     return true;
                 },

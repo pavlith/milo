@@ -18,6 +18,101 @@ const paragraph = (blockId, text) => schema.nodes.paragraph.create({ blockId }, 
 const ids = state => [...blockIDs({ version: 1, content: state.doc.toJSON() })];
 const stateFor = (...nodes) => EditorState.create({ schema, doc: schema.nodes.doc.create(null, nodes), plugins: [history()] });
 
+test("nested sibling moves preserve their container, selection direction, IDs and undo", () => {
+    const container = schema.nodes.callout.create(null, [paragraph(first, "a"), paragraph(second, "b"), paragraph(third, "c")]);
+    let state = stateFor(container, paragraph(null, "outside"));
+    const apply = tr => { state = state.apply(tr); };
+    apply(state.tr.setSelection(TextSelection.create(state.doc, 6, 2)));
+    assert.equal(selectedBlocks(state).parent.type.name, "callout");
+    const original = state.doc;
+    apply(blockAction(state, "moveBlockDown"));
+    assert.equal(state.doc.firstChild.textContent, "cab");
+    assert.equal(state.doc.lastChild.textContent, "outside");
+    assert.deepEqual(ids(state), [third, first, second]);
+    assert.ok(state.selection.anchor > state.selection.head);
+    checkedContent({ version: 1, content: state.doc.toJSON() });
+    assert.equal(undo(state, apply), true);
+    assert.ok(state.doc.eq(original));
+    assert.equal(redo(state, apply), true);
+    assert.equal(state.doc.firstChild.textContent, "cab");
+});
+
+test("nested duplicate, conversion and background affect only selected siblings", () => {
+    let state = stateFor(schema.nodes.callout.create(null, [paragraph(first, "inside"), paragraph(second, "sibling")]), paragraph(third, "outside"));
+    state = state.apply(blockAction(state, "duplicateBlock"));
+    assert.equal(state.doc.firstChild.childCount, 3);
+    assert.equal(state.doc.firstChild.child(1).attrs.blockId, null);
+    state = state.apply(turnBlocksInto(state, "heading"));
+    state = state.apply(setBlockBackground(state, "blue"));
+    assert.equal(state.doc.firstChild.child(1).type.name, "heading");
+    assert.equal(state.doc.firstChild.child(1).attrs.background, "blue");
+    assert.equal(state.doc.lastChild.type.name, "paragraph");
+    assert.equal(state.doc.lastChild.attrs.background, null);
+    assert.deepEqual(ids(state), [first, second, third]);
+    checkedContent({ version: 1, content: state.doc.toJSON() });
+});
+
+test("deleting the last nested block leaves an editable paragraph in its container", () => {
+    let state = stateFor(schema.nodes.callout.create({blockId: first}, paragraph(second, "inside")), paragraph(third, "outside"));
+    state = state.apply(blockAction(state, "deleteBlock"));
+    assert.equal(state.doc.firstChild.type.name, "callout");
+    assert.equal(state.doc.firstChild.attrs.blockId, first);
+    assert.equal(state.doc.firstChild.firstChild.type.name, "paragraph");
+    assert.equal(state.doc.firstChild.textContent, "");
+    assert.equal(state.doc.lastChild.textContent, "outside");
+    checkedContent({ version: 1, content: state.doc.toJSON() });
+});
+
+test("nested clipboard preserves its container and refuses schema-invalid replacements", () => {
+    let state = stateFor(schema.nodes.callout.create(null, paragraph(first, "inside")), paragraph(second, "outside"));
+    state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 1)));
+    const blocks = deserializeBlocks(serializeBlocks(state), schema);
+    state = state.apply(pasteBlocks(state, blocks));
+    assert.equal(state.doc.firstChild.textContent, "inside");
+    assert.equal(state.doc.firstChild.firstChild.attrs.blockId, null);
+    assert.equal(state.doc.lastChild.attrs.blockId, second);
+    const item = schema.nodes.listItem.create(null, paragraph(first, "required"));
+    state = stateFor(schema.nodes.bulletList.create(null, item));
+    assert.equal(turnBlocksInto(state, "heading"), undefined);
+    const heading = schema.nodes.heading.create(null, schema.text("invalid prefix"));
+    state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 2)));
+    assert.equal(pasteBlocks(state, deserializeBlocks(JSON.stringify({version:1,content:{type:"doc",content:[heading.toJSON()]}}),schema)), undefined);
+});
+
+test("nested drops stay within the same parent and structural boundaries remain valid", () => {
+    let state = stateFor(schema.nodes.callout.create(null, [paragraph(first, "a"), paragraph(second, "b")]), paragraph(third, "outside"));
+    assert.equal(moveBlocks(state, state.doc.content.size), undefined);
+    assert.equal(moveBlocks(state, 2), undefined);
+    const range = selectedBlocks(state);
+    state = state.apply(moveBlocks(state, range.parentEnd));
+    assert.equal(state.doc.firstChild.textContent, "ba");
+    assert.equal(blockAction(state, "moveBlockDown"), undefined);
+    checkedContent({version:1,content:state.doc.toJSON()});
+});
+
+test("column operations keep sibling columns and structural children intact", () => {
+    const column = schema.nodes.column.create({blockId: third}, [paragraph(first, "a"), paragraph(second, "b")]);
+    const other = schema.nodes.column.create(null, paragraph(null, "other"));
+    let state = stateFor(schema.nodes.columnLayout.create(null, [column, other]));
+    state = state.apply(blockAction(state, "moveBlockDown"));
+    assert.equal(state.doc.firstChild.firstChild.textContent, "ba");
+    assert.equal(state.doc.firstChild.lastChild.textContent, "other");
+    assert.deepEqual(ids(state), [third, second, first]);
+    state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 1)));
+    assert.equal(blockAction(state, "deleteBlock"), undefined);
+    checkedContent({version:1,content:state.doc.toJSON()});
+});
+
+test("a selection across containers operates on the common ancestor's children", () => {
+    let state = stateFor(schema.nodes.callout.create(null, paragraph(first, "inside")), paragraph(second, "outside"));
+    state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 3, state.doc.content.size - 1)));
+    assert.equal(selectedBlocks(state).parent.type.name, "doc");
+    state = state.apply(blockAction(state, "deleteBlock"));
+    assert.equal(state.doc.childCount, 1);
+    assert.equal(state.doc.firstChild.type.name, "paragraph");
+    assert.equal(state.doc.textContent, "");
+});
+
 test("block identity attributes are not copied on split or serialized to HTML", () => {
     const declarations = BlockIdentity.config.addGlobalAttributes();
     const identity = declarations[0].attributes.blockId;
@@ -112,7 +207,8 @@ test("duplicating a nested block clears copied identities and preserves inline r
     const uri = `milo://pavlith.document/document/${third}`;
     const reference = schema.nodes.resourceReference.create({ uri, label: "Page" });
     const quote = schema.nodes.blockquote.create(null, schema.nodes.paragraph.create({ blockId: first }, reference));
-    const state = stateFor(quote, paragraph(second, "second"));
+    let state = stateFor(quote, paragraph(second, "second"));
+    state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 0)));
     const copy = state.apply(blockAction(state, "duplicateBlock"));
     assert.deepEqual(ids(copy), [first, second]);
     assert.equal(copy.doc.child(1).firstChild.attrs.blockId, null);
@@ -260,7 +356,8 @@ test("divider insertion keeps a persisted paragraph and allocates an address for
 
 test("callout and nested paragraph identities survive movement and clear together on duplicate", () => {
     const callout = schema.nodes.callout.create({blockId: first}, paragraph(second, "note"));
-    const state = stateFor(callout, paragraph(third, "after"));
+    let state = stateFor(callout, paragraph(third, "after"));
+    state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 0)));
     const moved = state.apply(blockAction(state, "moveBlockDown"));
     assert.deepEqual(ids(moved), [third, first, second]);
     const copy = moved.apply(blockAction(moved, "duplicateBlock"));
@@ -318,7 +415,8 @@ test("toggle block has a stable address and retains the addresses of its content
     const title = schema.nodes.detailsSummary.create(null, schema.text("Summary"));
     const body = schema.nodes.detailsContent.create(null, paragraph(second, "Body"));
     const toggle = schema.nodes.details.create({blockId: first}, [title, body]);
-    const state = stateFor(toggle, paragraph(third, "After"));
+    let state = stateFor(toggle, paragraph(third, "After"));
+    state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 0)));
     const moved = state.apply(blockAction(state, "moveBlockDown"));
     assert.deepEqual(ids(moved), [third, first, second]);
     const document = { version: 1, content: moved.doc.toJSON() };
