@@ -34,7 +34,7 @@ func validOwner(owner string) bool {
 	return len(owner) <= 90 && ownerPattern.MatchString(owner)
 }
 
-// CreateCollection registers metadata only. The caller must be a trusted host
+// CreateCollection registers metadata and creates an empty physical table. The caller must be a trusted host
 // component; plugin session authorization will be added before exposing an SDK.
 func (s *Service) CreateCollection(ctx context.Context, owner, id, name string) (Collection, error) {
 	name = strings.TrimSpace(name)
@@ -47,17 +47,23 @@ func (s *Service) CreateCollection(ctx context.Context, owner, id, name string) 
 		return Collection{}, ErrUnavailable
 	}
 	now := time.Now().UnixMilli()
-	result, err := s.db.ExecContext(ctx, `INSERT INTO data_collections(id,owner,name,name_key,revision,created,updated)
+	err := local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx, `INSERT INTO data_collections(id,owner,name,name_key,revision,created,updated)
  VALUES(?,?,?,?,1,?,?) ON CONFLICT DO NOTHING`, id, owner, name, strings.ToLower(name), now, now)
+		if err != nil {
+			return err
+		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return ErrConflict
+		}
+		return initializeTable(ctx, tx, id, nil)
+	})
 	if err != nil {
 		return Collection{}, err
-	}
-	n, err := result.RowsAffected()
-	if err != nil {
-		return Collection{}, err
-	}
-	if n != 1 {
-		return Collection{}, ErrConflict
 	}
 	return Collection{ID: id, Owner: owner, Name: name, Revision: 1, Created: now, Updated: now}, nil
 }

@@ -22,6 +22,7 @@ var (
 	ErrNotFound    = errors.New("collection not found")
 	ErrConflict    = errors.New("data catalog entry already exists")
 	ErrRevision    = errors.New("collection revision conflict")
+	ErrUnsafeSchema = errors.New("schema change would lose data or requires backfill")
 )
 
 type Service struct {
@@ -44,8 +45,12 @@ func (s *Service) start(ctx context.Context, _ *lifecycle.Scope) error {
 	if !filepath.IsAbs(s.dir) || s.db != nil {
 		return ErrInvalid
 	}
-	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration)
+	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration, storageMigration)
 	if err != nil {
+		return err
+	}
+	if err := initializeMissingTables(ctx, db); err != nil {
+		_ = db.Close()
 		return err
 	}
 	s.db, s.ctx = db, ctx

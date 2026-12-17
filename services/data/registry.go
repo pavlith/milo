@@ -124,9 +124,8 @@ func (s *Service) GetSchema(ctx context.Context, owner, id string) (CollectionSc
 	return out, nil
 }
 
-// ReplaceSchema replaces metadata atomically using the expected revision.
-// This stage has no physical record tables; DS03 must coordinate schema
-// changes with DDL in this same transaction before storing any records.
+// ReplaceSchema changes metadata and physical storage in one transaction
+// using the expected revision. Destructive implicit conversions are rejected.
 func (s *Service) ReplaceSchema(ctx context.Context, owner, id string, revision int64, groupID string, fields []Field) (CollectionSchema, error) {
 	if !validOwner(owner) || !local.ValidID(id) || revision < 1 || (groupID != "" && !local.ValidID(groupID)) {
 		return CollectionSchema{}, ErrInvalid
@@ -142,11 +141,11 @@ func (s *Service) ReplaceSchema(ctx context.Context, owner, id string, revision 
 	}
 	var out CollectionSchema
 	err = local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
-		c, err := collectionInTx(ctx, tx, owner, id)
+		previous, err := schemaInTx(ctx, tx, owner, id)
 		if err != nil {
 			return err
 		}
-		if c.Revision != revision {
+		if previous.Collection.Revision != revision {
 			return ErrRevision
 		}
 		if groupID != "" {
@@ -157,6 +156,9 @@ func (s *Service) ReplaceSchema(ctx context.Context, owner, id string, revision 
 			if !exists {
 				return ErrNotFound
 			}
+		}
+		if err := reconcileTable(ctx, tx, id, previous.Fields, normalized); err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM data_fields WHERE collection_id=?", id); err != nil {
 			return err

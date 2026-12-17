@@ -34,3 +34,18 @@ Initial field kinds match Pages (text, number, checkbox, date, reference).
 Field values and physical record tables do not exist yet. DS03 must couple
 DDL and metadata changes in one transaction; DS04 expands field validation.
 No plugin or agent endpoint is exposed.
+
+## DS03 — SQLite Dynamic DDL Engine
+
+Schema version 3 adds the physical table registry. Existing DS01/DS02 catalogs
+are materialized transactionally before the service becomes available.
+New collections create their physical table in the catalog transaction.
+Tables and fields use validated stable IDs (records_<id>, f_<id>) rather
+than user-entered names. Physical tables are STRICT and contain record
+identity, revision and timestamps. Schema changes preserve values for
+unchanged field IDs and kinds. Removing populated fields, converting
+populated field types or introducing required values without a backfill
+is rejected. Renames/reordering are metadata-only.
+Structural changes rebuild the table atomically; future DS07 indexes and
+FTS must be reconciled in the same transaction. No arbitrary SQL, record
+RPC or plugin access is exposed. DS04 adds typed value validation.

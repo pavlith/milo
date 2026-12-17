@@ -49,3 +49,9 @@ CREATE TABLE data_fields (
  UNIQUE(collection_id,position)
 );
 `
+
+const storageMigration = `
+CREATE TABLE data_record_tables (
+ collection_id TEXT PRIMARY KEY NOT NULL REFERENCES data_collections(id) ON DELETE RESTRICT
+);
+`
