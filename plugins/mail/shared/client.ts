@@ -56,6 +56,7 @@ export interface Message extends Summary {
 export interface Draft {
     id: string; account: string; to: string; cc: string; bcc: string; subject: string; body: string;
     state: "draft" | "sending" | "sent" | "uncertain"; updated: number; version: number;
+    delivery?: {messageId:string; state:"sending"|"accepted"|"failed"|"uncertain"; startedAt:number; finishedAt?:number; code?:number};
 }
 export interface SMTPSettings { host: string; port: number; username: string; mode: "tls" | "starttls"; }
 export { resourceID as newDraftId };
@@ -65,7 +66,8 @@ export function blankDraft(id: string, account = ""): Draft {
 export function draftArgs(draft: Draft): Record<string,string> {
     const encoder = new TextEncoder();
     if (encoder.encode(draft.body).length > 5000 || [draft.to,draft.cc,draft.bcc,draft.subject].some(value=>encoder.encode(value).length>512)) throw new Error("draft limit");
-    return actionJSON(draft, "part");
+    const {delivery: _receipt, ...editable} = draft;
+    return actionJSON(editable, "part");
 }
 
 export interface SyncFailure {

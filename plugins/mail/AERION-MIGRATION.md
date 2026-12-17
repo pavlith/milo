@@ -110,3 +110,5 @@ per bounded sync (body fetches of 50). Pending arrivals remain behind the
 persisted cursor for the next sync. Historical backfill begins after bootstrap and forward catch-up; migrated
 v1 cache gaps are also eligible. The reverse cursor reaches one at completion. Cached reconciliation remains linear in local UID count, but CONDSTORE
 reduces transferred flag records on supporting large mailboxes.
+
+- M06a — native SMTP submission transport (mandatory verified TLS/STARTTLS, advertised PLAIN or LOGIN, SMTPUTF8 gating), separated RFC822 builder, durable per-attempt Message-ID and delivery receipts (SQLite v9). Explicit final 4xx/5xx rejection is retryable manually; ambiguous DATA results never replay. Provider-created Sent copies remain discoverable by existing IMAP synchronization. No automatic IMAP APPEND or delivery claim beyond SMTP acceptance.

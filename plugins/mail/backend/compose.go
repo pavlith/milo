@@ -1,18 +1,10 @@
 package backend
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
-	"crypto/tls"
 	"database/sql"
 	"errors"
-	"fmt"
-	"mime"
-	"mime/quotedprintable"
-	"net"
-	"net/mail"
-	"net/smtp"
 	"strconv"
 	"strings"
 	"time"
@@ -39,6 +31,7 @@ type Draft struct {
 	State string `json:"state"`
 	Updated int64 `json:"updated"`
 	Version int64 `json:"version"`
+	Delivery *submissionReceipt `json:"delivery,omitempty"`
 }
 
 type SMTPSettings struct {
@@ -57,7 +50,15 @@ func scanDraft(row interface{ Scan(...any) error }) (Draft,error) {
 }
 
 func (s *Store) draft(ctx context.Context,id string)(Draft,error) {
-	return scanDraft(s.db.QueryRowContext(ctx,"SELECT "+draftColumns+" FROM mail_drafts WHERE id=?",id))
+	d,err:=scanDraft(s.db.QueryRowContext(ctx,"SELECT "+draftColumns+" FROM mail_drafts WHERE id=?",id))
+	if err!=nil{return d,err}
+	var receipt submissionReceipt
+	err=s.db.QueryRowContext(ctx,`SELECT message_identifier,state,started_at,finished_at,smtp_code
+		FROM mail_submissions WHERE draft_id=? ORDER BY draft_version DESC LIMIT 1`,id).
+		Scan(&receipt.MessageID,&receipt.State,&receipt.StartedAt,&receipt.FinishedAt,&receipt.Code)
+	if err==nil{d.Delivery=&receipt}
+	if errors.Is(err,sql.ErrNoRows){err=nil}
+	return d,err
 }
 
 func (s *Store) drafts(ctx context.Context,after string)([]Draft,error) {
@@ -140,48 +141,6 @@ func (j *accountJobs) smtpSave(current func()(*Store,error))func(context.Context
 	}
 }
 
-func prepareMail(d Draft,from string)([]string,[]byte,error){
-	if !validDraft(d){return nil,nil,ErrSMTPConfig}
-	var recipients []string
-	var headers []string
-	for _,field:=range []struct{name,value string}{{"To",d.To},{"Cc",d.Cc},{"Bcc",d.Bcc}}{
-		if strings.TrimSpace(field.value)==""{continue}
-		list,err:=mail.ParseAddressList(field.value);if err!=nil{return nil,nil,ErrSMTPConfig}
-		var formatted []string
-		for _,a:=range list{if strings.ContainsFunc(a.Address,unicode.IsControl){return nil,nil,ErrSMTPConfig};recipients=append(recipients,a.Address);formatted=append(formatted,a.String())}
-		if field.name!="Bcc"{headers=append(headers,field.name+": "+strings.Join(formatted,", "))}
-	}
-	if len(recipients)==0||len(recipients)>50{return nil,nil,ErrSMTPConfig}
-	a,err:=mail.ParseAddress(from);if err!=nil||a.Address!=from{return nil,nil,ErrSMTPConfig}
-	var msg bytes.Buffer
-	fmt.Fprintf(&msg,"From: %s\r\nDate: %s\r\nMessage-ID: <%s@milo.local>\r\nSubject: %s\r\n",a.String(),time.Now().Format(time.RFC1123Z),rand.Text(),mime.QEncoding.Encode("utf-8",d.Subject))
-	for _,header:=range headers{fmt.Fprint(&msg,header,"\r\n")}
-	fmt.Fprint(&msg,"MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n")
-	w:=quotedprintable.NewWriter(&msg)
-	if _,err:=w.Write([]byte(d.Body));err!=nil{return nil,nil,err}
-	if err:=w.Close();err!=nil{return nil,nil,err}
-	return recipients,msg.Bytes(),nil
-}
-
-func submitSMTP(ctx context.Context,c SMTPSettings,password,from string,to []string,body []byte)error{
-	conn,err:=(&net.Dialer{Timeout:10*time.Second}).DialContext(ctx,"tcp",net.JoinHostPort(c.Host,strconv.Itoa(int(c.Port))))
-	if err!=nil{return ErrSMTPFailed}
-	defer conn.Close()
-	stop:=context.AfterFunc(ctx,func(){_ = conn.Close()});defer stop()
-	cfg:=&tls.Config{ServerName:c.Host,MinVersion:tls.VersionTLS12}
-	var wire net.Conn=conn
-	if c.Mode=="tls"{secure:=tls.Client(conn,cfg);if secure.HandshakeContext(ctx)!=nil{return ErrSMTPFailed};wire=secure}
-	client,err:=smtp.NewClient(wire,c.Host);if err!=nil{return ErrSMTPFailed};defer client.Close()
-	if c.Mode=="starttls"{if err:=client.StartTLS(cfg);err!=nil{return ErrSMTPFailed}}else if c.Mode!="tls"{return ErrSMTPConfig}
-	if err:=client.Auth(smtp.PlainAuth("",c.Username,password,c.Host));err!=nil{return ErrSMTPFailed}
-	if err:=client.Mail(from);err!=nil{return ErrSMTPFailed}
-	for _,recipient:=range to{if err:=client.Rcpt(recipient);err!=nil{return ErrSMTPFailed}}
-	data,err:=client.Data();if err!=nil{return ErrSMTPFailed}
-	if _,err:=data.Write(body);err!=nil{return ErrSMTPUncertain}
-	if err:=data.Close();err!=nil{return ErrSMTPUncertain}
-	return nil // final DATA acknowledgement, not QUIT, determines success
-}
-
 func (j *accountJobs) sendDraft(current func()(*Store,error))func(context.Context,map[string]string)error{
 	return func(ctx context.Context,args map[string]string)error{
 		id,job:=args["id"],args["job"]
@@ -195,16 +154,14 @@ func (j *accountJobs) sendDraft(current func()(*Store,error))func(context.Contex
 			password,err:=j.credentials.Get(ctx,key);if err!=nil||len(password)==0{return "",ErrCredentialUnavailable}
 			var from string
 			if err:=s.db.QueryRowContext(ctx,"SELECT address FROM accounts WHERE id=?",d.Account).Scan(&from);err!=nil{return "",ErrSMTPConfig}
-			to,body,err:=prepareMail(d,from);if err!=nil{return "",err}
-			result,err:=s.db.ExecContext(ctx,"UPDATE mail_drafts SET state='sending' WHERE id=? AND version=? AND state='draft'",id,version)
-			if err!=nil{return "",err};if n,err:=result.RowsAffected();err!=nil||n!=1{return "",ErrSMTPConfig}
+			messageID:=rand.Text()+"@milo.local"
+			to,body,err:=prepareSubmission(d,from,messageID,time.Now())
+			if err!=nil{return "",err}
+			if err:=s.beginSubmission(ctx,d,messageID);err!=nil{return "",err}
 			err=submitSMTP(ctx,c,string(password),from,to,body)
-			state:="sent"
-			if errors.Is(err,ErrSMTPUncertain){state="uncertain"}else if err!=nil{state="draft"}
-			persist,cancel:=context.WithTimeout(context.WithoutCancel(ctx),3*time.Second);defer cancel()
-			saved,saveErr:=s.db.ExecContext(persist,"UPDATE mail_drafts SET state=?,updated=?,version=version+1 WHERE id=? AND state='sending'",state,time.Now().Unix(),id)
-			if saveErr!=nil{return "",ErrSMTPUncertain}
-			if n,saveErr:=saved.RowsAffected();saveErr!=nil||n!=1{return "",ErrSMTPUncertain}
+			persist,cancel:=context.WithTimeout(context.WithoutCancel(ctx),3*time.Second)
+			defer cancel()
+			if saveErr:=s.finishSubmission(persist,d,err);saveErr!=nil{return "",ErrSMTPUncertain}
 			return "",err
 		})
 	}
