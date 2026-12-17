@@ -72,7 +72,7 @@
             ondragstart={event => start(event, entry)} ondragover={event => over(event, entry.id)}
             ondragleave={() => { dropTarget = ""; }} ondragend={() => { dropTarget = ""; }}
             ondrop={event => drop(event, entry.id)}>
-            {#snippet icon()}<Icon aria-hidden="true" />{/snippet}
+            {#snippet icon()}{#if entry.kind === "page" && entry.icon}<span aria-hidden="true">{entry.icon}</span>{:else}<Icon aria-hidden="true" />{/if}{/snippet}
         </SidebarTreeItem>
     {/snippet}
     {#snippet branchChildren(entry)}

@@ -11,11 +11,11 @@ export type Document = Summary & { content: RichDocument };
 type Header = Summary & { size: number };
 type Chunk = Ref & { offset: number; size: number; data: string };
 export type TreeKind = "page" | "folder";
-export type TreeEntry = Ref & { parent: string; kind: TreeKind; title: string; hasChildren: boolean };
+export type TreeEntry = Ref & { parent: string; kind: TreeKind; title: string; hasChildren: boolean; icon: string };
 export type TreePage = { items: TreeEntry[]; next: string };
 export type PageOptions = { revision: number; icon: string; cover: string; favorite: boolean; wide: boolean; small: boolean; locked: boolean };
 export type PageContext = { options: PageOptions; path: { id: string; kind: TreeKind; title: string }[]; treeRevision: number; parent: string };
-export type PageShortcut = { id: string; title: string };
+export type PageShortcut = { id: string; title: string; icon: string };
 export type RecoveryRef = { id: string; token: string };
 export type RecoveryDraft = Ref & RecoveryRef & { title: string; content: RichDocument };
 type RecoveryHeader = Ref & RecoveryRef & { title: string; size: number };
@@ -74,6 +74,7 @@ export function documentClient(transport: OwnedTransport) {
     return {
         subscribeResource,
         pageContext: (id: string, signal?: AbortSignal) => query<PageContext | null>("page-context", { id }, signal),
+        pageParents: (id: string, search: string, after: string, signal?: AbortSignal) => query<{items: PageContext["path"]; next: string}>("page-parents", { id, search, after }, signal),
         pageShortcuts: (kind: "favorite" | "recent" | "draft", signal?: AbortSignal) => query<PageShortcut[]>("page-shortcuts", { kind }, signal),
         setPageOptions: (id: string, options: PageOptions) => mutate("page-options", { id, ...options }),
         visitPage: (id: string) => mutate("page-visit", { id }),

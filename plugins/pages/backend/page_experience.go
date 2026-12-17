@@ -6,6 +6,7 @@ import (
     "encoding/json"
     "errors"
     "strings"
+    "strconv"
     "time"
     "unicode"
 
@@ -110,18 +111,18 @@ func (s *Store) VisitPage(ctx context.Context,req documentID)error{
     return err
 }
 type ShortcutRequest struct { Kind string `json:"kind"` }
-type PageShortcut struct { ID string `json:"id"`; Title string `json:"title"` }
+type PageShortcut struct { ID string `json:"id"`; Title string `json:"title"`; Icon string `json:"icon"` }
 func (s *Store) PageShortcuts(ctx context.Context,req ShortcutRequest)([]PageShortcut,error){
     var query string
     switch req.Kind{
-    case "favorite": query="SELECT d.id,d.title FROM page_options o JOIN documents d ON d.id=o.id WHERE d.deleted=0 AND o.favorite=1 ORDER BY d.title_key,d.id LIMIT 24"
-    case "recent": query="SELECT d.id,d.title FROM page_options o JOIN documents d ON d.id=o.id WHERE d.deleted=0 AND o.visited>0 ORDER BY o.visited DESC,d.id LIMIT 24"
-    case "draft": query="SELECT id,title FROM page_recovery ORDER BY updated DESC,id LIMIT 32"
+    case "favorite": query="SELECT d.id,d.title,o.icon FROM page_options o JOIN documents d ON d.id=o.id WHERE d.deleted=0 AND o.favorite=1 ORDER BY d.title_key,d.id LIMIT 24"
+    case "recent": query="SELECT d.id,d.title,o.icon FROM page_options o JOIN documents d ON d.id=o.id WHERE d.deleted=0 AND o.visited>0 ORDER BY o.visited DESC,d.id LIMIT 24"
+    case "draft": query="SELECT id,title,'' FROM page_recovery ORDER BY updated DESC,id LIMIT 32"
     default:return nil,local.Invalid()
     }
     rows,err:=s.QueryContext(ctx,query);if err!=nil{return nil,err};defer rows.Close()
     items:=[]PageShortcut{}
-    for rows.Next(){var item PageShortcut;if err:=rows.Scan(&item.ID,&item.Title);err!=nil{return nil,err};items=append(items,item)}
+    for rows.Next(){var item PageShortcut;if err:=rows.Scan(&item.ID,&item.Title,&item.Icon);err!=nil{return nil,err};items=append(items,item)}
     return items,rows.Err()
 }
 
@@ -145,4 +146,40 @@ func (s *Store) DuplicatePage(ctx context.Context,req DuplicatePageRequest)error
         _,err=tx.ExecContext(ctx,`INSERT INTO page_options(id,icon,cover,wide,small) SELECT ?,icon,cover,wide,small FROM page_options WHERE id=?`,req.NewID,req.ID)
         return err
     })
+}
+
+type PageParentRequest struct {
+    ID string `json:"id"`
+    Search string `json:"search"`
+    After string `json:"after"`
+}
+type PageParentPage struct {
+    Items []PageCrumb `json:"items"`
+    Next string `json:"next"`
+}
+
+// Exclude the moving subtree from the candidate list. MoveTreeEntry still
+// validates ancestry, depth and optimistic revision at commit time.
+func (s *Store) PageParents(ctx context.Context, req PageParentRequest)(PageParentPage,error){
+    if !local.ValidID(req.ID)||!local.TextOK(req.Search,192){return PageParentPage{},local.Invalid()}
+    cursor,err:=local.DecodeCursor(req.After);if err!=nil{return PageParentPage{},err}
+    rows,err:=s.QueryContext(ctx,`WITH RECURSIVE descendants(id) AS (
+ SELECT id FROM page_tree WHERE id=?
+ UNION SELECT t.id FROM page_tree t JOIN descendants c ON t.parent=c.id
+ ), entries AS (
+ SELECT t.id,t.kind,CASE WHEN t.kind='folder' THEN t.title ELSE d.title END title,
+ CASE WHEN t.kind='folder' THEN '0:'||lower(t.title) ELSE '1:'||d.title_key END sort_key
+ FROM page_tree t LEFT JOIN documents d ON d.id=t.id AND t.kind='page'
+ WHERE NOT EXISTS(SELECT 1 FROM descendants c WHERE c.id=t.id)
+ )
+ SELECT id,kind,title,sort_key FROM entries WHERE instr(lower(title),?)>0
+ AND (sort_key>? OR (sort_key=? AND id>?)) ORDER BY sort_key,id LIMIT `+strconv.Itoa(pageSize+1),req.ID,strings.ToLower(strings.TrimSpace(req.Search)),cursor.Key,cursor.Key,cursor.ID)
+    if err!=nil{return PageParentPage{},err};defer rows.Close()
+    page:=PageParentPage{Items:[]PageCrumb{}};var last local.Cursor
+    for rows.Next(){var item PageCrumb;var key string
+        if err:=rows.Scan(&item.ID,&item.Kind,&item.Title,&key);err!=nil{return PageParentPage{},err}
+        if len(page.Items)==pageSize{page.Next=last.Encode();break}
+        page.Items=append(page.Items,item);last=local.Cursor{Key:key,ID:item.ID}
+    }
+    return page,rows.Err()
 }

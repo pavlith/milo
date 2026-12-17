@@ -44,6 +44,7 @@ type TreeEntry struct {
     Title string `json:"title"`
     Revision int `json:"revision"`
     HasChildren bool `json:"hasChildren"`
+    Icon string `json:"icon"`
 }
 
 type TreeListRequest struct {
@@ -152,11 +153,11 @@ func (s *Store) ListTree(ctx context.Context, req TreeListRequest) (TreePage,err
     if err!=nil { return TreePage{},err }
     rows,err:=s.QueryContext(ctx,`WITH entries AS (
  SELECT t.id,coalesce(t.parent,'') parent,t.kind,CASE WHEN t.kind='folder' THEN t.title ELSE d.title END title,
- t.revision,EXISTS(SELECT 1 FROM page_tree child WHERE child.parent=t.id) children,
+ t.revision,EXISTS(SELECT 1 FROM page_tree child WHERE child.parent=t.id) children,coalesce(o.icon,'') icon,
  CASE WHEN t.kind='folder' THEN '0:'||lower(t.title) ELSE '1:'||d.title_key END sort_key
- FROM page_tree t LEFT JOIN documents d ON d.id=t.id AND t.kind='page'
+ FROM page_tree t LEFT JOIN documents d ON d.id=t.id AND t.kind='page' LEFT JOIN page_options o ON o.id=d.id
  WHERE t.parent IS ?)
- SELECT id,parent,kind,title,revision,children,sort_key FROM entries
+ SELECT id,parent,kind,title,revision,children,icon,sort_key FROM entries
  WHERE sort_key>? OR (sort_key=? AND id>?) ORDER BY sort_key,id LIMIT `+strconv.Itoa(pageSize+1),treeParent(req.Parent),cursor.Key,cursor.Key,cursor.ID)
     if err!=nil { return TreePage{},err }
     defer rows.Close()
@@ -165,7 +166,7 @@ func (s *Store) ListTree(ctx context.Context, req TreeListRequest) (TreePage,err
     for rows.Next() {
         var item TreeEntry
         var key string
-        if err:=rows.Scan(&item.ID,&item.Parent,&item.Kind,&item.Title,&item.Revision,&item.HasChildren,&key);err!=nil { return TreePage{},err }
+        if err:=rows.Scan(&item.ID,&item.Parent,&item.Kind,&item.Title,&item.Revision,&item.HasChildren,&item.Icon,&key);err!=nil { return TreePage{},err }
         if len(page.Items)==pageSize { page.Next=last.Encode(); break }
         page.Items=append(page.Items,item)
         last=local.Cursor{Key:key,ID:item.ID}

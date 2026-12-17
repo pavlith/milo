@@ -330,7 +330,7 @@
     "pageLocked": "Page is locked for editing",
     "pageCopyLink": "Copy page link",
     "pageNewChild": "New nested page",
-    "pageMoveTo": "Move to page",
+    "pageMoveTo": "Move to page or folder",
     "pageActionFailed": "Page action failed",
     "pageRecovery": "Recovered draft",
     "pageRecoveryConflict": "The saved page changed or is locked. Save the draft as a separate page to avoid overwriting it.",

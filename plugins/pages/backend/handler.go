@@ -68,6 +68,7 @@ func Handler() milo.Handler {
 			"tree-list": local.DataJSON((*Store).ListTree),
 			"tree-path": local.DataJSON((*Store).TreePath),
 			"page-context": local.DataJSON((*Store).PageContext),
+			"page-parents": local.DataJSON((*Store).PageParents),
 			"page-shortcuts": local.DataJSON((*Store).PageShortcuts),
 			"draft-header": local.DataJSON((*Store).RecoveryHeader),
 			"draft-chunk": local.DataJSON((*Store).ReadRecovery),

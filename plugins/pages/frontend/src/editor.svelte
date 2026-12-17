@@ -282,6 +282,12 @@
         movePicker = blockId;
     }
 
+    async function pageParents(_provider: "page", search: string, cursor: string, signal: AbortSignal) {
+        if (!ref) return { items: [], next: "" };
+        const {items,next} = await client.pageParents(ref.id, search, cursor, signal);
+        return {items: items.map(item => ({id:item.id,label:item.title,detail:t(item.kind === "folder" ? "treeNewFolder" : "pickDocument")})),next};
+    }
+
     async function moveTargets(_provider: "page", search: string, cursor: string, signal: AbortSignal) {
         const { items, next } = await client.listPages(search, cursor, signal);
         return { items: items.filter(item => item.id !== ref?.id).map(item => ({ id: item.id, label: item.title })), next };
@@ -317,7 +323,7 @@
     $effect(() => {
         if (!ref || loading || busy || checkpointing || locked || recovery || !editorReady) return;
         const snapshot = JSON.stringify([title, content]);
-        if (snapshot === original ? !checkpointToken : snapshot === checkpointSnapshot || snapshot === checkpointAttempt) return;
+        if (snapshot === original ? !checkpointToken || (checkpointFailed && snapshot === checkpointAttempt) : snapshot === checkpointSnapshot || snapshot === checkpointAttempt) return;
         const timer = setTimeout(() => { void checkpointCurrent(); }, 600);
         return () => clearTimeout(timer);
     });
@@ -598,7 +604,7 @@
                 disabled={busy} onPick={({item}) => { coverPicker = false; void options({cover:item.id}); }} onCancel={() => { coverPicker = false; }} />
         {/if}
         {#if pageMove}
-            <ResourcePicker local={["page"]} load={moveTargets} {locale} browse
+            <ResourcePicker local={["page"]} load={pageParents} {locale} browse
                 labels={{type:t("pageMoveTo"),search:t("findDestinationPage"),find:t("find"),loading:t("loading"),failed:t("failed"),empty:t("noDestinationPages"),noProviders:t("noDestinationPages"),retry:t("retry"),cancel:t("cancel")}}
                 disabled={!cleanPage} onPick={({item}) => void pageAction("move",item.id)} onCancel={() => { pageMove = false; }} />
         {/if}

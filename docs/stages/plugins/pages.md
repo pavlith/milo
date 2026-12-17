@@ -202,3 +202,7 @@ One migration adds page options and recovery storage. No new dependencies. Nativ
 #### Early recovery checkpoint
 
 In addition to the pre-commit checkpoint, a separate 600 ms idle timer persists a detached draft before the normal save, including temporarily empty/long titles. Typing remains enabled during this early checkpoint. An intervening edit schedules another checkpoint; ordinary saving waits for the current checkpoint to complete. Unchanged/reverted drafts are discarded by token, not by page ID alone. A failed checkpoint is surfaced in the editor and does not silently evict other drafts. Edits before a completed checkpoint are still not guaranteed to survive a crash.
+
+#### Page navigation completion
+
+The move dialog now browses both pages and folders, excludes the moving subtree, and uses the existing paginated tree revision-checked mutation. Page icons appear in the sidebar tree, favorites and recents. A chunked recovery test covers an empty title, incomplete transfer invisibility, original document isolation and stale-token reads. The migration test expects schema version 4.
