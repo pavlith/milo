@@ -53,15 +53,19 @@ func (s *Store) collectionRelations(ctx context.Context, ref protocol.ResourceRe
 		}
 		if err := views.Err(); err != nil { return protocol.ResourceRelations{}, "", err }
 	} else {
-		var collection, block string
-		err = tx.QueryRowContext(ctx, `SELECT r.collection_id,c.revision,coalesce(r.block_id,'') FROM collection_records r
- JOIN collections c ON c.id=r.collection_id WHERE r.id=? AND r.deleted=0 AND c.deleted=0`, ref.ID).Scan(&collection, &revision, &block)
+		var collection, block, page string
+		err = tx.QueryRowContext(ctx, `SELECT r.collection_id,c.revision,coalesce(r.block_id,''),coalesce(p.document_id,'') FROM collection_records r
+ JOIN collections c ON c.id=r.collection_id LEFT JOIN record_pages p ON p.record_id=r.id
+ WHERE r.id=? AND r.deleted=0 AND c.deleted=0`, ref.ID).Scan(&collection, &revision, &block, &page)
 		if errors.Is(err, sql.ErrNoRows) { return protocol.ResourceRelations{}, "", local.Unavailable() }
 		if err != nil { return protocol.ResourceRelations{}, "", err }
 		// Retain the identity edge even if the block is temporarily absent.
 		// Host live resolution filters missing targets; restore can revive it.
 		if block != "" {
 			if err := add(protocol.ResourceRef{Owner:ID,Type:"block",ID:block}, "bound-to"); err != nil { return protocol.ResourceRelations{}, "", err }
+		}
+		if page != "" {
+			if err := add(protocol.ResourceRef{Owner:ID,Type:"document",ID:page}, "contains"); err != nil { return protocol.ResourceRelations{}, "", err }
 		}
 		rows, err := tx.QueryContext(ctx, `SELECT v.value FROM collection_cells v JOIN collection_properties p
  ON p.id=v.property_id AND p.collection_id=v.collection_id

@@ -53,6 +53,7 @@ func Handler() milo.Handler {
 			"property-save":     local.ActionJSON((*Store).SaveProperty),
 			"property-delete":   local.ActionJSON((*Store).DeleteProperty),
 			"record-save": local.ActionJSON((*Store).SaveRecord),
+			"record-page-ensure": local.ActionJSON((*Store).EnsureRecordPage),
 			"record-delete": local.ActionJSON((*Store).DeleteRecord),
 			"view-save": local.ActionJSON((*Store).SaveView),
 			"view-delete": local.ActionJSON((*Store).DeleteView),
@@ -85,6 +86,7 @@ func Handler() milo.Handler {
 			"collection-embeds": local.DataJSON((*Store).CollectionEmbeds),
 			"collection-embed-location": local.DataJSON((*Store).CollectionEmbedLocation),
 			"record-cells": local.DataJSON((*Store).ReadCells),
+			"record-page": local.DataJSON((*Store).RecordPageDocument),
 			"record-get": local.DataJSON(func(s *Store, ctx context.Context, req documentID) (*Record, error) { return s.RecordMetadata(ctx, req.ID) }),
 			"collection-get": local.DataJSON(func(s *Store, ctx context.Context, req documentID) (*Collection, error) {
 				return s.Collection(ctx, req.ID)

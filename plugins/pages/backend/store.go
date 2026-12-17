@@ -50,7 +50,7 @@ func (s *Store) Close() error {
 }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema, treeSchema, blockKindSchema, pageExperienceSchema)
+	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema, treeSchema, blockKindSchema, pageExperienceSchema, recordPageSchema)
 	if err != nil {
 		return nil, err
 	}
@@ -161,6 +161,9 @@ func (s *Store) Save(ctx context.Context, request SaveRequest) error {
  WHERE id=? AND revision=? AND deleted=0`, title, strings.ToLower(title), string(body), now, request.ID, request.Revision))
 		}
 		if err != nil {
+			return err
+		}
+		if err := syncRecordPageTitle(ctx, tx, request.ID, title, now); err != nil {
 			return err
 		}
 		return replaceBlocks(ctx, tx, request.ID, entries)
