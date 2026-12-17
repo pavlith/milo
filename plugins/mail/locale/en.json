@@ -228,5 +228,6 @@
     "contentRunning": "Loading content…",
     "contentReady": "Content ready",
     "contentFailed": "Could not load or save content.",
-    "contentTooLarge": "Content exceeds the supported size."
+    "contentTooLarge": "Content exceeds the supported size.",
+    "loadInlineImage": "Load embedded image"
 }

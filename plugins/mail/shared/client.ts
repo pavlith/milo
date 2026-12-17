@@ -46,6 +46,7 @@ export interface Message extends Summary {
     TextBody: string;
     HTMLBody?: string;
     BlockedImages?: number;
+    InlineImages?: string[];
     DisabledLinks?: number;
     BodyPartial?: boolean;
 }
@@ -143,6 +144,12 @@ export function mailClient(transport: Transport, hostSave?: HostAttachmentSave, 
         },
         message: (resource: string | undefined, signal?: AbortSignal) => query<Message>("message", messageQuery(resource), signal),
         contentStatus: (resource: string | undefined, signal?: AbortSignal) => query<ContentStatus>("content-status", messageQuery(resource), signal),
+        async inlineImage(resource: string | undefined, section: string, signal?: AbortSignal) {
+            if (!validInlineSection(section)) throw new Error("invalid inline section");
+            const reply = await query<{section: string; data: string} | null>("inline-image", {...messageQuery(resource), section}, signal);
+            if (!reply || reply.section !== section || !validInlinePNG(reply.data)) return undefined;
+            return reply.data;
+        },
         canSaveAttachment: !!(hostSave || mobileSave),
         async saveAttachment(resource: string, item: Attachment, signal: AbortSignal) {
             if (!item.digest) throw new Error("attachment not prepared");
@@ -197,4 +204,21 @@ function messageQuery(resource: string | undefined) {
         throw new Error("invalid message reference");
     }
     return { folderId: ref[0], id: ref[1] };
+}
+
+// Only the backend's re-encoded PNG is eligible for a generated data URL.
+export function validInlineSection(value: string) {
+    return typeof value === "string" && value.length <= 80 && /^[1-9][0-9]{0,2}(?:\\.[1-9][0-9]{0,2}){0,15}$/.test(value);
+}
+export function validInlinePNG(value: string) {
+    return typeof value === "string" && value.length <= 54616 && value.length % 4 === 0 && value.startsWith("iVBORw0KGgo") && /^[A-Za-z0-9+/]+={0,2}$/.test(value);
+}
+export function embedInlinePreviews(fragment: string, sections: string[], previews: Record<string, string>) {
+    for (const section of sections.slice(0, 4)) {
+        const data = previews[section];
+        if (!validInlineSection(section) || !validInlinePNG(data)) continue;
+        const marker = '<span data-mail-inline="' + section + '"></span>';
+        fragment = fragment.replaceAll(marker, '<img alt="" src="data:image/png;base64,' + data + '">');
+    }
+    return fragment;
 }

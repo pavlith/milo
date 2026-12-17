@@ -89,6 +89,7 @@ func safeMailStyle(raw string) string {
 func safeMailAttrs(node *xhtml.Node, tag string) string {
 	var out strings.Builder
 	seen := make(map[string]bool)
+	inlineOccurrences := 0
 	for _, attr := range node.Attr {
 		if attr.Namespace != "" || seen[attr.Key] {
 			continue
@@ -196,7 +197,8 @@ func sanitizeMailHTMLWithCID(raw string, parts []mimePart) safeMailHTML {
 				if node.Data == "img" {
 					section = candidates[parseCIDURL(mailHTMLAttr(node, "src"))]
 				}
-				if section != "" && (seen[section] || len(result.InlineSections) < maxInlineImages) {
+				if section != "" && inlineOccurrences < 8 && (seen[section] || len(result.InlineSections) < maxInlineImages) {
+					inlineOccurrences++
 					if !seen[section] {
 						seen[section] = true
 						result.InlineSections = append(result.InlineSections, section)

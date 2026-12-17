@@ -8,7 +8,7 @@
     import { Select } from "@milo-platform/ui/select";
     import { onMount, untrack } from "svelte";
     import { observeStatus } from "./status.svelte";
-    import { blankDraft, draftArgs, newDraftId, type Folder, type Locale, type MailClient, type Message, type ContentStatus, type Attachment } from "./client";
+    import { blankDraft, draftArgs, newDraftId, type Folder, type Locale, type MailClient, type Message, type ContentStatus, type Attachment, embedInlinePreviews } from "./client";
     import { dateFormatter, folderLabel, jobLabel, translator } from "./i18n";
     import { latestRequest } from "@milo-platform/view/pagination";
     import { Button } from "@milo-platform/ui/button";
@@ -49,6 +49,8 @@
     let disposed = false;
     const contentLifetime = new AbortController();
     let content = $state.raw<ContentStatus>();
+    let inlinePreviews = $state.raw<Record<string, string>>({});
+    let missingInline = $derived((message?.InlineImages ?? []).filter(section => !inlinePreviews[section]));
     let contentError = $state(false);
     let exporting = $state(false);
     async function prepare(section?: string) {
@@ -87,7 +89,7 @@
     let showHTML = $derived(!!message?.HTMLBody && !plainText);
     // Only the backend's allowlisted fragment reaches srcdoc. The static
     // policy is a second boundary; the sandbox grants no capabilities.
-    let htmlDocument = $derived(`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src 'none'; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer"><style>html{color-scheme:light dark}body{font:15px/1.6 system-ui,sans-serif;margin:12px;overflow-wrap:anywhere}table{max-width:100%;border-collapse:collapse}td,th{padding:4px;vertical-align:top}pre{white-space:pre-wrap}blockquote{margin-inline:0;padding-inline-start:12px;border-inline-start:2px solid GrayText}</style></head><body>${message?.HTMLBody ?? ""}</body></html>`);
+    let htmlDocument = $derived(`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer"><style>html{color-scheme:light dark}body{font:15px/1.6 system-ui,sans-serif;margin:12px;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%;border-collapse:collapse}td,th{padding:4px;vertical-align:top}pre{white-space:pre-wrap}blockquote{margin-inline:0;padding-inline-start:12px;border-inline-start:2px solid GrayText}</style></head><body>${embedInlinePreviews(message?.HTMLBody ?? "", message?.InlineImages ?? [], inlinePreviews)}</body></html>`);
     let senderText = $state<HTMLElement>();
 
     function selectText(element: HTMLElement | undefined) {
@@ -240,11 +242,22 @@
             const result = await client.message(resource);
             if (current()) {
                 message = result;
+                inlinePreviews = {};
                 onLoaded?.(result);
                 try {
                     const status = await client.contentStatus(resource, contentLifetime.signal);
                     if (current()) content=status;
                 } catch { if (current()) content=undefined; }
+                const previews: Record<string,string> = {};
+                for (const section of (result.InlineImages ?? []).slice(0,4)) {
+                    if (!current()) return;
+                    try {
+                        const data = await client.inlineImage(resource, section, contentLifetime.signal);
+                        if (data) previews[section] = data;
+                    } catch { /* Missing or invalid inline cache leaves a blocked placeholder. */ }
+                }
+                if (!current()) return;
+                inlinePreviews = previews;
                 // Only on the first successful open, not on revision refresh or
                 // after the user deliberately marks this open message unread.
                 if (auto && !autoAttempted) {
@@ -356,6 +369,13 @@
                     <Button variant="outline" onclick={() => plainText = !plainText}>{t(showHTML ? "plainTextView" : "formattedView")}</Button>
                     {#if message.BlockedImages || message.DisabledLinks}<span class="mail-muted">{t("htmlResourcesBlocked")}</span>{/if}
                 </div>
+                {#if missingInline.length && showHTML}
+                    <div class="mail-chrome mail-flex mail-html-controls">
+                        {#each missingInline as section (section)}
+                            <Button variant="outline" disabled={!content?.remote || job.busy || moved || failed} onclick={() => prepare(section)}>{t("loadInlineImage")} {section}</Button>
+                        {/each}
+                    </div>
+                {/if}
             {/if}
             {#if message.BodyPartial}<p class="mail-chrome mail-muted">{t("partialMessageBody")}</p>{/if}
             {#if showHTML}

@@ -61,7 +61,11 @@ Aerion source.
   and Android document export/share are reused. SQLite v5. First 32 attachment
   descriptors are returned in the bounded status projection; large and
   multipart-container attachments need further support.
-- M04d — inline raster CID handling.
+- M04d — message-scoped, unambiguous CID resolution, existing on-demand
+  attachment preparation, local-only bounded PNG previews and sandboxed
+  reader insertion. PNG/JPEG/GIF (static first frame); WebP/BMP remain
+  downloadable. Uses ResourceMedia raster allowlist and chunk limits, not
+  a new public resource provider. No external images or donor data URLs.
   Reference internal/email and internal/sync/parse.go.
 - M05 — search, message threading and remote folder operations.
 - M06 — SMTP compose, drafts, reply/forward, attachment sending and reliable
