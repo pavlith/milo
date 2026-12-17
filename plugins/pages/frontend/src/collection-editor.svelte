@@ -10,6 +10,7 @@
     import ViewOptions from "./collection-view-options.svelte";
     import CollectionRenderer from "./collection-renderer.svelte";
     import RecordPageOpenMenu from "./record-page-open-menu.svelte";
+    import { duplicateRecordTitle } from "./record-page-navigation";
     import { ResourceLink } from "@milo-platform/view/resources";
     import { resourceID, validResourceID } from "@milo-platform/plugin-ui/workspace";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
@@ -224,6 +225,19 @@
     async function openCellReference(uri: string) {
         navigationFailed = false;
         try { await documents.openReference(uri); } catch { if (alive) navigationFailed = true; }
+    }
+    async function duplicateRecord(row: CollectionRow) {
+        if (locked || !collection) return;
+        busy = true;
+        navigationFailed = false;
+        try {
+            const id = await client.duplicateRecord(collection,row,duplicateRecordTitle(row.title,t("recordDuplicateSuffix")));
+            if (!alive) return;
+            onChanged();
+            busy = false;
+            await documents.openRecordPage(id);
+        } catch { if (alive) navigationFailed = true; }
+        finally { if (alive) { busy = false; await load(cursor); } }
     }
     async function openRecordPage(row: CollectionRow, placement: RecordPagePlacement = "full") {
         if (locked || !collection) return;
@@ -531,7 +545,7 @@
     <Button size="sm" variant="ghost" disabled={locked} aria-label={row.title+" · "+relation.name+" · "+t("relationCount")} onclick={() => editLinks(row,relation)}>{(linked ? linkedCounts : counts)[row.id+":"+relation.id] ?? 0} · {t("relationCount")}</Button>
 {/snippet}
 {#snippet rowActions(row: CollectionRow)}
-    <RecordPageOpenMenu {locale} size="sm" disabled={locked} onOpen={(placement) => void openRecordPage(row,placement)} />
+    <RecordPageOpenMenu {locale} size="sm" disabled={locked} onOpen={(placement) => void openRecordPage(row,placement)} onDuplicate={() => void duplicateRecord(row)} />
     {#if linkedRecordID !== row.id}<Button size="sm" variant="ghost" disabled={locked} onclick={() => { linkedRecordID = row.id; }}>{t("relationOpen")}</Button>{/if}
     {#if row.blockId}<Button size="sm" variant="ghost" disabled={busy} onclick={() => openBlock(row)}>{t("openBlock")}</Button>{/if}
     <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",target:"record",row})}>{t("recordDelete")}</Button>

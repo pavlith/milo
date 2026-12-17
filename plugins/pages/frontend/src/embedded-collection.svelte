@@ -5,6 +5,7 @@
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import CollectionRenderer from "./collection-renderer.svelte";
     import RecordPageOpenMenu from "./record-page-open-menu.svelte";
+    import { duplicateRecordTitle } from "./record-page-navigation";
     import { ResourceLink } from "@milo-platform/view/resources";
     import type { DocumentClient, RecordPagePlacement } from "./client";
     import RelationPicker from "./relation-picker.svelte";
@@ -100,6 +101,20 @@
         if (saving || blocked) return;
         draft = undefined; invalid = false; onDirty(false);
     }
+    async function duplicateRecord(row: CollectionRow) {
+        if (locked || !ready) return;
+        saving = true;
+        navigationFailed = false;
+        try {
+            const id = await client.duplicateRecord(ready.collection,row,duplicateRecordTitle(row.title,t("recordDuplicateSuffix")));
+            if (!alive) return;
+            onChanged();
+            saving = false;
+            // A nested editor must not attempt a host handoff while reporting a draft.
+            if (!documents.dialog) await documents.openRecordPage(id);
+        } catch { if (alive) navigationFailed = true; }
+        finally { if (alive) { saving = false; await load(); } }
+    }
     async function openRecordPage(row: CollectionRow, placement: RecordPagePlacement = "full") {
         if (locked || !ready) return;
         saving = true;
@@ -193,7 +208,7 @@
                         {/if}
                     {/snippet}
                     {#snippet renderRelation(row, relation)}<Button size="sm" variant="ghost" disabled={locked} onclick={() => editLinks(row,relation)}>{counts[row.id+":"+relation.id] ?? 0} · {t("relationCount")}</Button>{/snippet}
-                    {#snippet rowActions(row)}<RecordPageOpenMenu {locale} size="xs" disabled={locked || documents.dialog} onOpen={(placement) => void openRecordPage(row,placement)} /><Button size="xs" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",row})}>{t("recordDelete")}</Button>{/snippet}
+                    {#snippet rowActions(row)}<RecordPageOpenMenu {locale} size="xs" disabled={locked || documents.dialog} onOpen={(placement) => void openRecordPage(row,placement)} onDuplicate={() => void duplicateRecord(row)} /><Button size="xs" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",row})}>{t("recordDelete")}</Button>{/snippet}
                 </CollectionRenderer>
             </div>
         {:else}<p role="status">{t("viewNoResults")}</p>{/if}

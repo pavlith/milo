@@ -184,3 +184,12 @@ test("record route uses stable identity, not body ID or draft prefix", () => {
     assert.equal(pageResourceAddress("pavlith.document",body,record),"milo://pavlith.document/record/"+record);
     assert.equal(pageResourceAddress("pavlith.document",body),"milo://pavlith.document/document/"+body);
 });
+
+import { duplicateRecordTitle } from "../src/record-page-navigation.ts";
+test("copy title retains suffix within the UTF-8 title budget", () => {
+    assert.equal(duplicateRecordTitle("Record"," (copy)"),"Record (copy)");
+    const title = duplicateRecordTitle("😀".repeat(55)," (копия)");
+    assert.ok(new TextEncoder().encode(title).length <= 220);
+    assert.ok(title.endsWith(" (копия)"));
+    assert.ok(!title.includes("\ufffd"));
+});

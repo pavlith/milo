@@ -4,7 +4,7 @@
     import CollectionPicker from "./collection-picker.svelte";
     import AttachmentImport from "./attachment-import.svelte";
     import RecordPageProperties from "./record-page-properties.svelte";
-    import { recordPageID, pageResourceAddress } from "./record-page-navigation";
+    import { recordPageID, pageResourceAddress, duplicateRecordTitle } from "./record-page-navigation";
     import type { CollectionClient } from "./collections";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
@@ -116,6 +116,26 @@
         if (!ref?.revision) return;
         try { await navigator.clipboard.writeText(pageResourceAddress(owner,ref.id,experience?.recordId || recordPageID(currentResource))); copyFailed = false; }
         catch { copyFailed = true; }
+    }
+    async function duplicateOwnedRecord() {
+        if (!cleanPage || !ref || !experience?.recordId || !experience.recordNavigation) return;
+        const expected = ref, recordId = experience.recordId, nav = experience.recordNavigation;
+        busy = true;
+        experienceFailed = false;
+        try {
+            const row = await collections.record(recordId);
+            if (!row || row.collectionId !== nav.collectionId || row.collectionRevision !== nav.collectionRevision)
+                throw Error("Collection changed");
+            const id = await collections.duplicateRecord({id:nav.collectionId,revision:nav.collectionRevision},
+                row,duplicateRecordTitle(title,t("recordDuplicateSuffix")),expected.revision);
+            if (!alive) return;
+            await refreshExperience();
+            onChanged();
+            busy = false;
+            if (peek) await tick();
+            await client.openRecordPage(id);
+        } catch { if (alive) experienceFailed = true; }
+        finally { if (alive) busy = false; }
     }
     async function pageAction(kind: "duplicate" | "child" | "move", destination = "") {
         if (peek || !cleanPage || !ref || !experience || experience.recordId) return;
@@ -611,7 +631,8 @@
                         <DropdownMenuItem disabled={!locked && !cleanPage} onSelect={() => void options({locked: !locked})}>{t(locked ? "pageUnlock" : "pageLock")}</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => void copyPageLink()}>{t("pageCopyLink")}</DropdownMenuItem>
                         {#if experience.recordNavigation}<DropdownMenuItem disabled={!cleanPage} onSelect={() => void openOwningCollection()}>{t("relationCollectionOpen")}</DropdownMenuItem>{/if}
-                        <DropdownMenuItem disabled={peek || !cleanPage || !!experience.recordId} onSelect={() => void pageAction("duplicate")}>{t("pageDuplicate")}</DropdownMenuItem>
+                        {#if experience.recordId}<DropdownMenuItem disabled={!cleanPage || !experience.recordNavigation} onSelect={() => void duplicateOwnedRecord()}>{t("recordDuplicate")}</DropdownMenuItem>
+                        {:else}<DropdownMenuItem disabled={peek || !cleanPage} onSelect={() => void pageAction("duplicate")}>{t("pageDuplicate")}</DropdownMenuItem>{/if}
                         <DropdownMenuItem disabled={peek || !cleanPage || !!experience.recordId} onSelect={() => void pageAction("child")}>{t("pageNewChild")}</DropdownMenuItem>
                         <DropdownMenuItem disabled={peek || !cleanPage || !!experience.recordId} onSelect={() => { pageMove = true; }}>{t("pageMoveTo")}</DropdownMenuItem>
                         {#if !peek && experience.parent && !experience.recordId}<DropdownMenuItem disabled={!cleanPage} onSelect={() => void pageAction("move")}>{t("treeMoveRoot")}</DropdownMenuItem>{/if}

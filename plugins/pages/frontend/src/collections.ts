@@ -69,6 +69,17 @@ export function collectionClient(transport: OwnedTransport) {
         rollups: ({ id, revision }: Ref, recordIds: string[], signal?: AbortSignal) => query<RollupPage>("rollup-read", { id, revision, recordIds }, signal),
         saveRollup: ({ id, revision }: Ref, rollup: Rollup) => mutate("rollup-save", { id, revision, rollup }),
         removeRollup: ({ id, revision }: Ref, rollup: Ref) => mutate("rollup-delete", { id, revision, rollupId: rollup.id, rollupRevision: rollup.revision }),
+        async duplicateRecord(collection: Ref, record: Ref, title: string, expectedBodyRevision?: number) {
+            const page = await query<Summary | null>("record-page", { id: record.id });
+            const documentRevision = page?.revision ?? 0;
+            if (expectedBodyRevision !== undefined && documentRevision !== expectedBodyRevision)
+                throw Error("Record page changed");
+            const newRecordId = resourceID();
+            await mutate("record-duplicate", {id:collection.id, revision:collection.revision,
+                recordId:record.id, recordRevision:record.revision, documentRevision,
+                newRecordId, newDocumentId:resourceID(), title});
+            return newRecordId;
+        },
         async ensureRecordPage(id: string, signal: AbortSignal) {
             let page = await query<Summary | null>("record-page", { id }, signal);
             if (!page) {

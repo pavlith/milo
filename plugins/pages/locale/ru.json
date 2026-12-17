@@ -177,6 +177,8 @@
     "recordPageFull": "Открыть на всю страницу",
     "recordPagePrevious": "Предыдущая запись",
     "recordPageNext": "Следующая запись",
+    "recordDuplicate": "Дублировать запись",
+    "recordDuplicateSuffix": " (копия)",
     "recordPageOpen": "Открыть страницу записи",
     "recordDelete": "Удалить запись",
     "collectionOpen": "Открыть коллекцию",
