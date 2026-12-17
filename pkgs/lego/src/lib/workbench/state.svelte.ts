@@ -5,7 +5,9 @@ import { Builtin } from '../core/builtin.svelte';
 import { ActivityBar } from './activity.svelte';
 import type { Document, Workspace, WorkspaceChange } from '../workspace/documents';
 import { WorkspaceFiles } from '../workspace/files.svelte';
-import { Group } from '../editor/group.svelte';
+import type { Group } from '../editor/group.svelte';
+import { EditorState, type EditorTarget } from '../editor/state.svelte';
+import { DiagnosticsState } from './diagnostics.svelte';
 import { Dialogs } from './dialogs.svelte';
 import { parseSettings } from '../settings/settings';
 import { Layout } from './layout.svelte';
@@ -17,8 +19,7 @@ import type { Editors } from '../editor/monaco';
 import { Events } from '../core/events';
 import { createWorkbenchAPI, type WorkbenchAPI } from '../core/api';
 import { Lifetime } from '../core/lifetime';
-import { SvelteMap } from 'svelte/reactivity';
-import { Contributions, type Problem } from '../extensions/contributions.svelte';
+import { Contributions } from '../extensions/contributions.svelte';
 import { Preferences } from '../settings/preferences.svelte';
 import { Search } from '../search/state.svelte';
 
@@ -40,8 +41,15 @@ export class WorkbenchState {
         return this.storage.changing;
     }
     documents = $derived([...this.files, this.settingsFile]);
-    groups = $state([new Group()]);
-    current = $state(this.groups[0]);
+    get groups() {
+        return this.editorState.groups;
+    }
+    get current() {
+        return this.editorState.current;
+    }
+    set current(group: Group) {
+        this.editorState.focus(group);
+    }
     get tabs() {
         return this.current.tabs;
     }
@@ -56,13 +64,21 @@ export class WorkbenchState {
     palette = $state(false);
     output = $state<string[]>([]);
     readonly lifetime = new Lifetime((error) => this.output.push(String(error)));
-    modelProblems = new SvelteMap<Document, Problem[]>();
-    problemSources = new SvelteMap<string, Problem[]>();
-    problems = $derived([...this.modelProblems.values(), ...this.problemSources.values()].flat());
+    readonly diagnostics = new DiagnosticsState();
+    get modelProblems() {
+        return this.diagnostics.models;
+    }
+    get problemSources() {
+        return this.diagnostics.sources;
+    }
+    get problems() {
+        return this.diagnostics.items;
+    }
     direction = $state<'vertical' | 'horizontal'>('horizontal');
     quickAccess = new QuickAccess();
     quickOpen = $state(false);
     events = new Events((error) => this.output.push(String(error)));
+    readonly editorState = new EditorState(this.events, () => { this.maximized = false; });
 
     activity = new ActivityBar(this);
     notifications = new Notifications(this);
@@ -99,7 +115,12 @@ export class WorkbenchState {
         this.search.query = value;
     }
     matches = $derived.by(() => this.search.find(this.files));
-    target = $state.raw<{ group: Group; line: number; column: number }>();
+    get target() {
+        return this.editorState.target;
+    }
+    set target(value: EditorTarget | undefined) {
+        this.editorState.target = value;
+    }
 
     constructor(readonly workspace: Workspace) {
         this.prefs.locale = workspace.defaultLocale ?? 'en';
@@ -107,6 +128,7 @@ export class WorkbenchState {
         this.storage = new WorkspaceFiles(workspace);
         this.api = createWorkbenchAPI(this);
         this.lifetime.add(() => this.events.dispose());
+        this.lifetime.add(() => this.diagnostics.clear());
         this.lifetime.add(() => this.quickAccess.dispose());
         this.lifetime.add(() => this.dialogs.dispose());
         this.lifetime.add(() => this.extensions.dispose());
@@ -143,50 +165,26 @@ export class WorkbenchState {
         return this.storage.add(file);
     }
     cloneGroup(source = this.current): Group {
-        const group = new Group();
-        group.tabs = [...source.tabs];
-        group.actions = source.actions;
-        group.menus = source.menus;
-        this.groups.splice(this.groups.indexOf(source) + 1, 0, group);
-        if (source.active) this.open(source.active, group);
-        return group;
+        return this.editorState.clone(source);
     }
     runEditorAction(item: import('../extensions/contributions.svelte').Command, group = this.current, file?: Document) {
+        if (!this.groups.includes(group)) return;
         if (file) this.open(file, group);
         else this.current = group;
         this.events.emit('editorAction', item.id, group);
         return this.commands.run(item, file ?? group.active, group);
     }
     open(file: Document, group = this.current) {
-        const isNew = !group.tabs.includes(file);
-
-        this.current = group;
-        this.maximized = false;
-        group.open(file);
-        if (isNew) this.events.emit('open', file, group);
-        this.events.emit('select', file, group);
+        this.editorState.open(file, group);
     }
     jump(file: Document, line: number, column = 1) {
-        this.open(file);
-        this.target = { group: this.current, line, column };
+        this.editorState.jump(file, line, column);
     }
     split(file = this.active) {
-        if (!file) return;
-        const group = new Group();
-        this.groups.splice(this.groups.indexOf(this.current) + 1, 0, group);
-        this.open(file, group);
+        this.editorState.split(file);
     }
     moveTab(file: Document, source: Group | undefined, dest: Group, index: number) {
-        if (!this.groups.includes(dest)) return;
-        const old = dest.tabs.indexOf(file);
-        if (old >= 0) dest.tabs.splice(old, 1);
-        dest.tabs.splice(index, 0, file);
-        this.open(file, dest);
-        if (source && source !== dest && source.tabs.includes(file)) {
-            source.remove(file);
-            if (!source.tabs.length) this.groups.splice(this.groups.indexOf(source), 1);
-        }
-        this.events.emit('move', file, source ?? dest, dest, index);
+        this.editorState.move(file, source, dest, index);
     }
     refreshSettings() {
         if (this.dirty(this.settingsFile)) return;
@@ -210,16 +208,7 @@ export class WorkbenchState {
         return this.detach(file, group);
     }
     private detach(file: Document, group: Group) {
-        if (!group.tabs.includes(file)) return false;
-        const active = this.active;
-        group.remove(file);
-        this.events.emit('close', file, group);
-        if (!group.tabs.length && this.groups.length > 1) {
-            this.groups.splice(this.groups.indexOf(group), 1);
-            if (this.current === group) this.current = this.groups[0];
-        }
-        if (this.active && this.active !== active) this.events.emit('select', this.active, this.current);
-        return true;
+        return this.editorState.detach(file, group);
     }
     async requestClose(file: Document, group = this.current): Promise<boolean> {
         if (!group.tabs.includes(file)) return true;
@@ -231,6 +220,9 @@ export class WorkbenchState {
         )
             return false;
         if (!group.tabs.includes(file)) return true;
+        if (this.lifetime.disposed || this.saving || this.changing) return false;
+        // A second view may have opened while the confirmation was pending.
+        if (this.close(file, group)) return true;
         file.value = file === this.settingsFile ? this.savedSettings : this.storage.original(file);
         return this.close(file, group);
     }
@@ -303,21 +295,7 @@ export class WorkbenchState {
         for (const file of removed) {
             for (const group of [...this.groups]) this.detach(file, group);
         }
-        const update = (items: Problem[]) =>
-            items.flatMap((item) => {
-                if (item.file === this.settingsFile) return [item];
-                const next = remap(item.path);
-                return next === undefined ? [] : [{ ...item, path: next }];
-            });
-        for (const file of removed) this.modelProblems.delete(file);
-        for (const [file, items] of this.modelProblems) {
-            if (items.some((item) => item.path !== file.path))
-                this.modelProblems.set(
-                    file,
-                    items.map((item) => ({ ...item, path: file.path }))
-                );
-        }
-        for (const [id, items] of [...this.problemSources]) this.problemSources.set(id, update(items));
+        this.diagnostics.remap(removed, remap, this.settingsFile);
         if (kind === 'delete') this.events.emit('remove', path);
         else {
             this.events.emit('rename', path, to!);

@@ -9,19 +9,19 @@ export function createProblems(bench: WorkbenchState) {
     function add(source: string | ProblemSource | ProblemSource[], items?: Problem[]) {
         if (typeof source === 'string') {
             if (!items) throw Error('Missing diagnostics for ' + source);
-            bench.problemSources.set(source, items);
+            bench.diagnostics.sources.set(source, items);
         } else
             for (const group of Array.isArray(source) ? source : [source])
-                bench.problemSources.set(group.id, group.items);
+                bench.diagnostics.sources.set(group.id, group.items);
     }
     return {
         add,
         update: add,
         remove(ids: string | string[]) {
-            for (const id of Array.isArray(ids) ? ids : [ids]) bench.problemSources.delete(id);
+            for (const id of Array.isArray(ids) ? ids : [ids]) bench.diagnostics.sources.delete(id);
         },
-        getAll: () => bench.problems,
-        reset: () => bench.problemSources.clear(),
+        getAll: () => bench.diagnostics.items,
+        reset: () => bench.diagnostics.sources.clear(),
         toggleProblems() {
             if (bench.panel && bench.panelTab === 'Problems') bench.panel = false;
             else bench.showPanel('Problems');

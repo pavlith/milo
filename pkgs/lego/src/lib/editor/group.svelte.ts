@@ -9,8 +9,9 @@ export class Group {
     active = $state<Document>();
     position = $state('');
     open(file: Document) {
-        if (!this.tabs.includes(file)) this.tabs.push(file);
-        this.active = file;
+        const index = this.tabs.indexOf(file);
+        if (index < 0) this.tabs.push(file);
+        this.active = this.tabs[index < 0 ? this.tabs.length - 1 : index];
     }
     remove(file: Document) {
         const i = this.tabs.indexOf(file);

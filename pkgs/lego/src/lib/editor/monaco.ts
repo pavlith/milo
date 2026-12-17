@@ -68,7 +68,7 @@ export class Editors {
         if (!model) return;
         this.models.delete(file);
         this.byUri.delete(model.uri.toString());
-        this.bench.modelProblems.delete(file);
+        this.bench.diagnostics.removeModel(file);
         model.dispose();
     }
     sync(file: Document) {
@@ -88,10 +88,10 @@ export class Editors {
     private updateMarkers(file: Document, resource: monaco.Uri) {
         const markers = monaco.editor.getModelMarkers({ resource });
         if (!markers.length) {
-            this.bench.modelProblems.delete(file);
+            this.bench.diagnostics.removeModel(file);
             return;
         }
-        this.bench.modelProblems.set(
+        this.bench.diagnostics.setModel(
             file,
             markers.map((marker) => ({
                 path: file.path,

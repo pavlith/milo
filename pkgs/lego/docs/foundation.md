@@ -44,3 +44,10 @@ The root pnpm workspace integration needs a regenerated lockfile before it can b
 - Keep deprecated controller access lazy and delegate to the feature runtime during migration.
 - Close instance event and dialog channels on lifetime disposal; late registrations cannot reopen them.
 - Reject replace-all confirmation when the query or options change while the dialog is open.
+
+## IDE03e — editor and diagnostics state
+
+- Extract editor groups, focus, split/clone/move/detach and navigation target into EditorState without a Monaco dependency.
+- Extract model and contributed diagnostics into DiagnosticsState, including path remapping and disposal.
+- Keep WorkbenchState as the composition root and preserve existing accessors during migration.
+- Reject detached groups during tab operations, preserve dirty documents when another view opens during confirmation, and recheck workspace mutation state before discarding.

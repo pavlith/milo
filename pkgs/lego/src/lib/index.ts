@@ -10,6 +10,8 @@ export { language, type Workspace, type WorkspaceChange, type Document } from '.
 
 // Editor, workbench and extension contracts.
 export { Group } from './editor/group.svelte';
+export { EditorState, type EditorTarget } from './editor/state.svelte';
+export { DiagnosticsState } from './workbench/diagnostics.svelte';
 export type { EditorTab } from './editor/editor-api';
 export { Editors, monaco } from './editor/monaco';
 export { Commands } from './commands/registry.svelte';

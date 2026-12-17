@@ -17,7 +17,7 @@
         });
         editors.instances.set(group, instance);
         editors.bench.events.emit('mount', instance, group);
-        instance.onDidFocusEditorText(() => (editors.bench.current = group));
+        instance.onDidFocusEditorText(() => editors.bench.editorState.focus(group));
         instance.onDidChangeCursorPosition(
             ({ position: p }) => (group.position = 'Ln ' + p.lineNumber + ', Col ' + p.column)
         );
@@ -59,12 +59,12 @@
         };
     });
     $effect(() => {
-        const target = editors.bench.target;
+        const target = editors.bench.editorState.target;
         if (editor && target?.group === group) {
             editor.setPosition({ lineNumber: target.line, column: target.column });
             editor.revealLineInCenter(target.line);
             editor.focus();
-            editors.bench.target = undefined;
+            editors.bench.editorState.target = undefined;
         }
     });
 </script>
