@@ -108,6 +108,11 @@ func submitSMTPWithRoots(ctx context.Context,c SMTPSettings,password,from string
 	if needsUTF8{
 		if ok,_:=client.Extension("SMTPUTF8");!ok{return ErrSMTPUTF8}
 	}
+	if ok,value:=client.Extension("SIZE");ok{
+		if limit,err:=strconv.ParseInt(strings.TrimSpace(value),10,64);err==nil&&limit>0&&int64(len(body))>limit{
+			return ErrMailContentLimit
+		}
+	}
 	if err:=client.Mail(from);err!=nil{return smtpStageError(ErrSMTPFailed,err)}
 	for _,recipient:=range to{
 		// Abort before DATA if any recipient is rejected; no partial send.

@@ -76,7 +76,7 @@ type draftImport struct {
 
 func safeOutgoingMedia(value string)string{
 	media,_,err:=mime.ParseMediaType(value)
-	if err!=nil||len(media)>160||strings.HasPrefix(media,"multipart/")||strings.HasPrefix(media,"message/"){
+	if err!=nil||len(media)>160||!strings.Contains(media,"/")||strings.HasPrefix(media,"multipart/")||strings.HasPrefix(media,"message/"){
 		return "application/octet-stream"
 	}
 	return media
@@ -160,6 +160,8 @@ func(s *Store) editDraftAttachment(ctx context.Context,req draftAttachmentEdit)e
 	defer tx.Rollback()
 	if err:=checkEditableDraft(ctx,tx,req.DraftID,req.Version);err!=nil{return err}
 	switch req.Operation{
+	case "discard-pending":
+		if _,err:=tx.ExecContext(ctx,"DELETE FROM draft_attachments WHERE draft_id=? AND ready=0",req.DraftID);err!=nil{return err}
 	case "remove":
 		res,err:=tx.ExecContext(ctx,"DELETE FROM draft_attachments WHERE draft_id=? AND id=? AND ready=1",req.DraftID,req.ID)
 		if err!=nil{return err}

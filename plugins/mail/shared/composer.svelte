@@ -8,7 +8,7 @@
     import { Textarea } from "@milo-platform/ui/textarea";
     import { Select } from "@milo-platform/ui/select";
     import { onMount, untrack } from "svelte";
-    import { blankDraft, draftArgs, type Draft, type Account, type Locale, type MailClient } from "./client";
+    import { blankDraft, draftArgs, type Draft, type Account, type Locale, type MailClient, type DraftAttachmentStatus, type ForwardAttachment, maxDraftFileBytes } from "./client";
     import { translator, jobLabel, type Label } from "./i18n";
     import { observeStatus } from "./status.svelte";
     import ContactRecipients from "./contact-recipients.svelte";
@@ -23,11 +23,17 @@
     let loaded=$state(false), loadFailed=$state(false), saving=$state(false), failed=$state(false), limit=$state(false), sending=$state(false), sendRejected=$state(false);
     let baseline=$state("");
     let alive=true;
+    const attachmentLifetime=new AbortController();
+    let attachments=$state.raw<DraftAttachmentStatus>();
+    let attachmentBusy=$state(false);
+    let attachmentFailed=$state(false);
+    let fileInput=$state<HTMLInputElement>();
+    let attachmentPending=$derived(attachments?.pending ?? false);
     const job=observeStatus(untrack(()=>client),()=>{if(draft?.state==="sending"&&!saving)void load();});
     const fingerprint=(d:Draft)=>JSON.stringify([d.account,d.to,d.cc,d.bcc,d.subject,d.body]);
     let dirty=$derived(!!draft && fingerprint(draft)!==baseline);
-    $effect(()=>onDirty?.(dirty||saving));
-    let locked=$derived(!draft||draft.state!=="draft"||sending||sendRejected);
+    $effect(()=>onDirty?.(dirty||saving||attachmentBusy));
+    let locked=$derived(!draft||draft.state!=="draft"||sending||sendRejected||attachmentBusy);
     let own=$derived(job.lastStarted&&job.current?.id===job.lastStarted&&job.current.kind==="send"?job.current:undefined);
     let handled="";
     async function more(){
@@ -46,6 +52,10 @@
             sendRejected=false;
             baseline=fingerprint(draft);loaded=true;loadFailed=false;
             title(draft.subject);
+            if(value){
+                try { const result=await client.draftAttachments(id,attachmentLifetime.signal); if(alive)attachments=result; }
+                catch { if(alive)attachmentFailed=true; }
+            }else attachments=undefined;
         }catch{if(alive)loadFailed=true;}
     }
     async function save():Promise<boolean>{
@@ -69,8 +79,34 @@
         return()=>clearTimeout(timer);
     });
     function edited(){failed=false;limit=false;}
+    async function changeAttachment(work:(version:number)=>Promise<void>){
+        if(!draft||locked||saving||job.busy||!draft.account)return;
+        attachmentBusy=true;attachmentFailed=false;
+        let attempted=false;
+        try{
+            if((dirty||!draft.version)&&!(await save()))return;
+            if(!alive||!draft)return;
+            attempted=true;
+            await work(draft.version);
+        }catch{if(alive)attachmentFailed=true;}
+        finally{
+            if(alive&&attempted)await load();
+            if(alive)attachmentBusy=false;
+        }
+    }
+    function attachSelected(event:Event){
+        const input=event.currentTarget as HTMLInputElement;
+        const file=input.files?.[0];
+        input.value="";
+        if(!file)return;
+        if(file.size>maxDraftFileBytes){attachmentFailed=true;return;}
+        void changeAttachment(version=>client.importDraftFile(id,version,file,attachmentLifetime.signal));
+    }
+    function forwardFile(item:ForwardAttachment){
+        void changeAttachment(version=>client.editDraftAttachment(id,version,"forward",{section:item.section,digest:item.digest}));
+    }
     async function send(){
-        if(!draft||locked||saving||job.busy)return;
+        if(!draft||locked||saving||job.busy||attachmentPending)return;
         sending=true;
         if((dirty||!draft.version)&&!(await save())){sending=false;return;}
         if(!alive||!draft)return;
@@ -91,7 +127,7 @@
     onMount(()=>{
         void more().then(load);
         void client.contactMail?.available().then((value) => { if (alive) contactPickerAvailable = value; }).catch(() => {});
-        return()=>{alive=false;};
+        return()=>{alive=false;attachmentLifetime.abort();};
     });
 </script>
 <div class={["mail-ui milo-form mail-chrome mail-stack mail-composer",mobile&&"mail-touch"]}>
@@ -102,7 +138,7 @@
     {:else}
         {@const current = draft}
         <Toolbar aria-label={t("draft")}>
-            <Button variant="primary" loading={job.busy} disabled={locked||saving||!draft.account||!(draft.to||draft.cc||draft.bcc)} onclick={send}>{t("sendMail")}</Button>
+            <Button variant="primary" loading={job.busy} disabled={locked||saving||attachmentPending||!draft.account||!(draft.to||draft.cc||draft.bcc)} onclick={send}>{t("sendMail")}</Button>
             <Button variant="outline" disabled={locked||saving||!draft.account||(!dirty&&draft.version>0)} onclick={()=>save()}>{t("saveDraft")}</Button>
             <InlineStatus class="mail-muted" message={t(draft.state==="sent"?"sentLocal":draft.state==="uncertain"?"uncertain":draft.state==="sending"||sending?"sending":dirty?"draftUnsaved":draft.version?"draftSaved":"draft")} />
         </Toolbar>
@@ -148,6 +184,35 @@
                 {#snippet children(control)}<Textarea {...control} bind:value={current.body} oninput={edited} maxlength={5000} rows={12} />{/snippet}
             </FormField>
         </div>
+        <section class="mail-stack" aria-label={t("attachments")}>
+            <strong>{t("attachments")}</strong>
+            <input type="file" hidden bind:this={fileInput} onchange={attachSelected} disabled={locked||saving||job.busy||attachmentPending} />
+            <div class="mail-flex mail-html-controls">
+                <Button variant="outline" disabled={locked||saving||job.busy||attachmentPending||!current.account} onclick={()=>fileInput?.click()}>{t("attachFile")}</Button>
+                <span class="mail-muted">{t("outgoingAttachmentLimit")}</span>
+            </div>
+            {#each attachments?.items ?? [] as item (item.id)}
+                <div class="mail-flex mail-html-controls">
+                    <span>{item.name}</span><span class="mail-muted">{Math.ceil(item.size/1024)} KiB</span>
+                    <Button variant="ghost" disabled={locked||saving||job.busy} onclick={()=>changeAttachment(version=>client.editDraftAttachment(id,version,"remove",{id:item.id}))}>{t("removeDraftAttachment")}</Button>
+                </div>
+            {/each}
+            {#if !locked && attachments?.original.length}
+                <p class="mail-muted">{t("originalCachedAttachments")}</p>
+                {#each attachments.original as item (item.section)}
+                    <div class="mail-flex mail-html-controls">
+                        <span>{item.name}</span>
+                        <Button variant="outline" disabled={saving||job.busy||attachmentPending} onclick={()=>forwardFile(item)}>{t("attachOriginal")}</Button>
+                    </div>
+                {/each}
+            {/if}
+            {#if attachmentPending && !attachmentBusy}
+                <InlineStatus message={t("draftAttachmentPending")} />
+                <Button variant="outline" disabled={locked||saving||job.busy} onclick={()=>changeAttachment(version=>client.editDraftAttachment(id,version,"discard-pending"))}>{t("discardPendingAttachment")}</Button>
+            {/if}
+            {#if attachmentBusy}<InlineStatus message={t("contentRunning")} />{/if}
+            {#if attachmentFailed}<ErrorState message={t("draftAttachmentFailed")} />{/if}
+        </section>
         <p class="mail-muted">{t("draftCloseHint")}</p>
     {/if}
 </div>

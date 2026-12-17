@@ -60,6 +60,11 @@ export interface Draft {
     response?: {mode: "reply" | "reply-all" | "forward"; sourceId:number; quotePartial:boolean; attachmentsOmitted:boolean};
     delivery?: {messageId:string; state:"sending"|"accepted"|"failed"|"uncertain"; startedAt:number; finishedAt?:number; code?:number};
 }
+export interface DraftAttachment { id:string; name:string; media:string; size:number; }
+export interface ForwardAttachment { section:string; name:string; size:number; digest:string; }
+export interface DraftAttachmentStatus { items:DraftAttachment[]; original:ForwardAttachment[]; pending:boolean; }
+export const maxDraftFileBytes = 1024 * 1024;
+const draftFileChunk = 4096;
 export interface SMTPSettings { host: string; port: number; username: string; mode: "tls" | "starttls"; }
 export { resourceID as newDraftId };
 export function blankDraft(id: string, account = ""): Draft {
@@ -144,6 +149,29 @@ export function mailClient(transport: Transport, hostSave?: HostAttachmentSave, 
         draft: (id: string) => query<Draft | null>("draft", {id}),
         drafts: (after = "", signal?: AbortSignal) => query<Draft[]>("drafts", { after }, signal),
         saveDraft: (draft: Draft) => invoke("draft-save", draftArgs(draft)),
+        draftAttachments: (id:string, signal?:AbortSignal) => query<DraftAttachmentStatus>("draft-attachments",{id},signal),
+        async importDraftFile(id:string,version:number,file:File,signal:AbortSignal) {
+            if(file.size > maxDraftFileBytes) throw new RangeError("attachment size");
+            const token=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+            const step=(phase:string,fields:Record<string,unknown>={})=>invoke("draft-attachment-import",actionJSON({draftId:id,version,file:{phase,token,...fields}},"part"));
+            try {
+                signal.throwIfAborted();
+                await step("begin",{kind:"file",name:file.name,mime:file.type||"application/octet-stream",size:file.size});
+                for(let offset=0;offset<file.size;offset+=draftFileChunk){
+                    signal.throwIfAborted();
+                    const bytes=new Uint8Array(await file.slice(offset,offset+draftFileChunk).arrayBuffer());
+                    signal.throwIfAborted();
+                    await step("write",{offset,data:btoa(String.fromCharCode(...bytes))});
+                }
+                signal.throwIfAborted();
+                await step("finish");
+            } catch(error) {
+                try { await step("cancel"); } catch { /* Recoverable pending stage remains visible. */ }
+                throw error;
+            }
+        },
+        editDraftAttachment: (id:string,version:number,operation:"remove"|"forward"|"discard-pending",fields:Record<string,string>={}) =>
+            invoke("draft-attachment-edit",actionJSON({draftId:id,version,operation,...fields},"part")),
         async responseDraft(resource: string | undefined, mode: "reply" | "reply-all" | "forward") {
             const ref = messageQuery(resource);
             const draftId = resourceID();
