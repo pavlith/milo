@@ -45,7 +45,9 @@ func TestResourceContentWireFixture(t *testing.T) {
 }
 
 func TestTypeScriptResourceContentLimits(t *testing.T) {
-	raw, err := os.ReadFile("../../typescript/resource.ts")
+	// The TypeScript SDK re-exports the canonical data-contract module.
+	// Verify the actual declarations, not the compatibility entrypoint.
+	raw, err := os.ReadFile("../../../pkgs/data-contract/src/resource.ts")
 	if err != nil {
 		t.Fatal(err)
 	}
