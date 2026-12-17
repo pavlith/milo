@@ -293,3 +293,20 @@ type SchemaMigrationResult struct {
 	Dependencies CollectionDependencies `json:"dependencies"`
 	Applied      bool                   `json:"applied"`
 }
+
+// Resource-backed providers advertise only capabilities their source implements.
+type ProviderMetadata struct {
+	ID           string `json:"id"`
+	Owner        string `json:"owner"`
+	ResourceType string `json:"resourceType"`
+	Title        string `json:"title"`
+	TitleRU      string `json:"titleRU"`
+	Read         bool   `json:"read"`
+	Search       bool   `json:"search"`
+	Write        bool   `json:"write"`
+}
+type ProviderRecord struct {
+	Ref      protocol.ResourceRef `json:"ref"`
+	Title    string               `json:"title"`
+	Revision string               `json:"revision,omitempty"`
+}

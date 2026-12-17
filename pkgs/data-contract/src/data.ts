@@ -238,6 +238,9 @@ export type DataStoreCall = <T>(
 
 export function createDataStore(call: DataStoreCall) {
     return {
+        listProviders: (signal?: AbortSignal) => call<ProviderMetadata[]>("data.store.read", { operation: "provider.list", input: {} }, signal),
+        searchProvider: (input: { id: string; query: string; limit: number }, signal?: AbortSignal) => call<ProviderRecord[]>("data.store.read", { operation: "provider.search", input }, signal),
+        getProviderRecord: (input: { id: string; ref: ResourceRef }, signal?: AbortSignal) => call<ProviderRecord>("data.store.read", { operation: "provider.get", input }, signal),
         migrateSchema: (input: SchemaMigrationRequest, signal?: AbortSignal) => call<SchemaMigrationResult>(input.preview ? "data.store.read" : "data.store.write", { operation: "schema.migrate", input }, signal),
         renameGroup: (input: { id: string; name: string }, signal?: AbortSignal) =>
             call<Group>("data.store.write", { operation: "group.rename", input }, signal),
@@ -322,3 +325,6 @@ export type DataStoreClient = ReturnType<typeof createDataStore>;
 
 export interface SchemaMigrationRequest { collectionId: string; revision: number; groupId?: string; fields: Field[]; convertFields?: string[]; dropFields?: string[]; backfill?: Record<string, JSONValue>; preview: boolean }
 export interface SchemaMigrationResult { revision: number; records: number; incompatible: number; issues: { recordId: string; fieldId: string; reason: string }[]; dependencies: CollectionDependencies; applied: boolean }
+
+export interface ProviderMetadata { id: string; owner: string; resourceType: string; title: string; titleRU: string; read: boolean; search: boolean; write: boolean }
+export interface ProviderRecord { ref: ResourceRef; title: string; revision?: string }

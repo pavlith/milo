@@ -660,5 +660,6 @@
     "data.confirmDelete": "Подтвердить удаление навсегда",
     "data.save": "Сохранить",
     "data.actions": "Действия с коллекцией",
-    "data.openCollection": "Открыть коллекцию"
+    "data.openCollection": "Открыть коллекцию",
+    "data.providers": "Провайдеры"
 }

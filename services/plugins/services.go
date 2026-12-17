@@ -136,6 +136,9 @@ func (h *Host) register(a *session) error {
 			return err
 		}
 	}
+	if err := h.registerDataProviders(a); err != nil {
+		return err
+	}
 	return h.registerKnowledge(a)
 }
 
@@ -165,7 +168,7 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 	owner := a.Manifest.ID
 	switch method {
 	case dataapi.ReadMethod, dataapi.WriteMethod:
-		return h.storeCall(ctx,a,method,params)
+		return h.storeCall(ctx, a, method, params)
 	case integrationDiscover:
 		return h.discoverReferences(a, ui, params)
 	case integrationResolve:
@@ -176,7 +179,9 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 		if !ui || !a.grant(linkMetadataGrant) {
 			return nil, denied()
 		}
-		var req struct { URL string `json:"url"` }
+		var req struct {
+			URL string `json:"url"`
+		}
 		if protocol.Decode(params, &req) != nil || !validMetadataURL(req.URL) {
 			return nil, invalid()
 		}
@@ -199,7 +204,9 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 		if !ui || !a.grant(browserOpenGrant) {
 			return nil, denied()
 		}
-		var req struct { URL string `json:"url"` }
+		var req struct {
+			URL string `json:"url"`
+		}
 		if protocol.Decode(params, &req) != nil || !validExternalURL(req.URL) {
 			return nil, invalid()
 		}

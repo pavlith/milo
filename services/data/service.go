@@ -31,11 +31,12 @@ var (
 )
 
 type Service struct {
-	dir     string
-	mu      sync.RWMutex
-	ctx     context.Context
-	db      *sql.DB
-	changed func()
+	providers providerRegistry
+	dir       string
+	mu        sync.RWMutex
+	ctx       context.Context
+	db        *sql.DB
+	changed   func()
 }
 
 // New receives an absolute, host-owned data directory.

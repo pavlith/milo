@@ -660,5 +660,6 @@
     "data.confirmDelete": "Confirm permanent deletion",
     "data.save": "Save",
     "data.actions": "Collection actions",
-    "data.openCollection": "Open collection"
+    "data.openCollection": "Open collection",
+    "data.providers": "Providers"
 }

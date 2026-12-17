@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { dataFieldResources } from "./resources";
+    import { useActions } from "@milo-platform/workbench/actions/context";
     import { untrack } from "svelte";
     import { DataExplorer } from "@milo-platform/view/data";
     import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
@@ -7,6 +9,7 @@
     import type { DataSession } from "./session";
     import { selectedCollection } from "./navigation";
     let { tab, context }: EditorRendererProps = $props();
+    const resources = dataFieldResources(useActions());
     const session = untrack(() => context.session as DataSession);
     $effect(() => {
         selectedCollection.set(tab.resource ?? "");

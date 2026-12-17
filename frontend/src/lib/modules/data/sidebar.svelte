@@ -1,4 +1,9 @@
 <script lang="ts">
+    import { ResourcePicker } from "@milo-platform/view/resources";
+    import { dataFieldResources } from "./resources";
+    import { openResourceReference } from "@milo-platform/plugin-ui/integrations";
+    import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
+    import { knowledgeResources } from "../graph/resources";
     import { untrack } from "svelte";
     import { Database, Archive, Folder, Pencil, Trash2 } from "@lucide/svelte";
     import {
@@ -17,6 +22,7 @@
     import { dataClient, catalogRevision, invalidateDataCatalog } from "./client";
     import { openDataCollectionID, selectedCollection } from "./navigation";
     const actions = useActions();
+    const resources = dataFieldResources(actions);
     let collections = $state.raw<Collection[]>([]),
         groups = $state.raw<Group[]>([]);
     let busy = $state(false),
@@ -186,6 +192,9 @@
                     {@render item(collection)}
                 </li>{/each}
         </SidebarMenu>{/if}
+    <details><summary>{$t("data.providers")}</summary><ResourcePicker {...resources.picker} onPick={async ({provider,item}) => {
+        try { const address=resources.address(provider,item.id);const ref=parseResourceRef(address); if(!ref)return; if(ref.owner==="milo.data")await open(ref.id.split(":")[0]);else await openResourceReference(knowledgeResources(actions),ref); }catch{failed=true;}
+    }} /></details>
     {#if target && dependencies}
         <section class="form">
             <Input aria-label={$t("data.name")} bind:value={rename} disabled={updating} />

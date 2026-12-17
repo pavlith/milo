@@ -309,3 +309,26 @@ Computed filter/sort pushdown and provider rollups are still outstanding.
 
 Verified: null/zero/false semantics, computed dependencies and cycle rejection,
 multiple outgoing references, live rollup results and restricted deletion.
+
+## DS18 — Provider registry (read/search integration)
+
+The native Data Service owns activation-scoped provider leases. Existing
+`milo.resource.references` capability declarations are adapted rather than
+adding a competing manifest discovery mechanism. Contacts, Mail, Project,
+Pages and Drive automatically expose their declared resource types when active.
+There is no Calendar plugin in this checkout. Metadata search and live get use
+the owning plugin's handlers; domain databases and credentials stay in place.
+Results retain canonical resource references. The shared Resource Picker and
+Resource Link are connected to the Data editor and provider browser.
+
+Provider discovery/access is explicitly native-user-only. Ordinary plugin
+sessions cannot enumerate global provider metadata. Calls are timed, bound to
+the activation, cancelled on removal, validated for owner/type/duplicate IDs,
+and rechecked after completion. No arbitrary SQL, global plugin privilege or
+AI mutation bypass is introduced. Providers truthfully advertise only read and
+search. Complete typed domain schemas, general query/filter/sort, provider
+mutation/events, per-collection grants and `milo.data.provider` declarations
+remain outstanding; this is not full DS18 completion.
+
+Verified: lease revocation, cancellation, owner spoofing and discovery isolation,
+plus Data/Plugin Host/desktop package tests and Svelte contract checking.

@@ -32,6 +32,41 @@ func (s *Service) Execute(ctx context.Context, owner, method string, wire dataap
 	var value any
 	var err error
 	switch wire.Operation {
+	case "provider.list":
+		if method != dataapi.ReadMethod {
+			return nil, ErrPermission
+		}
+		var req dataapi.Empty
+		if protocol.Decode(wire.Input, &req) != nil {
+			return nil, ErrInvalid
+		}
+		value, err = s.ListProviders(ctx, owner)
+	case "provider.search":
+		if method != dataapi.ReadMethod {
+			return nil, ErrPermission
+		}
+		var req struct {
+			ID    string `json:"id"`
+			Query string `json:"query"`
+			Limit int    `json:"limit"`
+		}
+		if protocol.Decode(wire.Input, &req) != nil {
+			return nil, ErrInvalid
+		}
+		value, err = s.ProviderSearch(ctx, owner, req.ID, req.Query, req.Limit)
+	case "provider.get":
+		if method != dataapi.ReadMethod {
+			return nil, ErrPermission
+		}
+		var req struct {
+			ID  string               `json:"id"`
+			Ref protocol.ResourceRef `json:"ref"`
+		}
+		if protocol.Decode(wire.Input, &req) != nil {
+			return nil, ErrInvalid
+		}
+		value, err = s.ProviderGet(ctx, owner, req.ID, req.Ref)
+
 	case "schema.migrate":
 		var req dataapi.SchemaMigrationRequest
 		if protocol.Decode(wire.Input, &req) != nil {
