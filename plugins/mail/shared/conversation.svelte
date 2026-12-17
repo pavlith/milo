@@ -56,7 +56,7 @@
     }
     async function open(member: ThreadMember) {
         try {
-            if (!(await client.openMessage(member))) failed = true;
+            await client.openMessage(member);
         } catch { failed = true; }
     }
 </script>
