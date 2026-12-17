@@ -1,0 +1,11 @@
+import { create } from './lib';
+import { browserWorkspace } from './app/browser-workspace';
+import './lib/styles.css';
+
+const app = create(browserWorkspace(window.localStorage));
+app.render(document.getElementById('app')!);
+
+if (import.meta.hot)
+    import.meta.hot.dispose(() => {
+        void app.dispose();
+    });

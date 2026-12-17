@@ -1,0 +1,34 @@
+.ide {
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    background: var(--ide-bar, var(--color-background));
+    font-family: system-ui, sans-serif;
+    color: var(--color-foreground);
+    outline: none;
+}
+
+.ide button:not(:disabled) {
+    cursor: pointer;
+}
+
+.ide button[aria-pressed='true'] {
+    background: var(--color-accent);
+    color: var(--color-accent-foreground);
+}
+
+.ide .codicon-spin {
+    animation: lego-codicon-spin 2s linear infinite;
+}
+
+@keyframes lego-codicon-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ide .codicon-spin {
+        animation: none;
+    }
+}

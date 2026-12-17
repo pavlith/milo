@@ -1,0 +1,21 @@
+@import 'tailwindcss' source(none);
+@import './style/workbench.css';
+@source "./";
+@theme {
+    --color-primary: #7dd3fc;
+    --color-primary-foreground: #121416;
+    --color-background: #191b20;
+    --color-secondary: #30333c;
+    --color-secondary-foreground: #dedfe4;
+    --color-popover: #22252a;
+    --color-popover-foreground: #dedfe4;
+    --color-accent: #32485c;
+    --color-accent-foreground: #fff;
+    --color-destructive: #fb7185;
+    --color-border: #32343a;
+    --color-muted: #30333c;
+    --color-foreground: #fff;
+    --color-ring: #79cfff;
+    --color-input: #424752;
+    --color-muted-foreground: #a6abb4;
+}

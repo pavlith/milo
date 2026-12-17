@@ -1,0 +1,16 @@
+{
+    "compilerOptions": {
+        "resolveJsonModule": true,
+        "target": "ES2022",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "strict": true,
+        "skipLibCheck": true,
+        "isolatedModules": true,
+        "verbatimModuleSyntax": true,
+        "allowJs": true,
+        "types": ["vite/client"],
+        "paths": { "$lib/*": ["./src/lib/*"] }
+    },
+    "include": ["src", "tests"]
+}

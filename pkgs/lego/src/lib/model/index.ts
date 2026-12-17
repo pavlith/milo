@@ -1,0 +1,14 @@
+export * from './workbench';
+export * from './extension';
+export * from './iconTheme';
+export * from './settings';
+export * from './notification';
+export * from './problems';
+export * from './colorTheme';
+export * from './keybinding';
+export * from './ui';
+export * from './items';
+export * from './workbench/layout';
+export type { Document, Workspace, WorkspaceChange } from '../workspace/documents';
+export type { Problem, Command, View, EditorView } from '../extensions/contributions.svelte';
+export type { Settings } from '../settings/preferences.svelte';

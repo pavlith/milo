@@ -1,0 +1,62 @@
+{
+    "name": "@pavlith/ide",
+    "type": "module",
+    "exports": {
+        ".": "./src/lib/index.ts",
+        "./style.css": "./src/lib/styles.css",
+        "./typings": "./src/lib/typings/index.ts",
+        "./workbench": "./src/lib/workbench/index.ts",
+        "./common": "./src/lib/common/index.ts",
+        "./components": "./src/lib/components/index.ts",
+        "./controller": "./src/lib/controller/index.ts",
+        "./extensions": "./src/lib/extensions/index.ts",
+        "./i18n": "./src/lib/i18n/index.ts",
+        "./icons": "./src/lib/icons/index.ts",
+        "./model": "./src/lib/model/index.ts",
+        "./monaco": "./src/lib/monaco/index.ts",
+        "./services": "./src/lib/services/index.ts",
+        "./provider": "./src/lib/provider/index.ts",
+        "./svelte": "./src/lib/svelte/index.ts",
+        "./molecule.api": "./src/lib/molecule.api.ts",
+        "./ui": "./src/lib/components/ui/index.ts"
+    },
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "check": "svelte-check --tsconfig ./tsconfig.json",
+        "test": "vitest run",
+        "setup": "npm ci",
+        "check-types": "npm run check"
+    },
+    "dependencies": {
+        "@lucide/svelte": "^1.94.0",
+        "bits-ui": "^2.24.1",
+        "clsx": "^2.1.1",
+        "monaco-editor": "^0.52.2",
+        "paneforge": "^1.0.2",
+        "tailwind-merge": "^3.7.3",
+        "tailwind-variants": "^4.1.0"
+    },
+    "devDependencies": {
+        "@sveltejs/vite-plugin-svelte": "^7.3.3",
+        "@tailwindcss/vite": "^4.3.5",
+        "prettier": "^3.10.3",
+        "prettier-plugin-svelte": "^4.2.0",
+        "svelte-check": "^4.8.1",
+        "tailwindcss": "^4.3.5",
+        "typescript": "^6.0.3",
+        "vite": "^8.4.4",
+        "vitest": "^5.1.2",
+        "svelte": "^5.61.1"
+    },
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "Embeddable Svelte 5 IDE with Monaco",
+    "files": [
+        "src/lib",
+        "assets"
+    ],
+    "peerDependencies": {
+        "svelte": "^5.61.1"
+    }
+}
