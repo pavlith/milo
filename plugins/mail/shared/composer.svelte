@@ -123,8 +123,8 @@
             {#if draft.response.quotePartial}<InlineStatus message={t("responseQuotePartial")} />{/if}
             {#if draft.response.attachmentsOmitted}<InlineStatus message={t("forwardAttachmentsOmitted")} />{/if}
         {/if}
-        <FormField label={t("account")} disabled={locked || !!draft.response}>
-            {#snippet children(control)}<Select {...control} bind:value={current.account} onchange={edited} disabled={locked || !!draft.response}>
+        <FormField label={t("account")} disabled={locked || !!draft?.response}>
+            {#snippet children(control)}<Select {...control} bind:value={current.account} onchange={edited} disabled={locked || !!draft?.response}>
                 <option value="">{t("account")}</option>
                 {#if current.account&&!accounts.some(a=>a.id===current.account)}<option value={current.account}>{current.account}</option>{/if}
                 {#each accounts as item (item.id)}<option value={item.id}>{item.address}</option>{/each}
