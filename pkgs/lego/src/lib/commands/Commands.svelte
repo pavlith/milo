@@ -43,25 +43,11 @@
                         select: () => service.run(command),
                     })),
         });
-        service.pick = (folder) => (folder ? folderPicker : picker).click();
+        const pick = (folder: boolean) => (folder ? folderPicker : picker).click();
+        service.pick = pick;
         return () => {
-            const commandPicker = bench.quickAccess.register({
-                prefix: '>',
-                label: t('menu.commandPalette'),
-                items: (query) =>
-                    service.items
-                        .filter(
-                            (command) =>
-                                !command.disabled &&
-                                command.title.toLowerCase().includes(query.toLowerCase())
-                        )
-                        .map((command) => ({
-                            id: command.id,
-                            label: command.title,
-                            select: () => service.run(command),
-                        })),
-            });
-            service.pick = undefined;
+            commandPicker.dispose();
+            if (service.pick === pick) service.pick = undefined;
         };
     });
 </script>

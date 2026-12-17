@@ -134,8 +134,9 @@ export class Search {
                 for (let index = 0; index < lines.length; index += 1) {
                     const text = lines[index];
                     pattern.lastIndex = 0;
-                    const match = pattern.exec(text);
-                    if (match) matches.push({ file, text, line: index + 1, column: match.index + 1 });
+                    for (const match of text.matchAll(pattern)) {
+                        matches.push({ file, text, line: index + 1, column: match.index + 1 });
+                    }
                 }
                 pattern.lastIndex = 0;
                 cached = { pattern, value, matches };
@@ -153,15 +154,17 @@ export class Search {
             const value = file.value
                 .split('\n')
                 .map((line) =>
-                    line.replace(pattern, (match: string) => {
-                        const text = this.replacement;
-                        if (!this.preserve || !match) return text;
-                        if (match.toUpperCase() === match) return text.toUpperCase();
-                        if (match.toLowerCase() === match) return text.toLowerCase();
-                        if (match[0] === match[0].toUpperCase())
-                            return text.charAt(0).toUpperCase() + text.slice(1);
-                        return text;
-                    })
+                    this.regex && !this.preserve
+                        ? line.replace(pattern, this.replacement)
+                        : line.replace(pattern, (match: string) => {
+                            const text = this.replacement;
+                            if (!this.preserve || !match) return text;
+                            if (match.toUpperCase() === match) return text.toUpperCase();
+                            if (match.toLowerCase() === match) return text.toLowerCase();
+                            if (match[0] === match[0].toUpperCase())
+                                return text.charAt(0).toUpperCase() + text.slice(1);
+                            return text;
+                        })
                 )
                 .join('\n');
             if (file.value !== value) file.value = value;

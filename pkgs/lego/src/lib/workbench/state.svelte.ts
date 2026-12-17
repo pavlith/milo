@@ -98,6 +98,14 @@ export class WorkbenchState {
         this.molecule = createServices(this);
         if (this.files.length) this.open(this.files[0]);
     }
+    /** Release instance-owned registrations, including those created before mounting. */
+    disposeRegistrations() {
+        this.extensions.dispose();
+        this.dialogs.dispose();
+        this.quickAccess.dispose();
+        this.events.clear();
+    }
+
     addDocument(file: Document) {
         return this.storage.add(file);
     }

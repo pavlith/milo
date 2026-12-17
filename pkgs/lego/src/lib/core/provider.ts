@@ -62,9 +62,7 @@ export class Instance {
             try {
                 await this.cleanup?.();
             } finally {
-                this.bench.dialogs.dispose();
-                this.bench.extensions.dispose();
-                this.bench.events.clear();
+                this.bench.disposeRegistrations();
             }
         });
         return this.disposing;

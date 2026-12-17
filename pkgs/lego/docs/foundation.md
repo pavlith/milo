@@ -1,0 +1,31 @@
+# IDE Foundation modernization
+
+The package is named `@pavlith/ide`. Its source directory remains `pkgs/lego` during migration.
+
+## IDE01–IDE02
+
+- Align package documentation with the manifest.
+- Dispose Quick Access registrations rather than registering on teardown.
+- Centralize cleanup of runtime registrations for declarative and imperative hosts.
+- Return all workspace search matches, including zero-width regex matches; support standard regex substitutions when preserve-case is disabled.
+- Add regression tests for these changes.
+
+## Deferred
+
+- Regenerate the workspace pnpm lockfile with the actual toolchain before deleting the standalone npm lockfile. Do not hand-edit dependency resolutions.
+- Review upstream Molecule, VS Code, and imported theme/icon notices before publishing; the current package LICENSE is incomplete.
+- Preserve the existing public API until the IDE03 runtime migration.
+- Keep shared UI, theme, layout, and Monaco integration changes separate; no new dependencies in this step.
+
+## Verification
+
+From this package, using the existing standalone npm lockfile:
+
+```sh
+npm ci
+npm run check
+npm test
+npm run build
+```
+
+The root pnpm workspace integration needs a regenerated lockfile before it can be considered verified.

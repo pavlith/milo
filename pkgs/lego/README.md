@@ -1,12 +1,12 @@
-# @pavlith/lego
+# @pavlith/ide
 
-Lego — встраиваемая IDE на Svelte 5. Корень репозитория содержит npm-пакет, `src/lib/` — библиотеку, `src/app/` — браузерный адаптер.
+IDE — встраиваемая IDE на Svelte 5. Корень репозитория содержит npm-пакет, `src/lib/` — библиотеку, `src/app/` — браузерный адаптер.
 Код использует Svelte 5 runes, TypeScript, Vite, Tailwind CSS, shadcn-svelte, PaneForge и Monaco Editor.
 Таблицы переводов и данные тем из Molecule перенесены в `assets/locales` и `assets/themes`.
 
 ## Структура проекта
 
-`src/main.ts` монтирует IDE, а `src/app/browser-workspace.ts` связывает её с браузерным хранилищем. Публичный API библиотеки собран в [src/lib/index.ts](src/lib/index.ts). Стили пакета экспортируются через `@pavlith/lego/style.css`.
+`src/main.ts` монтирует IDE, а `src/app/browser-workspace.ts` связывает её с браузерным хранилищем. Публичный API библиотеки собран в [src/lib/index.ts](src/lib/index.ts). Стили пакета экспортируются через `@pavlith/ide/style.css`.
 
 | Каталог в `src/lib` | Ответственность |
 | --- | --- |
@@ -37,22 +37,22 @@ Lego — встраиваемая IDE на Svelte 5. Корень репозит
 
 | Точка входа пакета | Как использовать |
 | --- | --- |
-| `@pavlith/lego/typings` | Импортируйте `LiteralUnion`, `HTMLElementProps` и `UniqueId` как типы. Флаг `__DEVELOPMENT__` экспортируется из модуля и получает значение из `import.meta.env.DEV`. |
-| `@pavlith/lego/common` | `TreeViewUtil` индексирует узлы по идентификатору. `EventBus` общий для всех экземпляров. Для событий конкретного рабочего пространства используйте `app.molecule.event`. |
-| `@pavlith/lego/workbench` | Экспортирует части оболочки. Редактор и приветствие находятся в `editor/`, поиск в `search/`, настройки в `settings/`, проводник в `explorer/`, меню в `commands/`. |
-| `@pavlith/lego/ui` | Примитивы shadcn-svelte для приложений и расширений. |
-| `@pavlith/lego/components` | Общие компоненты Svelte, типы их параметров и составные элементы shadcn-svelte. Для отдельного дерева передайте `TreeView` данные через `data`, для редактора передайте `MonacoEditor` параметры через `options`. |
-| `@pavlith/lego/controller` | Готовые контроллеры доступны через `app.molecule.controllers`. Методы редактора принимают объекты документов и групп. |
-| `@pavlith/lego/extensions` | `defaultExtensions` загружаются при создании оболочки. Запись в `workspace.extensions` с таким же идентификатором заменяет встроенную регистрацию. Поле `disable` отключает регистрацию. Базовые словари и темы доступны ещё до загрузки расширений. |
-| `@pavlith/lego/i18n` | В компонентах IDE используйте `Localize` или `getMolecule().i18n`. Вне компонентов вызывайте `app.molecule.i18n.localize`. Отдельный экспорт `localize` использует собственный экземпляр сервиса. Событие `onChange` передаёт идентификаторы предыдущего и нового языка. |
-| `@pavlith/lego/icons` | `Icon` принимает имя Codicon или компонент Svelte. `FileIcon` учитывает цветовую тему, тип узла, имя файла, расширение и язык. Свою тему можно зарегистрировать через `contributes.iconThemes`. |
-| `@pavlith/lego/model` | Модели описывают данные. Текущее реактивное состояние хранит `app.bench`. Подписки на события конкретного экземпляра доступны через `app.molecule.event`. |
-| `@pavlith/lego/services` | Типы сервисов, фабрики и классы. Настроенные сервисы доступны через `app.molecule`. |
-| `@pavlith/lego/monaco` | API редактора, `Action2`, `KeyChord` и API быстрого выбора. |
-| `@pavlith/lego/provider` | Императивный `create()` и компонент `Provider`, который управляет монтированием и освобождением экземпляра. |
-| `@pavlith/lego/svelte` | Контекст IDE и функции монтирования Svelte, которые заменяют адаптер `src/react`. |
-| `@pavlith/lego/molecule.api` | Публичные модули и функции. Каждый вызов `create()` создаёт собственный набор сервисов. |
-| `@pavlith/lego/style.css` | Стили оболочки, токены Tailwind и стили компонентов. |
+| `@pavlith/ide/typings` | Импортируйте `LiteralUnion`, `HTMLElementProps` и `UniqueId` как типы. Флаг `__DEVELOPMENT__` экспортируется из модуля и получает значение из `import.meta.env.DEV`. |
+| `@pavlith/ide/common` | `TreeViewUtil` индексирует узлы по идентификатору. `EventBus` общий для всех экземпляров. Для событий конкретного рабочего пространства используйте `app.molecule.event`. |
+| `@pavlith/ide/workbench` | Экспортирует части оболочки. Редактор и приветствие находятся в `editor/`, поиск в `search/`, настройки в `settings/`, проводник в `explorer/`, меню в `commands/`. |
+| `@pavlith/ide/ui` | Примитивы shadcn-svelte для приложений и расширений. |
+| `@pavlith/ide/components` | Общие компоненты Svelte, типы их параметров и составные элементы shadcn-svelte. Для отдельного дерева передайте `TreeView` данные через `data`, для редактора передайте `MonacoEditor` параметры через `options`. |
+| `@pavlith/ide/controller` | Готовые контроллеры доступны через `app.molecule.controllers`. Методы редактора принимают объекты документов и групп. |
+| `@pavlith/ide/extensions` | `defaultExtensions` загружаются при создании оболочки. Запись в `workspace.extensions` с таким же идентификатором заменяет встроенную регистрацию. Поле `disable` отключает регистрацию. Базовые словари и темы доступны ещё до загрузки расширений. |
+| `@pavlith/ide/i18n` | В компонентах IDE используйте `Localize` или `getMolecule().i18n`. Вне компонентов вызывайте `app.molecule.i18n.localize`. Отдельный экспорт `localize` использует собственный экземпляр сервиса. Событие `onChange` передаёт идентификаторы предыдущего и нового языка. |
+| `@pavlith/ide/icons` | `Icon` принимает имя Codicon или компонент Svelte. `FileIcon` учитывает цветовую тему, тип узла, имя файла, расширение и язык. Свою тему можно зарегистрировать через `contributes.iconThemes`. |
+| `@pavlith/ide/model` | Модели описывают данные. Текущее реактивное состояние хранит `app.bench`. Подписки на события конкретного экземпляра доступны через `app.molecule.event`. |
+| `@pavlith/ide/services` | Типы сервисов, фабрики и классы. Настроенные сервисы доступны через `app.molecule`. |
+| `@pavlith/ide/monaco` | API редактора, `Action2`, `KeyChord` и API быстрого выбора. |
+| `@pavlith/ide/provider` | Императивный `create()` и компонент `Provider`, который управляет монтированием и освобождением экземпляра. |
+| `@pavlith/ide/svelte` | Контекст IDE и функции монтирования Svelte, которые заменяют адаптер `src/react`. |
+| `@pavlith/ide/molecule.api` | Публичные модули и функции. Каждый вызов `create()` создаёт собственный набор сервисов. |
+| `@pavlith/ide/style.css` | Стили оболочки, токены Tailwind и стили компонентов. |
 
 Визуальные расширения принимают компоненты Svelte и сниппеты. У `useContextMenu` и `useContextView` освобождайте ресурсы методом `dispose()`. При создании через `useContextViewEle` Svelte вызывает его при уничтожении компонента. Для подписок через стандартный декоратор TypeScript `@subscribe` предусмотрена функция `disposeSubscriptions(instance)`.
 
@@ -97,7 +97,7 @@ IDE помещает текстовые копии в это же хранили
 
 ## Подключение
 
-Пакет поставляет исходники Svelte 5 и CSS для обработки в приложении на Vite с Svelte и Tailwind CSS. Приложение импортирует `create` из `@pavlith/lego` и подключает `@pavlith/lego/style.css`. Внутри этого проекта те же точки входа доступны как `./lib` и `./lib/styles.css` из `src/main.ts`.
+Пакет поставляет исходники Svelte 5 и CSS для обработки в приложении на Vite с Svelte и Tailwind CSS. Приложение импортирует `create` из `@pavlith/ide` и подключает `@pavlith/ide/style.css`. Внутри этого проекта те же точки входа доступны как `./lib` и `./lib/styles.css` из `src/main.ts`.
 
 У контейнера должна быть задана высота. Для декларативного подключения создайте
 один `Provider` на рабочую область и передайте ему `config` либо готовый экземпляр

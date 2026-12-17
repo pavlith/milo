@@ -46,6 +46,12 @@ export class QuickAccess {
     close() {
         this.active = undefined;
     }
+
+    dispose() {
+        this.close();
+        this.query = '';
+        this.providers.clear();
+    }
 }
 
 export function showChoices(bench: WorkbenchState, label: string, choices: () => QuickAccessItem[]) {

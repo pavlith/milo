@@ -45,9 +45,7 @@
         bench.controllers.layout.onWorkbenchDidMount(container);
         return () => {
             listener.dispose();
-            bench.dialogs.dispose();
-            bench.extensions.dispose();
-            bench.events.clear();
+            bench.disposeRegistrations();
             editors.dispose();
             bench.layout.outer = bench.layout.inner = bench.layout.groups = undefined;
             bench.editors = undefined;
