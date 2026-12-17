@@ -25,6 +25,7 @@
     },
     "dependencies": {
         "@milo-platform/view": "workspace:*",
-        "@milo-platform/theme": "workspace:*"
+        "@milo-platform/theme": "workspace:*",
+        "@milo-platform/data-contract": "workspace:*"
     }
 }

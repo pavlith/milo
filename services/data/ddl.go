@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -139,7 +140,7 @@ func reconcileTable(ctx context.Context, tx *sql.Tx, id string, previous, next [
 	changed := len(old) != len(newFields)
 	for id, before := range old {
 		after, ok := newFields[id]
-		if ok && before.Kind == after.Kind && !slices.Equal(before.Options, after.Options) {
+		if ok && before.Kind == after.Kind && (!slices.Equal(before.Options, after.Options) || !reflect.DeepEqual(before.Config, after.Config)) {
 			col, err := columnName(id)
 			if err != nil {
 				return err
@@ -153,6 +154,10 @@ func reconcileTable(ctx context.Context, tx *sql.Tx, id string, previous, next [
 				if err := rows.Scan(&value); err != nil {
 					rows.Close()
 					return err
+				}
+				if before.Kind == FieldCurrency && (before.Config.Currency != after.Config.Currency || before.Config.Precision != after.Config.Precision) {
+					rows.Close()
+					return ErrUnsafeSchema
 				}
 				if _, err := DecodeValue(after, value); err != nil {
 					rows.Close()

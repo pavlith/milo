@@ -9,6 +9,7 @@ import (
 )
 
 type Collection struct {
+	GroupID  string `json:"groupId,omitempty"`
 	Archived bool   `json:"archived"`
 	ID       string `json:"id"`
 	Owner    string `json:"owner"`
@@ -37,12 +38,22 @@ type GroupPage struct {
 
 type FieldKind string
 
+type FieldConfig struct {
+	OptionLabels  map[string]string `json:"optionLabels,omitempty"`
+	Currency      string            `json:"currency,omitempty"`
+	Precision     int               `json:"precision,omitempty"`
+	AllowedOwners []string          `json:"allowedOwners,omitempty"`
+	AllowedTypes  []string          `json:"allowedTypes,omitempty"`
+	Default       json.RawMessage   `json:"default,omitempty"`
+}
+
 type Field struct {
-	ID       string    `json:"id"`
-	Name     string    `json:"name"`
-	Kind     FieldKind `json:"kind"`
-	Required bool      `json:"required"`
-	Options  []string  `json:"options,omitempty"`
+	Config   FieldConfig `json:"config,omitempty"`
+	ID       string      `json:"id"`
+	Name     string      `json:"name"`
+	Kind     FieldKind   `json:"kind"`
+	Required bool        `json:"required"`
+	Options  []string    `json:"options,omitempty"`
 }
 
 type CollectionSchema struct {

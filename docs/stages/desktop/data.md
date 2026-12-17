@@ -193,3 +193,56 @@ removed atomically, while activity and deleted identity remain durable.
 These APIs do not yet constitute DS15/DS16 UI completion. Safe field
 conversion/backfill, full expressions, attribution and live notifications
 remain part of stabilization.
+
+## Shared contracts and trusted Workbench
+
+TypeScript Data and Resource contracts now live in the independent
+`@milo-platform/data-contract` package. SDK entrypoints re-export the same
+implementation, avoiding a View/Plugin SDK dependency cycle. The operation
+router is shared by session-authorized Plugin Host RPC and a native Workbench
+adapter. The native adapter always uses `milo.user`; plugin sessions retain
+their manifest owner. Neither transport accepts an owner argument. Native
+requests/replies are bounded; plugin limits remain unchanged.
+
+Schema version 12 persists field configuration: stable select option IDs and
+separate labels, currency code/precision, allowed reference owners/types,
+and validated insert defaults. Label changes preserve record/filter values.
+Existing populated values are checked when constraints change; changing the
+currency/precision of populated money is rejected. Currency storage remains
+integer minor units. No external reference existence check is claimed.
+
+## DS14 — Shared fields (implemented for physical registry; verification ongoing)
+
+`@milo-platform/view/data` exports the canonical field presentation registry,
+validation, formatting, FieldEditor, FieldValue and RecordForm. It covers the
+17 physical backend kinds. Resource Picker/Link integration is injected by
+consumers; View has no native binding or plugin dependency. Null, zero, false
+and empty strings remain distinct. RecordForm supports validation, JSON parse
+errors, dirty drafts, asynchronous failure and submit state. Computed formula
+and rollup values are currently read-only in the record inspector.
+
+## DS15 / DS16 — Initial schema designer and Data Workbench
+
+The desktop shell registers a Data activity, catalog sidebar, collection editor,
+actions, context menus and a collection search provider. The catalog supports
+creation, rename/move, archive/restore and dependency-checked deletion. The
+shared schema designer supports field ordering, type/required/options/default
+configuration and a change review before applying the existing safe schema API.
+Advanced configuration and filters currently use JSON controls.
+
+The shared DataExplorer uses the native Query Engine, DataTable, ColumnManager,
+List, Grid and Board. It supports bounded paging, sort, filter/FTS, record forms,
+inline edits, row selection and confirmed batch deletion. Saved presentations
+use `data_views`. Calendar currently renders a date-ordered agenda for the
+current page. Index and computed definitions, record activity, relations and
+backlinks are accessible in the editor. Workbench sessions retain drafts and
+participate in the existing dirty-close lifecycle.
+
+These are partial DS15/DS16 implementations: visual migration/backfill,
+full calendar grid, table clipboard/navigation/resizing, global storage settings,
+favorites/recent and provider browsing remain outstanding. Pages has not been
+migrated, so DS17–DS21 are not complete.
+
+Verification in this block: `go test ./services/data ./services/plugins
+./services/system ./desktop`, Go Data SDK tests, `task sdk:check`, resource
+contract frontend tests, `task frontend:check`, `task i18n:check`.

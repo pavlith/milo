@@ -1,0 +1,11 @@
+{
+    "name": "@milo-platform/data-contract",
+    "version": "0.0.1",
+    "private": true,
+    "type": "module",
+    "license": "MIT",
+    "exports": {
+        "./data": "./src/data.ts",
+        "./resource": "./src/resource.ts"
+    }
+}

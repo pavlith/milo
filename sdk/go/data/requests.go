@@ -102,3 +102,18 @@ type QueryViewRequest struct {
 	After        string `json:"after,omitempty"`
 	Limit        int    `json:"limit"`
 }
+
+type GroupRequest struct {
+	ID string `json:"id"`
+}
+type UpdateCollectionRequest struct {
+	CollectionID string `json:"collectionId"`
+	Revision     int64  `json:"revision"`
+	Name         string `json:"name"`
+	Archived     bool   `json:"archived"`
+}
+type DeleteCollectionRequest struct {
+	CollectionID string `json:"collectionId"`
+	Revision     int64  `json:"revision"`
+	Confirm      bool   `json:"confirm"`
+}

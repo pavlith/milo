@@ -13,7 +13,7 @@ import (
 func TestHostRunsBuiltinModulesAndOwnerDisposers(t *testing.T) {
 	host := &Host{}
 	services, err := host.configureModules(core.Paths{Config: t.TempDir(), Data: t.TempDir()}, slog.New(slog.DiscardHandler))
-	if err != nil || len(services) != 10 {
+	if err != nil || len(services) != 11 {
 		t.Fatalf("configure host: %d services, %v", len(services), err)
 	}
 	disposed := false

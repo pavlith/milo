@@ -71,6 +71,9 @@ func validatedFields(fields []Field) ([]Field, error) {
 			return nil, err
 		}
 		field.Options = options
+		if err := validateFieldConfig(field); err != nil {
+			return nil, err
+		}
 		result[i] = field
 	}
 	return result, nil
@@ -90,22 +93,22 @@ func schemaInTx(ctx context.Context, tx *sql.Tx, owner, id string) (CollectionSc
 		return CollectionSchema{}, err
 	}
 	out := CollectionSchema{Collection: c, Fields: make([]Field, 0)}
-	err = tx.QueryRowContext(ctx, "SELECT group_id FROM data_collection_groups WHERE owner=? AND collection_id=?", owner, id).Scan(&out.GroupID)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return CollectionSchema{}, err
-	}
-	rows, err := tx.QueryContext(ctx, "SELECT id,name,kind,required,options FROM data_fields WHERE collection_id=? ORDER BY position", id)
+	out.GroupID = c.GroupID
+	rows, err := tx.QueryContext(ctx, "SELECT id,name,kind,required,options,configuration FROM data_fields WHERE collection_id=? ORDER BY position", id)
 	if err != nil {
 		return CollectionSchema{}, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var field Field
-		var options string
-		if err := rows.Scan(&field.ID, &field.Name, &field.Kind, &field.Required, &options); err != nil {
+		var options, configuration string
+		if err := rows.Scan(&field.ID, &field.Name, &field.Kind, &field.Required, &options, &configuration); err != nil {
 			return CollectionSchema{}, err
 		}
 		if err := json.Unmarshal([]byte(options), &field.Options); err != nil {
+			return CollectionSchema{}, err
+		}
+		if err := json.Unmarshal([]byte(configuration), &field.Config); err != nil {
 			return CollectionSchema{}, err
 		}
 		out.Fields = append(out.Fields, field)
@@ -189,8 +192,12 @@ func (s *Service) ReplaceSchema(ctx context.Context, owner, id string, revision 
 			if err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO data_fields(collection_id,id,name,name_key,kind,required,position,options)
- VALUES(?,?,?,?,?,?,?,?)`, id, field.ID, field.Name, strings.ToLower(field.Name), field.Kind, field.Required, position, string(options)); err != nil {
+			configuration, err := json.Marshal(field.Config)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO data_fields(collection_id,id,name,name_key,kind,required,position,options,configuration)
+ VALUES(?,?,?,?,?,?,?,?,?)`, id, field.ID, field.Name, strings.ToLower(field.Name), field.Kind, field.Required, position, string(options), string(configuration)); err != nil {
 				return err
 			}
 		}

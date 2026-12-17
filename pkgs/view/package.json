@@ -24,11 +24,13 @@
         "./selection-toolbar": "./src/collections/selection-toolbar/index.ts",
         "./sorting": "./src/state/sorting.ts",
         "./table": "./src/collections/table/index.ts",
-        "./tree": "./src/collections/tree/index.ts"
+        "./tree": "./src/collections/tree/index.ts",
+        "./data": "./src/data/index.ts"
     },
     "dependencies": {
         "@lucide/svelte": "catalog:",
-        "@milo-platform/ui": "workspace:*"
+        "@milo-platform/ui": "workspace:*",
+        "@milo-platform/data-contract": "workspace:*"
     },
     "peerDependencies": {
         "svelte": "^5.0.0"

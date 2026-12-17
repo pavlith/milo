@@ -3,13 +3,14 @@ package native
 
 import (
 	"github.com/pavlith/milo/services/action"
-	"github.com/pavlith/milo/services/plugins"
+	"github.com/pavlith/milo/services/data"
 	"github.com/pavlith/milo/services/logger"
+	"github.com/pavlith/milo/services/notify"
+	"github.com/pavlith/milo/services/plugins"
 	"github.com/pavlith/milo/services/search"
 	"github.com/pavlith/milo/services/settings"
 	"github.com/pavlith/milo/services/system"
 	"github.com/pavlith/milo/services/task"
-	"github.com/pavlith/milo/services/notify"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -25,6 +26,7 @@ func init() {
 
 func Services(m *system.Modules) []application.Service {
 	return []application.Service{
+		application.NewService(data.NewWorkbench(m.Data)),
 		application.NewService(settings.NewWorkbench(m.Settings, logger.ID)),
 		application.NewService(logger.NewWorkbench(m.Logger)),
 		application.NewService(notify.NewWorkbench(m.Notify)),

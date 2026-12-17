@@ -337,6 +337,8 @@ importers:
         specifier: 'catalog:'
         version: 8.4.4(@types/node@26.6.12)(jiti@2.7.0)
 
+  pkgs/data-contract: {}
+
   pkgs/editor:
     dependencies:
       '@lucide/svelte':
@@ -406,6 +408,9 @@ importers:
       '@lucide/svelte':
         specifier: 'catalog:'
         version: 1.93.0(svelte@5.61.1)
+      '@milo-platform/data-contract':
+        specifier: workspace:*
+        version: link:../data-contract
       '@milo-platform/ui':
         specifier: workspace:*
         version: link:../ui
@@ -438,49 +443,6 @@ importers:
       '@lucide/svelte':
         specifier: 'catalog:'
         version: 1.93.0(svelte@5.61.1)
-      '@milo-platform/plugin-ui':
-        specifier: workspace:*
-        version: link:../../../sdk/typescript
-      '@milo-platform/ui':
-        specifier: workspace:*
-        version: link:../../../pkgs/ui
-      '@milo-platform/view':
-        specifier: workspace:*
-        version: link:../../../pkgs/view
-      svelte:
-        specifier: 'catalog:'
-        version: 5.61.1
-    devDependencies:
-      '@sveltejs/vite-plugin-svelte':
-        specifier: 'catalog:'
-        version: 7.3.3(svelte@5.61.1)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0))
-      '@tailwindcss/vite':
-        specifier: 'catalog:'
-        version: 4.3.5(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0))
-      '@tsconfig/svelte':
-        specifier: 'catalog:'
-        version: 5.0.9
-      svelte-check:
-        specifier: 'catalog:'
-        version: 4.8.1(picomatch@4.0.7)(svelte@5.61.1)(typescript@6.0.3)
-      tailwindcss:
-        specifier: 'catalog:'
-        version: 4.3.5
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-      vite:
-        specifier: 'catalog:'
-        version: 8.4.4(@types/node@26.6.12)(jiti@2.7.0)
-
-  plugins/pages/frontend:
-    dependencies:
-      '@lucide/svelte':
-        specifier: 'catalog:'
-        version: 1.93.0(svelte@5.61.1)
-      '@milo-platform/editor':
-        specifier: workspace:*
-        version: link:../../../pkgs/editor
       '@milo-platform/plugin-ui':
         specifier: workspace:*
         version: link:../../../sdk/typescript
@@ -596,6 +558,49 @@ importers:
         specifier: 'catalog:'
         version: 8.4.4(@types/node@26.6.12)(jiti@2.7.0)
 
+  plugins/pages/frontend:
+    dependencies:
+      '@lucide/svelte':
+        specifier: 'catalog:'
+        version: 1.93.0(svelte@5.61.1)
+      '@milo-platform/editor':
+        specifier: workspace:*
+        version: link:../../../pkgs/editor
+      '@milo-platform/plugin-ui':
+        specifier: workspace:*
+        version: link:../../../sdk/typescript
+      '@milo-platform/ui':
+        specifier: workspace:*
+        version: link:../../../pkgs/ui
+      '@milo-platform/view':
+        specifier: workspace:*
+        version: link:../../../pkgs/view
+      svelte:
+        specifier: 'catalog:'
+        version: 5.61.1
+    devDependencies:
+      '@sveltejs/vite-plugin-svelte':
+        specifier: 'catalog:'
+        version: 7.3.3(svelte@5.61.1)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0))
+      '@tailwindcss/vite':
+        specifier: 'catalog:'
+        version: 4.3.5(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0))
+      '@tsconfig/svelte':
+        specifier: 'catalog:'
+        version: 5.0.9
+      svelte-check:
+        specifier: 'catalog:'
+        version: 4.8.1(picomatch@4.0.7)(svelte@5.61.1)(typescript@6.0.3)
+      tailwindcss:
+        specifier: 'catalog:'
+        version: 4.3.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.4(@types/node@26.6.12)(jiti@2.7.0)
+
   plugins/project/frontend:
     dependencies:
       '@lucide/svelte':
@@ -638,6 +643,9 @@ importers:
 
   sdk/typescript:
     dependencies:
+      '@milo-platform/data-contract':
+        specifier: workspace:*
+        version: link:../../pkgs/data-contract
       '@milo-platform/theme':
         specifier: workspace:*
         version: link:../../pkgs/theme

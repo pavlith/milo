@@ -122,3 +122,19 @@ func (c *Client) ReplaceViews(ctx context.Context, req ReplaceViewsRequest) (Rev
 func (c *Client) QueryView(ctx context.Context, req QueryViewRequest) (QueryResult, error) {
 	return request[QueryResult](ctx, c, ReadMethod, "views.query", req)
 }
+
+func (c *Client) RenameGroup(ctx context.Context, req CreateRequest) (Group, error) {
+	return request[Group](ctx, c, WriteMethod, "group.rename", req)
+}
+func (c *Client) DeleteGroup(ctx context.Context, req GroupRequest) (Empty, error) {
+	return request[Empty](ctx, c, WriteMethod, "group.delete", req)
+}
+func (c *Client) UpdateCollection(ctx context.Context, req UpdateCollectionRequest) (Collection, error) {
+	return request[Collection](ctx, c, WriteMethod, "collection.update", req)
+}
+func (c *Client) InspectDependencies(ctx context.Context, req CollectionRequest) (CollectionDependencies, error) {
+	return request[CollectionDependencies](ctx, c, ReadMethod, "collection.dependencies", req)
+}
+func (c *Client) DeleteCollection(ctx context.Context, req DeleteCollectionRequest) (Empty, error) {
+	return request[Empty](ctx, c, WriteMethod, "collection.delete", req)
+}

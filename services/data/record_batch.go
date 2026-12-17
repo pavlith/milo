@@ -85,7 +85,10 @@ func encodeRecordValues(fields []Field, values RecordValues, create bool) ([]str
 		} else if !create {
 			continue
 		} else {
-			raw = json.RawMessage("null")
+			raw = field.Config.Default
+			if len(raw) == 0 {
+				raw = json.RawMessage("null")
+			}
 		}
 		col, err := columnName(field.ID)
 		if err != nil {

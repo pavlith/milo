@@ -30,6 +30,8 @@
     import { registerSystemContributions } from "$lib/modules/contributions";
     import { agentActivityID, agentSettingsPageID, provideAgentRegistry, registerAgent } from "$lib/modules/agent/contributions";
     import { audioSettingsPageID, registerAudio } from "$lib/modules/audio/contributions";
+    import { registerData } from "$lib/modules/data/contributions";
+    import { dataActivityID, dataEditorID } from "$lib/modules/data/navigation";
     import { graphActivityID, graphSettingsPageID, registerGraph } from "$lib/modules/graph/contributions";
     import { graphEditorTarget } from "$lib/modules/graph/navigation";
     import { connectPlugins } from "$lib/modules/plugins/controller";
@@ -216,6 +218,11 @@
     lifetime.add(() => { void disposeAgent(); });
     const disposeAudio = registerAudio(contributions, () => systemContributions.navigation.openCategory(audioSettingsPageID));
     lifetime.add(() => { void disposeAudio(); });
+    const disposeData = registerData(contributions, () => layout?.revealActivity(dataActivityID), async id => {
+        if (!manager.open({ editorTypeId: dataEditorID, resource: id }, { preview: false })) throw Error("Data unavailable");
+        await focusActiveEditor(manager);
+    });
+    lifetime.add(() => { void disposeData(); });
     const disposeGraph = registerGraph(contributions, () => layout?.revealActivity(graphActivityID), async (resource) => {
         if (!manager.open(graphEditorTarget(resource), { preview: false })) throw Error("Graph unavailable");
         await focusActiveEditor(manager);

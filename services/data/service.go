@@ -17,6 +17,7 @@ import (
 const ID = "data"
 
 var (
+	ErrPermission     = errors.New("data operation denied")
 	ErrUnavailable    = errors.New("data service unavailable")
 	ErrInvalid        = errors.New("invalid data catalog request")
 	ErrNotFound       = errors.New("data resource not found")
@@ -49,7 +50,7 @@ func (s *Service) start(ctx context.Context, _ *lifecycle.Scope) error {
 	if !filepath.IsAbs(s.dir) || s.db != nil {
 		return ErrInvalid
 	}
-	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration, storageMigration, fieldsMigration, indexMigration, transactionMigration, relationMigration, computedMigration, activityMigration, viewsMigration, catalogLifecycleMigration)
+	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration, storageMigration, fieldsMigration, indexMigration, transactionMigration, relationMigration, computedMigration, activityMigration, viewsMigration, catalogLifecycleMigration, fieldConfigurationMigration)
 	if err != nil {
 		return err
 	}

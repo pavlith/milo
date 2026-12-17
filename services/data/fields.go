@@ -147,7 +147,7 @@ func EncodeValue(field Field, raw json.RawMessage) (any, error) {
 				if !hasOption(field, v) {
 					return fail()
 				}
-			} else if _, err := protocol.ParseResourceRef(v); err != nil {
+			} else if err := validateFieldReference(field, v); err != nil {
 				return fail()
 			}
 		}
@@ -201,7 +201,7 @@ func EncodeValue(field Field, raw json.RawMessage) (any, error) {
 				return fail()
 			}
 		case FieldReference, FieldFile:
-			if _, err := protocol.ParseResourceRef(v); err != nil {
+			if err := validateFieldReference(field, v); err != nil {
 				return fail()
 			}
 		case FieldColor:
@@ -263,4 +263,63 @@ func DecodeValue(field Field, stored any) (json.RawMessage, error) {
 		return nil, err
 	}
 	return json.RawMessage(raw), nil
+}
+
+func validateFieldReference(field Field, uri string) error {
+	ref, err := protocol.ParseResourceRef(uri)
+	if err != nil {
+		return ErrValue
+	}
+	includes := func(items []string, value string) bool {
+		if len(items) == 0 {
+			return true
+		}
+		for _, item := range items {
+			if item == value {
+				return true
+			}
+		}
+		return false
+	}
+	if !includes(field.Config.AllowedOwners, ref.Owner) || !includes(field.Config.AllowedTypes, ref.Type) {
+		return ErrValue
+	}
+	return nil
+}
+
+func validateFieldConfig(field Field) error {
+	c := field.Config
+	if len(c.OptionLabels) > MaxOptions || len(c.AllowedOwners) > MaxOptions || len(c.AllowedTypes) > MaxOptions || c.Precision < 0 || c.Precision > 6 {
+		return ErrInvalid
+	}
+	if c.Currency != "" && (field.Kind != FieldCurrency || len(c.Currency) != 3 || strings.IndexFunc(c.Currency, func(r rune) bool { return r < 'A' || r > 'Z' }) >= 0) {
+		return ErrInvalid
+	}
+	for key, label := range c.OptionLabels {
+		if !hasOption(field, key) {
+			return ErrInvalid
+		}
+		if _, ok := normalizedName(label); !ok {
+			return ErrInvalid
+		}
+	}
+	if (len(c.AllowedOwners) > 0 || len(c.AllowedTypes) > 0) && field.Kind != FieldReference && field.Kind != FieldFile && field.Kind != FieldMultiFile {
+		return ErrInvalid
+	}
+	for _, owner := range c.AllowedOwners {
+		if !(protocol.ResourceRef{Owner: owner, Type: "record", ID: "x"}).Valid() {
+			return ErrInvalid
+		}
+	}
+	for _, kind := range c.AllowedTypes {
+		if !(protocol.ResourceRef{Owner: "milo.data", Type: kind, ID: "x"}).Valid() {
+			return ErrInvalid
+		}
+	}
+	if len(c.Default) > 0 {
+		if _, err := EncodeValue(field, c.Default); err != nil {
+			return err
+		}
+	}
+	return nil
 }

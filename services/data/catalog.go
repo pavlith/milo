@@ -69,13 +69,13 @@ func (s *Service) CreateCollection(ctx context.Context, owner, id, name string) 
 	return Collection{ID: id, Owner: owner, Name: name, Revision: 1, Created: now, Updated: now}, nil
 }
 
-const collectionColumns = "id,owner,name,revision,created,updated,archived"
+const collectionColumns = "id,owner,name,revision,created,updated,archived,COALESCE((SELECT group_id FROM data_collection_groups WHERE collection_id=data_collections.id),'')"
 
 type scanner interface{ Scan(...any) error }
 
 func readCollection(row scanner) (Collection, error) {
 	var c Collection
-	err := row.Scan(&c.ID, &c.Owner, &c.Name, &c.Revision, &c.Created, &c.Updated, &c.Archived)
+	err := row.Scan(&c.ID, &c.Owner, &c.Name, &c.Revision, &c.Created, &c.Updated, &c.Archived, &c.GroupID)
 	return c, err
 }
 
