@@ -182,3 +182,29 @@ func TestTemplateMetadataTransferAndConflictCopy(t *testing.T) {
 		t.Fatal("template recovery created a public document")
 	}
 }
+
+func TestDeletedTemplateRecoveryRemainsSalvageable(t *testing.T) {
+	ctx := t.Context()
+	s, err := Open(ctx, t.TempDir())
+	must(t, err)
+	defer s.Close()
+	c, id, copy, token := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32), strings.Repeat("d", 32)
+	must(t, s.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: c}, Title: "Collection"}))
+	must(t, s.SaveTemplate(ctx, TemplateSaveRequest{TemplateRef: TemplateRef{Ref: Ref{ID: c, Revision: 1}, TemplateID: id}, Title: "Template"}))
+	must(t, s.saveRecovery(ctx, BeginWrite{Ref: Ref{ID: "template:" + id, Revision: 1}, Transfer: token, Title: "Draft", Recovery: true}, json.RawMessage(emptyTemplateBody)))
+	must(t, s.DeleteTemplate(ctx, TemplateRef{Ref: Ref{ID: c, Revision: 2}, TemplateID: id, TemplateRevision: 1}))
+	must(t, s.CopyTemplateRecovery(ctx, TemplateRecoveryCopyRequest{TemplateCopyRequest: TemplateCopyRequest{TemplateRef: TemplateRef{Ref: Ref{ID: c, Revision: 3}, TemplateID: id, TemplateRevision: 0}, NewTemplateID: copy, Title: "Recovered"}, Token: token}))
+	item, err := s.GetTemplate(ctx, TemplateRef{Ref: Ref{ID: c, Revision: 4}, TemplateID: copy})
+	must(t, err)
+	if item == nil || item.Title != "Recovered" {
+		t.Fatal("deleted template draft lost")
+	}
+	item, err = s.GetTemplate(ctx, TemplateRef{Ref: Ref{ID: c, Revision: 4}, TemplateID: id})
+	must(t, err)
+	if item != nil {
+		t.Fatal("deleted template revived")
+	}
+	if s.SaveTemplate(ctx, TemplateSaveRequest{TemplateRef: TemplateRef{Ref: Ref{ID: c, Revision: 4}, TemplateID: id}, Title: "Reused"}) == nil {
+		t.Fatal("tombstoned template ID reused")
+	}
+}

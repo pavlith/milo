@@ -24,9 +24,9 @@
   try {
    if (!route) throw Error("Invalid template route");
    const c=await collections.get(route.collectionId,request.signal);if(!c)throw Error("Missing collection");
-   const value=await templates.get(c,route.templateId,request.signal);if(!value)throw Error("Missing template");
+   const value=await templates.get(c,route.templateId,request.signal);if(!value&&!await documents.recoverDraft(route.templateId,request.signal))throw Error("Missing template");
    const links=await collections.relations(c,request.signal);
-   if(alive){collection=c;template=value;relations=links;}
+   if(alive){collection=c;template=value??undefined;relations=links;}
   }catch{if(alive)failed=true;}finally{if(alive)loading=false;}
  }
  async function edit(){if(dirty||saving||busy)return;await load();if(!failed){settings=true;bridge.setResourceDirty(true);}}
@@ -40,8 +40,9 @@
 <Toolbar aria-label={t("templates")}>
  <strong>{t("templateEditing")}</strong>
  <Button size="sm" variant="outline" disabled={dirty||saving||busy||settings} onclick={()=>collections.open(route!.collectionId)}>{collection?.title??t("collectionOpen")}</Button>
- <Button size="sm" variant="outline" disabled={dirty||saving||busy||settings} onclick={edit}>{t("templateDefaults")}</Button>
+ <Button size="sm" variant="outline" disabled={!template||dirty||saving||busy||settings} onclick={edit}>{t("templateDefaults")}</Button>
 </Toolbar>
+{#if template?.diagnostics.length}<p role="alert">{t("templateStale")}</p>{/if}
 {#if loading}<LoadingState message={t("loading")}/>{/if}
 {#if failed}<ErrorState message={t("templateFailed")}/><Button disabled={busy} onclick={()=>void load()}>{t("reload")}</Button>{/if}
 {#if settings&&template&&collection}

@@ -272,3 +272,38 @@ rollback after document/block insertion, default uniqueness, references, outgoin
 page presentation isolation, deleted defaults, large transfers, recovery isolation,
 knowledge exclusion, SQLite integrity/foreign keys and persistence. Existing migration
 fixtures also exercise upgrade from older profiles without losing record bodies.
+
+
+### P03i/P03j — Canonical passages and verified block provenance (partial)
+
+Materialized record projection tokens now include the `p2` projection version.
+Schema 8 requeues their knowledge snapshots without rewriting user documents.
+Record graph expansion contains the page's actual blocks directly, using the same
+body traversal as document graphs. Owned content includes collection context and
+observed record/collection revisions; multi-fragment retrieval uses a properties
+fragment plus the existing ranked, bounded block-passage extractor under the
+canonical Record Ref. Unapproved linked resource text is never copied.
+
+A block fragment includes a dependency only when its block revision was explicitly
+approved and still equals the body's live revision. Knowledge context deduplication
+accepts these dependencies only with a verified contains edge. Context Inspector
+uses the same evidence for block navigation. Existing document same-revision checks
+remain intact, and unproven fragments remain separately addressable.
+
+Record save and template instantiation are delegated through existing Agent actions,
+argument confirmation and permission checks. Record save supports preserving a block
+binding during scalar/title edits. No delete tools, SQL access, new Agent service or
+new SDK wire schema were added. Agent template selection currently requires an
+explicit template identity/revision supplied in context; templates remain unindexed.
+
+Restored document-ID tabs now open/focus the canonical record surface and close the
+old tab before mounting another body editor, forwarding a pending block anchor.
+Additional tests cover concurrent idempotent materialization, composite-revision
+passage deduplication, approved citation anchors, preserving bindings and salvaging
+an isolated checkpoint after template deletion. Recovery copies do not revive the
+deleted template or its deleted defaults.
+
+Remaining acceptance: saved-view navigation context (previous/next still use default
+collection order), global graph/search presentation of technically addressable body
+documents, complete UI scenario coverage and native desktop interaction acceptance.
+P03i/P03j and the overall P03 Definition of Done remain open.

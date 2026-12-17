@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
@@ -223,7 +224,7 @@ type TemplateRecoveryCopyRequest struct {
 // Conflict recovery copies a checkpoint to another isolated template. No draft
 // bytes pass through an ordinary document action or become a searchable page.
 func (s *Store) CopyTemplateRecovery(ctx context.Context, req TemplateRecoveryCopyRequest) error {
-	if !validTemplateRef(req.TemplateRef) || req.TemplateRevision < 1 || !local.ValidID(req.Token) || req.NewTemplateID == req.TemplateID || !validSaveHeader(Ref{ID: req.NewTemplateID}, strings.TrimSpace(req.Title)) {
+	if !validTemplateRef(req.TemplateRef) || req.TemplateRevision < 0 || !local.ValidID(req.Token) || req.NewTemplateID == req.TemplateID || !validSaveHeader(Ref{ID: req.NewTemplateID}, strings.TrimSpace(req.Title)) {
 		return local.Invalid()
 	}
 	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
@@ -231,11 +232,16 @@ func (s *Store) CopyTemplateRecovery(ctx context.Context, req TemplateRecoveryCo
 			return err
 		}
 		t, err := readTemplate(ctx, tx, req.ID, req.TemplateID)
+		if errors.Is(err, sql.ErrNoRows) && req.TemplateRevision == 0 {
+			// A deleted template can still have an independently durable draft.
+			// Recover its body/presentation without reviving deleted defaults.
+			t = CollectionTemplate{CollectionID: req.ID, Cells: []CellChange{}, Links: []TemplateLinks{}, kinds: map[string]string{}}
+			err = tx.QueryRowContext(ctx, "SELECT icon,cover,wide,small,source_record,source_document FROM collection_templates WHERE id=? AND collection_id=? AND deleted=1", req.TemplateID, req.ID).Scan(&t.Icon, &t.Cover, &t.Wide, &t.Small, &t.sourceRecord, &t.sourceDocument)
+		} else if err == nil && t.Revision != req.TemplateRevision {
+			return local.Unavailable()
+		}
 		if err != nil {
 			return err
-		}
-		if t.Revision != req.TemplateRevision {
-			return local.Unavailable()
 		}
 		var raw string
 		if err = tx.QueryRowContext(ctx, "SELECT content FROM page_recovery WHERE id=? AND token=?", "template:"+req.TemplateID, req.Token).Scan(&raw); err != nil {

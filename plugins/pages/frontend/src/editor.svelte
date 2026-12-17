@@ -488,6 +488,19 @@
                     await client.visitPage(stored.id).catch(() => {});
                     const context = await refreshExperience(request.signal);
                     if (record && context?.recordId !== record) throw Error("Record page owner changed");
+                    if (!templateMode && !record && context?.recordId) {
+                        // Restored document-ID tabs hand off before mounting an editor.
+                        // Recovery stays keyed by the same body in the canonical tab.
+                        ref=undefined;
+                        const anchor=pendingAnchor;
+                        try {
+                            if(anchor&&validBlockID(anchor.value)) await client.openBlock(stored.id,anchor.value);
+                            else await client.openRecordPage(context.recordId);
+                            anchor?.acknowledge();pendingAnchor=undefined;
+                            if(!await onClose(currentResource)) status="failed";
+                        } catch {status="failed";}
+                        return;
+                    }
                     if (alive && !request.signal.aborted) onChanged();
                 } catch { ref = undefined; status = "unsupported"; }
             } else if (!record && ((target.fresh && !persisted) || draft?.revision === 0)) {

@@ -118,9 +118,8 @@ export function documentClient(transport: OwnedTransport, dialog = false, templa
             if(!template||draft.id!==template.templateId)throw Error("Invalid template draft");
             const collection=await collectionSnapshot();
             const current=await storage.query<Summary|null>("template-get",{...collection,templateId:template.templateId});
-            if(!current)throw Error("Missing template");
             const id=resourceID();
-            await storage.mutate("template-draft-copy",{...collection,templateId:current.id,templateRevision:current.revision,newTemplateId:id,title,token:draft.token});
+            await storage.mutate("template-draft-copy",{...collection,templateId:template.templateId,templateRevision:current?.revision??0,newTemplateId:id,title,token:draft.token});
             return id;
         },
         pageContext: (id: string, signal?: AbortSignal) => query<PageContext | null>("page-context", { id }, signal),
