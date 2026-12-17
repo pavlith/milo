@@ -163,8 +163,10 @@ func (s *Store) Save(ctx context.Context, request SaveRequest) error {
 		if err != nil {
 			return err
 		}
-		if err := syncRecordPageTitle(ctx, tx, request.ID, title, now); err != nil {
-			return err
+		if request.Revision > 0 {
+			if err := syncRecordPageTitle(ctx, tx, request.ID, title, now); err != nil {
+				return err
+			}
 		}
 		return replaceBlocks(ctx, tx, request.ID, entries)
 	})

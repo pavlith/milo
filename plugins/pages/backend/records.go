@@ -219,9 +219,11 @@ func (s *Store) SaveRecord(ctx context.Context, req RecordSaveRequest) error {
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE documents SET title=?,title_key=?,revision=revision+1,updated=?
+		if req.RecordRevision > 0 {
+			if _, err := tx.ExecContext(ctx, `UPDATE documents SET title=?,title_key=?,revision=revision+1,updated=?
  WHERE id=(SELECT document_id FROM record_pages WHERE record_id=?) AND deleted=0 AND title<>?`, title, strings.ToLower(title), now, req.RecordID, title); err != nil {
-			return err
+				return err
+			}
 		}
 		for _, change := range patch {
 			if string(change.Value) == "null" {

@@ -597,7 +597,7 @@
         {#if experience?.recordId}
             {#key experience.recordId}
                 <RecordPageProperties client={collections} documents={client} id={experience.recordId} {locale}
-                    disabled={dirty || busy || checkpointing || !!embedDrafts || blocked || locked || !!recovery}
+                    disabled={dirty || busy || checkpointing || !!embedDrafts || blocked || locked || !!recovery || pickerOpen || !!movePicker || referenceBusy || coverPicker || pageMove || editIcon}
                     onDirty={(value) => { propertyEditing = value; }} onChanged={notifyEmbed} onDataChanged={subscribeEmbed} />
             {/key}
         {/if}
@@ -640,7 +640,7 @@
                 labels={{ type: t("pickType"), search: t("resourceSearch"), find: t("find"), loading: t("resourceLoading"),
                     failed: t("referenceFailed"), empty: t("noReferences"), noProviders: t("noResourceProviders"),
                     retry: t("retry"), cancel: t("cancel") }}
-                disabled={busy || referenceBusy} onPick={chooseReference} onCancel={togglePicker} />
+                disabled={busy || propertyEditing || referenceBusy} onPick={chooseReference} onCancel={togglePicker} />
         {/if}
         {#if referenceFailed}<p role="alert">{t("referenceFailed")}</p>{/if}
         {#if movePicker}
@@ -662,13 +662,13 @@
                     labels={{ type: kind === "image" ? t("editorImage") : kind === "file" ? t("editorFile") : t("editorAttachment"), search: t("resourceSearch"), find: t("find"), loading: t("resourceLoading"),
                         failed: t("referenceFailed"), empty: t("noReferences"), noProviders: t("noResourceProviders"),
                         retry: t("retry"), cancel: t("cancel"), more: t("editorMoreFiles") }}
-                    disabled={busy || referenceBusy} onPick={({ item }) => { referenceFailed = !choose(item.id, item.label); }}
+                    disabled={busy || propertyEditing || referenceBusy} onPick={({ item }) => { referenceFailed = !choose(item.id, item.label); }}
                     onCancel={cancel} />
                 {:else}
                     <Button size="sm" variant="outline" onclick={cancel}>{t("cancel")}</Button>
                 {/if}
                 {#if kind !== "attachment"}
-                    <AttachmentImport {client} {locale} {kind} {choose} {initialFile} disabled={busy || referenceBusy} />
+                    <AttachmentImport {client} {locale} {kind} {choose} {initialFile} disabled={busy || propertyEditing || referenceBusy} />
                 {/if}
             {/snippet}
         </TextEditor>

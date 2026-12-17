@@ -66,3 +66,25 @@ func TestDeleteCollectionRetiresRecordPage(t *testing.T) {
 	if page!=nil { t.Fatal("deleted collection retains record page") }
 	if s.EnsureRecordPage(ctx,EnsureRecordPageRequest{Ref:Ref{ID:collection,Revision:3},RecordID:record,RecordRevision:1,DocumentID:document})==nil { t.Fatal("deleted record materialized") }
 }
+
+func TestRecordPagePropertyEditsKeepBodyRevision(t *testing.T) {
+	ctx := t.Context()
+	s,err:=Open(ctx,t.TempDir());must(t,err);defer s.Close()
+	collection,record,document,property:=strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32),strings.Repeat("d",32)
+	must(t,s.SaveCollection(ctx,CollectionSaveRequest{Ref:Ref{ID:collection},Title:"Collection"}))
+	must(t,s.SaveProperty(ctx,PropertySaveRequest{Ref:Ref{ID:collection,Revision:1},PropertyID:property,Name:"Score",Kind:"number",Create:true}))
+	must(t,s.SaveRecord(ctx,RecordSaveRequest{Ref:Ref{ID:collection,Revision:2},RecordID:record,Title:"Record"}))
+	must(t,s.EnsureRecordPage(ctx,EnsureRecordPageRequest{Ref:Ref{ID:collection,Revision:3},RecordID:record,RecordRevision:1,DocumentID:document}))
+	before,err:=s.Get(ctx,document);must(t,err)
+	req:=RecordSaveRequest{Ref:Ref{ID:collection,Revision:4},RecordID:record,RecordRevision:1,Title:"Record",Changes:[]CellChange{{PropertyID:property,Value:json.RawMessage("0")}}}
+	must(t,s.SaveRecord(ctx,req))
+	if s.SaveRecord(ctx,req)==nil { t.Fatal("stale property edit accepted") }
+	after,err:=s.Get(ctx,document);must(t,err)
+	if after.Revision!=before.Revision||string(after.Content)!=string(before.Content) { t.Fatal("property-only edit rewrote page content") }
+	cells,err:=s.ReadCells(ctx,CellReadRequest{Ref:Ref{ID:collection,Revision:5},RecordID:record});must(t,err)
+	if len(cells.Items)!=1||string(cells.Items[0].Value)!="0" { t.Fatalf("cell patch: %+v",cells) }
+	req.Revision=5;req.RecordRevision=2;req.Changes[0].Value=json.RawMessage("null")
+	must(t,s.SaveRecord(ctx,req))
+	cells,err=s.ReadCells(ctx,CellReadRequest{Ref:Ref{ID:collection,Revision:6},RecordID:record});must(t,err)
+	if len(cells.Items)!=0 { t.Fatal("clear did not remove cell") }
+}
