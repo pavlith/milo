@@ -1,0 +1,124 @@
+package data
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"regexp"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/pavlith/milo/sdk/go/local"
+)
+
+const MaxPageSize = 100
+
+var ownerPattern = regexp.MustCompile(`^[a-z0-9_-]+(\.[a-z0-9_-]+)*$`)
+
+type Collection struct {
+	ID       string `json:"id"`
+	Owner    string `json:"owner"`
+	Name     string `json:"name"`
+	Revision int64  `json:"revision"`
+	Created  int64  `json:"created"`
+	Updated  int64  `json:"updated"`
+}
+
+type CollectionPage struct {
+	Items []Collection `json:"items"`
+	Next  string       `json:"next,omitempty"`
+}
+
+func validOwner(owner string) bool {
+	return len(owner) <= 90 && ownerPattern.MatchString(owner)
+}
+
+// CreateCollection registers metadata only. The caller must be a trusted host
+// component; plugin session authorization will be added before exposing an SDK.
+func (s *Service) CreateCollection(ctx context.Context, owner, id, name string) (Collection, error) {
+	name = strings.TrimSpace(name)
+	if !validOwner(owner) || !local.ValidID(id) || name == "" || !local.TextOK(name, 240) || strings.ContainsFunc(name, unicode.IsControl) {
+		return Collection{}, ErrInvalid
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if !s.running() {
+		return Collection{}, ErrUnavailable
+	}
+	now := time.Now().UnixMilli()
+	result, err := s.db.ExecContext(ctx, `INSERT INTO data_collections(id,owner,name,name_key,revision,created,updated)
+ VALUES(?,?,?,?,1,?,?) ON CONFLICT DO NOTHING`, id, owner, name, strings.ToLower(name), now, now)
+	if err != nil {
+		return Collection{}, err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return Collection{}, err
+	}
+	if n != 1 {
+		return Collection{}, ErrConflict
+	}
+	return Collection{ID: id, Owner: owner, Name: name, Revision: 1, Created: now, Updated: now}, nil
+}
+
+const collectionColumns = "id,owner,name,revision,created,updated"
+
+type scanner interface{ Scan(...any) error }
+
+func readCollection(row scanner) (Collection, error) {
+	var c Collection
+	err := row.Scan(&c.ID, &c.Owner, &c.Name, &c.Revision, &c.Created, &c.Updated)
+	return c, err
+}
+
+// GetCollection does not distinguish an absent collection from one owned by
+// another identity.
+func (s *Service) GetCollection(ctx context.Context, owner, id string) (Collection, error) {
+	if !validOwner(owner) || !local.ValidID(id) {
+		return Collection{}, ErrInvalid
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if !s.running() {
+		return Collection{}, ErrUnavailable
+	}
+	c, err := readCollection(s.db.QueryRowContext(ctx, "SELECT "+collectionColumns+" FROM data_collections WHERE owner=? AND id=?", owner, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Collection{}, ErrNotFound
+	}
+	return c, err
+}
+
+// ListCollections uses a bounded keyset page scoped to a single owner.
+func (s *Service) ListCollections(ctx context.Context, owner, after string, limit int) (CollectionPage, error) {
+	if !validOwner(owner) || (after != "" && !local.ValidID(after)) || limit < 1 || limit > MaxPageSize {
+		return CollectionPage{}, ErrInvalid
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if !s.running() {
+		return CollectionPage{}, ErrUnavailable
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT "+collectionColumns+" FROM data_collections WHERE owner=? AND id>? ORDER BY id LIMIT ?", owner, after, limit+1)
+	if err != nil {
+		return CollectionPage{}, err
+	}
+	defer rows.Close()
+	page := CollectionPage{Items: make([]Collection, 0, limit)}
+	for rows.Next() {
+		c, err := readCollection(rows)
+		if err != nil {
+			return CollectionPage{}, err
+		}
+		if len(page.Items) == limit {
+			page.Next = page.Items[limit-1].ID
+			break
+		}
+		page.Items = append(page.Items, c)
+	}
+	if err := rows.Err(); err != nil {
+		return CollectionPage{}, err
+	}
+	return page, nil
+}

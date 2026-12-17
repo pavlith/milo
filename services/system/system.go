@@ -10,6 +10,7 @@ import (
 	"github.com/pavlith/milo/core"
 	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/services/action"
+	"github.com/pavlith/milo/services/data"
 	"github.com/pavlith/milo/services/logger"
 	"github.com/pavlith/milo/services/notify"
 	"github.com/pavlith/milo/services/plugins"
@@ -35,6 +36,7 @@ type Modules struct {
 	Tasks    *task.Service
 	Actions  *action.Service
 	Search   *search.Service
+	Data     *data.Service
 }
 
 func New(paths core.Paths, console *slog.Logger, dispatch func(string, any)) (*Modules, error) {
@@ -68,7 +70,18 @@ func New(paths core.Paths, console *slog.Logger, dispatch func(string, any)) (*M
 			return nil, err
 		}
 	}
-	return &Modules{manager, logs, preferences, inbox, tasks, actions, searches}, nil
+	var catalog *data.Service
+	if paths.Data != "" {
+		if !filepath.IsAbs(paths.Data) {
+			return nil, errors.New("system data path must be absolute")
+		}
+		catalog = data.New(filepath.Join(paths.Data, "data"))
+		if err := manager.Register(catalog.Definition()); err != nil {
+			return nil, err
+		}
+	}
+	return &Modules{Manager: manager, Logger: logs, Settings: preferences, Notify: inbox,
+		Tasks: tasks, Actions: actions, Search: searches, Data: catalog}, nil
 }
 
 func withRegistration(definition lifecycle.Definition, dependency string, register func(*lifecycle.Scope) error) lifecycle.Definition {

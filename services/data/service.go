@@ -1,0 +1,69 @@
+// Package data owns the host's local, owner-scoped data catalog.
+// Domain-specific plugin storage remains with its owning plugin.
+package data
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"path/filepath"
+	"sync"
+
+	"github.com/pavlith/milo/core/lifecycle"
+	"github.com/pavlith/milo/sdk/go/local"
+	_ "modernc.org/sqlite"
+)
+
+const ID = "data"
+
+var (
+	ErrUnavailable = errors.New("data service unavailable")
+	ErrInvalid     = errors.New("invalid data catalog request")
+	ErrNotFound    = errors.New("collection not found")
+	ErrConflict    = errors.New("collection already exists")
+)
+
+type Service struct {
+	dir string
+	mu  sync.RWMutex
+	ctx context.Context
+	db  *sql.DB
+}
+
+// New receives an absolute, host-owned data directory.
+func New(dir string) *Service { return &Service{dir: dir} }
+
+func (s *Service) Definition() lifecycle.Definition {
+	return lifecycle.Definition{ID: ID, Start: s.start, Stop: s.stop}
+}
+
+func (s *Service) start(ctx context.Context, _ *lifecycle.Scope) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !filepath.IsAbs(s.dir) || s.db != nil {
+		return ErrInvalid
+	}
+	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema)
+	if err != nil {
+		return err
+	}
+	s.db, s.ctx = db, ctx
+	return nil
+}
+
+func (s *Service) stop(context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ctx = nil
+	if s.db == nil {
+		return nil
+	}
+	db := s.db
+	s.db = nil
+	return db.Close()
+}
+
+// running requires the service read or write lock.
+func (s *Service) running() bool {
+	return s.db != nil && s.ctx != nil && s.ctx.Err() == nil
+}
