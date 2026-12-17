@@ -9,13 +9,14 @@
     import { treeKeyboard } from "@milo-platform/view/tree";
     import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
     import FileText from "@lucide/svelte/icons/file-text";
+    import Star from "@lucide/svelte/icons/star";
     import Plus from "@lucide/svelte/icons/plus";
     import FolderPlus from "@lucide/svelte/icons/folder-plus";
     import Pencil from "@lucide/svelte/icons/pencil";
     import ArrowUp from "@lucide/svelte/icons/arrow-up";
     import Trash from "@lucide/svelte/icons/trash-2";
     import { translator, type Locale } from "./i18n";
-    import { validTreeTitle, type DocumentClient, type TreeEntry, type TreeKind, type Ref, type PageShortcut } from "./client";
+    import { validTreeTitle, type DocumentClient, type TreeEntry, type Ref, type PageShortcut } from "./client";
     import PageTree from "./page-tree.svelte";
 
     let { client, locale, active, onDataChanged, onRefresh, onChanged, presentation }: {
@@ -52,13 +53,13 @@
     let failed = $state(false);
     let busy = $state(false);
     let formOpen = $state(false);
-    let operation = $state<TreeKind | "rename" | "delete">("page");
+    let operation = $state<"folder" | "rename" | "delete">("folder");
     let parent = $state("");
     let target = $state.raw<TreeEntry>();
     let title = $state("");
     let formFailed = $state(false);
     const validTitle = $derived(validTreeTitle(title));
-    const formTitle = $derived(t(operation === "page" ? "new" : operation === "folder" ? "treeNewFolder" : operation === "rename" ? "rename" : "treeDeleteFolder"));
+    const formTitle = $derived(t(operation === "folder" ? "treeNewFolder" : operation === "rename" ? "rename" : "treeDeleteFolder"));
 
     $effect(() => {
         presentation.save(sidebarStateJSON({ selected: active ?? selected, expanded: [...expanded, ...sections], scrollTop: scroll }));
@@ -104,7 +105,7 @@
         untrack(() => { void revealEntry(id, request.signal).catch(() => {}); });
         return () => request.abort();
     });
-    function begin(kind: TreeKind | "rename" | "delete", container = "", entry?: TreeEntry) {
+    function begin(kind: "folder" | "rename" | "delete", container = "", entry?: TreeEntry) {
         if (busy) return;
         operation = kind;
         parent = container;
@@ -124,8 +125,8 @@
             else if (operation === "delete" && target) {
                 await client.deleteFolder(target);
                 if (selected === target.id) selected = "";
-            } else if (operation === "page" || operation === "folder") {
-                created = await client.createTreeEntry(operation, parent, title.trim());
+            } else if (operation === "folder") {
+                created = await client.createTreeEntry("folder", parent, title.trim());
             }
             formOpen = false;
             if (created) {
@@ -136,7 +137,6 @@
             try { onChanged(); } catch { failed = true; }
             if (created) {
                 try { await revealEntry(created); } catch { failed = true; }
-                if (operation === "page") await open(created);
             }
         } catch { formFailed = true; }
         finally { busy = false; }
@@ -169,12 +169,33 @@
         } catch { failed = true; refresh(); }
         finally { busy = false; }
     }
+    async function setFavorite(id: string, favorite: boolean) {
+        if (busy) return;
+        busy = true;
+        failed = false;
+        try {
+            const context = await client.pageContext(id);
+            if (!context) throw Error("Page unavailable");
+            if (context.options.favorite !== favorite) {
+                await client.setPageOptions(id, { ...context.options, favorite });
+                refresh();
+                onChanged();
+            }
+            if (favorite) sections = new Set([...sections, "section:favorite"]);
+        } catch { failed = true; refresh(); }
+        finally { busy = false; }
+    }
+    function favoriteAction(id: string, favorite: boolean): SidebarControl {
+        return { id: "favorite", label: t(favorite ? "pageFavorite" : "pageUnfavorite"), icon: Star,
+            disabled: busy, run: () => void setFavorite(id, favorite) };
+    }
     function addChild(entry: TreeEntry): SidebarControl {
         return { id: "page", label: t("pageNewChild"), icon: Plus, visibility: "hover-focus", disabled: busy, run: () => void createPage(entry.id) };
     }
-    function actions(entry: TreeEntry): SidebarControl[] {
+    function getActions(entry: TreeEntry): SidebarControl[] {
         return [
             addChild(entry),
+            ...(entry.kind === "page" ? [favoriteAction(entry.id, !shortcuts.favorite.some(item => item.id === entry.id))] : []),
             { id: "folder", label: t("treeNewFolder"), icon: FolderPlus, disabled: busy, run: () => begin("folder", entry.id) },
             ...(entry.parent ? [{ id: "root", label: t("treeMoveRoot"), icon: ArrowUp, disabled: busy, run: () => void move(entry, "") }] : []),
             ...(entry.kind === "folder" ? [
@@ -203,6 +224,8 @@
                             {@const resource = kind === "draft" ? "new:" + item.id : item.id}
                             <li>
                                 <NavigationItem label={item.title || t("untitled")} selected={active === resource}
+                                    actionItems={kind === "favorite" ? [favoriteAction(item.id, false)] : []}
+                                    actionPolicy="overflow" overflowVisibility="hover-focus" contextMenu={kind === "favorite"}
                                     onclick={() => void open(resource)}>
                                     {#snippet icon()}{#if item.icon}<span aria-hidden="true">{item.icon}</span>{:else}<FileText aria-hidden="true" />{/if}{/snippet}
                                 </NavigationItem>
@@ -214,13 +237,15 @@
         {/if}
     {/each}
     <SidebarSection label={t("treePages")} expanded={sections.has("section:pages")}
-        toggle={() => toggleSection("section:pages")}>
+        toggle={() => toggleSection("section:pages")} contextMenu
+        actionItems={[{ id: "folder", label: t("treeNewFolder"), icon: FolderPlus, disabled: busy, run: () => begin("folder") }]}
+        actionPolicy="overflow" overflowVisibility="hover-focus">
         {#snippet actions()}
             <SidebarIconAction action={{ id: "new", label: t("new"), icon: Plus, visibility: "hover-focus", disabled: busy, run: () => void createPage("") }} />
         {/snippet}
         {#snippet children()}
             <div use:treeKeyboard={false}>
-                <PageTree {client} {locale} parent="" {active} {selected} {expanded} {reveal} {version} {toggle} {select} {actions} {addChild} {move}
+                <PageTree {client} {locale} parent="" {active} {selected} {expanded} {reveal} {version} {toggle} {select} {getActions} {addChild} {move}
                     onReady={() => { treeReady = true; }} />
             </div>
         {/snippet}
@@ -241,7 +266,7 @@
                 {#if operation === "delete"}
                     <p class="text-sm">{t("treeDeleteConfirm", target?.title ?? "")}</p>
                 {:else}
-                    <FormField label={t(operation === "page" ? "documentTitle" : "treeFolderName")} required disabled={busy}>
+                    <FormField label={t("treeFolderName")} required disabled={busy}>
                         {#snippet children(field)}<Input {...field} bind:value={title} maxlength={220} />{/snippet}
                     </FormField>
                 {/if}

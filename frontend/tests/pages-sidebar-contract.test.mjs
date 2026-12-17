@@ -21,6 +21,8 @@ test("Page tree exposes a shared quick-create action alongside overflow", () => 
     const sidebar = read("plugins/pages/frontend/src/sidebar.svelte");
     assert.match(tree, /<SidebarIconAction action=\{addChild\(entry\)\}/);
     assert.match(tree, /actionPolicy="overflow"/);
+    assert.match(tree, /actionItems=\{getActions\(entry\)\}/);
+    assert.match(sidebar, /client\.setPageOptions\(id, \{ \.\.\.context\.options, favorite \}\)/);
     assert.match(sidebar, /client\.createTreeEntry\("page", container, t\("untitled"\)\)/);
     assert.match(sidebar, /await revealEntry\(created\)/);
 });

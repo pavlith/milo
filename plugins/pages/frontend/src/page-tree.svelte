@@ -10,11 +10,11 @@
     import { translator, type Locale } from "./i18n";
     import type { DocumentClient, TreeEntry } from "./client";
 
-    let { client, locale, parent, active, selected, expanded, reveal, version, toggle, select, actions, addChild, move, onReady }: {
+    let { client, locale, parent, active, selected, expanded, reveal, version, toggle, select, getActions, addChild, move, onReady }: {
         client: DocumentClient; locale: Locale; parent: string; active?: string; selected?: string;
         expanded: ReadonlySet<string>; reveal: readonly string[]; version: number;
         toggle: (id: string) => void; select: (entry: TreeEntry) => void;
-        actions: (entry: TreeEntry) => SidebarControl[];
+        getActions: (entry: TreeEntry) => SidebarControl[];
         addChild: (entry: TreeEntry) => SidebarControl;
         onReady?: () => void;
         move: (entry: { id: string; revision: number }, parent: string) => void;
@@ -69,7 +69,7 @@
         <SidebarTreeItem label={entry.title} selected={entry.kind === "page" ? active === entry.id : selected === entry.id}
             treeControls={controls} treeExpanded={open} expandable={entry.kind === "folder" || entry.hasChildren}
             toggleLabel={t(open ? "treeCollapse" : "treeExpand") + " · " + entry.title} toggle={() => toggle(entry.id)}
-            actionItems={actions(entry)} actionPolicy="overflow" overflowVisibility="hover-focus" contextMenu
+            actionItems={getActions(entry)} actionPolicy="overflow" overflowVisibility="hover-focus" contextMenu
             onclick={() => select(entry)} draggable="true"
             class={dropTarget === entry.id ? "page-drop-target" : undefined}
             ondragstart={event => start(event, entry)} ondragover={event => over(event, entry.id)}
@@ -80,7 +80,7 @@
         </SidebarTreeItem>
     {/snippet}
     {#snippet branchChildren(entry)}
-        <PageTree {client} {locale} parent={entry.id} {active} {selected} {expanded} {reveal} {version} {toggle} {select} {actions} {addChild} {move} />
+        <PageTree {client} {locale} parent={entry.id} {active} {selected} {expanded} {reveal} {version} {toggle} {select} {getActions} {addChild} {move} />
     {/snippet}
 </TreeView>
 {#if page.failed}
