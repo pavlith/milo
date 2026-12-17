@@ -1,5 +1,5 @@
 import { findLayoutNode, parseLayoutSnapshot } from './model';
-import type { ExpandedSize, LayoutRegion, LayoutSnapshot } from './model';
+import type { ExpandedSize, LayoutNode, LayoutRegion, LayoutSplit, LayoutSnapshot } from './model';
 
 /** Logical shell only: editor topology and measured PaneForge sizes are not captured yet. */
 export function createWorkbenchLayout(): LayoutSnapshot {
@@ -52,4 +52,79 @@ export function reorderLayoutChildren(snapshot: LayoutSnapshot, id: string, orde
     if (parent.children.every((child, index) => child.id === order[index])) return snapshot;
     parent.children = children.map((child) => child!);
     return parseLayoutSnapshot(draft);
+}
+
+/** Validate an edited tree, dropping focus only if the new tree obscures it. */
+function validateEdit(draft: LayoutSnapshot): LayoutSnapshot | null {
+    const next = parseLayoutSnapshot(draft);
+    if (next || draft.activeRegion === undefined) return next;
+    delete draft.activeRegion;
+    return parseLayoutSnapshot(draft);
+}
+
+export function changeCollapsed(snapshot: LayoutSnapshot, id: string, collapsed: boolean): LayoutSnapshot | null {
+    const draft = parseLayoutSnapshot(snapshot);
+    if (!draft || draft.root.id === id) return null;
+    const node = findLayoutNode(draft.root, id);
+    if (!node) return null;
+    if (collapsed) {
+        if (node.size.unit === 'collapsed') return snapshot;
+        node.size = { unit: 'collapsed', restore: node.size };
+    } else {
+        if (node.size.unit !== 'collapsed') return snapshot;
+        node.size = node.size.restore;
+    }
+    return validateEdit(draft);
+}
+
+/** A resize of a collapsed node updates its eventual expanded size, not visibility. */
+export function changeSize(snapshot: LayoutSnapshot, id: string, size: ExpandedSize): LayoutSnapshot | null {
+    const draft = parseLayoutSnapshot(snapshot);
+    if (!draft || draft.root.id === id || !size ||
+        (size.unit !== 'percent' && size.unit !== 'px' && size.unit !== 'flex')) return null;
+    const node = findLayoutNode(draft.root, id);
+    if (!node) return null;
+    const nextSize: ExpandedSize = { unit: size.unit, value: size.value };
+    const previous = node.size.unit === 'collapsed' ? node.size.restore : node.size;
+    if (previous.unit === nextSize.unit && previous.value === nextSize.value) return snapshot;
+    node.size = node.size.unit === 'collapsed' ? { unit: 'collapsed', restore: nextSize } : nextSize;
+    return parseLayoutSnapshot(draft);
+}
+
+/** Logical focus, not a DOM focus request. Hidden or collapsed descendants are rejected. */
+export function focusRegion(snapshot: LayoutSnapshot, id: string): LayoutSnapshot | null {
+    const draft = parseLayoutSnapshot(snapshot);
+    if (!draft || typeof id !== 'string') return null;
+    if (draft.activeRegion === id) return snapshot;
+    draft.activeRegion = id;
+    return parseLayoutSnapshot(draft);
+}
+
+function parentOf(root: LayoutNode, id: string): LayoutSplit | undefined {
+    if (root.kind !== 'split') return;
+    if (root.children.some((child) => child.id === id)) return root;
+    for (const child of root.children) {
+        const parent = parentOf(child, id);
+        if (parent) return parent;
+    }
+}
+
+/** Move an existing node into a split. Index is in the destination after removal.
+ * Reject moves that would leave a unary split; topology normalization belongs to the renderer migration.
+ */
+export function moveLayoutNode(snapshot: LayoutSnapshot, id: string, targetId: string, index: number): LayoutSnapshot | null {
+    const draft = parseLayoutSnapshot(snapshot);
+    if (!draft || !Number.isSafeInteger(index) || index < 0) return null;
+    const source = parentOf(draft.root, id);
+    const target = findLayoutNode(draft.root, targetId);
+    const node = findLayoutNode(draft.root, id);
+    if (!source || target?.kind !== 'split' || !node || findLayoutNode(node, targetId)) return null;
+    if (source !== target && source.children.length <= 2) return null;
+    const oldIndex = source.children.findIndex((child) => child.id === id);
+    const maxIndex = target.children.length - (source === target ? 1 : 0);
+    if (index > maxIndex) return null;
+    if (source === target && oldIndex === index) return snapshot;
+    source.children.splice(oldIndex, 1);
+    target.children.splice(index, 0, node);
+    return validateEdit(draft);
 }
