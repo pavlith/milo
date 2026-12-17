@@ -170,6 +170,9 @@ func (s *Service) DeleteCollection(ctx context.Context, owner, cid string, revis
 		if !confirm && (deps.Records > 0 || deps.Views > 0 || deps.Indexes > 0) {
 			return ErrUnsafeSchema
 		}
+		if err := queueCollectionResources(ctx, tx, owner, cid); err != nil {
+			return err
+		}
 		if err := dropFullText(ctx, tx, cid); err != nil {
 			return err
 		}

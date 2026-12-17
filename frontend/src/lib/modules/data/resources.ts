@@ -1,45 +1,109 @@
-import { get } from "svelte/store";
-import { dataClient } from "./client";
 import { language } from "$lib/i18n";
-import { openDataCollectionID } from "./navigation";
-import type { ActionRegistry } from "@milo-platform/workbench/actions/registry";
-import type { FieldResources } from "@milo-platform/view/data";
-import { knowledgeResources } from "../graph/resources";
-import { liveResourceLinks, previewResource, openResourceReference } from "@milo-platform/plugin-ui/integrations";
+import { liveResourceLinks, openResourceReference, previewResource } from "@milo-platform/plugin-ui/integrations";
 import { parseResourceRef, resourceURI } from "@milo-platform/plugin-ui/resource";
+import type { FieldResources } from "@milo-platform/view/data";
+import type { ActionRegistry } from "@milo-platform/workbench/actions/registry";
+import { get } from "svelte/store";
+import { knowledgeResources } from "../graph/resources";
+import { dataClient } from "./client";
+import { openDataCollectionID } from "./navigation";
 
 export function dataFieldResources(actions: ActionRegistry): FieldResources {
     const api = knowledgeResources(actions);
-    const ru=get(language)==="ru";
+    const ru = get(language) === "ru";
     const live = liveResourceLinks(api);
     return {
         picker: {
             locale: get(language),
-            labels: ru ? { type: "Провайдер", search: "Поиск", find: "Найти", loading: "Загрузка…", failed: "Недоступно", empty: "Нет записей", noProviders: "Нет провайдеров", retry: "Повторить", cancel: "Отмена" } : { type: "Provider", search: "Search", find: "Find", loading: "Loading…", failed: "Unavailable", empty: "No records", noProviders: "No providers", retry: "Retry", cancel: "Cancel" },
-            discover: async signal => {
+            labels: ru
+                ? {
+                      type: "Провайдер",
+                      search: "Поиск",
+                      find: "Найти",
+                      loading: "Загрузка…",
+                      failed: "Недоступно",
+                      empty: "Нет записей",
+                      noProviders: "Нет провайдеров",
+                      retry: "Повторить",
+                      cancel: "Отмена",
+                  }
+                : {
+                      type: "Provider",
+                      search: "Search",
+                      find: "Find",
+                      loading: "Loading…",
+                      failed: "Unavailable",
+                      empty: "No records",
+                      noProviders: "No providers",
+                      retry: "Retry",
+                      cancel: "Cancel",
+                  },
+            discover: async (signal) => {
                 const result = await dataClient.listCollections({ limit: 100 }, signal);
                 const providers = await dataClient.listProviders(signal);
-                return [...result.items.filter(c => !c.archived).map(c => ({ value: "native:" + c.id, title: { en: c.name, ru: c.name } })), ...providers.map(p => ({ value: p.id, title: { en: p.title, ru: p.titleRU || p.title } }))];
+                return [
+                    ...result.items
+                        .filter((c) => !c.archived)
+                        .map((c) => ({ value: "native:" + c.id, title: { en: c.name, ru: c.name } })),
+                    ...providers.map((p) => ({ value: p.id, title: { en: p.title, ru: p.titleRU || p.title } })),
+                ];
             },
             load: async (provider, search, cursor, signal) => {
                 if (provider.startsWith("native:")) {
                     const collectionId = provider.slice(7);
                     const schema = await dataClient.getSchema(collectionId, signal);
-                    const title = schema.fields.find(f => f.kind === "text" || f.kind === "longtext");
-                    const page = await dataClient.queryRecords({ collectionId, query: { schemaRevision: schema.collection.revision, after: cursor, limit: 24, filter: search && title ? { op: "contains", fieldId: title.id, value: search } : undefined } }, signal);
-                    return { items: page.items.map(r => ({ id: r.id, label: title && typeof r.values[title.id] === "string" ? r.values[title.id] as string : r.id })), next: page.next ?? "" };
+                    const title = schema.fields.find((f) => f.kind === "text" || f.kind === "longtext");
+                    const page = await dataClient.queryRecords(
+                        {
+                            collectionId,
+                            query: {
+                                schemaRevision: schema.collection.revision,
+                                after: cursor,
+                                limit: 24,
+                                filter:
+                                    search && title ? { op: "contains", fieldId: title.id, value: search } : undefined,
+                            },
+                        },
+                        signal
+                    );
+                    return {
+                        items: page.items.map((r) => ({
+                            id: r.id,
+                            label:
+                                title && typeof r.values[title.id] === "string" ? (r.values[title.id] as string) : r.id,
+                        })),
+                        next: page.next ?? "",
+                    };
                 }
                 if (!search.trim()) return { items: [], next: "" };
                 const result = await dataClient.searchProvider({ id: provider, query: search, limit: 24 }, signal);
-                return { items: result.map(r => ({ id: r.ref.id, label: r.title })), next: "" };
+                return { items: result.map((r) => ({ id: r.ref.id, label: r.title })), next: "" };
             },
         },
-        address: (provider, id) => provider.startsWith("native:") ? resourceURI({ owner: "milo.data", type: "record", id: provider.slice(7) + ":" + id }) : resourceURI({ owner: provider.split("/")[0], type: provider.split("/")[1], id }),
-        link: address => {
+        address: (provider, id) =>
+            provider.startsWith("native:")
+                ? resourceURI({ owner: "milo.data", type: "record", id: provider.slice(7) + ":" + id })
+                : resourceURI({ owner: provider.split("/")[0], type: provider.split("/")[1], id }),
+        link: (address) => {
             const ref = parseResourceRef(address);
-            return ref?.owner === "milo.data" ? { label: ref.id, open: () => { void actions.invoke({ id: openDataCollectionID, args: { collectionId: ref.id.split(":")[0] } }, "milo.data"); } } : {
-                label: address, subscribe: live, preview: (uri, signal) => previewResource(api, uri, signal), open: () => { if (ref) void openResourceReference(api, ref); },
-            };
+            return ref?.owner === "milo.data"
+                ? {
+                      label: ref.id,
+                      open: () => {
+                          void actions.invoke(
+                              { id: openDataCollectionID, args: { collectionId: ref.id.split(":")[0] } },
+                              "milo.data"
+                          );
+                      },
+                  }
+                : {
+                      label: address,
+                      subscribe: live,
+                      preview: (uri, signal) => previewResource(api, uri, signal),
+                      open: () => {
+                          if (ref) void openResourceReference(api, ref);
+                      },
+                  };
         },
     };
 }

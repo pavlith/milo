@@ -4,9 +4,12 @@ import (
 	"log/slog"
 	"path/filepath"
 
+	"context"
 	"github.com/pavlith/milo/core"
+	"github.com/pavlith/milo/core/lifecycle"
 	"github.com/pavlith/milo/services/agent"
 	"github.com/pavlith/milo/services/audio"
+	"github.com/pavlith/milo/services/data"
 	knowledge "github.com/pavlith/milo/services/graph"
 	"github.com/pavlith/milo/services/plugins"
 	"github.com/pavlith/milo/services/system"
@@ -24,6 +27,13 @@ func (h *Host) configureModules(paths core.Paths, console *slog.Logger) ([]appli
 	if paths.Data != "" {
 		h.knowledge = knowledge.New(filepath.Join(paths.Data, "knowledge"))
 		if err := h.modules.Register(h.knowledge.Definition()); err != nil {
+			return nil, err
+		}
+	}
+	if builtin.Data != nil && h.knowledge != nil {
+		if err := h.modules.Register(lifecycle.Definition{ID: "data-knowledge", Stop: func(context.Context) error { return nil }, Dependencies: []string{data.ID, knowledge.ID}, Start: func(_ context.Context, scope *lifecycle.Scope) error {
+			return builtin.Data.RegisterKnowledge(scope, h.knowledge)
+		}}); err != nil {
 			return nil, err
 		}
 	}

@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
@@ -32,6 +33,45 @@ func (s *Service) Execute(ctx context.Context, owner, method string, wire dataap
 	var value any
 	var err error
 	switch wire.Operation {
+	case "resource.resolve":
+		if owner != UserOwner || method != dataapi.ReadMethod {
+			return nil, ErrPermission
+		}
+		var req struct {
+			Refs []protocol.ResourceRef `json:"refs"`
+		}
+		if protocol.Decode(wire.Input, &req) != nil || len(req.Refs) == 0 || len(req.Refs) > 8 {
+			return nil, ErrInvalid
+		}
+		descriptors := make([]protocol.ResourceDescriptor, 0, len(req.Refs))
+		for _, ref := range req.Refs {
+			p, _, failure := s.ResourceSnapshot(ctx, ref)
+			d := protocol.ResourceDescriptor{Ref: ref, Status: "available", Resource: &p}
+			if failure != nil {
+				d.Resource = nil
+				d.Status = "unavailable"
+				if errors.Is(failure, ErrNotFound) {
+					d.Status = "missing"
+				}
+			}
+			descriptors = append(descriptors, d)
+		}
+		value = descriptors
+	case "resource.preview":
+		if owner != UserOwner || method != dataapi.ReadMethod {
+			return nil, ErrPermission
+		}
+		var req struct {
+			Ref protocol.ResourceRef `json:"ref"`
+		}
+		if protocol.Decode(wire.Input, &req) != nil {
+			return nil, ErrInvalid
+		}
+		var p protocol.ResourceProjection
+		var body string
+		p, body, err = s.ResourceSnapshot(ctx, req.Ref)
+		value = map[string]any{"ref": p.Ref, "fields": []any{map[string]any{"label": map[string]string{"en": "Properties", "ru": "Свойства"}, "value": boundedDataText(body, 512)}}}
+
 	case "provider.list":
 		if method != dataapi.ReadMethod {
 			return nil, ErrPermission

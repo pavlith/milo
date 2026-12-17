@@ -176,6 +176,9 @@ func (s *Service) ReplaceViews(ctx context.Context, owner, cid string, revision 
 			}
 			raws = append(raws, string(raw))
 		}
+		if err := queueCollectionResources(ctx, tx, owner, cid); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM data_views WHERE collection_id=?", cid); err != nil {
 			return err
 		}

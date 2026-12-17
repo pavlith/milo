@@ -332,3 +332,30 @@ remain outstanding; this is not full DS18 completion.
 
 Verified: lease revocation, cancellation, owner spoofing and discovery isolation,
 plus Data/Plugin Host/desktop package tests and Svelte contract checking.
+
+## DS19 — Native Data Knowledge integration
+
+The desktop lifecycle attaches Data as `milo.data` to the existing Knowledge
+resolver, indexing scheduler, full-text search, graph and approved content
+reader. Canonical resource types are `collection`, `record` and `view`; record
+and view IDs use `collectionId:itemId`. Native resolution always checks
+`milo.user` ownership. Private plugin-owned collections are not discoverable.
+Record revision tokens bind schema and record revisions. Archive excludes
+resources from the index. Search content omits attachments, references and
+arbitrary JSON; it never expands a related resource implicitly.
+
+Version 16 stores a coalescing, durable resource change projection and epoch.
+It is backfilled transactionally on first startup. Record changes queue their
+canonical identity; catalog changes invalidate collection/record/view
+projections. Deleted resources remain in the feed so Knowledge can remove its
+stale FTS/graph rows. The Knowledge index remains rebuildable and live-verified.
+The native resource adapter supports resolve, preview, open and title search.
+Agent resource content continues through the existing explicit approval,
+revision and citation policy. Dedicated typed `data.*` Agent tools are not yet
+implemented. Full paged relation traversal and record-specific open anchors
+remain outstanding; the initial relation adapter retains the existing complete
+64-edge limit and safely rejects larger snapshots.
+
+Verified: canonical record resolution, revision-bound full-text indexing,
+incremental feed and plugin-owned resource non-disclosure; desktop lifecycle
+and Data/Plugin Host tests.

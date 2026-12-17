@@ -35,7 +35,16 @@ func appendChange(ctx context.Context, tx *sql.Tx, owner, transactionID, cid, ri
 		return err
 	}
 	_, err = tx.ExecContext(ctx, "INSERT INTO data_changes(owner,transaction_id,collection_id,record_id,kind,revision,at,fields,actor) VALUES(?,?,?,?,?,?,?,?,?)", owner, transactionID, cid, rid, kind, revision, time.Now().UnixMilli(), string(raw), owner)
-	return err
+	if err != nil {
+		return err
+	}
+	if cid != "" {
+		if rid != "" {
+			return queueDataResource(ctx, tx, owner, "record", cid+":"+rid)
+		}
+		return queueCollectionResources(ctx, tx, owner, cid)
+	}
+	return nil
 }
 
 func catalogChange(ctx context.Context, tx *sql.Tx, owner, cid, kind string, revision int64) error {

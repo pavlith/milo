@@ -58,7 +58,7 @@ func (s *Service) start(ctx context.Context, _ *lifecycle.Scope) error {
 	if !filepath.IsAbs(s.dir) || s.db != nil {
 		return ErrInvalid
 	}
-	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration, storageMigration, fieldsMigration, indexMigration, transactionMigration, relationMigration, computedMigration, activityMigration, viewsMigration, catalogLifecycleMigration, fieldConfigurationMigration, feedMigration, expressionMigration, extendedFieldsMigration)
+	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration, storageMigration, fieldsMigration, indexMigration, transactionMigration, relationMigration, computedMigration, activityMigration, viewsMigration, catalogLifecycleMigration, fieldConfigurationMigration, feedMigration, expressionMigration, extendedFieldsMigration, resourceIndexMigration)
 	if err != nil {
 		return err
 	}
@@ -67,6 +67,10 @@ func (s *Service) start(ctx context.Context, _ *lifecycle.Scope) error {
 		return err
 	}
 	if err := backfillRelations(ctx, db); err != nil {
+		_ = db.Close()
+		return err
+	}
+	if err := seedDataResources(ctx, db); err != nil {
 		_ = db.Close()
 		return err
 	}

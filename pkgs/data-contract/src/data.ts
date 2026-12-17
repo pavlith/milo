@@ -1,4 +1,4 @@
-import type { ResourceRef } from "./resource.ts";
+import type { ResourceRef, ResourceDescriptor } from "./resource.ts";
 
 export type FieldKind =
     | "text"
@@ -17,7 +17,11 @@ export type FieldKind =
     | "color"
     | "location"
     | "file"
-    | "multifile" | "integer" | "duration" | "url" | "multireference";
+    | "multifile"
+    | "integer"
+    | "duration"
+    | "url"
+    | "multireference";
 export type JSONValue = null | boolean | number | string | JSONValue[] | { [key: string]: JSONValue };
 export interface FieldConfig {
     optionLabels?: Record<string, string>;
@@ -169,9 +173,15 @@ export interface RelationPage {
     items: RecordRelation[];
     nextOffset?: number;
 }
-export interface Expression { op: string; fieldId?: string; value?: JSONValue; args?: Expression[] }
+export interface Expression {
+    op: string;
+    fieldId?: string;
+    value?: JSONValue;
+    args?: Expression[];
+}
 export interface ComputedSpec {
- expression?: Expression; direction?: "incoming" | "outgoing";
+    expression?: Expression;
+    direction?: "incoming" | "outgoing";
     id: string;
     name: string;
     kind: "formula" | "rollup";
@@ -186,7 +196,7 @@ export interface ComputedValue {
     value: JSONValue;
 }
 export interface ChangeEvent {
- actor?: string;
+    actor?: string;
     sequence: number;
     transactionId: string;
     collectionId: string;
@@ -197,7 +207,8 @@ export interface ChangeEvent {
     fields?: string[];
 }
 export interface ChangePage {
- prunedThrough: number; resetRequired: boolean;
+    prunedThrough: number;
+    resetRequired: boolean;
     items: ChangeEvent[];
     next: number;
     more: boolean;
@@ -238,10 +249,26 @@ export type DataStoreCall = <T>(
 
 export function createDataStore(call: DataStoreCall) {
     return {
-        listProviders: (signal?: AbortSignal) => call<ProviderMetadata[]>("data.store.read", { operation: "provider.list", input: {} }, signal),
-        searchProvider: (input: { id: string; query: string; limit: number }, signal?: AbortSignal) => call<ProviderRecord[]>("data.store.read", { operation: "provider.search", input }, signal),
-        getProviderRecord: (input: { id: string; ref: ResourceRef }, signal?: AbortSignal) => call<ProviderRecord>("data.store.read", { operation: "provider.get", input }, signal),
-        migrateSchema: (input: SchemaMigrationRequest, signal?: AbortSignal) => call<SchemaMigrationResult>(input.preview ? "data.store.read" : "data.store.write", { operation: "schema.migrate", input }, signal),
+        resolveResources: (refs: ResourceRef[], signal?: AbortSignal) =>
+            call<ResourceDescriptor[]>("data.store.read", { operation: "resource.resolve", input: { refs } }, signal),
+        previewResource: (ref: ResourceRef, signal?: AbortSignal) =>
+            call<{ ref: ResourceRef; fields: { label: { en: string; ru: string }; value: string }[] }>(
+                "data.store.read",
+                { operation: "resource.preview", input: { ref } },
+                signal,
+            ),
+        listProviders: (signal?: AbortSignal) =>
+            call<ProviderMetadata[]>("data.store.read", { operation: "provider.list", input: {} }, signal),
+        searchProvider: (input: { id: string; query: string; limit: number }, signal?: AbortSignal) =>
+            call<ProviderRecord[]>("data.store.read", { operation: "provider.search", input }, signal),
+        getProviderRecord: (input: { id: string; ref: ResourceRef }, signal?: AbortSignal) =>
+            call<ProviderRecord>("data.store.read", { operation: "provider.get", input }, signal),
+        migrateSchema: (input: SchemaMigrationRequest, signal?: AbortSignal) =>
+            call<SchemaMigrationResult>(
+                input.preview ? "data.store.read" : "data.store.write",
+                { operation: "schema.migrate", input },
+                signal,
+            ),
         renameGroup: (input: { id: string; name: string }, signal?: AbortSignal) =>
             call<Group>("data.store.write", { operation: "group.rename", input }, signal),
         deleteGroup: (id: string, signal?: AbortSignal) =>
@@ -323,8 +350,37 @@ export function createDataStore(call: DataStoreCall) {
 
 export type DataStoreClient = ReturnType<typeof createDataStore>;
 
-export interface SchemaMigrationRequest { collectionId: string; revision: number; groupId?: string; fields: Field[]; convertFields?: string[]; dropFields?: string[]; backfill?: Record<string, JSONValue>; preview: boolean }
-export interface SchemaMigrationResult { revision: number; records: number; incompatible: number; issues: { recordId: string; fieldId: string; reason: string }[]; dependencies: CollectionDependencies; applied: boolean }
+export interface SchemaMigrationRequest {
+    collectionId: string;
+    revision: number;
+    groupId?: string;
+    fields: Field[];
+    convertFields?: string[];
+    dropFields?: string[];
+    backfill?: Record<string, JSONValue>;
+    preview: boolean;
+}
+export interface SchemaMigrationResult {
+    revision: number;
+    records: number;
+    incompatible: number;
+    issues: { recordId: string; fieldId: string; reason: string }[];
+    dependencies: CollectionDependencies;
+    applied: boolean;
+}
 
-export interface ProviderMetadata { id: string; owner: string; resourceType: string; title: string; titleRU: string; read: boolean; search: boolean; write: boolean }
-export interface ProviderRecord { ref: ResourceRef; title: string; revision?: string }
+export interface ProviderMetadata {
+    id: string;
+    owner: string;
+    resourceType: string;
+    title: string;
+    titleRU: string;
+    read: boolean;
+    search: boolean;
+    write: boolean;
+}
+export interface ProviderRecord {
+    ref: ResourceRef;
+    title: string;
+    revision?: string;
+}
