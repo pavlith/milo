@@ -220,7 +220,7 @@
             <Button size="xs" variant="outline" disabled={locked || !ready.page.next} onclick={() => load(ready?.page.next)}>{t("nextPage")}</Button>
         </div>
     {/if}
-    {#if navigationFailed}<p role="alert">{t("referenceFailed")}</p>{/if}
+    {#if navigationFailed}<p role="alert">{t("navigationFailed")}</p>{/if}
 </section>
 
 

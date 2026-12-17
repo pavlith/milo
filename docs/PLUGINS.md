@@ -246,8 +246,9 @@ reuse its live provider adapter without creating an index.
 UI consumers declaring both operations can call
 `discoverResourceReferences(bridge.integrations, signal?)`. The host returns a
 sorted snapshot of ready providers as `{owner,type}`, including the consumer's
-own types when declared. Self-owned search/open stays on the owner-scoped API;
-peer operations still require the regular authorization checks. Discovery never
+own types when declared. Self-owned search can use the owner-scoped API.
+Same-provider dialog handoffs use the authenticated resource open route.
+Peer operations still require the regular authorization checks. Discovery never
 returns handlers, session tokens or resource data.
 
 Use `ResourcePicker` and `ResourceLink` from `@milo-platform/view/resources`. Picker loaders receive the provider key, normalized query, cursor and abort signal, and return a page with an empty next cursor at the end. Documents pins record cursors to the collection revision in its adapter.
@@ -264,7 +265,9 @@ feed refresh removes any prior index entry and its incident edges.
 
 Resource `open` requests can include a same-provider `context` resource
 reference. Providers validate that context against the requested resource
-before returning an action anchor. The anchor stays separate from the editor
+before returning an action anchor. Owned resource editor and dialog actions can
+carry this anchor; Workbench consumes it before calling `surface.open` with
+the canonical resource arguments. The anchor stays separate from the surface
 route and its persisted identity.
 
 ### Knowledge content capability

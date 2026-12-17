@@ -368,7 +368,7 @@
         <p role="alert">{t("collectionCanonical")}</p>
         <Button size="sm" disabled={busy} onclick={canonicalize}>{t("retry")}</Button>
     {/if}
-    {#if navigationFailed}<p role="alert">{t("blockMissing")}</p>{/if}
+    {#if navigationFailed}<p role="alert">{t("navigationFailed")}</p>{/if}
     {#if collection}
         <h2>{collection.title}</h2>
         <p class="address">milo://{owner}/collection/{collection.id}</p>

@@ -146,6 +146,7 @@
     "blockAddress": "Block ID or address",
     "jumpToBlock": "Go to block",
     "blockMissing": "Block not found in this page.",
+    "navigationFailed": "Could not open the resource or complete the record action.",
     "pickCollection": "Collection",
     "pickRecord": "Record",
     "linkedRecord": "Linked record",

@@ -146,6 +146,7 @@
     "blockAddress": "ID или адрес блока",
     "jumpToBlock": "Перейти к блоку",
     "blockMissing": "Блок не найден на этой странице.",
+    "navigationFailed": "Не удалось открыть ресурс или выполнить действие с записью.",
     "pickCollection": "Коллекция",
     "pickRecord": "Запись",
     "linkedRecord": "Связанная запись",

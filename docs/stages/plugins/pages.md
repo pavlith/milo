@@ -351,3 +351,18 @@ search, context, open-result and action tools. Explicit template creation still
 requires an observed template identity and revision. Full interactive acceptance,
 including accessibility and recovery scenarios, remains separate from automated
 contract coverage.
+
+#### P03i/P03j dialog routing follow-up
+
+Resource dialog actions now accept validated navigation anchors while
+`surface.open` continues to reject anchors in canonical resource arguments.
+Same-provider UI resource-open calls return an authenticated handoff route;
+the existing capability declarations and permission checks still apply.
+Standalone and embedded collections report navigation failures with a dedicated
+English/Russian message.
+
+`task ai:check`, `go test ./services/plugins` and `task pages:verify` passed,
+including the host routing regressions and 48 Pages/editor frontend tests.
+Workbench and Pages production frontend builds and documentation validation
+also passed. Svelte diagnostics report zero errors and warnings. Manual Linux dialog,
+saved-view navigation and accessibility acceptance remain pending.

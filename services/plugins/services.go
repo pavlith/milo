@@ -34,15 +34,21 @@ func (a *session) reference(ref protocol.Reference) bool {
 			if validEditorArguments(item.AcceptsArguments, ref.Args) {
 				return true
 			}
-			// A presentation anchor is permitted only on an owned resource
-			// editor action. It never becomes part of surface.open identity.
+			// The Workbench consumes anchors for owned resource surfaces before
+			// sending the canonical identity to surface.open.
 			anchor := ref.Args["anchor"]
-			return item.Editor != "" && item.Dialog == "" && item.AcceptsArguments &&
-				len(ref.Args) == 2 && ref.Args["resource"] != "" &&
-				len(anchor) > 0 && len(anchor) <= 256 && !strings.ContainsFunc(anchor, unicode.IsControl) &&
-				slices.ContainsFunc(a.Manifest.Contributes.Editors, func(editor protocol.Editor) bool {
+			if !item.AcceptsArguments || len(ref.Args) != 2 || ref.Args["resource"] == "" ||
+				len(anchor) == 0 || len(anchor) > 256 || strings.ContainsFunc(anchor, unicode.IsControl) {
+				return false
+			}
+			if item.Editor != "" {
+				return slices.ContainsFunc(a.Manifest.Contributes.Editors, func(editor protocol.Editor) bool {
 					return editor.ID == item.Editor && editor.Resource
 				})
+			}
+			return slices.ContainsFunc(a.Manifest.Contributes.Dialogs, func(dialog protocol.Dialog) bool {
+				return dialog.ID == item.Dialog && dialog.Resource
+			})
 		}
 		return item.AcceptsArguments || len(ref.Args) == 0
 	})

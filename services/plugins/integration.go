@@ -255,8 +255,12 @@ func (h *Host) resolveIntegration(source *session, req protocol.IntegrationReque
 	defer h.mu.Unlock()
 	var target *session
 	var operation protocol.CapabilityOperation
+	// A resource dialog uses the authenticated open route for a handoff,
+	// including when the destination editor belongs to the same plugin.
+	selfReferenceUI := ui && req.ID == protocol.ResourceReferencesCapabilityID &&
+		(req.Operation == "preview" || req.Operation == "open")
 	for id, candidate := range h.sessions {
-		if (candidate == source && !(ui && req.ID == protocol.ResourceReferencesCapabilityID && req.Operation == "preview")) || (req.Provider != "" && id != req.Provider) || (target != nil && id >= target.Manifest.ID) || !candidate.ready.Load() ||
+		if (candidate == source && !selfReferenceUI) || (req.Provider != "" && id != req.Provider) || (target != nil && id >= target.Manifest.ID) || !candidate.ready.Load() ||
 			candidate.ctx.Err() != nil || candidate.backend == nil || !candidate.backend.available() ||
 			!candidate.grant(integrationProvide) || candidate.Manifest.Capabilities == nil {
 			continue

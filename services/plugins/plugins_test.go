@@ -219,6 +219,8 @@ func TestResourceEditorOpening(t *testing.T) {
 	singleton := protocol.Entry{ID: fixture + ".inbox", Title: "Inbox"}
 	resource := protocol.Entry{ID: fixture + ".message", Title: "Message"}
 	open := protocol.Entry{ID: fixture + ".open", Title: "Open message"}
+	dialog := protocol.Entry{ID: fixture + ".peek", Title: "Peek"}
+	openDialog := protocol.Entry{ID: fixture + ".open-peek", Title: "Open peek"}
 	m.Contributes.SettingsPages = []protocol.Entry{{ID: fixture + ".settings", Title: "Settings"}}
 	m.Contributes.Editors = []protocol.Editor{{Entry: singleton}, {Entry: resource, Resource: true}}
 	m.Contributes.Actions = []protocol.Action{{Entry: open, Editor: resource.ID}}
@@ -231,6 +233,10 @@ func TestResourceEditorOpening(t *testing.T) {
 		t.Fatal("singleton editor action with arguments accepted")
 	}
 	m.Contributes.Actions[0].Editor = resource.ID
+	m.Contributes.Dialogs = []protocol.Dialog{{Entry: dialog, Resource: true, ReuseEditor: resource.ID}}
+	m.Contributes.Actions = append(m.Contributes.Actions, protocol.Action{
+		Entry: openDialog, Dialog: dialog.ID, AcceptsArguments: true,
+	})
 	if err := h.install(writeFixture(t, m)); err != nil {
 		t.Fatal(err)
 	}
@@ -260,12 +266,16 @@ func TestResourceEditorOpening(t *testing.T) {
 	check("action.invoke", protocol.Reference{ID: open.ID, Args: args}, 0)
 	anchored := map[string]string{"resource": "inbox/1", "anchor": "block-1"}
 	check("action.invoke", protocol.Reference{ID: open.ID, Args: anchored}, 0)
+	check("action.invoke", protocol.Reference{ID: openDialog.ID, Args: anchored}, 0)
 	check("surface.open", protocol.Reference{ID: resource.ID, Args: anchored}, protocol.InvalidArguments)
+	check("surface.open", protocol.Reference{ID: dialog.ID, Args: anchored}, protocol.InvalidArguments)
 	for _, bad := range []string{"", "bad\nanchor", strings.Repeat("é", 129)} {
 		check("action.invoke", protocol.Reference{ID: open.ID, Args: map[string]string{"resource": "inbox/1", "anchor": bad}}, protocol.PermissionDenied)
+		check("action.invoke", protocol.Reference{ID: openDialog.ID, Args: map[string]string{"resource": "inbox/1", "anchor": bad}}, protocol.PermissionDenied)
 	}
 	check("action.invoke", protocol.Reference{ID: open.ID}, protocol.PermissionDenied)
 	check("surface.open", protocol.Reference{ID: resource.ID, Args: args}, 0)
+	check("surface.open", protocol.Reference{ID: dialog.ID, Args: args}, 0)
 	check("surface.open", protocol.Reference{ID: resource.ID}, protocol.InvalidArguments)
 	check("surface.open", protocol.Reference{ID: resource.ID, Args: map[string]string{"resource": ""}}, protocol.InvalidArguments)
 	check("surface.open", protocol.Reference{ID: resource.ID, Args: map[string]string{"resource": strings.Repeat("é", 257)}}, protocol.InvalidArguments)

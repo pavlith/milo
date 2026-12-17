@@ -293,6 +293,8 @@ func TestResourceReferenceRouting(t *testing.T) {
 		return bundle
 	}
 	alpha := provide("example.alpha", "record")
+	alpha.Manifest.Permissions = append(alpha.Manifest.Permissions, integrationCall)
+	alpha.Manifest.Capabilities.Requires = []protocol.CapabilityUse{{Capability: capability, Operations: []string{"search", "open"}}}
 	alpha.Manifest.Capabilities.Provides[0].Presentation = &protocol.ResourceTypePresentation{Title: "Record", Icon: "table"}
 	beta := provide("example.beta", "record", "block")
 	host, _ := testHost(t, func(dir string, services Services) *Host {
@@ -312,7 +314,7 @@ func TestResourceReferenceRouting(t *testing.T) {
 		}
 	}
 	discover(`[]`)
-	startPlugin(t, w, alpha.Manifest.ID)
+	alphaToken := startPlugin(t, w, alpha.Manifest.ID)
 	discover(`[{"owner":"example.alpha","type":"record","presentation":{"title":{"en":"Record","ru":"Record"},"icon":"table"},"operations":["search","open"]}]`)
 	betaToken := startPlugin(t, w, beta.Manifest.ID)
 	discover(`[{"owner":"example.alpha","type":"record","presentation":{"title":{"en":"Record","ru":"Record"},"icon":"table"},"operations":["search","open"]},{"owner":"example.beta","type":"block","operations":["search","open"]},{"owner":"example.beta","type":"record","operations":["search","open"]}]`)
@@ -353,6 +355,12 @@ func TestResourceReferenceRouting(t *testing.T) {
 	foreignContext := call(beta.Manifest.ID, "record", "open", `{"id":"r1","context":{"owner":"example.alpha","type":"view","id":"saved"}}`)
 	if foreignContext.Error == nil || foreignContext.Error.Code != protocol.InvalidArguments {
 		t.Fatalf("foreign navigation context was accepted: %+v", foreignContext)
+	}
+	selfOpen := w.Call(t.Context(), alpha.Manifest.ID, alphaToken, integrationCall,
+		`{"id":"milo.resource.references","version":1,"provider":"example.alpha","resourceType":"record","operation":"open","input":{"id":"r1"}}`)
+	if selfOpen.Error != nil || protocol.Decode([]byte(selfOpen.JSON), &routed) != nil ||
+		routed.Route == nil || routed.Route.Target != alpha.Manifest.ID || routed.Route.Session != alphaToken {
+		t.Fatalf("owned dialog handoff did not return an authenticated route: %+v", selfOpen)
 	}
 	if reply := call(alpha.Manifest.ID, "block", "search", ""); reply.Error != nil || reply.JSON != "false" {
 		t.Fatalf("undeclared resource type available: %+v", reply)
