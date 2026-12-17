@@ -350,5 +350,21 @@
     "pageFavorites": "Favorites",
     "pageRecent": "Recent pages",
     "pageDrafts": "Recovery drafts",
-    "pageCheckpointFailed": "Local draft could not be saved. Keep this page open until your edits are saved."
+    "pageCheckpointFailed": "Local draft could not be saved. Keep this page open until your edits are saved.",
+    "templates": "Templates",
+    "templateEdit": "Edit template",
+    "templateEditing": "Editing template",
+    "templateDescription": "Description",
+    "templateOrder": "Display order",
+    "templateDefaults": "Default properties and relations",
+    "templateStale": "Some defaults are outdated. Review properties and relations before creating a record",
+    "templateFailed": "Could not load or save template. Reload to reconcile revisions",
+    "templateNew": "New template",
+    "templateManage": "Manage templates",
+    "templateEmpty": "Empty record",
+    "templateDefault": "Default",
+    "templateSetDefault": "Set as default",
+    "templateClearDefault": "Clear default",
+    "templateSaveRecord": "Save as template",
+    "templateNone": "No templates yet"
 }

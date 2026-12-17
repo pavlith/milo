@@ -1,4 +1,7 @@
 <script lang="ts">
+ import TemplatePicker from "./template-picker.svelte";
+ import TemplateManagement from "./template-management.svelte";
+ let managingTemplates=$state(false);
     import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
@@ -350,12 +353,13 @@
     <Toolbar aria-label={t("collections")}>
         <Button size="sm" variant="outline" disabled={busy} onclick={() => load("",true)}>{draft ? t("collectionReload") : t("reload")}</Button>
         {#if collection}
-            <Button size="sm" disabled={locked} onclick={() => start({mode:"record",record:{id:resourceID(),revision:0,title:"",blockId:""}})}>{t("recordNew")}</Button>
+            <TemplatePicker {client} {locale} {collection} disabled={locked} onChoose={(template)=>start({mode:"record",record:{id:resourceID(),revision:0,title:"",blockId:"",templateId:template?.id,templateRevision:template?.revision}})} onManage={()=>{managingTemplates=true;}}/>
             <Button size="sm" variant="outline" disabled={locked || collection.properties.length >= 32} onclick={() => start({mode:"property",id:resourceID(),name:"",kind:"text",create:true})}>{t("propertyNew")}</Button>
             <Button size="sm" variant="outline" disabled={locked} onclick={() => start({mode:"collection",title:collection!.title})}>{t("rename")}</Button>
             <Button size="sm" variant="outline" disabled={locked} onclick={() => start({mode:"delete",target:"collection"})}>{t("collectionDelete")}</Button>
         {/if}
     </Toolbar>
+    {#if managingTemplates && collection}<TemplateManagement {client} {locale} collectionId={collection.id} {onChanged} onClose={()=>{managingTemplates=false;}}/>{/if}
     {#if busy}<p role="status">{t("loading")}</p>{/if}
     {#if blocked}<p role="alert">{t("collectionWriteFailed")}</p>{/if}
     {#if failed}<p role="alert">{t("collectionFailed")}</p>{/if}
@@ -518,7 +522,7 @@
     {/if}
     {#if collection && !failed && !missing && !viewBroken}
         <CollectionRenderer {collection} {rows} {config} {relations} {rollups} {counts} {computed} {locale}
-            renderTitle={editTitle} renderProperty={propertyValue} renderRelation={relationValue} {rowActions} />
+            renderTitle={editTitle} renderProperty={propertyValue} renderRelation={relationValue} {rowActions} {createInGroup} />
         {#if !rows.length && !busy}<p role="status">{t(view ? "viewNoResults" : "recordEmpty")}</p>{/if}
         <div class="controls">
             <Button size="sm" variant="outline" disabled={locked || !cursor} onclick={() => load("")}>{t("previous")}</Button>
@@ -548,6 +552,10 @@
     {#if linkedRecordID !== row.id}<Button size="sm" variant="ghost" disabled={locked} onclick={() => { linkedRecordID = row.id; }}>{t("relationOpen")}</Button>{/if}
     {#if row.blockId}<Button size="sm" variant="ghost" disabled={busy} onclick={() => openBlock(row)}>{t("openBlock")}</Button>{/if}
     <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",target:"record",row})}>{t("recordDelete")}</Button>
+{/snippet}
+
+{#snippet createInGroup(field:string,value:CellValue)}
+ {#if collection}<TemplatePicker {client} {locale} collection={collection} disabled={locked} onChoose={(template)=>start({mode:"record",record:{id:resourceID(),revision:0,title:field==="title"?String(value??""):"",blockId:"",templateId:template?.id,templateRevision:template?.revision,changes:field&&field!=="title"?[{propertyId:field,value}]:[]}})} onManage={()=>{managingTemplates=true;}}/>{/if}
 {/snippet}
 <style>
     .collection-page { display: flex; flex-direction: column; gap: var(--milo-space-2); padding: var(--milo-space-3); min-width: 0; height: 100%; overflow: auto; }

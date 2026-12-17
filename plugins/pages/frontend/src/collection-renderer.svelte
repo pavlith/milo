@@ -11,7 +11,7 @@
     import { translator, type Locale } from "./i18n";
 
     let { collection, rows, config, relations, rollups, counts, computed, locale, compact = false,
-        renderTitle, renderProperty, renderRelation, rowActions }: {
+        renderTitle, renderProperty, renderRelation, rowActions,createInGroup }: {
         collection: Collection; rows: CollectionRow[]; config: CollectionViewConfig;
         relations: CollectionRelation[]; rollups: RollupDefinition[];
         counts: Record<string, number>; computed: Record<string, number | null>; locale: Locale; compact?: boolean;
@@ -19,6 +19,7 @@
         renderProperty?: Snippet<[CollectionRow, CollectionProperty]>;
         renderRelation?: Snippet<[CollectionRow, CollectionRelation]>;
         rowActions?: Snippet<[CollectionRow]>;
+ createInGroup?:Snippet<[string,CellValue]>;
     } = $props();
     let t = $derived(translator(locale));
     let layout = $derived(config.layout);
@@ -48,6 +49,7 @@
         <p role="status">{t("viewBoardPage")}</p>
         <Board columns={boardColumns} items={rows} columnOf={row => boardKey(row,field)} keyOf={row => row.id}
             label={collection.title} showCounts empty={t("viewNoResults")}>
+            {#snippet columnActions(key)}{#if createInGroup}{@render createInGroup(field,JSON.parse(key) as CellValue)}{/if}{/snippet}
             {#snippet card(row)}{@render cardContent(row)}{/snippet}
         </Board>
     {:else if field}

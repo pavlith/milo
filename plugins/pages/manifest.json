@@ -59,7 +59,8 @@
                 "titleKey": "collections",
                 "resource": true,
                 "icon": "table"
-            }
+            },
+            {"id":"pavlith.document.template-editor","title":"Templates","titleKey":"templates","resource":true,"icon":"file"}
         ],
         "actions": [
             {
@@ -248,7 +249,15 @@
                 "title": "Duplicate page",
                 "titleKey": "pageDuplicate",
                 "acceptsArguments": true
-            }
+            },
+            {"id":"pavlith.document.template-open","title":"Edit template","titleKey":"templateEdit","acceptsArguments":true,"editor":"pavlith.document.template-editor"},
+            {"id":"pavlith.document.template-save","title":"Templates","titleKey":"templates","acceptsArguments":true},
+            {"id":"pavlith.document.template-delete","title":"Templates","titleKey":"templates","acceptsArguments":true},
+            {"id":"pavlith.document.template-default","title":"Templates","titleKey":"templates","acceptsArguments":true},
+            {"id":"pavlith.document.template-duplicate","title":"Templates","titleKey":"templates","acceptsArguments":true},
+            {"id":"pavlith.document.template-from-record","title":"Templates","titleKey":"templates","acceptsArguments":true},
+            {"id":"pavlith.document.record-from-template","title":"Templates","titleKey":"templates","acceptsArguments":true},
+            {"id":"pavlith.document.template-draft-copy","title":"Copy template draft","titleKey":"pageDraftCopy","acceptsArguments":true}
         ],
         "sidebarActions": [
             {

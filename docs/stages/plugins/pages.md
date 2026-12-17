@@ -4,7 +4,7 @@ The Pages plugin owns its local SQLite database. Tiptap JSON is the document bod
 
 ## Baseline on `dev`
 
-- Pages has a nested sidebar, revision-checked document transfers, addressable paragraphs, headings, code and collection embeds, and a shared renderer for standalone and embedded collections. Record-to-block links and rollups already contribute to Graph. Records currently have their own cells and identities without a document body.
+- Pages has a nested sidebar, revision-checked document transfers, addressable paragraphs, headings, code and collection embeds, and a shared renderer for standalone and embedded collections. Record-to-block links and rollups already contribute to Graph. Records own lazily materialized page bodies, with canonical record routes and collection-scoped templates.
 - `@milo-platform/editor` already has Tiptap 3 with StarterKit, ProseMirror history, resource references, collection node views, tables and a bounded slash menu. Table resizing is disabled. Browser and Go validation share identity rules, with stricter schema validation in the editor. Expand both where new node contracts require it.
 - `@milo-platform/view` provides table column management, board drag, lists, grids and trees. `@milo-platform/ui` supplies menus, popovers, sheet, toolbar and controls. Keep collection query semantics in backend providers and render provider-agnostic data in View.
 - Resource Resolver verifies provider ownership and availability. SDK descriptors, previews, relations, content and index cursors cover discovery and retrieval. P11 needs a provider-owned query and mutation capability in addition to those contracts.
@@ -16,7 +16,7 @@ The Pages plugin owns its local SQLite database. Tiptap JSON is the document bod
 | --- | --- |
 | P01 Block editor | P01a block actions and stable range operations. P01b drag, clipboard, block selection and formatting UX. P01c rich blocks, media, code, math and table controls. P01d atomic cross-page transfers and resource reconciliation. |
 | P02 Page experience | P02a autosave, conflicts and draft recovery. P02b page title, navigation, presentation, favorites, recents and menus. |
-| P03 Records as pages | P03a transactional document lifecycle and identity. P03b Workbench opening, side peek and inline properties. |
+| P03 Records as pages | P03a–g record lifecycle, common editor, properties/relations/rollups, peek, navigation and cloning. P03h isolated record templates and default creation implemented; native acceptance pending. P03i knowledge integration and P03j final audit remain in progress. |
 | P04 Advanced properties | P04a typed values, configuration, defaults and conversions. P04b resource-backed editors and computed property presentation. |
 | P05 Database UI | P05a saved full-set queries. P05b unified toolbar, inline editing, bulk actions and board interactions. |
 | P06 Shared views | P06a table, board, list and gallery behavior. P06b calendar, timeline and charts. |
@@ -226,8 +226,49 @@ New regression coverage checks body tokens, stale search rejection, search/retri
 body inclusion, index invalidation, unchanged collection/record revisions, restart
 persistence, migration from schema 5, SQLite integrity and foreign keys.
 
-P03 remains incomplete: P03h templates are not implemented; P03i canonical graph
+P03 remains incomplete. P03h templates are implemented in the increment below; P03i canonical graph
 and retrieval deduplication, citations/agent integration acceptance, and the full
 P03j navigation/concurrency/UI audit remain pending. P03a–g existing implementation
 has not received the complete acceptance audit requested for P03j. No desktop GUI
 acceptance is claimed by this increment.
+
+
+### P03h — Collection record templates (implemented; native acceptance pending)
+
+Schema 7 adds `collection_templates`, a bounded collection-owned catalog of isolated
+snapshots. Templates use the ordinary Pages JSON validator and shared page-body clone
+engine, but are never documents, records or public block resources. Template IDs are
+tombstoned on deletion. Template bodies, scalar defaults, typed schema snapshots,
+outgoing relation defaults and presentation remain independent of created records.
+A partial unique index enforces one default per collection. Collection deletion
+retires its templates transactionally without altering already independent records.
+
+Create/update/delete/duplicate, set/clear default, record-to-template, template-to-record
+and recovery-copy operations use collection/template/record/document revision checks
+as applicable. Instantiation validates current property kinds, live relations and targets;
+stale defaults produce diagnostics and block creation rather than being silently
+coerced or discarded. Explicit record changes override template defaults, including
+Board group values. Rollups are computed by the existing engine from copied relations.
+
+The `pavlith.document.template-editor` Workbench surface uses a strict
+`template:<collectionId>:<templateId>` route and mounts the common page editor through
+a scoped storage adapter. It shares slash commands, formatting, resources, attachments,
+embeds, autosave, checkpointing and conflict UI. Checkpoints use `template:<templateId>`
+keys in the existing recovery store, excluded from ordinary page shortcuts. Conflict
+copies remain templates. A template cannot call ordinary document save, delete,
+duplication or block-move operations through this adapter. Bodies and large settings
+use the shared checksum-verified staged transfer, including settings beyond 8 KiB.
+
+Standalone and embedded collections share the template picker and management panel.
+The ordinary New action applies the current default; Empty record bypasses it. Explicit
+template choices pin their revisions. Table, list, grid and board reuse the same creation
+path; board column actions submit explicit grouping overrides. Record menus offer Save
+as template only after body/property saves finish. No global Templates sidebar exists.
+
+Limits: 32 active templates per collection; existing 1 MiB staged-transfer body/settings
+limit. Native desktop acceptance is pending. No new dependencies or SDK wire contracts.
+Automated verification covers lifecycle, concurrent creation, stale revisions, injected
+rollback after document/block insertion, default uniqueness, references, outgoing links,
+page presentation isolation, deleted defaults, large transfers, recovery isolation,
+knowledge exclusion, SQLite integrity/foreign keys and persistence. Existing migration
+fixtures also exercise upgrade from older profiles without losing record bodies.

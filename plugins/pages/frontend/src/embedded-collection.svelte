@@ -1,4 +1,7 @@
 <script lang="ts">
+ import TemplatePicker from "./template-picker.svelte";
+ import TemplateManagement from "./template-management.svelte";
+ let managingTemplates=$state(false);
     import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
@@ -146,10 +149,11 @@
         </div>
         <div class="actions">
             <Button size="xs" variant="ghost" disabled={loading || saving || disabled || (!!draft && !blocked)} onclick={() => load("",true)}>{blocked ? t("collectionReload") : t("reload")}</Button>
-            <Button size="xs" disabled={locked} onclick={() => start({mode:"record",record:{id:resourceID(),revision:0,title:"",blockId:""}})}>{t("recordNew")}</Button>
+            {#if ready}<TemplatePicker {client} {locale} collection={ready.collection} disabled={locked} onChoose={(template)=>start({mode:"record",record:{id:resourceID(),revision:0,title:"",blockId:"",templateId:template?.id,templateRevision:template?.revision}})} onManage={()=>{managingTemplates=true;}}/>{/if}
             <Button size="xs" variant="outline" disabled={!snapshot || snapshot.status === "missing"} onclick={openCollection}>{t("collectionOpen")}</Button>
         </div>
     </header>
+    {#if managingTemplates && ready}<TemplateManagement {client} {locale} collectionId={ready.collection.id} {onChanged} onClose={()=>{managingTemplates=false;}}/>{/if}
     {#if loading}<p role="status">{t("loading")}</p>{/if}
     {#if failed}<p role="alert">{t("collectionFailed")}</p>
     {:else if snapshot?.status === "missing"}<p role="status">{t("collectionMissing")}</p>
@@ -219,6 +223,10 @@
     {#if navigationFailed}<p role="alert">{t("referenceFailed")}</p>{/if}
 </section>
 
+
+{#snippet createInGroup(field:string,value:CellValue)}
+ {#if ready?.collection}<TemplatePicker {client} {locale} collection={ready?.collection} disabled={locked} onChoose={(template)=>start({mode:"record",record:{id:resourceID(),revision:0,title:field==="title"?String(value??""):"",blockId:"",templateId:template?.id,templateRevision:template?.revision,changes:field&&field!=="title"?[{propertyId:field,value}]:[]}})} onManage={()=>{managingTemplates=true;}}/>{/if}
+{/snippet}
 <style>
     .embed { border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; overflow: hidden; background: var(--background); }
     header { display: flex; align-items: center; justify-content: space-between; gap: var(--milo-space-2); padding: var(--milo-space-2); flex-wrap: wrap; }

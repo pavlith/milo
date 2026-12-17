@@ -22,8 +22,8 @@
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import { translator, type Locale } from "./i18n";
 
-    let { client, collections, locale, resource, peek = false, onResourceAnchor, onDirty, onTitle, onChanged, onDataChanged, onCanonicalize, onClose }: {
-        client: DocumentClient; collections: CollectionClient; locale: Locale; resource: string; peek?: boolean;
+    let { client, collections, locale, resource, templateMode = false, peek = false, onResourceAnchor, onDirty, onTitle, onChanged, onDataChanged, onCanonicalize, onClose }: {
+        client: DocumentClient; collections: CollectionClient; locale: Locale; resource: string; templateMode?: boolean; peek?: boolean;
         onResourceAnchor: (listener: (value: string, acknowledge: () => void) => void) => () => void;
         onDirty: (value: boolean, saving?: boolean) => void; onTitle: (value: {en: string; ru: string}) => void;
         onChanged: () => void; onDataChanged: (listener: () => void) => () => void; onCanonicalize: (id: string) => Promise<boolean>; onClose: (resource: string) => Promise<boolean>;
@@ -92,15 +92,26 @@
         } catch { if (alive && !signal?.aborted) experienceFailed = true; }
     }
     async function options(changes: Partial<PageOptions>) {
-        if (!ref?.revision || !experience || busy || propertyEditing || checkpointing || recovery || (changes.locked === true && !cleanPage)) return;
+        if (!ref?.revision || !experience || (templateMode && experience.options.revision!==ref.revision) || busy || propertyEditing || checkpointing || recovery || (changes.locked === true && !cleanPage)) return;
         busy = true;
         experienceFailed = false;
         try {
             await client.setPageOptions(ref.id, { ...experience.options, ...changes });
-            await refreshExperience();
+            const next = await refreshExperience();
+            if (templateMode && ref && next) ref={...ref,revision:next.options.revision};
             onChanged();
         } catch { experienceFailed = true; await refreshExperience(); }
         finally { if (alive) busy = false; }
+    }
+    async function saveAsTemplate() {
+        if(!cleanPage||!ref||!experience?.recordId||busy)return;
+        busy=true;experienceFailed=false;
+        try {
+            const row=await collections.record(experience.recordId);
+            if(!row)throw Error("Missing record");
+            const id=await collections.templates.fromRecord({id:row.collectionId,revision:row.collectionRevision},row,ref.revision,title.trim());
+            onChanged();await collections.templates.open(row.collectionId,id);
+        }catch{experienceFailed=true;}finally{if(alive)busy=false;}
     }
     async function openNeighbor(id: string) {
         if (!cleanPage) return;
@@ -184,6 +195,10 @@
         busy = true;
         experienceFailed = false;
         try {
+            if(templateMode){
+                const id=await client.copyTemplateDraft(draft,validRecoveryTitle(draft.title)?draft.title.trim():t("untitled"));
+                checkpointToken="";recovery=null;onChanged();await client.open(id);return;
+            }
             const body = structuredClone(draft.content);
             function clear(node: Node) {
                 if (node.attrs) delete node.attrs.blockId;
@@ -208,7 +223,7 @@
     let scope: AbortController | undefined;
     let alive = true;
     let persisted = false;
-    let currentResource = untrack(() => resource);
+    let currentResource = $state(untrack(() => resource));
     let canonicalFailed = $state(false);
     let confirmDelete: ConfirmDialog;
     let confirmReload: ConfirmDialog;
@@ -619,29 +634,30 @@
             {#if experience}
                 <DropdownMenu>
                     <DropdownMenuTrigger>
-                        {#snippet child({props})}<Button {...props} size="sm" variant="outline" disabled={busy || propertyEditing || checkpointing || !!recovery}>{t("pageOptions")}</Button>{/snippet}
+                        {#snippet child({props})}<Button {...props} size="sm" variant="outline" disabled={busy || propertyEditing || checkpointing || !!recovery || (templateMode && dirty)}>{t("pageOptions")}</Button>{/snippet}
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start">
-                        <DropdownMenuItem onSelect={() => void options({ favorite: !experience?.options.favorite })}>{t(experience.options.favorite ? "pageUnfavorite" : "pageFavorite")}</DropdownMenuItem>
+                        {#if !templateMode}<DropdownMenuItem onSelect={() => void options({ favorite: !experience?.options.favorite })}>{t(experience.options.favorite ? "pageUnfavorite" : "pageFavorite")}</DropdownMenuItem>{/if}
                         <DropdownMenuItem onSelect={() => { iconDraft = experience?.options.icon ?? ""; editIcon = true; }}>{t("pageIcon")}</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => { coverPicker = true; }}>{t("pageCover")}</DropdownMenuItem>
                         {#if experience.options.cover}<DropdownMenuItem onSelect={() => void options({cover:""})}>{t("pageRemoveCover")}</DropdownMenuItem>{/if}
                         <DropdownMenuItem onSelect={() => void options({ wide: !experience?.options.wide })}>{t(experience.options.wide ? "pageNormalWidth" : "pageFullWidth")}</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => void options({ small: !experience?.options.small })}>{t(experience.options.small ? "pageNormalText" : "pageSmallText")}</DropdownMenuItem>
-                        <DropdownMenuItem disabled={!locked && !cleanPage} onSelect={() => void options({locked: !locked})}>{t(locked ? "pageUnlock" : "pageLock")}</DropdownMenuItem>
+                        {#if !templateMode}<DropdownMenuItem disabled={!locked && !cleanPage} onSelect={() => void options({locked: !locked})}>{t(locked ? "pageUnlock" : "pageLock")}</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => void copyPageLink()}>{t("pageCopyLink")}</DropdownMenuItem>
                         {#if experience.recordNavigation}<DropdownMenuItem disabled={!cleanPage} onSelect={() => void openOwningCollection()}>{t("relationCollectionOpen")}</DropdownMenuItem>{/if}
                         {#if experience.recordId}<DropdownMenuItem disabled={!cleanPage || !experience.recordNavigation} onSelect={() => void duplicateOwnedRecord()}>{t("recordDuplicate")}</DropdownMenuItem>
+ <DropdownMenuItem disabled={!cleanPage} onSelect={()=>void saveAsTemplate()}>{t("templateSaveRecord")}</DropdownMenuItem>
                         {:else}<DropdownMenuItem disabled={peek || !cleanPage} onSelect={() => void pageAction("duplicate")}>{t("pageDuplicate")}</DropdownMenuItem>{/if}
                         <DropdownMenuItem disabled={peek || !cleanPage || !!experience.recordId} onSelect={() => void pageAction("child")}>{t("pageNewChild")}</DropdownMenuItem>
                         <DropdownMenuItem disabled={peek || !cleanPage || !!experience.recordId} onSelect={() => { pageMove = true; }}>{t("pageMoveTo")}</DropdownMenuItem>
-                        {#if !peek && experience.parent && !experience.recordId}<DropdownMenuItem disabled={!cleanPage} onSelect={() => void pageAction("move")}>{t("treeMoveRoot")}</DropdownMenuItem>{/if}
+                        {#if !peek && experience.parent && !experience.recordId}<DropdownMenuItem disabled={!cleanPage} onSelect={() => void pageAction("move")}>{t("treeMoveRoot")}</DropdownMenuItem>{/if}{/if}
                     </DropdownMenuContent>
                 </DropdownMenu>
             {/if}
             <Button size="sm" disabled={busy || checkpointing || !!embedDrafts || propertyEditing || blocked || !canSave || !validTitle || !editorReady || locked || !!recovery} onclick={save}>{t("save")}</Button>
             <Button size="sm" variant="outline" disabled={busy || checkpointing || !!embedDrafts || propertyEditing} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmReload.show(event.currentTarget)}>{t("reload")}</Button>
-            {#if !peek && ref.revision > 0 && experience && !experience.recordId}
+            {#if !templateMode && !peek && ref.revision > 0 && experience && !experience.recordId}
                 <Button size="sm" variant="outline" disabled={busy || checkpointing || !!embedDrafts || propertyEditing || blocked || locked || !!recovery} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("remove")}</Button>
             {/if}
             <span role="status">{busy ? t("saving") : dirty ? t("unsaved") : t("saved")}</span>
@@ -678,7 +694,7 @@
                 disabled={!cleanPage} onPick={({item}) => void pageAction("move",item.id)} onCancel={() => { pageMove = false; }} />
         {/if}
         {#if copyFailed || experienceFailed}<p role="alert">{t("pageActionFailed")}</p>{/if}
-        <p class="address">{t("address")}: {pageResourceAddress(owner,ref.id,experience?.recordId || recordPageID(currentResource))}</p>
+        {#if !templateMode}<p class="address">{t("address")}: {pageResourceAddress(owner,ref.id,experience?.recordId || recordPageID(currentResource))}</p>{/if}
         {#if canonicalFailed}
             <p role="alert">{t("canonicalFailed")}</p>
             <Button size="sm" variant="outline" disabled={busy || dirty} onclick={retryCanonicalize}>{t("retry")}</Button>
@@ -690,7 +706,7 @@
         {/if}
         <div class="reference-tools">
             <Button size="sm" variant="outline" disabled={busy || propertyEditing || referenceBusy} onclick={togglePicker}>{t("pickReference")}</Button>
-            <Button size="sm" variant="outline" disabled={busy || !ref.revision} onclick={selectedAddress}>{t("selectedBlockAddress")}</Button>
+            <Button size="sm" variant="outline" disabled={templateMode || busy || !ref.revision} onclick={selectedAddress}>{t("selectedBlockAddress")}</Button>
         </div>
         {#if selectedBlockAddress}<label>{t("address")}<input class="copy-address" value={selectedBlockAddress} readonly onfocus={(event) => event.currentTarget.select()} /></label>{/if}
         {#if pickerOpen}
@@ -710,7 +726,7 @@
                 disabled={!canMoveBlock} onPick={moveToTarget} onCancel={() => { movePicker = undefined; }} />
         {/if}
         <TextEditor {mountCollectionEmbed} {mountResourceReference} {mountResourceAttachment} bind:this={textEditor} bind:content editable={!busy && !embedDrafts && !propertyEditing && !locked && !recovery} {labels} {blockLabels} {tableLabels} {slashLabels} {colorLabels} {attachmentLabels} {bookmarkLabels} {outlineLabels} {mathLabels} onOpenExternal={client.openExternal} onFetchBookmarkMetadata={client.linkMetadata}
-            moveToPage={{ label: t("moveBlockToPage"), enabled: canMoveBlock, run: selectMoveTarget }} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
+            moveToPage={{ label: t("moveBlockToPage"), enabled: !templateMode && canMoveBlock, run: selectMoveTarget }} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
             {#snippet collectionPicker(choose, cancel)}
                 <CollectionPicker client={collections} {locale} {choose} {cancel} />
             {/snippet}

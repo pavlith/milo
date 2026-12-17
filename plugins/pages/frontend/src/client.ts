@@ -1,10 +1,12 @@
 import { ownedClient, resourceID, validResourceID, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
 import { parseDocument, serializeDocument, maxDocumentBytes, type RichDocument } from "@milo-platform/editor/document";
-import { checksum } from "./checksum";
+import { templateClient } from "./templates.ts";
+import { sendTransfer } from "./transfer.ts";
+import { owner } from "./identity.ts";
 import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
 import { previewResource, readResourceMedia, liveResourceLinks, referenceMatches, searchResourceFiles, importResourceFile, type ResourceFileFilter, searchResourceReferences, openResourceReference, discoverResourceReferences, type ReferenceProvider } from "@milo-platform/plugin-ui/integrations";
 
-export const owner = "pavlith.document";
+export {owner};
 export type Ref = { id: string; revision: number };
 export type Summary = Ref & { title: string; created: number; updated: number };
 export type Document = Summary & { content: RichDocument };
@@ -22,7 +24,7 @@ export type RecoveryRef = { id: string; token: string };
 export type RecoveryDraft = Ref & RecoveryRef & { title: string; content: RichDocument };
 type RecoveryHeader = Ref & RecoveryRef & { title: string; size: number };
 type RecoveryChunk = RecoveryRef & { offset: number; size: number; data: string };
-const readBytes = 32768, writeBytes = 4096;
+const readBytes = 32768;
 
 export type ReferenceMatch = { uri: string; label: string };
 
@@ -37,12 +39,6 @@ export function documentResource(value: string) {
     return validResourceID(id) && id.length === 32 ? { id, fresh } : undefined;
 }
 
-function encode(bytes: Uint8Array) {
-    let binary = "";
-    for (const byte of bytes) binary += String.fromCharCode(byte);
-    return btoa(binary);
-}
-
 function decode(value: string, expected: number) {
     if (typeof value !== "string" || value.length !== Math.ceil(expected / 3) * 4) throw new Error("Invalid chunk");
     const binary = atob(value);
@@ -53,8 +49,55 @@ function decode(value: string, expected: number) {
 import { recordPageAction, recordPageResource, recordPageID, type RecordPagePlacement } from "./record-page-navigation.ts";
 export type { RecordPagePlacement } from "./record-page-navigation.ts";
 
-export function documentClient(transport: OwnedTransport, dialog = false) {
-    const { query, mutate, open } = ownedClient(owner, transport);
+export function documentClient(transport: OwnedTransport, dialog = false, template?: {collectionId:string;templateId:string}) {
+    const storage=ownedClient(owner,transport);
+    const {open}=storage;
+    let templateCollection: Ref | undefined;
+    async function collectionSnapshot(signal?:AbortSignal) {
+        const value=await storage.query<Summary|null>("collection-get",{id:template!.collectionId},signal);
+        if (!value) throw Error("Collection unavailable");
+        return {id:value.id,revision:value.revision};
+    }
+    async function query<T>(name:string,args:Record<string,unknown>,signal?:AbortSignal):Promise<T> {
+        if (template) {
+            if (name==="read-header") {
+                templateCollection=await collectionSnapshot(signal);
+                return storage.query<T>("template-read-header",{...templateCollection,templateId:template.templateId},signal);
+            }
+            if (name==="read-chunk") return storage.query<T>("template-read-chunk",args,signal);
+            if (name==="page-context") {
+                const collection=await collectionSnapshot(signal);
+                const t=await storage.query<import("./templates").RecordTemplate|null>("template-get",{...collection,templateId:template.templateId},signal);
+                if (!t) return null as T;
+                return {options:{revision:t.revision,icon:t.icon,cover:t.cover,wide:t.wide,small:t.small,favorite:false,locked:false},path:[],treeRevision:0,parent:"",recordId:""} as T;
+            }
+            if (name==="draft-header"||name==="draft-chunk") {
+                const value=await storage.query<Record<string,unknown>|null>(name,{...args,id:"template:"+args.id},signal);
+                return (value?{...value,id:args.id}:null) as T;
+            }
+        }
+        return storage.query<T>(name,args,signal);
+    }
+    async function mutate(name:string,args:Record<string,unknown>) {
+        if (template) {
+            if (name==="page-visit") return;
+            if (name==="draft-discard") return storage.mutate(name,{...args,id:"template:"+args.id});
+            if (name==="write-begin") {
+                if (args.id!==template.templateId||Number(args.revision)<1||!templateCollection) throw Error("Invalid template write");
+                args=args.recovery?{...args,id:"template:"+args.id}:{...args,templateCollection:template.collectionId,collectionRevision:templateCollection.revision};
+            }
+            if (name==="page-options") {
+                const collection=await collectionSnapshot();
+                const t=await storage.query<import("./templates").RecordTemplate|null>("template-get",{...collection,templateId:template.templateId});
+                if (!t||t.revision!==args.revision) throw Error("Template changed");
+                await templateClient(transport).save(collection,{...t,icon:args.icon as string,cover:args.cover as string,wide:args.wide as boolean,small:args.small as boolean});
+                templateCollection=await collectionSnapshot();
+                return;
+            }
+            if (["delete","page-duplicate","block-move","tree-create","tree-move"].includes(name)) throw Error("Unavailable for templates");
+        }
+        return storage.mutate(name,args);
+    }
     const editorResource = async (id: string, signal?: AbortSignal) => {
         if (recordPageID(id) || id.startsWith("new:")) return id;
         if (!validResourceID(id)) throw Error("Invalid page identity");
@@ -66,26 +109,20 @@ export function documentClient(transport: OwnedTransport, dialog = false) {
     const subscribeResource = liveResourceLinks(transport.integrations);
     async function write(ref: Ref, title: string, content: RichDocument, signal?: AbortSignal, recovery = false, previous = "") {
         const bytes = new TextEncoder().encode(serializeDocument(content));
-        const sha256 = await checksum(bytes);
-        const transfer = resourceID();
-        signal?.throwIfAborted();
-        try {
-            await mutate("write-begin", { transfer, ...ref, title, size: bytes.length, sha256, recovery, previous });
-            for (let offset = 0; offset < bytes.length; offset += writeBytes) {
-                signal?.throwIfAborted();
-                await mutate("write-chunk", { transfer, offset, data: encode(bytes.subarray(offset, offset + writeBytes)) });
-            }
-            signal?.throwIfAborted();
-            await mutate("write-commit", { transfer });
-            return transfer;
-        } catch (error) {
-            await mutate("write-cancel", { transfer }).catch(() => {});
-            throw error;
-        }
+        return sendTransfer(mutate,{...ref,title,recovery,previous},bytes,signal);
     }
     return {
         subscribeResource,
         dialog,
+        async copyTemplateDraft(draft:RecoveryDraft,title:string) {
+            if(!template||draft.id!==template.templateId)throw Error("Invalid template draft");
+            const collection=await collectionSnapshot();
+            const current=await storage.query<Summary|null>("template-get",{...collection,templateId:template.templateId});
+            if(!current)throw Error("Missing template");
+            const id=resourceID();
+            await storage.mutate("template-draft-copy",{...collection,templateId:current.id,templateRevision:current.revision,newTemplateId:id,title,token:draft.token});
+            return id;
+        },
         pageContext: (id: string, signal?: AbortSignal) => query<PageContext | null>("page-context", { id }, signal),
         pageParents: (id: string, search: string, after: string, signal?: AbortSignal) => query<{items: PageContext["path"]; next: string}>("page-parents", { id, search, after }, signal),
         pageShortcuts: (kind: "favorite" | "recent" | "draft", signal?: AbortSignal) => query<PageShortcut[]>("page-shortcuts", { kind }, signal),
@@ -132,6 +169,7 @@ export function documentClient(transport: OwnedTransport, dialog = false) {
         moveTreeEntry: ({ id, revision }: Ref, parent: string) => mutate("tree-move", { id, revision, parent }),
         deleteFolder: ({ id, revision }: Ref) => mutate("tree-delete-folder", { id, revision }),
         async open(id: string) {
+            if(template) {if(!validResourceID(id))throw Error("Invalid template identity");return templateClient(transport).open(template.collectionId,id);}
             if (dialog) {
                 const record = recordPageID(id);
                 return openResourceReference(transport.integrations, {owner, type:record ? "record" : "document", id:record ?? id});
@@ -172,7 +210,7 @@ export function documentClient(transport: OwnedTransport, dialog = false) {
                 return;
             }
             if (ref.owner === owner && ref.type === "document" && validResourceID(ref.id)) {
-                const item = await query<Header | null>("read-header", { id: ref.id }, signal);
+                const item = await storage.query<Header | null>("read-header", { id: ref.id }, signal);
                 if (!item || item.id !== ref.id) throw Error("Document unavailable");
                 signal?.throwIfAborted();
                 await open("open", await editorResource(ref.id, signal));

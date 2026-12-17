@@ -1,4 +1,5 @@
 import { ownedClient, resourceID, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
+import { templateClient } from "./templates";
 import { owner, type Ref, type Summary } from "./client";
 
 import { normalizeCellChanges, type PropertyKind, type CellChange, type CellValue } from "./cell-values";
@@ -29,12 +30,13 @@ export type RollupValue = { recordId: string; rollupId: string; value: number | 
 export type RollupPage = { definitions: RollupDefinition[]; values: RollupValue[] };
 export type RecordPage = { items: CollectionRecord[]; next: string };
 export type CellPage = { items: CellChange[]; next: string };
-export type RecordWrite = { id: string; revision: number; title: string; blockId: string };
+export type RecordWrite = { id: string; revision: number; title: string; blockId: string; templateId?:string;templateRevision?:number;changes?:CellChange[] };
 
 // Shared owner-scoped collection transport.
 export function collectionClient(transport: OwnedTransport) {
     const { query, mutate, open } = ownedClient(owner, transport);
     return {
+        templates:templateClient(transport),
         open: (id: string) => open("collection-open", id),
         list: (search = "", after = "", signal?: AbortSignal) =>
             query<CollectionPage>("collection-list", { search, after }, signal),
@@ -97,9 +99,9 @@ export function collectionClient(transport: OwnedTransport) {
         record: (id: string, signal?: AbortSignal) => query<CollectionRecord | null>("record-get", { id }, signal),
         cells: ({ id, revision }: Ref, recordId: string, after = "", signal?: AbortSignal) =>
             query<CellPage>("record-cells", { id, revision, recordId, after }, signal),
-        saveRecord: (collection: Collection, record: RecordWrite, changes: readonly CellChange[] = []) =>
+        saveRecord: (collection: Collection, record: RecordWrite, changes: readonly CellChange[] = record.changes ?? []) =>
             mutate("record-save", { id: collection.id, revision: collection.revision, recordId: record.id,
-                recordRevision: record.revision, title: record.title, blockId: record.blockId,
+                recordRevision: record.revision, title: record.title, blockId: record.blockId,templateId:record.templateId,templateRevision:record.templateRevision,
                 changes: changes.length ? normalizeCellChanges(collection.properties, changes) : [] }),
         removeRecord: ({ id, revision }: Ref, record: Ref) =>
             mutate("record-delete", { id, revision, recordId: record.id, recordRevision: record.revision }),

@@ -6,6 +6,7 @@
     import ModalLayout from "@milo-platform/ui/modal-layout";
     import Sidebar from "./sidebar.svelte";
     import Editor from "./editor.svelte";
+ import TemplatePage from "./template-page.svelte";
     import CollectionEditor from "./collection-editor.svelte";
     import FolderDialog from "./folder-dialog.svelte";
     import { collectionClient } from "./collections";
@@ -49,7 +50,9 @@
                     onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle} onChanged={bridge.dataChanged} onDataChanged={bridge.onDataChanged}
                     onCanonicalize={bridge.canonicalizeResource} onClose={(current) => bridge.closeResource(owner + ".collection-editor", current)} />
             {/key}
-        {:else if bridge.surface.resource}
+        {:else if bridge.surface.id === owner + ".template-editor" && bridge.surface.resource}
+ {#key bridge.surface.resource}<TemplatePage {bridge} {locale} resource={bridge.surface.resource}/>{/key}
+ {:else if bridge.surface.resource}
             {@const resource = bridge.surface.resource}
             {#key resource}
                 <Editor {client} {collections} {locale} {resource} onResourceAnchor={bridge.onResourceAnchor} onDirty={bridge.setResourceDirty} onTitle={bridge.setResourceTitle}
