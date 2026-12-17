@@ -4,6 +4,7 @@
     import { Input } from "@milo-platform/ui/input";
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import CollectionRenderer from "./collection-renderer.svelte";
+    import RecordPageOpenMenu from "./record-page-open-menu.svelte";
     import { ResourceLink } from "@milo-platform/view/resources";
     import type { DocumentClient, RecordPagePlacement } from "./client";
     import RelationPicker from "./relation-picker.svelte";
@@ -194,9 +195,7 @@
                         {/if}
                     {/snippet}
                     {#snippet renderRelation(row, relation)}<Button size="sm" variant="ghost" disabled={locked} onclick={() => editLinks(row,relation)}>{counts[row.id+":"+relation.id] ?? 0} · {t("relationCount")}</Button>{/snippet}
-                    {#snippet rowActions(row)}<Button size="xs" variant="ghost" disabled={locked} onclick={() => void openRecordPage(row)}>{t("recordPageOpen")}</Button>
-    <Button size="xs" variant="ghost" disabled={locked} onclick={() => void openRecordPage(row,"beside")}>{t("recordPageBeside")}</Button>
-    <Button size="xs" variant="ghost" disabled={locked} onclick={() => void openRecordPage(row,"center")}>{t("recordPageCenter")}</Button><Button size="xs" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",row})}>{t("recordDelete")}</Button>{/snippet}
+                    {#snippet rowActions(row)}<RecordPageOpenMenu {locale} size="xs" disabled={locked || documents.dialog} onOpen={(placement) => void openRecordPage(row,placement)} /><Button size="xs" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",row})}>{t("recordDelete")}</Button>{/snippet}
                 </CollectionRenderer>
             </div>
         {:else}<p role="status">{t("viewNoResults")}</p>{/if}

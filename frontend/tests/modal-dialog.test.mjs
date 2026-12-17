@@ -136,3 +136,26 @@ test("Drive uses shared settings controls and modal shell", () => {
         assert.doesNotMatch(source, /<input\b/);
     }
 });
+
+test("Pages record peek routes share the existing editor and host close protection", () => {
+    const manifest = JSON.parse(read("plugins/pages/manifest.json"));
+    const actions = new Map(manifest.contributes.actions.map(action => [action.id,action]));
+    const normal = actions.get("pavlith.document.open");
+    const beside = actions.get("pavlith.document.record-page-beside");
+    const center = actions.get("pavlith.document.record-page-center");
+    assert.equal(beside.editor, normal.editor);
+    assert.equal(beside.editorPlacement, "beside");
+    assert.equal(beside.acceptsArguments, true);
+    assert.equal(center.acceptsArguments, true);
+    assert.equal(manifest.contributes.dialogs.find(dialog => dialog.id === center.dialog).resource,true);
+    const app = read("plugins/pages/frontend/src/app.svelte");
+    assert.match(app, /record-page-dialog"[\s\S]*?<Editor[^>]*\bpeek\b/);
+    assert.match(app, /bridge\.setDialogStatus\(dirty, saving\)/);
+    assert.doesNotMatch(app, /<Dialog\.Root\b/);
+    const editor = read("plugins/pages/frontend/src/editor.svelte");
+    assert.match(editor, /disabled=\{!cleanPage\}[^\n]*client\.open\(ref!\.id\)/);
+    assert.match(editor, /busy \|\| checkpointing \|\| embedDrafts > 0 \|\| propertyEditing\)\)/);
+    for (const path of ["collection-editor.svelte","embedded-collection.svelte"]) {
+        assert.match(read("plugins/pages/frontend/src/"+path), /<RecordPageOpenMenu\b/);
+    }
+});

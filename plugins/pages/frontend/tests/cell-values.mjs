@@ -164,3 +164,11 @@ test("record page reads properties, relations and rollups from one revision", as
     const abort = new AbortController(); abort.abort();
     await assert.rejects(readRecordPageProperties(client,record.id,abort.signal), {name:"AbortError"});
 });
+
+import { recordPageAction } from "../src/record-page-navigation.ts";
+test("record page placement maps to explicit owned surface actions", () => {
+    assert.equal(recordPageAction("full"),"open");
+    assert.equal(recordPageAction("beside"),"record-page-beside");
+    assert.equal(recordPageAction("center"),"record-page-center");
+    assert.throws(() => recordPageAction("other"), /Invalid record page placement/);
+});

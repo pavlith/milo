@@ -48,7 +48,8 @@ function decode(value: string, expected: number) {
     return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
 
-export type RecordPagePlacement = "full" | "beside" | "center";
+import { recordPageAction, type RecordPagePlacement } from "./record-page-navigation.ts";
+export type { RecordPagePlacement } from "./record-page-navigation.ts";
 
 export function documentClient(transport: OwnedTransport, dialog = false) {
     const { query, mutate, open } = ownedClient(owner, transport);
@@ -75,6 +76,7 @@ export function documentClient(transport: OwnedTransport, dialog = false) {
     }
     return {
         subscribeResource,
+        dialog,
         pageContext: (id: string, signal?: AbortSignal) => query<PageContext | null>("page-context", { id }, signal),
         pageParents: (id: string, search: string, after: string, signal?: AbortSignal) => query<{items: PageContext["path"]; next: string}>("page-parents", { id, search, after }, signal),
         pageShortcuts: (kind: "favorite" | "recent" | "draft", signal?: AbortSignal) => query<PageShortcut[]>("page-shortcuts", { kind }, signal),
@@ -121,12 +123,12 @@ export function documentClient(transport: OwnedTransport, dialog = false) {
         moveTreeEntry: ({ id, revision }: Ref, parent: string) => mutate("tree-move", { id, revision, parent }),
         deleteFolder: ({ id, revision }: Ref) => mutate("tree-delete-folder", { id, revision }),
         open: (id: string) => dialog
-            ? openResourceReference(transport.integrations, {owner, type:"document", id}).then(() => {})
+            ? openResourceReference(transport.integrations, {owner, type:"document", id})
             : open("open", id),
         openRecordPage: (id: string, placement: RecordPagePlacement = "full") => {
             if (!validResourceID(id)) throw Error("Invalid record page");
-            if (dialog) return openResourceReference(transport.integrations, {owner, type:"document", id}).then(() => {});
-            return open(placement === "beside" ? "record-page-beside" : placement === "center" ? "record-page-center" : "open", id);
+            if (dialog) return openResourceReference(transport.integrations, {owner, type:"document", id});
+            return open(recordPageAction(placement), id);
         },
         async openBlock(documentId: string, blockId: string) {
             if (!validResourceID(documentId) || !validResourceID(blockId)) throw Error("Invalid block");

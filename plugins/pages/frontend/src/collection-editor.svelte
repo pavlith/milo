@@ -9,6 +9,7 @@
     import EmbedLocations from "./collection-embed-locations.svelte";
     import ViewOptions from "./collection-view-options.svelte";
     import CollectionRenderer from "./collection-renderer.svelte";
+    import RecordPageOpenMenu from "./record-page-open-menu.svelte";
     import { ResourceLink } from "@milo-platform/view/resources";
     import { resourceID, validResourceID } from "@milo-platform/plugin-ui/workspace";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
@@ -532,9 +533,7 @@
     <Button size="sm" variant="ghost" disabled={locked} aria-label={row.title+" · "+relation.name+" · "+t("relationCount")} onclick={() => editLinks(row,relation)}>{(linked ? linkedCounts : counts)[row.id+":"+relation.id] ?? 0} · {t("relationCount")}</Button>
 {/snippet}
 {#snippet rowActions(row: CollectionRow)}
-    <Button size="sm" variant="ghost" disabled={locked} onclick={() => void openRecordPage(row)}>{t("recordPageOpen")}</Button>
-    <Button size="sm" variant="ghost" disabled={locked} onclick={() => void openRecordPage(row,"beside")}>{t("recordPageBeside")}</Button>
-    <Button size="sm" variant="ghost" disabled={locked} onclick={() => void openRecordPage(row,"center")}>{t("recordPageCenter")}</Button>
+    <RecordPageOpenMenu {locale} size="sm" disabled={locked} onOpen={(placement) => void openRecordPage(row,placement)} />
     {#if linkedRecordID !== row.id}<Button size="sm" variant="ghost" disabled={locked} onclick={() => { linkedRecordID = row.id; }}>{t("relationOpen")}</Button>{/if}
     {#if row.blockId}<Button size="sm" variant="ghost" disabled={busy} onclick={() => openBlock(row)}>{t("openBlock")}</Button>{/if}
     <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",target:"record",row})}>{t("recordDelete")}</Button>

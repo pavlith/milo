@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onMount, untrack, mount, unmount, getAllContexts } from "svelte";
+    import { onMount, untrack, mount, unmount, getAllContexts, tick } from "svelte";
     import EmbeddedCollection from "./embedded-collection.svelte";
     import CollectionPicker from "./collection-picker.svelte";
     import AttachmentImport from "./attachment-import.svelte";
@@ -165,6 +165,8 @@
             checkpointToken = "";
             recovery = null;
             onChanged();
+            // A committed recovery copy can hand off only after the modal is clean.
+            if (peek) { busy = false; await tick(); }
             await client.open(id);
         } catch { experienceFailed = true; }
         finally { if (alive) busy = false; }
