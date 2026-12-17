@@ -55,9 +55,25 @@ export class WorkbenchState {
     get active() {
         return this.current.active;
     }
-    view = $state<string | null>('Explorer');
-    auxiliary = $state<string | null>(null);
-    panel = $state(false);
+    readonly layout = new Layout(this);
+    get view(): string | null {
+        return this.layout.primaryView;
+    }
+    set view(value: string | null) {
+        this.layout.primaryView = value;
+    }
+    get auxiliary(): string | null {
+        return this.layout.secondaryView;
+    }
+    set auxiliary(value: string | null) {
+        this.layout.secondaryView = value;
+    }
+    get panel(): boolean {
+        return this.layout.panelVisible;
+    }
+    set panel(value: boolean) {
+        this.layout.panelVisible = value;
+    }
     panelTab = $state('Output');
     maximized = $state(false);
     palette = $state(false);
@@ -81,7 +97,6 @@ export class WorkbenchState {
 
     activity = new ActivityBar(this);
     notifications = new Notifications(this);
-    layout = new Layout(this);
     saving = $state(false);
     search = new Search(this.events);
     prefs = new Preferences((previous, next) => this.events.emit('locale', previous, next));

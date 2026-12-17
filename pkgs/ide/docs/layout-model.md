@@ -18,3 +18,25 @@ Verification: standalone TypeScript strict compilation and 13 smoke assertions
 passed in an isolated environment. Five Vitest cases are included; the full
 workspace install, Vitest suite, Svelte check and browser acceptance were not
 run in this environment. No existing IDE04 work is modified by this change.
+
+## IDE06a.2 — reactive shell migration (partial)
+
+LayoutRuntime now owns the versioned logical shell per Workbench. Its raw
+snapshot is replaced only after validation. The current Layout facade delegates
+primary/secondary sidebar visibility, bottom panel visibility and sidebar order
+to that runtime. WorkbenchState's existing view, auxiliary and panel properties
+delegate to Layout; selected view IDs remain separate from visibility. Derived
+boolean selectors avoid unnecessary notifications for unrelated changes.
+
+The existing renderer and its PaneForge calls are unchanged. shellSnapshot()
+is diagnostic only: sizes are initial logical defaults, editor groups are
+represented by a single region, and maximized mode, active views, measured
+sizes and host persistence are not yet serialized. No second mutable public
+layout API is introduced; the runtime stays private to Layout. IDE06a.2 is
+partial until remaining layout state and rendering are migrated.
+
+Strict standalone TypeScript compilation of model, operations and runtime
+passed. 18 Node smoke assertions passed using a plain identity shim for
+$state.raw (not Svelte compilation or reactive testing). Five Vitest cases
+were added, including Workbench integration and editor identity checks; the
+full workspace suite, Svelte check and browser tests were not run here.

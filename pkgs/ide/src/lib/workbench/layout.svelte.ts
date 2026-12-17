@@ -1,5 +1,6 @@
 import type { PaneGroup } from 'paneforge';
 import type { WorkbenchState } from './state.svelte';
+import { LayoutRuntime } from '../layout/runtime.svelte';
 
 export type PaneSize = number | string;
 export type Direction = 'horizontal' | 'vertical';
@@ -35,7 +36,46 @@ export class Layout {
     outerElement?: HTMLElement | null;
     innerElement?: HTMLElement | null;
     groupsElement?: HTMLElement | null;
-    position = $state<'left' | 'right'>('left');
+    private readonly runtime = new LayoutRuntime();
+    private selectedPrimary = $state('Explorer');
+    private selectedSecondary = $state('Settings');
+    private primaryVisible = $derived(!this.runtime.isHidden('primary-sidebar'));
+    private secondaryVisible = $derived(!this.runtime.isHidden('secondary-sidebar'));
+    private bottomVisible = $derived(!this.runtime.isHidden('bottom-panel'));
+    private sidebarPosition = $derived(this.runtime.childIds('workbench')[0] === 'primary-sidebar' ? 'left' as const : 'right' as const);
+
+    get position(): 'left' | 'right' {
+        return this.sidebarPosition;
+    }
+    set position(value: 'left' | 'right') {
+        this.runtime.reorder('workbench', value === 'left'
+            ? ['primary-sidebar', 'main', 'secondary-sidebar']
+            : ['main', 'primary-sidebar', 'secondary-sidebar']);
+    }
+    get primaryView(): string | null {
+        return this.primaryVisible ? this.selectedPrimary : null;
+    }
+    set primaryView(value: string | null) {
+        if (value !== null) this.selectedPrimary = value;
+        this.runtime.setHidden('primary-sidebar', value === null);
+    }
+    get secondaryView(): string | null {
+        return this.secondaryVisible ? this.selectedSecondary : null;
+    }
+    set secondaryView(value: string | null) {
+        if (value !== null) this.selectedSecondary = value;
+        this.runtime.setHidden('secondary-sidebar', value === null);
+    }
+    get panelVisible(): boolean {
+        return this.bottomVisible;
+    }
+    set panelVisible(value: boolean) {
+        this.runtime.setHidden('bottom-panel', !value);
+    }
+    /** Logical shell only. Not a complete or durable Workbench snapshot. */
+    shellSnapshot() {
+        return this.runtime.snapshot();
+    }
     constructor(private bench: WorkbenchState) {}
     get container() {
         return this.bench.container ?? null;
