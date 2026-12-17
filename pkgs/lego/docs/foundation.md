@@ -29,3 +29,11 @@ npm run build
 ```
 
 The root pnpm workspace integration needs a regenerated lockfile before it can be considered verified.
+
+## IDE03a — runtime and lifetime
+
+- Introduce canonical `createWorkbench`, `WorkbenchRuntime`, `WorkbenchAPI`, `useWorkbench` and `provideWorkbench`.
+- Expose an instance-owned cancellation signal and cleanup registration.
+- Use per-extension scopes for rollback and unload; existing synchronous activation is preserved.
+- Migrate demo, provider, workbench, localization and command UI to canonical APIs.
+- Keep deprecated aliases only as migration scaffolding; remove them after consumer audit, along with redundant controller and global event layers.

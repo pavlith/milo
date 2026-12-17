@@ -1,5 +1,5 @@
 import type { Extension } from '../extensions/contributions.svelte';
-import type { Molecule } from '../core/api';
+import type { WorkbenchAPI } from '../core/api';
 export interface Document {
     path: string;
     value: string;
@@ -14,7 +14,7 @@ export interface Workspace {
     defaultLocale?: string;
     settings?: Partial<import('../settings/preferences.svelte').Settings>;
 
-    beforeLoad?: (molecule: Molecule) => void;
+    beforeLoad?: (api: WorkbenchAPI) => void;
 
     // Host controls persistence for structural changes.
     change?: (change: WorkspaceChange) => void | Promise<void>;

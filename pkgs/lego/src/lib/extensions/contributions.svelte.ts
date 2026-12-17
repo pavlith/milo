@@ -1,6 +1,7 @@
 import { normalizeLocale, type ILocale } from '../i18n/locale';
 import type { Component } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import { Lifetime } from '../core/lifetime';
 import type { Document } from '../workspace/documents';
 import type { Group } from '../editor/group.svelte';
 import type { WorkbenchState } from '../workbench/state.svelte';
@@ -27,6 +28,10 @@ export interface EditorView {
     accepts: (file: Document) => boolean;
     component: Component<{ bench: WorkbenchState; group: Group; file: Document }>;
 }
+export interface ExtensionLifetime {
+    readonly signal: AbortSignal;
+    onDispose(cleanup: () => void): () => void;
+}
 export interface Extension {
     id: string;
     name?: string;
@@ -48,7 +53,7 @@ export interface Extension {
     dispose?: () => void;
     views?: View[];
     editors?: EditorView[];
-    activate?: (bench: WorkbenchState) => void | (() => void);
+    activate?: (bench: WorkbenchState, lifetime: ExtensionLifetime) => void | (() => void);
 }
 export interface Problem {
     file?: Document;
@@ -100,27 +105,22 @@ export class Contributions {
     private disposers = new Map<string, () => void>();
 
     load(ext: Extension, bench: WorkbenchState) {
+        if (bench.lifetime.disposed) throw Error('Workbench has been disposed');
         if (this.disposers.has(ext.id)) throw Error('Duplicate extension: ' + ext.id);
         if (ext.disable || [...this.filters].some((filter) => filter(ext))) return;
         this.pending.delete(ext.id);
-        const cleanups: (() => void)[] = [];
+        const scope = new Lifetime((error) => bench.notify(String(error)));
         const register = <T extends { id: string }>(target: Map<string, T>, item: T) => {
             if (target.has(item.id)) throw Error('Duplicate contribution: ' + item.id);
             target.set(item.id, item);
-            cleanups.push(() => {
+            scope.add(() => {
                 if (target.get(item.id) === item) target.delete(item.id);
             });
         };
         const dispose = () => {
             this.disposers.delete(ext.id);
             this.loaded.delete(ext.id);
-            for (const cleanup of cleanups.splice(0).reverse()) {
-                try {
-                    cleanup();
-                } catch (error) {
-                    bench.notify(String(error));
-                }
-            }
+            scope.dispose();
         };
         this.disposers.set(ext.id, dispose);
         this.loaded.set(ext.id, ext);
@@ -128,21 +128,21 @@ export class Contributions {
             for (const locale of ext.contributes?.languages ?? []) {
                 if (bench.prefs.packs.get(locale.id) === locale) continue;
                 register(bench.prefs.packs, normalizeLocale(locale));
-                cleanups.push(() => {
+                scope.add(() => {
                     if (bench.prefs.locale === locale.id) bench.prefs.locale = 'en';
                 });
             }
             for (const theme of ext.contributes?.themes ?? []) {
                 if (bench.themes.registry.get(theme.id) === theme) continue;
                 register(bench.themes.registry, theme);
-                cleanups.push(() => {
+                scope.add(() => {
                     if (bench.prefs.theme === theme.id) bench.prefs.theme = 'vs-dark';
                 });
             }
             for (const theme of ext.contributes?.iconThemes ?? []) {
                 if (bench.icons.registry.get(theme.id) === theme) continue;
                 register(bench.icons.registry, theme);
-                cleanups.push(() => {
+                scope.add(() => {
                     if (bench.icons.current === theme.id) bench.icons.setTheme('vs-minimal');
                 });
             }
@@ -156,16 +156,19 @@ export class Contributions {
                 )
                     throw Error('Reserved view: ' + view.id);
                 register(this.views, view);
-                cleanups.push(() => {
+                scope.add(() => {
                     if (bench.view === view.id) bench.view = 'Explorer';
                     if (bench.auxiliary === view.id) bench.auxiliary = null;
                     if (bench.panelTab === view.id) bench.panelTab = 'Output';
                 });
             }
             for (const editor of ext.editors ?? []) register(this.editors, editor);
-            if (ext.dispose) cleanups.push(() => ext.dispose?.());
-            const stop = ext.activate?.(bench);
-            if (stop) cleanups.push(stop);
+            if (ext.dispose) scope.add(() => ext.dispose?.());
+            const stop = ext.activate?.(bench, {
+                signal: scope.signal,
+                onDispose: (cleanup) => scope.add(cleanup),
+            });
+            if (stop) scope.add(stop);
         } catch (error) {
             dispose();
             throw error;

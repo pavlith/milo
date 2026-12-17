@@ -14,7 +14,7 @@ export const examples: Extension[] = [
                 id: 'menu.dataSync',
                 menu: 'File',
                 title: 'Data synchronization',
-                run: (bench) => bench.molecule.sidebar.setActive('data-sync'),
+                run: (bench) => bench.api.sidebar.setActive('data-sync'),
             },
             {
                 id: 'QuickOpenFile',
@@ -33,7 +33,7 @@ export const examples: Extension[] = [
                 id: 'rotateGroups',
                 title: 'Rotate editor groups',
                 run: (bench) =>
-                    bench.molecule.layout.setEditorGroupDirection((old) =>
+                    bench.api.layout.setEditorGroupDirection((old) =>
                         old === 'vertical' ? 'horizontal' : 'vertical'
                     ),
             },
@@ -45,12 +45,12 @@ export const examples: Extension[] = [
             { id: 'playground', area: 'sidebar', title: 'Extension examples', component: Playground },
         ],
         activate(bench) {
-            const stop = bench.molecule.editor.onOpenTab((file) =>
-                bench.molecule.panel.appendOutput('Opened ' + file.path)
+            const stop = bench.api.editor.onOpenTab((file) =>
+                bench.api.panel.appendOutput('Opened ' + file.path)
             );
             return () => {
                 stop();
-                bench.molecule.problems.remove('example');
+                bench.api.problems.remove('example');
             };
         },
     },

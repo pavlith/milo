@@ -1,9 +1,10 @@
 // Public entry points for Svelte and imperative hosts.
 export { default as Workbench } from './workbench/Workbench.svelte';
 export { WorkbenchState } from './workbench/state.svelte';
-export { create, Instance, type Config } from './core/provider';
-export { getMolecule } from './core/context';
-export { createServices, type Molecule } from './core/api';
+export { createWorkbench, WorkbenchRuntime, create, Instance, type Config } from './core/provider';
+export { useWorkbench, provideWorkbench, getMolecule } from './core/context';
+export { createWorkbenchAPI, type WorkbenchAPI, createServices, type Molecule } from './core/api';
+export { Lifetime } from './core/lifetime';
 export { Events, type WorkbenchEvents } from './core/events';
 export { language, type Workspace, type WorkspaceChange, type Document } from './workspace/documents';
 
@@ -22,6 +23,7 @@ export {
     Contributions,
     type Command,
     type Extension,
+    type ExtensionLifetime,
     type View,
     type EditorView,
     type Problem,

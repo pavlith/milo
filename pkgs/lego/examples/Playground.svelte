@@ -2,7 +2,7 @@
     import type { WorkbenchState } from '../src/lib';
     import { Button } from '../src/lib/components/ui/button';
     let { bench }: { bench: WorkbenchState } = $props();
-    const api = $derived(bench.molecule);
+    const api = $derived(bench.api);
     function toggleProblem() {
         const file = bench.active;
         if (bench.problemSources.has('example')) api.problems.remove('example');

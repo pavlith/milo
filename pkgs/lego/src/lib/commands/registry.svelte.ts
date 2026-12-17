@@ -50,7 +50,7 @@ export class Commands {
             );
             return { id: name, title: t('menu.' + name.toLowerCase()), items: [...builtins, ...extras] };
         };
-        const layout = b.molecule.layout;
+        const layout = b.api.layout;
         return [
             menu('File', [
                 c(ids.MENU_FILE_OPEN, t('menu.open'), () => this.pick?.(false), 'Ctrl+O'),
@@ -61,7 +61,7 @@ export class Commands {
                 c('save', 'Save', () => b.save(), 'Ctrl+S'),
                 c('saveAll', t('sidebar.explore.saveAll'), () => b.saveAll(), 'Ctrl+Shift+S'),
                 c(ids.EDITOR_MENU_CLOSE, t('editor.close'), () => b.active && b.requestClose(b.active)),
-                c(ids.EDITOR_MENU_CLOSE_ALL, t('editor.closeAll'), () => b.molecule.editor.closeAll()),
+                c(ids.EDITOR_MENU_CLOSE_ALL, t('editor.closeAll'), () => b.api.editor.closeAll()),
                 c('settings.json', 'Edit settings.json', () => b.openSettings()),
                 c(
                     ids.ACTION_QUICK_ACCESS_SETTINGS,

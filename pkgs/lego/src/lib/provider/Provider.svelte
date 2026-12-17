@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount, untrack, type Snippet } from 'svelte';
-    import { create, type Config, type Instance } from '../core/provider';
-    import { provideMolecule } from '../core/context';
+    import { createWorkbench, type Config, type WorkbenchRuntime } from '../core/provider';
+    import { provideWorkbench } from '../core/context';
 
     let {
         config,
@@ -9,12 +9,12 @@
         children,
     }: {
         config?: Config;
-        instance?: Instance;
-        children?: Snippet<[Instance]>;
+        instance?: WorkbenchRuntime;
+        children?: Snippet<[WorkbenchRuntime]>;
     } = $props();
 
-    const app = untrack(() => instance ?? create(config));
-    provideMolecule(app.molecule);
+    const app = untrack(() => instance ?? createWorkbench(config));
+    provideWorkbench(app.api);
     let target: HTMLDivElement;
     onMount(() => {
         app.render(target);

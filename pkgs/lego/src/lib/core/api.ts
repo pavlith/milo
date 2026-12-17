@@ -8,9 +8,11 @@ import { createExtensionServices } from '../extensions/extension-api';
 import { createViewServices } from '../workbench/view-api';
 import { createLocaleService } from '../settings/locale-api';
 
-export function createServices(bench: WorkbenchState) {
+export function createWorkbenchAPI(bench: WorkbenchState) {
     const { resolve, ...editorServices } = createEditorServices(bench);
     return {
+        signal: bench.lifetime.signal,
+        onDispose: (cleanup: () => void) => bench.lifetime.add(cleanup),
         ...editorServices,
         ...createExtensionServices(bench),
         ...createViewServices(bench),
@@ -32,4 +34,9 @@ export function createServices(bench: WorkbenchState) {
         i18n: createLocaleService(bench),
     };
 }
-export type Molecule = ReturnType<typeof createServices>;
+export type WorkbenchAPI = ReturnType<typeof createWorkbenchAPI>;
+
+/** @deprecated Use createWorkbenchAPI. */
+export const createServices = createWorkbenchAPI;
+/** @deprecated Use WorkbenchAPI. */
+export type Molecule = WorkbenchAPI;

@@ -44,17 +44,17 @@ export const ExtendsEditorTree = feature(
 );
 export const ExtendsActivityBar = feature(
     'ExtendsActivityBar',
-    action(ids.ACTIVITY_BAR_GLOBAL_SETTINGS, (b) => b.controllers.auxiliary.onClick('Settings')),
+    action(ids.ACTIVITY_BAR_GLOBAL_SETTINGS, (b) => (b.auxiliary = 'Settings')),
     action(ids.CONTEXT_MENU_HIDE, (b) => b.layout.setActivityBar(true)),
-    action(ids.CONTEXT_MENU_EXPLORER, (b) => b.controllers.activityBar.onClick('Explorer')),
-    action(ids.CONTEXT_MENU_SEARCH, (b) => b.controllers.activityBar.onClick('Search'))
+    action(ids.CONTEXT_MENU_EXPLORER, (b) => b.activity.toggleBar('Explorer')),
+    action(ids.CONTEXT_MENU_SEARCH, (b) => b.activity.toggleBar('Search'))
 );
 export const ExtendsExplorer = feature(
     'ExtendsExplorer',
     action(ids.ACTION_QUICK_CREATE_FILE, (b) => b.explorer.create(false)),
     action(ids.ACTION_QUICK_CREATE_FOLDER, (b) => b.explorer.create(true)),
     action(ids.EDITOR_MENU_SHOW_OPENEDITORS, (b) => {
-        b.controllers.sidebar.setActive('Explorer');
+        (b.view = 'Explorer');
         b.explorer.hidden.delete(ids.EDITOR_PANEL_ID);
         b.explorer.expanded.add(ids.EDITOR_PANEL_ID);
     })

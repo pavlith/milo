@@ -6,14 +6,14 @@ import type { PaneSize } from '../workbench/layout.svelte';
 export class EditorController extends Controller {
     onSelectTab = (file: Document, group = this.bench.current) => this.bench.open(file, group);
     onCloseTab = (file: Document, group = this.bench.current) => this.bench.requestClose(file, group);
-    onCloseAll = (group = this.bench.current) => this.bench.molecule.editor.closeAll(group);
-    onCloseSaved = (group = this.bench.current) => this.bench.molecule.editor.closeSaved(group);
+    onCloseAll = (group = this.bench.current) => this.bench.api.editor.closeAll(group);
+    onCloseSaved = (group = this.bench.current) => this.bench.api.editor.closeSaved(group);
     onCloseOther = (file: Document, group = this.bench.current) =>
-        this.bench.molecule.editor.closeOther(file, group);
+        this.bench.api.editor.closeOther(file, group);
     onCloseToLeft = (file: Document, group = this.bench.current) =>
-        this.bench.molecule.editor.closeToLeft(file, group);
+        this.bench.api.editor.closeToLeft(file, group);
     onCloseToRight = (file: Document, group = this.bench.current) =>
-        this.bench.molecule.editor.closeToRight(file, group);
+        this.bench.api.editor.closeToRight(file, group);
     onMoveTab = (file: Document, source: Group | undefined, destination: Group, index: number) =>
         this.bench.moveTab(file, source, destination, index);
     onPaneSizeChange = (sizes: PaneSize[]) => this.bench.layout.setGroupSplitSize(sizes);
@@ -31,7 +31,7 @@ export class EditorTreeController extends Controller {
     onSelect = (file: Document, group: Group) => this.bench.open(file, group);
     onClose = (file: Document, group: Group) => this.bench.requestClose(file, group);
     onSaveGroup = (group?: Group) => this.bench.saveAll(group);
-    onCloseGroup = (group: Group) => this.bench.molecule.editor.closeAll(group);
+    onCloseGroup = (group: Group) => this.bench.api.editor.closeAll(group);
     onContextMenu = (item: Command, file: Document, group: Group) =>
         this.bench.commands.run(item, file, group);
 }

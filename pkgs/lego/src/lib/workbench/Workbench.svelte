@@ -8,7 +8,7 @@
     import { Button } from '../components/ui/button';
     import * as Split from '../components/ui/resizable';
     import { Editors, monaco } from '../editor/monaco';
-    import { provideMolecule } from '../core/context';
+    import { provideWorkbench } from '../core/context';
     import type { WorkbenchState } from './state.svelte';
     import EditorGroup from '../editor/EditorGroup.svelte';
     import Sidebar from './chrome/Sidebar.svelte';
@@ -19,17 +19,20 @@
     import Model from '../editor/DocumentModel.svelte';
 
     let { bench }: { bench: WorkbenchState } = $props();
-    const editors = new Editors(untrack(() => bench));
+    const editors = new Editors(untrack(() => {
+        if (bench.lifetime.disposed) throw Error('Workbench has been disposed');
+        return bench;
+    }));
     const t = (key: string) => bench.prefs.t(key);
     let container: HTMLElement;
     let outer = $state.raw<PaneGroup>();
     let inner = $state.raw<PaneGroup>();
     let groups = $state.raw<PaneGroup>();
 
-    provideMolecule(editors.bench.molecule);
+    provideWorkbench(editors.bench.api);
     untrack(() => {
         bench.editors = editors;
-        bench.workspace.beforeLoad?.(bench.molecule);
+        bench.workspace.beforeLoad?.(bench.api);
         bench.controllers.extension.initView();
     });
     $effect(() => {
@@ -42,7 +45,7 @@
         bench.container = container;
         bench.extensions.initialized = true;
         if (document.activeElement === document.body) container.focus({ preventScroll: true });
-        bench.controllers.layout.onWorkbenchDidMount(container);
+        bench.events.emit('ready', container);
         return () => {
             listener.dispose();
             bench.disposeRegistrations();

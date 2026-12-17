@@ -2,22 +2,26 @@ import { mount, unmount } from 'svelte';
 import Workbench from '../workbench/Workbench.svelte';
 import { WorkbenchState } from '../workbench/state.svelte';
 import { type Workspace } from '../workspace/documents';
-import type { Molecule } from './api';
+import type { WorkbenchAPI } from './api';
 
 export type Config = Partial<Workspace>;
-export class Instance {
+export class WorkbenchRuntime {
     readonly bench: WorkbenchState;
-    readonly molecule: Molecule;
+    readonly api: WorkbenchAPI;
+    /** @deprecated Use api. */
+    get molecule() {
+        return this.api;
+    }
     private cleanup?: () => Promise<void>;
     private disposed = false;
     private disposing?: Promise<void>;
     private mounting = false;
-    private beforeInit = new Set<(api: Molecule) => void>();
-    private beforeLoad = new Set<(api: Molecule) => void>();
+    private beforeInit = new Set<(api: WorkbenchAPI) => void>();
+    private beforeLoad = new Set<(api: WorkbenchAPI) => void>();
     constructor(config: Config = {}) {
         this.bench = new WorkbenchState({
             ...config,
-            name: config.name ?? 'Lego IDE',
+            name: config.name ?? 'IDE',
             files: config.files ?? [],
             beforeLoad: (api) => {
                 config.beforeLoad?.(api);
@@ -25,25 +29,25 @@ export class Instance {
                 this.beforeLoad.clear();
             },
         });
-        this.molecule = this.bench.molecule;
+        this.api = this.bench.api;
     }
     getConfig() {
         return { ...this.bench.workspace };
     }
-    onBeforeInit(listener: (api: Molecule) => void) {
+    onBeforeInit(listener: (api: WorkbenchAPI) => void) {
         this.beforeInit.add(listener);
         return () => this.beforeInit.delete(listener);
     }
-    onBeforeLoad(listener: (api: Molecule) => void) {
+    onBeforeLoad(listener: (api: WorkbenchAPI) => void) {
         this.beforeLoad.add(listener);
         return () => this.beforeLoad.delete(listener);
     }
     render(target: HTMLElement) {
-        if (this.disposed || this.cleanup || this.mounting)
+        if (this.disposed || this.bench.lifetime.disposed || this.cleanup || this.mounting)
             throw Error('This instance has already been mounted or disposed');
         this.mounting = true;
         try {
-            for (const listener of this.beforeInit) listener(this.molecule);
+            for (const listener of this.beforeInit) listener(this.api);
             this.beforeInit.clear();
             if (this.disposed) throw Error('This instance was disposed during initialization');
             const app = mount(Workbench, { target, props: { bench: this.bench } });
@@ -69,10 +73,15 @@ export class Instance {
     }
 }
 
-export function create(config?: Config): Instance;
-export function create(target: HTMLElement, workspace: Workspace): Instance;
-export function create(targetOrConfig: HTMLElement | Config = {}, workspace?: Workspace) {
+export function createWorkbench(config?: Config): WorkbenchRuntime;
+export function createWorkbench(target: HTMLElement, workspace: Workspace): WorkbenchRuntime;
+export function createWorkbench(targetOrConfig: HTMLElement | Config = {}, workspace?: Workspace) {
     if (typeof HTMLElement !== 'undefined' && targetOrConfig instanceof HTMLElement)
-        return new Instance(workspace).render(targetOrConfig);
-    return new Instance(targetOrConfig as Config);
+        return new WorkbenchRuntime(workspace).render(targetOrConfig);
+    return new WorkbenchRuntime(targetOrConfig as Config);
 }
+
+/** @deprecated Use WorkbenchRuntime. */
+export { WorkbenchRuntime as Instance };
+/** @deprecated Use createWorkbench. */
+export const create = createWorkbench;

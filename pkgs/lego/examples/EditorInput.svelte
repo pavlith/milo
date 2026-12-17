@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { getMolecule } from '../src/lib';
-    const molecule = getMolecule();
-    let file = $derived(molecule.editor.getState().current.active);
+    import { useWorkbench } from '../src/lib';
+    const api = useWorkbench();
+    let file = $derived(api.editor.getState().current.active);
 </script>
 
 {#if file}

@@ -17,7 +17,7 @@
     </Context.Trigger>
     <Context.Content>
         {#each bar.items as item (item.id)}
-            <Context.Item onSelect={() => bench.controllers.activityBar.onContextMenuClick(item.id)}>
+            <Context.Item onSelect={() => bench.activity.toggleContextMenuChecked(item.id)}>
                 {#if !bar.hidden.has(item.id)}<Check size={14} />{/if}{item.title}
             </Context.Item>
         {/each}

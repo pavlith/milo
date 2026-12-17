@@ -71,7 +71,7 @@
         {:else}
             <Menu.Item
                 disabled={item.disabled}
-                onSelect={() => bench.controllers.menuBar.onSelect(item)}
+                onSelect={() => bench.commands.run(item)}
             >
                 {item.title}<Menu.Shortcut>{bench.commands.keybindings.shortcut(item)}</Menu.Shortcut>
             </Menu.Item>
@@ -95,7 +95,7 @@
     bind:query={filter}
     title={t('menu.commandPalette')}
     items={matches}
-    select={(item) => bench.controllers.menuBar.onSelect(item)}
+    select={(item) => bench.commands.run(item)}
     empty="No matching commands"
 >
     {#snippet row(item)}{item.title}<kbd>{bench.commands.keybindings.shortcut(item)}</kbd>{/snippet}

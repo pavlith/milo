@@ -19,7 +19,7 @@
             size="icon-xs"
             variant="ghost"
             aria-label="Close settings"
-            onclick={() => bench.controllers.auxiliary.onClick(null)}
+            onclick={() => (bench.auxiliary = null)}
         >
             <X />
         </Button>

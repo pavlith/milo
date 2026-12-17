@@ -15,7 +15,8 @@ import { Commands } from '../commands/registry.svelte';
 import { Explorer } from '../explorer/state.svelte';
 import type { Editors } from '../editor/monaco';
 import { Events } from '../core/events';
-import { createServices, type Molecule } from '../core/api';
+import { createWorkbenchAPI, type WorkbenchAPI } from '../core/api';
+import { Lifetime } from '../core/lifetime';
 import { SvelteMap } from 'svelte/reactivity';
 import { Contributions, type Problem } from '../extensions/contributions.svelte';
 import { Preferences } from '../settings/preferences.svelte';
@@ -54,6 +55,7 @@ export class WorkbenchState {
     maximized = $state(false);
     palette = $state(false);
     output = $state<string[]>([]);
+    readonly lifetime = new Lifetime((error) => this.output.push(String(error)));
     modelProblems = new SvelteMap<Document, Problem[]>();
     problemSources = new SvelteMap<string, Problem[]>();
     problems = $derived([...this.modelProblems.values(), ...this.problemSources.values()].flat());
@@ -81,7 +83,11 @@ export class WorkbenchState {
     commands = new Commands(this);
     builtin = new Builtin(this);
     readonly controllers: Controllers = createControllers(this);
-    readonly molecule: Molecule;
+    readonly api: WorkbenchAPI;
+    /** @deprecated Use api. */
+    get molecule() {
+        return this.api;
+    }
     get query() {
         return this.search.query;
     }
@@ -95,15 +101,16 @@ export class WorkbenchState {
         this.prefs.locale = workspace.defaultLocale ?? 'en';
         this.prefs.update(workspace.settings ?? {});
         this.storage = new WorkspaceFiles(workspace);
-        this.molecule = createServices(this);
+        this.api = createWorkbenchAPI(this);
+        this.lifetime.add(() => this.events.clear());
+        this.lifetime.add(() => this.quickAccess.dispose());
+        this.lifetime.add(() => this.dialogs.dispose());
+        this.lifetime.add(() => this.extensions.dispose());
         if (this.files.length) this.open(this.files[0]);
     }
     /** Release instance-owned registrations, including those created before mounting. */
     disposeRegistrations() {
-        this.extensions.dispose();
-        this.dialogs.dispose();
-        this.quickAccess.dispose();
-        this.events.clear();
+        this.lifetime.dispose();
     }
 
     addDocument(file: Document) {
