@@ -117,3 +117,13 @@ type DeleteCollectionRequest struct {
 	Revision     int64  `json:"revision"`
 	Confirm      bool   `json:"confirm"`
 }
+
+// SchemaMigrationRequest explicitly authorizes per-field conversion/deletion.
+// Preview executes the same validation in a rolled-back transaction.
+type SchemaMigrationRequest struct {
+	ReplaceSchemaRequest
+	ConvertFields []string     `json:"convertFields,omitempty"`
+	DropFields    []string     `json:"dropFields,omitempty"`
+	Backfill      RecordValues `json:"backfill,omitempty"`
+	Preview       bool         `json:"preview"`
+}

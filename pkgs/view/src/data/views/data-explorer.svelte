@@ -123,7 +123,7 @@
     {#if busy}<LoadingState message={labels.loading} />{/if}
     {#if failed}<ErrorState message={labels.failed}>{#snippet retry()}<Button size="sm" onclick={refresh}>{labels.refresh}</Button>{/snippet}</ErrorState>{/if}
     {#if schema && designing}
-        {#key schema.collection.revision}<SchemaDesigner {schema} {locale} oncancel={() => designing = false} onsave={async fields => { await client.replaceSchema({ collectionId, revision: schema!.collection.revision, groupId: schema!.groupId, fields }); designing = false; refresh(); onCatalogChange?.(); }} />{/key}
+        {#key schema.collection.revision}<SchemaDesigner {schema} {locale} onmigrate={async request => { const result = await client.migrateSchema(request); if (result.applied) { designing = false; refresh(); onCatalogChange?.(); } return result; }} oncancel={() => designing = false} onsave={async fields => { await client.replaceSchema({ collectionId, revision: schema!.collection.revision, groupId: schema!.groupId, fields }); designing = false; refresh(); onCatalogChange?.(); }} />{/key}
     {:else if schema && settings}
         <section>
             <h3>{labels.indexes}</h3>

@@ -138,3 +138,11 @@ func (c *Client) InspectDependencies(ctx context.Context, req CollectionRequest)
 func (c *Client) DeleteCollection(ctx context.Context, req DeleteCollectionRequest) (Empty, error) {
 	return request[Empty](ctx, c, WriteMethod, "collection.delete", req)
 }
+
+func (c *Client) MigrateSchema(ctx context.Context, req SchemaMigrationRequest) (SchemaMigrationResult, error) {
+	method := WriteMethod
+	if req.Preview {
+		method = ReadMethod
+	}
+	return request[SchemaMigrationResult](ctx, c, method, "schema.migrate", req)
+}

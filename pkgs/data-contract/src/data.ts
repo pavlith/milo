@@ -235,6 +235,7 @@ export type DataStoreCall = <T>(
 
 export function createDataStore(call: DataStoreCall) {
     return {
+        migrateSchema: (input: SchemaMigrationRequest, signal?: AbortSignal) => call<SchemaMigrationResult>(input.preview ? "data.store.read" : "data.store.write", { operation: "schema.migrate", input }, signal),
         renameGroup: (input: { id: string; name: string }, signal?: AbortSignal) =>
             call<Group>("data.store.write", { operation: "group.rename", input }, signal),
         deleteGroup: (id: string, signal?: AbortSignal) =>
@@ -315,3 +316,6 @@ export function createDataStore(call: DataStoreCall) {
 }
 
 export type DataStoreClient = ReturnType<typeof createDataStore>;
+
+export interface SchemaMigrationRequest { collectionId: string; revision: number; groupId?: string; fields: Field[]; convertFields?: string[]; dropFields?: string[]; backfill?: Record<string, JSONValue>; preview: boolean }
+export interface SchemaMigrationResult { revision: number; records: number; incompatible: number; issues: { recordId: string; fieldId: string; reason: string }[]; dependencies: CollectionDependencies; applied: boolean }

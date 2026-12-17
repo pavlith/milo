@@ -264,3 +264,17 @@ type CollectionDependencies struct {
 	Views              int64 `json:"views"`
 	Indexes            int64 `json:"indexes"`
 }
+
+type MigrationIssue struct {
+	RecordID string `json:"recordId"`
+	FieldID  string `json:"fieldId"`
+	Reason   string `json:"reason"`
+}
+type SchemaMigrationResult struct {
+	Revision     int64                  `json:"revision"`
+	Records      int64                  `json:"records"`
+	Incompatible int64                  `json:"incompatible"`
+	Issues       []MigrationIssue       `json:"issues"`
+	Dependencies CollectionDependencies `json:"dependencies"`
+	Applied      bool                   `json:"applied"`
+}

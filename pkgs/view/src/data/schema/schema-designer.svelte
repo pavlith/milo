@@ -1,6 +1,6 @@
 <script lang="ts">
     import { untrack } from "svelte";
-    import type { CollectionSchema, Field, FieldKind, FieldConfig } from "@milo-platform/data-contract/data";
+    import type { CollectionSchema, Field, FieldKind, FieldConfig, SchemaMigrationRequest, SchemaMigrationResult } from "@milo-platform/data-contract/data";
     import { Input } from "@milo-platform/ui/input";
     import { Select } from "@milo-platform/ui/select";
     import { Textarea } from "@milo-platform/ui/textarea";
@@ -8,10 +8,29 @@
     import { Button } from "@milo-platform/ui/button";
     import { FormField } from "@milo-platform/ui/form-field";
     import { fieldRegistry } from "../fields/registry";
-    let { schema, locale = "en", onsave, oncancel }: { schema: CollectionSchema; locale?: "en" | "ru"; onsave: (fields: Field[]) => Promise<void>; oncancel?: () => void } = $props();
+    let { schema, locale = "en", onsave, onmigrate, oncancel }: { schema: CollectionSchema; locale?: "en" | "ru"; onsave: (fields: Field[]) => Promise<void>; onmigrate?: (request: SchemaMigrationRequest) => Promise<SchemaMigrationResult>; oncancel?: () => void } = $props();
     let fields = $state<Field[]>(untrack(() => structuredClone(schema.fields)));
     let configs = $state<Record<string, string>>(untrack(() => Object.fromEntries(schema.fields.map(f => [f.id, JSON.stringify(f.config ?? {}, null, 2)]))));
     let busy = $state(false), failed = $state(false), preview = $state(false);
+    let migration = $state.raw<SchemaMigrationResult>();
+    let migrationPlan = $state.raw<SchemaMigrationRequest>();
+    let backfill = $state("{}");
+    let allowDrops = $state(false), allowConversions = $state(false);
+    async function review() {
+        preview = true; failed = false; migration = undefined; migrationPlan = undefined;
+        if (!onmigrate) return;
+        busy = true;
+        try {
+            const next = $state.snapshot(fields).map(f => ({ ...f, config: JSON.parse(configs[f.id] || "{}") as FieldConfig }));
+            const plan: SchemaMigrationRequest = { collectionId: schema.collection.id, revision: schema.collection.revision, groupId: schema.groupId, fields: next, backfill: JSON.parse(backfill), convertFields: allowConversions ? next.filter(f => schema.fields.some(p => p.id === f.id && p.kind !== f.kind)).map(f => f.id) : [], dropFields: allowDrops ? schema.fields.filter(f => !next.some(n => n.id === f.id)).map(f => f.id) : [], preview: true };
+            migration = await onmigrate(plan); migrationPlan = plan;
+        } catch { failed = true; } finally { busy = false; }
+    }
+    async function applyMigration() {
+        if (!onmigrate || !migrationPlan || migration?.incompatible || busy) return;
+        busy = true; failed = false;
+        try { await onmigrate({ ...migrationPlan, preview: false }); } catch { failed = true; } finally { busy = false; }
+    }
     let dragging = $state<string>();
     const kinds = Object.keys(fieldRegistry) as FieldKind[];
     function add() {
@@ -62,7 +81,7 @@
     {/each}
     <div class="row">
         <Button variant="outline" disabled={busy || fields.length >= 128} onclick={add}>{locale === "ru" ? "Добавить поле" : "Add field"}</Button>
-        <Button disabled={busy} onclick={() => preview = true}>{locale === "ru" ? "Проверить изменения" : "Review changes"}</Button>
+        <Button disabled={busy} onclick={() => void review()}>{locale === "ru" ? "Проверить изменения" : "Review changes"}</Button>
         {#if oncancel}<Button variant="ghost" disabled={busy} onclick={oncancel}>{locale === "ru" ? "Отмена" : "Cancel"}</Button>{/if}
     </div>
     {#if preview}
@@ -71,7 +90,19 @@
             {#each removed as field}<p>− {field.name}</p>{/each}
             {#each changed as field}<p>↻ {field.name}: {field.kind}</p>{/each}
             <p>{locale === "ru" ? "Заполненные поля защищены: удаление, смена типа и обязательность без заполнения будут отклонены сервером." : "Populated fields are protected: removal, type changes and required fields without a backfill are rejected by the server."}</p>
-            <Button disabled={busy} onclick={() => void save()}>{locale === "ru" ? "Применить изменения" : "Apply changes"}</Button>
+            {#if onmigrate}
+                <label><Checkbox bind:checked={allowConversions} onchange={() => migration = undefined} />{locale === "ru" ? "Явно преобразовать изменённые типы" : "Explicitly convert changed types"}</label>
+                <label><Checkbox bind:checked={allowDrops} onchange={() => migration = undefined} />{locale === "ru" ? "Разрешить удаление значений удалённых полей" : "Allow discarding values of removed fields"}</label>
+                <Textarea aria-label={locale === "ru" ? "Заполнение по ID поля (JSON)" : "Backfill by field ID (JSON)"} bind:value={backfill} onchange={() => migration = undefined} />
+                <Button variant="outline" disabled={busy} onclick={() => void review()}>{locale === "ru" ? "Рассчитать миграцию" : "Preview migration"}</Button>
+                {#if migration}
+                    <p>{locale === "ru" ? "Записей / несовместимых значений" : "Records / incompatible values"}: {migration.records} / {migration.incompatible}</p>
+                    <p>{locale === "ru" ? "Связи / представления / индексы" : "Incoming links / views / indexes"}: {migration.dependencies.incomingRelations} / {migration.dependencies.views} / {migration.dependencies.indexes}</p>
+                    {#each migration.issues as issue}<p>{issue.recordId} · {issue.fieldId} · {issue.reason}</p>{/each}
+                    <p>{locale === "ru" ? "Будет применён только рассчитанный выше план." : "Only the plan previewed above will be applied."}</p>
+                    <Button disabled={busy || migration.incompatible > 0} onclick={() => void applyMigration()}>{locale === "ru" ? "Подтвердить миграцию" : "Confirm migration"}</Button>
+                {/if}
+            {:else}<Button disabled={busy} onclick={() => void save()}>{locale === "ru" ? "Применить изменения" : "Apply changes"}</Button>{/if}
         </aside>
     {/if}
     {#if failed}<p role="alert">{locale === "ru" ? "Схема не сохранена. Проверьте значения, зависимости и ревизию. Заполненные поля требуют явной миграции." : "Schema was not saved. Check values, dependencies and revision. Populated fields require an explicit migration."}</p>{/if}

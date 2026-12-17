@@ -32,6 +32,16 @@ func (s *Service) Execute(ctx context.Context, owner, method string, wire dataap
 	var value any
 	var err error
 	switch wire.Operation {
+	case "schema.migrate":
+		var req dataapi.SchemaMigrationRequest
+		if protocol.Decode(wire.Input, &req) != nil {
+			return nil, ErrInvalid
+		}
+		if (req.Preview && method != dataapi.ReadMethod) || (!req.Preview && method != dataapi.WriteMethod) {
+			return nil, ErrPermission
+		}
+		value, err = s.MigrateSchema(ctx, owner, req)
+
 	case "group.rename":
 		if method != dataapi.WriteMethod {
 			return nil, ErrPermission

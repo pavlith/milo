@@ -184,30 +184,8 @@ func (s *Service) ReplaceSchema(ctx context.Context, owner, id string, revision 
 		if err := ensureIndexes(ctx, tx, id, indexes); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM data_fields WHERE collection_id=?", id); err != nil {
+		if err := persistSchemaFields(ctx, tx, owner, id, groupID, normalized); err != nil {
 			return err
-		}
-		for position, field := range normalized {
-			options, err := json.Marshal(field.Options)
-			if err != nil {
-				return err
-			}
-			configuration, err := json.Marshal(field.Config)
-			if err != nil {
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO data_fields(collection_id,id,name,name_key,kind,required,position,options,configuration)
- VALUES(?,?,?,?,?,?,?,?,?)`, id, field.ID, field.Name, strings.ToLower(field.Name), field.Kind, field.Required, position, string(options), string(configuration)); err != nil {
-				return err
-			}
-		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM data_collection_groups WHERE owner=? AND collection_id=?", owner, id); err != nil {
-			return err
-		}
-		if groupID != "" {
-			if _, err := tx.ExecContext(ctx, "INSERT INTO data_collection_groups(owner,collection_id,group_id) VALUES(?,?,?)", owner, id, groupID); err != nil {
-				return err
-			}
 		}
 		result, err := tx.ExecContext(ctx, "UPDATE data_collections SET revision=revision+1,updated=? WHERE owner=? AND id=? AND revision=?", time.Now().UnixMilli(), owner, id, revision)
 		if err != nil {
@@ -230,4 +208,33 @@ func (s *Service) ReplaceSchema(ctx context.Context, owner, id string, revision 
 		return CollectionSchema{}, err
 	}
 	return out, nil
+}
+
+func persistSchemaFields(ctx context.Context, tx *sql.Tx, owner, id, groupID string, normalized []Field) error {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM data_fields WHERE collection_id=?", id); err != nil {
+		return err
+	}
+	for position, field := range normalized {
+		options, err := json.Marshal(field.Options)
+		if err != nil {
+			return err
+		}
+		configuration, err := json.Marshal(field.Config)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO data_fields(collection_id,id,name,name_key,kind,required,position,options,configuration)
+ VALUES(?,?,?,?,?,?,?,?,?)`, id, field.ID, field.Name, strings.ToLower(field.Name), field.Kind, field.Required, position, string(options), string(configuration)); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM data_collection_groups WHERE owner=? AND collection_id=?", owner, id); err != nil {
+		return err
+	}
+	if groupID != "" {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO data_collection_groups(owner,collection_id,group_id) VALUES(?,?,?)", owner, id, groupID); err != nil {
+			return err
+		}
+	}
+	return nil
 }

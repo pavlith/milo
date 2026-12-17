@@ -246,3 +246,25 @@ migrated, so DS17–DS21 are not complete.
 Verification in this block: `go test ./services/data ./services/plugins
 ./services/system ./desktop`, Go Data SDK tests, `task sdk:check`, resource
 contract frontend tests, `task frontend:check`, `task i18n:check`.
+
+### Explicit schema migrations
+
+`schema.migrate` is shared by native, Go SDK and TypeScript SDK callers.
+A preview uses the read operation class and always rolls back; apply requires
+the write class. Both validate schema and owner in the transaction. Per-field
+conversion and populated-column deletion require explicit field ID lists;
+backfill values are typed and keyed by stable field ID. Conversions are narrow
+and deterministic (text/number/integer minor units/boolean), not scripts.
+Currency code/scale changes require a separate money migration and are rejected.
+
+The engine streams one record at a time into a replacement STRICT table,
+validates/rebuilds indexes and FTS, rebuilds references, and commits schema and
+activity atomically. Record revisions advance when values change. Failed DDL,
+conversion, required values or unique constraints leave original data intact.
+Previews include record/dependency counts and at most twenty incompatibility
+samples without leaking field contents. Applying always revalidates the live
+revision. The Schema Designer displays the preview and an explicit confirmation.
+Long-running migration Task Service/progress integration is still outstanding.
+
+Verified: explicit migration regression test, full Data/Plugin Host/desktop
+unit packages; frontend and SDK checks rerun for the new contract.
