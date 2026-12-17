@@ -9,7 +9,7 @@
     import { observeStatus } from "./status.svelte";
 
     let {client, account, t, folders, onChanged}: {
-        client: MailClient; account: string; t: Translate; folders: Folder[]; onChanged: () => void;
+        client: MailClient; account: string; t: Translate; folders: readonly Folder[]; onChanged: () => void;
     } = $props();
 
     type Command = "create" | "rename" | "delete" | "subscribe" | "unsubscribe";
