@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/pavlith/milo/sdk/go/local"
+"github.com/pavlith/milo/sdk/go/protocol"
 )
 
 const (
@@ -23,6 +24,9 @@ const (
 )
 
 type BeginWrite struct {
+ TemplateMetadata bool `json:"templateMetadata,omitempty"`
+ TemplateCollection string `json:"templateCollection,omitempty"`
+ CollectionRevision int `json:"collectionRevision,omitempty"`
 	Transfer string `json:"transfer"`
 	Ref
 	Title  string `json:"title"`
@@ -60,7 +64,10 @@ func (s *Store) prune(now time.Time) {
 // Begin starts an activation-local transfer. An identical begin can be
 // retried after a lost reply. Final revision validation occurs in Save.
 func (s *Store) Begin(ctx context.Context, req BeginWrite) error {
-	if !req.Recovery { req.Title = strings.TrimSpace(req.Title) }
+	if req.TemplateCollection!="" && (req.Recovery||!validCollectionRevision(Ref{ID:req.TemplateCollection,Revision:req.CollectionRevision})||req.Revision<1) {return local.Invalid()}
+ if req.TemplateMetadata&&req.TemplateCollection==""{return local.Invalid()}
+ if req.TemplateCollection==""&&req.CollectionRevision!=0{return local.Invalid()}
+ if !req.Recovery { req.Title = strings.TrimSpace(req.Title) }
 	validHeader := validSaveHeader(req.Ref, req.Title)
 	if req.Recovery { validHeader = validRecoveryHeader(req.Ref, req.Title) }
 	digest, err := hex.DecodeString(req.SHA256)
@@ -91,7 +98,10 @@ func (s *Store) Begin(ctx context.Context, req BeginWrite) error {
 	}
 	if req.Recovery {
 		if req.Previous != "" && !local.ValidID(req.Previous) { return local.Invalid() }
-	} else {
+	} else if req.TemplateCollection!="" {
+ if req.Previous!="" {return local.Invalid()}
+ t,err:=s.GetTemplate(ctx,TemplateRef{Ref:Ref{ID:req.TemplateCollection,Revision:req.CollectionRevision},TemplateID:req.ID});if err!=nil{return err};if t==nil||t.Revision!=req.Revision{return local.Unavailable()}
+ } else {
 		if req.Previous != "" { return local.Invalid() }
 		item, err := s.Metadata(ctx, req.ID)
 		if err != nil { return err }
@@ -166,7 +176,13 @@ func (s *Store) Commit(ctx context.Context, req TransferID) error {
 	if hex.EncodeToString(digest[:]) != d.header.SHA256 {
 		return local.Invalid()
 	}
-	if d.header.Recovery { return s.saveRecovery(ctx, d.header, json.RawMessage(d.body)) }
+	if d.header.TemplateMetadata {
+ var settings TemplateSaveRequest
+ if protocol.Decode(json.RawMessage(d.body),&settings)!=nil||settings.ID!=d.header.TemplateCollection||settings.Revision!=d.header.CollectionRevision||settings.TemplateID!=d.header.ID||settings.TemplateRevision!=d.header.Revision||settings.Title!=d.header.Title{return local.Invalid()}
+ return s.SaveTemplate(ctx,settings)
+ }
+ if d.header.TemplateCollection!="" {return s.SaveTemplateBody(ctx,d.header,json.RawMessage(d.body))}
+ if d.header.Recovery { return s.saveRecovery(ctx, d.header, json.RawMessage(d.body)) }
 	return s.Save(ctx, SaveRequest{Ref: d.header.Ref, Title: d.header.Title, Content: json.RawMessage(d.body)})
 }
 

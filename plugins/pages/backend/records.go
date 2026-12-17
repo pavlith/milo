@@ -52,6 +52,8 @@ type Record struct {
 }
 
 type RecordSaveRequest struct {
+ TemplateID *string `json:"templateId,omitempty"`
+ TemplateRevision int `json:"templateRevision,omitempty"`
 	Ref // collection identity and expected revision
 	RecordID string `json:"recordId"`
 	RecordRevision int `json:"recordRevision"`
@@ -157,6 +159,20 @@ func (s *Store) SaveRecord(ctx context.Context, req RecordSaveRequest) error {
 		if err := bumpCollection(ctx, tx, req.Ref); err != nil {
 			return err
 		}
+        if req.RecordRevision==0 {
+            var template string;var revision int
+            if req.TemplateID!=nil { template=*req.TemplateID;revision=req.TemplateRevision
+                if template!=""&&(!local.ValidID(template)||revision<1){return local.Invalid()}
+            } else {
+                err:=tx.QueryRowContext(ctx,"SELECT id,revision FROM collection_templates WHERE collection_id=? AND deleted=0 AND is_default=1",req.ID).Scan(&template,&revision)
+                if err!=nil&&!errors.Is(err,sql.ErrNoRows){return err}
+            }
+            if template!="" {
+                if req.BlockID!="" {return local.Invalid()}
+                document,err:=newPageIdentity();if err!=nil{return err}
+                return instantiateTemplate(ctx,tx,InstantiateTemplateRequest{TemplateRef:TemplateRef{Ref:req.Ref,TemplateID:template,TemplateRevision:revision},RecordID:req.RecordID,DocumentID:document,Title:title,Changes:req.Changes})
+            }
+        } else if req.TemplateID!=nil||req.TemplateRevision!=0 {return local.Invalid()}
 		properties, err := readProperties(ctx, tx, req.ID)
 		if err != nil {
 			return err

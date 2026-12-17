@@ -16,7 +16,7 @@ func TestRecordKnowledgeBodyRevision(t *testing.T) {
 	must(t, err)
 	c, r, d := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32)
 	must(t, s.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: c}, Title: "Collection"}))
-	must(t, s.SaveRecord(ctx, RecordSaveRequest{Ref: Ref{ID: c, Revision: 1}, RecordID: r, Title: "Record"}))
+	must(t, s.SaveRecord(ctx, RecordSaveRequest{TemplateID:new(string),Ref: Ref{ID: c, Revision: 1}, RecordID: r, Title: "Record"}))
 	must(t, s.EnsureRecordPage(ctx, EnsureRecordPageRequest{Ref: Ref{ID: c, Revision: 2}, RecordID: r, RecordRevision: 1, DocumentID: d}))
 	before, err := recordKnowledgeToken(ctx, s, r)
 	must(t, err)
@@ -100,7 +100,7 @@ func TestRecordKnowledgeMigration(t *testing.T) {
 	s := &Store{DB: db, drafts: make(map[string]*draft)}
 	c, r, d := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32)
 	must(t, s.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: c}, Title: "Collection"}))
-	must(t, s.SaveRecord(ctx, RecordSaveRequest{Ref: Ref{ID: c, Revision: 1}, RecordID: r, Title: "Record"}))
+	must(t, s.SaveRecord(ctx, RecordSaveRequest{TemplateID:new(string),Ref: Ref{ID: c, Revision: 1}, RecordID: r, Title: "Record"}))
 	must(t, s.EnsureRecordPage(ctx, EnsureRecordPageRequest{Ref: Ref{ID: c, Revision: 2}, RecordID: r, RecordRevision: 1, DocumentID: d}))
 	var before int
 	must(t, s.QueryRowContext(ctx, "SELECT sequence FROM knowledge_resource_changes WHERE resource_type='record' AND resource_id=?", r).Scan(&before))

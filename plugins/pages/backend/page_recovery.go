@@ -16,7 +16,7 @@ import (
 const maxRecoveryPages=32
 
 func validRecoveryHeader(ref Ref,title string)bool{
-    return local.ValidID(ref.ID)&&ref.Revision>=0&&local.TextOK(title,880)&&!strings.ContainsFunc(title,unicode.IsControl)
+    return validRecoveryID(ref.ID)&&ref.Revision>=0&&local.TextOK(title,880)&&!strings.ContainsFunc(title,unicode.IsControl)
 }
 type RecoveryRef struct { ID string `json:"id"`; Token string `json:"token"` }
 type RecoveryHeader struct {
@@ -42,7 +42,7 @@ func (s *Store) saveRecovery(ctx context.Context,header BeginWrite,body json.Raw
     })
 }
 func (s *Store) RecoveryHeader(ctx context.Context,req documentID)(*RecoveryHeader,error){
-    if !local.ValidID(req.ID){return nil,local.Invalid()}
+    if !validRecoveryID(req.ID){return nil,local.Invalid()}
     var h RecoveryHeader
     err:=s.QueryRowContext(ctx,"SELECT id,token,base_revision,title,length(CAST(content AS BLOB)) FROM page_recovery WHERE id=?",req.ID).Scan(&h.ID,&h.Token,&h.Revision,&h.Title,&h.Size)
     if errors.Is(err,sql.ErrNoRows){return nil,nil}
@@ -51,7 +51,7 @@ func (s *Store) RecoveryHeader(ctx context.Context,req documentID)(*RecoveryHead
     return &h,nil
 }
 func (s *Store) ReadRecovery(ctx context.Context,req RecoveryReadRequest)(RecoveryChunk,error){
-    if !local.ValidID(req.ID)||!local.ValidID(req.Token)||req.Offset<0||req.Offset>=MaxContentBytes{return RecoveryChunk{},local.Invalid()}
+    if !validRecoveryID(req.ID)||!local.ValidID(req.Token)||req.Offset<0||req.Offset>=MaxContentBytes{return RecoveryChunk{},local.Invalid()}
     result:=RecoveryChunk{RecoveryRef:req.RecoveryRef,Offset:req.Offset};var chunk []byte
     err:=s.QueryRowContext(ctx,`SELECT length(CAST(content AS BLOB)),substr(CAST(content AS BLOB),?,?)
  FROM page_recovery WHERE id=? AND token=?`,req.Offset+1,ReadChunkBytes,req.ID,req.Token).Scan(&result.Size,&chunk)
@@ -61,8 +61,10 @@ func (s *Store) ReadRecovery(ctx context.Context,req RecoveryReadRequest)(Recove
     return result,nil
 }
 func (s *Store) DiscardRecovery(ctx context.Context,req RecoveryRef)error{
-    if !local.ValidID(req.ID)||!local.ValidID(req.Token){return local.Invalid()}
+    if !validRecoveryID(req.ID)||!local.ValidID(req.Token){return local.Invalid()}
     // A delayed cleanup must never delete a newer checkpoint.
     _,err:=s.ExecContext(ctx,"DELETE FROM page_recovery WHERE id=? AND token=?",req.ID,req.Token)
     return err
 }
+
+func validRecoveryID(id string)bool { return local.ValidID(id)||(strings.HasPrefix(id,"template:")&&local.ValidID(strings.TrimPrefix(id,"template:"))) }

@@ -125,7 +125,7 @@ func (s *Store) PageShortcuts(ctx context.Context,req ShortcutRequest)([]PageSho
     switch req.Kind{
     case "favorite": query="SELECT d.id,d.title,o.icon FROM page_options o JOIN documents d ON d.id=o.id WHERE d.deleted=0 AND o.favorite=1 ORDER BY d.title_key,d.id LIMIT 24"
     case "recent": query="SELECT d.id,d.title,o.icon FROM page_options o JOIN documents d ON d.id=o.id WHERE d.deleted=0 AND o.visited>0 ORDER BY o.visited DESC,d.id LIMIT 24"
-    case "draft": query="SELECT id,title,'' FROM page_recovery ORDER BY updated DESC,id LIMIT 32"
+    case "draft": query="SELECT id,title,'' FROM page_recovery WHERE id NOT LIKE 'template:%' ORDER BY updated DESC,id LIMIT 32"
     default:return nil,local.Invalid()
     }
     rows,err:=s.QueryContext(ctx,query);if err!=nil{return nil,err};defer rows.Close()
