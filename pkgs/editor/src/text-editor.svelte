@@ -44,6 +44,7 @@
     interface Props {
         content?: RichDocument;
         editable?: boolean;
+        variant?: "compact" | "document";
         onOpenReference?: (uri: string) => void;
         openReferenceLabel?: string;
         moveToPage?: { label: string; enabled: boolean; run: (blockId: string) => void };
@@ -66,7 +67,7 @@
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { toc?: string; collection?: string; attachment?: string; image?: string; file?: string; bookmark?: string; math?: string; transferSingle?: string; transferPosition?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, attachmentLabels, outlineLabels, mathLabels, bookmarkLabels, onOpenExternal, onFetchBookmarkMetadata, collectionPicker, attachmentPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, variant = "compact", labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, attachmentLabels, outlineLabels, mathLabels, bookmarkLabels, onOpenExternal, onFetchBookmarkMetadata, collectionPicker, attachmentPicker }: Props = $props();
     let element: HTMLElement;
     let body: HTMLDivElement;
     let slashMenuElement = $state<HTMLDivElement>();
@@ -796,9 +797,11 @@
     {/if}
 {/snippet}
 
-<div class="rich-editor">
+<div class="rich-editor" class:document-surface={variant === "document"}>
     {#if editable}
+        {#if variant === "compact" || active("table")}
         <Toolbar aria-label={labels.toolbar}>
+            {#if variant === "compact"}
             {#if !formatPosition}{@render formattingButtons()}{/if}
             <Button size="sm" variant={active("heading", { level: 2 }) ? "secondary" : "ghost"} disabled={!editor} onclick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}>{labels.heading}</Button>
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().toggleBulletList().run()}>{labels.bullets}</Button>
@@ -812,6 +815,7 @@
                     onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => openPicker("math")}>{mathLabels.block}</Button>
             {/if}
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>{labels.table}</Button>
+            {/if}
             {#if active("table")}
                 <Button size="sm" variant="ghost" onclick={() => editor?.chain().focus().addRowAfter().run()}>{labels.addRow}</Button>
                 {#if tableLabels}
@@ -831,6 +835,7 @@
                     <Button size="sm" variant="ghost" onclick={() => editor?.chain().focus().deleteTable().run()}>{labels.deleteTable}</Button>
                 {/if}
             {/if}
+            {#if variant === "compact"}
             <Button size="sm" variant="ghost" disabled={!editor || !!pendingPicker} aria-expanded={showReference} onclick={() => { if (showReference) cancelReference(); else { pendingReference = undefined; showReference = true; } }}>{labels.reference}</Button>
             {#if collectionPicker && labels.collection}
                 <Button size="sm" variant="ghost" disabled={!canPickBlock() || showReference || (!!pendingPicker && pendingPicker.kind !== "collection")}
@@ -847,7 +852,9 @@
             {/if}
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().undo().run()}>{labels.undo}</Button>
             <Button size="sm" variant="ghost" disabled={!editor} onclick={() => editor?.chain().focus().redo().run()}>{labels.redo}</Button>
+            {/if}
         </Toolbar>
+        {/if}
         {#if mathLabels && selectedMath && !pendingPicker && !mathEdit}
             <Button size="sm" variant="outline" onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={openInlineMath}>{mathLabels.edit}</Button>
         {/if}
@@ -949,6 +956,14 @@
                             <DropdownMenuItem disabled={!moveToPage.enabled || !movableBlockID}
                                 onSelect={() => { if (movableBlockID) moveToPage?.run(movableBlockID); }}>{moveToPage.label}</DropdownMenuItem>
                         {/if}
+                        {#if variant === "document"}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem disabled={!!pendingPicker} onSelect={() => { pendingReference = undefined; showReference = true; }}>{labels.reference}</DropdownMenuItem>
+                            {#if onOpenReference && openReferenceLabel}<DropdownMenuItem disabled={!selectedReference()} onSelect={openSelectedReference}>{openReferenceLabel}</DropdownMenuItem>{/if}
+                            {#if mathLabels}<DropdownMenuItem disabled={!!pendingPicker || !!mathEdit || !!showReference} onSelect={openInlineMath}>{mathLabels.inline}</DropdownMenuItem>{/if}
+                            <DropdownMenuItem onSelect={() => editor?.chain().focus().undo().run()}>{labels.undo}</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => editor?.chain().focus().redo().run()}>{labels.redo}</DropdownMenuItem>
+                        {/if}
                         {#if canTurnBlocks}
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onSelect={() => turnSelectionInto("paragraph")}>{blockLabels.toParagraph}</DropdownMenuItem>
@@ -996,6 +1011,18 @@
 <style>
     .rich-editor { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); }
     .rich-editor :global([role="toolbar"]) { flex-wrap: wrap; }
+    .document-surface { border: 0; border-radius: 0; }
+    .document-surface .editor-body { padding-inline-start: 0; }
+    .document-surface .block-actions { inset-inline-start: -2.5rem; }
+    .document-surface .editor-surface { padding: 0; overflow: visible; }
+    .document-surface .editor-surface[data-placeholder]::after { inset-inline-start: 0; inset-block-start: .35rem; }
+    .document-surface .block-drop-line { inset-inline: 0; }
+    .document-surface .editor-surface :global(.milo-rich-content) { font-size: var(--milo-document-font-size, 1rem); line-height: 1.6; min-height: 14rem; }
+    .document-surface .editor-surface :global(.milo-rich-content:focus-visible) { outline: none; }
+    .document-surface .editor-surface :global(h1) { font-size: 1.8em; margin-block: 1em .3em; }
+    .document-surface .editor-surface :global(h2) { font-size: 1.5em; margin-block: .9em .3em; }
+    .document-surface .editor-surface :global(h3) { font-size: 1.25em; margin-block: .75em .25em; }
+    .document-surface .editor-surface :global(.milo-rich-content > :first-child) { margin-block-start: 0; }
     .editor-body { position: relative; }
     .with-block-actions { padding-inline-start: 2.5rem; }
     .block-actions { position: absolute; inset-inline-start: var(--milo-space-1); display: flex; z-index: 1; }

@@ -7,6 +7,7 @@
  import {localTemplateBlock} from "./templates.ts";
     import { defaultRecordViewAnchor, recordPageID, recordViewID, pageResourceAddress, duplicateRecordTitle } from "./record-page-navigation";
     import type { CollectionClient } from "./collections";
+    import { Ellipsis } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
     import { Toolbar } from "@milo-platform/ui/toolbar";
@@ -38,6 +39,9 @@
     }));
     let titleInput: HTMLInputElement | null = $state(null);
     let menuTitleFocus = false;
+    let pageTools = $state(false);
+    let pageMenuButton: HTMLButtonElement | null = $state(null);
+    let pendingConfirmation: "reload" | "trash" | undefined;
     let titleFocusPending = $state(untrack(() => resource.startsWith("new:")));
     $effect(() => {
         if (titleFocusPending && titleInput && !loading && !busy) {
@@ -743,23 +747,26 @@
                 {/each}
             </nav>
         {/if}
-        {#if experience?.options.cover}
-            <div class="page-cover">
-                <ResourceLink address={experience.options.cover} label={t("pageCover")} subscribe={client.subscribeResource} preview={client.previewResource} media={client.readResourceMedia} open={() => void openReference(experience!.options.cover)} {locale} />
-            </div>
-        {/if}
-        <Toolbar aria-label={t("title")}>
+        <Toolbar aria-label={t("title")} class="page-chrome">
             {#if peek}
                 <Button size="sm" variant="outline" disabled={!cleanPage || !experience?.recordId} onclick={() => experience?.recordId && void openNeighbor(experience.recordId)}>{t("recordPageFull")}</Button>
             {/if}
-            {#if experience}
                 <DropdownMenu>
                     <DropdownMenuTrigger>
-                        {#snippet child({props})}<Button {...props} size="sm" variant="outline" disabled={busy || propertyEditing || checkpointing || !!recovery || (templateMode && dirty)}>{t("pageOptions")}</Button>{/snippet}
+                        {#snippet child({props})}<Button {...props} bind:ref={pageMenuButton} size="icon-sm" variant="ghost" aria-label={t("pageOptions")} title={t("pageOptions")} disabled={busy || propertyEditing || checkpointing || !!recovery}><Ellipsis aria-hidden="true" /></Button>{/snippet}
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" onCloseAutoFocus={(event) => {
                         if (menuTitleFocus) { event.preventDefault(); menuTitleFocus = false; titleInput?.focus(); titleInput?.select(); }
+                        else if (pendingConfirmation) {
+                            const action = pendingConfirmation;
+                            pendingConfirmation = undefined;
+                            if (pageMenuButton) {
+                                event.preventDefault();
+                                (action === "trash" ? confirmDelete : confirmReload).show(pageMenuButton);
+                            }
+                        }
                     }}>
+                        {#if experience && !(templateMode && dirty)}
                         {#if !templateMode && !experience.recordId}
                             <DropdownMenuItem disabled={!cleanPage || locked} onSelect={() => { menuTitleFocus = true; }}>{t("rename")}</DropdownMenuItem>
                             <DropdownMenuItem disabled={!cleanPage} onSelect={() => void client.openBeside(ref!.id)}>{t("recordPageBeside")}</DropdownMenuItem>
@@ -781,18 +788,24 @@
                         <DropdownMenuItem disabled={peek || !cleanPage || !!experience.recordId} onSelect={() => void pageAction("child")}>{t("pageNewChild")}</DropdownMenuItem>
                         <DropdownMenuItem disabled={peek || !cleanPage || !!experience.recordId} onSelect={() => { pageMove = true; }}>{t("pageMoveTo")}</DropdownMenuItem>
                         {#if !peek && experience.parent && !experience.recordId}<DropdownMenuItem disabled={!cleanPage} onSelect={() => void pageAction("move")}>{t("treeMoveRoot")}</DropdownMenuItem>{/if}{/if}
+                        {/if}
+                        <DropdownMenuItem disabled={busy || checkpointing || !!embedDrafts || propertyEditing || blocked || !canSave || !validTitle || !editorReady || locked || !!recovery} onSelect={() => void save()}>{t("save")}</DropdownMenuItem>
+                        <DropdownMenuItem disabled={busy || checkpointing || !!embedDrafts || propertyEditing} onSelect={() => { pendingConfirmation = "reload"; }}>{t("reload")}</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => { pageTools = !pageTools; }}>{t("address")}</DropdownMenuItem>
+                        <DropdownMenuItem disabled={busy || propertyEditing || referenceBusy} onSelect={togglePicker}>{t("pickReference")}</DropdownMenuItem>
+                        {#if !templateMode && !peek && ref.revision > 0 && experience && !experience.recordId}
+                            <DropdownMenuItem variant="destructive" disabled={dirty || busy || checkpointing || !!embedDrafts || propertyEditing || blocked || locked || !!recovery} onSelect={() => { pendingConfirmation = "trash"; }}>{t("sidebarTrashMove")}</DropdownMenuItem>
+                        {/if}
                     </DropdownMenuContent>
                 </DropdownMenu>
-            {/if}
-            <Button size="sm" disabled={busy || checkpointing || !!embedDrafts || propertyEditing || blocked || !canSave || !validTitle || !editorReady || locked || !!recovery} onclick={save}>{t("save")}</Button>
-            <Button size="sm" variant="outline" disabled={busy || checkpointing || !!embedDrafts || propertyEditing} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmReload.show(event.currentTarget)}>{t("reload")}</Button>
-            {#if !templateMode && !peek && ref.revision > 0 && experience && !experience.recordId}
-                <Button size="sm" variant="outline" disabled={dirty || busy || checkpointing || !!embedDrafts || propertyEditing || blocked || locked || !!recovery} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("sidebarTrashMove")}</Button>
-            {/if}
-            <span role="status">{busy ? t("saving") : dirty ? t("unsaved") : t("saved")}</span>
-            <span class="autosave-hint">{t("autosaveHint")}</span>
+            <span class="autosave-hint" role="status" title={t("autosaveHint")}>{busy ? t("saving") : dirty ? t("unsaved") : t("saved")}</span>
             {#if checkpointFailed}<span role="alert">{t("pageCheckpointFailed")}</span>{/if}
         </Toolbar>
+        {#if experience?.options.cover}
+            <div class="page-cover">
+                <ResourceLink address={experience.options.cover} label={t("pageCover")} subscribe={client.subscribeResource} preview={client.previewResource} media={client.readResourceMedia} open={() => void openReference(experience!.options.cover)} {locale} />
+            </div>
+        {/if}
         {#if locked}<p role="status">{t("pageLocked")}</p>{/if}
         <div class="page-heading">
             {#if experience?.options.icon}<span class="page-icon" aria-hidden="true">{experience.options.icon}</span>{/if}
@@ -823,11 +836,8 @@
                 disabled={!cleanPage} onPick={({item}) => void pageAction("move",item.id)} onCancel={() => { pageMove = false; }} />
         {/if}
         {#if copyFailed || experienceFailed}<p role="alert">{t("pageActionFailed")}</p>{/if}
+        {#if pageTools}
         {#if !templateMode}<p class="address">{t("address")}: {pageResourceAddress(owner,ref.id,experience?.recordId || recordPageID(currentResource))}</p>{/if}
-        {#if canonicalFailed}
-            <p role="alert">{t("canonicalFailed")}</p>
-            <Button size="sm" variant="outline" disabled={busy || dirty} onclick={retryCanonicalize}>{t("retry")}</Button>
-        {/if}
         {#if ref.revision > 0}
             <label>{t("blockAddress")}<Input bind:value={blockAddress} disabled={busy} maxlength={96} /></label>
             <Button size="sm" variant="outline" disabled={busy || !blockAddress.trim()} onclick={jumpToBlock}>{t("jumpToBlock")}</Button>
@@ -838,6 +848,11 @@
             <Button size="sm" variant="outline" disabled={templateMode || busy || !ref.revision} onclick={selectedAddress}>{t("selectedBlockAddress")}</Button>
         </div>
         {#if selectedBlockAddress}<label>{t("address")}<input class="copy-address" value={selectedBlockAddress} readonly onfocus={(event) => event.currentTarget.select()} /></label>{/if}
+        {/if}
+        {#if canonicalFailed}
+            <p role="alert">{t("canonicalFailed")}</p>
+            <Button size="sm" variant="outline" disabled={busy || dirty} onclick={retryCanonicalize}>{t("retry")}</Button>
+        {/if}
         {#if pickerOpen}
             <ResourcePicker discover={discoverPicker} load={searchPicker} {locale}
                 defaultProvider={referenceProviderKey({ owner, type: "document" })}
@@ -854,7 +869,7 @@
                     retry: t("retry"), cancel: t("cancel") }}
                 disabled={!canMoveBlock} onPick={moveToTarget} onCancel={() => { movePicker = undefined; }} />
         {/if}
-        <TextEditor {mountCollectionEmbed} {mountResourceReference} {mountResourceAttachment} bind:this={textEditor} bind:content editable={!busy && !embedDrafts && !propertyEditing && !locked && !recovery} {labels} {blockLabels} {tableLabels} {slashLabels} {colorLabels} {attachmentLabels} {bookmarkLabels} {outlineLabels} {mathLabels} onOpenExternal={client.openExternal} onFetchBookmarkMetadata={client.linkMetadata}
+        <TextEditor variant="document" {mountCollectionEmbed} {mountResourceReference} {mountResourceAttachment} bind:this={textEditor} bind:content editable={!busy && !embedDrafts && !propertyEditing && !locked && !recovery} {labels} {blockLabels} {tableLabels} {slashLabels} {colorLabels} {attachmentLabels} {bookmarkLabels} {outlineLabels} {mathLabels} onOpenExternal={client.openExternal} onFetchBookmarkMetadata={client.linkMetadata}
             moveToPage={{ label: t("moveBlockToPage"), enabled: !templateMode && canMoveBlock, run: selectMoveTarget }} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
             {#snippet collectionPicker(choose, cancel)}
                 <CollectionPicker client={collections} {locale} {choose} {cancel} />
@@ -900,14 +915,15 @@
 </div>
 
 <style>
-    .document-page { display: grid; align-content: start; gap: var(--milo-space-3); padding: var(--milo-space-4); min-width: 0; height: 100%; overflow: auto; }
-    .document-page:not(.wide) > :global(*) { width: min(100%, 54rem); margin-inline: auto; }
-    .document-page.small :global(.milo-rich-content) { font-size: .875rem; }
+    .document-page { display: grid; align-content: start; gap: var(--milo-space-3); padding: var(--milo-space-4) clamp(2.75rem, 6%, 5rem) 5rem; min-width: 0; height: 100%; overflow: auto; }
+    .document-page:not(.wide) > :global(*) { width: min(100%, 48rem); margin-inline: auto; }
+    .document-page.small { --milo-document-font-size: .875rem; }
+    .document-page :global(.page-chrome) { justify-content: flex-end; border: 0; background: transparent; padding: 0; }
     .page-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--milo-space-1); color: var(--muted-foreground); }
     .record-neighbors { display: flex; margin-inline-start: auto; gap: var(--milo-space-1); }
-    .page-heading { display: flex; align-items: center; gap: var(--milo-space-2); }
-    .page-heading :global(.page-title) { font-size: 1.8rem; font-weight: 700; height: auto; min-height: 3rem; border-color: transparent; }
-    .page-icon { font-size: 2rem; }
+    .page-heading { display: flex; flex-direction: column; align-items: flex-start; gap: var(--milo-space-2); margin-block: var(--milo-space-4) var(--milo-space-2); }
+    .page-heading :global(.page-title) { font-size: clamp(1.75rem, 4vw, 2.25rem); font-weight: 700; line-height: 1.2; height: auto; min-height: 3rem; width: 100%; padding-inline: 0; border-color: transparent; background: transparent; box-shadow: none; }
+    .page-icon { font-size: 3rem; line-height: 1.2; }
     .page-cover { overflow: hidden; }
     .page-cover :global(img) { max-height: 16rem; width: 100%; object-fit: cover; }
     .recovery-panel { display: flex; flex-wrap: wrap; align-items: center; gap: var(--milo-space-2); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--milo-space-3); }

@@ -5,10 +5,12 @@ The Pages plugin owns its local SQLite database. Tiptap JSON is the document bod
 ## Baseline on `dev`
 
 - Pages has a nested sidebar, revision-checked document transfers, addressable paragraphs, headings, code and collection embeds, and a shared renderer for standalone and embedded collections. Record-to-block links and rollups already contribute to Graph. Records own lazily materialized page bodies, with canonical record routes and collection-scoped templates.
-- `@milo-platform/editor` already has Tiptap 3 with StarterKit, ProseMirror history, resource references, collection node views, tables and a bounded slash menu. Table resizing is disabled. Browser and Go validation share identity rules, with stricter schema validation in the editor. Expand both where new node contracts require it.
+- `@milo-platform/editor` already has Tiptap 3 with StarterKit, ProseMirror history, resource references, collection node views, resizable tables and a bounded slash menu. Browser and Go validation share identity rules, with stricter schema validation in the editor. Expand both where new node contracts require it.
 - `@milo-platform/view` provides table column management, board drag, lists, grids and trees. `@milo-platform/ui` supplies menus, popovers, sheet, toolbar and controls. Keep collection query semantics in backend providers and render provider-agnostic data in View.
 - Resource Resolver verifies provider ownership and availability. SDK descriptors, previews, relations, content and index cursors cover discovery and retrieval. P11 needs a provider-owned query and mutation capability in addition to those contracts.
 - Nootion's editor separates handle targeting, range selection and commands from the editor host. Its database separates view configuration, row pages and formula evaluation. Milo can use those feature boundaries with its existing Go backend and Svelte components. SiYuan's block references and embedded database model inform stable resource addresses. [Nootion editor](https://github.com/btronquo/Nootion/blob/13d4f36b40e92ed3a864e45da29fba5700483753/docs/EDITOR.md) · [Nootion databases](https://github.com/btronquo/Nootion/blob/13d4f36b40e92ed3a864e45da29fba5700483753/docs/DATABASES.md) · [SiYuan guide](https://b3log.org/siyuan/static/feature0.html)
+
+The [ED editor experience roadmap](../desktop/editor-experience.md) refines P01–P03 without renumbering existing Pages stages or duplicating the shared editor.
 
 ## Delivery stages
 
