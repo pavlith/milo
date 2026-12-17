@@ -20,30 +20,28 @@
         "dev": "vite",
         "build": "vite build",
         "check": "svelte-check --tsconfig ./tsconfig.json",
-        "test": "vitest run",
-        "setup": "npm ci",
-        "check-types": "npm run check"
+        "test": "vitest run"
     },
     "dependencies": {
-        "@lucide/svelte": "^1.94.0",
-        "bits-ui": "^2.24.1",
+        "@lucide/svelte": "catalog:",
+        "bits-ui": "catalog:",
         "clsx": "^2.1.1",
         "monaco-editor": "^0.52.2",
-        "paneforge": "^1.0.2",
+        "paneforge": "catalog:",
         "tailwind-merge": "^3.7.3",
         "tailwind-variants": "^4.1.0"
     },
     "devDependencies": {
-        "@sveltejs/vite-plugin-svelte": "^7.3.3",
-        "@tailwindcss/vite": "^4.3.5",
+        "@sveltejs/vite-plugin-svelte": "catalog:",
+        "@tailwindcss/vite": "catalog:",
         "prettier": "^3.10.3",
         "prettier-plugin-svelte": "^4.2.0",
-        "svelte-check": "^4.8.1",
-        "tailwindcss": "^4.3.5",
-        "typescript": "^6.0.3",
-        "vite": "^8.4.4",
+        "svelte-check": "catalog:",
+        "tailwindcss": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
         "vitest": "^5.1.2",
-        "svelte": "^5.61.1"
+        "svelte": "catalog:"
     },
     "version": "0.1.0",
     "license": "MIT",

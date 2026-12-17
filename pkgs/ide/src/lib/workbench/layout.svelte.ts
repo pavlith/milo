@@ -4,26 +4,37 @@ import type { WorkbenchState } from './state.svelte';
 export type PaneSize = number | string;
 export type Direction = 'horizontal' | 'vertical';
 
-function resize(group: PaneGroup | undefined, sizes: PaneSize[], extent: number) {
-    if (!group || group.getLayout().length !== sizes.length) return;
+export function resolvePaneSizes(sizes: PaneSize[], extent: number): number[] {
+    if (!sizes.length) return [];
     const values = sizes.map((size) => {
         if (size === 'auto') return null;
-        const n = parseFloat(String(size));
+        if (typeof size === 'string' && !/^\d+(?:\.\d+)?(?:%|px)?$/.test(size))
+            throw Error('Invalid pane size');
+        const n = Number.parseFloat(String(size));
         if (!Number.isFinite(n) || n < 0) throw Error('Invalid pane size');
         if (typeof size === 'string' && size.endsWith('%')) return n;
-        return extent ? (100 * n) / extent : n;
+        if (!Number.isFinite(extent) || extent <= 0) throw Error('Pane container has no extent');
+        return (100 * n) / extent;
     });
     const used = values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
     const remaining = values.filter((v) => v === null).length;
     const result = values.map((value) => value ?? Math.max(0, 100 - used) / remaining);
     const total = result.reduce((a, b) => a + b, 0);
-    if (total) group.setLayout(result.map((v) => (100 * v) / total));
+    if (!total) throw Error('Pane sizes must have a positive total');
+    return result.map((v) => (100 * v) / total);
+}
+function resize(group: PaneGroup | undefined, sizes: PaneSize[], extent: number) {
+    if (!group || group.getLayout().length !== sizes.length) return;
+    group.setLayout(resolvePaneSizes(sizes, extent));
 }
 
 export class Layout {
     outer?: PaneGroup;
     inner?: PaneGroup;
     groups?: PaneGroup;
+    outerElement?: HTMLElement | null;
+    innerElement?: HTMLElement | null;
+    groupsElement?: HTMLElement | null;
     position = $state<'left' | 'right'>('left');
     constructor(private bench: WorkbenchState) {}
     get container() {
@@ -46,16 +57,16 @@ export class Layout {
         };
     }
     setPaneSize(sizes: PaneSize[]) {
-        resize(this.outer, sizes, this.container?.clientWidth ?? 0);
+        resize(this.outer, sizes, this.outerElement?.clientWidth ?? 0);
     }
     setHorizontalPaneSize(sizes: PaneSize[]) {
-        resize(this.inner, sizes, this.container?.clientHeight ?? 0);
+        resize(this.inner, sizes, this.innerElement?.clientHeight ?? 0);
     }
     setGroupSplitSize(sizes: PaneSize[]) {
         const extent =
             this.bench.direction === 'horizontal'
-                ? this.container?.clientWidth
-                : this.container?.clientHeight;
+                ? this.groupsElement?.clientWidth
+                : this.groupsElement?.clientHeight;
         resize(this.groups, sizes, extent ?? 0);
     }
     setSideBarPosition(position: 'left' | 'right') {

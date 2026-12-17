@@ -174,7 +174,7 @@ export class Commands {
             ]),
         ];
     });
-    private available: Command[] = $derived([
+    private available: Command[] = $derived.by(() => [
         ...this.menu.all,
         ...[...this.bench.extensions.commands.values()].filter(
             (item) => item.menu === false && !this.disabled.has(item.id)

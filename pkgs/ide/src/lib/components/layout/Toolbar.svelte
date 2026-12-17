@@ -30,6 +30,7 @@
     class="flex items-center gap-1"
     class:flex-col={vertical}
     role="toolbar"
+    tabindex="-1"
     aria-label={label}
     aria-orientation={vertical ? 'vertical' : 'horizontal'}
     onkeydown={navigate}

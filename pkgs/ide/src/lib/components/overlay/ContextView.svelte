@@ -9,7 +9,7 @@
     let visible = $state(false);
     let x = $state(0),
         y = $state(0);
-    let view: HTMLDivElement;
+    let view = $state<HTMLDivElement>()!;
     let previous: HTMLElement | null = null;
     let content = $state.raw<Snippet>();
     let revision = 0;

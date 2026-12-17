@@ -58,7 +58,7 @@
     multiple
     type="file"
     bind:this={folderPicker}
-    {...{ webkitdirectory: '' }}
+    {...{ webkitdirectory: true }}
     onchange={picked}
 />
 {#snippet entries(items: Command[])}

@@ -17,7 +17,7 @@
         onsearch?: (query: string) => void;
         onreplace?: (query: string, replace: string) => void;
     } = $props();
-    let input: HTMLInputElement;
+    let input = $state<HTMLInputElement>()!;
     export function focus() {
         input?.focus();
     }

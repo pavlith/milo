@@ -30,7 +30,7 @@
         onclose?: () => void;
     } = $props();
 
-    let input: HTMLInputElement | null = null;
+    let input = $state<HTMLInputElement | null>(null);
     let list: { reset(): void; navigate(event: KeyboardEvent): void };
 
     function focusInput(event: Event) {

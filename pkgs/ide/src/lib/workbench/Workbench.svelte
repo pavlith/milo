@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount, untrack } from 'svelte';
+    import { provideThemeScope } from '../settings/theme-context';
     import type { PaneGroup } from 'paneforge';
     import { Atom, PanelBottom, Save, Settings } from '@lucide/svelte';
     import { initializeExtensions } from '../extensions/initialize';
@@ -31,6 +32,7 @@
     let groups = $state.raw<PaneGroup>();
 
     provideWorkbench(editors.bench.api);
+    provideThemeScope(() => bench.themes.variables);
     untrack(() => {
         bench.editors = editors;
         bench.workspace.beforeLoad?.(bench.api);
@@ -52,6 +54,7 @@
             bench.disposeRegistrations();
             editors.dispose();
             bench.layout.outer = bench.layout.inner = bench.layout.groups = undefined;
+            bench.layout.outerElement = bench.layout.innerElement = bench.layout.groupsElement = undefined;
             bench.editors = undefined;
             bench.container = undefined;
         };
@@ -148,16 +151,16 @@
     </header>
     <div class="flex min-h-0 flex-1">
         {#if bench.prefs.activity}<ActivityBar {bench} />{/if}
-        <Split.PaneGroup direction="horizontal" bind:paneGroup={outer}>
+        <Split.PaneGroup direction="horizontal" bind:paneGroup={outer} bind:ref={bench.layout.outerElement}>
             {#if bench.view && bench.layout.position === 'left'}
                 {@render sidebar(1)}
                 <Split.Handle class="z-10 hover:bg-sky-400" />
             {/if}
             <Split.Pane order={2} minSize={15}>
-                <Split.PaneGroup direction="vertical" bind:paneGroup={inner}>
+                <Split.PaneGroup direction="vertical" bind:paneGroup={inner} bind:ref={bench.layout.innerElement}>
                     {#if !bench.panel || !bench.maximized}
                         <Split.Pane order={1} minSize={20}>
-                            <Split.PaneGroup direction={bench.direction} bind:paneGroup={groups}>
+                            <Split.PaneGroup direction={bench.direction} bind:paneGroup={groups} bind:ref={bench.layout.groupsElement}>
                                 {#each bench.groups as group, index (group)}
                                     {#if index}<Split.Handle class="z-10 hover:bg-sky-400" />{/if}
                                     <Split.Pane order={index + 1}>

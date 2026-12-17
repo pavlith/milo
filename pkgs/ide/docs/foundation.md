@@ -1,6 +1,6 @@
 # IDE Foundation modernization
 
-The package is named `@pavlith/ide`. Its source directory remains `pkgs/lego` during migration.
+The package is named `@pavlith/ide`. Its source directory is `pkgs/ide` in the root pnpm workspace.
 
 ## IDE01–IDE02
 
@@ -12,23 +12,25 @@ The package is named `@pavlith/ide`. Its source directory remains `pkgs/lego` du
 
 ## Deferred
 
-- Regenerate the workspace pnpm lockfile with the actual toolchain before deleting the standalone npm lockfile. Do not hand-edit dependency resolutions.
 - Review upstream Molecule, VS Code, and imported theme/icon notices before publishing; the current package LICENSE is incomplete.
 - Preserve the existing public API until the IDE03 runtime migration.
 - Keep shared UI, theme, layout, and Monaco integration changes separate; no new dependencies in this step.
 
 ## Verification
 
-From this package, using the existing standalone npm lockfile:
+From the repository root:
 
 ```sh
-npm ci
-npm run check
-npm test
-npm run build
+pnpm install --frozen-lockfile
+pnpm --filter @pavlith/ide check
+pnpm --filter @pavlith/ide test
+pnpm --filter @pavlith/ide build
 ```
 
-The root pnpm workspace integration needs a regenerated lockfile before it can be considered verified.
+The standalone npm lockfile and npm setup scripts have been removed. Shared
+versions use the root catalog; PaneForge retains the host collapse/restore patch.
+Unit state tests stub the browser Monaco adapter, not editor state operations.
+Monaco DOM, workers, focus and portal interactions still require browser tests.
 
 ## IDE03a — runtime and lifetime
 

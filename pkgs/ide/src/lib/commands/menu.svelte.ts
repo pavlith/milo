@@ -50,7 +50,7 @@ export class Menus {
         this.reset();
         this.replacement = groups;
     }
-    append(item: Command, parent: string = item.menu ?? 'View') {
+    append(item: Command, parent: string = typeof item.menu === 'string' ? item.menu : 'View') {
         const target = this.getMenuById(parent);
         if (!target || !('items' in target || target.children)) throw Error('Unknown menu: ' + parent);
         if (this.getMenuById(item.id) || parent === item.id)

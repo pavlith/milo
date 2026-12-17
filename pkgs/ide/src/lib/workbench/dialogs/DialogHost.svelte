@@ -6,7 +6,7 @@
     import type { Dialogs } from '../dialogs.svelte';
     let { dialogs }: { dialogs: Dialogs } = $props();
     let value = $state('');
-    let input: HTMLInputElement;
+    let input = $state<HTMLInputElement>()!;
 </script>
 
 {#if dialogs.current}

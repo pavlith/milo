@@ -14,6 +14,13 @@ export interface SearchOptions {
     preserveCase: boolean;
 }
 export class Search {
+    query = $state('');
+    replacement = $state('');
+    regex = $state(false);
+    whole = $state(false);
+    exact = $state(false);
+    preserve = $state(false);
+
     constructor(private events?: Events) {}
     options = $derived({
         isRegex: this.regex,
@@ -63,12 +70,6 @@ export class Search {
     onChange(callback: (value: string, replacement: string) => void) {
         return this.events?.on('searchChange', callback);
     }
-    query = $state('');
-    replacement = $state('');
-    regex = $state(false);
-    whole = $state(false);
-    exact = $state(false);
-    preserve = $state(false);
 
     setSearchValue(value = '') {
         this.query = value;

@@ -57,8 +57,8 @@ IDE — встраиваемая IDE на Svelte 5. Корень репозит�
 Из корня репозитория выполните команды.
 
 ```sh
-npm ci
-npm run dev
+pnpm install --frozen-lockfile
+pnpm --filter @pavlith/ide dev
 ```
 
 При первом запуске рабочая область пуста. Сохранение записывает снимок в

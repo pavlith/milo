@@ -34,8 +34,7 @@
 	export type ButtonVariant = VariantProps<typeof buttonVariants>["variant"];
 	export type ButtonSize = VariantProps<typeof buttonVariants>["size"];
 
-	export type ButtonProps = WithElementRef<HTMLButtonAttributes, HTMLButtonElement> &
-		WithElementRef<HTMLAnchorAttributes, HTMLAnchorElement> & {
+	export type ButtonProps = WithElementRef<HTMLButtonAttributes & HTMLAnchorAttributes, HTMLButtonElement | HTMLAnchorElement> & {
 			variant?: ButtonVariant;
 			size?: ButtonSize;
 		};

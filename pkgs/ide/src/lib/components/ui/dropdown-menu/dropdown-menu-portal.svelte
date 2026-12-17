@@ -1,7 +1,13 @@
 <script lang="ts">
+    import { useThemeScope } from "../../../settings/theme-context";
+    const variables = useThemeScope();
 	import { DropdownMenu as DropdownMenuPrimitive } from "bits-ui";
 
-	let { ...restProps }: DropdownMenuPrimitive.PortalProps = $props();
+	let { children, ...restProps }: DropdownMenuPrimitive.PortalProps = $props();
 </script>
 
-<DropdownMenuPrimitive.Portal {...restProps} />
+<DropdownMenuPrimitive.Portal {...restProps}>
+    <div class="ide" style="display:contents;{variables?.() ?? ''}">
+        {@render children?.()}
+    </div>
+</DropdownMenuPrimitive.Portal>

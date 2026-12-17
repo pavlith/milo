@@ -20,7 +20,7 @@
         onchange?: (value: string) => void;
         class?: string;
     } = $props();
-    let host: HTMLDivElement;
+    let host = $state<HTMLDivElement>()!;
     let instance = $state.raw<monaco.editor.IStandaloneCodeEditor>();
     export function getEditor() {
         return editors && group ? editors.instances.get(group) : instance;
