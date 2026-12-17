@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
@@ -273,3 +274,6 @@ func invalid() *protocol.Error {
 func unavailable() *protocol.Error {
 	return &protocol.Error{Code: protocol.Unavailable, Message: "plugin handler unavailable"}
 }
+
+// DataStore accesses the activation-owned system data store.
+func (c *Client) DataStore() *dataapi.Client { return dataapi.NewClient(c.call) }

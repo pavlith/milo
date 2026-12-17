@@ -1,0 +1,104 @@
+package data
+
+import (
+	"encoding/json"
+
+	"github.com/pavlith/milo/sdk/go/protocol"
+)
+
+const (
+	ReadMethod = "data.store.read"
+	WriteMethod = "data.store.write"
+	ConflictCode = -32004
+)
+
+// Request never carries an owner. The host derives it from the activation.
+type Request struct {
+	Operation string `json:"operation"`
+	Input json.RawMessage `json:"input"`
+}
+
+type Empty struct{}
+type PageRequest struct {
+	After string `json:"after,omitempty"`
+	Limit int `json:"limit"`
+}
+type CollectionRequest struct {
+	CollectionID string `json:"collectionId"`
+}
+type CreateRequest struct {
+	ID string `json:"id"`
+	Name string `json:"name"`
+}
+type ReplaceSchemaRequest struct {
+	CollectionID string `json:"collectionId"`
+	Revision int64 `json:"revision"`
+	GroupID string `json:"groupId,omitempty"`
+	Fields []Field `json:"fields"`
+}
+type RecordRequest struct {
+	CollectionID string `json:"collectionId"`
+	RecordID string `json:"recordId"`
+}
+type ListRecordsRequest struct {
+	CollectionID string `json:"collectionId"`
+	After string `json:"after,omitempty"`
+	Limit int `json:"limit"`
+}
+type QueryRequest struct {
+	CollectionID string `json:"collectionId"`
+	Query RecordQuery `json:"query"`
+}
+type MutationRequest struct {
+	Collections []CollectionMutation `json:"collections"`
+}
+type MutationReceipt struct {
+	ID string `json:"id"`
+	Revision int64 `json:"revision,omitempty"`
+	Deleted bool `json:"deleted,omitempty"`
+}
+type CollectionReceipt struct {
+	CollectionID string `json:"collectionId"`
+	Results []MutationReceipt `json:"results"`
+}
+type RevisionReceipt struct {
+	Revision int64 `json:"revision"`
+}
+type ReplaceIndexesRequest struct {
+	CollectionID string `json:"collectionId"`
+	Revision int64 `json:"revision"`
+	Indexes []IndexSpec `json:"indexes"`
+}
+type RelationRequest struct {
+	CollectionID string `json:"collectionId"`
+	RecordID string `json:"recordId"`
+	Offset int `json:"offset"`
+	Limit int `json:"limit"`
+}
+type BacklinkRequest struct {
+	Target protocol.ResourceRef `json:"target"`
+	Offset int `json:"offset"`
+	Limit int `json:"limit"`
+}
+type ReplaceComputedRequest struct {
+	CollectionID string `json:"collectionId"`
+	Revision int64 `json:"revision"`
+	Definitions []ComputedSpec `json:"definitions"`
+}
+type ReadComputedRequest struct {
+	CollectionID string `json:"collectionId"`
+	RecordID string `json:"recordId"`
+	Revision int64 `json:"revision"`
+}
+type ReplaceViewsRequest struct {
+	CollectionID string `json:"collectionId"`
+	Revision int64 `json:"revision"`
+	Views []ViewSpec `json:"views"`
+}
+type QueryViewRequest struct {
+	CollectionID string `json:"collectionId"`
+	ViewID string `json:"viewId"`
+	Revision int64 `json:"revision"`
+	After string `json:"after,omitempty"`
+	Limit int `json:"limit"`
+}

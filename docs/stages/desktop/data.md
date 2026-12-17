@@ -153,3 +153,16 @@ sorts, projections, literal FTS search and count preferences. ReplaceViews
 is revision-checked and journals the change. QueryView uses QueryRecords,
 rejecting a stale revision. Invalid dependencies are retained and explicitly
 marked invalid on list rather than silently deleting a user's view.
+
+## DS13 — Go Data SDK and Plugin Host
+
+Shared Go wire types live in sdk/go/data and are aliased by the host store.
+The new data.store.read and data.store.write grants are separate from
+the existing plugin backend data.query method. Plugin Host derives the
+owner from the active session and checks operation class, request limits
+and strict JSON decoding. Existing plugin data directories are unchanged.
+Writes return compact receipts (no full record copies). RPC requests are
+limited to 16 KiB and responses to 64 KiB; large reads must reduce page
+size or use field projection. No arbitrary SQL, cross-owner access, or
+agent access is exposed. External references still require provider
+resolution in later stages.

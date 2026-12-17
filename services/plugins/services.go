@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	dataapi "github.com/pavlith/milo/sdk/go/data"
 	"github.com/pavlith/milo/sdk/go/protocol"
 	"github.com/pavlith/milo/services/action"
 	"github.com/pavlith/milo/services/notify"
@@ -163,6 +164,8 @@ func (h *Host) call(ctx context.Context, a *session, ui bool, method string, par
 	}
 	owner := a.Manifest.ID
 	switch method {
+	case dataapi.ReadMethod, dataapi.WriteMethod:
+		return h.storeCall(ctx,a,method,params)
 	case integrationDiscover:
 		return h.discoverReferences(a, ui, params)
 	case integrationResolve:
