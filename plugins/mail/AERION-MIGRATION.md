@@ -53,7 +53,7 @@ Aerion source.
 - M04b — strict parsed-tree HTML projection, allowlisted formatting, no URL-bearing
   attributes, blocked images and links, bounded output, plaintext fallback and
   shared sandboxed reader with deny-by-default CSP. Sanitizes on read; no raw HTML
-  in the reader or knowledge projection. Uses x/net/html v0.56.0, also used by Aerion.
+  in the reader or knowledge projection. Uses x/net/html v0.60.0, aligned with the pinned Wails release.
 - M04c — explicit message hydration (up to 1 MiB raw, existing reader body
   projection limits), verified UID/UIDVALIDITY section downloads (8 MiB decoded,
   12 MiB encoded), private 64 MiB FIFO attachment cache, digest-scoped chunked

@@ -7,7 +7,7 @@ require (
 	github.com/emersion/go-message v0.18.2
 	github.com/godbus/dbus/v5 v5.2.2
 	github.com/pavlith/milo/sdk/go v0.0.0
-	golang.org/x/net v0.56.0
+	golang.org/x/net v0.60.0
 	modernc.org/sqlite v1.64.0
 )
 
