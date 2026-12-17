@@ -126,9 +126,14 @@ func (j *accountJobs) action(current func() (*Store, error), kind string) func(c
 				if err := store.checkIMAPAccount(ctx, account); err != nil {
 					return "", err
 				}
+				if _, busy := store.inboxSyncs.LoadOrStore(account, struct{}{}); busy {
+					return "", ErrIMAPSyncRunning
+				}
+				defer store.inboxSyncs.Delete(account)
 				if err := j.credentials.Set(ctx, account, []byte(password)); err != nil {
 					return "", ErrCredentialUnavailable
 				}
+				store.imapPool.invalidate(account)
 				return "", nil
 			default:
 				if err := store.syncMailbox(ctx, account, args["folder"], j.credentials, nil); err != nil {

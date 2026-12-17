@@ -82,7 +82,7 @@ func (s *Store) syncMailbox(ctx context.Context, accountID, folderID string, cre
 			return ErrMessageStale
 		}
 	}
-	snapshot, err := fetchMailbox(ctx, config, string(password), roots, name, folderID == "" || name == inboxName)
+	snapshot, err := s.fetchMailbox(ctx, accountID, config, string(password), roots, name, folderID == "" || name == inboxName)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -98,17 +98,12 @@ type inboxSnapshot struct {
 	folders     []remoteFolder
 }
 
-func fetchInbox(ctx context.Context, config IMAPConfig, password string, roots *x509.CertPool) (inboxSnapshot, error) {
-	return fetchMailbox(ctx, config, password, roots, inboxName, true)
-}
-
-func fetchMailbox(ctx context.Context, config IMAPConfig, password string, roots *x509.CertPool, name string, discover bool) (inboxSnapshot, error) {
-	var snapshot inboxSnapshot
-	client, closeSession, err := openIMAPSession(ctx, config, password, roots)
+func (s *Store) fetchMailbox(ctx context.Context, accountID string, config IMAPConfig, password string, roots *x509.CertPool, name string, discover bool) (snapshot inboxSnapshot, resultErr error) {
+	client, release, err := s.imapPool.acquire(ctx, accountID, config, password, roots)
 	if err != nil {
 		return snapshot, err
 	}
-	defer closeSession()
+	defer func() { release(resultErr == nil) }()
 	if discover {
 		folders, err := discoverFolders(client)
 		if err != nil {

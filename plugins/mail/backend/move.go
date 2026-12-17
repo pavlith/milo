@@ -51,7 +51,7 @@ func (s *Store) moveMessage(ctx context.Context, source, destination string, id 
 	if credentials == nil { return ErrCredentialUnavailable }
 	password, err := credentials.Get(ctx,account)
 	if err != nil || len(password)==0 { return ErrCredentialUnavailable }
-	if err := nativeMove(ctx,config,string(password),roots,name,target,validity,uid); err != nil { return err }
+	if err := s.nativeMove(ctx,account,config,string(password),roots,name,target,validity,uid); err != nil { return err }
 	// Destination is not fabricated from the old UID. Its real UID and
 	// contents are discovered when the user synchronizes that folder.
 	result, err := s.db.ExecContext(ctx,"DELETE FROM messages WHERE id=? AND folder_id=?",id,source)
@@ -60,14 +60,14 @@ func (s *Store) moveMessage(ctx context.Context, source, destination string, id 
 	return nil
 }
 
-func nativeMove(ctx context.Context, config IMAPConfig, password string, roots *x509.CertPool, source, destination string, validity, uid uint32) error {
+func (s *Store) nativeMove(ctx context.Context, accountID string, config IMAPConfig, password string, roots *x509.CertPool, source, destination string, validity, uid uint32) (resultErr error) {
 	ctx,cancel := context.WithTimeout(ctx,30*time.Second)
 	defer cancel()
-	client, closeSession, err := openIMAPSession(ctx, config, password, roots)
+	client, release, err := s.imapPool.acquire(ctx, accountID, config, password, roots)
 	if err != nil {
 		return err
 	}
-	defer closeSession()
+	defer func() { release(resultErr == nil) }()
 	selected,err := client.Select(source,nil).Wait()
 	if err != nil || selected.UIDValidity != validity { return ErrMessageStale }
 	// go-imap's Move can fall back to COPY/STORE/EXPUNGE. Never allow

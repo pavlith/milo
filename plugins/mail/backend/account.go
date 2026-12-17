@@ -128,6 +128,10 @@ func (s *Store) listAccounts(ctx context.Context, after string, onlyIMAP bool) (
 }
 
 func (s *Store) updateAccount(ctx context.Context, id string, config IMAPConfig) error {
+	if _, busy := s.inboxSyncs.LoadOrStore(id, struct{}{}); busy {
+		return ErrIMAPSyncRunning
+	}
+	defer s.inboxSyncs.Delete(id)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -161,7 +165,11 @@ func (s *Store) updateAccount(ctx context.Context, id string, config IMAPConfig)
 	if _, err := tx.ExecContext(ctx, "UPDATE accounts SET address = ? WHERE id = ?", config.Address, id); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.imapPool.invalidate(id)
+	return nil
 }
 
 func (s *Store) density(ctx context.Context) (string, error) {

@@ -145,7 +145,7 @@ func TestIMAPInboxSync(t *testing.T) {
 	if err := store.db.QueryRowContext(ctx, "SELECT uid_validity FROM folders WHERE id=?", first.FolderID).Scan(&validity); err != nil {
 		t.Fatal(err)
 	}
-	if err := storeMessageFlag(ctx, config, fixturePassword, roots, inboxName, validity^1, []uint32{first.UID}, imap.FlagSeen, true); !errors.Is(err, ErrMessageStale) {
+	if err := store.storeMessageFlag(ctx, id, config, fixturePassword, roots, inboxName, validity^1, []uint32{first.UID}, imap.FlagSeen, true); !errors.Is(err, ErrMessageStale) {
 		t.Fatalf("stale UIDVALIDITY accepted: %v", err)
 	}
 	client, err := imapclient.DialTLS(listener.Addr().String(), &imapclient.Options{TLSConfig: &tls.Config{RootCAs: roots}})

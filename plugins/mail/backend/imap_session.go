@@ -14,8 +14,8 @@ import (
 // openIMAPSession owns the transport setup shared by mailbox sync, flag
 // updates and moves. The caller owns the operation deadline and must close
 // the session. Cancellation interrupts even a blocked greeting or command.
-// A session is not shared across operations; selected mailbox state remains
-// private until an explicit, account-scoped connection pool is implemented.
+// The pool supplies a connection-lifetime context, separate from a lease's
+// operation context. No two operations may use a session concurrently.
 func openIMAPSession(ctx context.Context, config IMAPConfig, password string, roots *x509.CertPool) (*imapclient.Client, func(), error) {
 	dialer := net.Dialer{Timeout: 10 * time.Second}
 	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(config.Host, strconv.Itoa(int(config.Port))))

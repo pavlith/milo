@@ -75,6 +75,7 @@ type Page struct {
 type Store struct {
 	db         *sql.DB
 	inboxSyncs sync.Map
+	imapPool *imapSessionPool
 }
 
 // Open creates or opens a private Mail database within the host-assigned
@@ -89,10 +90,15 @@ func Open(ctx context.Context, dataDir string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("initialize mail storage: %w", err)
 	}
-	return &Store{db: db}, nil
+	return &Store{db: db, imapPool: newIMAPSessionPool()}, nil
 }
 
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error {
+	if s.imapPool != nil {
+		s.imapPool.close()
+	}
+	return s.db.Close()
+}
 
 // Initial public-release Mail schema.
 const schema = `CREATE TABLE accounts (

@@ -14,8 +14,10 @@ Aerion source.
 
 - M01a — consolidate authenticated IMAP session setup for sync, flag writes
   and move. Preserve verified TLS, cancellation and UIDVALIDITY checks.
-- M01b — account-scoped connection leases, health checks, bounded pool and
-  invalidation on credential or account changes. Reference internal/imap.
+- M01b — account-scoped exclusive connection leases (one per account), NOOP
+  health checks, two-minute idle expiry and invalidation on credential or
+  account changes. Inspired by internal/imap/pool.go; native implementation
+  for Milo's serialized account operations. No donor source copied.
 - M02 — durable incremental UID synchronization, backfill, folder checkpoints,
   deletion reconciliation and optional CONDSTORE with full fallback.
   Preserve local identities and publish knowledge-index changes transactionally.
@@ -38,5 +40,5 @@ DAV/auth helpers only when actual consumers justify them.
 
 Run go -C plugins/mail test ./..., go -C plugins/mail test -race ./...,
 task mail:verify and task mail:android-check in the Milo development
-environment. The transport consolidation does not change SQLite schema,
-plugin RPC, manifest, frontend or sync window.
+environment. M01a/M01b do not change SQLite schema, plugin RPC, manifest, frontend or
+sync window. A later parallel sync engine may raise the per-account limit.

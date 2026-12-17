@@ -101,7 +101,7 @@ func (s *Store) setMessageFlag(ctx context.Context, folder string, ids []int64, 
 		if err != nil || len(password) == 0 {
 			return ErrCredentialUnavailable
 		}
-		if err := storeMessageFlag(ctx, config, string(password), roots, name, validity, uids, flag, enabled); err != nil {
+		if err := s.storeMessageFlag(ctx, account, config, string(password), roots, name, validity, uids, flag, enabled); err != nil {
 			return err
 		}
 	}
@@ -119,14 +119,14 @@ func (s *Store) setMessageFlag(ctx context.Context, folder string, ids []int64, 
 	return nil
 }
 
-func storeMessageFlag(ctx context.Context, config IMAPConfig, password string, roots *x509.CertPool, folder string, validity uint32, uids []uint32, flag imap.Flag, enabled bool) error {
+func (s *Store) storeMessageFlag(ctx context.Context, accountID string, config IMAPConfig, password string, roots *x509.CertPool, folder string, validity uint32, uids []uint32, flag imap.Flag, enabled bool) (resultErr error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	client, closeSession, err := openIMAPSession(ctx, config, password, roots)
+	client, release, err := s.imapPool.acquire(ctx, accountID, config, password, roots)
 	if err != nil {
 		return err
 	}
-	defer closeSession()
+	defer func() { release(resultErr == nil) }()
 	selected, err := client.Select(folder, nil).Wait()
 	if err != nil || selected.UIDValidity != validity {
 		return ErrMessageStale
