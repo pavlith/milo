@@ -49,6 +49,9 @@ func TestOAuthRefreshRecovery(t *testing.T) {
 			if !errors.Is(err,tc.want)||calls!=1{t.Fatalf("refresh outcome: %v, calls=%d",err,calls)}
 			if tc.want==nil&&string(access)!="rotated-access"{t.Fatal("wrong token")}
 			vault.failSet=false
+			if errors.Is(tc.want,ErrOAuthRateLimited){
+				if _,err:=s.oauthAccessWithRefresh(ctx,vault,id,p.id,key,secret.Address,refresh);!errors.Is(err,ErrOAuthRateLimited)||calls!=1{t.Fatal("rate limited refresh repeated within cooldown")}
+			}
 			if err:=s.Close();err!=nil{t.Fatal(err)}
 			s,err=Open(ctx,dir);if err!=nil{t.Fatal(err)}
 			entries,_,err:=s.listAccounts(ctx,"",true)

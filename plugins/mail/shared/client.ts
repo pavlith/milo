@@ -20,6 +20,7 @@ export interface Account {
     username?: string;
     lastSync?: number;
     provider?: OAuthProvider;
+    reconnectRequired?: boolean;
 }
 
 export interface Folder {

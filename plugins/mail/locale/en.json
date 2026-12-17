@@ -284,5 +284,6 @@
     "oauthProtected": "This account uses provider-owned OAuth connection settings.",
     "oauthUnsupported": "The server does not advertise XOAUTH2.",
     "oauthReconnect": "Reconnect OAuth account",
-    "oauthRateLimited": "The authorization server is rate limiting requests. Try again later."
+    "oauthRateLimited": "The authorization server is rate limiting requests. Try again later.",
+    "oauthRefreshInterrupted": "The previous token refresh did not complete safely. Reconnect this account."
 }

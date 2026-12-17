@@ -141,6 +141,7 @@ func(s *Store) oauthAccessWithRefresh(ctx context.Context,credentials Credential
 	var secret mailOAuthSecret
 	if json.Unmarshal(raw,&secret)!=nil||secret.Provider!=provider||secret.Address!=user{return nil,ErrOAuthReconnect}
 	if secret.Token.Fresh(time.Now()){return []byte(secret.Token.AccessToken),nil}
+	if time.Now().Before(s.oauthCooldown[key]){return nil,ErrOAuthRateLimited}
 	p,ok:=mailProvider(provider)
 	if !ok{return nil,ErrOAuthReconnect}
 	reg,ok:=oauth.LookupProvider(provider)
@@ -160,6 +161,8 @@ func(s *Store) oauthAccessWithRefresh(ctx context.Context,credentials Credential
 			persist,cancel:=context.WithTimeout(context.WithoutCancel(ctx),3*time.Second)
 			defer cancel()
 			if err:=s.clearRefreshIntent(persist,id,key);err!=nil{return nil,ErrOAuthReconnect}
+			if s.oauthCooldown==nil{s.oauthCooldown=make(map[string]time.Time)}
+			s.oauthCooldown[key]=time.Now().Add(time.Minute)
 			return nil,ErrOAuthRateLimited
 		}
 		return nil,ErrOAuthReconnect
@@ -172,6 +175,7 @@ func(s *Store) oauthAccessWithRefresh(ctx context.Context,credentials Credential
 	defer cancel()
 	if err:=credentials.Set(persist,key,encoded);err!=nil{return nil,ErrOAuthReconnect}
 	if err:=s.clearRefreshIntent(persist,id,key);err!=nil{return nil,ErrOAuthReconnect}
+	delete(s.oauthCooldown,key)
 	return []byte(next.AccessToken),nil
 }
 
@@ -229,6 +233,7 @@ func(s *Store) persistOAuthAccount(ctx context.Context,credentials CredentialSto
 		ON CONFLICT(account_id) DO UPDATE SET host=excluded.host,port=excluded.port,username=excluded.username,mode=excluded.mode,secret_id=excluded.secret_id`,id,p.smtpHost,secret.Address,key);err!=nil{return "",err}
 	if err:=tx.Commit();err!=nil{return "",err}
 	committed=true
+	delete(s.oauthCooldown,oldKey)
 	s.imapPool.invalidate(id)
 	return id,nil
 }

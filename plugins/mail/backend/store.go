@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/pavlith/milo/sdk/go/local"
 	"modernc.org/sqlite"
@@ -85,6 +86,7 @@ type Store struct {
 	inboxSyncs sync.Map
 	imapPool *imapSessionPool
 	oauthMu sync.Mutex
+	oauthCooldown map[string]time.Time // guarded by oauthMu, keyed by secret id
 }
 
 // Open creates or opens a private Mail database within the host-assigned

@@ -293,6 +293,9 @@
     <div class="mail-stack mail-settings-form">
         {#if account.provider}
             <p class="mail-muted">{t("oauthProtected")}</p>
+            {#if account.reconnectRequired}
+                <InlineStatus tone="error" message={t("oauthRefreshInterrupted")} />
+            {/if}
             {#if !mobile && available && providers.includes(account.provider)}
                 <Button variant="outline" disabled={job.busy} onclick={()=>connectOAuth(account.provider!,account)}>{t("oauthReconnect")}</Button>
             {:else}

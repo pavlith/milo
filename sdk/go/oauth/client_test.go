@@ -61,3 +61,14 @@ func TestOAuthNoRedirectAndNoSecretInErrors(t *testing.T){
 	if _,_,err:=Begin(c,time.Now());!errors.Is(err,ErrConfiguration){t.Fatal("non-loopback HTTP redirect accepted")}
 	if _,err:=XOAuth2("user\x01bad","token");!errors.Is(err,ErrToken){t.Fatal("SASL injection accepted")}
 }
+
+func TestRefreshRateLimit(t *testing.T) {
+	server:=httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+		w.WriteHeader(http.StatusTooManyRequests)
+		_,_=w.Write([]byte("private provider response"))
+	}))
+	defer server.Close()
+	c:=Config{AuthorizationURL:server.URL+"/auth",TokenURL:server.URL+"/token",ClientID:"fixture",RedirectURI:"http://127.0.0.1:12345/cb",Scopes:[]string{"mail"}}
+	_,err:=Refresh(context.Background(),server.Client(),c,Token{RefreshToken:"secret"},time.Now())
+	if !errors.Is(err,ErrRateLimited)||strings.Contains(err.Error(),"private provider response"){t.Fatal("rate limit classification failed")}
+}
