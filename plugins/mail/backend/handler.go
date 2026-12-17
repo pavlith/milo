@@ -127,6 +127,8 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 			ID + ".move-message": jobs.moveAction(current),
 			ID + ".draft-save":   jobs.draftSave(current),
 			ID + ".draft-response": jobs.responseDraft(current),
+			ID + ".draft-attachment-import": jobs.attachmentImport(current),
+			ID + ".draft-attachment-edit": jobs.attachmentEdit(current),
 			ID + ".smtp-save":    jobs.smtpSave(current),
 			ID + ".draft-send":   jobs.sendDraft(current),
 			ID + ".density-set": func(ctx context.Context, args map[string]string) error {
@@ -148,6 +150,7 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 		},
 		Data: map[string]func(context.Context, json.RawMessage) (any, error){
 			ID + ".content-status": contentStatus(current),
+			ID + ".draft-attachments": draftAttachmentData(current),
 			ID + ".thread": threadData(current),
 			ID + ".attachment-info": attachmentFileInfo(current),
 			ID + ".attachment-read": attachmentFileRead(current),

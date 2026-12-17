@@ -33,6 +33,7 @@ type Draft struct {
 	Version int64 `json:"version"`
 	Delivery *submissionReceipt `json:"delivery,omitempty"`
 	Response *draftResponse `json:"response,omitempty"`
+	attachments []outgoingAttachment
 }
 
 type SMTPSettings struct {
@@ -159,6 +160,8 @@ func (j *accountJobs) sendDraft(current func()(*Store,error))func(context.Contex
 			var from string
 			if err:=s.db.QueryRowContext(ctx,"SELECT address FROM accounts WHERE id=?",d.Account).Scan(&from);err!=nil{return "",ErrSMTPConfig}
 			messageID:=rand.Text()+"@milo.local"
+			d.attachments,err=s.outgoingAttachments(ctx,d.ID)
+			if err!=nil{return "",err}
 			to,body,err:=prepareSubmission(d,from,messageID,time.Now())
 			if err!=nil{return "",err}
 			if err:=s.beginSubmission(ctx,d,messageID);err!=nil{return "",err}

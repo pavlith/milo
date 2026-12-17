@@ -190,6 +190,18 @@
                 "title": "Create response draft",
                 "titleKey": "reply",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.mail.draft-attachment-import",
+                "title": "Import draft attachment",
+                "titleKey": "attachFile",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.mail.draft-attachment-edit",
+                "title": "Edit draft attachment",
+                "titleKey": "attachments",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [

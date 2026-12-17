@@ -89,12 +89,12 @@ type Store struct {
 // Open creates or opens a private Mail database within the host-assigned
 // plugin data directory. It does not import donor profiles or seed mail.
 func Open(ctx context.Context, dataDir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dataDir, "mail.sqlite", schema+indexChangesSchema, folderSyncMigration, condstoreMigration, mimeMigration, contentMigration, threadingMigration, mailSearchMigration, folderManagementMigration, submissionMigration, responseMigration)
+	db, err := local.OpenSQLite(ctx, dataDir, "mail.sqlite", schema+indexChangesSchema, folderSyncMigration, condstoreMigration, mimeMigration, contentMigration, threadingMigration, mailSearchMigration, folderManagementMigration, submissionMigration, responseMigration, outgoingAttachmentMigration)
 	if err != nil {
 		return nil, err
 	}
 	// A process may have stopped after SMTP accepted DATA. Never retry automatically.
-	if _, err := db.ExecContext(ctx, "UPDATE mail_drafts SET state='uncertain' WHERE state='sending'; UPDATE mail_submissions SET state='uncertain' WHERE state='sending'"); err != nil {
+	if _, err := db.ExecContext(ctx, "UPDATE mail_drafts SET state='uncertain' WHERE state='sending'; UPDATE mail_submissions SET state='uncertain' WHERE state='sending'; DELETE FROM draft_attachments WHERE ready=0"); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("initialize mail storage: %w", err)
 	}

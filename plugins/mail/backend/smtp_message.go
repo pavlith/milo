@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"crypto/rand"
 	"fmt"
+	"mime/multipart"
+	"net/textproto"
 	"mime"
 	"mime/quotedprintable"
 	"net/mail"
@@ -71,9 +73,22 @@ func prepareSubmission(d Draft,from,id string,now time.Time)([]string,[]byte,err
 	for _,line:=range strings.Split(msg.String(),"\r\n"){
 		if len(line)>998{return nil,nil,ErrSMTPConfig}
 	}
-	fmt.Fprint(&msg,"MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n")
-	w:=quotedprintable.NewWriter(&msg)
-	if _,err:=w.Write([]byte(d.Body));err!=nil{return nil,nil,err}
-	if err:=w.Close();err!=nil{return nil,nil,err}
+	fmt.Fprint(&msg,"MIME-Version: 1.0\r\n")
+	if len(d.attachments)==0 {
+		fmt.Fprint(&msg,"Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n")
+		w:=quotedprintable.NewWriter(&msg)
+		if _,err:=w.Write([]byte(d.Body));err!=nil{return nil,nil,err}
+		if err:=w.Close();err!=nil{return nil,nil,err}
+	} else {
+		mixed:=multipart.NewWriter(&msg)
+		fmt.Fprintf(&msg,"Content-Type: multipart/mixed; boundary=%q\r\n\r\n",mixed.Boundary())
+		textPart,err:=mixed.CreatePart(textproto.MIMEHeader{"Content-Type":{"text/plain; charset=UTF-8"},"Content-Transfer-Encoding":{"quoted-printable"}})
+		if err!=nil{return nil,nil,err}
+		w:=quotedprintable.NewWriter(textPart)
+		if _,err:=w.Write([]byte(d.Body));err!=nil{return nil,nil,err}
+		if err:=w.Close();err!=nil{return nil,nil,err}
+		if err:=writeOutgoingParts(mixed,d.attachments);err!=nil{return nil,nil,err}
+		if err:=mixed.Close();err!=nil{return nil,nil,err}
+	}
 	return recipients,msg.Bytes(),nil
 }

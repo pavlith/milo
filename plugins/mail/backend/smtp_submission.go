@@ -31,7 +31,7 @@ func(s *Store) beginSubmission(ctx context.Context,d Draft,messageID string)erro
 	tx,err:=s.db.BeginTx(ctx,nil)
 	if err!=nil{return err}
 	defer tx.Rollback()
-	res,err:=tx.ExecContext(ctx,"UPDATE mail_drafts SET state='sending' WHERE id=? AND version=? AND state='draft'",d.ID,d.Version)
+	res,err:=tx.ExecContext(ctx,"UPDATE mail_drafts SET state='sending' WHERE id=? AND version=? AND state='draft' AND NOT EXISTS(SELECT 1 FROM draft_attachments a WHERE a.draft_id=mail_drafts.id AND a.ready=0)",d.ID,d.Version)
 	if err!=nil{return err}
 	if n,err:=res.RowsAffected();err!=nil||n!=1{return ErrSMTPConfig}
 	if _,err:=tx.ExecContext(ctx,`INSERT INTO mail_submissions(draft_id,draft_version,message_identifier,state,started_at)
