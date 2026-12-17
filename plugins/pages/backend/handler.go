@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"sort"
 
 	milo "github.com/pavlith/milo/sdk/go"
 	"github.com/pavlith/milo/sdk/go/local"
@@ -148,17 +149,32 @@ func Handler() milo.Handler {
 				if err != nil {
 					return nil, err
 				}
-				results := make([]protocol.Result, 0, min(query.Limit, len(page.Items)))
-				for _, item := range page.Items[:cap(results)] {
+				results := make([]protocol.Result, 0, len(page.Items))
+                seen := map[string]bool{}
+				for _, item := range page.Items {
 					ref := protocol.ResourceRef{Owner: ID, Type: "document", ID: item.ID}
 					resource,err:=s.documentEditorResource(ctx,item.ID)
 					if err!=nil { return nil,err }
 					if strings.HasPrefix(resource,"record:") { ref.Type,ref.ID="record",strings.TrimPrefix(resource,"record:") }
+					seen[ref.URI()]=true
 					results = append(results, protocol.Result{ID: ref.ID, Title: item.Title, Resource: ref.URI(),
 						Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": resource}}})
 				}
-				return results, nil
-			},
-		},
-	})
+                if strings.TrimSpace(query.Query)!="" {
+                    records,err:=s.referenceMatches(ctx,referenceSearch{Type:"record",Search:query.Query})
+                    if err!=nil{return nil,err}
+                    for _,item:=range records{
+                        ref:=protocol.ResourceRef{Owner:ID,Type:"record",ID:item.ID}
+                        if seen[ref.URI()]{continue}
+                        results=append(results,protocol.Result{ID:item.ID,Title:item.Name,Resource:ref.URI(),Action:&protocol.Reference{ID:ID+".open",Args:map[string]string{"resource":recordEditorResource(item.ID)}}})
+                    }
+                }
+                sort.Slice(results,func(i,j int)bool{
+                    a,b:=strings.ToLower(results[i].Title),strings.ToLower(results[j].Title)
+                    if a!=b{return a<b};return results[i].Resource<results[j].Resource
+                })
+                return results[:min(query.Limit,len(results))],nil
+            },
+        },
+    })
 }

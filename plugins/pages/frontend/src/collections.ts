@@ -69,13 +69,17 @@ export function collectionClient(transport: OwnedTransport) {
         rollups: ({ id, revision }: Ref, recordIds: string[], signal?: AbortSignal) => query<RollupPage>("rollup-read", { id, revision, recordIds }, signal),
         saveRollup: ({ id, revision }: Ref, rollup: Rollup) => mutate("rollup-save", { id, revision, rollup }),
         removeRollup: ({ id, revision }: Ref, rollup: Ref) => mutate("rollup-delete", { id, revision, rollupId: rollup.id, rollupRevision: rollup.revision }),
-        async openRecordPage(collection: Ref, record: Ref) {
-            let page = await query<Summary | null>("record-page", { id: record.id });
+        async ensureRecordPage(id: string, signal: AbortSignal) {
+            let page = await query<Summary | null>("record-page", { id }, signal);
             if (!page) {
-                await mutate("record-page-ensure", { id: collection.id, revision: collection.revision,
-                    recordId: record.id, recordRevision: record.revision, documentId: resourceID() });
-                page = await query<Summary | null>("record-page", { id: record.id });
+                const record = await query<CollectionRecord | null>("record-get", { id }, signal);
+                if (!record || record.id !== id) throw Error("Record unavailable");
+                signal.throwIfAborted();
+                await mutate("record-page-ensure", { id: record.collectionId, revision: record.collectionRevision,
+                    recordId: id, recordRevision: record.revision, documentId: resourceID() });
+                page = await query<Summary | null>("record-page", { id }, signal);
             }
+            signal.throwIfAborted();
             if (!page) throw Error("Record page unavailable");
             return page.id;
         },

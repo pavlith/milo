@@ -105,9 +105,7 @@
         saving = true;
         navigationFailed = false;
         try {
-            const page = await client.openRecordPage(ready.collection, row);
-            onChanged();
-            if (alive) await documents.openRecordPage(page, placement);
+            if (alive) await documents.openRecordPage(row.id, placement);
         } catch { if (alive) navigationFailed = true; }
         finally { if (alive) { saving = false; await load(); } }
     }

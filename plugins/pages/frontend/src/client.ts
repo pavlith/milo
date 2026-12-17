@@ -14,7 +14,9 @@ export type TreeKind = "page" | "folder";
 export type TreeEntry = Ref & { parent: string; kind: TreeKind; title: string; hasChildren: boolean; icon: string };
 export type TreePage = { items: TreeEntry[]; next: string };
 export type PageOptions = { revision: number; icon: string; cover: string; favorite: boolean; wide: boolean; small: boolean; locked: boolean };
-export type PageContext = { options: PageOptions; path: { id: string; kind: TreeKind; title: string }[]; treeRevision: number; parent: string; recordId: string };
+export type RecordPageNeighbor = { id: string; title: string };
+export type RecordPageNavigation = { collectionId: string; collectionTitle: string; collectionRevision: number; previous: RecordPageNeighbor | null; next: RecordPageNeighbor | null };
+export type PageContext = { options: PageOptions; path: { id: string; kind: TreeKind; title: string }[]; treeRevision: number; parent: string; recordId: string; recordNavigation?: RecordPageNavigation };
 export type PageShortcut = { id: string; title: string; icon: string };
 export type RecoveryRef = { id: string; token: string };
 export type RecoveryDraft = Ref & RecoveryRef & { title: string; content: RichDocument };
@@ -48,11 +50,18 @@ function decode(value: string, expected: number) {
     return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
 
-import { recordPageAction, type RecordPagePlacement } from "./record-page-navigation.ts";
+import { recordPageAction, recordPageResource, recordPageID, type RecordPagePlacement } from "./record-page-navigation.ts";
 export type { RecordPagePlacement } from "./record-page-navigation.ts";
 
 export function documentClient(transport: OwnedTransport, dialog = false) {
     const { query, mutate, open } = ownedClient(owner, transport);
+    const editorResource = async (id: string, signal?: AbortSignal) => {
+        if (recordPageID(id) || id.startsWith("new:")) return id;
+        if (!validResourceID(id)) throw Error("Invalid page identity");
+        const resource = await query<string>("document-editor-resource", {id}, signal);
+        if (resource !== id && !recordPageID(resource)) throw Error("Invalid editor route");
+        return resource;
+    };
     const pageHeader = (id: string, signal?: AbortSignal) => query<Header | null>("read-header", { id }, signal);
     const subscribeResource = liveResourceLinks(transport.integrations);
     async function write(ref: Ref, title: string, content: RichDocument, signal?: AbortSignal, recovery = false, previous = "") {
@@ -122,17 +131,21 @@ export function documentClient(transport: OwnedTransport, dialog = false) {
         renameFolder: ({ id, revision }: Ref, title: string) => mutate("tree-rename", { id, revision, title }),
         moveTreeEntry: ({ id, revision }: Ref, parent: string) => mutate("tree-move", { id, revision, parent }),
         deleteFolder: ({ id, revision }: Ref) => mutate("tree-delete-folder", { id, revision }),
-        open: (id: string) => dialog
-            ? openResourceReference(transport.integrations, {owner, type:"document", id})
-            : open("open", id),
+        async open(id: string) {
+            if (dialog) {
+                const record = recordPageID(id);
+                return openResourceReference(transport.integrations, {owner, type:record ? "record" : "document", id:record ?? id});
+            }
+            return open("open", await editorResource(id));
+        },
         openRecordPage: (id: string, placement: RecordPagePlacement = "full") => {
             if (!validResourceID(id)) throw Error("Invalid record page");
-            if (dialog) return openResourceReference(transport.integrations, {owner, type:"document", id});
-            return open(recordPageAction(placement), id);
+            if (dialog) return openResourceReference(transport.integrations, {owner, type:"record", id});
+            return open(recordPageAction(placement), recordPageResource(id));
         },
         async openBlock(documentId: string, blockId: string) {
             if (!validResourceID(documentId) || !validResourceID(blockId)) throw Error("Invalid block");
-            if (!await transport.invoke({ id: owner + ".open", args: { resource: documentId, anchor: blockId } })) throw Error("Block unavailable");
+            if (!await transport.invoke({ id: owner + ".open", args: { resource: await editorResource(documentId), anchor: blockId } })) throw Error("Block unavailable");
         },
         create: () => open("open", "new:" + resourceID()),
         locateBlock: (id: string, signal?: AbortSignal) =>
@@ -162,7 +175,7 @@ export function documentClient(transport: OwnedTransport, dialog = false) {
                 const item = await query<Header | null>("read-header", { id: ref.id }, signal);
                 if (!item || item.id !== ref.id) throw Error("Document unavailable");
                 signal?.throwIfAborted();
-                await open("open", ref.id);
+                await open("open", await editorResource(ref.id, signal));
                 return;
             }
             if (ref.owner === owner && validResourceID(ref.id)) {
@@ -170,7 +183,7 @@ export function documentClient(transport: OwnedTransport, dialog = false) {
                     const item = await query<{ id: string; documentId: string } | null>("block-location", { id: ref.id }, signal);
                     if (!item || item.id !== ref.id || !validResourceID(item.documentId)) throw Error("Block unavailable");
                     signal?.throwIfAborted();
-                    if (!await transport.invoke({ id: owner + ".open", args: { resource: item.documentId, anchor: ref.id } })) throw Error("Block unavailable");
+                    if (!await transport.invoke({ id: owner + ".open", args: { resource: await editorResource(item.documentId, signal), anchor: ref.id } })) throw Error("Block unavailable");
                     return;
                 }
                 if (ref.type === "collection") {
@@ -184,7 +197,7 @@ export function documentClient(transport: OwnedTransport, dialog = false) {
                     const item = await query<{ id: string; collectionId: string } | null>("record-get", { id: ref.id }, signal);
                     if (!item || item.id !== ref.id || !validResourceID(item.collectionId)) throw Error("Record unavailable");
                     signal?.throwIfAborted();
-                    if (!await transport.invoke({ id: owner + ".collection-open", args: { resource: item.collectionId, anchor: ref.id } })) throw Error("Record unavailable");
+                    await open("open", recordPageResource(ref.id));
                     return;
                 }
             }

@@ -4,6 +4,7 @@
     import CollectionPicker from "./collection-picker.svelte";
     import AttachmentImport from "./attachment-import.svelte";
     import RecordPageProperties from "./record-page-properties.svelte";
+    import { recordPageID, pageResourceAddress } from "./record-page-navigation";
     import type { CollectionClient } from "./collections";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
@@ -62,6 +63,7 @@
     let busy = $state(false);
     let embedDrafts = $state(0);
     let propertyEditing = $state(false);
+    let materializing = $state(false);
     let blocked = $state(false);
     let experience = $state.raw<PageContext | null>(null);
     let recovery = $state.raw<RecoveryDraft | null>(null);
@@ -100,9 +102,19 @@
         } catch { experienceFailed = true; await refreshExperience(); }
         finally { if (alive) busy = false; }
     }
+    async function openNeighbor(id: string) {
+        if (!cleanPage) return;
+        try { await client.openRecordPage(id); }
+        catch { experienceFailed = true; }
+    }
+    async function openOwningCollection() {
+        if (!cleanPage || !experience?.recordNavigation) return;
+        try { await client.openReference(`milo://${owner}/collection/${experience.recordNavigation.collectionId}`); }
+        catch { experienceFailed = true; }
+    }
     async function copyPageLink() {
         if (!ref?.revision) return;
-        try { await navigator.clipboard.writeText(`milo://${owner}/document/${ref.id}`); copyFailed = false; }
+        try { await navigator.clipboard.writeText(pageResourceAddress(owner,ref.id,experience?.recordId || recordPageID(currentResource))); copyFailed = false; }
         catch { copyFailed = true; }
     }
     async function pageAction(kind: "duplicate" | "child" | "move", destination = "") {
@@ -322,7 +334,7 @@
     let validTitle = $derived(validRecoveryTitle(title));
     // Prevent modal dismissal during an in-flight write or nested draft.
     $effect(() => onDirty(dirty || busy || checkpointing || embedDrafts > 0 || propertyEditing || !!recovery,
-        busy || checkpointing || embedDrafts > 0 || propertyEditing));
+        busy || checkpointing || embedDrafts > 0 || propertyEditing || materializing));
 
     // Persist a detached checkpoint earlier than the domain save. Editing
     // remains enabled; an intervening edit schedules a new snapshot.
@@ -421,7 +433,13 @@
         checkpointAttempt = "";
         checkpointFailed = false;
         try {
-            const target = documentResource(currentResource);
+            const record = recordPageID(currentResource);
+            let target = documentResource(currentResource);
+            if (record) {
+                materializing = true;
+                try { target = {id:await collections.ensureRecordPage(record,request.signal),fresh:false}; }
+                finally { if (scope === request) materializing = false; }
+            }
             if (!target) { ref = undefined; status = "missing"; return; }
             const stored = await client.read(target.id, request.signal);
             const draft = await client.recoverDraft(target.id, request.signal);
@@ -434,6 +452,7 @@
                     await canonicalize(stored.id);
                     await client.visitPage(stored.id).catch(() => {});
                     await refreshExperience(request.signal);
+                    if (record && experience?.recordId !== record) throw Error("Record page owner changed");
                     if (alive && !request.signal.aborted) onChanged();
                 } catch { ref = undefined; status = "unsupported"; }
             } else if ((target.fresh && !persisted) || draft?.revision === 0) {
@@ -474,7 +493,8 @@
             status = "saved";
             await canonicalize(expected.id);
             await client.discardDraft({id: expected.id, token: checkpointToken}).then(() => { checkpointToken = ""; checkpointSnapshot = ""; checkpointAttempt = ""; }).catch(() => {});
-            if (expected.revision === 0) { await client.visitPage(expected.id).catch(() => {}); await refreshExperience(request.signal); }
+            if (expected.revision === 0) await client.visitPage(expected.id).catch(() => {});
+            await refreshExperience(request.signal);
             if (alive && !request.signal.aborted) onChanged();
         } catch {
             if (alive && !request.signal.aborted) { status = "saveFailed"; blocked = true; }
@@ -504,6 +524,7 @@
     function notifyEmbed() {
         for (const listener of embedListeners) listener();
         onChanged();
+        if (!loading) void refreshExperience();
     }
     function mountResourceReference(element: HTMLElement, uri: string, label: string) {
         const component = mount(ResourceLink, {
@@ -546,7 +567,17 @@
 <div class="document-page" class:wide={experience?.options.wide} class:small={experience?.options.small}>
     {#if loading}<p role="status">{t("loading")}</p>
     {:else if ref}
-        {#if experience?.path.length}
+        {#if experience?.recordNavigation}
+            {@const navigation = experience.recordNavigation}
+            <nav class="page-crumbs" aria-label={t("pageBreadcrumbs")}>
+                <Button size="sm" variant="ghost" disabled={!cleanPage} onclick={() => void openOwningCollection()}>{navigation.collectionTitle}</Button>
+                <span aria-hidden="true">/</span><span aria-current="page">{title}</span>
+                <span class="record-neighbors">
+                    <Button size="sm" variant="ghost" disabled={!cleanPage || !navigation.previous} aria-label={t("recordPagePrevious")} title={navigation.previous?.title} onclick={() => navigation.previous && void openNeighbor(navigation.previous.id)}>←</Button>
+                    <Button size="sm" variant="ghost" disabled={!cleanPage || !navigation.next} aria-label={t("recordPageNext")} title={navigation.next?.title} onclick={() => navigation.next && void openNeighbor(navigation.next.id)}>→</Button>
+                </span>
+            </nav>
+        {:else if experience?.path.length}
             <nav class="page-crumbs" aria-label={t("pageBreadcrumbs")}>
                 {#each experience.path as crumb, index (crumb.id)}
                     {#if index > 0}<span aria-hidden="true">/</span>{/if}
@@ -579,7 +610,7 @@
                         <DropdownMenuItem onSelect={() => void options({ small: !experience?.options.small })}>{t(experience.options.small ? "pageNormalText" : "pageSmallText")}</DropdownMenuItem>
                         <DropdownMenuItem disabled={!locked && !cleanPage} onSelect={() => void options({locked: !locked})}>{t(locked ? "pageUnlock" : "pageLock")}</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => void copyPageLink()}>{t("pageCopyLink")}</DropdownMenuItem>
-                        {#if experience.recordId}<DropdownMenuItem onSelect={() => void client.openReference("milo://"+owner+"/record/"+experience?.recordId).catch(() => { experienceFailed = true; })}>{t("relationOpen")}</DropdownMenuItem>{/if}
+                        {#if experience.recordNavigation}<DropdownMenuItem disabled={!cleanPage} onSelect={() => void openOwningCollection()}>{t("relationCollectionOpen")}</DropdownMenuItem>{/if}
                         <DropdownMenuItem disabled={peek || !cleanPage || !!experience.recordId} onSelect={() => void pageAction("duplicate")}>{t("pageDuplicate")}</DropdownMenuItem>
                         <DropdownMenuItem disabled={peek || !cleanPage || !!experience.recordId} onSelect={() => void pageAction("child")}>{t("pageNewChild")}</DropdownMenuItem>
                         <DropdownMenuItem disabled={peek || !cleanPage || !!experience.recordId} onSelect={() => { pageMove = true; }}>{t("pageMoveTo")}</DropdownMenuItem>
@@ -626,7 +657,7 @@
                 disabled={!cleanPage} onPick={({item}) => void pageAction("move",item.id)} onCancel={() => { pageMove = false; }} />
         {/if}
         {#if copyFailed || experienceFailed}<p role="alert">{t("pageActionFailed")}</p>{/if}
-        <p class="address">{t("address")}: milo://pavlith.document/document/{ref.id}</p>
+        <p class="address">{t("address")}: {pageResourceAddress(owner,ref.id,experience?.recordId || recordPageID(currentResource))}</p>
         {#if canonicalFailed}
             <p role="alert">{t("canonicalFailed")}</p>
             <Button size="sm" variant="outline" disabled={busy || dirty} onclick={retryCanonicalize}>{t("retry")}</Button>
@@ -704,6 +735,7 @@
     .document-page:not(.wide) > :global(*) { width: min(100%, 54rem); margin-inline: auto; }
     .document-page.small :global(.milo-rich-content) { font-size: .875rem; }
     .page-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--milo-space-1); color: var(--muted-foreground); }
+    .record-neighbors { display: flex; margin-inline-start: auto; gap: var(--milo-space-1); }
     .page-heading { display: flex; align-items: center; gap: var(--milo-space-2); }
     .page-heading :global(.page-title) { font-size: 1.8rem; font-weight: 700; height: auto; min-height: 3rem; border-color: transparent; }
     .page-icon { font-size: 2rem; }

@@ -172,3 +172,15 @@ test("record page placement maps to explicit owned surface actions", () => {
     assert.equal(recordPageAction("center"),"record-page-center");
     assert.throws(() => recordPageAction("other"), /Invalid record page placement/);
 });
+
+import { recordPageID, recordPageResource, pageResourceAddress } from "../src/record-page-navigation.ts";
+test("record route uses stable identity, not body ID or draft prefix", () => {
+    const record = "a".repeat(32), body = "b".repeat(32);
+    assert.equal(recordPageID(recordPageResource(record)), record);
+    assert.equal(recordPageID(body),undefined);
+    assert.equal(recordPageID("new:"+record),undefined);
+    assert.equal(recordPageID("record:"+record+"/block"),undefined);
+    assert.throws(() => recordPageResource("invalid"), /Invalid record identity/);
+    assert.equal(pageResourceAddress("pavlith.document",body,record),"milo://pavlith.document/record/"+record);
+    assert.equal(pageResourceAddress("pavlith.document",body),"milo://pavlith.document/document/"+body);
+});
