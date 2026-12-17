@@ -104,7 +104,7 @@
         catch { copyFailed = true; }
     }
     async function pageAction(kind: "duplicate" | "child" | "move", destination = "") {
-        if (!cleanPage || !ref || !experience) return;
+        if (!cleanPage || !ref || !experience || experience.recordId) return;
         busy = true;
         experienceFailed = false;
         try {
@@ -570,16 +570,17 @@
                         <DropdownMenuItem onSelect={() => void options({ small: !experience?.options.small })}>{t(experience.options.small ? "pageNormalText" : "pageSmallText")}</DropdownMenuItem>
                         <DropdownMenuItem disabled={!locked && !cleanPage} onSelect={() => void options({locked: !locked})}>{t(locked ? "pageUnlock" : "pageLock")}</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => void copyPageLink()}>{t("pageCopyLink")}</DropdownMenuItem>
-                        <DropdownMenuItem disabled={!cleanPage} onSelect={() => void pageAction("duplicate")}>{t("pageDuplicate")}</DropdownMenuItem>
-                        <DropdownMenuItem disabled={!cleanPage} onSelect={() => void pageAction("child")}>{t("pageNewChild")}</DropdownMenuItem>
-                        <DropdownMenuItem disabled={!cleanPage} onSelect={() => { pageMove = true; }}>{t("pageMoveTo")}</DropdownMenuItem>
-                        {#if experience.parent}<DropdownMenuItem disabled={!cleanPage} onSelect={() => void pageAction("move")}>{t("treeMoveRoot")}</DropdownMenuItem>{/if}
+                        {#if experience.recordId}<DropdownMenuItem onSelect={() => void client.openReference("milo://"+owner+"/record/"+experience?.recordId).catch(() => { experienceFailed = true; })}>{t("relationOpen")}</DropdownMenuItem>{/if}
+                        <DropdownMenuItem disabled={!cleanPage || !!experience.recordId} onSelect={() => void pageAction("duplicate")}>{t("pageDuplicate")}</DropdownMenuItem>
+                        <DropdownMenuItem disabled={!cleanPage || !!experience.recordId} onSelect={() => void pageAction("child")}>{t("pageNewChild")}</DropdownMenuItem>
+                        <DropdownMenuItem disabled={!cleanPage || !!experience.recordId} onSelect={() => { pageMove = true; }}>{t("pageMoveTo")}</DropdownMenuItem>
+                        {#if experience.parent && !experience.recordId}<DropdownMenuItem disabled={!cleanPage} onSelect={() => void pageAction("move")}>{t("treeMoveRoot")}</DropdownMenuItem>{/if}
                     </DropdownMenuContent>
                 </DropdownMenu>
             {/if}
             <Button size="sm" disabled={busy || checkpointing || !!embedDrafts || blocked || !canSave || !validTitle || !editorReady || locked || !!recovery} onclick={save}>{t("save")}</Button>
             <Button size="sm" variant="outline" disabled={busy || checkpointing || !!embedDrafts} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmReload.show(event.currentTarget)}>{t("reload")}</Button>
-            {#if ref.revision > 0}
+            {#if ref.revision > 0 && experience && !experience.recordId}
                 <Button size="sm" variant="outline" disabled={busy || checkpointing || !!embedDrafts || blocked || locked || !!recovery} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("remove")}</Button>
             {/if}
             <span role="status">{busy ? t("saving") : dirty ? t("unsaved") : t("saved")}</span>

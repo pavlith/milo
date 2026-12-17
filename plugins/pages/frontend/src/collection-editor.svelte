@@ -224,6 +224,17 @@
         navigationFailed = false;
         try { await documents.openReference(uri); } catch { if (alive) navigationFailed = true; }
     }
+    async function openRecordPage(row: CollectionRow) {
+        if (locked || !collection) return;
+        busy = true;
+        navigationFailed = false;
+        try {
+            const page = await client.openRecordPage(collection, row);
+            onChanged();
+            if (alive) await documents.open(page);
+        } catch { if (alive) navigationFailed = true; }
+        finally { if (alive) { busy = false; await load(cursor); } }
+    }
     async function openRecord(id: string) {
         navigationFailed = false;
         try { await documents.openReference("milo://"+owner+"/record/"+id); } catch { if (alive) navigationFailed = true; }
@@ -521,6 +532,7 @@
     <Button size="sm" variant="ghost" disabled={locked} aria-label={row.title+" · "+relation.name+" · "+t("relationCount")} onclick={() => editLinks(row,relation)}>{(linked ? linkedCounts : counts)[row.id+":"+relation.id] ?? 0} · {t("relationCount")}</Button>
 {/snippet}
 {#snippet rowActions(row: CollectionRow)}
+    <Button size="sm" variant="ghost" disabled={locked} onclick={() => void openRecordPage(row)}>{t("recordPageOpen")}</Button>
     {#if linkedRecordID !== row.id}<Button size="sm" variant="ghost" disabled={locked} onclick={() => { linkedRecordID = row.id; }}>{t("relationOpen")}</Button>{/if}
     {#if row.blockId}<Button size="sm" variant="ghost" disabled={busy} onclick={() => openBlock(row)}>{t("openBlock")}</Button>{/if}
     <Button size="sm" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",target:"record",row})}>{t("recordDelete")}</Button>

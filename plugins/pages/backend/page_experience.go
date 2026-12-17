@@ -68,15 +68,16 @@ type PageExperience struct {
     Path []PageCrumb `json:"path"`
     TreeRevision int `json:"treeRevision"`
     Parent string `json:"parent"`
+    RecordID string `json:"recordId"`
 }
 func (s *Store) PageContext(ctx context.Context, req documentID) (*PageExperience,error) {
     if !local.ValidID(req.ID) { return nil,local.Invalid() }
     result:=PageExperience{Path:[]PageCrumb{}}
     o:=&result.Options
     err:=s.QueryRowContext(ctx,`SELECT coalesce(o.revision,0),coalesce(o.icon,''),coalesce(o.cover,''),coalesce(o.favorite,0),
- coalesce(o.wide,0),coalesce(o.small,0),coalesce(o.locked,0),t.revision,coalesce(t.parent,'')
- FROM documents d JOIN page_tree t ON t.id=d.id LEFT JOIN page_options o ON o.id=d.id
- WHERE d.id=? AND d.deleted=0`,req.ID).Scan(&o.Revision,&o.Icon,&o.Cover,&o.Favorite,&o.Wide,&o.Small,&o.Locked,&result.TreeRevision,&result.Parent)
+ coalesce(o.wide,0),coalesce(o.small,0),coalesce(o.locked,0),t.revision,coalesce(t.parent,''),coalesce(p.record_id,'')
+ FROM documents d JOIN page_tree t ON t.id=d.id LEFT JOIN page_options o ON o.id=d.id LEFT JOIN record_pages p ON p.document_id=d.id
+ WHERE d.id=? AND d.deleted=0`,req.ID).Scan(&o.Revision,&o.Icon,&o.Cover,&o.Favorite,&o.Wide,&o.Small,&o.Locked,&result.TreeRevision,&result.Parent,&result.RecordID)
     if errors.Is(err,sql.ErrNoRows) { return nil,nil }
     if err!=nil { return nil,err }
     rows,err:=s.QueryContext(ctx,`WITH RECURSIVE ancestors(id,parent,depth) AS (
@@ -170,7 +171,7 @@ func (s *Store) PageParents(ctx context.Context, req PageParentRequest)(PagePare
  SELECT t.id,t.kind,CASE WHEN t.kind='folder' THEN t.title ELSE d.title END title,
  CASE WHEN t.kind='folder' THEN '0:'||lower(t.title) ELSE '1:'||d.title_key END sort_key
  FROM page_tree t LEFT JOIN documents d ON d.id=t.id AND t.kind='page'
- WHERE NOT EXISTS(SELECT 1 FROM descendants c WHERE c.id=t.id)
+ WHERE NOT EXISTS(SELECT 1 FROM descendants c WHERE c.id=t.id) AND NOT EXISTS(SELECT 1 FROM record_pages p WHERE p.document_id=t.id)
  )
  SELECT id,kind,title,sort_key FROM entries WHERE instr(lower(title),?)>0
  AND (sort_key>? OR (sort_key=? AND id>?)) ORDER BY sort_key,id LIMIT `+strconv.Itoa(pageSize+1),req.ID,strings.ToLower(strings.TrimSpace(req.Search)),cursor.Key,cursor.Key,cursor.ID)

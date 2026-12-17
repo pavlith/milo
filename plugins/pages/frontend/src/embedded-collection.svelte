@@ -99,6 +99,17 @@
         if (saving || blocked) return;
         draft = undefined; invalid = false; onDirty(false);
     }
+    async function openRecordPage(row: CollectionRow) {
+        if (locked || !ready) return;
+        saving = true;
+        navigationFailed = false;
+        try {
+            const page = await client.openRecordPage(ready.collection, row);
+            onChanged();
+            if (alive) await documents.open(page);
+        } catch { if (alive) navigationFailed = true; }
+        finally { if (alive) { saving = false; await load(); } }
+    }
     async function openCellReference(uri: string) {
         navigationFailed = false;
         try { await documents.openReference(uri); } catch { if (alive) navigationFailed = true; }
@@ -183,7 +194,7 @@
                         {/if}
                     {/snippet}
                     {#snippet renderRelation(row, relation)}<Button size="sm" variant="ghost" disabled={locked} onclick={() => editLinks(row,relation)}>{counts[row.id+":"+relation.id] ?? 0} · {t("relationCount")}</Button>{/snippet}
-                    {#snippet rowActions(row)}<Button size="xs" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",row})}>{t("recordDelete")}</Button>{/snippet}
+                    {#snippet rowActions(row)}<Button size="xs" variant="ghost" disabled={locked} onclick={() => void openRecordPage(row)}>{t("recordPageOpen")}</Button><Button size="xs" variant="ghost" disabled={locked} onclick={() => start({mode:"delete",row})}>{t("recordDelete")}</Button>{/snippet}
                 </CollectionRenderer>
             </div>
         {:else}<p role="status">{t("viewNoResults")}</p>{/if}

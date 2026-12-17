@@ -90,7 +90,7 @@ func checkTreeParent(ctx context.Context, tx *sql.Tx, id, parent string, subtree
     for p := parent; p != ""; {
         if p == id || !local.ValidID(p) || depth >= maxTreeDepth { return local.Invalid() }
         var next string
-        if err := tx.QueryRowContext(ctx,"SELECT coalesce(parent,'') FROM page_tree WHERE id=?",p).Scan(&next); err != nil { return err }
+        if err := tx.QueryRowContext(ctx,"SELECT coalesce(parent,'') FROM page_tree WHERE id=? AND NOT EXISTS(SELECT 1 FROM record_pages WHERE document_id=page_tree.id)",p).Scan(&next); err != nil { return err }
         p = next
         depth++
     }
@@ -136,7 +136,7 @@ func (s *Store) MoveTreeEntry(ctx context.Context, req TreeMoveRequest) error {
     if !local.ValidID(req.ID) || req.Revision<1 { return local.Invalid() }
     return local.Transaction(ctx,s.DB,func(tx *sql.Tx) error {
         if err := checkTreeParent(ctx,tx,req.ID,req.Parent,true); err != nil { return err }
-        return local.Changed(tx.ExecContext(ctx,"UPDATE page_tree SET parent=?,revision=revision+1 WHERE id=? AND revision=?",treeParent(req.Parent),req.ID,req.Revision))
+        return local.Changed(tx.ExecContext(ctx,"UPDATE page_tree SET parent=?,revision=revision+1 WHERE id=? AND revision=? AND NOT EXISTS(SELECT 1 FROM record_pages WHERE document_id=page_tree.id)",treeParent(req.Parent),req.ID,req.Revision))
     })
 }
 
@@ -156,7 +156,7 @@ func (s *Store) ListTree(ctx context.Context, req TreeListRequest) (TreePage,err
  t.revision,EXISTS(SELECT 1 FROM page_tree child WHERE child.parent=t.id) children,coalesce(o.icon,'') icon,
  CASE WHEN t.kind='folder' THEN '0:'||lower(t.title) ELSE '1:'||d.title_key END sort_key
  FROM page_tree t LEFT JOIN documents d ON d.id=t.id AND t.kind='page' LEFT JOIN page_options o ON o.id=d.id
- WHERE t.parent IS ?)
+ WHERE t.parent IS ? AND NOT EXISTS(SELECT 1 FROM record_pages p WHERE p.document_id=t.id))
  SELECT id,parent,kind,title,revision,children,icon,sort_key FROM entries
  WHERE sort_key>? OR (sort_key=? AND id>?) ORDER BY sort_key,id LIMIT `+strconv.Itoa(pageSize+1),treeParent(req.Parent),cursor.Key,cursor.Key,cursor.ID)
     if err!=nil { return TreePage{},err }

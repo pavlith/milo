@@ -30,7 +30,6 @@ CREATE TRIGGER record_page_retire AFTER UPDATE OF deleted ON collection_records
  WHERE id=(SELECT document_id FROM record_pages WHERE record_id=NEW.id) AND deleted=0;
  UPDATE document_blocks SET active=0,collection_id='',view_id=''
  WHERE document_id=(SELECT document_id FROM record_pages WHERE record_id=NEW.id) AND active=1;
- DELETE FROM page_recovery WHERE id=(SELECT document_id FROM record_pages WHERE record_id=NEW.id);
  END;
 `
 

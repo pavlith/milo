@@ -1,4 +1,4 @@
-import { ownedClient, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
+import { ownedClient, resourceID, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
 import { owner, type Ref, type Summary } from "./client";
 
 import { normalizeCellChanges, type PropertyKind, type CellChange, type CellValue } from "./cell-values";
@@ -69,6 +69,16 @@ export function collectionClient(transport: OwnedTransport) {
         rollups: ({ id, revision }: Ref, recordIds: string[], signal?: AbortSignal) => query<RollupPage>("rollup-read", { id, revision, recordIds }, signal),
         saveRollup: ({ id, revision }: Ref, rollup: Rollup) => mutate("rollup-save", { id, revision, rollup }),
         removeRollup: ({ id, revision }: Ref, rollup: Ref) => mutate("rollup-delete", { id, revision, rollupId: rollup.id, rollupRevision: rollup.revision }),
+        async openRecordPage(collection: Ref, record: Ref) {
+            let page = await query<Summary | null>("record-page", { id: record.id });
+            if (!page) {
+                await mutate("record-page-ensure", { id: collection.id, revision: collection.revision,
+                    recordId: record.id, recordRevision: record.revision, documentId: resourceID() });
+                page = await query<Summary | null>("record-page", { id: record.id });
+            }
+            if (!page) throw Error("Record page unavailable");
+            return page.id;
+        },
         record: (id: string, signal?: AbortSignal) => query<CollectionRecord | null>("record-get", { id }, signal),
         cells: ({ id, revision }: Ref, recordId: string, after = "", signal?: AbortSignal) =>
             query<CellPage>("record-cells", { id, revision, recordId, after }, signal),
