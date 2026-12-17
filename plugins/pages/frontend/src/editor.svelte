@@ -77,6 +77,7 @@
     let copyFailed = $state(false);
     let locked = $derived(!!experience?.options.locked);
     let recoveryConflict = $derived(!!recovery && (!ref || recovery.revision !== ref.revision || locked));
+    let dirty = $derived(!!ref && (ref.revision === 0 || JSON.stringify([title, content]) !== original));
     let cleanPage = $derived(!!ref?.revision && !dirty && !blocked && !busy && !checkpointing && !embedDrafts && !recovery);
     async function refreshExperience(signal?: AbortSignal) {
         const id = ref?.id;
@@ -270,7 +271,6 @@
         const id = blockAddress.trim().replace(/^milo:\/\/pavlith\.document\/block\//, "");
         blockMissing = !validBlockID(id) || !textEditor?.focusBlock(id);
     }
-    let dirty = $derived(!!ref && (ref.revision === 0 || JSON.stringify([title, content]) !== original));
     let canSave = $derived(dirty || hasUnassignedBlocks(content));
     const autosaveDelay = 1500;
     let canMoveBlock = $derived(!!ref?.revision && !dirty && !busy && !embedDrafts && !blocked && !locked && !recovery);
