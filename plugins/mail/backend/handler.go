@@ -102,6 +102,8 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 			ID + ".imap-password": jobs.action(current, "password"),
 			ID + ".imap-sync":     jobs.action(current, "sync"),
 			ID + ".imap-cancel":   jobs.cancelSync,
+			ID + ".content-hydrate": jobs.contentAction(current, false),
+			ID + ".attachment-prepare": jobs.contentAction(current, true),
 			ID + ".demo": func(ctx context.Context, args map[string]string) error {
 				if len(args) != 0 {
 					return invalidInput()
@@ -140,6 +142,9 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 			},
 		},
 		Data: map[string]func(context.Context, json.RawMessage) (any, error){
+			ID + ".content-status": contentStatus(current),
+			ID + ".attachment-info": attachmentFileInfo(current),
+			ID + ".attachment-read": attachmentFileRead(current),
 			ID + ".imap-accounts": listAccounts(true),
 			ID + ".mailboxes":     listAccounts(false),
 			ID + ".draft": func(ctx context.Context, input json.RawMessage) (any, error) {

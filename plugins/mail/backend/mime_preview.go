@@ -37,11 +37,15 @@ type mimeWalkBudget struct {
 // full attachment. go-message handles transfer decoding and declared charset
 // conversion exactly once. Unknown or ambiguous encodings are not rendered.
 func parseMIMEPreview(input io.Reader) mimePreview {
+	return parseMIMEContent(input, maxMessageBytes)
+}
+
+func parseMIMEContent(input io.Reader, limit int) mimePreview {
 	var result mimePreview
-	raw, err := io.ReadAll(io.LimitReader(input, maxMessageBytes+1))
-	result.Partial = err != nil || len(raw) >= maxMessageBytes
-	if len(raw) > maxMessageBytes {
-		raw = raw[:maxMessageBytes]
+	raw, err := io.ReadAll(io.LimitReader(input, int64(limit+1)))
+	result.Partial = err != nil || len(raw) >= limit
+	if len(raw) > limit {
+		raw = raw[:limit]
 	}
 	entity, err := message.Read(bytes.NewReader(raw))
 	if err != nil || entity == nil {

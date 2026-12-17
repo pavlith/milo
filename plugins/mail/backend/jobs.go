@@ -320,7 +320,7 @@ func (j *accountJobs) cancelSync(_ context.Context, args map[string]string) erro
 	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if j.job.Kind == "sync" && j.job.ID == args["job"] && j.cancel != nil {
+	if (j.job.Kind == "sync" || j.job.Kind == "hydrate" || j.job.Kind == "attachment") && j.job.ID == args["job"] && j.cancel != nil {
 		j.cancel()
 	}
 	return nil
@@ -338,6 +338,8 @@ func accountJobError(err error) (string, string) {
 		{ErrIMAPConnection, "tlsFailed"},
 		{ErrIMAPLogin, "loginFailed"},
 		{ErrIMAPInbox, "snapshotFailed"},
+		{ErrMailContent, "contentFailed"},
+		{ErrMailContentLimit, "contentTooLarge"},
 		{ErrIMAPSyncRunning, "alreadyRunning"},
 		{ErrMessageFlags, "flagsFailed"},
 		{ErrMessageStale, "messageStale"},

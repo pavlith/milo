@@ -15,7 +15,8 @@
         "data.query",
         "notify.publish",
         "integration.call",
-        "integration.provide"
+        "integration.provide",
+        "file.save"
     ],
     "contributes": {
         "activities": [
@@ -164,6 +165,18 @@
                 "title": "Send draft",
                 "acceptsArguments": true,
                 "titleKey": "sendMail"
+            },
+            {
+                "id": "pavlith.mail.content-hydrate",
+                "title": "Load message content",
+                "acceptsArguments": true,
+                "titleKey": "loadContent"
+            },
+            {
+                "id": "pavlith.mail.attachment-prepare",
+                "title": "Prepare attachment",
+                "acceptsArguments": true,
+                "titleKey": "prepareAttachment"
             }
         ],
         "sidebarActions": [
@@ -297,5 +310,12 @@
                 ]
             }
         ]
-    }
+    },
+    "fileSources": [
+        {
+            "id": "pavlith.mail.attachment-file",
+            "info": "pavlith.mail.attachment-info",
+            "read": "pavlith.mail.attachment-read"
+        }
+    ]
 }
