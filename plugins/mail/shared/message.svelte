@@ -51,8 +51,6 @@
     let content = $state.raw<ContentStatus>();
     let contentError = $state(false);
     let exporting = $state(false);
-    let contentJob = $derived(job.lastStarted && job.current?.id === job.lastStarted &&
-        (job.current.kind === "hydrate" || job.current.kind === "attachment") ? job.current : undefined);
     async function prepare(section?: string) {
         if (!message || job.busy || disposed) return;
         contentError = false;
@@ -73,6 +71,8 @@
     const job = observeStatus(untrack(() => client), () => {
         if (message && !loading && !moved && !(job.current?.kind === "move" && job.current.id === job.lastStarted)) void load(false);
     });
+    let contentJob = $derived(job.lastStarted && job.current?.id === job.lastStarted &&
+        (job.current.kind === "hydrate" || job.current.kind === "attachment") ? job.current : undefined);
     let ownJob = $derived(job.lastStarted && job.current?.id === job.lastStarted && (job.current.kind === "seen" || job.current.kind === "favorite" || job.current.kind === "move") ? job.current : undefined);
     let reported: string | undefined;
     $effect(() => {
