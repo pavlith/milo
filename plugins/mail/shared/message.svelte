@@ -14,6 +14,7 @@
     import { Button } from "@milo-platform/ui/button";
     import { Avatar } from "@milo-platform/ui/avatar";
     import Star from "./star-icon.svelte";
+    import Conversation from "./conversation.svelte";
     import { senderParts, senderInitials } from "./presentation";
 
     let {
@@ -333,6 +334,9 @@
                 <ContentHeader label={t("metadata.message")}>
                     {#snippet summary()}{@render messageMetadata(message!)}{/snippet}
                 </ContentHeader>
+            {/if}
+            {#if resource && !moved && !failed}
+                <Conversation {client} {resource} {locale} revision={job.current?.revision ?? 0} currentID={message.ID} />
             {/if}
             {#if content?.remote && !content.hydrated}
                 <div class="mail-chrome mail-flex">

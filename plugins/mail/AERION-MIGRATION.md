@@ -67,7 +67,14 @@ Aerion source.
   downloadable. Uses ResourceMedia raster allowlist and chunk limits, not
   a new public resource provider. No external images or donor data URLs.
   Reference internal/email and internal/sync/parse.go.
-- M05 — search, message threading and remote folder operations.
+- M05a — indexed account-scoped conversation membership derived from exact
+  Message-ID, In-Reply-To and References hints, including missing ancestors
+  and late historical arrivals. SQLite v6 backfills existing MIME rows;
+  keys update transactionally and cascade on removal. Read-only bounded
+  conversation pages (20 items, up to 501 discovered members), shared
+  expandable reader and existing message navigation. No subject-only merge,
+  persistent synthetic thread resource, or cross-account grouping.
+- M05b–c — FTS5 search and remote folder operations.
 - M06 — SMTP compose, drafts, reply/forward, attachment sending and reliable
   send reconciliation (never blindly retry ambiguous submission).
 - M07 — account authentication, OAuth and provider-specific discovery.
