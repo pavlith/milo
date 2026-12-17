@@ -3,15 +3,12 @@ package backend
 import (
 	"cmp"
 	"context"
-	"crypto/tls"
 	"crypto/x509"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
-	"net"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -107,26 +104,11 @@ func fetchInbox(ctx context.Context, config IMAPConfig, password string, roots *
 
 func fetchMailbox(ctx context.Context, config IMAPConfig, password string, roots *x509.CertPool, name string, discover bool) (inboxSnapshot, error) {
 	var snapshot inboxSnapshot
-	dialer := net.Dialer{Timeout: 10 * time.Second}
-	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(config.Host, strconv.Itoa(int(config.Port))))
+	client, closeSession, err := openIMAPSession(ctx, config, password, roots)
 	if err != nil {
-		return snapshot, ErrIMAPConnection
+		return snapshot, err
 	}
-	defer conn.Close()
-	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
-	defer stop()
-	secure := tls.Client(conn, &tls.Config{ServerName: config.Host, RootCAs: roots, MinVersion: tls.VersionTLS12})
-	if err := secure.HandshakeContext(ctx); err != nil {
-		return snapshot, ErrIMAPConnection
-	}
-	client := imapclient.New(secure, nil)
-	defer client.Close()
-	if err := client.WaitGreeting(); err != nil {
-		return snapshot, ErrIMAPConnection
-	}
-	if err := client.Login(config.Username, password).Wait(); err != nil {
-		return snapshot, ErrIMAPLogin
-	}
+	defer closeSession()
 	if discover {
 		folders, err := discoverFolders(client)
 		if err != nil {

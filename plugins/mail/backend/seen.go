@@ -2,13 +2,10 @@ package backend
 
 import (
 	"context"
-	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"errors"
-	"net"
 	"slices"
-	"strconv"
 	"time"
 
 	"github.com/emersion/go-imap/v2"
@@ -125,26 +122,11 @@ func (s *Store) setMessageFlag(ctx context.Context, folder string, ids []int64, 
 func storeMessageFlag(ctx context.Context, config IMAPConfig, password string, roots *x509.CertPool, folder string, validity uint32, uids []uint32, flag imap.Flag, enabled bool) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	dialer := net.Dialer{Timeout: 10 * time.Second}
-	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(config.Host, strconv.Itoa(int(config.Port))))
+	client, closeSession, err := openIMAPSession(ctx, config, password, roots)
 	if err != nil {
-		return ErrIMAPConnection
+		return err
 	}
-	defer conn.Close()
-	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
-	defer stop()
-	secure := tls.Client(conn, &tls.Config{ServerName: config.Host, RootCAs: roots, MinVersion: tls.VersionTLS12})
-	if err := secure.HandshakeContext(ctx); err != nil {
-		return ErrIMAPConnection
-	}
-	client := imapclient.New(secure, nil)
-	defer client.Close()
-	if err := client.WaitGreeting(); err != nil {
-		return ErrIMAPConnection
-	}
-	if err := client.Login(config.Username, password).Wait(); err != nil {
-		return ErrIMAPLogin
-	}
+	defer closeSession()
 	selected, err := client.Select(folder, nil).Wait()
 	if err != nil || selected.UIDValidity != validity {
 		return ErrMessageStale

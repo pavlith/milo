@@ -2,12 +2,9 @@ package backend
 
 import (
 	"context"
-	"crypto/tls"
 	"crypto/x509"
 	"database/sql"
 	"errors"
-	"net"
-	"strconv"
 	"time"
 
 	"github.com/emersion/go-imap/v2"
@@ -66,18 +63,11 @@ func (s *Store) moveMessage(ctx context.Context, source, destination string, id 
 func nativeMove(ctx context.Context, config IMAPConfig, password string, roots *x509.CertPool, source, destination string, validity, uid uint32) error {
 	ctx,cancel := context.WithTimeout(ctx,30*time.Second)
 	defer cancel()
-	dialer := net.Dialer{Timeout:10*time.Second}
-	conn,err := dialer.DialContext(ctx,"tcp",net.JoinHostPort(config.Host,strconv.Itoa(int(config.Port))))
-	if err != nil { return ErrIMAPConnection }
-	defer conn.Close()
-	stop := context.AfterFunc(ctx,func(){ _ = conn.Close() })
-	defer stop()
-	secure := tls.Client(conn,&tls.Config{ServerName:config.Host,RootCAs:roots,MinVersion:tls.VersionTLS12})
-	if err := secure.HandshakeContext(ctx); err != nil { return ErrIMAPConnection }
-	client := imapclient.New(secure,nil)
-	defer client.Close()
-	if err := client.WaitGreeting(); err != nil { return ErrIMAPConnection }
-	if err := client.Login(config.Username,password).Wait(); err != nil { return ErrIMAPLogin }
+	client, closeSession, err := openIMAPSession(ctx, config, password, roots)
+	if err != nil {
+		return err
+	}
+	defer closeSession()
 	selected,err := client.Select(source,nil).Wait()
 	if err != nil || selected.UIDValidity != validity { return ErrMessageStale }
 	// go-imap's Move can fall back to COPY/STORE/EXPUNGE. Never allow
