@@ -75,3 +75,13 @@ INSERT INTO data_fields_v4(collection_id,id,name,name_key,kind,required,position
 DROP TABLE data_fields;
 ALTER TABLE data_fields_v4 RENAME TO data_fields;
 `
+
+const indexMigration = `
+CREATE TABLE data_indexes (
+ collection_id TEXT NOT NULL REFERENCES data_collections(id) ON DELETE CASCADE,
+ id TEXT NOT NULL,
+ kind TEXT NOT NULL CHECK(kind IN ('normal','unique','fts')),
+ fields TEXT NOT NULL CHECK(json_valid(fields)),
+ PRIMARY KEY(collection_id,id)
+);
+`

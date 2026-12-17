@@ -204,6 +204,7 @@ func reconcileTable(ctx context.Context, tx *sql.Tx, id string, previous, next [
 	if _, err := tx.ExecContext(ctx, "INSERT INTO "+temp+" ("+columns+") SELECT "+columns+" FROM "+name); err != nil {
 		return err
 	}
+	if err := dropFullText(ctx, tx, id); err != nil { return err }
 	if _, err := tx.ExecContext(ctx, "DROP TABLE "+name); err != nil {
 		return err
 	}

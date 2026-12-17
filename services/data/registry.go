@@ -173,9 +173,13 @@ func (s *Service) ReplaceSchema(ctx context.Context, owner, id string, revision 
 				return ErrNotFound
 			}
 		}
+		indexes, err := indexesInTx(ctx, tx, id)
+		if err != nil { return err }
+		if err := validateIndexes(normalized,indexes); err != nil { return ErrUnsafeSchema }
 		if err := reconcileTable(ctx, tx, id, previous.Fields, normalized); err != nil {
 			return err
 		}
+		if err := ensureIndexes(ctx,tx,id,indexes); err != nil { return err }
 		if _, err := tx.ExecContext(ctx, "DELETE FROM data_fields WHERE collection_id=?", id); err != nil {
 			return err
 		}

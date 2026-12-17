@@ -87,3 +87,14 @@ Pagination uses the last record ID as a live anchor and the record ID as a
 tie breaker. A deleted anchor is rejected; concurrent changes to sort values
 can change page membership. Query schema revision must match. No raw SQL,
 cross-collection joins or FTS are exposed by this stage.
+
+## DS07 — Indexes and FTS5
+
+Schema version 5 persists index specifications. ReplaceIndexes atomically
+replaces normal/unique composite indexes and at most one FTS5 index per
+collection. Indexes use field IDs, not user labels. FTS5 uses Unicode token
+search and insert/update/delete triggers; table rebuilds restore indexes
+and rebuild FTS from committed record values. Schema edits that invalidate
+an index are rejected until the index is explicitly changed. QueryRecords
+accepts Text as a literal FTS phrase (not raw MATCH syntax). Unique indexes
+have native SQLite NULL semantics. Index changes increment schema revision.

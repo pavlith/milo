@@ -23,6 +23,7 @@ type RecordQuery struct {
 	After string `json:"after,omitempty"`
 	Limit int `json:"limit"`
 	Count bool `json:"count,omitempty"`
+	Text string `json:"text,omitempty"`
 }
 
 type QueryResult struct {
@@ -105,6 +106,18 @@ func (s *Service) QueryRecords(ctx context.Context, owner, collectionID string, 
 			where,err=c.compile(*q.Filter,1)
 			if err!=nil{return err}
 			args=c.args
+		}
+		if q.Text!="" {
+			term:=strings.TrimSpace(q.Text)
+			if term=="" || !local.TextOK(term,256) || strings.ContainsRune(term,0) {return ErrInvalid}
+			specs,err:=indexesInTx(ctx,tx,collectionID)
+			if err!=nil{return err}
+			found:=false
+			for _,spec:=range specs{if spec.Kind=="fts"{found=true;break}}
+			if !found{return ErrInvalid}
+			fts,err:=ftsName(collectionID);if err!=nil{return err}
+			where="("+where+") AND rowid IN (SELECT rowid FROM "+fts+" WHERE "+fts+" MATCH ?)"
+			args=append(args,"\""+strings.ReplaceAll(term,"\"","\"\"")+"\"")
 		}
 		if q.Count {
 			var total int64
