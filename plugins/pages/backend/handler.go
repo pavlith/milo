@@ -43,7 +43,6 @@ func Handler() milo.Handler {
 			"write-commit":         local.ActionJSON((*Store).Commit),
 			"write-cancel":         local.ActionJSON((*Store).Cancel),
 			"block-move":           local.ActionJSON((*Store).MoveBlock),
-			"delete":               local.ActionJSON((*Store).Delete),
 			"page-rename":          local.ActionJSON((*Store).RenamePage),
 			"favorite-move":        local.ActionJSON((*Store).MoveFavorite),
 			"trash-entry":          local.ActionJSON((*Store).TrashEntry),

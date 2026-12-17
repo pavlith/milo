@@ -9,8 +9,9 @@
     import type { HTMLButtonAttributes } from "svelte/elements";
 
     let { label, selected, expanded, controls, icon, count, countLabel, badge, leadingControl, actions, actionItems = [], actionPolicy = "hover-focus",
-        overflowLabel, overflowVisibility = "always", busy, variant = "item", contextMenu, lazy, children, ...attributes }: HTMLButtonAttributes & {
+        labelEditor, overflowLabel, overflowVisibility = "always", busy, variant = "item", contextMenu, lazy, children, ...attributes }: HTMLButtonAttributes & {
         label: string;
+        labelEditor?: Snippet;
         selected?: boolean;
         expanded?: boolean;
         controls?: string;
@@ -73,6 +74,9 @@
 </script>
 
 {#snippet item(trigger?: HTMLButtonAttributes)}
+    {#if labelEditor}
+        <div class="navigation-item" data-page-editing>{#if icon}<span class="row-icon" aria-hidden="true">{@render icon()}</span>{/if}{@render labelEditor()}</div>
+    {:else}
     <button type="button" {...trigger} {...attributes} class={["ui-focus navigation-item", variant === "section" && "section", attributes.class]}
         aria-busy={busy || undefined} aria-current={selected ? "page" : undefined} aria-expanded={expanded} aria-controls={controls} title={attributes.title ?? label}
         aria-keyshortcuts={controlsForRow.map(action => action.shortcut).filter(Boolean).join(" ") || attributes["aria-keyshortcuts"]}
@@ -81,18 +85,19 @@
         {#if expanded !== undefined}
             <span class="disclosure" aria-hidden="true"><ChevronRight /></span>
         {/if}
-        {@render icon?.()}
+        {#if icon}<span class="row-icon" aria-hidden="true">{@render icon()}</span>{/if}
         <span class="label">{label}</span>
         {#if count !== undefined}<span class="count" aria-label={countLabel} title={countLabel ?? String(count)}>{count}</span>{/if}
         {#if badge}<span class="badge">{@render badge()}</span>{/if}
     </button>
+    {/if}
 {/snippet}
 
 {#if leadingControl || actions || actionItems.length || children}
     <div class="node">
         <div class="row" data-sidebar-action-scope data-menu-open={menuOpen || contextOpen} data-selected={selected || undefined}>
             {#if leadingControl}<div class="row-prefix">{@render leadingControl()}</div>{/if}
-            {#if contextMenu && controlsForRow.length}
+            {#if contextMenu && controlsForRow.length && !labelEditor}
                 <ContextMenu bind:open={contextOpen}>
                     <ContextMenuTrigger bind:ref={contextTrigger} disabled={!!attributes.disabled} tabindex={attributes.tabindex ?? 0}
                         aria-haspopup="menu" onkeydown={openContextMenu}>
@@ -145,6 +150,7 @@
     .row:is(:has(.row-actions), :has(.row-prefix))[data-selected] { background: var(--selection); color: var(--selection-foreground); }
     .row > .navigation-item { flex: 1 1 0; inline-size: auto; }
     .row:is(:has(.row-actions), :has(.row-prefix)) > .navigation-item { background: transparent; color: inherit; }
+    .row:has(.row-prefix) > .navigation-item { padding-inline-start: var(--milo-sidebar-tree-padding, var(--milo-sidebar-row-padding)); }
     .row-prefix { display: flex; align-items: center; justify-content: center; flex: none; inline-size: var(--milo-sidebar-disclosure-size); }
     .row-actions {
         display: flex; flex: none; align-items: center;
@@ -161,7 +167,7 @@
     .navigation-item {
         box-sizing: border-box;
         inline-size: 100%;
-        min-block-size: var(--milo-row);
+        min-block-size: var(--milo-sidebar-row, var(--milo-row));
         padding: var(--milo-space-1) var(--milo-sidebar-row-padding);
         border: 0;
         border-radius: var(--milo-radius-control);
@@ -192,6 +198,8 @@
     .navigation-item[aria-expanded="true"] > .disclosure { transform: rotate(90deg); }
     .navigation-item:disabled { opacity: var(--milo-disabled-opacity); cursor: default; }
     .navigation-item :global(svg) { flex-shrink: 0; inline-size: var(--milo-icon-size); block-size: var(--milo-icon-size); }
+    .navigation-item[data-page-editing] { padding-block: 0; }
+    .row-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; inline-size: var(--milo-icon-size); block-size: var(--milo-icon-size); font-size: var(--milo-icon-size); line-height: 1; }
     .label { flex: 1; min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .count, .badge {
         flex: 0 1 auto;

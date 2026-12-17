@@ -3,25 +3,42 @@ import test from "node:test";
 import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "../../pkgs/view/src/layout/sidebar-state.ts";
 
 test("sidebar state migrates legacy Contacts and Drive state", () => {
-    assert.deepEqual(readSidebarState('{"section":"group:1","expanded":true,"scroll":42}', { expanded: ["groups"] }),
-        { selected: "group:1", expanded: ["groups"], scrollTop: 42 });
-    assert.deepEqual(readSidebarState('{"section":"all","expanded":false,"scroll":-1}', { expanded: ["groups"] }),
-        { selected: "all", expanded: [], scrollTop: 0 });
-    assert.deepEqual(readSidebarState('{"selected":"root","expanded":["root","root",4],"scroll":13}'),
-        { selected: "root", expanded: ["root"], scrollTop: 13 });
+    assert.deepEqual(readSidebarState('{"section":"group:1","expanded":true,"scroll":42}', { expanded: ["groups"] }), {
+        selected: "group:1",
+        expanded: ["groups"],
+        scrollTop: 42,
+    });
+    assert.deepEqual(readSidebarState('{"section":"all","expanded":false,"scroll":-1}', { expanded: ["groups"] }), {
+        selected: "all",
+        expanded: [],
+        scrollTop: 0,
+    });
+    assert.deepEqual(readSidebarState('{"selected":"root","expanded":["root","root",4],"scroll":13}'), {
+        selected: "root",
+        expanded: ["root"],
+        scrollTop: 13,
+    });
 });
 
 test("sidebar state round trips with bounded distinct branch IDs", () => {
-    const value = sidebarStateJSON({ selected: "x", expanded: ["a","b","a","c"], scrollTop: 25 }, 2);
-    assert.deepEqual(readSidebarState(value), { selected: "x", expanded: ["b","c"], scrollTop: 25 });
-    assert.deepEqual(readSidebarState('{"selected":"root","expanded":["root"],"scroll":0}', {}, ["storages"]),
-        { selected: "root", expanded: ["root","storages"], scrollTop: 0 });
-    assert.deepEqual(readSidebarState('{"selected":"root","expanded":["root"],"scrollTop":0}', {}, ["storages"]),
-        { selected: "root", expanded: ["root"], scrollTop: 0 });
-    assert.deepEqual(readSidebarState("invalid", { selected: "all", expanded: ["statuses"] }),
-        { selected: "all", expanded: ["statuses"], scrollTop: 0 });
+    const value = sidebarStateJSON({ selected: "x", expanded: ["a", "b", "a", "c"], scrollTop: 25 }, 2);
+    assert.deepEqual(readSidebarState(value), { selected: "x", expanded: ["b", "c"], scrollTop: 25 });
+    assert.deepEqual(readSidebarState('{"selected":"root","expanded":["root"],"scroll":0}', {}, ["storages"]), {
+        selected: "root",
+        expanded: ["root", "storages"],
+        scrollTop: 0,
+    });
+    assert.deepEqual(readSidebarState('{"selected":"root","expanded":["root"],"scrollTop":0}', {}, ["storages"]), {
+        selected: "root",
+        expanded: ["root"],
+        scrollTop: 0,
+    });
+    assert.deepEqual(readSidebarState("invalid", { selected: "all", expanded: ["statuses"] }), {
+        selected: "all",
+        expanded: ["statuses"],
+        scrollTop: 0,
+    });
 });
-
 
 test("all sidebars restore scroll once and do not persist pre-render scroll events", () => {
     const sidebar = createSidebarScroll(42);
@@ -36,4 +53,35 @@ test("all sidebars restore scroll once and do not persist pre-render scroll even
     assert.equal(sidebar.capture(viewport), 73);
     viewport.scrollTop = -5;
     assert.equal(sidebar.capture(viewport), 0);
+});
+
+test("sidebar state bounds long trees and paginated restoration within the bridge budget", () => {
+    const raw = sidebarStateJSON({
+        selected: "a".repeat(32),
+        expanded: Array.from({ length: 200 }, (_, i) => i.toString(16).padStart(32, "0")),
+        scrollTop: 4000,
+        pages: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i.toString(16).padStart(32, "0"), 240])),
+    });
+    assert.ok(raw.length <= 2048);
+    const restored = readSidebarState(raw);
+    assert.equal(restored.scrollTop, 4000);
+    assert.ok(restored.expanded.length <= 40);
+    assert.ok(Object.keys(restored.pages).length <= 12);
+    const bad = readSidebarState(
+        JSON.stringify({
+            expanded: ["x".repeat(500), "ok"],
+            pages: { bad: -1, giant: 100000, good: 48 },
+            scrollTop: NaN,
+        })
+    );
+    assert.deepEqual(bad.expanded, ["ok"]);
+    assert.deepEqual(bad.pages, { good: 48 });
+    assert.deepEqual(readSidebarState("x".repeat(2049), { expanded: ["default"] }).expanded, ["default"]);
+});
+
+test("trash tray height and disclosure survive bounded sidebar state restoration",()=>{
+ const raw=sidebarStateJSON({expanded:["section:pages","section:trash"],scrollTop:42,trayHeight:320});
+ const state=readSidebarState(raw);assert.equal(state.trayHeight,320);assert.ok(state.expanded.includes("section:trash"));
+ assert.equal(readSidebarState(sidebarStateJSON({expanded:[],scrollTop:0,trayHeight:1000})).trayHeight,480);
+ assert.equal(readSidebarState(sidebarStateJSON({expanded:[],scrollTop:0,trayHeight:-1})).trayHeight,96);
 });

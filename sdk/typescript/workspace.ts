@@ -5,6 +5,9 @@ export type LinkMetadata = { title: string; description: string; siteName: strin
 
 export type OwnedTransport = {
     integrations?: PluginIntegrations;
+    closeResource?: (editor: string, resource: string, fallback?: string) => Promise<boolean>;
+    resourceStatus?: (editor: string, resource: string) => Promise<{ open: boolean; dirty: boolean }>;
+    openResourceGraph?: (address: string) => Promise<boolean>;
     openExternal?: (url: string, signal?: AbortSignal) => Promise<boolean>;
     linkMetadata?: (url: string, signal?: AbortSignal) => Promise<LinkMetadata | null>;
     query: <T>(id: string, input: Record<string, unknown>, signal?: AbortSignal) => Promise<T>;

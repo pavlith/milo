@@ -133,6 +133,9 @@ func (s *Store) CreateTreeEntry(ctx context.Context, req TreeCreateRequest) erro
 			return err
 		}
 		return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+			if err := checkSidebarID(ctx, tx, req.ID); err != nil {
+				return err
+			}
 			if err := checkTreeParent(ctx, tx, req.ID, req.Parent, false); err != nil {
 				return err
 			}
@@ -190,14 +193,18 @@ func (s *Store) ListTree(ctx context.Context, req TreeListRequest) (TreePage, er
 	if req.After != "" && !strings.HasPrefix(cursor.Key, fmt.Sprintf("%020d:", epoch)) {
 		return TreePage{}, local.Unavailable()
 	}
+	position, err := sidebarCursorPosition(cursor.Key, req.After != "")
+	if err != nil {
+		return TreePage{}, err
+	}
 	rows, err := s.QueryContext(ctx, `WITH entries AS (
  SELECT t.id,coalesce(t.parent,'') parent,t.kind,CASE WHEN t.kind='folder' THEN t.title ELSE d.title END title,
  t.revision,EXISTS(SELECT 1 FROM page_tree child WHERE child.parent=t.id) children,coalesce(o.icon,'') icon,
- printf('%020d:%020d',?,t.position) sort_key,coalesce(d.revision,0) document_revision,coalesce(o.favorite,0) favorite,coalesce(o.locked,0) locked
+ printf('%020d:%020d',?,t.position) sort_key,coalesce(d.revision,0) document_revision,coalesce(o.favorite,0) favorite,coalesce(o.locked,0) locked,t.position position
  FROM page_tree t LEFT JOIN documents d ON d.id=t.id AND t.kind='page' LEFT JOIN page_options o ON o.id=d.id
  WHERE t.parent IS ? AND NOT EXISTS(SELECT 1 FROM record_pages p WHERE p.document_id=t.id))
  SELECT id,parent,kind,title,revision,children,icon,sort_key,document_revision,favorite,locked FROM entries
- WHERE sort_key>? OR (sort_key=? AND id>?) ORDER BY sort_key,id LIMIT `+strconv.Itoa(pageSize+1), epoch, treeParent(req.Parent), cursor.Key, cursor.Key, cursor.ID)
+ WHERE (position,id)>(?,?) ORDER BY position,id LIMIT `+strconv.Itoa(pageSize+1), epoch, treeParent(req.Parent), position, cursor.ID)
 	if err != nil {
 		return TreePage{}, err
 	}

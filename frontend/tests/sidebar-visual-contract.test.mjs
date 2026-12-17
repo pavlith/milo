@@ -10,7 +10,7 @@ test("primary sidebar responds to its own width while keeping density-owned hit 
     assert.match(sidebar, /container: milo-primary-sidebar \/ inline-size/);
     assert.match(sidebar, /@container milo-primary-sidebar \(max-width: 224px\)/);
     assert.match(tokens, /--milo-sidebar-disclosure-size: calc\(var\(--milo-control\) - var\(--milo-space-2\)\)/);
-    assert.match(item, /min-block-size: var\(--milo-row\)/);
+    assert.match(item, /min-block-size: var\(--milo-sidebar-row, var\(--milo-row\)\)/);
     assert.match(item, /\.row > \.navigation-item \{ flex: 1 1 0; inline-size: auto; \}/);
     assert.match(item, /title=\{countLabel \?\? String\(count\)\}/);
     assert.match(item, /\.row-actions \{[\s\S]*?flex: none/);
@@ -63,4 +63,18 @@ test("the width fixture includes actual inspector presentation and domain exampl
     assert.match(playground, /<InspectorSample\s*\/>/);
     assert.match(playground, /component: InspectorSample/);
     for (const feature of ["<EntityDetails", '<ContentHeader variant="inspector"', "<PropertyList stacked>", 'value="mail"', 'value="contact"', 'value="drive"', 'value="task"', 'value="empty"', 'value="error"']) assert.ok(sample.includes(feature));
+});
+
+test("Pages compact rows are opt-in and use shared icon, edit and footer geometry",()=>{
+ const sidebar=read("pkgs/ui/src/components/sidebar/primary-sidebar.svelte");
+ const item=read("pkgs/ui/src/components/sidebar/navigation-item.svelte");
+ const pages=read("plugins/pages/frontend/src/sidebar.svelte");
+ assert.match(sidebar,/compactRows = false/);
+ assert.match(sidebar,/class:compact-rows=\{compactRows\}/);
+ assert.match(sidebar,/\.sidebar-content[\s\S]*overflow: hidden auto/);
+ assert.match(sidebar,/\.sidebar-footer/);
+ assert.match(item,/\.row-icon[\s\S]*flex: none/);
+ assert.match(item,/data-page-editing/);
+ assert.match(pages,/compactRows/);
+ for(const plugin of ["contact","drive","project"]){assert.doesNotMatch(read(`plugins/${plugin}/frontend/src/sidebar.svelte`),/compactRows/);}
 });

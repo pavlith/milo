@@ -60,7 +60,6 @@
     "saving": "Saving…",
     "missing": "Page not found or unavailable.",
     "unsupported": "This page contains unsupported content. It has not been changed.",
-    "deleteConfirm": "Permanently remove this page from the active workspace?",
     "deleteFailed": "Could not delete the page. Its revision may have changed.",
     "reload": "Reload stored version",
     "reloadConfirm": "Discard the local draft and reload the stored page?",
@@ -321,7 +320,6 @@
     "treeFolderName": "Folder name",
     "treeMove": "Move page or folder",
     "treeMoveRoot": "Move to root",
-    "treeDeleteFolder": "Delete empty folder",
     "treeDeleteConfirm": "Delete the empty folder “{0}”?",
     "treeExpand": "Expand",
     "treeCollapse": "Collapse",
@@ -353,8 +351,8 @@
     "pageRestoreDraft": "Restore draft",
     "pageDraftCopy": "Save draft as copy",
     "pageFavorites": "Favorites",
-    "pageRecent": "Recent pages",
-    "pageDrafts": "Recovery drafts",
+    "pageRecent": "Recent",
+    "pageDrafts": "Drafts",
     "pageCheckpointFailed": "Local draft could not be saved. Keep this page open until your edits are saved.",
     "templates": "Templates",
     "templateEdit": "Edit template",
@@ -378,6 +376,6 @@
     "sidebarTrashMove": "Move to trash",
     "sidebarTrashConfirm": "Move this item to trash? Child pages remain available and can be restored with their parent.",
     "sidebarPurgeConfirm": "Permanently remove this item from trash? This cannot be undone. Child pages will be kept.",
-    "sidebarSearch": "Search pages",
-    "sidebarGraph": "Open local graph"
+    "sidebarGraph": "Open local graph",
+    "sidebarTrashResize": "Resize trash panel"
 }

@@ -269,6 +269,8 @@
                         "link.metadata",
                         "settings.open",
                         "resource.close",
+                        "resource.status",
+                        "resource.graph",
                         "resource.canonicalize",
                     ].includes(data.method) ||
                     inflight.size >= 8 ||

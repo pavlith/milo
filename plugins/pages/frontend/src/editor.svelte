@@ -22,6 +22,7 @@
     import { blockIDs, hasUnassignedBlocks, validBlockID } from "@milo-platform/editor/blocks";
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import { translator, type Locale } from "./i18n";
+    import { pageActions } from "./page-actions";
     import { changedPage } from "./page-refresh.ts";
     import { blockMoveUndo, reverseBlockMove, type BlockMoveUndo } from "./block-transfer.ts";
 
@@ -32,6 +33,17 @@
         onDirty: (value: boolean, saving?: boolean) => void; onTitle: (value: {en: string; ru: string}) => void;
         onChanged: () => void; onDataChanged: (listener: () => void) => () => void; onCanonicalize: (id: string) => Promise<boolean>; onClose: (resource: string) => Promise<boolean>;
     } = $props();
+    const actions = untrack(() => pageActions(client, () => onChanged(), async () => {
+        if (alive) { busy = false; await tick(); }
+    }));
+    let titleInput: HTMLInputElement | null = $state(null);
+    let menuTitleFocus = false;
+    let titleFocusPending = $state(untrack(() => resource.startsWith("new:")));
+    $effect(() => {
+        if (titleFocusPending && titleInput && !loading && !busy) {
+            titleInput.focus(); titleInput.select(); titleFocusPending = false;
+        }
+    });
     let t = $derived(translator(locale));
     let labels = $derived({
         editor: t("editor"), toolbar: t("toolbar"), bold: t("bold"), italic: t("italic"), heading: t("heading"),
@@ -169,14 +181,18 @@
         busy = true;
         experienceFailed = false;
         try {
-            let created: string | undefined;
-            if (kind === "duplicate") created = await client.duplicatePage(ref, title);
-            else if (kind === "child") created = await client.createTreeEntry("page", ref.id, t("untitled"));
-            else await client.moveTreeEntry({ id: ref.id, revision: experience.treeRevision }, destination);
+            if (kind === "duplicate") {
+                await actions.duplicate({id:ref.id,revision:experience.treeRevision,documentRevision:ref.revision,
+                    title,parent:experience.parent,kind:"page",hasChildren:false,icon:experience.options.icon,
+                    favorite:experience.options.favorite,locked:locked},t("recordDuplicateSuffix"),true);
+                return;
+            }
+            if (kind === "child") { await actions.create(ref.id, t("untitled")); return; }
+            await client.moveTreeEntry({ id: ref.id, revision: experience.treeRevision }, destination);
             pageMove = false;
             await refreshExperience();
             onChanged();
-            if (created) await client.open(created);
+
         } catch { experienceFailed = true; }
         finally { if (alive) busy = false; }
     }
@@ -523,8 +539,13 @@
                 finally { if (scope === request) materializing = false; }
             }
             if (!target) { ref = undefined; status = "missing"; return; }
-            const stored = await client.read(target.id, request.signal);
+            let stored = await client.read(target.id, request.signal);
             const draft = await client.recoverDraft(target.id, request.signal);
+            if (!stored && target.fresh && !templateMode && !draft) {
+                await client.createTreeEntry("page", "", t("untitled"), target.id);
+                stored = await client.read(target.id, request.signal);
+                titleFocusPending = true;
+            }
             if (!alive || request.signal.aborted) return;
             if (stored) {
                 persisted = true;
@@ -596,7 +617,7 @@
         } finally { if (alive) busy = false; }
     }
     async function remove() {
-        if (peek || !ref || ref.revision < 1 || busy || checkpointing || embedDrafts || propertyEditing || blocked || locked || recovery) return;
+        if (peek || !ref || ref.revision < 1 || dirty || busy || checkpointing || embedDrafts || propertyEditing || blocked || locked || recovery) return;
         busy = true;
         try {
             await client.remove(ref);
@@ -684,7 +705,7 @@
     onMount(() => {
         const stopAnchor = onResourceAnchor((value, acknowledge) => {
             const activeView = recordPageID(currentResource) ? recordViewID(value) : undefined;
-            if (activeView || (value === defaultRecordViewAnchor && recordPageID(currentResource))) {
+            if (value === "page-title") { titleFocusPending = true; acknowledge(); } else if (activeView || (value === defaultRecordViewAnchor && recordPageID(currentResource))) {
                 viewId = activeView;
                 rememberViewAnchor?.(value);
                 acknowledge();
@@ -736,7 +757,15 @@
                     <DropdownMenuTrigger>
                         {#snippet child({props})}<Button {...props} size="sm" variant="outline" disabled={busy || propertyEditing || checkpointing || !!recovery || (templateMode && dirty)}>{t("pageOptions")}</Button>{/snippet}
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start">
+                    <DropdownMenuContent align="start" onCloseAutoFocus={(event) => {
+                        if (menuTitleFocus) { event.preventDefault(); menuTitleFocus = false; titleInput?.focus(); titleInput?.select(); }
+                    }}>
+                        {#if !templateMode && !experience.recordId}
+                            <DropdownMenuItem disabled={!cleanPage || locked} onSelect={() => { menuTitleFocus = true; }}>{t("rename")}</DropdownMenuItem>
+                            <DropdownMenuItem disabled={!cleanPage} onSelect={() => void client.openBeside(ref!.id)}>{t("recordPageBeside")}</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => void client.openGraph(ref!.id).catch(() => { experienceFailed = true; })}>{t("sidebarGraph")}</DropdownMenuItem>
+                            <DropdownMenuItem disabled={!cleanPage} onSelect={() => void actions.folder(ref!.id, t("treeNewFolder")).catch(() => { experienceFailed = true; })}>{t("treeNewFolder")}</DropdownMenuItem>
+                        {/if}
                         {#if !templateMode}<DropdownMenuItem onSelect={() => void options({ favorite: !experience?.options.favorite })}>{t(experience.options.favorite ? "pageUnfavorite" : "pageFavorite")}</DropdownMenuItem>{/if}
                         <DropdownMenuItem onSelect={() => { iconDraft = experience?.options.icon ?? ""; editIcon = true; }}>{t("pageIcon")}</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => { coverPicker = true; }}>{t("pageCover")}</DropdownMenuItem>
@@ -758,7 +787,7 @@
             <Button size="sm" disabled={busy || checkpointing || !!embedDrafts || propertyEditing || blocked || !canSave || !validTitle || !editorReady || locked || !!recovery} onclick={save}>{t("save")}</Button>
             <Button size="sm" variant="outline" disabled={busy || checkpointing || !!embedDrafts || propertyEditing} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmReload.show(event.currentTarget)}>{t("reload")}</Button>
             {#if !templateMode && !peek && ref.revision > 0 && experience && !experience.recordId}
-                <Button size="sm" variant="outline" disabled={busy || checkpointing || !!embedDrafts || propertyEditing || blocked || locked || !!recovery} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("remove")}</Button>
+                <Button size="sm" variant="outline" disabled={dirty || busy || checkpointing || !!embedDrafts || propertyEditing || blocked || locked || !!recovery} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("sidebarTrashMove")}</Button>
             {/if}
             <span role="status">{busy ? t("saving") : dirty ? t("unsaved") : t("saved")}</span>
             <span class="autosave-hint">{t("autosaveHint")}</span>
@@ -767,7 +796,7 @@
         {#if locked}<p role="status">{t("pageLocked")}</p>{/if}
         <div class="page-heading">
             {#if experience?.options.icon}<span class="page-icon" aria-hidden="true">{experience.options.icon}</span>{/if}
-            <Input class="page-title" aria-label={t("documentTitle")} bind:value={title} disabled={busy || propertyEditing || locked || !!recovery} maxlength={220} />
+            <Input bind:ref={titleInput} class="page-title" aria-label={t("documentTitle")} bind:value={title} disabled={busy || propertyEditing || locked || !!recovery} maxlength={220} />
         </div>
         {#if experience?.recordId}
             {#key experience.recordId}
@@ -864,8 +893,8 @@
         <Button size="sm" variant="outline" disabled={!canUndoBlockMove} onclick={undoBlockMove}>{t(moveRedo ? "moveBlockRedo" : "moveBlockUndo")}</Button>
     {/if}
     {#if status && status !== "saved"}<p role="alert">{t(status)}</p>{/if}
-    <ConfirmDialog bind:this={confirmDelete} title={t("remove")} description={t("deleteConfirm")}
-        confirmLabel={t("remove")} cancelLabel={t("cancel")} errorMessage={t("deleteFailed")} destructive confirm={remove} />
+    <ConfirmDialog bind:this={confirmDelete} title={t("sidebarTrashMove")} description={t("sidebarTrashConfirm")}
+        confirmLabel={t("sidebarTrashMove")} cancelLabel={t("cancel")} errorMessage={t("deleteFailed")} destructive confirm={remove} />
     <ConfirmDialog bind:this={confirmReload} title={t("reload")} description={t("reloadConfirm")}
         confirmLabel={t("reload")} cancelLabel={t("cancel")} errorMessage={t("failed")} confirm={load} />
 </div>

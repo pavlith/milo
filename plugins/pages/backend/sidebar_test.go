@@ -276,3 +276,105 @@ func TestSidebarTrashMissingParentPurgeAndChangedChildren(t *testing.T) {
 	}
 }
 
+func TestSidebarTrashFolderIdentityAndLateCheckpoint(t *testing.T) {
+	s := sidebarStore(t)
+	ctx := t.Context()
+	folder := sidebarID(1)
+	must(t, s.CreateTreeEntry(ctx, TreeCreateRequest{ID: folder, Kind: "folder", Title: "Folder"}))
+	id := createSidebarPage(t, s, 2, folder)
+	must(t, s.TrashEntry(ctx, TrashRequest{Ref: treeRef(t, s, folder), Kind: "folder"}))
+	must(t, s.RestoreTrash(ctx, Ref{ID: folder, Revision: 2}))
+	must(t, s.TrashEntry(ctx, TrashRequest{Ref: treeRef(t, s, folder), Kind: "folder"}))
+	p, err := s.TrashList(ctx, FavoriteListRequest{})
+	must(t, err)
+	must(t, s.PurgeTrash(ctx, p.Items[0].Ref))
+	if s.CreateTreeEntry(ctx, TreeCreateRequest{ID: folder, Kind: "folder", Title: "Reuse"}) == nil {
+		t.Fatal("purged folder ID reused")
+	}
+	if s.CreateTreeEntry(ctx, TreeCreateRequest{ID: folder, Kind: "page", Title: "Reuse"}) == nil {
+		t.Fatal("purged folder reused as page")
+	}
+	req := beginRequest(id, sidebarID(99), 1, []byte(empty))
+	req.Recovery = true
+	writeAll(t, s, req, []byte(empty))
+	must(t, s.Delete(ctx, Ref{ID: id, Revision: 1}))
+	must(t, s.PurgeTrash(ctx, Ref{ID: id, Revision: 2}))
+	if s.Commit(ctx, TransferID{Transfer: req.Transfer}) == nil {
+		t.Fatal("late checkpoint resurrected purged draft")
+	}
+	draft, err := s.RecoveryHeader(ctx, documentID{ID: id})
+	must(t, err)
+	if draft != nil {
+		t.Fatal("purged draft returned")
+	}
+}
+
+func TestSidebarConcurrentMovesRejectStaleSource(t *testing.T) {
+	s := sidebarStore(t)
+	ctx := t.Context()
+	a := createSidebarPage(t, s, 1, "")
+	b := createSidebarPage(t, s, 2, "")
+	c := createSidebarPage(t, s, 3, "")
+	ref := treeRef(t, s, a)
+	results := make(chan error, 2)
+	for _, id := range []string{b, c} {
+		anchor := treeRef(t, s, id)
+		go func() {
+			results <- s.MoveTreeEntry(ctx, TreeMoveRequest{Ref: ref, BeforeID: anchor.ID, NeighborRevision: anchor.Revision})
+		}()
+	}
+	success := 0
+	for range 2 {
+		if <-results == nil {
+			success++
+		}
+	}
+	if success != 1 {
+		t.Fatalf("concurrent stale moves succeeded %d times", success)
+	}
+}
+
+func TestSidebarTrashKeepsSiblingOrderAndRestoresBetweenStableNeighbors(t *testing.T) {
+	s := sidebarStore(t)
+	ctx := t.Context()
+	a := createSidebarPage(t, s, 1, "")
+	parent := createSidebarPage(t, s, 2, "")
+	z := createSidebarPage(t, s, 3, "")
+	c := createSidebarPage(t, s, 4, parent)
+	d := createSidebarPage(t, s, 5, parent)
+	must(t, s.Delete(ctx, Ref{ID: parent, Revision: 1}))
+	if ids := treeIDs(t, s, ""); !reflect.DeepEqual(ids, []string{a, c, d, z}) {
+		t.Fatal("promotion reordered siblings", ids)
+	}
+	must(t, s.RestoreTrash(ctx, Ref{ID: parent, Revision: 2}))
+	if ids := treeIDs(t, s, ""); !reflect.DeepEqual(ids, []string{a, parent, z}) {
+		t.Fatal("restore lost original neighbors", ids)
+	}
+	if ids := treeIDs(t, s, parent); !reflect.DeepEqual(ids, []string{c, d}) {
+		t.Fatal("restore reordered children", ids)
+	}
+}
+
+func TestSidebarFavoritesKeepCanonicalRecordOwnership(t *testing.T) {
+	s := sidebarStore(t)
+	ctx := t.Context()
+	plain := createSidebarPage(t, s, 1, "")
+	collection, record, document := sidebarID(10), sidebarID(11), sidebarID(12)
+	must(t, s.SaveCollection(ctx, CollectionSaveRequest{Ref: Ref{ID: collection}, Title: "Collection"}))
+	must(t, s.SaveRecord(ctx, RecordSaveRequest{Ref: Ref{ID: collection, Revision: 1}, RecordID: record, Title: "Record"}))
+	must(t, s.EnsureRecordPage(ctx, EnsureRecordPageRequest{Ref: Ref{ID: collection, Revision: 2}, RecordID: record, RecordRevision: 1, DocumentID: document}))
+	page, err := s.ListTree(ctx, TreeListRequest{})
+	must(t, err)
+	if len(page.Items) != 1 || page.Items[0].ID != plain {
+		t.Fatal("record body leaked into standalone navigation", page)
+	}
+	must(t, s.SetPageOptions(ctx, SetPageOptionsRequest{ID: document, PageOptions: PageOptions{Favorite: true}}))
+	favorites, err := s.FavoriteList(ctx, FavoriteListRequest{})
+	must(t, err)
+	if len(favorites.Items) != 1 || favorites.Items[0].RecordID != record {
+		t.Fatal("favorite lost canonical record", favorites)
+	}
+	if s.TrashEntry(ctx, TrashRequest{Ref: Ref{ID: document, Revision: 1}, Kind: "page"}) == nil {
+		t.Fatal("record body trashed independently")
+	}
+}

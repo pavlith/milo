@@ -199,6 +199,9 @@ func (s *Store) DuplicatePage(ctx context.Context, req DuplicatePageRequest) err
 		return local.Invalid()
 	}
 	return local.Transaction(ctx, s.DB, func(tx *sql.Tx) error {
+		if err := checkSidebarID(ctx, tx, req.NewID); err != nil {
+			return err
+		}
 		var raw string
 		var parent sql.NullString
 		if err := tx.QueryRowContext(ctx, `SELECT d.content,t.parent FROM documents d JOIN page_tree t ON t.id=d.id

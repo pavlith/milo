@@ -86,7 +86,7 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     requestDialogClose: () => void;
     /** Close the current dialog after a successful operation. */
     completeDialog: () => void;
-    /** In-memory presentation state for this view or tab, up to 2,048 characters. */
+    /** Desktop views persist in the active profile; editor tab state is in-memory. Up to 2,048 characters. */
     surfaceState: string | undefined;
     setSurfaceState: (value: string) => void;
     /** Publish the selected entity in this editor to its plugin's desktop inspector. */
@@ -313,6 +313,8 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                     updateResourceTitles(editor, resource, title, icon) {
                         surfaceMessage("milo.resources.title", { editor, resource, title, icon });
                     },
+                    resourceStatus: (editor, resource) => call("resource.status", { editor, resource }),
+                    openResourceGraph: (address) => call("resource.graph", { address }),
                     canonicalizeResource: (resource) => call("resource.canonicalize", { resource }),
                     closeResource: (editor, resource, fallback) => call("resource.close", { editor, resource, fallback }),
                     openSettings: (id, section) =>

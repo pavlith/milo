@@ -20,6 +20,7 @@ export function treeKeyboard(root: HTMLElement, vertical = true) {
             case "ArrowLeft": {
                 const controls = node.getAttribute("data-tree-node");
                 const branch = controls ? document.getElementById(controls) : null;
+                const wasOpen = !!branch && !branch.hidden;
                 const toggle = node.parentElement?.querySelector<HTMLButtonElement>("[data-tree-toggle]");
                 if (event.key === "ArrowRight") {
                     if (branch && !branch.hidden) target = rows.find((row) => branch.contains(row));
@@ -30,7 +31,7 @@ export function treeKeyboard(root: HTMLElement, vertical = true) {
                     const parent = node.closest<HTMLElement>("[data-tree-branch]");
                     if (parent) target = rows.find((row) => row.dataset.treeNode === parent.id);
                 }
-                if (event.key === "ArrowLeft" && (!branch || branch.hidden) && !target) return;
+                if (event.key === "ArrowLeft" && !wasOpen && !target) return;
                 break;
             }
             default: return;

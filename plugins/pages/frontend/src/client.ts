@@ -13,13 +13,15 @@ export type Document = Summary & { content: RichDocument };
 type Header = Summary & { size: number };
 type Chunk = Ref & { offset: number; size: number; data: string };
 export type TreeKind = "page" | "folder";
-export type TreeEntry = Ref & { parent: string; kind: TreeKind; title: string; hasChildren: boolean; icon: string };
+export type TreeEntry = Ref & { parent: string; kind: TreeKind; title: string; hasChildren: boolean; icon: string; documentRevision: number; favorite: boolean; locked: boolean; recordId?: string };
 export type TreePage = { items: TreeEntry[]; next: string };
 export type PageOptions = { revision: number; icon: string; cover: string; favorite: boolean; wide: boolean; small: boolean; locked: boolean };
 export type RecordPageNeighbor = { id: string; title: string };
 export type RecordPageNavigation = { collectionId: string; collectionTitle: string; collectionRevision: number; viewId?: string; previous: RecordPageNeighbor | null; next: RecordPageNeighbor | null };
 export type PageContext = { options: PageOptions; path: { id: string; kind: TreeKind; title: string }[]; treeRevision: number; parent: string; recordId: string; recordNavigation?: RecordPageNavigation };
-export type PageShortcut = { id: string; title: string; icon: string };
+export type PageShortcut = { id: string; title: string; icon: string; revision: number; recordId?: string };
+export type ShortcutPage = { items: PageShortcut[]; next: string };
+export type TrashEntry = Ref & { kind: TreeKind; title: string };
 export type RecoveryRef = { id: string; token: string };
 export type RecoveryDraft = Ref & RecoveryRef & { title: string; content: RichDocument };
 type RecoveryHeader = Ref & RecoveryRef & { title: string; size: number };
@@ -46,12 +48,16 @@ function decode(value: string, expected: number) {
     return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
 
-import { recordPageAction, recordPageResource, recordPageID, recordViewAnchor, type RecordPagePlacement } from "./record-page-navigation.ts";
+import { recordPageAction, recordPageResource, recordPageID, recordViewAnchor, pageResourceAddress, type RecordPagePlacement } from "./record-page-navigation.ts";
 export type { RecordPagePlacement } from "./record-page-navigation.ts";
 
 export function documentClient(transport: OwnedTransport, dialog = false, template?: {collectionId:string;templateId:string}) {
     const storage=ownedClient(owner,transport);
     const {open}=storage;
+    async function clean(id: string) {
+        const status = await transport.resourceStatus?.(owner + ".editor", id);
+        if (status?.dirty) throw Error("Save or discard the open page first");
+    }
     let templateCollection: Ref | undefined;
     async function collectionSnapshot(signal?:AbortSignal) {
         const value=await storage.query<Summary|null>("collection-get",{id:template!.collectionId},signal);
@@ -94,7 +100,7 @@ export function documentClient(transport: OwnedTransport, dialog = false, templa
                 templateCollection=await collectionSnapshot();
                 return;
             }
-            if (["delete","page-duplicate","block-move","tree-create","tree-move"].includes(name)) throw Error("Unavailable for templates");
+            if (["trash-entry","page-rename","favorite-move","trash-restore","trash-purge","page-duplicate","block-move","tree-create","tree-move"].includes(name)) throw Error("Unavailable for templates");
         }
         return storage.mutate(name,args);
     }
@@ -124,10 +130,40 @@ export function documentClient(transport: OwnedTransport, dialog = false, templa
         },
         pageContext: (id: string, signal?: AbortSignal, viewId?: string) => query<PageContext | null>("page-context", { id, viewId }, signal),
         pageParents: (id: string, search: string, after: string, signal?: AbortSignal) => query<{items: PageContext["path"]; next: string}>("page-parents", { id, search, after }, signal),
+        favoriteList: (after = "", signal?: AbortSignal) => query<ShortcutPage>("favorite-list", { after }, signal),
+        moveFavorite: (ref: Ref, beforeId = "", afterId = "") => mutate("favorite-move", { ...ref, beforeId, afterId }),
+        trashList: (after = "", signal?: AbortSignal) =>
+            query<{ items: TrashEntry[]; next: string }>("trash-list", { after }, signal),
+        restoreTrash: (ref: Ref) => mutate("trash-restore", ref),
+        purgeTrash: (ref: Ref) => mutate("trash-purge", ref),
+        async trashEntry(entry: Ref & { kind: TreeKind }) {
+            if (entry.kind === "page") {
+                await clean(entry.id);
+                if (transport.closeResource && !(await transport.closeResource(owner + ".editor", entry.id)))
+                    throw Error("Page close cancelled");
+            }
+            await mutate("trash-entry", entry);
+        },
+        renamePage: async (ref: Ref, title: string) => {
+            await clean(ref.id);
+            await mutate("page-rename", { ...ref, title });
+        },
+        openGraph: async (id: string, recordId?: string) => {
+            if (
+                !(await transport.openResourceGraph?.(
+                    pageResourceAddress(owner,id,recordId)
+                ))
+            )
+                throw Error("Graph unavailable");
+        },
+        openBeside: async (id: string) => storage.invoke("record-page-beside", { resource: await editorResource(id) }),
         pageShortcuts: (kind: "favorite" | "recent" | "draft", signal?: AbortSignal) => query<PageShortcut[]>("page-shortcuts", { kind }, signal),
         setPageOptions: (id: string, options: PageOptions) => mutate("page-options", { id, ...options }),
         visitPage: (id: string) => mutate("page-visit", { id }),
-        async duplicatePage(ref: Ref, title: string) {
+        async duplicatePage(ref: Ref, title: string, cleanEditor = false) {
+            // A clean editor already guards its own body; busy is reported as dirty
+            // to other surfaces until the handoff is committed.
+            if (!cleanEditor) await clean(ref.id);
             const newId = resourceID();
             await mutate("page-duplicate", { ...ref, newId, title });
             return newId;
@@ -159,21 +195,19 @@ export function documentClient(transport: OwnedTransport, dialog = false, templa
         moveBlock: (source: Ref, destination: Ref, blockId: string, placement?: import("./block-transfer").BlockPlacement) => mutate("block-move", { source, destination, blockId, placement }),
         tree: (parent = "", after = "", signal?: AbortSignal) => query<TreePage>("tree-list", { parent, after }, signal),
         treePath: (id: string, signal?: AbortSignal) => query<string[]>("tree-path", { id }, signal),
-        async createTreeEntry(kind: TreeKind, parent: string, title: string) {
-            const id = resourceID();
+        async createTreeEntry(kind: TreeKind, parent: string, title: string, id = resourceID()) {
             await mutate("tree-create", { id, kind, parent, title });
             return id;
         },
         renameFolder: ({ id, revision }: Ref, title: string) => mutate("tree-rename", { id, revision, title }),
-        moveTreeEntry: ({ id, revision }: Ref, parent: string) => mutate("tree-move", { id, revision, parent }),
-        deleteFolder: ({ id, revision }: Ref) => mutate("tree-delete-folder", { id, revision }),
-        async open(id: string) {
+        moveTreeEntry: ({ id, revision }: Ref, parent: string, placement: {beforeId?: string; afterId?: string; neighborRevision?: number} = {}) => mutate("tree-move", { id, revision, parent, ...placement }),
+        async open(id: string, focusTitle = false) {
             if(template) {if(!validResourceID(id))throw Error("Invalid template identity");return templateClient(transport).open(template.collectionId,id);}
             if (dialog) {
                 const record = recordPageID(id);
                 return openResourceReference(transport.integrations, {owner, type:record ? "record" : "document", id:record ?? id});
             }
-            return open("open", await editorResource(id));
+            return focusTitle ? storage.invoke("open",{resource:await editorResource(id),anchor:"page-title"}) : open("open", await editorResource(id));
         },
         async openRecordPage(id: string, placement: RecordPagePlacement = "full", viewId?: string) {
             const resource = recordPageResource(id);
@@ -263,7 +297,7 @@ export function documentClient(transport: OwnedTransport, dialog = false, templa
         async save(ref: Ref, title: string, content: RichDocument, signal?: AbortSignal): Promise<void> {
             await write(ref, title, content, signal);
         },
-        remove: ({ id, revision }: Ref) => mutate("delete", { id, revision }),
+        remove: ({ id, revision }: Ref) => mutate("trash-entry", { id, revision, kind: "page" }),
     };
 }
 export type DocumentClient = ReturnType<typeof documentClient>;

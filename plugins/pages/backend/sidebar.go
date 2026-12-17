@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,11 +16,13 @@ import (
 // v10: preserve existing visible order, independent of subsequent title changes.
 const sidebarSchema = `
 ALTER TABLE page_tree ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
-WITH ordered AS (SELECT t.id,row_number() OVER(PARTITION BY t.parent ORDER BY t.kind='page',lower(CASE WHEN t.kind='folder' THEN t.title ELSE d.title END),t.id) n FROM page_tree t LEFT JOIN documents d ON d.id=t.id)
+WITH ordered AS (SELECT t.id,row_number() OVER(PARTITION BY t.parent ORDER BY t.kind='page',CASE WHEN t.kind='folder' THEN lower(t.title) ELSE d.title_key END,t.id) n FROM page_tree t LEFT JOIN documents d ON d.id=t.id)
 UPDATE page_tree SET position=(SELECT n FROM ordered WHERE ordered.id=page_tree.id);
+CREATE INDEX page_tree_order ON page_tree(parent,position,id);
 ALTER TABLE page_options ADD COLUMN favorite_position INTEGER NOT NULL DEFAULT 0;
 WITH ordered AS (SELECT o.id,row_number() OVER(ORDER BY d.title_key,d.id) n FROM page_options o JOIN documents d ON d.id=o.id WHERE favorite=1)
 UPDATE page_options SET favorite_position=coalesce((SELECT n FROM ordered WHERE ordered.id=page_options.id),0);
+CREATE INDEX page_favorites_order ON page_options(favorite,favorite_position,id);
 CREATE TABLE favorite_epoch(revision INTEGER NOT NULL);
 INSERT INTO favorite_epoch VALUES(1);
 CREATE TRIGGER sidebar_options_insert AFTER INSERT ON page_options BEGIN UPDATE favorite_epoch SET revision=revision+1; END;
@@ -77,7 +80,12 @@ func (s *Store) FavoriteList(ctx context.Context, req FavoriteListRequest) (Shor
 	if req.After != "" && !strings.HasPrefix(cursor.Key, fmt.Sprintf("%020d:", epoch)) {
 		return ShortcutPage{}, local.Unavailable()
 	}
-	rows, err := s.QueryContext(ctx, `WITH entries AS(SELECT d.id,d.title,o.icon,o.revision,coalesce(r.record_id,'') record_id,printf('%020d:%020d',?,o.favorite_position) sort_key FROM page_options o JOIN documents d ON d.id=o.id LEFT JOIN record_pages r ON r.document_id=d.id WHERE d.deleted=0 AND o.favorite=1) SELECT id,title,icon,revision,record_id,sort_key FROM entries WHERE sort_key>? OR (sort_key=? AND id>?) ORDER BY sort_key,id LIMIT 25`, epoch, cursor.Key, cursor.Key, cursor.ID)
+	position, err := sidebarCursorPosition(cursor.Key, req.After != "")
+	if err != nil {
+		return ShortcutPage{}, err
+	}
+	rows, err := s.QueryContext(ctx, `SELECT d.id,d.title,o.icon,o.revision,coalesce(r.record_id,''),printf('%020d:%020d',?,o.favorite_position) FROM page_options o JOIN documents d ON d.id=o.id LEFT JOIN record_pages r ON r.document_id=d.id WHERE d.deleted=0 AND o.favorite=1 AND (o.favorite_position,o.id)>(?,?) ORDER BY o.favorite_position,o.id LIMIT 25`, epoch, position, cursor.ID)
+
 	if err != nil {
 		return ShortcutPage{}, err
 	}
@@ -204,12 +212,13 @@ func orderTree(ctx context.Context, tx *sql.Tx, req TreeMoveRequest) error {
 	if err := local.Changed(tx.ExecContext(ctx, "UPDATE page_tree SET parent=?,position=?,revision=revision+1 WHERE id=? AND revision=? AND NOT EXISTS(SELECT 1 FROM record_pages WHERE document_id=page_tree.id)", treeParent(req.Parent), at+1, req.ID, req.Revision)); err != nil {
 		return err
 	}
-	for i, id := range ids {
-		if _, err := tx.ExecContext(ctx, "UPDATE page_tree SET position=?,revision=revision+1 WHERE id=? AND position<>?", i+1, id, i+1); err != nil {
-			return err
-		}
-	}
-	return nil
+	return setTreePositions(ctx, tx, ids)
+}
+
+type trashSnapshot struct {
+	Children []Ref  `json:"children"`
+	BeforeID string `json:"beforeId"`
+	AfterID  string `json:"afterId"`
 }
 
 type TrashRequest struct {
@@ -266,7 +275,7 @@ func (s *Store) TrashEntry(ctx context.Context, req TrashRequest) error {
 			return local.Unavailable()
 		}
 		children := []Ref{}
-		rows, err := tx.QueryContext(ctx, "SELECT id,revision+1 FROM page_tree WHERE parent=?", req.ID)
+		rows, err := tx.QueryContext(ctx, "SELECT id,revision+1 FROM page_tree WHERE parent=? ORDER BY position,id", req.ID)
 		if err != nil {
 			return err
 		}
@@ -283,9 +292,20 @@ func (s *Store) TrashEntry(ctx context.Context, req TrashRequest) error {
 		if err != nil {
 			return err
 		}
-		raw, err := json.Marshal(children)
+		siblings, err := orderedTreeIDs(ctx, tx, parent, "")
 		if err != nil {
 			return err
+		}
+		at := slices.Index(siblings, req.ID)
+		if at < 0 {
+			return local.Unavailable()
+		}
+		snapshot := trashSnapshot{Children: children}
+		if at > 0 {
+			snapshot.BeforeID = siblings[at-1]
+		}
+		if at+1 < len(siblings) {
+			snapshot.AfterID = siblings[at+1]
 		}
 		if req.Kind == "page" {
 			if err := local.Changed(tx.ExecContext(ctx, `UPDATE documents SET deleted=1,revision=revision+1,updated=? WHERE id=? AND revision=? AND deleted=0 AND NOT EXISTS(SELECT 1 FROM page_options WHERE id=? AND locked=1)`, time.Now().UnixMilli(), req.ID, revision, req.ID)); err != nil {
@@ -302,6 +322,25 @@ func (s *Store) TrashEntry(ctx context.Context, req TrashRequest) error {
 				return err
 			}
 		}
+		promoted := make([]string, 0, len(siblings)-1+len(children))
+		promoted = append(promoted, siblings[:at]...)
+		for _, child := range children {
+			promoted = append(promoted, child.ID)
+		}
+		promoted = append(promoted, siblings[at+1:]...)
+		if err := setTreePositions(ctx, tx, promoted); err != nil {
+			return err
+		}
+		for i := range snapshot.Children {
+			if err := tx.QueryRowContext(ctx, "SELECT revision FROM page_tree WHERE id=?", snapshot.Children[i].ID).Scan(&snapshot.Children[i].Revision); err != nil {
+				return err
+			}
+		}
+		raw, err := json.Marshal(snapshot)
+		if err != nil {
+			return err
+		}
+		position = at + 1
 		if _, err := tx.ExecContext(ctx, "INSERT INTO sidebar_retired(id) VALUES(?) ON CONFLICT DO NOTHING", req.ID); err != nil {
 			return err
 		}
@@ -351,11 +390,11 @@ func (s *Store) RestoreTrash(ctx context.Context, ref Ref) error {
 			return err
 		}
 		// Reattach only children that have not been independently moved/changed.
-		var refs []Ref
-		if err := json.Unmarshal([]byte(children), &refs); err != nil {
+		var snapshot trashSnapshot
+		if err := json.Unmarshal([]byte(children), &snapshot); err != nil {
 			return err
 		}
-		for _, child := range refs {
+		for _, child := range snapshot.Children {
 			var actual string
 			var revision int
 			err := tx.QueryRowContext(ctx, "SELECT coalesce(parent,''),revision FROM page_tree WHERE id=?", child.ID).Scan(&actual, &revision)
@@ -375,12 +414,20 @@ func (s *Store) RestoreTrash(ctx context.Context, ref Ref) error {
 				return err
 			}
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE page_tree SET position=position+1,revision=revision+1 WHERE parent IS ? AND id<>? AND position>=?", treeParent(parent), ref.ID, position); err != nil {
+		siblings, err := orderedTreeIDs(ctx, tx, parent, ref.ID)
+		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE page_tree SET position=? WHERE id=?", position, ref.ID); err != nil {
+		at := min(max(position-1, 0), len(siblings))
+		if before := slices.Index(siblings, snapshot.BeforeID); before >= 0 {
+			at = before + 1
+		} else if after := slices.Index(siblings, snapshot.AfterID); after >= 0 {
+			at = after
+		}
+		if err := setTreePositions(ctx, tx, slices.Insert(siblings, at, ref.ID)); err != nil {
 			return err
 		}
+
 		return local.Changed(tx.ExecContext(ctx, "DELETE FROM sidebar_trash WHERE id=? AND revision=?", ref.ID, ref.Revision))
 	})
 }
@@ -406,4 +453,54 @@ func (s *Store) PurgeTrash(ctx context.Context, ref Ref) error {
 
 func treeCursorKey(epoch int64, position int64) string {
 	return fmt.Sprintf("%020d:%020d", epoch, position)
+}
+
+func sidebarCursorPosition(key string, present bool) (int64, error) {
+	if !present {
+		return -1, nil
+	}
+	if len(key) != 41 || key[20] != ':' {
+		return 0, local.Invalid()
+	}
+	n, err := strconv.ParseInt(key[21:], 10, 64)
+	if err != nil || n < 0 {
+		return 0, local.Invalid()
+	}
+	return n, nil
+}
+
+func orderedTreeIDs(ctx context.Context, tx *sql.Tx, parent, exclude string) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, "SELECT id FROM page_tree WHERE parent IS ? AND id<>? ORDER BY position,id", treeParent(parent), exclude)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+func setTreePositions(ctx context.Context, tx *sql.Tx, ids []string) error {
+	for i, id := range ids {
+		if _, err := tx.ExecContext(ctx, "UPDATE page_tree SET position=?,revision=revision+1 WHERE id=? AND position<>?", i+1, id, i+1); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkSidebarID(ctx context.Context, tx *sql.Tx, id string) error {
+	var retired bool
+	if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM sidebar_retired WHERE id=?)", id).Scan(&retired); err != nil {
+		return err
+	}
+	if retired {
+		return local.Unavailable()
+	}
+	return nil
 }

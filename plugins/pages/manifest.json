@@ -122,12 +122,6 @@
                 "acceptsArguments": true
             },
             {
-                "id": "pavlith.document.delete",
-                "title": "Delete page",
-                "titleKey": "remove",
-                "acceptsArguments": true
-            },
-            {
                 "id": "pavlith.document.collection-save",
                 "title": "Save collection",
                 "titleKey": "collectionSave",

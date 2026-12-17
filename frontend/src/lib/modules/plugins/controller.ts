@@ -1,4 +1,7 @@
+import { resourceTabStatus, ownedGraphAddress } from "./resource-state";
+import { graphNavigation } from "../graph/navigation";
 import type { PreferenceStorage } from "$lib/platform/types";
+import { pluginViewPreferences } from "./view-preferences";
 import { pluginColumnPreferences } from "./column-preferences";
 import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
 import type { ContributionRegistry, DialogProps, PanelProps, RegisterContribution, SettingsPageProps, SidebarAction } from "@milo-platform/workbench/contributions";
@@ -105,7 +108,7 @@ export function connectPlugins(
         const titleOf = ({ title, titleKey }: Entry) => pluginText(dictionaries, titleKey, title);
         const metadata = (entry: Entry) => ({ id: entry.id, title: titleOf(entry), order: entry.order });
         const documentSource = createDocumentLoader(() => api().then((server) => server.Document(owner, session)));
-        const viewStates = new Map<string, string>();
+        const viewStates = pluginViewPreferences(preferences, owner);
         const viewRefreshers = new Map<string, () => void>();
         const dataListeners = new Set<() => void>();
         const tabStates = new WeakMap<object, string>();
@@ -222,6 +225,18 @@ export function connectPlugins(
                             if (!updated) return false;
                             boundTab = updated;
                             surface.resource = resource;
+                            return true;
+                        }
+                        if (method === "resource.status") {
+                            const { editor, resource } = (params ?? {}) as Record<string, unknown>;
+                            if (signal.aborted || !ownedResource(editor, resource))
+                                throw Error("Invalid resource status request");
+                            return resourceTabStatus(manager.state.groups, owner, editor, resource as string);
+                        }
+                        if (method === "resource.graph") {
+                            const { address } = (params ?? {}) as Record<string, unknown>;
+                            if (!ownedGraphAddress(owner, address) || signal.aborted) return false;
+                            await graphNavigation(registry.actions).local(address as string, signal);
                             return true;
                         }
                         if (method === "resource.close") {

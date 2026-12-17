@@ -88,6 +88,17 @@ When the action runs, Workbench opens the declared dialog above the layout and m
 
 Use `bridge.dataChanged()` after durable changes so same-activation surfaces subscribed via `bridge.onDataChanged()` and the owner's active search can refresh. Use `bridge.updateResourceTitles(editor, resource, title, icon?)` to rename matching open tabs of an owned resource. Use `bridge.closeResource(editor, resource, fallback?)` after removing a resource to retire its tabs and recent-close entries. The optional fallback belongs to the same resource editor and opens if the removed resource was focused. Workbench applies the existing dirty-editor protection.
 
+`bridge.resourceStatus(editor, resource)` reports `{open,dirty}` across all owned
+tabs, including inactive groups. It rejects editor IDs belonging to another
+activation; it returns no document content. Sidebar mutations use it before
+renaming, duplicating or retiring a page so a saved snapshot cannot overwrite
+an open draft. The content revision remains authoritative for the write.
+`bridge.openResourceGraph(address)` opens the existing trusted local Graph
+action for a canonical resource owned by this activation. It does not expose
+Graph data to the plugin or grant access to other owners. Both methods are
+UI-only Workbench handoffs on the authenticated frame port.
+
+
 ### Sidebar navigation contributions
 
 A primary view entry can include `navigation` with an `action` ID and an optional `resource` string. Milo renders the entry as a standard navigation item and selects it when the focused editor tab matches the action’s editor and resource. Reference an editor action declared by the same plugin. Resource editor actions require a nonempty resource of at most 512 UTF-8 bytes. Singleton editor actions omit `resource`. Navigation items belong to their activity and use the manifest order.
