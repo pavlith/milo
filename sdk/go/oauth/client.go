@@ -34,6 +34,8 @@ type Config struct {
 	AuthorizationURL string
 	TokenURL string
 	ClientID string
+	ClientSecret string // optional installed-app registration value
+	OfflineConsent bool // Google desktop offline authorization
 	RedirectURI string
 	Scopes []string
 }
@@ -78,6 +80,7 @@ func(c Config) validate()error{
 	if _,err:=endpoint(c.TokenURL);err!=nil{return err}
 	if _,err:=redirect(c.RedirectURI);err!=nil{return err}
 	if !validSecret(c.ClientID)||len(c.ClientID)>512||len(c.Scopes)==0||len(c.Scopes)>16{return ErrConfiguration}
+	if c.ClientSecret!=""&&!validSecret(c.ClientSecret){return ErrConfiguration}
 	for _,s:=range c.Scopes{if !validSecret(s)||len(s)>512{return ErrConfiguration}}
 	return nil
 }
@@ -110,6 +113,12 @@ func Begin(c Config,now time.Time)(*Attempt,string,error){
 		"state":{state},"code_challenge":{base64.RawURLEncoding.EncodeToString(sum[:])},
 		"code_challenge_method":{"S256"},
 	}.Encode()
+	if c.OfflineConsent {
+		q:=u.Query()
+		q.Set("access_type","offline")
+		q.Set("prompt","consent")
+		u.RawQuery=q.Encode()
+	}
 	return &Attempt{config:c,state:state,verifier:verifier,expires:now.Add(10*time.Minute)},u.String(),nil
 }
 
@@ -154,6 +163,7 @@ func Refresh(ctx context.Context,client *http.Client,c Config,previous Token,now
 }
 
 func exchange(ctx context.Context,client *http.Client,c Config,form url.Values,now time.Time)(Token,error){
+	if c.ClientSecret!=""{form.Set("client_secret",c.ClientSecret)}
 	if client==nil{client=http.DefaultClient}
 	safe:=*client
 	safe.CheckRedirect=func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}
