@@ -121,3 +121,14 @@ references are syntax-only until provider authorization and resolution are
 wired; the backlink API is owner-scoped and trusted-only. Existing links
 are backfilled without destructive repair. Relation pages use bounded
 offset pagination, not a stable snapshot across concurrent writes.
+
+## DS10 — Computed Values (initial engine)
+
+Version 8 stores nonrecursive computed definitions, evaluated in a live
+transaction. Binary numeric formulas support add/subtract/multiply/divide.
+Rollups aggregate incoming reference links from an owner-authorized source
+collection: count, sum, avg, min, max, count_true, percent_true, count_unique.
+Missing dependencies remain visible as invalid, consistent with Pages.
+No arbitrary scripts, persisted computed cells, currency arithmetic,
+computed sorting/filtering or direct Pages migration yet. Computed values
+have a separate read API rather than writable physical field columns.

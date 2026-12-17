@@ -49,7 +49,7 @@ func (s *Service) start(ctx context.Context, _ *lifecycle.Scope) error {
 	if !filepath.IsAbs(s.dir) || s.db != nil {
 		return ErrInvalid
 	}
-	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration, storageMigration, fieldsMigration, indexMigration, transactionMigration, relationMigration)
+	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration, storageMigration, fieldsMigration, indexMigration, transactionMigration, relationMigration, computedMigration)
 	if err != nil {
 		return err
 	}

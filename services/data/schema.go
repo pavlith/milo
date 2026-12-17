@@ -110,3 +110,12 @@ CREATE TABLE data_relations (
 CREATE INDEX data_relations_target ON data_relations(owner,target,collection_id,record_id,field_id,position);
 CREATE TABLE data_relation_state(id INTEGER PRIMARY KEY CHECK(id=1));
 `
+
+const computedMigration = `
+CREATE TABLE data_computed (
+ collection_id TEXT NOT NULL REFERENCES data_collections(id) ON DELETE CASCADE,
+ id TEXT NOT NULL,
+ definition TEXT NOT NULL CHECK(json_valid(definition)),
+ PRIMARY KEY(collection_id,id)
+);
+`
