@@ -45,8 +45,13 @@ Aerion source.
   authentication/TLS certificate block, manual recovery and settings reset.
   Expose sanitized per-account health through the existing status contract.
   Retry state is activation-local; persistent UID checkpoints remain authoritative.
-- M04 — bounded MIME parsing, HTML sanitization, on-demand attachments and
-  CID handling. Reference internal/email and internal/sync/parse.go.
+- M04a — bounded MIME preview parser, separate plain/HTML alternatives,
+  BODYSTRUCTURE section descriptors, Message-ID/References hints and private
+  MIME metadata cache (SQLite v4). Native implementation inspired by Aerion
+  internal/sync/parse.go; no donor source copied. Existing v3 messages retain
+  their previews; later on-demand hydration will populate missing MIME rows.
+- M04b–d — HTML sanitization, on-demand full content/attachments and CID handling.
+  Reference internal/email and internal/sync/parse.go.
 - M05 — search, message threading and remote folder operations.
 - M06 — SMTP compose, drafts, reply/forward, attachment sending and reliable
   send reconciliation (never blindly retry ambiguous submission).

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -41,39 +40,35 @@ func knowledgeRecipients(envelope *imap.Envelope) string {
 }
 
 func knowledgeAttachments(structure imap.BodyStructure) string {
-	if structure == nil {
+	parts, truncated := describeMIMEParts(structure)
+	return formatKnowledgeAttachments(structure != nil, parts, truncated)
+}
+
+func formatKnowledgeAttachments(available bool, parts []mimePart, truncated bool) string {
+	if !available {
 		return ""
 	}
 	fields := make([]string, 0, maxKnowledgeMailItems)
-	structure.Walk(func(_ []int, part imap.BodyStructure) bool {
-		if len(fields) > maxKnowledgeMailItems {
-			return false
-		}
-		file, single := part.(*imap.BodyStructureSinglePart)
-		disposition := part.Disposition()
-		var filename string
-		if single {
-			filename = file.Filename()
-		} else if disposition != nil {
-			filename = disposition.Params["filename"]
-		}
-		if filename == "" && (disposition == nil || !strings.EqualFold(disposition.Value, "attachment")) {
-			return true
+	for _, part := range parts {
+		if !part.Attachment {
+			continue
 		}
 		if len(fields) == maxKnowledgeMailItems {
-			fields = append(fields, "attachments: truncated")
-			return false
+			truncated = true
+			break
 		}
-		label := "attachment: " + mailHeader(part.MediaType())
-		if filename != "" {
-			label += ", " + mailHeader(path.Base(strings.ReplaceAll(filename, `\`, "/")))
+		label := "attachment: " + part.MediaType
+		if part.Filename != "" {
+			label += ", " + part.Filename
 		}
-		if single {
-			label += fmt.Sprintf(", %d encoded bytes", file.Size)
+		if part.HasEncodedSize {
+			label += fmt.Sprintf(", %d encoded bytes", part.EncodedSize)
 		}
 		fields = append(fields, label)
-		return false
-	})
+	}
+	if truncated {
+		fields = append(fields, "attachments: truncated")
+	}
 	if len(fields) == 0 {
 		return "attachments: none"
 	}

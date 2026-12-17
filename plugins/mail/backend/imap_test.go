@@ -342,7 +342,7 @@ func TestIMAPPlaintextPreview(t *testing.T) {
 		{"text limit", "\r\nx" + strings.Repeat("é", maxTextBytes/2), "x" + strings.Repeat("é", maxTextBytes/2-1)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if result := plaintextPreview(strings.NewReader(test.raw)); result != test.expected {
+			if result := parseMIMEPreview(strings.NewReader(test.raw)).Text; result != test.expected {
 				t.Fatalf("plaintext preview length %d, want %d", len(result), len(test.expected))
 			}
 		})

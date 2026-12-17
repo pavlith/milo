@@ -5,7 +5,6 @@ import (
 	"crypto/x509"
 	"database/sql"
 	"errors"
-	"io"
 	"slices"
 	"strings"
 	"time"
@@ -14,15 +13,11 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
-	"github.com/emersion/go-message"
-	_ "github.com/emersion/go-message/charset"
 )
 
 const (
 	inboxName       = "INBOX"
 	inboxWindow     = 50
-	maxMessageBytes = 32 << 10
-	maxTextBytes    = 8 << 10
 )
 
 var (
@@ -134,6 +129,8 @@ func (s *Store) fetchMailbox(ctx context.Context, accountID string, config IMAPC
 
 func readIMAPMessage(data *imapclient.FetchMessageData) Message {
 	var message Message
+	details := &mimeDetails{}
+	message.mime = details
 	for item := data.Next(); item != nil; item = data.Next() {
 		switch item := item.(type) {
 		case imapclient.FetchItemDataUID:
@@ -150,12 +147,21 @@ func readIMAPMessage(data *imapclient.FetchMessageData) Message {
 					message.From = mailHeader(item.Envelope.From[0].Addr())
 				}
 				message.knowledgeRecipients = knowledgeRecipients(item.Envelope)
+				details.MessageIdentifier = cleanMessageIdentifier(item.Envelope.MessageID)
+				details.InReplyTo = boundedMessageIdentifiers(item.Envelope.InReplyTo)
 			}
 		case imapclient.FetchItemDataBodyStructure:
-			message.knowledgeAttachments = knowledgeAttachments(item.BodyStructure)
+			details.Parts, details.StructureTruncated = describeMIMEParts(item.BodyStructure)
+			message.knowledgeAttachments = formatKnowledgeAttachments(item.BodyStructure != nil, details.Parts, details.StructureTruncated)
 		case imapclient.FetchItemDataBodySection:
 			if item.Literal != nil {
-				message.TextBody = plaintextPreview(io.LimitReader(item.Literal, maxMessageBytes))
+				preview := parseMIMEPreview(item.Literal)
+				message.TextBody = preview.Text
+				details.HTML = preview.HTML
+				details.References = preview.References
+				details.Partial = preview.Partial
+				details.Malformed = preview.Malformed
+				details.BodyAvailable = true
 			}
 		}
 	}
@@ -170,51 +176,6 @@ func mailHeader(value string) string {
 		return r
 	}, value)
 	return boundedUTF8(strings.TrimSpace(value), 254)
-}
-
-func plaintextPreview(input io.Reader) string {
-	entity, err := message.Read(input)
-	if err != nil {
-		return ""
-	}
-	text, _ := readPlaintextEntity(entity, 16)
-	return text
-}
-
-func readPlaintextEntity(entity *message.Entity, depth int) (string, bool) {
-	if depth == 0 || len(entity.Header.Values("Content-Type")) > 1 || len(entity.Header.Values("Content-Disposition")) > 1 {
-		return "", false
-	}
-	mediaType, typeParams, err := entity.Header.ContentType()
-	disposition, dispositionParams, dispositionErr := entity.Header.ContentDisposition()
-	if err != nil || (dispositionErr != nil && entity.Header.Has("Content-Disposition")) ||
-		strings.EqualFold(disposition, "attachment") || typeParams["name"] != "" || dispositionParams["filename"] != "" {
-		return "", false
-	}
-	if mediaType == "text/plain" {
-		// The raw prefix can end in the middle of a MIME part or encoding unit.
-		text, _ := io.ReadAll(io.LimitReader(entity.Body, maxTextBytes))
-		return boundedUTF8(string(text), maxTextBytes), true
-	}
-	// A digest's implicit child type is message/rfc822. Skip the digest so
-	// forwarded message parts cannot be mistaken for this message's body.
-	if mediaType == "multipart/digest" {
-		return "", false
-	}
-	parts := entity.MultipartReader()
-	if parts == nil {
-		return "", false
-	}
-	defer parts.Close()
-	for {
-		part, err := parts.NextPart()
-		if err != nil {
-			return "", false
-		}
-		if text, found := readPlaintextEntity(part, depth-1); found {
-			return text, true
-		}
-	}
 }
 
 func boundedUTF8(value string, limit int) string {
@@ -283,6 +244,11 @@ func (s *Store) saveMailbox(ctx context.Context, accountID, name string, snapsho
 			folderID, message.UID, message.Subject, message.From, message.ReceivedAt, message.Unread, message.Flagged, message.TextBody,
 			message.knowledgeRecipients, message.knowledgeAttachments); err != nil {
 			return err
+		}
+		if message.mime != nil {
+			if err := saveMIMEDetails(ctx, tx, folderID, message.UID, *message.mime); err != nil {
+				return err
+			}
 		}
 	}
 	// The discovery window is not the remote mailbox's full UID set.
