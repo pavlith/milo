@@ -102,3 +102,58 @@ func syncRecordPageTitle(ctx context.Context, tx *sql.Tx, document, title string
 	return local.Changed(tx.ExecContext(ctx, `UPDATE collection_records SET title=?,title_key=?,revision=revision+1,updated=?
  WHERE id=? AND collection_id=? AND deleted=0`, title, strings.ToLower(title), now, record, collection))
 }
+
+
+func recordEditorResource(id string) string { return "record:"+id }
+
+// Route document and block references into their owning record's editor.
+func (s *Store) documentEditorResource(ctx context.Context,id string)(string,error){
+	if !local.ValidID(id){return "",local.Invalid()}
+	var record string
+	err:=s.QueryRowContext(ctx,`SELECT coalesce(p.record_id,'') FROM documents d
+ LEFT JOIN record_pages p ON p.document_id=d.id WHERE d.id=? AND d.deleted=0`,id).Scan(&record)
+	if errors.Is(err,sql.ErrNoRows){return "",local.Unavailable()}
+	if err!=nil{return "",err}
+	if record!=""{return recordEditorResource(record),nil}
+	return id,nil
+}
+
+type RecordPageNeighbor struct {
+	ID string `json:"id"`
+	Title string `json:"title"`
+}
+type RecordPageNavigation struct {
+	CollectionID string `json:"collectionId"`
+	CollectionTitle string `json:"collectionTitle"`
+	CollectionRevision int `json:"collectionRevision"`
+	Previous *RecordPageNeighbor `json:"previous"`
+	Next *RecordPageNeighbor `json:"next"`
+}
+
+// Default collection order, independent of temporary view filters.
+func (s *Store) RecordNavigation(ctx context.Context,id string)(*RecordPageNavigation,error){
+	if !local.ValidID(id){return nil,local.Invalid()}
+	tx,err:=s.BeginTx(ctx,&sql.TxOptions{ReadOnly:true})
+	if err!=nil{return nil,err}
+	defer tx.Rollback()
+	var nav RecordPageNavigation
+	var key string
+	err=tx.QueryRowContext(ctx,`SELECT c.id,c.title,c.revision,r.title_key FROM collection_records r
+ JOIN collections c ON c.id=r.collection_id WHERE r.id=? AND r.deleted=0 AND c.deleted=0`,id).
+		Scan(&nav.CollectionID,&nav.CollectionTitle,&nav.CollectionRevision,&key)
+	if errors.Is(err,sql.ErrNoRows){return nil,nil}
+	if err!=nil{return nil,err}
+	for _, direction:=range []struct{query string; target **RecordPageNeighbor}{
+		{`SELECT id,title FROM collection_records WHERE collection_id=? AND deleted=0
+ AND (title_key<? OR (title_key=? AND id<?)) ORDER BY title_key DESC,id DESC LIMIT 1`,&nav.Previous},
+		{`SELECT id,title FROM collection_records WHERE collection_id=? AND deleted=0
+ AND (title_key>? OR (title_key=? AND id>?)) ORDER BY title_key,id LIMIT 1`,&nav.Next},
+	}{
+		var item RecordPageNeighbor
+		err=tx.QueryRowContext(ctx,direction.query,nav.CollectionID,key,key,id).Scan(&item.ID,&item.Title)
+		if errors.Is(err,sql.ErrNoRows){continue}
+		if err!=nil{return nil,err}
+		*direction.target=&item
+	}
+	return &nav,nil
+}

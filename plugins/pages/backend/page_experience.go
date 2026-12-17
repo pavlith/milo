@@ -69,6 +69,7 @@ type PageExperience struct {
     TreeRevision int `json:"treeRevision"`
     Parent string `json:"parent"`
     RecordID string `json:"recordId"`
+    RecordNavigation *RecordPageNavigation `json:"recordNavigation,omitempty"`
 }
 func (s *Store) PageContext(ctx context.Context, req documentID) (*PageExperience,error) {
     if !local.ValidID(req.ID) { return nil,local.Invalid() }
@@ -88,7 +89,13 @@ func (s *Store) PageContext(ctx context.Context, req documentID) (*PageExperienc
     if err!=nil {return nil,err}
     defer rows.Close()
     for rows.Next(){var crumb PageCrumb;if err:=rows.Scan(&crumb.ID,&crumb.Kind,&crumb.Title);err!=nil{return nil,err};result.Path=append(result.Path,crumb)}
-    return &result,rows.Err()
+    if err:=rows.Err();err!=nil{return nil,err}
+    if err:=rows.Close();err!=nil{return nil,err}
+    if result.RecordID!="" {
+        result.RecordNavigation,err=s.RecordNavigation(ctx,result.RecordID)
+        if err!=nil{return nil,err}
+    }
+    return &result,nil
 }
 func (s *Store) SetPageOptions(ctx context.Context, req SetPageOptionsRequest) error {
     if !local.ValidID(req.ID)||req.Revision<0||!local.TextOK(req.Icon,32)||strings.ContainsFunc(req.Icon,unicode.IsControl){return local.Invalid()}

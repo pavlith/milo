@@ -394,7 +394,7 @@
                     {
                         "name": "open",
                         "handler": "pavlith.document.reference-open-record",
-                        "action": "pavlith.document.collection-open"
+                        "action": "pavlith.document.open"
                     },
                     {
                         "name": "resolve",

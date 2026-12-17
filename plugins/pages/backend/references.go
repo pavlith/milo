@@ -19,8 +19,7 @@ type referenceSearch struct {
 	Search string `json:"search"`
 }
 
-// Only live identity/title metadata leaves the provider. A record always
-// opens its owning collection, even when it has a bound document block.
+// Reference resolution is read-only. The canonical record route materializes its body only on open.
 func (s *Store) referenceTarget(ctx context.Context, kind, id string) (referenceMatch, *protocol.Reference, error) {
 	if !local.ValidID(id) {
 		return referenceMatch{}, nil, local.Invalid()
@@ -34,13 +33,17 @@ func (s *Store) referenceTarget(ctx context.Context, kind, id string) (reference
 			return referenceMatch{}, nil, err
 		}
 		title = item.Title
+		action.Args["resource"], err = s.documentEditorResource(ctx,id)
+		if err != nil { return referenceMatch{},nil,err }
 	case "block":
 		item, err := s.BlockMetadata(ctx, id)
 		if err != nil || item == nil {
 			return referenceMatch{}, nil, err
 		}
 		title = item.Title
-		action.Args["resource"], action.Args["anchor"] = item.DocumentID, item.ID
+		action.Args["resource"], err = s.documentEditorResource(ctx,item.DocumentID)
+		if err != nil { return referenceMatch{},nil,err }
+		action.Args["anchor"] = item.ID
 	case "collection":
 		item, err := s.CollectionMetadata(ctx, id)
 		if err != nil || item == nil {
@@ -62,8 +65,7 @@ func (s *Store) referenceTarget(ctx context.Context, kind, id string) (reference
 			return referenceMatch{}, nil, err
 		}
 		title = item.Title
-		action.ID = ID + ".collection-open"
-		action.Args["resource"], action.Args["anchor"] = item.CollectionID, item.ID
+		action.Args["resource"] = recordEditorResource(item.ID)
 	default:
 		return referenceMatch{}, nil, local.Invalid()
 	}

@@ -88,3 +88,32 @@ func TestRecordPagePropertyEditsKeepBodyRevision(t *testing.T) {
 	cells,err=s.ReadCells(ctx,CellReadRequest{Ref:Ref{ID:collection,Revision:6},RecordID:record});must(t,err)
 	if len(cells.Items)!=0 { t.Fatal("clear did not remove cell") }
 }
+
+
+func TestRecordNavigationCanonicalAndReadOnly(t *testing.T) {
+	ctx:=t.Context()
+	s,err:=Open(ctx,t.TempDir());must(t,err);defer s.Close()
+	collection,first,second,third,body:=strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32),strings.Repeat("d",32),strings.Repeat("e",32)
+	must(t,s.SaveCollection(ctx,CollectionSaveRequest{Ref:Ref{ID:collection},Title:"Projects"}))
+	for i,id:=range []string{first,second,third}{
+		must(t,s.SaveRecord(ctx,RecordSaveRequest{Ref:Ref{ID:collection,Revision:i+1},RecordID:id,Title:"Same"}))
+	}
+	_,action,err:=s.referenceTarget(ctx,"record",second);must(t,err)
+	if action==nil||action.ID!=ID+".open"||action.Args["resource"]!=recordEditorResource(second){t.Fatalf("route: %+v",action)}
+	page,err:=s.RecordPageDocument(ctx,documentID{ID:second});must(t,err)
+	if page!=nil{t.Fatal("reference resolution allocated a body")}
+	nav,err:=s.RecordNavigation(ctx,second);must(t,err)
+	if nav.CollectionID!=collection||nav.CollectionRevision!=4||nav.Previous.ID!=first||nav.Next.ID!=third {t.Fatalf("navigation: %+v",nav)}
+	must(t,s.EnsureRecordPage(ctx,EnsureRecordPageRequest{Ref:Ref{ID:collection,Revision:4},RecordID:second,RecordRevision:1,DocumentID:body}))
+	_,action,err=s.referenceTarget(ctx,"document",body);must(t,err)
+	if action.Args["resource"]!=recordEditorResource(second){t.Fatalf("document route: %+v",action)}
+	var block string
+	must(t,s.QueryRowContext(ctx,"SELECT id FROM document_blocks WHERE document_id=? AND active=1 LIMIT 1",body).Scan(&block))
+	_,action,err=s.referenceTarget(ctx,"block",block);must(t,err)
+	if action.Args["resource"]!=recordEditorResource(second)||action.Args["anchor"]!=block{t.Fatalf("block route: %+v",action)}
+	context,err:=s.PageContext(ctx,documentID{ID:body});must(t,err)
+	if context.RecordNavigation==nil||context.RecordNavigation.Next.ID!=third{t.Fatalf("context: %+v",context)}
+	must(t,s.DeleteRecord(ctx,RecordDeleteRequest{Ref:Ref{ID:collection,Revision:5},RecordID:third,RecordRevision:1}))
+	nav,err=s.RecordNavigation(ctx,second);must(t,err)
+	if nav.Next!=nil||nav.Previous.ID!=first {t.Fatalf("deleted neighbor: %+v",nav)}
+}

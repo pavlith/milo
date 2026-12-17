@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	milo "github.com/pavlith/milo/sdk/go"
 	"github.com/pavlith/milo/sdk/go/local"
@@ -87,6 +88,7 @@ func Handler() milo.Handler {
 			"collection-embed-location": local.DataJSON((*Store).CollectionEmbedLocation),
 			"record-cells": local.DataJSON((*Store).ReadCells),
 			"record-page": local.DataJSON((*Store).RecordPageDocument),
+			"document-editor-resource": local.DataJSON(func(s *Store, ctx context.Context, req documentID) (string,error) { return s.documentEditorResource(ctx,req.ID) }),
 			"record-get": local.DataJSON(func(s *Store, ctx context.Context, req documentID) (*Record, error) { return s.RecordMetadata(ctx, req.ID) }),
 			"collection-get": local.DataJSON(func(s *Store, ctx context.Context, req documentID) (*Collection, error) {
 				return s.Collection(ctx, req.ID)
@@ -135,26 +137,25 @@ func Handler() milo.Handler {
 				}
 				// Exact block-address discovery opens the canonical owning
 				// document editor, rather than a second editable copy.
-				if ref, err := protocol.ParseResourceRef(query.Query); err == nil && ref.Owner == ID && ref.Type == "block" {
-					item, err := s.BlockMetadata(ctx, ref.ID)
-					if err != nil {
-						return nil, err
-					}
-					if item == nil {
-						return []protocol.Result{}, nil
-					}
-					return []protocol.Result{{ID: item.ID, Title: item.Title, Resource: ref.URI(),
-						Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": item.DocumentID, "anchor": item.ID}}}}, nil
-				}
-				page, err := s.List(ctx, ListRequest{Search: query.Query})
+				if ref, err := protocol.ParseResourceRef(query.Query); err == nil && ref.Owner == ID &&
+                    (ref.Type == "block" || ref.Type == "record" || ref.Type == "document") {
+                    item, action, err := s.referenceTarget(ctx,ref.Type,ref.ID)
+                    if err != nil { return nil,err }
+                    if action == nil { return []protocol.Result{},nil }
+                    return []protocol.Result{{ID:item.ID,Title:item.Name,Resource:ref.URI(),Action:action}},nil
+                }
+                page, err := s.List(ctx, ListRequest{Search: query.Query})
 				if err != nil {
 					return nil, err
 				}
 				results := make([]protocol.Result, 0, min(query.Limit, len(page.Items)))
 				for _, item := range page.Items[:cap(results)] {
 					ref := protocol.ResourceRef{Owner: ID, Type: "document", ID: item.ID}
-					results = append(results, protocol.Result{ID: item.ID, Title: item.Title, Resource: ref.URI(),
-						Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": item.ID}}})
+					resource,err:=s.documentEditorResource(ctx,item.ID)
+					if err!=nil { return nil,err }
+					if strings.HasPrefix(resource,"record:") { ref.Type,ref.ID="record",strings.TrimPrefix(resource,"record:") }
+					results = append(results, protocol.Result{ID: ref.ID, Title: item.Title, Resource: ref.URI(),
+						Action: &protocol.Reference{ID: ID + ".open", Args: map[string]string{"resource": resource}}})
 				}
 				return results, nil
 			},

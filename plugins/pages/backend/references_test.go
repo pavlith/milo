@@ -21,7 +21,7 @@ func TestDocumentReferenceProviders(t *testing.T) {
 		{"document", doc, ID + ".open", doc, ""},
 		{"block", block, ID + ".open", doc, block},
 		{"collection", collection, ID + ".collection-open", collection, ""},
-		{"record", record, ID + ".collection-open", collection, record},
+		{"record", record, ID + ".open", recordEditorResource(record), ""},
 	} {
 		t.Run(fixture.kind, func(t *testing.T) {
 			search := "PROJECT"
