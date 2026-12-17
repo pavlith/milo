@@ -124,7 +124,8 @@ func (s *Store) discoverMessages(ctx context.Context, client *imapclient.Client,
 		return nil, ErrIMAPInbox
 	}
 	seen := make(map[uint32]bool)
-	if state.nextUID == 0 {
+	bootstrap := state.nextUID == 0
+	if bootstrap {
 		// First activation of a mailbox generation: fetch only the most recent
 		// messages. Historical discovery is independent of the forward cursor.
 		if selected.NumMessages != 0 {
@@ -139,7 +140,11 @@ func (s *Store) discoverMessages(ctx context.Context, client *imapclient.Client,
 		}
 		state.nextUID = boundary
 		state.historyBeforeUID = boundary
-		if len(snapshot.messages) != 0 {
+		if selected.NumMessages <= uint32(inboxWindow) {
+			// The initial fetch covered every live message, even if early UIDs
+			// were expunged and the first remaining UID is greater than one.
+			state.historyBeforeUID = 1
+		} else if len(snapshot.messages) != 0 {
 			state.historyBeforeUID = snapshot.messages[0].UID
 		}
 	} else if state.nextUID < boundary {
@@ -170,6 +175,13 @@ func (s *Store) discoverMessages(ctx context.Context, client *imapclient.Client,
 			snapshot.messages = append(snapshot.messages, messages...)
 		}
 		state.nextUID = next
+	}
+	// Keep first open responsive and give forward discovery priority over
+	// history. Once caught up, scan a bounded historical UID page.
+	if !bootstrap && state.nextUID == boundary && state.historyBeforeUID > 1 {
+		if err := s.backfillHistory(ctx, client, account, name, selected.UIDValidity, &state, snapshot); err != nil {
+			return nil, err
+		}
 	}
 	for _, msg := range snapshot.messages {
 		if seen[msg.UID] {

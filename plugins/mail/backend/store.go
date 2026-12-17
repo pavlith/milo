@@ -148,7 +148,8 @@ CREATE INDEX mail_drafts_page ON mail_drafts(updated DESC,id DESC);
 `
 
 // ListMessages returns a bounded page with short plaintext previews. The stable
-// cursor is the local row ID; a zero cursor starts at the newest inserted row.
+// cursor is a stable local row ID, resolved to the mailbox UID (or to the
+// chronological sort key for unified INBOX). Zero starts at the newest mail.
 func (s *Store) ListMessages(ctx context.Context, folderID string, beforeID int64, limit int) (Page, error) {
 	return s.searchMessages(ctx, folderID, beforeID, limit, "")
 }
@@ -186,16 +187,16 @@ func (s *Store) filteredMailboxMessages(ctx context.Context, folderID string, be
 	}
 	if unified {
 		if beforeID != 0 {
-			query += " AND (m.received_at,m.id) < (SELECT received_at,id FROM messages WHERE id=?)"
+			query += " AND (m.received_at,m.uid,m.id) < (SELECT received_at,uid,id FROM messages WHERE id=?)"
 			args = append(args, beforeID)
 		}
-		query += " ORDER BY m.received_at DESC,m.id DESC LIMIT ?"
+		query += " ORDER BY m.received_at DESC,m.uid DESC,m.id DESC LIMIT ?"
 	} else {
 		if beforeID != 0 {
-			query += " AND id < ?"
-			args = append(args, beforeID)
+			query += " AND uid < (SELECT uid FROM messages WHERE id=? AND folder_id=?)"
+			args = append(args, beforeID, folderID)
 		}
-		query += " ORDER BY id DESC LIMIT ?"
+		query += " ORDER BY uid DESC LIMIT ?"
 	}
 	args = append(args, limit+1)
 	rows, err := s.db.QueryContext(ctx, query, args...)

@@ -28,7 +28,10 @@ Aerion source.
   independent UID SEARCH deletion reconciliation, full fallback and every
   tenth cycle full reconciliation. SQLite v3 stores uint64 MODSEQ as text.
   Inspired by Aerion internal/sync/condstore.go; native implementation.
-- M02d — historical backfill. Reference internal/sync and internal/message.
+- M02d — reverse UID history scan, up to 100 live candidates per successful
+  catch-up cycle. Persist the reverse cursor atomically with the forward
+  cursor and messages; skip cached bodies and retain resource IDs. Folder
+  pagination orders by UID; unified inbox orders by receipt time, UID, ID.
 - M03 — activation-owned scheduler, IDLE, retry/backoff and per-account status.
 - M04 — bounded MIME parsing, HTML sanitization, on-demand attachments and
   CID handling. Reference internal/email and internal/sync/parse.go.
@@ -52,6 +55,6 @@ sync window. A later parallel sync engine may raise the per-account limit.
 
 M02b retains a latest-50 initial bootstrap, then discovers up to 250 new UIDs
 per manual sync (body fetches of 50). Pending arrivals remain behind the
-persisted cursor for the next sync. Older initial history remains a backfill
-stage; migrated v1 caches may also have historical gaps. Cached reconciliation remains linear in local UID count, but CONDSTORE
+persisted cursor for the next sync. Historical backfill begins after bootstrap and forward catch-up; migrated
+v1 cache gaps are also eligible. The reverse cursor reaches one at completion. Cached reconciliation remains linear in local UID count, but CONDSTORE
 reduces transferred flag records on supporting large mailboxes.

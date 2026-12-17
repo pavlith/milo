@@ -173,7 +173,7 @@ func TestIMAPInboxSync(t *testing.T) {
 	appendFixture(t, user, "New message")
 	sync()
 	page = readPage()
-	if len(page.Messages) != inboxWindow+1 || page.Messages[1].ID != first.ID || page.Messages[1].Unread ||
+	if len(page.Messages) != inboxWindow+3 || page.Messages[1].ID != first.ID || page.Messages[1].Unread ||
 		page.Messages[inboxWindow].ID != oldest.ID || page.Messages[inboxWindow].Unread || !page.Messages[inboxWindow].Flagged {
 		t.Fatalf("stable identity, retained history and flag reconciliation failed: %+v", page)
 	}
@@ -191,14 +191,14 @@ func TestIMAPInboxSync(t *testing.T) {
 		t.Fatalf("expunged cached message retained: %v", err)
 	}
 	page = readPage()
-	if len(page.Messages) != inboxWindow {
+	if len(page.Messages) != inboxWindow+2 {
 		t.Fatalf("unexpected count after expunge: %d", len(page.Messages))
 	}
 	reused := page.Messages[inboxWindow-1]
 	if err := store.syncInbox(ctx, id, fixtureSecret{id: id, password: "wrong"}, roots); !errors.Is(err, ErrIMAPLogin) {
 		t.Fatalf("invalid password on resync: %v", err)
 	}
-	if unchanged := readPage(); len(unchanged.Messages) != inboxWindow || unchanged.Messages[0] != page.Messages[0] {
+	if unchanged := readPage(); len(unchanged.Messages) != inboxWindow+2 || unchanged.Messages[0] != page.Messages[0] {
 		t.Fatalf("failed sync changed the inbox: %+v", unchanged)
 	}
 	if err := user.Delete(inboxName); err != nil {
