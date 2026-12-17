@@ -84,6 +84,23 @@ export interface AccountSyncHealth {
 export interface Attachment {
     section: string; name: string; mediaType: string; encodedSize: number; digest?: string; size?: number;
 }
+export interface ThreadMember {
+    ID: number;
+    FolderID: string;
+    FolderName: string;
+    Subject: string;
+    From: string;
+    ReceivedAt: number;
+    Unread: boolean;
+}
+export interface ThreadPage {
+    Messages: ThreadMember[];
+    Count: number;
+    Unread: number;
+    LastActivity: number;
+    NextBeforeID: number;
+    Partial: boolean;
+}
 export interface ContentStatus {
     remote: boolean; hydrated: boolean; partial: boolean; attachments: Attachment[];
 }
@@ -144,6 +161,7 @@ export function mailClient(transport: Transport, hostSave?: HostAttachmentSave, 
         },
         message: (resource: string | undefined, signal?: AbortSignal) => query<Message>("message", messageQuery(resource), signal),
         contentStatus: (resource: string | undefined, signal?: AbortSignal) => query<ContentStatus>("content-status", messageQuery(resource), signal),
+        thread: (resource: string | undefined, beforeId = 0, signal?: AbortSignal) => query<ThreadPage>("thread", {...messageQuery(resource), beforeId}, signal),
         async inlineImage(resource: string | undefined, section: string, signal?: AbortSignal) {
             if (!validInlineSection(section)) throw new Error("invalid inline section");
             const reply = await query<{section: string; data: string} | null>("inline-image", {...messageQuery(resource), section}, signal);
@@ -183,7 +201,7 @@ export function mailClient(transport: Transport, hostSave?: HostAttachmentSave, 
         cancel: (job: string) => invoke("imap-cancel", { job }),
         demo: () => invoke("demo"),
         openFolder: (id: string) => open("open", id),
-        openMessage: ({ FolderID, ID }: Summary) =>
+        openMessage: ({ FolderID, ID }: Pick<Summary, "FolderID" | "ID">) =>
             open("open-message", JSON.stringify([FolderID, ID])),
         async settings(section?: string) {
             if (!(await transport.openSettings(settingsId, section))) throw new Error("settings unavailable");

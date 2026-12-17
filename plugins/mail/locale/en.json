@@ -229,5 +229,11 @@
     "contentReady": "Content ready",
     "contentFailed": "Could not load or save content.",
     "contentTooLarge": "Content exceeds the supported size.",
-    "loadInlineImage": "Load embedded image"
+    "loadInlineImage": "Load embedded image",
+    "conversation": "Conversation",
+    "threadUnread": "Unread",
+    "threadPartial": "Only a bounded part of this conversation is shown.",
+    "threadLatest": "Latest messages",
+    "threadOlder": "Older messages",
+    "threadFailed": "Could not load conversation."
 }

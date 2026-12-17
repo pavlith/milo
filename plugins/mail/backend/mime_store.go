@@ -65,5 +65,8 @@ func saveMIMEDetails(ctx context.Context, tx *sql.Tx, folder string, uid uint32,
 		partial=excluded.partial,malformed=excluded.malformed,structure_truncated=excluded.structure_truncated,hydrated=excluded.hydrated`,
 		folder, uid, details.MessageIdentifier, reply, refs, parts, details.HTML,
 		details.BodyAvailable, details.Partial, details.Malformed, details.StructureTruncated, details.Hydrated)
-	return err
+	if err != nil {
+		return err
+	}
+	return replaceThreadKeys(ctx, tx, folder, uid, details)
 }
