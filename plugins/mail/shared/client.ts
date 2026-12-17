@@ -68,6 +68,8 @@ export interface ForwardAttachment { section:string; name:string; size:number; d
 export interface DraftAttachmentStatus { items:DraftAttachment[]; original:ForwardAttachment[]; pending:boolean; }
 export const maxDraftFileBytes = 1024 * 1024;
 const draftFileChunk = 4096;
+export interface DiscoveredServer {host:string; port:number; username:string; mode:"tls"|"starttls"; source:"registry"|"ispdb"|"dns"; auth:"oauth2"|"password"|"unknown";}
+export interface AccountDiscovery {domain:string;provider?:OAuthProvider;imap?:DiscoveredServer;smtp?:DiscoveredServer;}
 export interface SMTPSettings { host: string; port: number; username: string; mode: "tls" | "starttls"; }
 export { resourceID as newDraftId };
 export function blankDraft(id: string, account = ""): Draft {
@@ -148,6 +150,7 @@ export function mailClient(transport: Transport, hostSave?: HostAttachmentSave, 
     const { query, invoke, open } = ownedClient(owner, transport);
     return {
         subscribeVisible: transport.subscribeVisible,
+        discoverAccount: (address:string,signal?:AbortSignal) => query<AccountDiscovery>("account-discovery",{address},signal),
         oauthProviders: (signal?:AbortSignal) => query<OAuthProvider[]>("oauth-providers",{},signal),
         contactMail: transport.integrations && contactRecipients(transport.integrations),
         draft: (id: string) => query<Draft | null>("draft", {id}),

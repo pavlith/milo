@@ -285,5 +285,13 @@
     "oauthUnsupported": "The server does not advertise XOAUTH2.",
     "oauthReconnect": "Reconnect OAuth account",
     "oauthRateLimited": "The authorization server is rate limiting requests. Try again later.",
-    "oauthRefreshInterrupted": "The previous token refresh did not complete safely. Reconnect this account."
+    "oauthRefreshInterrupted": "The previous token refresh did not complete safely. Reconnect this account.",
+    "discoverSettings": "Find server settings",
+    "discoverRunning": "Looking for settings…",
+    "discoverFailed": "No server configuration found. Enter the settings manually.",
+    "discoverManual": "No supported IMAP configuration found.",
+    "discoverOAuth": "This provider advertises OAuth. Use the provider connection option when available, or configure the account manually.",
+    "discoverApply": "Use suggested settings",
+    "discoverReview": "Review the hostname and login settings with your provider before saving. Discovery does not verify a mailbox login.",
+    "discoverPrivacy": "Discovery may send only the domain to Thunderbird ISPDB and DNS; no password or full email address is sent."
 }

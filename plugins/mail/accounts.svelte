@@ -187,7 +187,7 @@
                             <p class="mail-muted">{t("oauthBrowserHint")}</p>
                         </div>
                     {/if}
-                    <div class="mail-settings-form"><AccountForm {t} disabled={job.busy} save={(args) => void job.start("add", args)} /></div>
+                    <div class="mail-settings-form"><AccountForm {client} {t} disabled={job.busy} save={(args) => void job.start("add", args)} /></div>
                 {/if}
             </div>
         {/if}

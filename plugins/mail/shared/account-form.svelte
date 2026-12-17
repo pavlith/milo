@@ -1,21 +1,55 @@
 <script lang="ts">
-    import type { Account } from "./client";
+    import type { Account, MailClient, AccountDiscovery } from "./client";
+    import { onDestroy, untrack } from "svelte";
+    import { InlineStatus } from "@milo-platform/ui/inline-status";
     import type { Translate } from "./i18n";
     import { FormField } from "@milo-platform/ui/form-field";
     import { Button } from "@milo-platform/ui/button";
 
     let {
         account,
+        client,
         t,
         disabled,
         save,
     }: {
         account?: Account;
+        client?: MailClient;
         t: Translate;
         disabled: boolean;
         save: (args: Record<string, string>) => void;
     } = $props();
 
+    let address = $state(untrack(()=>account?.address ?? ""));
+    let host = $state(untrack(()=>account?.host ?? ""));
+    let port = $state<number | undefined>(untrack(()=>account?.port ?? 993));
+    let username = $state(untrack(()=>account?.username ?? ""));
+    let discovery = $state.raw<AccountDiscovery>();
+    let looking = $state(false);
+    let discoveryFailed = $state(false);
+    let request: AbortController | undefined;
+    function resetDiscovery(){
+        request?.abort(); request=undefined;
+        discovery=undefined; discoveryFailed=false; looking=false;
+    }
+    onDestroy(()=>request?.abort());
+    async function discover(){
+        if(!client || disabled || looking || !address.trim())return;
+        resetDiscovery();
+        const active=new AbortController();
+        request=active;looking=true;
+        try{
+            const result=await client.discoverAccount(address.trim(),active.signal);
+            if(request!==active||active.signal.aborted)return;
+            discovery=result;
+        }catch{if(request===active&&!active.signal.aborted)discoveryFailed=true;}
+        finally{if(request===active)looking=false;}
+    }
+    function applyDiscovery(){
+        const found=discovery?.imap;
+        if(!found || found.auth==="oauth2")return;
+        host=found.host;port=found.port;username=found.username;
+    }
     let invalid = $state<"invalidPassword" | "invalidConnection">();
     function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
         event.preventDefault();
@@ -47,8 +81,27 @@
 
 <form novalidate autocomplete="off" onsubmit={submit}>
     <FormField label={t("address")} required>
-        {#snippet children(control)}<input {...control} name="address" type="email" maxlength="254" value={account?.address ?? ""} />{/snippet}
+        {#snippet children(control)}<input {...control} name="address" type="email" maxlength="254" bind:value={address} oninput={resetDiscovery} />{/snippet}
     </FormField>
+    {#if client && !account}
+        <div class="mail-stack">
+            <Button type="button" variant="outline" disabled={disabled||looking||!address.trim()} onclick={discover}>{t(looking?"discoverRunning":"discoverSettings")}</Button>
+            {#if discoveryFailed}<InlineStatus tone="error" message={t("discoverFailed")} />{/if}
+            {#if discovery}
+                {#if discovery.imap}
+                    <p class="mail-muted">IMAP · {discovery.imap.host}:{discovery.imap.port} · {discovery.imap.source}</p>
+                    {#if discovery.imap.auth==="oauth2"}
+                        <InlineStatus message={t("discoverOAuth")} />
+                    {:else}
+                        <Button type="button" variant="outline" {disabled} onclick={applyDiscovery}>{t("discoverApply")}</Button>
+                    {/if}
+                {:else}<InlineStatus message={t("discoverManual")} />{/if}
+                {#if discovery.smtp}<p class="mail-muted">SMTP · {discovery.smtp.host}:{discovery.smtp.port} · {discovery.smtp.mode}</p>{/if}
+                <p class="mail-muted">{t("discoverReview")}</p>
+            {/if}
+            <p class="mail-muted">{t("discoverPrivacy")}</p>
+        </div>
+    {/if}
     {#if !account}
         <FormField label={t("password")} required>
             {#snippet children(control)}<input {...control} name="password" type="password" autocomplete="new-password" maxlength="512" />{/snippet}
@@ -56,17 +109,17 @@
     {/if}
     <FormField label={t("server")} required>
         {#snippet children(control)}
-            <input {...control} name="host" autocapitalize="off" spellcheck="false" maxlength="253" value={account?.host ?? ""} />
+            <input {...control} name="host" autocapitalize="off" spellcheck="false" maxlength="253" bind:value={host} />
         {/snippet}
     </FormField>
     <details>
         <summary>{t("advanced")}</summary>
         <div class="mail-stack">
             <FormField label={t("tlsPort")}>
-                {#snippet children(control)}<input {...control} name="port" type="number" min="1" max="65535" value={account?.port ?? 993} />{/snippet}
+                {#snippet children(control)}<input {...control} name="port" type="number" min="1" max="65535" bind:value={port} />{/snippet}
             </FormField>
             <FormField label={t("username")} description={t("usernameDefault")}>
-                {#snippet children(control)}<input {...control} name="username" maxlength="254" value={account?.username ?? ""} />{/snippet}
+                {#snippet children(control)}<input {...control} name="username" maxlength="254" bind:value={username} />{/snippet}
             </FormField>
         </div>
     </details>
