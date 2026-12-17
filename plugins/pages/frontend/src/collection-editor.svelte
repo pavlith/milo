@@ -234,7 +234,6 @@
             const id = await client.duplicateRecord(collection,row,duplicateRecordTitle(row.title,t("recordDuplicateSuffix")));
             if (!alive) return;
             onChanged();
-            busy = false;
             await documents.openRecordPage(id);
         } catch { if (alive) navigationFailed = true; }
         finally { if (alive) { busy = false; await load(cursor); } }

@@ -21,6 +21,6 @@
         <DropdownMenuItem {disabled} onSelect={() => onOpen("full")}>{t("recordPageFull")}</DropdownMenuItem>
         <DropdownMenuItem {disabled} onSelect={() => onOpen("beside")}>{t("recordPageBeside")}</DropdownMenuItem>
         <DropdownMenuItem {disabled} onSelect={() => onOpen("center")}>{t("recordPageCenter")}</DropdownMenuItem>
-    {#if onDuplicate}<DropdownMenuItem {disabled} onSelect={() => onDuplicate?.()}>{t("recordDuplicate")}</DropdownMenuItem>{/if}
+        {#if onDuplicate}<DropdownMenuItem {disabled} onSelect={() => onDuplicate?.()}>{t("recordDuplicate")}</DropdownMenuItem>{/if}
     </DropdownMenuContent>
 </DropdownMenu>

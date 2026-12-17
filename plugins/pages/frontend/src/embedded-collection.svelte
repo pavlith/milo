@@ -109,7 +109,6 @@
             const id = await client.duplicateRecord(ready.collection,row,duplicateRecordTitle(row.title,t("recordDuplicateSuffix")));
             if (!alive) return;
             onChanged();
-            saving = false;
             // A nested editor must not attempt a host handoff while reporting a draft.
             if (!documents.dialog) await documents.openRecordPage(id);
         } catch { if (alive) navigationFailed = true; }
