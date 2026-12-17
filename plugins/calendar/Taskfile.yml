@@ -1,0 +1,8 @@
+version: '3'
+includes:
+  plugin:
+    taskfile: ../../build/plugins/Taskfile.yml
+    dir: .
+    flatten: true
+    vars:
+      PLUGIN: calendar
