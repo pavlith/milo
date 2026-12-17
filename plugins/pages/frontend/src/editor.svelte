@@ -66,6 +66,30 @@
         blue: t("editorBlue"), green: t("editorGreen"), amber: t("editorAmber"), red: t("editorRed"), clear: t("editorColorDefault"),
     });
     let slashLabels = $derived({ text: t("slashText"), structure: t("slashStructure"), resources: t("slashResources") });
+    let slashDescriptions = $derived({
+        paragraph: t("slashHintParagraph"),
+        heading1: t("slashHintHeading1"),
+        heading2: t("slashHintHeading2"),
+        heading3: t("slashHintHeading3"),
+        bullets: t("slashHintBullets"),
+        ordered: t("slashHintOrdered"),
+        taskList: t("slashHintTaskList"),
+        quote: t("slashHintQuote"),
+        toggle: t("slashHintToggle"),
+        callout: t("slashHintCallout"),
+        divider: t("slashHintDivider"),
+        columns: t("slashHintColumns"),
+        code: t("slashHintCode"),
+        table: t("slashHintTable"),
+        math: t("slashHintMath"),
+        toc: t("slashHintToc"),
+        reference: t("slashHintReference"),
+        attachment: t("slashHintAttachment"),
+        image: t("slashHintImage"),
+        file: t("slashHintFile"),
+        bookmark: t("slashHintBookmark"),
+        collection: t("slashHintCollection"),
+    });
     let tableLabels = $derived({
         addColumn: t("tableAddColumn"), deleteColumn: t("tableDeleteColumn"),
         deleteRow: t("tableDeleteRow"), toggleHeader: t("tableToggleHeader"),
@@ -869,7 +893,7 @@
                     retry: t("retry"), cancel: t("cancel") }}
                 disabled={!canMoveBlock} onPick={moveToTarget} onCancel={() => { movePicker = undefined; }} />
         {/if}
-        <TextEditor variant="document" {mountCollectionEmbed} {mountResourceReference} {mountResourceAttachment} bind:this={textEditor} bind:content editable={!busy && !embedDrafts && !propertyEditing && !locked && !recovery} {labels} {blockLabels} {tableLabels} {slashLabels} {colorLabels} {attachmentLabels} {bookmarkLabels} {outlineLabels} {mathLabels} onOpenExternal={client.openExternal} onFetchBookmarkMetadata={client.linkMetadata}
+        <TextEditor variant="document" {mountCollectionEmbed} {mountResourceReference} {mountResourceAttachment} bind:this={textEditor} bind:content editable={!busy && !embedDrafts && !propertyEditing && !locked && !recovery} {labels} {blockLabels} {tableLabels} {slashLabels} {slashDescriptions} {colorLabels} {attachmentLabels} {bookmarkLabels} {outlineLabels} {mathLabels} onOpenExternal={client.openExternal} onFetchBookmarkMetadata={client.linkMetadata}
             moveToPage={{ label: t("moveBlockToPage"), enabled: !templateMode && canMoveBlock, run: selectMoveTarget }} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
             {#snippet collectionPicker(choose, cancel)}
                 <CollectionPicker client={collections} {locale} {choose} {cancel} />

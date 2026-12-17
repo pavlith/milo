@@ -50,6 +50,7 @@
         moveToPage?: { label: string; enabled: boolean; run: (blockId: string) => void };
         colorLabels?: Record<ColorSection | EditorColor | "colors" | "clear", string>;
         slashLabels?: Record<SlashGroup, string>;
+        slashDescriptions?: Partial<Record<SlashCommandID, string>>;
         tableLabels?: Record<"addColumn" | "deleteColumn" | "deleteRow" | "toggleHeader", string>;
         blockLabels?: Record<BlockAction | "blockActions" | "placeholder" | "toParagraph" | "toHeading" | "selectBlock", string>;
         onReady?: () => void;
@@ -67,7 +68,7 @@
         labels: Record<"editor" | "toolbar" | "bold" | "italic" | "heading" | "bullets" | "ordered" | "quote" | "code" | "table" | "addRow" | "deleteTable" | "undo" | "redo" | "invalid" | "reference" | "referenceAddress" | "referenceLabel" | "insertReference" | "callout" | "divider" | "columns" | "toggle" | "taskList" | "taskItem" | "paragraph" | "heading1" | "heading2" | "heading3" | "slashMenu" | "slashEmpty" | "cancel", string> & { toc?: string; collection?: string; attachment?: string; image?: string; file?: string; bookmark?: string; math?: string; transferSingle?: string; transferPosition?: string };
     }
 
-    let { content = $bindable(emptyDocument()), editable = true, variant = "compact", labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, attachmentLabels, outlineLabels, mathLabels, bookmarkLabels, onOpenExternal, onFetchBookmarkMetadata, collectionPicker, attachmentPicker }: Props = $props();
+    let { content = $bindable(emptyDocument()), editable = true, variant = "compact", labels, onOpenReference, openReferenceLabel, blockLabels, tableLabels, slashLabels, slashDescriptions, colorLabels, moveToPage, onReady, mountCollectionEmbed, mountResourceReference, mountResourceAttachment, attachmentLabels, outlineLabels, mathLabels, bookmarkLabels, onOpenExternal, onFetchBookmarkMetadata, collectionPicker, attachmentPicker }: Props = $props();
     let element: HTMLElement;
     let body: HTMLDivElement;
     let slashMenuElement = $state<HTMLDivElement>();
@@ -996,9 +997,15 @@
                         {#each commands as { id } (id)}
                             {@const Icon = commandIcons[id]}
                             {@const selected = id === slashOptions[selectionIndex]}
-                            <Button size="sm" variant={selected ? "secondary" : "ghost"} aria-current={selected ? "true" : undefined}
+                            <Button size="sm" class="slash-command" variant={selected ? "secondary" : "ghost"} aria-current={selected ? "true" : undefined}
                                 onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => chooseSlash(id)}>
-                                <Icon aria-hidden="true" />{labels[id]}
+                                {#if variant === "document"}
+                                    <span class="slash-command-icon"><Icon aria-hidden="true" /></span>
+                                    <span class="slash-command-copy">
+                                        <span class="slash-command-title">{labels[id]}</span>
+                                        {#if slashDescriptions?.[id]}<span class="slash-command-hint">{slashDescriptions[id]}</span>{/if}
+                                    </span>
+                                {:else}<Icon aria-hidden="true" />{labels[id]}{/if}
                             </Button>
                         {/each}
                     {/each}
@@ -1097,6 +1104,12 @@
     }
     .slash-heading { padding-inline: var(--milo-space-2); color: var(--muted-foreground); font-size: .85em; }
     .slash-menu :global([data-slot="button"]) { justify-content: flex-start; }
+    .document-surface .slash-menu { --slash-width: min(20rem, calc(100% - 1.5rem)); max-height: min(21rem, 55vh); gap: 0; }
+    .document-surface .slash-menu :global(.slash-command) { height: auto; min-height: var(--milo-control); padding: var(--milo-space-1) var(--milo-space-2); gap: var(--milo-space-2); text-align: start; }
+    .slash-command-icon { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border: 1px solid var(--border); border-radius: var(--radius); }
+    .slash-command-copy { display: grid; min-width: 0; gap: 2px; }
+    .slash-command-title, .slash-command-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .slash-command-hint { font-size: .75rem; font-weight: 400; color: var(--muted-foreground); }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     .reference-fields { display: grid; gap: var(--milo-space-2); padding: var(--milo-space-2); border-top: 1px solid var(--border); }
     .reference-fields label { display: grid; gap: var(--milo-space-1); }

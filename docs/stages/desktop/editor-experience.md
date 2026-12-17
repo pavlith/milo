@@ -9,7 +9,7 @@ Baseline: Milo dev 56aa3b0, Nootion develop 13d4f36. Nootion is a behavior and v
 | ED01 | Borderless document surface, compact page chrome, contextual controls, existing compact editor mode | Initial implementation; verification pending |
 | ED02 | Pointer-targeted nested block handle, plus and drag grip, keyboard access | Pending |
 | ED03 | Searchable block menu, conversion, clipboard, color, canonical resource actions | Pending |
-| ED04 | Slash menu with descriptions, icons, localized synonyms, viewport collision handling | Pending |
+| ED04 | Slash menu with descriptions, icons, localized synonyms, viewport collision handling | Initial visual rows and EN/RU descriptions; collision handling pending |
 | ED05 | Complete floating formatting, safe links and underline schema validation | Pending |
 | ED06 | Multi-block selection, marquee, shift range and group actions | Pending |
 | ED07 | Document typography, consistent theme tokens and narrow-pane layout | Initial document styles; verification pending |
@@ -29,3 +29,7 @@ Next: validate all previous operations through the new chrome, focus restoration
 ## Acceptance
 
 Use existing shared editor and UI components; do not copy AGPL source into Milo. Validate Go and TypeScript schema parity for new nodes and marks. Preserve identity on moves, allocate fresh IDs on copies, enforce bounded transactions, support read-only and locked documents, and keep graph/index receipts correct. Run editor lifecycle tests, Pages verification, Svelte diagnostics, packaging and actual Linux pointer/keyboard checks. Distinguish source implementation from passing CI and native acceptance.
+
+## ED04 initial visual delivery
+
+The document slash menu now renders a command icon tile, title and localized hint per row, retaining the existing command registry, filtering and keyboard selection. Compact consumers keep their previous row layout. Viewport collision handling and native acceptance remain open.
