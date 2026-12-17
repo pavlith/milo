@@ -1,14 +1,14 @@
 <script lang="ts">
     import { onMount, untrack } from 'svelte';
     import { provideUIStyleScope } from '@milo-platform/ui/style-scope';
-    import type { PaneGroup } from 'paneforge';
     import { Atom, PanelBottom, Save, Settings } from '@lucide/svelte';
     import { initializeExtensions } from '../extensions/initialize';
     import { getThemeData } from '../settings/theme-data';
     import ActivityBar from './chrome/ActivityBar.svelte';
     import StatusBar from './chrome/StatusBar.svelte';
     import { Button } from '@milo-platform/ui/button';
-    import { ResizablePaneGroup, ResizablePane, ResizableHandle } from '@milo-platform/ui/resizable';
+    import Renderer from '../layout/renderer.svelte';
+    import { editorRegionId, projectWorkbenchLayout } from '../layout/projection';
     import { Editors, monaco } from '../editor/monaco';
     import { provideWorkbench } from '../core/context';
     import type { WorkbenchState } from './state.svelte';
@@ -27,9 +27,12 @@
     }));
     const t = (key: string) => bench.prefs.t(key);
     let container: HTMLElement;
-    let outer = $state.raw<PaneGroup>();
-    let inner = $state.raw<PaneGroup>();
-    let groups = $state.raw<PaneGroup>();
+    const renderTree = $derived(projectWorkbenchLayout(
+        bench.layout.shellSnapshot(),
+        bench.groups.map((group) => group.id),
+        bench.direction,
+        bench.panel && bench.maximized,
+    ));
 
     provideWorkbench(editors.bench.api);
     provideUIStyleScope({ className: 'ide', style: () => bench.themes.variables });
@@ -37,11 +40,6 @@
         bench.editors = editors;
         bench.workspace.beforeLoad?.(bench.api);
         initializeExtensions(bench);
-    });
-    $effect(() => {
-        bench.layout.outer = outer;
-        bench.layout.inner = inner;
-        bench.layout.groups = groups;
     });
     onMount(() => {
         const listener = editors.listen();
@@ -102,8 +100,17 @@
 {#each bench.documents as file (file)}
     <Model {file} {editors} />
 {/each}
-{#snippet sidebar(order: number)}
-    <ResizablePane defaultSize={22} minSize={12} maxSize={45} {order}><Sidebar {bench} /></ResizablePane>
+{#snippet renderRegion(id: string)}
+    {#if id === 'primary-sidebar'}
+        <Sidebar {bench} />
+    {:else if id === 'secondary-sidebar'}
+        <Auxiliary {bench} />
+    {:else if id === 'bottom-panel'}
+        <Panel {bench} />
+    {:else}
+        {@const group = bench.groups.find((item) => editorRegionId(item.id) === id)}
+        {#if group}<EditorGroup {editors} {group} />{/if}
+    {/if}
 {/snippet}
 <section
     bind:this={container}
@@ -151,44 +158,9 @@
     </header>
     <div class="flex min-h-0 flex-1">
         {#if bench.prefs.activity}<ActivityBar {bench} />{/if}
-        <ResizablePaneGroup direction="horizontal" bind:paneGroup={outer} bind:ref={bench.layout.outerElement}>
-            {#if bench.view && bench.layout.position === 'left'}
-                {@render sidebar(1)}
-                <ResizableHandle class="z-10 hover:bg-ring" />
-            {/if}
-            <ResizablePane order={2} minSize={15}>
-                <ResizablePaneGroup direction="vertical" bind:paneGroup={inner} bind:ref={bench.layout.innerElement}>
-                    {#if !bench.panel || !bench.maximized}
-                        <ResizablePane order={1} minSize={20}>
-                            <ResizablePaneGroup direction={bench.direction} bind:paneGroup={groups} bind:ref={bench.layout.groupsElement}>
-                                {#each bench.groups as group, index (group)}
-                                    {#if index}<ResizableHandle class="z-10 hover:bg-ring" />{/if}
-                                    <ResizablePane order={index + 1}>
-                                        <EditorGroup {editors} {group} />
-                                    </ResizablePane>
-                                {/each}
-                            </ResizablePaneGroup>
-                        </ResizablePane>
-                    {/if}
-                    {#if bench.panel}
-                        {#if !bench.maximized}<ResizableHandle class="z-10 hover:bg-ring" />{/if}
-                        <ResizablePane order={2} defaultSize={bench.maximized ? 100 : 25} minSize={10}>
-                            <Panel {bench} />
-                        </ResizablePane>
-                    {/if}
-                </ResizablePaneGroup>
-            </ResizablePane>
-            {#if bench.view && bench.layout.position === 'right'}
-                <ResizableHandle class="z-10 hover:bg-ring" />
-                {@render sidebar(3)}
-            {/if}
-            {#if bench.auxiliary}
-                <ResizableHandle class="z-10 hover:bg-ring" />
-                <ResizablePane order={4} defaultSize={22} minSize={15} maxSize={40}>
-                    <Auxiliary {bench} />
-                </ResizablePane>
-            {/if}
-        </ResizablePaneGroup>
+        {#if renderTree}
+            <Renderer node={renderTree} {renderRegion} registerGroup={bench.layout.registerGroup} />
+        {/if}
     </div>
     {#if bench.prefs.status}<StatusBar {bench} />{/if}
 </section>

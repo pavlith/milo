@@ -76,6 +76,19 @@ export class Layout {
     shellSnapshot() {
         return this.runtime.snapshot();
     }
+    /** Bridge the existing size API to the instance's recursively mounted groups. */
+    registerGroup = (id: string, group: PaneGroup, element: HTMLElement): (() => void) => {
+        const key = id === 'workbench' ? 'outer' : id === 'main' ? 'inner' : id === 'editor' ? 'groups' : undefined;
+        if (!key) return () => {};
+        const elementKey = key === 'outer' ? 'outerElement' : key === 'inner' ? 'innerElement' : 'groupsElement';
+        this[key] = group;
+        this[elementKey] = element;
+        return () => {
+            if (this[key] !== group) return;
+            this[key] = undefined;
+            this[elementKey] = undefined;
+        };
+    };
     constructor(private bench: WorkbenchState) {}
     get container() {
         return this.bench.container ?? null;

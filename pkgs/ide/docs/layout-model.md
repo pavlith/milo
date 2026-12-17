@@ -63,3 +63,27 @@ Verification: standalone TypeScript 5.8.3 strict compilation of the model
 and four new pure operations, plus 26 Node assertions, passed. Six Vitest
 cases for runtime behavior were added but not executed here. The full
 workspace checks and browser suite have not been run.
+
+## IDE06b.1 — recursive renderer (partial acceptance)
+
+Workbench now renders the shell through layout/renderer.svelte instead of
+three hard-coded PaneGroup levels. The transient projection filters hidden and
+collapsed regions, preserves sibling order and expands the editor placeholder
+using the current EditorState group IDs and direction. Unary render splits
+retain the existing group sizing API without weakening snapshot validation.
+Panel maximization is a projection, not a destructive edit of the shell.
+Document models remain owned by Workbench outside the renderer.
+
+The renderer uses the shared PaneForge primitives and keyed children; split
+references register with the existing Layout facade and are removed by
+identity on cleanup. Percentage defaults and existing constraints are passed
+through. Pixel/flex conversion, measured size synchronization, durable sizing,
+DOM focus, arbitrary topology mutations and nested editor splits are still
+pending. The public facade continues to expose only existing operations.
+
+Verification: standalone TypeScript 5.8.3 strict compilation of projection.ts
+against the existing model type declarations and 14 Node assertions passed.
+Three Vitest cases and a two-instance Playwright fixture/test were added.
+The workspace install, full Vitest, Svelte compilation and Playwright were
+not run in this environment. Browser acceptance is pending, including sizing,
+focus, pane reordering and editor mount behavior.
