@@ -16,7 +16,8 @@
         "notify.publish",
         "integration.call",
         "integration.provide",
-        "file.save"
+        "file.save",
+        "search.register"
     ],
     "contributes": {
         "activities": [
@@ -231,6 +232,13 @@
                 "title": "Mail synchronization",
                 "order": 20,
                 "titleKey": "metadata.syncStatus"
+            }
+        ],
+        "searchProviders": [
+            {
+                "id": "pavlith.mail.search",
+                "title": "Mail",
+                "titleKey": "metadata.title"
             }
         ]
     },

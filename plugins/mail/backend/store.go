@@ -88,7 +88,7 @@ type Store struct {
 // Open creates or opens a private Mail database within the host-assigned
 // plugin data directory. It does not import donor profiles or seed mail.
 func Open(ctx context.Context, dataDir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dataDir, "mail.sqlite", schema+indexChangesSchema, folderSyncMigration, condstoreMigration, mimeMigration, contentMigration, threadingMigration)
+	db, err := local.OpenSQLite(ctx, dataDir, "mail.sqlite", schema+indexChangesSchema, folderSyncMigration, condstoreMigration, mimeMigration, contentMigration, threadingMigration, mailSearchMigration)
 	if err != nil {
 		return nil, err
 	}
@@ -173,6 +173,9 @@ func (s *Store) filteredMailboxMessages(ctx context.Context, folderID string, be
 	if folderID == "" || beforeID < 0 || limit < 1 || limit > MaxPageSize || len(search) > 256 {
 		return Page{}, errors.New("invalid mail page")
 	}
+	if strings.TrimSpace(search) != "" {
+		return s.searchFullMail(ctx, folderID, beforeID, limit, search, unreadOnly, favoriteOnly)
+	}
 	query := `SELECT id, folder_id, uid, subject, sender, received_at, unread, flagged, substr(text_body, 1, 120)
 		FROM messages WHERE folder_id = ?`
 	args := []any{folderID}
@@ -187,10 +190,6 @@ func (s *Store) filteredMailboxMessages(ctx context.Context, folderID string, be
 	}
 	if favoriteOnly {
 		query += " AND flagged = 1"
-	}
-	if term := strings.ToLower(strings.TrimSpace(search)); term != "" {
-		query += " AND (instr(milo_mail_lower(sender), ?) > 0 OR instr(milo_mail_lower(subject), ?) > 0)"
-		args = append(args, term, term)
 	}
 	if unified {
 		if beforeID != 0 {
