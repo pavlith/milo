@@ -137,13 +137,14 @@ export async function searchResourceReferences(api: PluginIntegrations | undefin
     return referenceMatches(provider.owner, provider.type, items);
 }
 
-export async function openResourceReference(api: PluginIntegrations | undefined, ref: ResourceRef, signal?: AbortSignal): Promise<void> {
-    if (!validResourceRef(ref)) throw Error("Invalid reference");
+export async function openResourceReference(api: PluginIntegrations | undefined, ref: ResourceRef, signal?: AbortSignal, context?: ResourceRef): Promise<void> {
+    if (!validResourceRef(ref) || (context !== undefined && (!validResourceRef(context) || context.owner !== ref.owner)))
+        throw Error("Invalid reference");
     const capability = referenceCapability(ref);
     signal?.throwIfAborted();
     if (!api || !await api.available(capability, "open", signal)) throw Error("Resource unavailable");
     signal?.throwIfAborted();
-    if (!await api.open(capability, "open", { id: ref.id }, signal)) throw Error("Resource unavailable");
+    if (!await api.open(capability, "open", { id: ref.id, ...(context && { context }) }, signal)) throw Error("Resource unavailable");
 }
 
 const maxResourceResolveBatch = 8;

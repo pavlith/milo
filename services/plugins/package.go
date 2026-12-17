@@ -206,6 +206,9 @@ func validateContributions(m protocol.Manifest, backend, frontend bool) error {
 		if err := check(item.Entry, true); err != nil {
 			return err
 		}
+		if item.ReuseEditor != "" && (!item.Resource || !editors[item.ReuseEditor].Resource) {
+			return fmt.Errorf("dialog reuse requires an owned resource editor: %s", item.ID)
+		}
 		dialogs[item.ID] = item
 	}
 	actions := make(map[string]protocol.Action)

@@ -663,12 +663,16 @@ test("object editor uses owned registrations and preserves existing resource tab
     const { editor, registry } = fixture();
     assert.equal(openObjectEditor(editor, "other.owner", resource()), undefined);
     assert.equal(openObjectEditor(editor, ownerId, resource("missing"), "beside"), undefined);
+    assert.equal(openObjectEditor(editor, ownerId, resource(), "existing-resource"), undefined);
     assert.equal(editor.state.groups.length, 1);
     const first = openObjectEditor(editor, ownerId, resource());
     assert.ok(first);
     const second = openObjectEditor(editor, ownerId, resource("beta"), "beside");
     assert.ok(second);
     assert.notEqual(first.groupId, second.groupId);
+    assert.equal(openObjectEditor(editor, ownerId, resource(), "beside").id, first.id);
+    assert.equal(openObjectEditor(editor, ownerId, resource("beta"), "existing-resource").id, second.id);
+    assert.equal(editor.state.groups.flatMap(group => group.tabs).length, 2);
     assert.equal(openObjectEditor(editor, ownerId, resource(), "reuse-resource").id, first.id);
     registry.removeOwner(ownerId);
     assert.equal(openObjectEditor(editor, ownerId, resource()), undefined);

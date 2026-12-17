@@ -14,7 +14,8 @@
           "id": "abc"
         },
         "title": "Заметка",
-        "revision": "opaque:1"
+        "revision": "opaque:1",
+        "indexExcluded": true
       }
     },
     {

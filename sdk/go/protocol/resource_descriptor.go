@@ -13,6 +13,8 @@ type ResourceProjection struct {
 	Ref      ResourceRef `json:"ref"`
 	Title    string      `json:"title"`
 	Revision string      `json:"revision"`
+	// IndexExcluded keeps a directly addressable resource out of graph and search discovery.
+	IndexExcluded bool `json:"indexExcluded,omitempty"`
 }
 
 const (

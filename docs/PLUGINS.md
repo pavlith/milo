@@ -257,6 +257,16 @@ provider snapshot. Resource identity is always `milo://<owner>/<type>/<id>`;
 labels and navigation actions are not identity. Rebuild the host and all
 affected plugins together.
 
+Providers can set `indexExcluded: true` on live metadata for an addressable
+resource whose content belongs to another public resource. Direct resolution
+still returns live metadata. Graph and Search skip the resource, and a change
+feed refresh removes any prior index entry and its incident edges.
+
+Resource `open` requests can include a same-provider `context` resource
+reference. Providers validate that context against the requested resource
+before returning an action anchor. The anchor stays separate from the editor
+route and its persisted identity.
+
 ### Knowledge content capability
 
 A plugin can declare `resource-content` under its host-only

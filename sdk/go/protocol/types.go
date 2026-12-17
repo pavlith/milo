@@ -104,8 +104,9 @@ type Editor struct {
 
 type Dialog struct {
 	Entry
-	Resource bool `json:"resource,omitempty"`
-	Compact  bool `json:"compact,omitempty"`
+	Resource    bool   `json:"resource,omitempty"`
+	Compact     bool   `json:"compact,omitempty"`
+	ReuseEditor string `json:"reuseEditor,omitempty"`
 }
 
 type Menu struct {

@@ -70,6 +70,7 @@ export interface Dialog {
     "settingsSections"?: SettingsSection[] | null;
     "resource"?: boolean;
     "compact"?: boolean;
+    "reuseEditor"?: string;
 }
 
 export type Dictionaries = { [_ in string]?: { [_ in string]?: string } | null } | null;

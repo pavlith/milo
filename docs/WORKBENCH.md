@@ -126,6 +126,11 @@ Use the source selector in Search to choose all providers or one registered scop
 
 Declare a dialog contribution and bind it to an action. Workbench creates an owner-scoped dialog in a shadcn-svelte portal and mounts the plugin document in its sandbox inside that dialog. The outer Dialog supplies the title, focus trap and dismissal controls. The plugin supplies the fields, scrollable content and footer. Escape and Cancel use the same close request. A pending save blocks dismissal, and a dirty form prompts for discard. Window close and plugin deactivation use the same protection. Successful completion unmounts the surface and restores focus to the invoker. [SDK dialog contract](PLUGINS.md#opening-modal-editors)
 
+A resource dialog can declare `reuseEditor` with an owned resource editor ID.
+If that editor already holds the resource, Workbench focuses it and delivers
+the requested anchor to it. Otherwise Workbench opens the dialog and delivers
+the anchor to that dialog instance.
+
 ## Menu Registry
 
 The trusted Workbench builds the application menu from a local typed registry. A section is a top-level menu. Items, groups, separators and submenus use a parent ID to join an existing section, group or submenu. Siblings sort by order with registration order breaking ties. Contributions support visibility and enabled predicates. An item references an action ID and may supply a presentation label and checked predicate. The Menubar reads shortcut labels from Action metadata.

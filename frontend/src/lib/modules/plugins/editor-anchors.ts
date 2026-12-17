@@ -1,5 +1,5 @@
-// Ephemeral per-tab mailbox. Keys are stable EditorContext objects, never
-// resource strings or persisted layout state. Last request wins.
+// Ephemeral mailbox keyed by the editor context or dialog lifetime.
+// Anchors are separate from persisted resource identity. Last request wins.
 export type EditorAnchor = { id: number; value: string };
 export function validEditorAnchor(value: unknown): value is string {
     return typeof value === "string" && value.length > 0 &&

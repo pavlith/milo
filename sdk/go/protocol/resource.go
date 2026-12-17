@@ -15,6 +15,18 @@ type ResourceRef struct {
 	ID    string `json:"id"`
 }
 
+// ResourceOpenRequest carries an optional provider-owned navigation context.
+// The provider validates its relationship to the resource being opened.
+type ResourceOpenRequest struct {
+	ID      string       `json:"id"`
+	Context *ResourceRef `json:"context,omitempty"`
+}
+
+func (r ResourceOpenRequest) ValidFor(owner, kind string) bool {
+	ref := ResourceRef{Owner: owner, Type: kind, ID: r.ID}
+	return ref.Valid() && (r.Context == nil || (r.Context.Owner == owner && r.Context.Valid()))
+}
+
 var (
 	resourceOwner = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$`)
 	resourceType  = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)

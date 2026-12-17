@@ -166,7 +166,7 @@ func (s *Service) GlobalGraph(parent context.Context, after string, authorize fu
 		if !found {
 			continue
 		}
-		target, err := s.Resolve(ctx, edge.Target)
+		target, err := s.resolveIndexed(ctx, edge.Target)
 		if err != nil {
 			if !errors.Is(err, ErrNotFound) {
 				page.Incomplete = true
@@ -200,7 +200,7 @@ func (s *Service) GlobalGraph(parent context.Context, after string, authorize fu
 		if _, ok := known[item.ref]; ok {
 			continue
 		}
-		resource, err := s.Resolve(ctx, item.ref)
+		resource, err := s.resolveIndexed(ctx, item.ref)
 		if err != nil {
 			if !errors.Is(err, ErrNotFound) {
 				page.Incomplete = true

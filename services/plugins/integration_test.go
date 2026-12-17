@@ -285,8 +285,8 @@ func TestResourceReferenceRouting(t *testing.T) {
 				value, err := json.Marshal([]map[string]string{{"id": "r1", "name": owner + "/" + kind}})
 				return protocol.IntegrationResult{Value: value}, err
 			}
-			handlers[open] = func(context.Context, json.RawMessage) (protocol.IntegrationResult, error) {
-				return protocol.IntegrationResult{Action: &protocol.Reference{ID: open}}, nil
+			handlers[open] = func(_ context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
+				return protocol.IntegrationResult{Action: &protocol.Reference{ID: open}, Value: input}, nil
 			}
 		}
 		bundle.Backend = func() milo.Handler { return milo.Handler{Integrations: handlers} }
@@ -341,6 +341,18 @@ func TestResourceReferenceRouting(t *testing.T) {
 			result.Route.Target != beta.Manifest.ID || result.Route.Session != betaToken || result.Route.Action.ID != beta.Manifest.ID+".open-"+kind {
 			t.Fatalf("wrong open route: %+v", reply)
 		}
+	}
+	withContext := call(beta.Manifest.ID, "record", "open", `{"id":"r1","context":{"owner":"example.beta","type":"view","id":"saved"}}`)
+	var routed integrationReply
+	var openInput protocol.ResourceOpenRequest
+	if withContext.Error != nil || protocol.Decode([]byte(withContext.JSON), &routed) != nil ||
+		routed.Route == nil || protocol.Decode(routed.Value, &openInput) != nil ||
+		openInput.Context == nil || openInput.Context.ID != "saved" {
+		t.Fatalf("provider-owned navigation context did not reach the handler: %+v", withContext)
+	}
+	foreignContext := call(beta.Manifest.ID, "record", "open", `{"id":"r1","context":{"owner":"example.alpha","type":"view","id":"saved"}}`)
+	if foreignContext.Error == nil || foreignContext.Error.Code != protocol.InvalidArguments {
+		t.Fatalf("foreign navigation context was accepted: %+v", foreignContext)
 	}
 	if reply := call(alpha.Manifest.ID, "block", "search", ""); reply.Error != nil || reply.JSON != "false" {
 		t.Fatalf("undeclared resource type available: %+v", reply)

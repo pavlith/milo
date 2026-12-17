@@ -43,6 +43,7 @@ export interface ResourceProjection {
     ref: ResourceRef;
     title: string;
     revision: string;
+    indexExcluded?: boolean;
 }
 
 export type ResourceStatus = "available" | "missing" | "unavailable";
@@ -75,7 +76,8 @@ function projectionRef(value: unknown): value is ResourceRef {
 }
 
 export function validResourceProjection(value: unknown): value is ResourceProjection {
-    return object(value) && onlyKeys(value, ["ref", "title", "revision"]) && projectionRef(value.ref) &&
+    return object(value) && onlyKeys(value, ["ref", "title", "revision", "indexExcluded"]) && projectionRef(value.ref) &&
+        (value.indexExcluded === undefined || typeof value.indexExcluded === "boolean") &&
         projectionText(value.title, maxResourceTitleBytes) && /[^\p{White_Space}]/u.test(value.title) &&
         projectionText(value.revision, maxResourceRevisionBytes);
 }
@@ -87,7 +89,7 @@ export function parseResourceDescriptor(value: unknown, expected?: ResourceRef):
     const { owner, type, id } = value.ref;
     const ref = { owner, type, id };
     if (value.status === "available" && validResourceProjection(value.resource) && sameRef(ref, value.resource.ref)) {
-        return { ref, status: "available", resource: { ref: { ...ref }, title: value.resource.title, revision: value.resource.revision } };
+        return { ref, status: "available", resource: { ...value.resource, ref: { ...ref } } };
     }
     if ((value.status === "missing" || value.status === "unavailable") && value.resource == null) {
         return { ref, status: value.status };

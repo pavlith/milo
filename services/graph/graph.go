@@ -62,7 +62,7 @@ func (s *Service) Graph(parent context.Context, req GraphRequest, authorize func
 	}
 	ctx, cancel := context.WithTimeout(parent, graphTimeout)
 	defer cancel()
-	seed, err := s.Resolve(ctx, req.Seed)
+	seed, err := s.resolveIndexed(ctx, req.Seed)
 	if err != nil {
 		return GraphResult{}, err
 	}
@@ -133,7 +133,7 @@ func (s *Service) Graph(parent context.Context, req GraphRequest, authorize func
 						result.Truncated = true
 						continue
 					}
-					target, err := s.Resolve(ctx, edge.Target)
+					target, err := s.resolveIndexed(ctx, edge.Target)
 					if errors.Is(err, ErrNotFound) {
 						continue
 					}
@@ -200,7 +200,7 @@ func (s *Service) graphOutgoing(parent context.Context, resource Resource) ([]Re
 	defer cancel()
 	stop := context.AfterFunc(owner.ctx, cancel)
 	defer stop()
-	current, err := s.Resolve(ctx, resource.Ref)
+	current, err := s.resolveIndexed(ctx, resource.Ref)
 	if err != nil {
 		return nil, err
 	}
@@ -225,7 +225,7 @@ func (s *Service) graphOutgoing(parent context.Context, resource Resource) ([]Re
 		edges = append(edges, edge)
 	}
 	if owner.pages != nil {
-		latest, err := s.Resolve(ctx, resource.Ref)
+		latest, err := s.resolveIndexed(ctx, resource.Ref)
 		if err != nil {
 			return nil, err
 		}

@@ -14,13 +14,13 @@ export function registerPluginEditorActions(
     add: RegisterContribution,
     { manifest, session, dictionaries }: Activation,
     open: (input: EditorInput, beside: boolean, activity?: string, anchor?: string) => void | Promise<void>,
-    openDialog?: (id: string, resource?: string) => boolean
+    openDialog?: (id: string, resource?: string, anchor?: string) => boolean
 ) {
     for (const { id, title, titleKey, order, icon, editor, dialog, activity, editorPlacement, acceptsArguments } of manifest.contributes.actions ??
         []) {
         const surface = editor || (openDialog && dialog);
         if (!surface) continue; // Backend actions arrive through the native catalog.
-        const anchors = !!editor && !dialog && !!manifest.contributes.editors?.some(item => item.id === editor && item.resource);
+        const anchors = dialog ? !!openDialog : !!manifest.contributes.editors?.some(item => item.id === editor && item.resource);
         add(
             "action",
             { id, title: pluginText(dictionaries, titleKey, title), order, listed: !acceptsArguments, dialogHandoff: !!editor },
@@ -40,7 +40,7 @@ export function registerPluginEditorActions(
                     if (result.error) throw new Error(result.error.message);
                     if (signal.aborted) return;
                     if (editor) await open({ editorTypeId: editor, resource }, editorPlacement === "beside", activity || undefined, anchor);
-                    else if (!openDialog?.(surface, resource)) throw new Error("Plugin dialog unavailable");
+                    else if (!openDialog?.(surface, resource, anchor)) throw new Error("Plugin dialog unavailable");
                 },
             }
         );

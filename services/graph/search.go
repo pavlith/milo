@@ -54,7 +54,7 @@ func (s *Service) SearchTitles(parent context.Context, query string, limit int, 
 			result.Incomplete = true
 			continue
 		}
-		resource, err := s.Resolve(ctx, ref)
+		resource, err := s.resolveIndexed(ctx, ref)
 		if errors.Is(err, ErrNotFound) {
 			continue
 		}

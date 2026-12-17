@@ -31,7 +31,7 @@ func (s *Service) Backlinks(parent context.Context, ref protocol.ResourceRef, af
 	}
 	ctx, cancel := context.WithTimeout(parent, 20*time.Second)
 	defer cancel()
-	if _, err := s.Resolve(ctx, ref); err != nil {
+	if _, err := s.resolveIndexed(ctx, ref); err != nil {
 		return BacklinkPage{}, err
 	}
 	candidates, err := s.Relations(ctx, ref, Incoming, after, backlinkPageSize)
@@ -60,7 +60,7 @@ func (s *Service) Backlinks(parent context.Context, ref protocol.ResourceRef, af
 		}
 	}
 	// The selected target must still be live when the operation completes.
-	if _, err := s.Resolve(ctx, ref); err != nil {
+	if _, err := s.resolveIndexed(ctx, ref); err != nil {
 		return BacklinkPage{}, err
 	}
 	return page, nil
@@ -82,6 +82,9 @@ func (s *Service) verifyBacklink(parent context.Context, edge Relation) (Resourc
 	}
 	if resource.Ref != edge.Source || !resource.valid() {
 		return Resource{}, false, ErrInvalid
+	}
+	if resource.IndexExcluded {
+		return Resource{}, false, ErrNotFound
 	}
 	snapshot, err := owner.readRelations(ctx, resource)
 	if err != nil {

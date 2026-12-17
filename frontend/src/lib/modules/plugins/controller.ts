@@ -132,6 +132,7 @@ export function connectPlugins(
                 let boundTab = tab;
                 const surface: Omit<Surface, "theme" | "locale"> = { kind, id: entry.id, ...details?.(props) };
                 const editorState = tab && manager.context(tab.id);
+                const anchorTarget = editorState ?? dialogProps?.(props).setStatus;
                 const inspector = kind === "view" && entry.id === inspectorId;
                 const surfaceState = kind === "view" || editorState ? {
                     read: () => editorState ? tabStates.get(editorState) : viewStates.get(entry.id),
@@ -194,8 +195,8 @@ export function connectPlugins(
                         }
                     },
                     surfaceState,
-                    subscribeAnchor: editorState ? (listener) => editorAnchors.subscribe(editorState, listener) : undefined,
-                    acknowledgeAnchor: editorState ? (id) => editorAnchors.acknowledge(editorState, id) : undefined,
+                    subscribeAnchor: anchorTarget ? (listener) => editorAnchors.subscribe(anchorTarget, listener) : undefined,
+                    acknowledgeAnchor: anchorTarget ? (id) => editorAnchors.acknowledge(anchorTarget, id) : undefined,
                     columnPreferences,
                     setResourceDirty: kind === "editor" && tab?.resource && tab.ownerId === owner && tab.editorTypeId === entry.id
                         ? (value) => manager.setResourceDirty(boundTab ?? tab, value) : undefined,
@@ -383,7 +384,21 @@ export function connectPlugins(
                 if (activity) revealActivity(activity);
                 if (anchor !== undefined) editorAnchors.publish(manager.context(opened.id), anchor);
                 await focusActiveEditor(manager);
-            }, (id, resource) => registry.openDialog(owner, id, resource));
+            }, (id, resource, anchor) => {
+                const editorTypeId = c.dialogs?.find(dialog => dialog.id === id)?.reuseEditor;
+                if (editorTypeId && resource) {
+                    const opened = openObjectEditor(manager, owner, { editorTypeId, resource }, "existing-resource");
+                    if (opened) {
+                        if (anchor !== undefined) editorAnchors.publish(manager.context(opened.id), anchor);
+                        void focusActiveEditor(manager);
+                        return true;
+                    }
+                }
+                if (!registry.openDialog(owner, id, resource)) return false;
+                const dialog = get(registry.activeDialog);
+                if (anchor !== undefined && dialog) editorAnchors.publish(dialog.props.setStatus, anchor);
+                return true;
+            });
             for (const entry of c.menus ?? []) addMenu(add, entry, titleOf(entry), !!(entry.title || entry.titleKey));
             for (const entry of c.headerActions ?? []) {
                 add(

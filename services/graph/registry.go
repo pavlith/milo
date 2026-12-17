@@ -104,6 +104,9 @@ func (o *Owner) Publish(ctx context.Context, resource Resource) error {
 		return ErrInvalid
 	}
 	return o.withStore(ctx, func(ctx context.Context, db *store) error {
+		if resource.IndexExcluded {
+			return db.remove(ctx, resource.Ref)
+		}
 		return db.put(ctx, resource)
 	})
 }
@@ -155,8 +158,16 @@ func (s *Service) Resolve(parent context.Context, ref protocol.ResourceRef) (Res
 	return s.resolve(parent, ref, false)
 }
 
-// Refresh reconciles a selected projection with its live provider. Only an
-// authoritative ErrNotFound removes it (and its incident index edges).
+func (s *Service) resolveIndexed(ctx context.Context, ref protocol.ResourceRef) (Resource, error) {
+	resource, err := s.Resolve(ctx, ref)
+	if resource.IndexExcluded {
+		return Resource{}, ErrNotFound
+	}
+	return resource, err
+}
+
+// Refresh reconciles a selected projection with its live provider. Only a
+// missing or explicitly excluded resource is removed with its index edges.
 // Trusted callers authorize the selection before calling. Providers must
 // not publish out-of-order concurrent updates to the same projection.
 func (s *Service) Refresh(parent context.Context, ref protocol.ResourceRef) (Resource, error) {
@@ -212,6 +223,12 @@ func (s *Service) resolve(parent context.Context, ref protocol.ResourceRef, refr
 		return Resource{}, ErrInvalid
 	}
 	if refresh {
+		if result.IndexExcluded {
+			if err := s.store.remove(ctx, ref); err != nil {
+				return Resource{}, err
+			}
+			return Resource{}, ErrNotFound
+		}
 		if err := s.store.put(ctx, result); err != nil {
 			return Resource{}, err
 		}

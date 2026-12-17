@@ -34,7 +34,7 @@ func (s *Service) ResourceNeighbors(parent context.Context, q protocol.ResourceN
 			})
 		}
 	} else {
-		seed, err := s.Resolve(ctx, q.Ref)
+		seed, err := s.resolveIndexed(ctx, q.Ref)
 		if err != nil { return protocol.ResourceNeighborPage{}, err }
 		s.mu.Lock()
 		owner := s.owners[q.Ref.Owner]
@@ -68,12 +68,12 @@ func (s *Service) ResourceNeighbors(parent context.Context, q protocol.ResourceN
 		for _, edge := range edges[start:end] {
 			if err := ctx.Err(); err != nil { return protocol.ResourceNeighborPage{}, err }
 			if !authorize(edge.Target) { page.Incomplete = true; continue }
-			target, err := s.Resolve(ctx, edge.Target)
+			target, err := s.resolveIndexed(ctx, edge.Target)
 			if errors.Is(err, ErrNotFound) { continue }
 			if err != nil { page.Incomplete = true; continue }
 			page.Items = append(page.Items, protocol.ResourceNeighbor{Relation: edge, Resource: protocol.ResourceProjection(target)})
 		}
-		latest, err := s.Resolve(ctx, q.Ref)
+		latest, err := s.resolveIndexed(ctx, q.Ref)
 		if err != nil { return protocol.ResourceNeighborPage{}, err }
 		if latest.Revision != seed.Revision { return protocol.ResourceNeighborPage{}, ErrUnavailable }
 	}

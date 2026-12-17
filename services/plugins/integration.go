@@ -98,6 +98,10 @@ func validReferenceRequest(req protocol.IntegrationRequest, available bool) bool
 		}
 		return protocol.Decode(req.Input, &input) == nil && len(input.Search) <= 192 && strings.TrimSpace(input.Search) != ""
 	}
+	if req.Operation == "open" {
+		var input protocol.ResourceOpenRequest
+		return protocol.Decode(req.Input, &input) == nil && input.ValidFor(req.Provider, req.ResourceType)
+	}
 	var input struct {
 		ID string `json:"id"`
 	}

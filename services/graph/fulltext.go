@@ -74,7 +74,7 @@ func (s *Service) RefreshSearchContent(parent context.Context, ref protocol.Reso
 	if err != nil {
 		return false, err
 	}
-	if current.Revision != resource.Revision || current.Title != resource.Title {
+	if current.IndexExcluded || current.Revision != resource.Revision || current.Title != resource.Title {
 		return false, ErrUnavailable
 	}
 	err = owner.withStore(ctx, func(ctx context.Context, db *store) error {
@@ -147,7 +147,7 @@ func (s *Service) searchFullText(parent context.Context, query string, limit int
 			result.Incomplete = true
 			continue
 		}
-		resource, err := s.Resolve(ctx, c.ref)
+		resource, err := s.resolveIndexed(ctx, c.ref)
 		if errors.Is(err, ErrNotFound) {
 			continue
 		}
