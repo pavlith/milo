@@ -22,6 +22,7 @@ type accountJob struct {
 	Error     string `json:"error,omitempty"`
 	ErrorKey  string `json:"errorKey,omitempty"`
 	FolderID  string `json:"folderId,omitempty"`
+	Background *backgroundSyncStatus `json:"background,omitempty"`
 }
 
 // Account operations can outlive an action RPC. Their lifetime belongs to the
@@ -35,6 +36,10 @@ type accountJobs struct {
 	cancel      context.CancelFunc
 	done        chan struct{}
 	revision    uint64
+	backgroundCancel context.CancelFunc
+	backgroundDone chan struct{}
+	backgroundStatus *backgroundSyncStatus
+	schedulerDone chan struct{}
 }
 
 func newAccountJobs(credentials CredentialStore) *accountJobs {
@@ -47,6 +52,7 @@ func (j *accountJobs) snapshot() accountJob {
 	defer j.mu.Unlock()
 	job := j.job
 	job.Revision = j.revision
+	job.Background = j.backgroundStatus
 	return job
 }
 
@@ -59,12 +65,15 @@ func (j *accountJobs) changed() {
 func (j *accountJobs) shutdown(ctx context.Context) {
 	j.stop()
 	j.mu.Lock()
-	done := j.done
+	done, schedulerDone := j.done, j.schedulerDone
 	j.mu.Unlock()
-	if done != nil {
-		select {
-		case <-ctx.Done():
-		case <-done:
+	for _, pending := range []chan struct{}{done, schedulerDone} {
+		if pending != nil {
+			select {
+			case <-ctx.Done():
+				return
+			case <-pending:
+			}
 		}
 	}
 }
@@ -230,6 +239,12 @@ func (j *accountJobs) start(id, kind, account string, run func(context.Context) 
 	if j.lifetime.Err() != nil || j.cancel != nil {
 		return &protocol.Error{Code: protocol.Unavailable, Message: "another Mail operation is running"}
 	}
+	// Foreground actions reserve the existing job slot before interrupting
+	// background work. They must wait until its account lease is released.
+	backgroundDone := j.backgroundDone
+	if j.backgroundCancel != nil {
+		j.backgroundCancel()
+	}
 	ctx, cancel := context.WithTimeout(j.lifetime, 35*time.Second)
 	j.cancel = cancel
 	done := make(chan struct{})
@@ -237,7 +252,17 @@ func (j *accountJobs) start(id, kind, account string, run func(context.Context) 
 	j.job = accountJob{ID: id, Kind: kind, AccountID: account, State: "running"}
 	go func() {
 		defer close(done)
-		folder, err := run(ctx)
+		var folder string
+		var err error
+		if backgroundDone != nil {
+			select {
+			case <-backgroundDone:
+			case <-ctx.Done():
+			}
+		}
+		if err = ctx.Err(); err == nil {
+			folder, err = run(ctx)
+		}
 		state, message, key := "done", "", ""
 		if err != nil {
 			state = "failed"

@@ -32,7 +32,12 @@ Aerion source.
   catch-up cycle. Persist the reverse cursor atomically with the forward
   cursor and messages; skip cached bodies and retain resource IDs. Folder
   pagination orders by UID; unified inbox orders by receipt time, UID, ID.
-- M03 — activation-owned scheduler, IDLE, retry/backoff and per-account status.
+- M03a — activation-owned single background worker; oldest-sync-first folder
+  queue, five-second checkpoint continuation, one-minute INBOX and five-minute
+  other-folder refresh. Foreground operations preempt background sync; preserve
+  manual job status and refresh the UI through its existing revision counter.
+  Fixed per-account failure cooldown until M03c.
+- M03b–c — IDLE, reconnect and adaptive retry/backoff.
 - M04 — bounded MIME parsing, HTML sanitization, on-demand attachments and
   CID handling. Reference internal/email and internal/sync/parse.go.
 - M05 — search, message threading and remote folder operations.
@@ -54,7 +59,7 @@ environment. M01a/M01b do not change SQLite schema, plugin RPC, manifest, fronte
 sync window. A later parallel sync engine may raise the per-account limit.
 
 M02b retains a latest-50 initial bootstrap, then discovers up to 250 new UIDs
-per manual sync (body fetches of 50). Pending arrivals remain behind the
+per bounded sync (body fetches of 50). Pending arrivals remain behind the
 persisted cursor for the next sync. Historical backfill begins after bootstrap and forward catch-up; migrated
 v1 cache gaps are also eligible. The reverse cursor reaches one at completion. Cached reconciliation remains linear in local UID count, but CONDSTORE
 reduces transferred flag records on supporting large mailboxes.

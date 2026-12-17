@@ -73,6 +73,7 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 				return &protocol.Error{Code: protocol.Unavailable, Message: "mail activation unavailable"}
 			}
 			store = s
+			jobs.startScheduler(s)
 			return nil
 		},
 		Deactivate: func(ctx context.Context) error {
