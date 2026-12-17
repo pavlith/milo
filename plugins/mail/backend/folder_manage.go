@@ -105,7 +105,7 @@ func (s *Store) manageFolder(ctx context.Context, req folderMutation, credential
 			status,err:=client.Status(name,&imap.StatusOptions{UIDValidity:true}).Wait()
 			if err!=nil || status.UIDValidity==0{return "",ErrFolderOperation}
 			oldValidity=status.UIDValidity
-			err=client.Rename(name,req.name,nil).Wait()
+			if err:=client.Rename(name,req.name,nil).Wait();err!=nil{return "",ErrFolderUncertain}
 		}else{
 			err=client.Create(req.name,nil).Wait()
 		}

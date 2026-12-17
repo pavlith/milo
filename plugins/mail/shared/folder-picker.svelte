@@ -12,6 +12,7 @@
     import SentIcon from "@lucide/svelte/icons/send";
     import TrashIcon from "@lucide/svelte/icons/trash-2";
     import { folderIcon } from "./folder-icon";
+    import FolderManager from "./folder-manager.svelte";
 
     const icons = { folder: FolderIcon, inbox: InboxIcon, sent: SentIcon, trash: TrashIcon };
 
@@ -43,7 +44,8 @@
         "",
         (item: Folder) => item.id
     );
-    let accountFolder = $derived(selected?.accountId === account ? selected : undefined);
+    let managing = $state(false);
+    let accountFolder = $derived(selected?.accountId === account ? (list.items.find(item => item.id === selected?.id) ?? selected) : undefined);
     let options = $derived(
         accountFolder && !list.items.some(({ id }) => id === accountFolder?.id)
             ? [accountFolder, ...list.items]
@@ -100,4 +102,13 @@
     {:else}
         <SidebarFeedback state="more" message={t("moreFolders")} disabled={list.loading} more={list.more} />
     {/if}
+{/if}
+
+{#if list.items.some(folder => folder.remote)}
+    <div class={mobile ? "mail-chrome mail-stack" : "sidebar-feedback"}>
+        <Button variant="ghost" size={mobile ? "default" : "xs"} aria-expanded={managing} onclick={() => managing = !managing}>{t("manageFolders")}</Button>
+        {#if managing}
+            <FolderManager {client} {account} {t} folders={list.items} onChanged={() => void list.refresh()} />
+        {/if}
+    </div>
 {/if}

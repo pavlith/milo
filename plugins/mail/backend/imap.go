@@ -149,6 +149,7 @@ func readIMAPMessage(data *imapclient.FetchMessageData) Message {
 				message.knowledgeRecipients = knowledgeRecipients(item.Envelope)
 				details.MessageIdentifier = cleanMessageIdentifier(item.Envelope.MessageID)
 				details.InReplyTo = boundedMessageIdentifiers(item.Envelope.InReplyTo)
+				details.ResponseHeaders = captureResponseHeaders(item.Envelope)
 			}
 		case imapclient.FetchItemDataBodyStructure:
 			details.Parts, details.StructureTruncated = describeMIMEParts(item.BodyStructure)

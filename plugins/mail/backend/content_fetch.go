@@ -162,6 +162,7 @@ func (s *Store) hydrateContent(ctx context.Context, folder string, id int64, cre
 		parts, truncated := describeMIMEParts(fetched.structure)
 		details := mimeDetails{MessageIdentifier: cleanMessageIdentifier(fetched.envelope.MessageID),
 			InReplyTo: boundedMessageIdentifiers(fetched.envelope.InReplyTo), References: preview.References,
+			ResponseHeaders: captureResponseHeaders(fetched.envelope),
 			Parts: parts, HTML: preview.HTML, BodyAvailable: true, Hydrated: true,
 			Partial: preview.Partial || fetched.size > int64(len(fetched.body)), StructureTruncated: truncated}
 		tx, err := s.db.BeginTx(ctx, nil)

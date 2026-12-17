@@ -114,9 +114,17 @@
         {#if limit}<ErrorState class="mail-error" message={t("draftLimit")} />{/if}
         {#if sendRejected}<ErrorState class="mail-error" message={t("draftSendRejected")} /><Button variant="outline" disabled={job.busy} onclick={load}>{t("retry")}</Button>{/if}
         {#if draft.state==="uncertain"}<ErrorState message={t("sendUncertain")} />{/if}
+        {#if draft.delivery}
+            <p class="mail-muted">{t(draft.delivery.state==="accepted"?"smtpAccepted":draft.delivery.state==="failed"?"smtpAttemptFailed":draft.delivery.state==="uncertain"?"sendUncertain":"sending")}{draft.delivery.code ? " · SMTP " + draft.delivery.code : ""}</p>
+        {/if}
         {#if !accounts.length}<p class="mail-muted">{t("noAccounts")} <Button variant="ghost" onclick={()=>client.settings("add").catch(()=>{loadFailed=true;})}>{t("settings")}</Button></p>{/if}
-        <FormField label={t("account")} disabled={locked}>
-            {#snippet children(control)}<Select {...control} bind:value={current.account} onchange={edited}>
+        {#if draft.response}
+            <p class="mail-muted">{t(draft.response.mode === "reply" ? "reply" : draft.response.mode === "reply-all" ? "replyAll" : "forward")}</p>
+            {#if draft.response.quotePartial}<InlineStatus message={t("responseQuotePartial")} />{/if}
+            {#if draft.response.attachmentsOmitted}<InlineStatus message={t("forwardAttachmentsOmitted")} />{/if}
+        {/if}
+        <FormField label={t("account")} disabled={locked || !!draft.response}>
+            {#snippet children(control)}<Select {...control} bind:value={current.account} onchange={edited} disabled={locked || !!draft.response}>
                 <option value="">{t("account")}</option>
                 {#if current.account&&!accounts.some(a=>a.id===current.account)}<option value={current.account}>{current.account}</option>{/if}
                 {#each accounts as item (item.id)}<option value={item.id}>{item.address}</option>{/each}

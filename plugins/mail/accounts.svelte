@@ -112,6 +112,7 @@
         send: "sendFailed",
         hydrate: "contentFailed",
         attachment: "contentFailed",
+        folder: "folderOperationFailed",
     };
     onMount(() => {
         void reload();

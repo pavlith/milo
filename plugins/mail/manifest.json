@@ -184,6 +184,12 @@
                 "title": "Manage remote folder",
                 "titleKey": "manageFolders",
                 "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.mail.draft-response",
+                "title": "Create response draft",
+                "titleKey": "reply",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [

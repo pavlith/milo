@@ -358,6 +358,9 @@ func accountJobError(err error) (string, string) {
 		{ErrSMTPConfig, "smtpInvalid"},
 		{ErrSMTPFailed, "sendFailed"},
 		{ErrSMTPUncertain, "sendUncertain"},
+		{ErrSMTPRejected, "smtpRejected"},
+		{ErrSMTPAuth, "smtpAuthFailed"},
+		{ErrSMTPUTF8, "smtpUTF8Unsupported"},
 	} {
 		if errors.Is(err, known.err) {
 			return known.err.Error(), known.key

@@ -28,6 +28,8 @@ export interface Folder {
     role?: "inbox" | "sent" | "trash" | "archive" | "drafts" | "junk" | "unified";
     remote: boolean;
     unread?: number;
+    delimiter?: string;
+    subscribed?: boolean;
 }
 
 export interface Summary {
@@ -49,11 +51,14 @@ export interface Message extends Summary {
     InlineImages?: string[];
     DisabledLinks?: number;
     BodyPartial?: boolean;
+    ReplyHeadersAvailable?: boolean;
 }
 
 export interface Draft {
     id: string; account: string; to: string; cc: string; bcc: string; subject: string; body: string;
     state: "draft" | "sending" | "sent" | "uncertain"; updated: number; version: number;
+    response?: {mode: "reply" | "reply-all" | "forward"; sourceId:number; quotePartial:boolean; attachmentsOmitted:boolean};
+    delivery?: {messageId:string; state:"sending"|"accepted"|"failed"|"uncertain"; startedAt:number; finishedAt?:number; code?:number};
 }
 export interface SMTPSettings { host: string; port: number; username: string; mode: "tls" | "starttls"; }
 export { resourceID as newDraftId };
@@ -63,7 +68,8 @@ export function blankDraft(id: string, account = ""): Draft {
 export function draftArgs(draft: Draft): Record<string,string> {
     const encoder = new TextEncoder();
     if (encoder.encode(draft.body).length > 5000 || [draft.to,draft.cc,draft.bcc,draft.subject].some(value=>encoder.encode(value).length>512)) throw new Error("draft limit");
-    return actionJSON(draft, "part");
+    const {delivery: _receipt, response: _response, ...editable} = draft;
+    return actionJSON(editable, "part");
 }
 
 export interface SyncFailure {
@@ -110,7 +116,7 @@ type HostAttachmentSave = (source: string, resource: string, options: Record<str
 
 export interface Status {
     id?: string;
-    kind?: "add" | "update" | "password" | "sync" | "seen" | "favorite" | "move" | "smtp" | "send" | "hydrate" | "attachment";
+    kind?: "add" | "update" | "password" | "sync" | "seen" | "favorite" | "move" | "smtp" | "send" | "hydrate" | "attachment" | "folder";
     state: "" | "running" | "done" | "failed" | "cancelled";
     accountId?: string;
     error?: string;
@@ -138,6 +144,12 @@ export function mailClient(transport: Transport, hostSave?: HostAttachmentSave, 
         draft: (id: string) => query<Draft | null>("draft", {id}),
         drafts: (after = "", signal?: AbortSignal) => query<Draft[]>("drafts", { after }, signal),
         saveDraft: (draft: Draft) => invoke("draft-save", draftArgs(draft)),
+        async responseDraft(resource: string | undefined, mode: "reply" | "reply-all" | "forward") {
+            const ref = messageQuery(resource);
+            const draftId = resourceID();
+            await invoke("draft-response", {folderId:ref.folderId,id:String(ref.id),draftId,mode});
+            await open("open-draft",draftId);
+        },
         smtpSettings: (account: string) => query<SMTPSettings | null>("smtp-settings", {account}),
         openDraft: (id: string) => open("open-draft", id),
         newDraft: () => open("open-draft", resourceID()),
@@ -195,7 +207,7 @@ export function mailClient(transport: Transport, hostSave?: HostAttachmentSave, 
         setDensity: (density: Density) => invoke("density-set", { density }),
         async start(kind: Operation, args: Record<string, string>) {
             const job = Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(36)).join("-");
-            await invoke(kind === "seen" ? "seen-set" : kind === "favorite" ? "favorite-set" : kind === "move" ? "move-message" : kind === "smtp" ? "smtp-save" : kind === "send" ? "draft-send" : kind === "hydrate" ? "content-hydrate" : kind === "attachment" ? "attachment-prepare" : "imap-" + kind, { ...args, job });
+            await invoke(kind === "seen" ? "seen-set" : kind === "favorite" ? "favorite-set" : kind === "move" ? "move-message" : kind === "smtp" ? "smtp-save" : kind === "send" ? "draft-send" : kind === "hydrate" ? "content-hydrate" : kind === "attachment" ? "attachment-prepare" : kind === "folder" ? "folder-manage" : "imap-" + kind, { ...args, job });
             return job;
         },
         cancel: (job: string) => invoke("imap-cancel", { job }),

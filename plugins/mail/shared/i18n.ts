@@ -49,6 +49,7 @@ export function jobLabel(status: Status | undefined): Label {
                 send: "sendFailed",
                 hydrate: "contentFailed",
                 attachment: "contentFailed",
+                folder: "folderOperationFailed",
             }[status.kind] as Label)
         );
     }
@@ -64,6 +65,7 @@ export function jobLabel(status: Status | undefined): Label {
         send: "sendDone",
         hydrate: "contentReady",
         attachment: "contentReady",
+        folder: "folderChanged",
     } as const;
     return completed[status.kind];
 }
