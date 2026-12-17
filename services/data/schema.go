@@ -85,3 +85,13 @@ CREATE TABLE data_indexes (
  PRIMARY KEY(collection_id,id)
 );
 `
+
+const transactionMigration = `
+CREATE TABLE data_record_tombstones (
+ collection_id TEXT NOT NULL REFERENCES data_collections(id) ON DELETE CASCADE,
+ record_id TEXT NOT NULL,
+ revision INTEGER NOT NULL CHECK(revision>0),
+ deleted INTEGER NOT NULL,
+ PRIMARY KEY(collection_id,record_id)
+);
+`

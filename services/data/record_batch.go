@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -110,6 +109,9 @@ func applyRecordMutation(ctx context.Context, tx *sql.Tx, table string, fields [
 	result := RecordMutationResult{ID: op.ID}
 	now := time.Now().UnixMilli()
 	if op.Kind == InsertRecord {
+		var deleted bool
+		if err:=tx.QueryRowContext(ctx,"SELECT EXISTS(SELECT 1 FROM data_record_tombstones WHERE collection_id=? AND record_id=?)",strings.TrimPrefix(table,"records_"),op.ID).Scan(&deleted);err!=nil{return result,err}
+		if deleted{return result,ErrConflict}
 		cols, args, err := encodeRecordValues(fields, op.Values, true)
 		if err != nil { return result, err }
 		cols = append([]string{"__id", "__revision", "__created", "__updated"}, cols...)
@@ -142,7 +144,10 @@ func applyRecordMutation(ctx context.Context, tx *sql.Tx, table string, fields [
 		n, err := res.RowsAffected()
 		if err != nil { return result, err }
 		if n != 1 { return result, ErrRecordRevision }
-		if op.Kind == RemoveRecord { return result, nil }
+		if op.Kind == RemoveRecord {
+			_,err:=tx.ExecContext(ctx,"INSERT INTO data_record_tombstones(collection_id,record_id,revision,deleted) VALUES(?,?,?,?)",strings.TrimPrefix(table,"records_"),op.ID,op.Revision,now)
+			return result,err
+		}
 	}
 	r, err := getRecordInTx(ctx, tx, table, fields, op.ID)
 	if err != nil { return result, err }
@@ -154,25 +159,9 @@ func applyRecordMutation(ctx context.Context, tx *sql.Tx, table string, fields [
 // mutation must target a distinct record. Both schema and record revisions
 // are checked; a failed operation returns no committed results.
 func (s *Service) MutateRecords(ctx context.Context, owner, collectionID string, schemaRevision int64, ops []RecordMutation) ([]RecordMutationResult, error) {
-	if schemaRevision < 1 { return nil, ErrInvalid }
-	if err := validateBatch(ops); err != nil { return nil, err }
-	out := make([]RecordMutationResult, 0, len(ops))
-	err := s.recordTransaction(ctx, owner, collectionID, func(tx *sql.Tx, schema CollectionSchema, table string) error {
-		if schema.Collection.Revision != schemaRevision { return ErrRevision }
-		size := 0
-		for i, op := range ops {
-			result, err := applyRecordMutation(ctx, tx, table, schema.Fields, op)
-			if err != nil { return fmt.Errorf("mutation %d: %w", i, err) }
-			if result.Record != nil {
-				for id, value := range result.Record.Values { size += len(id) + len(value) }
-				if size > MaxBatchBytes { return ErrRecordSize }
-			}
-			out = append(out, result)
-		}
-		return nil
-	})
-	if err != nil { return nil, err }
-	return out, nil
+	out,err:=s.MutateCollections(ctx,owner,[]CollectionMutation{{CollectionID:collectionID,SchemaRevision:schemaRevision,Operations:ops}})
+	if err!=nil{return nil,err}
+	return out[0].Results,nil
 }
 
 func (s *Service) CreateRecord(ctx context.Context, owner, collectionID string, schemaRevision int64, id string, values RecordValues) (Record, error) {

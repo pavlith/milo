@@ -98,3 +98,13 @@ and rebuild FTS from committed record values. Schema edits that invalidate
 an index are rejected until the index is explicitly changed. QueryRecords
 accepts Text as a literal FTS phrase (not raw MATCH syntax). Unique indexes
 have native SQLite NULL semantics. Index changes increment schema revision.
+
+## DS08 — Transactions and Revision Control
+
+Version 6 adds durable record identity tombstones. A deleted ID cannot be
+recreated in the same collection. MutateCollections provides bounded atomic
+multi-collection writes for one trusted owner, with 16 collection and 100
+operation limits and a shared 4 MiB value budget. All collection revisions
+are validated in the transaction before writes. Existing MutateRecords is
+a wrapper over the same implementation. Tombstones cover deletions from
+this version onward; previously deleted IDs are not recoverable.
