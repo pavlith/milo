@@ -1,7 +1,17 @@
 <script lang="ts">
+    import { useUIStyleScope } from "../../internal/style-scope.js";
+    const scope = useUIStyleScope();
     import { Tooltip as TooltipPrimitive } from "bits-ui";
 
-    let { ...restProps }: TooltipPrimitive.PortalProps = $props();
+    let { children, ...restProps }: TooltipPrimitive.PortalProps = $props();
 </script>
 
-<TooltipPrimitive.Portal {...restProps} />
+<TooltipPrimitive.Portal {...restProps}>
+    {#if scope}
+        <div class={scope.className} style="display:contents;{scope.style()}">
+            {@render children?.()}
+        </div>
+    {:else}
+        {@render children?.()}
+    {/if}
+</TooltipPrimitive.Portal>

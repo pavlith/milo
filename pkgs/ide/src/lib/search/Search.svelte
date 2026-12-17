@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { Button } from '../components/ui/button';
+    import { Button } from '@milo-platform/ui/button';
     import SearchInput from '../components/forms/SearchInput.svelte';
     import type { WorkbenchState } from '../workbench/state.svelte';
 
@@ -56,7 +56,7 @@
     {#if search.query && !search.pattern}<p role="alert">Invalid expression</p>{/if}
 </div>
 {#if search.query}
-    <p class="px-3 py-1 text-[color:var(--ide-secondary)]">
+    <p class="px-3 py-1 text-[color:var(--muted-foreground)]">
         {bench.matches.length} matching lines
     </p>
     {#each bench.matches as match}
@@ -64,7 +64,7 @@
             class="block w-full px-3 py-2 text-left hover:bg-muted"
             onclick={() => bench.selectSearchMatch(match)}
         >
-            <div class="truncate text-[color:var(--ide-link)]">
+            <div class="truncate text-[color:var(--primary)]">
                 {match.file.path}:{match.line}
             </div>
             <div class="truncate font-mono">{match.text}</div>

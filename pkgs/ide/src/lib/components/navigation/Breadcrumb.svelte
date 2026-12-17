@@ -6,7 +6,7 @@
 
 <nav
     aria-label="Breadcrumb"
-    class="flex items-center gap-1 overflow-x-auto border-b border-border px-4 py-1 text-xs text-[color:var(--ide-secondary)]"
+    class="flex items-center gap-1 overflow-x-auto border-b border-border px-4 py-1 text-xs text-[color:var(--muted-foreground)]"
 >
     {#each parts as part, index}
         {#if index}<ChevronRight size={12} />{/if}

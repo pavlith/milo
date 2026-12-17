@@ -1,7 +1,17 @@
 <script lang="ts">
+    import { useUIStyleScope } from "../../internal/style-scope.js";
+    const scope = useUIStyleScope();
     import { Dialog as DialogPrimitive } from "bits-ui";
 
-    let { ...restProps }: DialogPrimitive.PortalProps = $props();
+    let { children, ...restProps }: DialogPrimitive.PortalProps = $props();
 </script>
 
-<DialogPrimitive.Portal {...restProps} />
+<DialogPrimitive.Portal {...restProps}>
+    {#if scope}
+        <div class={scope.className} style="display:contents;{scope.style()}">
+            {@render children?.()}
+        </div>
+    {:else}
+        {@render children?.()}
+    {/if}
+</DialogPrimitive.Portal>

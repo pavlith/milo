@@ -1,7 +1,6 @@
 {
     "name": "@milo-platform/ui",
     "version": "0.0.1",
-    "private": true,
     "type": "module",
     "license": "MIT",
     "exports": {
@@ -53,7 +52,11 @@
         "./toolbar": "./src/composites/toolbar/index.ts",
         "./tooltip": "./src/components/tooltip/index.ts",
         "./utils": "./src/internal/utils.ts",
-        "./workspace.css": "./src/styles/workspace.css"
+        "./workspace.css": "./src/styles/workspace.css",
+        "./collapsible": "./src/components/collapsible/index.ts",
+        "./scroll-area": "./src/components/scroll-area/index.ts",
+        "./separator": "./src/components/separator/index.ts",
+        "./style-scope": "./src/internal/style-scope.ts"
     },
     "peerDependencies": {
         "svelte": "^5.0.0"
@@ -70,5 +73,10 @@
         "tailwind-merge": "3.7.3",
         "tailwind-variants": "4.1.0",
         "svelte-sonner": "catalog:"
-    }
+    },
+    "files": [
+        "src",
+        "LICENSE",
+        "NOTICE"
+    ]
 }

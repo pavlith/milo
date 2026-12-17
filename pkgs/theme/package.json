@@ -1,13 +1,20 @@
 {
     "name": "@milo-platform/theme",
     "version": "0.0.1",
-    "private": true,
     "type": "module",
     "license": "MIT",
     "exports": {
         "./appearance": "./src/appearance.ts",
         "./plugin.css": "./src/styles/plugin.css",
         "./styles.css": "./src/styles/tailwind.css",
-        "./tokens.css": "./src/tokens.css"
-    }
+        "./tokens.css": "./src/tokens.css",
+        "./mappings.css": "./src/styles/mappings.css",
+        "./foundation.css": "./src/tokens/foundation.css",
+        "./density.css": "./src/tokens/density.css",
+        "./resolver": "./src/resolver.ts"
+    },
+    "files": [
+        "src",
+        "LICENSE"
+    ]
 }

@@ -25,7 +25,7 @@
 </script>
 
 <script lang="ts">
-    import { Root } from '../ui/scroll-area';
+    import { Root } from '@milo-platform/ui/scroll-area';
     let {
         children,
         direction = 'vertical',

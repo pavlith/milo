@@ -6,7 +6,7 @@
     let { bench }: { bench: WorkbenchState } = $props();
 </script>
 
-<aside class="h-full bg-[var(--ide-side)]">
+<aside class="h-full bg-[var(--workbench-sidebar)]">
     <Scrollbar class="h-full" isShowShadow>
         {#if bench.view === 'Explorer'}
             <Explorer {bench} />

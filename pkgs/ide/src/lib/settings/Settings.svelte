@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Button } from '../components/ui/button';
+    import { Button } from '@milo-platform/ui/button';
     import type { WorkbenchState } from '../workbench/state.svelte';
     let { bench }: { bench: WorkbenchState } = $props();
     const prefs = $derived(bench.prefs);
@@ -51,7 +51,7 @@
         display: block;
         width: 100%;
         padding: 5px;
-        background: var(--color-muted);
+        background: var(--muted);
         border-radius: 4px;
     }
 </style>

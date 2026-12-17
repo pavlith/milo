@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import * as Dialog from '../ui/dialog';
+    import * as Dialog from '@milo-platform/ui/dialog';
     let {
         open = $bindable(false),
         title,

@@ -1,13 +1,13 @@
 <script lang="ts">
     import type { WorkbenchState } from '../state.svelte';
-    import { Button } from '../../components/ui/button';
+    import { Button } from '@milo-platform/ui/button';
     import Settings from '../../settings/Settings.svelte';
     import { X } from '@lucide/svelte';
     let { bench }: { bench: WorkbenchState } = $props();
     let prefs = $derived(bench.prefs);
 </script>
 
-<aside class="h-full space-y-4 overflow-auto bg-[var(--ide-side)] p-3">
+<aside class="h-full space-y-4 overflow-auto bg-[var(--workbench-sidebar)] p-3">
     <div class="flex items-center justify-between">
         <select aria-label="View" bind:value={bench.auxiliary}>
             <option value="Settings">{prefs.t('menu.settings')}</option>
@@ -37,7 +37,7 @@
         display: block;
         width: 100%;
         padding: 5px;
-        background: var(--color-muted);
+        background: var(--muted);
         border-radius: 4px;
     }
 </style>

@@ -1,8 +1,8 @@
 <script lang="ts">
     import Modal from '../../components/overlay/Modal.svelte';
-    import * as Dialog from '../../components/ui/dialog';
-    import { Button } from '../../components/ui/button';
-    import { Input } from '../../components/ui/input';
+    import * as Dialog from '@milo-platform/ui/dialog';
+    import { Button } from '@milo-platform/ui/button';
+    import { Input } from '@milo-platform/ui/input';
     import type { Dialogs } from '../dialogs.svelte';
     let { dialogs }: { dialogs: Dialogs } = $props();
     let value = $state('');

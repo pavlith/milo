@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Input } from '../ui/input';
+    import { Input } from '@milo-platform/ui/input';
     let {
         value = $bindable(''),
         replacement = $bindable(''),

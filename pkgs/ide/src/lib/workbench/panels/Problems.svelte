@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { WorkbenchState } from '../state.svelte';
     import { CircleX, TriangleAlert, Info } from '@lucide/svelte';
-    import { Input } from '../../components/ui/input';
+    import { Input } from '@milo-platform/ui/input';
     let { bench }: { bench: WorkbenchState } = $props();
     let filter = $state('');
     const icons = { error: CircleX, warning: TriangleAlert, info: Info };

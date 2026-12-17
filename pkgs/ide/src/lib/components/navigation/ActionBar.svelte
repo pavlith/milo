@@ -1,6 +1,6 @@
 <script lang="ts">
     import Toolbar from '../layout/Toolbar.svelte';
-    import { Button } from '../ui/button';
+    import { Button } from '@milo-platform/ui/button';
     import type { Command } from '../../extensions/contributions.svelte';
     import type { WorkbenchState } from '../../workbench/state.svelte';
     let {

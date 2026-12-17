@@ -20,16 +20,18 @@
         "dev": "vite",
         "build": "vite build",
         "check": "svelte-check --tsconfig ./tsconfig.json",
-        "test": "vitest run"
+        "test": "vitest run",
+        "test:browser": "playwright test"
     },
     "dependencies": {
         "@lucide/svelte": "catalog:",
-        "bits-ui": "catalog:",
         "clsx": "^2.1.1",
         "monaco-editor": "^0.52.2",
         "paneforge": "catalog:",
         "tailwind-merge": "^3.7.3",
-        "tailwind-variants": "^4.1.0"
+        "tailwind-variants": "^4.1.0",
+        "@milo-platform/ui": "workspace:*",
+        "@milo-platform/theme": "workspace:*"
     },
     "devDependencies": {
         "@sveltejs/vite-plugin-svelte": "catalog:",
@@ -41,7 +43,8 @@
         "typescript": "catalog:",
         "vite": "catalog:",
         "vitest": "^5.1.2",
-        "svelte": "catalog:"
+        "svelte": "catalog:",
+        "@playwright/test": "catalog:"
     },
     "version": "0.1.0",
     "license": "MIT",

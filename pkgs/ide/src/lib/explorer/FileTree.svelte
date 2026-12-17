@@ -1,7 +1,7 @@
 <script lang="ts">
     import { ChevronRight } from '@lucide/svelte';
     import FileIcon from '../icons/FileIcon.svelte';
-    import * as Context from '../components/ui/context-menu';
+    import * as Context from '@milo-platform/ui/context-menu';
     import type { WorkbenchState } from '../workbench/state.svelte';
     import type { Document } from '../workspace/documents';
     let { bench }: { bench: WorkbenchState } = $props();
@@ -19,39 +19,39 @@
 </script>
 
 {#snippet actions(path: string, file?: Document)}
-    <Context.Content>
+    <Context.ContextMenuContent>
         {#each file ? explorer.fileMenu : explorer.folderMenu as item}
-            <Context.Item
+            <Context.ContextMenuItem
                 disabled={item.disabled}
                 onSelect={() => {
                     void explorer.runContextAction(item, path, file);
                 }}
             >
                 {item.title}
-            </Context.Item>
+            </Context.ContextMenuItem>
         {/each}
         {#if file}
-            <Context.Item onSelect={() => bench.split(file)}>
+            <Context.ContextMenuItem onSelect={() => bench.split(file)}>
                 {t('contextmenu.openToTheSide')}
-            </Context.Item>
-            <Context.Item onSelect={() => explorer.download(file)}>
+            </Context.ContextMenuItem>
+            <Context.ContextMenuItem onSelect={() => explorer.download(file)}>
                 {t('contextmenu.download')}
-            </Context.Item>
+            </Context.ContextMenuItem>
         {:else}
-            <Context.Item onSelect={() => explorer.create(false, path + '/')}>
+            <Context.ContextMenuItem onSelect={() => explorer.create(false, path + '/')}>
                 {t('menu.newFile')}
-            </Context.Item>
-            <Context.Item onSelect={() => explorer.create(true, path + '/')}>
+            </Context.ContextMenuItem>
+            <Context.ContextMenuItem onSelect={() => explorer.create(true, path + '/')}>
                 {t('menu.newFolder')}
-            </Context.Item>
+            </Context.ContextMenuItem>
         {/if}
-        <Context.Item onSelect={() => explorer.rename(path, !file)}>
+        <Context.ContextMenuItem onSelect={() => explorer.rename(path, !file)}>
             {t('contextmenu.rename')}
-        </Context.Item>
-        <Context.Item onSelect={() => explorer.remove(path, !file)}>
+        </Context.ContextMenuItem>
+        <Context.ContextMenuItem onSelect={() => explorer.remove(path, !file)}>
             {t('contextmenu.delete')}
-        </Context.Item>
-    </Context.Content>
+        </Context.ContextMenuItem>
+    </Context.ContextMenuContent>
 {/snippet}
 {#snippet tree(prefix: string)}
     {#each explorer.children.folders.get(prefix) ?? [] as dir (dir)}
@@ -66,8 +66,8 @@
                     event.dataTransfer?.setData('application/x-molecule-folder', dir)}
                 ondrop={(event) => drop(event, dir)}
             >
-                <Context.Root>
-                    <Context.Trigger
+                <Context.ContextMenu>
+                    <Context.ContextMenuTrigger
                         oncontextmenu={() => bench.events.emit('rightClick', dir)}
                         class="flex items-center gap-2 py-1 pl-2"
                     >
@@ -76,9 +76,9 @@
                             path={dir}
                             kind={explorer.collapsed.has(dir) ? 'folder' : 'folderExpanded'}
                         />{dir.slice(prefix.length)}
-                    </Context.Trigger>
+                    </Context.ContextMenuTrigger>
                     {@render actions(dir)}
-                </Context.Root>
+                </Context.ContextMenu>
             </summary>
             {#if !explorer.collapsed.has(dir)}
                 <div class="ml-3 border-l border-border">{@render tree(dir + '/')}</div>
@@ -86,8 +86,8 @@
         </details>
     {/each}
     {#each explorer.children.files.get(prefix) ?? [] as file (file)}
-        <Context.Root>
-            <Context.Trigger oncontextmenu={() => bench.events.emit('rightClick', file.path)} class="block">
+        <Context.ContextMenu>
+            <Context.ContextMenuTrigger oncontextmenu={() => bench.events.emit('rightClick', file.path)} class="block">
                 <button
                     class="row pl-7"
                     class:current={file === bench.active}
@@ -100,9 +100,9 @@
                         prefix.length
                     )}{bench.dirty(file) ? ' •' : ''}
                 </button>
-            </Context.Trigger>
+            </Context.ContextMenuTrigger>
             {@render actions(file.path, file)}
-        </Context.Root>
+        </Context.ContextMenu>
     {/each}
 {/snippet}
 <div
@@ -137,10 +137,10 @@
     }
     .row:hover,
     summary:hover {
-        background: var(--color-muted);
+        background: var(--muted);
     }
     .current {
-        background: var(--color-accent);
-        color: var(--color-accent-foreground);
+        background: var(--accent);
+        color: var(--accent-foreground);
     }
 </style>

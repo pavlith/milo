@@ -2,7 +2,7 @@
     import { FilePlus, FolderPlus, ChevronsDownUp, SaveAll, RotateCw, X } from '@lucide/svelte';
     import FileTree from './FileTree.svelte';
     import ActionBar from '../components/navigation/ActionBar.svelte';
-    import { Button } from '../components/ui/button';
+    import { Button } from '@milo-platform/ui/button';
     import { constants as ids } from '../commands/constants';
     import type { WorkbenchState } from '../workbench/state.svelte';
     import type { Snippet } from 'svelte';
@@ -81,7 +81,7 @@
         </Button>
     </div>
     {#each bench.groups as group, index (group)}
-        {#if bench.groups.length > 1}<div class="px-3 py-1 text-xs text-[color:var(--ide-secondary)]">
+        {#if bench.groups.length > 1}<div class="px-3 py-1 text-xs text-[color:var(--muted-foreground)]">
                 {t('sidebar.explore.openEditor.group').replace('${i}', String(index + 1))}
             </div>{/if}
         {#each group.tabs as file (file)}
@@ -156,10 +156,10 @@
     }
     summary {
         padding: 7px 10px;
-        border-top: 1px solid var(--color-border);
+        border-top: 1px solid var(--border);
         cursor: pointer;
     }
     .current {
-        background: var(--color-accent);
+        background: var(--accent);
     }
 </style>

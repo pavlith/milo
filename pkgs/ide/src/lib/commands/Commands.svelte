@@ -3,7 +3,7 @@
     import { importFiles } from '../workspace/import-files';
     import QuickAccess from '../monaco/QuickAccess.svelte';
     import QuickOpen from './QuickOpen.svelte';
-    import * as Menu from '../components/ui/menubar';
+    import * as Menu from '@milo-platform/ui/menubar';
     import PickerDialog from '../components/overlay/PickerDialog.svelte';
     import type { WorkbenchState } from '../workbench/state.svelte';
 

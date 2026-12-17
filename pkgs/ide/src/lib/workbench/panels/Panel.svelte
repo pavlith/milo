@@ -2,7 +2,7 @@
     import NotificationPane from './NotificationPane.svelte';
     import Output from './Output.svelte';
     import Problems from './Problems.svelte';
-    import { Button } from '../../components/ui/button';
+    import { Button } from '@milo-platform/ui/button';
     import { Maximize2, Minimize2, X, Trash2 } from '@lucide/svelte';
     import type { WorkbenchState } from '../state.svelte';
     let { bench }: { bench: WorkbenchState } = $props();
@@ -28,7 +28,7 @@
 </script>
 
 <div class="h-full overflow-auto">
-    <div class="sticky top-0 flex items-center gap-1 overflow-auto bg-[var(--ide-side)] p-1">
+    <div class="sticky top-0 flex items-center gap-1 overflow-auto bg-[var(--workbench-sidebar)] p-1">
         {#each tabs as tab}
             <Button
                 variant="ghost"

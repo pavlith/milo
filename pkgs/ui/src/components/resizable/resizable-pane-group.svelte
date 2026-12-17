@@ -2,11 +2,12 @@
     import * as ResizablePrimitive from "paneforge";
     import { cn } from "../../internal/utils.js";
 
-    let { ref = $bindable(null), class: className, ...restProps }: ResizablePrimitive.PaneGroupProps = $props();
+    let { ref = $bindable(null), paneGroup = $bindable(), class: className, ...restProps }: ResizablePrimitive.PaneGroupProps & { paneGroup?: ResizablePrimitive.PaneGroup } = $props();
 </script>
 
 <ResizablePrimitive.PaneGroup
     bind:ref
+    bind:this={paneGroup}
     data-slot="resizable-pane-group"
     class={cn("flex h-full w-full data-[direction=vertical]:flex-col", className)}
     {...restProps}

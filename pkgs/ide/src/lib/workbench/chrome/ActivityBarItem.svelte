@@ -1,7 +1,7 @@
 <script lang="ts">
     import Icon from '../../icons/Icon.svelte';
     import { Files, Search } from '@lucide/svelte';
-    import { Button } from '../../components/ui/button';
+    import { Button } from '@milo-platform/ui/button';
     import type { Activity } from '../activity.svelte';
     import type { WorkbenchState } from '../state.svelte';
     let { bench, item }: { bench: WorkbenchState; item: Activity } = $props();

@@ -1,8 +1,8 @@
 <script lang="ts">
     import FileIcon from '../icons/FileIcon.svelte';
     import { X, Columns2 } from '@lucide/svelte';
-    import { Button } from '../components/ui/button';
-    import * as Context from '../components/ui/context-menu';
+    import { Button } from '@milo-platform/ui/button';
+    import * as Context from '@milo-platform/ui/context-menu';
     import Welcome from './Welcome.svelte';
     import Editor from './Editor.svelte';
     import Breadcrumb from '../components/navigation/Breadcrumb.svelte';
@@ -45,12 +45,12 @@
     }
 </script>
 
-<div class="flex h-full flex-col bg-[var(--ide-editor)]">
-    <div class="flex shrink-0 items-center bg-[var(--ide-bar)]">
+<div class="flex h-full flex-col bg-[var(--workbench-editor)]">
+    <div class="flex shrink-0 items-center bg-[var(--workbench-activity-bar)]">
         <div class="flex flex-1 overflow-x-auto">
             {#each group.tabs as file, i (file)}
-                <Context.Root>
-                    <Context.Trigger class="flex">
+                <Context.ContextMenu>
+                    <Context.ContextMenuTrigger class="flex">
                         <div
                             class="tab"
                             class:active={file === group.active}
@@ -92,41 +92,41 @@
                                 <X />
                             </Button>
                         </div>
-                    </Context.Trigger>
-                    <Context.Content>
+                    </Context.ContextMenuTrigger>
+                    <Context.ContextMenuContent>
                         {#each menus as item}
-                            <Context.Item disabled={item.disabled} onSelect={() => action(item, file)}>
+                            <Context.ContextMenuItem disabled={item.disabled} onSelect={() => action(item, file)}>
                                 {item.title}
-                            </Context.Item>
+                            </Context.ContextMenuItem>
                         {/each}
-                        <Context.Item onSelect={() => bench.requestClose(file, group)}>
+                        <Context.ContextMenuItem onSelect={() => bench.requestClose(file, group)}>
                             {t('editor.close')}
-                        </Context.Item>
-                        <Context.Item onSelect={() => api.closeOther(file, group)}>
+                        </Context.ContextMenuItem>
+                        <Context.ContextMenuItem onSelect={() => api.closeOther(file, group)}>
                             {t('editor.closeOthers')}
-                        </Context.Item>
-                        <Context.Item onSelect={() => api.closeToLeft(file, group)}>
+                        </Context.ContextMenuItem>
+                        <Context.ContextMenuItem onSelect={() => api.closeToLeft(file, group)}>
                             {t('editor.closeToLeft')}
-                        </Context.Item>
-                        <Context.Item onSelect={() => api.closeToRight(file, group)}>
+                        </Context.ContextMenuItem>
+                        <Context.ContextMenuItem onSelect={() => api.closeToRight(file, group)}>
                             {t('editor.closeToRight')}
-                        </Context.Item>
-                        <Context.Item onSelect={() => api.closeSaved(group)}>
+                        </Context.ContextMenuItem>
+                        <Context.ContextMenuItem onSelect={() => api.closeSaved(group)}>
                             {t('editor.closeSaved')}
-                        </Context.Item>
-                        <Context.Item onSelect={() => api.closeAll(group)}>
+                        </Context.ContextMenuItem>
+                        <Context.ContextMenuItem onSelect={() => api.closeAll(group)}>
                             {t('editor.closeAll')}
-                        </Context.Item>
-                        <Context.Item
+                        </Context.ContextMenuItem>
+                        <Context.ContextMenuItem
                             onSelect={() => {
                                 bench.current = group;
                                 bench.split(file);
                             }}
                         >
                             {t('editor.actions.splitRight')}
-                        </Context.Item>
-                    </Context.Content>
-                </Context.Root>
+                        </Context.ContextMenuItem>
+                    </Context.ContextMenuContent>
+                </Context.ContextMenu>
             {/each}
         </div>
         {#each actions as item}
@@ -169,14 +169,14 @@
         align-items: center;
         height: 38px;
         white-space: nowrap;
-        border-right: 1px solid var(--color-border);
+        border-right: 1px solid var(--border);
         border-top: 2px solid transparent;
         padding-right: 6px;
-        color: var(--ide-secondary);
+        color: var(--muted-foreground);
     }
     .active {
-        background: var(--ide-editor);
-        color: var(--color-foreground);
+        background: var(--workbench-editor);
+        color: var(--foreground);
     }
     .active.focused {
         border-top-color: #79cfff;

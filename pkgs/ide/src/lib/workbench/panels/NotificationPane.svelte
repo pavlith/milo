@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Button } from '../../components/ui/button';
+    import { Button } from '@milo-platform/ui/button';
     import { X } from '@lucide/svelte';
     import type { WorkbenchState } from '../state.svelte';
     let { bench }: { bench: WorkbenchState } = $props();

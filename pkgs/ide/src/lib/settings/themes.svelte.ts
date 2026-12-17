@@ -1,3 +1,4 @@
+import { themeColorsStyle } from '@milo-platform/theme/resolver';
 import type { editor } from 'monaco-editor';
 import { SvelteMap } from 'svelte/reactivity';
 import type { Preferences } from './preferences.svelte';
@@ -152,32 +153,9 @@ export class Themes {
     }
     variables = $derived.by(() => {
         const theme = this.getColorTheme();
-        const colors = theme.colors ?? {};
-        const light = theme.uiTheme === 'vs';
-        const background =
-            colors['editor.background'] ??
-            (light ? '#fff' : theme.uiTheme === 'hc-black' ? '#000' : '#1e1e1e');
-        const foreground = colors['editor.foreground'] ?? (light ? '#262933' : '#dedfe4');
-        const side = colors['sideBar.background'] ?? (light ? '#f4f5f7' : '#191b20');
-        const bar = colors['activityBar.background'] ?? (light ? '#edeff2' : '#16181c');
-        const selection = colors['list.activeSelectionBackground'] ?? (light ? '#c9e6ff' : '#24374a');
-        const values = {
-            '--ide-editor': background,
-            '--ide-bar': bar,
-            '--ide-side': side,
-            '--color-background': side,
-            '--color-foreground': foreground,
-            '--color-border': colors['panel.border'] ?? (light ? '#cdd2db' : '#32343a'),
-            '--color-muted': colors['list.hoverBackground'] ?? (light ? '#e1e5eb' : '#30333c'),
-            '--color-accent': selection,
-            '--color-accent-foreground': colors['list.activeSelectionForeground'] ?? foreground,
-            '--color-input': colors['input.border'] ?? (light ? '#b8bfcc' : '#424752'),
-            '--ide-secondary': light ? '#515765' : '#a6abb4',
-            '--ide-link': light ? '#005ba3' : '#7dd3fc',
-        };
-        return Object.entries(values)
-            .filter(([, color]) => /^#[a-f0-9]{3,8}$/i.test(color))
-            .map(([key, color]) => key + ':' + color)
-            .join(';');
+        return themeColorsStyle({
+            mode: theme.uiTheme === 'vs' ? 'light' : theme.uiTheme === 'hc-black' ? 'high-contrast' : 'dark',
+            colors: theme.colors,
+        });
     });
 }

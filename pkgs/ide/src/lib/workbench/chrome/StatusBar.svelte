@@ -14,7 +14,7 @@
     {/each}
 {/snippet}
 <footer
-    class="flex shrink-0 items-center gap-4 border-t border-border px-4 py-1 text-xs text-[color:var(--ide-secondary)]"
+    class="flex shrink-0 items-center gap-4 border-t border-border px-4 py-1 text-xs text-[color:var(--muted-foreground)]"
 >
     {#if bench.builtin.enabled('builtInStatusProblems') && bench.builtin.enabled('builtInPanelProblems')}
         <button

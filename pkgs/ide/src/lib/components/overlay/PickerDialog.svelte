@@ -1,6 +1,6 @@
 <script lang="ts" generics="T">
     import type { Snippet } from 'svelte';
-    import { Input } from '../ui/input';
+    import { Input } from '@milo-platform/ui/input';
     import Modal from './Modal.svelte';
     import List from '../data/List.svelte';
 
