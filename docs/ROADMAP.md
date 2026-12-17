@@ -4,6 +4,8 @@
 
 ## Active work
 
+- AR01 reorganizes the repository into Go services and TypeScript workspace packages while preserving plugin contracts and native host behavior. The inventory and migration design are recorded; relocation and verification are pending. [Repository architecture migration](stages/desktop/repository-architecture.md)
+
 - Pages workspace P01–P12 builds on the Documents and Editor foundations. P01b.4–P01b.5 add nested sibling block operations and schema-checked drag between containers; P01d.2 adds revision-checked refresh of clean open pages after external changes, preserving concurrent drafts; P01d.3–P01d.6 add revision-pinned undo/redo of the latest cross-page block transfer, including nested blocks and their original container positions. P03 includes collection templates, canonical record discovery and saved-view navigation. The dialog routing follow-up passed automated host, frontend and SDK checks; manual Linux acceptance remains pending. [Pages workspace roadmap](stages/plugins/pages.md) P04a–P04k adds the unified Primary Sidebar, ordered tree, inline rename, paginated favorites, persisted navigation and recoverable trash. [Sidebar stage](stages/plugins/pages-sidebar.md)
 
 - AU04–AU06 add the Desktop Audio module, profile preferences, voice turns in the shared AI Assistant and managed local Whisper models. AU00 and AU07 cover regression and delivery checks. See [Audio](stages/desktop/audio.md) for completed checks and remaining physical-device and provider acceptance.
