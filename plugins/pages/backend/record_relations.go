@@ -65,7 +65,10 @@ func (s *Store) collectionRelations(ctx context.Context, ref protocol.ResourceRe
 			if err := add(protocol.ResourceRef{Owner:ID,Type:"block",ID:block}, "bound-to"); err != nil { return protocol.ResourceRelations{}, "", err }
 		}
 		if page != "" {
-			if err := add(protocol.ResourceRef{Owner:ID,Type:"document",ID:page}, "contains"); err != nil { return protocol.ResourceRelations{}, "", err }
+			var raw []byte
+            if err:=tx.QueryRowContext(ctx,"SELECT content FROM documents WHERE id=? AND deleted=0",page).Scan(&raw);err!=nil{return protocol.ResourceRelations{},"",err}
+            edges,err:=documentRelationsLimit(ref,page,raw,limit);if err!=nil{return protocol.ResourceRelations{},"",err}
+            for _,edge:=range edges.Edges{if err:=add(edge.Target,edge.Kind);err!=nil{return protocol.ResourceRelations{},"",err}}
 		}
 		rows, err := tx.QueryContext(ctx, `SELECT v.value FROM collection_cells v JOIN collection_properties p
  ON p.id=v.property_id AND p.collection_id=v.collection_id

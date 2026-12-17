@@ -215,3 +215,13 @@ test("context budget receipt rejects impossible counts and unapproved reads", ()
     assert.deepEqual(turnSources([reply], { 0: receipt }, 0), []);
     assert.deepEqual(turnSources([{ role: "user", content: "Q" }, reply], { 1: receipt }, 2), []);
 });
+
+test("record passages require an approved block dependency and containment for navigation",()=>{
+ const record={owner:"pavlith.document",type:"record",id:"record"};const block={...record,type:"block",id:"block"};
+ const excerpt={version:1,ref:record,revision:"4:2:p2",supported:true,fragmentId:block.id,kind:"text",text:"Excerpt",partial:false,dependencies:[{ref:block,revision:"2"}]};
+ const receipt={graph:{nodes:[{resource:{ref:record,title:"Record",revision:excerpt.revision}},{resource:{ref:block,title:"Block",revision:"2"}}],edges:[{source:record,target:block,kind:"contains"}]},content:{fragments:[excerpt]}};
+ assert.equal(fragmentNavigationAddress(receipt,excerpt),"milo://pavlith.document/block/block");
+ const stale={...excerpt,dependencies:[{ref:block,revision:"1"}]};assert.equal(fragmentNavigationAddress({...receipt,content:{fragments:[stale]}},stale),"milo://pavlith.document/record/record");
+ assert.equal(fragmentNavigationAddress({...receipt,graph:{...receipt.graph,edges:[]}},excerpt),"milo://pavlith.document/record/record");
+ const unapproved={...excerpt,dependencies:[]};assert.equal(fragmentNavigationAddress({...receipt,content:{fragments:[unapproved]}},unapproved),"milo://pavlith.document/record/record");
+});

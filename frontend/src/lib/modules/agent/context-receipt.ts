@@ -159,13 +159,15 @@ export function receiptSourceGroups(receipt: ContextReceipt) {
     });
 }
 
-/** A document passage may point to a separately verified, same-revision block.
+/** A page passage may point to a separately verified block revision.
  * An arbitrary provider fragment ID is not a resource address. */
 export function fragmentNavigationAddress(receipt: ContextReceipt, excerpt: ResourceExcerpt): string {
     const address = resourceURI(excerpt.ref);
-    if (!receipt.content?.fragments.includes(excerpt) || excerpt.ref.type !== "document") return address;
+    if (!receipt.content?.fragments.includes(excerpt) || !["document","record"].includes(excerpt.ref.type)) return address;
     const target = receipt.graph.nodes.find(({ resource }) => resource.ref.owner === excerpt.ref.owner &&
-        resource.ref.type === "block" && resource.ref.id === excerpt.fragmentId && resource.revision === excerpt.revision);
+        resource.ref.type === "block" && resource.ref.id === excerpt.fragmentId &&
+        ((excerpt.ref.type === "document" && resource.revision === excerpt.revision) ||
+            excerpt.dependencies?.some(dependency => resourceURI(dependency.ref) === resourceURI(resource.ref) && dependency.revision === resource.revision)));
     if (target && receipt.graph.edges.some(edge => edge.kind === "contains" &&
         resourceURI(edge.source) === address && resourceURI(edge.target) === resourceURI(target.resource.ref))) {
         return resourceURI(target.resource.ref);

@@ -95,3 +95,14 @@ func TestRecordLifecycle(t *testing.T) {
 	must(t,s.DeleteCollection(ctx,Ref{ID:id,Revision:8}))
 	if _,_,err:=s.relationSnapshot(ctx,source,64);err==nil { t.Fatal("deleted record resolved") }
 }
+
+func TestRecordMutationCanPreserveBinding(t *testing.T){
+ ctx:=t.Context();s,err:=Open(ctx,t.TempDir());must(t,err);defer s.Close()
+ c,r,d,b:=strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32),strings.Repeat("d",32)
+ must(t,s.Save(ctx,SaveRequest{Ref:Ref{ID:d},Title:"External page",Content:json.RawMessage(`{"version":1,"content":{"type":"doc","content":[{"type":"paragraph","attrs":{"blockId":"`+b+`"}}]}}`)}))
+ must(t,s.SaveCollection(ctx,CollectionSaveRequest{Ref:Ref{ID:c},Title:"Collection"}))
+ must(t,s.SaveRecord(ctx,RecordSaveRequest{Ref:Ref{ID:c,Revision:1},RecordID:r,Title:"Record",BlockID:b}))
+ must(t,s.SaveRecord(ctx,RecordSaveRequest{Ref:Ref{ID:c,Revision:2},RecordID:r,RecordRevision:1,Title:"Updated",PreserveBinding:true}))
+ row,err:=s.RecordMetadata(ctx,r);must(t,err);if row.BlockID!=b||row.Title!="Updated"{t.Fatal("binding lost")}
+ if s.SaveRecord(ctx,RecordSaveRequest{Ref:Ref{ID:c,Revision:3},RecordID:r,RecordRevision:2,Title:"Ambiguous",BlockID:b,PreserveBinding:true})==nil{t.Fatal("ambiguous binding request accepted")}
+}

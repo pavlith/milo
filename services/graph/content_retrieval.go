@@ -295,6 +295,22 @@ func (s *Service) AssembleContentContext(access *AIContextAccess, graph AIContex
 		blockIdentities[fragmentKey{edge.Source,edge.Target.ID}] = identity
 		blockIdentities[fragmentKey{edge.Target,edge.Target.ID}] = identity
 	}
+    // A composite parent revision may differ from its block. An explicitly
+    // approved dependency and a verified contains edge pin that shared passage.
+    for _,excerpt:=range excerpts {
+        for _,dependency:=range excerpt.Dependencies {
+            child,ok:=approved[dependency.Ref]
+            if !ok||dependency.Ref.Type!="block"||dependency.Ref.ID!=excerpt.FragmentID||child.Resource.Revision!=dependency.Revision {continue}
+            for _,edge:=range graph.Result.Edges {
+                if edge.Kind=="contains"&&edge.Source==excerpt.Ref&&edge.Target==dependency.Ref {
+                    identity:=dependency.Ref.URI()+"@"+dependency.Revision
+                    blockIdentities[fragmentKey{excerpt.Ref,excerpt.FragmentID}]=identity
+                    blockIdentities[fragmentKey{dependency.Ref,dependency.Ref.ID}]=identity
+                    break
+                }
+            }
+        }
+    }
 	seen := make(map[string]bool)
 	seenIdentity := make(map[string]bool)
 	for _, content := range excerpts {

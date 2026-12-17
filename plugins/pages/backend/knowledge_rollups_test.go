@@ -98,7 +98,7 @@ func TestKnowledgeRollupsRequireAllCurrentDependencies(t *testing.T) {
 	}
 	checkOmitted := func(got protocol.ResourceContent) {
 		t.Helper()
-		if got.Fragments[0].Text != "Project row" || len(got.Fragments[0].Dependencies) != 0 || !got.Fragments[0].Partial {
+		if !strings.HasPrefix(got.Fragments[0].Text,"Project row")||strings.Contains(got.Fragments[0].Text,"rollup") || len(got.Fragments[0].Dependencies) != 0 || !got.Fragments[0].Partial {
 			t.Fatalf("unauthorized or unbudgeted rollup was included: %+v", got)
 		}
 	}
@@ -107,7 +107,7 @@ func TestKnowledgeRollupsRequireAllCurrentDependencies(t *testing.T) {
 	checkOmitted(read(256, a))
 	checkOmitted(read(24, a, b))
 	got := read(256, a, b)
-	if got.Fragments[0].Text != "Project row\nTotal hours (rollup sum): 21" || len(got.Fragments[0].Dependencies) != 2 || got.Fragments[0].Dependencies[0] != a || got.Fragments[0].Dependencies[1] != b {
+	if !strings.HasSuffix(got.Fragments[0].Text,"\nTotal hours (rollup sum): 21") || len(got.Fragments[0].Dependencies) != 2 || got.Fragments[0].Dependencies[0] != a || got.Fragments[0].Dependencies[1] != b {
 		t.Fatalf("approved rollup or provenance missing: %+v", got)
 	}
 

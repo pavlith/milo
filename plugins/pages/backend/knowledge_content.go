@@ -18,8 +18,14 @@ func (s *Store) KnowledgeContent(ctx context.Context, input json.RawMessage) (pr
 	if protocol.Decode(input, &req) != nil || !req.Valid() || req.Ref.Owner != ID || !local.ValidID(req.Ref.ID) {
 		return protocol.IntegrationResult{}, local.Invalid()
 	}
-	if req.Ref.Type == "document" {
-		result, err := s.ownedDocumentPassages(ctx, req)
+	if req.Ref.Type == "document" || (req.Ref.Type == "record" && req.MaxFragments > 1 && req.MaxBytes > 1) {
+		var result protocol.ResourceContent
+		var err error
+		if req.Ref.Type == "record" {
+			result, err = s.ownedRecordPassages(ctx, req)
+		} else {
+			result, err = s.ownedDocumentPassages(ctx, req)
+		}
 		if err != nil {
 			return protocol.IntegrationResult{}, err
 		}
@@ -67,14 +73,20 @@ func (s *Store) ownedRecordContent(ctx context.Context, req protocol.ResourceCon
 		return "", false, nil, err
 	}
 	defer tx.Rollback()
-	var title, collectionID string
+	return recordProjection(ctx, tx, req, true)
+}
+
+func recordProjection(ctx context.Context, tx *sql.Tx, req protocol.ResourceContentRequest, includeBody bool) (string, bool, []protocol.ResourceContentDependency, error) {
+	var err error
+	var title, collectionID, collectionTitle string
+	var recordRevision int
 	var revision int
 	var hasExternalValues bool
-	err = tx.QueryRowContext(ctx, `SELECT r.title,c.id,c.revision,
+	err = tx.QueryRowContext(ctx, `SELECT r.title,c.id,c.title,r.revision,c.revision,
  r.block_id IS NOT NULL
  OR EXISTS (SELECT 1 FROM collection_record_links l WHERE l.collection_id=c.id AND l.record_id=r.id)
  FROM collection_records r JOIN collections c ON c.id=r.collection_id
- WHERE r.id=? AND r.deleted=0 AND c.deleted=0`, req.Ref.ID).Scan(&title, &collectionID, &revision, &hasExternalValues)
+ WHERE r.id=? AND r.deleted=0 AND c.deleted=0`, req.Ref.ID).Scan(&title, &collectionID, &collectionTitle, &recordRevision, &revision, &hasExternalValues)
 	if err != nil {
 		return "", false, nil, err
 	}
@@ -95,6 +107,7 @@ func (s *Store) ownedRecordContent(ctx context.Context, req protocol.ResourceCon
 	defer rows.Close()
 	out := projectionText{preserveLines: true, maxBytes: req.MaxBytes}
 	out.append(title)
+	out.append(fmt.Sprintf("\nCollection: %s (%s)\nRecord revision: %d\nCollection revision: %d", collectionTitle, protocol.ResourceRef{Owner: ID, Type: "collection", ID: collectionID}.URI(), recordRevision, revision))
 	for rows.Next() {
 		var name, kind, raw string
 		if err := rows.Scan(&name, &kind, &raw); err != nil {
@@ -120,7 +133,10 @@ func (s *Store) ownedRecordContent(ctx context.Context, req protocol.ResourceCon
 	if err := rows.Close(); err != nil {
 		return "", false, nil, err
 	}
-	bodyPartial, err := appendRecordBody(ctx, tx, req.Ref.ID, &out)
+	bodyPartial := false
+	if includeBody {
+		bodyPartial, err = appendRecordBody(ctx, tx, req.Ref.ID, &out)
+	}
 	if err != nil {
 		return "", false, nil, err
 	}

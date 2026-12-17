@@ -134,6 +134,7 @@
             },
             {
                 "id": "pavlith.document.record-save",
+                "agentTool": "Create or update a collection record after user approval. Pass p0 as compact JSON: {id:collectionId,revision:collectionRevision,recordId:32-hex ID,recordRevision:0 for create or observed revision,title:string,changes:[{propertyId,value}]}. For updates set preserveBinding:true; never change block bindings. Omit templateId to use the default on create, or set templateId to an empty string for Empty Record. Use observed revisions from verified record content; never guess. Split p0..p15 at 512 UTF-8 bytes.",
                 "title": "Save record",
                 "titleKey": "recordSave",
                 "acceptsArguments": true
@@ -256,7 +257,7 @@
             {"id":"pavlith.document.template-default","title":"Templates","titleKey":"templates","acceptsArguments":true},
             {"id":"pavlith.document.template-duplicate","title":"Templates","titleKey":"templates","acceptsArguments":true},
             {"id":"pavlith.document.template-from-record","title":"Templates","titleKey":"templates","acceptsArguments":true},
-            {"id":"pavlith.document.record-from-template","title":"Templates","titleKey":"templates","acceptsArguments":true},
+            {"id":"pavlith.document.record-from-template","agentTool":"Create a record from an explicitly identified template after user approval. Pass compact JSON in p0: {id:collectionId,revision:collectionRevision,templateId,templateRevision,recordId:new 32-hex ID,documentId:new 32-hex ID,title,changes:[{propertyId,value}]}. Template IDs and revisions must be supplied by the user or verified plugin context; never guess. The plugin checks schema, targets, limits and all revisions transactionally. Split p0..p15 at 512 UTF-8 bytes.","title":"Templates","titleKey":"templates","acceptsArguments":true},
             {"id":"pavlith.document.template-draft-copy","title":"Copy template draft","titleKey":"pageDraftCopy","acceptsArguments":true}
         ],
         "sidebarActions": [

@@ -3,6 +3,8 @@ package backend
 import (
 	"context"
 	"database/sql"
+	"github.com/pavlith/milo/sdk/go/local"
+	"github.com/pavlith/milo/sdk/go/protocol"
 	"strconv"
 )
 
@@ -22,7 +24,7 @@ func recordKnowledgeToken(ctx context.Context, tx interface {
 	}
 	token := strconv.Itoa(collection)
 	if body > 0 {
-		token += ":" + strconv.Itoa(body)
+		token += ":" + strconv.Itoa(body) + ":p2"
 	}
 	return token, nil
 }
@@ -57,6 +59,72 @@ CREATE TRIGGER knowledge_record_body_attach AFTER INSERT ON record_pages BEGIN
  INSERT INTO knowledge_resource_changes(resource_type,resource_id) VALUES('record',new.record_id)
  ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
 END;
+INSERT INTO knowledge_resource_changes(resource_type,resource_id)
+ SELECT 'record',record_id FROM record_pages WHERE true
+ ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;
+`
+
+// Passage IDs are block IDs while Ref remains the canonical record. Only
+// separately approved block revisions become cross-resource dependencies.
+func (s *Store) ownedRecordPassages(ctx context.Context, req protocol.ResourceContentRequest) (protocol.ResourceContent, error) {
+	tx, err := s.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return protocol.ResourceContent{}, err
+	}
+	defer tx.Rollback()
+	properties := req
+	properties.MaxBytes = max(1, req.MaxBytes/3)
+	text, partial, deps, err := recordProjection(ctx, tx, properties, false)
+	if err != nil {
+		return protocol.ResourceContent{}, err
+	}
+	fragment, ok := protocol.BoundResourceFragment(req, "properties", text, partial)
+	if !ok {
+		return protocol.ResourceContent{}, local.Invalid()
+	}
+	fragment.Dependencies = deps
+	var raw []byte
+	var bodyRevision int
+	err = tx.QueryRowContext(ctx, `SELECT d.content,d.revision FROM record_pages p JOIN documents d ON d.id=p.document_id WHERE p.record_id=? AND d.deleted=0`, req.Ref.ID).Scan(&raw, &bodyRevision)
+	if err == sql.ErrNoRows {
+		text, partial, deps, err = recordProjection(ctx, tx, req, false)
+		if err != nil {
+			return protocol.ResourceContent{}, err
+		}
+		result, ok := protocol.BoundResourceContent(req, "properties", text, partial)
+		if !ok {
+			return protocol.ResourceContent{}, local.Invalid()
+		}
+		result.Fragments[0].Dependencies = deps
+		return result, nil
+	}
+	if err != nil {
+		return protocol.ResourceContent{}, err
+	}
+	bodyRequest := req
+	bodyRequest.MaxBytes -= len(fragment.Text)
+	bodyRequest.MaxFragments--
+	body, err := documentPassages(ctx, bodyRequest, raw)
+	if err != nil {
+		return protocol.ResourceContent{}, err
+	}
+	body.Fragments = append([]protocol.ResourceFragment{fragment}, body.Fragments...)
+	for i := 1; i < len(body.Fragments); i++ {
+		f := &body.Fragments[i]
+		for _, dep := range req.Dependencies {
+			if dep.Ref.Type == "block" && dep.Ref.ID == f.FragmentID && dep.Revision == strconv.Itoa(bodyRevision) {
+				f.Dependencies = []protocol.ResourceContentDependency{dep}
+				break
+			}
+		}
+	}
+	if !body.ValidFor(req) {
+		return protocol.ResourceContent{}, local.Invalid()
+	}
+	return body, nil
+}
+
+const recordProjectionSchema = `
 INSERT INTO knowledge_resource_changes(resource_type,resource_id)
  SELECT 'record',record_id FROM record_pages WHERE true
  ON CONFLICT(resource_type,resource_id) DO UPDATE SET sequence=excluded.sequence;

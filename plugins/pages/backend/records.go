@@ -52,6 +52,7 @@ type Record struct {
 }
 
 type RecordSaveRequest struct {
+ PreserveBinding bool `json:"preserveBinding,omitempty"`
  TemplateID *string `json:"templateId,omitempty"`
  TemplateRevision int `json:"templateRevision,omitempty"`
 	Ref // collection identity and expected revision
@@ -151,7 +152,7 @@ func readProperties(ctx context.Context, tx *sql.Tx, id string) ([]CollectionPro
 // schema, validates the entire sparse patch, and commits all changes together.
 func (s *Store) SaveRecord(ctx context.Context, req RecordSaveRequest) error {
 	title := strings.TrimSpace(req.Title)
-	if !validCollectionRevision(req.Ref) || !validSaveHeader(Ref{ID:req.RecordID, Revision:req.RecordRevision}, title) ||
+	if (req.PreserveBinding&&(req.RecordRevision==0||req.BlockID!=""))||!validCollectionRevision(req.Ref) || !validSaveHeader(Ref{ID:req.RecordID, Revision:req.RecordRevision}, title) ||
 		(req.BlockID != "" && !local.ValidID(req.BlockID)) || len(req.Changes) > maxCollectionProperties {
 		return local.Invalid()
 	}
@@ -195,6 +196,7 @@ func (s *Store) SaveRecord(ctx context.Context, req RecordSaveRequest) error {
 				return err
 			}
 		}
+        if req.PreserveBinding {req.BlockID=oldBlock}
 		// A retained dangling binding is not revalidated on unrelated edits.
 		// New bindings must point to a live, persisted local block.
 		if req.BlockID != "" && req.BlockID != oldBlock {

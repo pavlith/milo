@@ -128,6 +128,7 @@ func documentRelationsLimit(source protocol.ResourceRef, document string, raw js
 		return protocol.ResourceRelations{}, err
 	}
 	doc := protocol.ResourceRef{Owner: ID, Type: "document", ID: document}
+ if source.Type=="record" {doc=source}
 	result := protocol.ResourceRelations{Source: source, Edges: []protocol.ResourceEdge{}}
 	seen := map[protocol.ResourceEdge]bool{}
 	found := source == doc

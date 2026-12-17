@@ -159,3 +159,26 @@ func TestMultiPassageAssemblyDeduplicatesContainedBlock(t *testing.T) {
 	if len(got.Result.Contents) != 2 || got.Result.Contents[0].Ref != doc || got.Result.Contents[1].FragmentID != "another" ||
 		got.Bytes != len(got.JSON) {t.Fatalf("unexpected assembly: %+v",got)}
 }
+
+func TestCompositeParentPassageDedupRequiresVerifiedDependency(t *testing.T){
+ for _,claim:=range []bool{false,true}{t.Run(map[bool]string{false:"unproven",true:"verified"}[claim],func(t *testing.T){
+  s,_:=startService(t,t.TempDir())
+  record:=protocol.ResourceRef{Owner:"example.pages",Type:"record",ID:"record"};block:=protocol.ResourceRef{Owner:record.Owner,Type:"block",ID:"block"}
+  resources:=map[protocol.ResourceRef]Resource{record:{Ref:record,Title:"Record",Revision:"4:2:p2"},block:{Ref:block,Title:"Block",Revision:"2"}}
+  owner,err:=s.AttachOwner(&lifecycle.Scope{},record.Owner,func(_ context.Context,r protocol.ResourceRef)(Resource,error){return resources[r],nil});if err!=nil{t.Fatal(err)}
+  if err=owner.AttachContent(func(_ context.Context,q protocol.ResourceContentRequest)(protocol.ResourceContent,error){
+   text:="match second window";if q.Ref==record{text="match first window"}
+   result,_:=protocol.BoundResourceContent(q,block.ID,text,true)
+   if q.Ref==record&&claim{if len(q.Dependencies)!=1{t.Fatal("missing dependency grant")};result.Fragments[0].Dependencies=q.Dependencies}
+   return result,nil
+  });err!=nil{t.Fatal(err)}
+  q:=AIContextRequest{Version:1,Seed:record,Depth:1,Direction:Outgoing,MaxNodes:2,MaxEdges:1,MaxBytes:6000}
+  access:=beginTraversal(t,q,AIContextScope{Refs:[]protocol.ResourceRef{block}})
+  graph:=AIContextResult{Version:1,Seed:record,Nodes:[]GraphNode{{Resource:resources[record]},{Resource:resources[block],Depth:1}},Edges:[]Relation{{Source:record,Target:block,Kind:"contains"}}}
+  assembly,err:=access.Assemble(graph,1000);if err!=nil{t.Fatal(err)}
+  grants,err:=access.NewGraphContentApprovals(assembly,"match");if err!=nil{t.Fatal(err)}
+  got,err:=s.AssembleContentContext(access,assembly,"match",grants,2048);if err!=nil{t.Fatal(err)}
+  expected:=2;if claim{expected=1}
+  if len(got.Result.Contents)!=expected||got.Result.Contents[0].Ref!=record{t.Fatalf("unexpected dedup: %+v",got.Result.Contents)}
+ })}
+}

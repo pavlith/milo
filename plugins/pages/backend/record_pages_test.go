@@ -34,7 +34,7 @@ func TestRecordPageLifecycle(t *testing.T) {
 
 	ref:=protocol.ResourceRef{Owner:ID,Type:"record",ID:record}
 	relations,revision,err:=s.relationSnapshot(ctx,ref,64);must(t,err)
-	if revision!="3:1"||len(relations.Edges)!=1||relations.Edges[0].Target.ID!=document||relations.Edges[0].Kind!="contains" { t.Fatalf("relations: %+v %s",relations,revision) }
+	if revision!="3:1:p2"||len(relations.Edges)!=1||relations.Edges[0].Target.Type!="block"||relations.Edges[0].Kind!="contains" { t.Fatalf("relations: %+v %s",relations,revision) }
 	must(t,s.Save(ctx,SaveRequest{Ref:Ref{ID:document,Revision:1},Title:"Renamed from page",Content:json.RawMessage(empty)}))
 	row,err:=s.RecordMetadata(ctx,record);must(t,err)
 	if row.Title!="Renamed from page"||row.Revision!=2||row.CollectionRevision!=4 { t.Fatalf("row: %+v",row) }
@@ -116,4 +116,17 @@ func TestRecordNavigationCanonicalAndReadOnly(t *testing.T) {
 	must(t,s.DeleteRecord(ctx,RecordDeleteRequest{Ref:Ref{ID:collection,Revision:5},RecordID:third,RecordRevision:1}))
 	nav,err=s.RecordNavigation(ctx,second);must(t,err)
 	if nav.Next!=nil||nav.Previous.ID!=first {t.Fatalf("deleted neighbor: %+v",nav)}
+}
+
+func TestConcurrentRecordPageMaterialization(t *testing.T){
+ ctx:=t.Context();s,err:=Open(ctx,t.TempDir());must(t,err);defer s.Close()
+ c,r:=strings.Repeat("a",32),strings.Repeat("b",32)
+ must(t,s.SaveCollection(ctx,CollectionSaveRequest{Ref:Ref{ID:c},Title:"Collection"}))
+ must(t,s.SaveRecord(ctx,RecordSaveRequest{Ref:Ref{ID:c,Revision:1},RecordID:r,Title:"Record"}))
+ start:=make(chan struct{});results:=make(chan error,2)
+ for _,char:=range []string{"c","d"}{go func(document string){<-start;results<-s.EnsureRecordPage(ctx,EnsureRecordPageRequest{Ref:Ref{ID:c,Revision:2},RecordID:r,RecordRevision:1,DocumentID:document})}(strings.Repeat(char,32))}
+ close(start);must(t,<-results);must(t,<-results)
+ var count int;must(t,s.QueryRowContext(ctx,"SELECT count(*) FROM record_pages WHERE record_id=?",r).Scan(&count));if count!=1{t.Fatal("multiple record pages")}
+ must(t,s.QueryRowContext(ctx,"SELECT count(*) FROM documents").Scan(&count));if count!=1{t.Fatal("orphan document after concurrent ensure")}
+ must(t,s.QueryRowContext(ctx,"SELECT revision FROM collections WHERE id=?",c).Scan(&count));if count!=3{t.Fatal("idempotent ensure churned collection revision")}
 }

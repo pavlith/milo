@@ -80,7 +80,7 @@ func TestKnowledgeContentProjectsOnlyOwnedResources(t *testing.T) {
 	}
 	row, err := read("record", record, "6", 256)
 	must(t, err)
-	if row.Fragments[0].Text != "Selected\nScore (number): 42" || !row.Fragments[0].Partial {
+	if row.Fragments[0].Text != "Selected\nCollection: Collection (milo://pavlith.document/collection/"+collection+")\nRecord revision: 1\nCollection revision: 6\nScore (number): 42" || !row.Fragments[0].Partial {
 		t.Fatalf("record content: %+v", row)
 	}
 	schema, err := read("collection", collection, "6", 256)
