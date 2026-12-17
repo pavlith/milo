@@ -48,7 +48,7 @@ CREATE INDEX events_calendar_window ON events(calendar_id,all_day,start_at,id);
 `
 type Store struct{db *sql.DB}
 func Open(ctx context.Context,dir string)(*Store,error){
-	db,err:=local.OpenSQLite(ctx,dir,"calendar.sqlite",schema)
+	db,err:=local.OpenSQLite(ctx,dir,"calendar.sqlite",schema, eventDetailsMigration)
 	if err!=nil{return nil,err}
 	return &Store{db:db},nil
 }
@@ -70,6 +70,11 @@ type Event struct{
 	Start int64 `json:"start"`
 	End int64 `json:"end"`
 	Timezone string `json:"timezone"`
+	Status string `json:"status"`
+	Availability string `json:"availability"`
+	Visibility string `json:"visibility"`
+	Organizer string `json:"organizer,omitempty"`
+	Attendees []Attendee `json:"attendees,omitempty"`
 	Revision int64 `json:"revision"`
 }
 type Ref struct{
@@ -126,34 +131,61 @@ func validEvent(e Event)bool{
 }
 func(s *Store)SaveEvent(ctx context.Context,e Event)error{
 	e.Title=strings.TrimSpace(e.Title)
-	if !validEvent(e){return local.Invalid()}
+	if !validEvent(e)||!normalizeEventDetails(&e){return local.Invalid()}
 	now:=time.Now().Unix()
-	if e.Revision==0{
-		return requireOne(s.db.ExecContext(ctx,`INSERT INTO events(id,calendar_id,uid,title,description,location,all_day,start_at,end_at,timezone,revision,updated_at)
-			SELECT ?,id,?,?,?,?,?,?,?,?,1,? FROM calendars WHERE id=? ON CONFLICT(id) DO NOTHING`,
-			e.ID,e.ID+"@milo.local",e.Title,e.Description,e.Location,e.AllDay,e.Start,e.End,e.Timezone,now,e.CalendarID))
-	}
-	return requireOne(s.db.ExecContext(ctx,`UPDATE events SET calendar_id=?,title=?,description=?,location=?,all_day=?,start_at=?,end_at=?,timezone=?,revision=revision+1,updated_at=?
-		WHERE id=? AND revision=? AND EXISTS(SELECT 1 FROM calendars WHERE id=?)`,
-		e.CalendarID,e.Title,e.Description,e.Location,e.AllDay,e.Start,e.End,e.Timezone,now,e.ID,e.Revision,e.CalendarID))
+	return local.Transaction(ctx,s.db,func(tx *sql.Tx)error{
+		var err error
+		if e.Revision==0{
+			err=requireOne(tx.ExecContext(ctx,`INSERT INTO events(id,calendar_id,uid,title,description,location,all_day,start_at,end_at,timezone,revision,updated_at,status,availability,visibility,organizer)
+				SELECT ?,id,?,?,?,?,?,?,?,?,1,?,?,?,?,? FROM calendars WHERE id=? ON CONFLICT(id) DO NOTHING`,
+				e.ID,e.ID+"@milo.local",e.Title,e.Description,e.Location,e.AllDay,e.Start,e.End,e.Timezone,now,e.Status,e.Availability,e.Visibility,e.Organizer,e.CalendarID))
+		}else{
+			err=requireOne(tx.ExecContext(ctx,`UPDATE events SET calendar_id=?,title=?,description=?,location=?,all_day=?,start_at=?,end_at=?,timezone=?,revision=revision+1,updated_at=?,status=?,availability=?,visibility=?,organizer=?
+				WHERE id=? AND revision=? AND EXISTS(SELECT 1 FROM calendars WHERE id=?)`,
+				e.CalendarID,e.Title,e.Description,e.Location,e.AllDay,e.Start,e.End,e.Timezone,now,e.Status,e.Availability,e.Visibility,e.Organizer,e.ID,e.Revision,e.CalendarID))
+		}
+		if err!=nil{return err}
+		if _,err:=tx.ExecContext(ctx,"DELETE FROM event_attendees WHERE event_id=?",e.ID);err!=nil{return err}
+		for i,person:=range e.Attendees{
+			if _,err:=tx.ExecContext(ctx,`INSERT INTO event_attendees(event_id,email_key,email,name,role,participation,position) VALUES(?,?,?,?,?,?,?)`,
+				e.ID,strings.ToLower(person.Email),person.Email,person.Name,person.Role,person.Participation,i);err!=nil{return err}
+		}
+		return nil
+	})
 }
 func(s *Store)DeleteEvent(ctx context.Context,r Ref)error{
 	if !idPattern.MatchString(r.ID)||r.Revision<1{return local.Invalid()}
 	return requireOne(s.db.ExecContext(ctx,"DELETE FROM events WHERE id=? AND revision=?",r.ID,r.Revision))
 }
 type scanner interface{Scan(...any)error}
-const eventColumns="id,calendar_id,uid,title,description,location,all_day,start_at,end_at,timezone,revision"
+const eventColumns="id,calendar_id,uid,title,description,location,all_day,start_at,end_at,timezone,revision,status,availability,visibility,organizer"
+const eventSummaryColumns="id,calendar_id,uid,title,'',location,all_day,start_at,end_at,timezone,revision,status,availability,visibility,''"
 func scanEvent(row scanner)(Event,error){
 	var e Event
-	err:=row.Scan(&e.ID,&e.CalendarID,&e.UID,&e.Title,&e.Description,&e.Location,&e.AllDay,&e.Start,&e.End,&e.Timezone,&e.Revision)
+	err:=row.Scan(&e.ID,&e.CalendarID,&e.UID,&e.Title,&e.Description,&e.Location,&e.AllDay,&e.Start,&e.End,&e.Timezone,&e.Revision,&e.Status,&e.Availability,&e.Visibility,&e.Organizer)
 	return e,err
 }
 func(s *Store)Event(ctx context.Context,r struct{ID string `json:"id"`})(*Event,error){
 	if !idPattern.MatchString(r.ID){return nil,local.Invalid()}
-	e,err:=scanEvent(s.db.QueryRowContext(ctx,"SELECT "+eventColumns+" FROM events WHERE id=?",r.ID))
-	if errors.Is(err,sql.ErrNoRows){return nil,nil}
-	if err!=nil{return nil,err}
-	return &e,nil
+	var result *Event
+	err:=local.Transaction(ctx,s.db,func(tx *sql.Tx)error{
+		e,err:=scanEvent(tx.QueryRowContext(ctx,"SELECT "+eventColumns+" FROM events WHERE id=?",r.ID))
+		if errors.Is(err,sql.ErrNoRows){return nil}
+		if err!=nil{return err}
+		e.Attendees=[]Attendee{}
+		rows,err:=tx.QueryContext(ctx,"SELECT email,name,role,participation FROM event_attendees WHERE event_id=? ORDER BY position",r.ID)
+		if err!=nil{return err}
+		defer rows.Close()
+		for rows.Next(){
+			var a Attendee
+			if err:=rows.Scan(&a.Email,&a.Name,&a.Role,&a.Participation);err!=nil{return err}
+			e.Attendees=append(e.Attendees,a)
+		}
+		if err:=rows.Err();err!=nil{return err}
+		result=&e
+		return nil
+	})
+	return result,err
 }
 // Separate UTC instant and civil-date windows. End is exclusive.
 type Window struct{
@@ -179,7 +211,7 @@ func(s *Store)Events(ctx context.Context,q Window)(EventPage,error){
 		q.DateStart<minTime||q.DateEnd>maxTime||q.DateEnd<=q.DateStart||q.DateEnd-q.DateStart>366*86400||
 		q.DateStart%86400!=0||q.DateEnd%86400!=0||q.CalendarID!=""&&!idPattern.MatchString(q.CalendarID)||
 		q.After!=nil&&(!idPattern.MatchString(q.After.ID)||q.After.Start<minTime||q.After.Start>maxTime){return page,local.Invalid()}
-	query:="SELECT "+eventColumns+` FROM events WHERE ((all_day=0 AND start_at<? AND end_at>?) OR (all_day=1 AND start_at<? AND end_at>?))`
+	query:="SELECT "+eventSummaryColumns+` FROM events WHERE ((all_day=0 AND start_at<? AND end_at>?) OR (all_day=1 AND start_at<? AND end_at>?))`
 	args:=[]any{q.End,q.Start,q.DateEnd,q.DateStart}
 	if q.CalendarID!=""{query+=" AND calendar_id=?";args=append(args,q.CalendarID)}
 	if q.After!=nil{query+=" AND (start_at,id)>(?,?)";args=append(args,q.After.Start,q.After.ID)}
