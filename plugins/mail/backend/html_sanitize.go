@@ -19,11 +19,11 @@ const (
 )
 
 type safeMailHTML struct {
-	HTML string
-	Text string
-	Images int
-	Links int
-	Partial bool
+	HTML           string
+	Text           string
+	Images         int
+	Links          int
+	Partial        bool
 	InlineSections []string
 }
 
@@ -89,7 +89,6 @@ func safeMailStyle(raw string) string {
 func safeMailAttrs(node *xhtml.Node, tag string) string {
 	var out strings.Builder
 	seen := make(map[string]bool)
-	inlineOccurrences := 0
 	for _, attr := range node.Attr {
 		if attr.Namespace != "" || seen[attr.Key] {
 			continue
@@ -127,7 +126,7 @@ func safeMailAttrs(node *xhtml.Node, tag string) string {
 			continue
 		}
 		if value != "" {
-			out.WriteString(" "+key+"=\""+html.EscapeString(value)+"\"")
+			out.WriteString(" " + key + "=\"" + html.EscapeString(value) + "\"")
 		}
 	}
 	return out.String()
@@ -149,6 +148,7 @@ func sanitizeMailHTML(raw string) safeMailHTML {
 func sanitizeMailHTMLWithCID(raw string, parts []mimePart) safeMailHTML {
 	var result safeMailHTML
 	candidates := inlineCandidates(parts)
+	inlineOccurrences := 0
 	seen := make(map[string]bool)
 	if len(raw) > maxHTMLBytes {
 		raw = boundedUTF8(raw, maxHTMLBytes)
@@ -203,13 +203,13 @@ func sanitizeMailHTMLWithCID(raw string, parts []mimePart) safeMailHTML {
 						seen[section] = true
 						result.InlineSections = append(result.InlineSections, section)
 					}
-					write("<span data-mail-inline=\""+section+"\"></span>")
+					write("<span data-mail-inline=\"" + section + "\"></span>")
 				} else {
 					result.Images++
 				}
 				alt := mailHeader(mailHTMLAttr(node, "alt"))
 				if alt != "" {
-					write("<span>"+html.EscapeString(alt)+"</span>")
+					write("<span>" + html.EscapeString(alt) + "</span>")
 					if text.Len() < maxTextBytes {
 						text.WriteString(boundedUTF8(alt, maxTextBytes-text.Len()))
 					}
@@ -234,7 +234,7 @@ func sanitizeMailHTMLWithCID(raw string, parts []mimePart) safeMailHTML {
 		tag := ""
 		if node.Type == xhtml.ElementNode && mailHTMLTags[node.Data] {
 			tag = node.Data
-			write("<"+tag+safeMailAttrs(node, tag)+">")
+			write("<" + tag + safeMailAttrs(node, tag) + ">")
 			switch tag {
 			case "br", "hr", "wbr", "col":
 				if text.Len() < maxTextBytes {
@@ -251,7 +251,7 @@ func sanitizeMailHTMLWithCID(raw string, parts []mimePart) safeMailHTML {
 			walk(child, depth+1)
 		}
 		if tag != "" {
-			write("</"+tag+">")
+			write("</" + tag + ">")
 			switch tag {
 			case "div", "p", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre":
 				if text.Len() < maxTextBytes {
