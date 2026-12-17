@@ -2,6 +2,7 @@ package backend
 
 import (
 	"encoding/json"
+	"database/sql"
 	"fmt"
 	"reflect"
 	"strings"
@@ -18,7 +19,14 @@ func TestPageTreeMigrationAndNestedPages(t *testing.T) {
 	must(t, err)
 	old := &Store{DB: db}
 	original := strings.Repeat("a", 32)
-	must(t, old.Save(ctx, SaveRequest{Ref: Ref{ID: original}, Title: "Existing", Content: json.RawMessage(empty)}))
+	// Use the original write primitives rather than current Store.Save, which
+	// now expects the v5 record-page mapping to exist.
+	body, entries, err := prepareBlocks(json.RawMessage(empty), true)
+	must(t, err)
+	must(t, local.Transaction(ctx, db, func(tx *sql.Tx) error {
+		if err := insertDocument(ctx, tx, original, "Existing", body); err != nil { return err }
+		return replaceBlocks(ctx, tx, original, entries)
+	}))
 	must(t, old.Close())
 
 	s, err := Open(ctx, dir)

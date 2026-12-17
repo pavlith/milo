@@ -26,6 +26,12 @@ func TestRecordPageLifecycle(t *testing.T) {
 	if got==nil||got.ID!=document||got.Title!="Record"||got.Revision!=1 { t.Fatalf("page: %+v",got) }
 	missing,err:=s.Get(ctx,other);must(t,err)
 	if missing!=nil { t.Fatal("retry created another body") }
+	root,err:=s.ListTree(ctx,TreeListRequest{});must(t,err)
+	if len(root.Items)!=0 { t.Fatal("record body leaked into workspace tree") }
+	context,err:=s.PageContext(ctx,documentID{ID:document});must(t,err)
+	if context==nil||context.RecordID!=record { t.Fatalf("page context: %+v",context) }
+	if s.MoveTreeEntry(ctx,TreeMoveRequest{Ref:Ref{ID:document,Revision:context.TreeRevision}})==nil { t.Fatal("record body moved independently") }
+
 	ref:=protocol.ResourceRef{Owner:ID,Type:"record",ID:record}
 	relations,revision,err:=s.relationSnapshot(ctx,ref,64);must(t,err)
 	if revision!="3"||len(relations.Edges)!=1||relations.Edges[0].Target.ID!=document||relations.Edges[0].Kind!="contains" { t.Fatalf("relations: %+v %s",relations,revision) }
@@ -46,4 +52,17 @@ func TestRecordPageLifecycle(t *testing.T) {
 	var active int
 	must(t,s.QueryRowContext(ctx,"SELECT count(*) FROM document_blocks WHERE document_id=? AND active=1",document).Scan(&active))
 	if active!=0 { t.Fatal("orphaned live blocks") }
+}
+
+func TestDeleteCollectionRetiresRecordPage(t *testing.T) {
+	ctx := t.Context()
+	s,err:=Open(ctx,t.TempDir());must(t,err);defer s.Close()
+	collection,record,document:=strings.Repeat("a",32),strings.Repeat("b",32),strings.Repeat("c",32)
+	must(t,s.SaveCollection(ctx,CollectionSaveRequest{Ref:Ref{ID:collection},Title:"Collection"}))
+	must(t,s.SaveRecord(ctx,RecordSaveRequest{Ref:Ref{ID:collection,Revision:1},RecordID:record,Title:"Record"}))
+	must(t,s.EnsureRecordPage(ctx,EnsureRecordPageRequest{Ref:Ref{ID:collection,Revision:2},RecordID:record,RecordRevision:1,DocumentID:document}))
+	must(t,s.DeleteCollection(ctx,Ref{ID:collection,Revision:3}))
+	page,err:=s.Get(ctx,document);must(t,err)
+	if page!=nil { t.Fatal("deleted collection retains record page") }
+	if s.EnsureRecordPage(ctx,EnsureRecordPageRequest{Ref:Ref{ID:collection,Revision:3},RecordID:record,RecordRevision:1,DocumentID:document})==nil { t.Fatal("deleted record materialized") }
 }
