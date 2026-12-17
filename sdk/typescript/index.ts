@@ -4,6 +4,8 @@ import { collectAppearanceColors, normalizeDensity, type AppearanceColors, type 
 
 import { pluginIntegrations, type PluginIntegrations } from "#integrations";
 import type { OwnedTransport, LinkMetadata } from "./workspace";
+import { createDataStore, type DataStoreClient } from "./data";
+export { createDataStore, type DataStoreClient } from "./data";
 export type { LinkMetadata } from "./workspace";
 
 export * from "#i18n";
@@ -67,6 +69,7 @@ export class BridgeError extends Error {
 
 export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     surface: Surface;
+    dataStore: DataStoreClient;
     onLocale: (listener: (locale: Locale) => void) => () => void;
     onAppearance: (listener: (appearance: Appearance) => void) => () => void;
     onResources: (listener: (resources: readonly ActiveResource[]) => void) => () => void;
@@ -331,6 +334,7 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
                     linkMetadata: (url, signal) => call("link.metadata", { url }, 120_000, signal),
                     invoke: (reference) => call("action.invoke", reference),
                     query: (id, input, signal) => call("data.query", { id, input }, timeoutMS, signal),
+                    dataStore: createDataStore(<T>(method: "data.store.read" | "data.store.write", params: { operation: string; input: object }, signal?: AbortSignal) => call<T>(method, params, timeoutMS, signal)),
                     themePreference: () => call("settings.theme", null),
                     close,
                 });

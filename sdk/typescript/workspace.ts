@@ -1,10 +1,12 @@
 import type { PluginIntegrations } from "#integrations";
+import type { DataStoreClient } from "./data";
 import { BridgeError, type ActionReference } from "@milo-platform/plugin-ui";
 
 export type LinkMetadata = { title: string; description: string; siteName: string };
 
 export type OwnedTransport = {
     integrations?: PluginIntegrations;
+    dataStore?: DataStoreClient;
     closeResource?: (editor: string, resource: string, fallback?: string) => Promise<boolean>;
     resourceStatus?: (editor: string, resource: string) => Promise<{ open: boolean; dirty: boolean }>;
     openResourceGraph?: (address: string) => Promise<boolean>;

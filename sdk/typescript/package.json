@@ -8,6 +8,7 @@
         "./integrations": "./integrations.ts",
         "./resource": "./resource.ts",
         "./workspace": "./workspace.ts",
+        "./data": "./data.ts",
         "./view": "./view.ts",
         "./ui/surface.svelte": "./ui/surface.svelte"
     },

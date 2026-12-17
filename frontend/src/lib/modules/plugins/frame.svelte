@@ -260,6 +260,8 @@
                         "settings.theme",
                         "action.invoke",
                         "data.query",
+                        "data.store.read",
+                        "data.store.write",
                         "integration.discover",
                         "integration.resolve",
                         "integration.available",

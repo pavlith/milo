@@ -166,3 +166,9 @@ limited to 16 KiB and responses to 64 KiB; large reads must reduce page
 size or use field projection. No arbitrary SQL, cross-owner access, or
 agent access is exposed. External references still require provider
 resolution in later stages.
+
+The TypeScript contract is exported from @milo-platform/plugin-ui/data.
+connect() exposes dataStore with the same operation classes, through the
+existing MessagePort and session-checked Workbench transport. The frame
+allowlist includes only the two new data store methods, not arbitrary
+service calls.
