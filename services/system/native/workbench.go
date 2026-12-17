@@ -15,6 +15,7 @@ import (
 )
 
 func init() {
+	application.RegisterEvent[bool](system.DataEvent)
 	application.RegisterEvent[bool](plugins.ChangedEvent)
 	application.RegisterEvent[settings.Change](system.SettingsEvent)
 	application.RegisterEvent[logger.Change](system.LoggerEvent)

@@ -34,7 +34,7 @@ func appendChange(ctx context.Context, tx *sql.Tx, owner, transactionID, cid, ri
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, "INSERT INTO data_changes(owner,transaction_id,collection_id,record_id,kind,revision,at,fields) VALUES(?,?,?,?,?,?,?,?)", owner, transactionID, cid, rid, kind, revision, time.Now().UnixMilli(), string(raw))
+	_, err = tx.ExecContext(ctx, "INSERT INTO data_changes(owner,transaction_id,collection_id,record_id,kind,revision,at,fields,actor) VALUES(?,?,?,?,?,?,?,?,?)", owner, transactionID, cid, rid, kind, revision, time.Now().UnixMilli(), string(raw), owner)
 	return err
 }
 
@@ -72,6 +72,12 @@ func (s *Service) ListChanges(ctx context.Context, owner string, q ChangeQuery) 
 	if !s.running() {
 		return ChangePage{}, ErrUnavailable
 	}
+	var floor int64
+	if err := s.db.QueryRowContext(ctx, "SELECT COALESCE((SELECT pruned_through FROM data_retention WHERE owner=?),0)", owner).Scan(&floor); err != nil {
+		return ChangePage{}, err
+	}
+	requested := q.After
+	q.After = max(q.After, floor)
 	where := "owner=? AND sequence>?"
 	args := []any{owner, q.After}
 	if q.CollectionID != "" {
@@ -83,12 +89,12 @@ func (s *Service) ListChanges(ctx context.Context, owner string, q ChangeQuery) 
 		args = append(args, q.RecordID)
 	}
 	args = append(args, q.Limit+1)
-	rows, err := s.db.QueryContext(ctx, "SELECT sequence,transaction_id,collection_id,record_id,kind,revision,at,fields FROM data_changes WHERE "+where+" ORDER BY sequence LIMIT ?", args...)
+	rows, err := s.db.QueryContext(ctx, "SELECT sequence,transaction_id,collection_id,record_id,kind,revision,at,fields,actor FROM data_changes WHERE "+where+" ORDER BY sequence LIMIT ?", args...)
 	if err != nil {
 		return ChangePage{}, err
 	}
 	defer rows.Close()
-	out := ChangePage{Items: make([]ChangeEvent, 0, q.Limit), Next: q.After}
+	out := ChangePage{Items: make([]ChangeEvent, 0, q.Limit), Next: q.After, PrunedThrough: floor, ResetRequired: requested < floor}
 	for rows.Next() {
 		if len(out.Items) == q.Limit {
 			out.More = true
@@ -96,7 +102,7 @@ func (s *Service) ListChanges(ctx context.Context, owner string, q ChangeQuery) 
 		}
 		var e ChangeEvent
 		var raw string
-		if err := rows.Scan(&e.Sequence, &e.TransactionID, &e.CollectionID, &e.RecordID, &e.Kind, &e.Revision, &e.At, &raw); err != nil {
+		if err := rows.Scan(&e.Sequence, &e.TransactionID, &e.CollectionID, &e.RecordID, &e.Kind, &e.Revision, &e.At, &raw, &e.Actor); err != nil {
 			return ChangePage{}, err
 		}
 		if err := json.Unmarshal([]byte(raw), &e.Fields); err != nil {

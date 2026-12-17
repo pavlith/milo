@@ -52,7 +52,7 @@ func (s *Service) MutateCollections(ctx context.Context, owner string, batch []C
 		return nil, ErrUnavailable
 	}
 	out := make([]CollectionMutationResult, 0, len(batch))
-	err := local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
+	err := s.transaction(ctx, func(tx *sql.Tx) error {
 		schemas := make([]CollectionSchema, len(batch))
 		for i, group := range batch {
 			schema, err := schemaInTx(ctx, tx, owner, group.CollectionID)

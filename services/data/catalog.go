@@ -38,7 +38,7 @@ func (s *Service) CreateCollection(ctx context.Context, owner, id, name string) 
 		return Collection{}, ErrUnavailable
 	}
 	now := time.Now().UnixMilli()
-	err := local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
+	err := s.transaction(ctx, func(tx *sql.Tx) error {
 		var deleted bool
 		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM data_collection_tombstones WHERE id=?)", id).Scan(&deleted); err != nil {
 			return err

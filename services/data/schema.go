@@ -156,3 +156,32 @@ CREATE TABLE data_collection_tombstones(id TEXT PRIMARY KEY NOT NULL, owner TEXT
 const fieldConfigurationMigration = `
 ALTER TABLE data_fields ADD COLUMN configuration TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(configuration));
 `
+
+const feedMigration = `
+ALTER TABLE data_changes ADD COLUMN actor TEXT NOT NULL DEFAULT '';
+CREATE TABLE data_consumers(owner TEXT NOT NULL,id TEXT NOT NULL,sequence INTEGER NOT NULL CHECK(sequence>=0),updated INTEGER NOT NULL,PRIMARY KEY(owner,id));
+CREATE TABLE data_retention(owner TEXT PRIMARY KEY NOT NULL,pruned_through INTEGER NOT NULL CHECK(pruned_through>=0));
+`
+
+const expressionMigration = `
+UPDATE data_computed SET definition=json_remove(json_set(definition,'$.expression',json_object(
+ 'op',json_extract(definition,'$.operation'),
+ 'args',json_array(json_object('op','field','fieldId',json_extract(definition,'$.fields[0]')),json_object('op','field','fieldId',json_extract(definition,'$.fields[1]')))
+)), '$.operation','$.fields')
+WHERE json_extract(definition,'$.kind')='formula' AND json_type(definition,'$.expression') IS NULL;
+`
+
+const extendedFieldsMigration = `
+CREATE TABLE data_fields_v15 (
+ collection_id TEXT NOT NULL REFERENCES data_collections(id) ON DELETE CASCADE,
+ id TEXT NOT NULL, name TEXT NOT NULL, name_key TEXT NOT NULL,
+ kind TEXT NOT NULL CHECK(kind IN ('text','number','checkbox','date','reference','longtext','datetime','email','phone','select','multiselect','currency','json','color','location','file','multifile','integer','duration','url','multireference')),
+ required INTEGER NOT NULL CHECK(required IN (0,1)), position INTEGER NOT NULL CHECK(position>=0),
+ options TEXT NOT NULL DEFAULT 'null' CHECK(json_valid(options)),
+ configuration TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(configuration)),
+ PRIMARY KEY(collection_id,id), UNIQUE(collection_id,name_key), UNIQUE(collection_id,position)
+);
+INSERT INTO data_fields_v15 SELECT * FROM data_fields;
+DROP TABLE data_fields;
+ALTER TABLE data_fields_v15 RENAME TO data_fields;
+`

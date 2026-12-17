@@ -42,7 +42,7 @@ func convertFieldValue(raw json.RawMessage, target Field) (json.RawMessage, erro
 			}
 			return json.Marshal(n)
 		}
-	case FieldCurrency:
+	case FieldCurrency, FieldInteger, FieldDuration:
 		if isText {
 			n, err := strconv.ParseInt(text, 10, 64)
 			if err != nil {
@@ -255,7 +255,7 @@ func (s *Service) MigrateSchema(ctx context.Context, owner string, req dataapi.S
 			return err
 		}
 		for _, f := range fields {
-			if f.Kind != FieldReference && f.Kind != FieldFile && f.Kind != FieldMultiFile {
+			if f.Kind != FieldReference && f.Kind != FieldFile && f.Kind != FieldMultiFile && f.Kind != FieldMultiReference {
 				continue
 			}
 			col, err := columnName(f.ID)
@@ -263,7 +263,7 @@ func (s *Service) MigrateSchema(ctx context.Context, owner string, req dataapi.S
 				return err
 			}
 			stmt := "INSERT INTO data_relations(owner,collection_id,record_id,field_id,position,target) SELECT ?,?,__id,?,0," + col + " FROM " + table + " WHERE " + col + " IS NOT NULL"
-			if f.Kind == FieldMultiFile {
+			if f.Kind == FieldMultiFile || f.Kind == FieldMultiReference {
 				stmt = "INSERT INTO data_relations(owner,collection_id,record_id,field_id,position,target) SELECT ?,?,r.__id,?,j.key,j.value FROM " + table + " r JOIN json_each(r." + col + ") j"
 			}
 			if _, err := tx.ExecContext(ctx, stmt, owner, req.CollectionID, f.ID); err != nil {

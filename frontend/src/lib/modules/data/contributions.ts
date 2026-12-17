@@ -1,6 +1,8 @@
 import { Database } from "@lucide/svelte";
 import type { ContributionRegistry } from "@milo-platform/workbench/contributions";
-import { dataClient } from "./client";
+import { Events } from "@wailsio/runtime";
+import { MiloDataChanged } from "../../../../bindings/events";
+import { dataClient, invalidateDataCatalog } from "./client";
 import { dataActivityID, dataEditorID, openDataCollectionID } from "./navigation";
 import { createDataSession } from "./session";
 export function registerData(
@@ -8,7 +10,8 @@ export function registerData(
     open: () => void,
     openCollection: (id: string) => Promise<void>
 ) {
-    return registry.activate("milo.data", (add) => {
+    const off = Events.On(MiloDataChanged,invalidateDataCatalog);
+    const dispose = registry.activate("milo.data", (add) => {
         add("activity", { id: dataActivityID, title: "data.title", order: 65 }, { icon: Database });
         add(
             "view",
@@ -82,4 +85,5 @@ export function registerData(
             }
         );
     });
+    return async () => { off(); await dispose(); };
 }

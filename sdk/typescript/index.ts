@@ -4,8 +4,8 @@ import { collectAppearanceColors, normalizeDensity, type AppearanceColors, type 
 
 import { pluginIntegrations, type PluginIntegrations } from "#integrations";
 import type { OwnedTransport, LinkMetadata } from "./workspace";
-import { createDataStore, type DataStoreClient } from "./data";
-export { createDataStore, type DataStoreClient } from "./data";
+import { createDataStore, type DataStoreClient } from "./data.ts";
+export { createDataStore, type DataStoreClient } from "./data.ts";
 export type { LinkMetadata } from "./workspace";
 
 export * from "#i18n";

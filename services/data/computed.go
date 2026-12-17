@@ -67,23 +67,13 @@ func computedValid(ctx context.Context, tx *sql.Tx, owner string, schema Collect
 	}
 	switch spec.Kind {
 	case "formula":
-		if len(spec.Fields) != 2 || spec.SourceCollection != "" || spec.RelationField != "" || spec.ValueField != "" {
+		if spec.Expression == nil || spec.Operation != "" || spec.SourceCollection != "" || spec.RelationField != "" || spec.ValueField != "" || spec.Direction != "" {
 			return false, nil
 		}
-		switch spec.Operation {
-		case "add", "subtract", "multiply", "divide":
-		default:
-			return false, nil
-		}
-		for _, id := range spec.Fields {
-			f, ok := fieldByID(schema.Fields, id)
-			if !ok || f.Kind != FieldNumber {
-				return false, nil
-			}
-		}
-		return true, nil
+		_, err := expressionReferences(*spec.Expression)
+		return err == nil, nil
 	case "rollup":
-		if len(spec.Fields) != 0 || !local.ValidID(spec.SourceCollection) || !local.ValidID(spec.RelationField) {
+		if spec.Expression != nil || !local.ValidID(spec.SourceCollection) || !local.ValidID(spec.RelationField) {
 			return false, nil
 		}
 		source, err := schemaInTx(ctx, tx, owner, spec.SourceCollection)
@@ -93,8 +83,14 @@ func computedValid(ctx context.Context, tx *sql.Tx, owner string, schema Collect
 		if err != nil {
 			return false, err
 		}
-		f, ok := fieldByID(source.Fields, spec.RelationField)
-		if !ok || f.Kind != FieldReference {
+		relationSchema := source
+		if spec.Direction == "outgoing" {
+			relationSchema = schema
+		} else if spec.Direction != "" && spec.Direction != "incoming" {
+			return false, nil
+		}
+		f, ok := fieldByID(relationSchema.Fields, spec.RelationField)
+		if !ok || (f.Kind != FieldReference && f.Kind != FieldMultiReference) {
 			return false, nil
 		}
 		if spec.Operation == "count" {
@@ -139,6 +135,9 @@ func (s *Service) ReplaceComputed(ctx context.Context, owner, cid string, revisi
 			if !valid {
 				return ErrInvalid
 			}
+		}
+		if err := validateComputedGraph(schema, specs); err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM data_computed WHERE collection_id=?", cid); err != nil {
 			return err
@@ -192,33 +191,6 @@ func finiteComputed(n float64) *float64 {
 	return &n
 }
 
-func formulaValue(spec ComputedSpec, r Record) (*float64, error) {
-	var values [2]*float64
-	for i, id := range spec.Fields {
-		if err := json.Unmarshal(r.Values[id], &values[i]); err != nil {
-			return nil, err
-		}
-		if values[i] == nil {
-			return nil, nil
-		}
-	}
-	a, b := *values[0], *values[1]
-	switch spec.Operation {
-	case "add":
-		return finiteComputed(a + b), nil
-	case "subtract":
-		return finiteComputed(a - b), nil
-	case "multiply":
-		return finiteComputed(a * b), nil
-	case "divide":
-		if b == 0 {
-			return nil, nil
-		}
-		return finiteComputed(a / b), nil
-	}
-	return nil, ErrInvalid
-}
-
 func rollupValue(ctx context.Context, tx *sql.Tx, owner, cid, rid string, spec ComputedSpec) (*float64, error) {
 	ref, err := RecordReference(cid, rid)
 	if err != nil {
@@ -251,7 +223,12 @@ func rollupValue(ctx context.Context, tx *sql.Tx, owner, cid, rid string, spec C
 		}
 	}
 	var n sql.NullFloat64
-	err = tx.QueryRowContext(ctx, "SELECT "+expr+" FROM data_relations l JOIN "+table+" r ON r.__id=l.record_id WHERE l.owner=? AND l.target=? AND l.collection_id=? AND l.field_id=?", owner, ref.URI(), spec.SourceCollection, spec.RelationField).Scan(&n)
+	if spec.Direction == "outgoing" {
+		prefix := "milo://milo.data/record/" + spec.SourceCollection + ":"
+		err = tx.QueryRowContext(ctx, "SELECT "+expr+" FROM data_relations l JOIN "+table+" r ON l.target=(?||r.__id) WHERE l.owner=? AND l.collection_id=? AND l.record_id=? AND l.field_id=?", prefix, owner, cid, rid, spec.RelationField).Scan(&n)
+	} else {
+		err = tx.QueryRowContext(ctx, "SELECT "+expr+" FROM data_relations l JOIN "+table+" r ON r.__id=l.record_id WHERE l.owner=? AND l.target=? AND l.collection_id=? AND l.field_id=?", owner, ref.URI(), spec.SourceCollection, spec.RelationField).Scan(&n)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -280,23 +257,71 @@ func (s *Service) ReadComputed(ctx context.Context, owner, cid, rid string, revi
 		if err != nil {
 			return err
 		}
-		for _, spec := range specs {
-			valid, err := computedValid(ctx, tx, owner, schema, spec)
+		cache := map[string]any{}
+		visiting := map[string]bool{}
+		var evaluate func(string) (any, error)
+		evaluate = func(id string) (any, error) {
+			if value, ok := cache[id]; ok {
+				return value, nil
+			}
+			if visiting[id] {
+				return nil, ErrInvalid
+			}
+			if field, ok := fieldByID(schema.Fields, id); ok {
+				// Floating-point formula arithmetic must never interpret money.
+				if field.Kind == FieldCurrency {
+					return nil, ErrValue
+				}
+				var value any
+				err := json.Unmarshal(record.Values[id], &value)
+				return value, err
+			}
+			var spec *ComputedSpec
+			for i := range specs {
+				if specs[i].ID == id {
+					spec = &specs[i]
+					break
+				}
+			}
+			if spec == nil {
+				return nil, ErrNotFound
+			}
+			valid, err := computedValid(ctx, tx, owner, schema, *spec)
 			if err != nil {
-				return err
+				return nil, err
 			}
-			value := ComputedValue{Definition: spec, Valid: valid}
-			if valid {
-				if spec.Kind == "formula" {
-					value.Value, err = formulaValue(spec, record)
+			if !valid {
+				return nil, ErrValue
+			}
+			visiting[id] = true
+			defer delete(visiting, id)
+			var value any
+			if spec.Expression != nil {
+				value, err = evaluateExpression(*spec.Expression, evaluate, 1)
+			} else {
+				var number *float64
+				number, err = rollupValue(ctx, tx, owner, cid, rid, *spec)
+				if number != nil {
+					value = *number
+				}
+			}
+			if err == nil {
+				cache[id] = value
+			}
+			return value, err
+		}
+		for _, spec := range specs {
+			value, err := evaluate(spec.ID)
+			item := ComputedValue{Definition: spec, Valid: err == nil, Value: json.RawMessage("null")}
+			if err == nil {
+				raw, marshalErr := json.Marshal(value)
+				if marshalErr != nil || len(raw) > MaxValueBytes {
+					item.Valid = false
 				} else {
-					value.Value, err = rollupValue(ctx, tx, owner, cid, rid, spec)
-				}
-				if err != nil {
-					return err
+					item.Value = raw
 				}
 			}
-			out = append(out, value)
+			out = append(out, item)
 		}
 		return nil
 	})
@@ -304,4 +329,54 @@ func (s *Service) ReadComputed(ctx context.Context, owner, cid, rid string, revi
 		return nil, err
 	}
 	return out, nil
+}
+
+// validateComputedGraph checks all dependencies, including inactive branches,
+// before persisting a definition. A missing dependency after a schema edit is
+// retained but reported invalid on read rather than silently removed.
+func validateComputedGraph(schema CollectionSchema, specs []ComputedSpec) error {
+	all := map[string]ComputedSpec{}
+	for _, spec := range specs {
+		all[spec.ID] = spec
+	}
+	state := map[string]int{}
+	var visit func(string) error
+	visit = func(id string) error {
+		if f, ok := fieldByID(schema.Fields, id); ok {
+			if f.Kind == FieldCurrency {
+				return ErrInvalid
+			}
+			return nil
+		}
+		if state[id] == 1 {
+			return ErrInvalid
+		}
+		if state[id] == 2 {
+			return nil
+		}
+		spec, ok := all[id]
+		if !ok {
+			return ErrInvalid
+		}
+		state[id] = 1
+		if spec.Expression != nil {
+			refs, err := expressionReferences(*spec.Expression)
+			if err != nil {
+				return err
+			}
+			for _, ref := range refs {
+				if err := visit(ref); err != nil {
+					return err
+				}
+			}
+		}
+		state[id] = 2
+		return nil
+	}
+	for id := range all {
+		if err := visit(id); err != nil {
+			return err
+		}
+	}
+	return nil
 }

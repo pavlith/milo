@@ -17,7 +17,7 @@ export type FieldKind =
     | "color"
     | "location"
     | "file"
-    | "multifile";
+    | "multifile" | "integer" | "duration" | "url" | "multireference";
 export type JSONValue = null | boolean | number | string | JSONValue[] | { [key: string]: JSONValue };
 export interface FieldConfig {
     optionLabels?: Record<string, string>;
@@ -169,12 +169,13 @@ export interface RelationPage {
     items: RecordRelation[];
     nextOffset?: number;
 }
+export interface Expression { op: string; fieldId?: string; value?: JSONValue; args?: Expression[] }
 export interface ComputedSpec {
+ expression?: Expression; direction?: "incoming" | "outgoing";
     id: string;
     name: string;
     kind: "formula" | "rollup";
-    operation: string;
-    fields?: string[];
+    operation?: string;
     sourceCollection?: string;
     relationField?: string;
     valueField?: string;
@@ -182,9 +183,10 @@ export interface ComputedSpec {
 export interface ComputedValue {
     definition: ComputedSpec;
     valid: boolean;
-    value: number | null;
+    value: JSONValue;
 }
 export interface ChangeEvent {
+ actor?: string;
     sequence: number;
     transactionId: string;
     collectionId: string;
@@ -195,6 +197,7 @@ export interface ChangeEvent {
     fields?: string[];
 }
 export interface ChangePage {
+ prunedThrough: number; resetRequired: boolean;
     items: ChangeEvent[];
     next: number;
     more: boolean;

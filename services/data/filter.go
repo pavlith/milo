@@ -100,7 +100,7 @@ func (c *filterCompiler) compile(f Filter, depth int) (string, error) {
 			switch field.Kind {
 			case FieldMultiSelect:
 				field.Kind = FieldSelect
-			case FieldMultiFile:
+			case FieldMultiFile, FieldMultiReference:
 				field.Kind = FieldFile
 			default:
 				return "", ErrInvalid
@@ -163,7 +163,7 @@ func (c *filterCompiler) compile(f Filter, depth int) (string, error) {
 			c.args = append(c.args, value)
 		}
 	case "has":
-		if field.Kind != FieldMultiSelect && field.Kind != FieldMultiFile {
+		if field.Kind != FieldMultiSelect && field.Kind != FieldMultiFile && field.Kind != FieldMultiReference {
 			return "", ErrInvalid
 		}
 		if field.Kind == FieldMultiSelect {
@@ -188,7 +188,7 @@ func (c *filterCompiler) compile(f Filter, depth int) (string, error) {
 
 func scalarFilter(k FieldKind) bool {
 	switch k {
-	case FieldJSON, FieldMultiSelect, FieldMultiFile, FieldLocation:
+	case FieldJSON, FieldMultiSelect, FieldMultiFile, FieldMultiReference, FieldLocation:
 		return false
 	default:
 		return validKind(k)
@@ -197,7 +197,7 @@ func scalarFilter(k FieldKind) bool {
 
 func orderedFilter(k FieldKind) bool {
 	switch k {
-	case FieldNumber, FieldCurrency, FieldDate, FieldDateTime, FieldText, FieldLongText:
+	case FieldInteger, FieldDuration, FieldNumber, FieldCurrency, FieldDate, FieldDateTime, FieldText, FieldLongText:
 		return true
 	default:
 		return false

@@ -19,6 +19,11 @@ export const MiloActionCatalogChanged = "milo:action-catalog-changed";
 export const MiloCloseRequested = "milo:close-requested";
 
 /**
+ * Name of the custom event "milo:data-changed".
+ */
+export const MiloDataChanged = "milo:data-changed";
+
+/**
  * Name of the custom event "milo:log-changed".
  */
 export const MiloLogChanged = "milo:log-changed";

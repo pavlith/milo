@@ -268,3 +268,44 @@ Long-running migration Task Service/progress integration is still outstanding.
 
 Verified: explicit migration regression test, full Data/Plugin Host/desktop
 unit packages; frontend and SDK checks rerun for the new contract.
+
+### Durable feed lifecycle
+
+Version 13 adds actor identity (host user or activated plugin), durable named
+consumer cursors and an explicit retention floor. Acknowledgements are monotonic;
+retention respects the slowest registered consumer. A reader older than the
+retention floor receives `resetRequired` and must rebuild its projection.
+Records and tombstones are never pruned with activity. Existing activity has
+unknown actor rather than invented historical attribution.
+
+Data mutations invalidate the existing typed, window-scoped Wails event queue
+only after commit. Failed batches and rolled-back migration previews do not
+notify. The Data sidebar/editor subscribe through their contribution lifecycle;
+read snapshots and durable cursors remain authoritative. No independent global
+event bus has been introduced. Retention/cursor APIs are currently trusted Go
+operations; the full policy editor and external automation adapter remain future
+work. Group mutations now journal events too.
+
+### DS10 expression engine and extended fields
+
+Computed formulas now use a bounded, typed JSON expression AST. Supported
+operations include arithmetic, comparisons, boolean operations, lazy `if`,
+`coalesce`, null tests, string operations and deterministic UTC date operations.
+Field references can target other computed definitions. Dependency validation
+rejects missing inputs and cycles before commit; later missing dependencies
+remain visible as invalid values. Evaluation has no SQL, JavaScript, loops or
+ambient clock. Expression depth/nodes, arguments, strings and output are bounded.
+Money fields cannot enter floating-point formulas.
+
+Version 14 converts existing binary numeric definitions to the expression AST;
+the obsolete binary runtime/SDK fields are removed. Computed results now carry
+JSON values, including strings/booleans/null. Version 15 adds integer, duration
+(integer milliseconds), HTTP(S) URL and multi-reference fields to the single
+registry/DDL/validation/filter/relations/UI path. Decimal arithmetic is deferred
+rather than falsely advertising exact decimal operations over binary floats.
+Rollups support incoming and outgoing single/multiple native record references,
+using the existing Pages-compatible aggregate names and owner validation.
+Computed filter/sort pushdown and provider rollups are still outstanding.
+
+Verified: null/zero/false semantics, computed dependencies and cycle rejection,
+multiple outgoing references, live rollup results and restricted deletion.

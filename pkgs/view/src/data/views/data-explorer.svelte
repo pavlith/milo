@@ -19,8 +19,8 @@
     import SchemaDesigner from "../schema/schema-designer.svelte";
     import type { DataExplorerSession } from "../record/session";
     import type { FieldResources } from "../fields/types";
-    let { client, collectionId, locale = "en", resources, session = {}, onCatalogChange, ondirty }: {
-        session?: DataExplorerSession; client: DataStoreClient; collectionId: string; locale?: "en" | "ru"; resources?: FieldResources; onCatalogChange?: () => void; ondirty?: (dirty: boolean) => void;
+    let { client, collectionId, invalidation = 0, locale = "en", resources, session = {}, onCatalogChange, ondirty }: {
+        invalidation?: number; session?: DataExplorerSession; client: DataStoreClient; collectionId: string; locale?: "en" | "ru"; resources?: FieldResources; onCatalogChange?: () => void; ondirty?: (dirty: boolean) => void;
     } = $props();
     const labels = $derived(locale === "ru" ? {
         add: "Добавить запись", schema: "Схема", records: "Записи", search: "Полнотекстовый поиск", find: "Найти", filter: "Фильтр JSON", apply: "Применить", reset: "Сбросить", next: "Далее", back: "Назад", refresh: "Обновить", select: "Выбрать", remove: "Удалить", cancel: "Отмена", confirm: "Подтвердить удаление", empty: "Нет записей", properties: "Свойства", activity: "История", relations: "Связи", computed: "Вычисления", saveView: "Сохранить представление", name: "Название", indexes: "Индексы", addIndex: "Добавить индекс", columns: "Колонки", loading: "Загрузка…", failed: "Не удалось выполнить операцию. Обновите данные и повторите попытку.", total: "Всего", page: "Показаны записи текущей страницы", settings: "Настройки", views: "Представления", ungrouped: "Без группы",
@@ -54,7 +54,7 @@
     function resetPage() { after = ""; history = []; selected = []; }
     $effect(() => {
         const api = client, cid = collectionId, cursor = after, queryText = appliedText, queryFilter = filter, order = sort, currentView = viewID;
-        version;
+        version; invalidation;
         const lifetime = new AbortController(); busy = true; failed = false;
         untrack(() => {
             void (async () => {
@@ -184,7 +184,7 @@
                         <RecordForm bind:this={recordForm} {schema} draft={session.draft} ondraft={values => session.draft = values} initial={creating ? undefined : active?.values} {locale} {resources} disabled={writing || schema.collection.archived} ondirty={dirtyChanged} onsubmit={saveRecord} oncancel={() => { active = undefined; creating = false; session.draft = undefined; dirtyChanged(false); }} />
                     {/key}
                     {#if active}
-                        <h4>{labels.computed}</h4>{#each computed as item}<p>{item.definition.name}: {item.valid ? item.value ?? "—" : "⚠"}</p>{/each}
+                        <h4>{labels.computed}</h4>{#each computed as item}<p>{item.definition.name}: {item.valid ? (item.value == null ? "—" : typeof item.value === "object" ? JSON.stringify(item.value) : String(item.value)) : "⚠"}</p>{/each}
                         <h4>{labels.relations}</h4>{#each relations as rel}<p>{rel.target.owner}/{rel.target.type}/{rel.target.id}</p>{/each}
                         <h4>Backlinks</h4>{#each backlinks as rel}<p>{rel.collectionId}:{rel.recordId}</p>{/each}
                         <h4>{labels.activity}</h4>{#each activity as event}<p><time>{new Date(event.at).toLocaleString(locale)}</time> · {event.kind} · {event.revision}</p>{/each}

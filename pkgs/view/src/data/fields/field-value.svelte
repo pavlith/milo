@@ -4,7 +4,7 @@
     import { formatValue } from "./formatting";
     import type { FieldResources } from "./types";
     let { field, value, locale = "en", resources }: { field: Field; value?: JSONValue; locale?: "en" | "ru"; resources?: FieldResources } = $props();
-    let refs = $derived((field.kind === "reference" || field.kind === "file") && typeof value === "string" ? [value] : field.kind === "multifile" && Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
+    let refs = $derived((field.kind === "reference" || field.kind === "file") && typeof value === "string" ? [value] : (field.kind === "multifile" || field.kind === "multireference") && Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
 </script>
 {#if refs.length}
     {#each refs as address (address)}

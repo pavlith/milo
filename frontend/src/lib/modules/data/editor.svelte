@@ -3,7 +3,7 @@
     import { DataExplorer } from "@milo-platform/view/data";
     import type { EditorRendererProps } from "@milo-platform/workbench/editors/registry";
     import { language } from "$lib/i18n";
-    import { dataClient, invalidateDataCatalog } from "./client";
+    import { dataClient, catalogRevision, invalidateDataCatalog } from "./client";
     import type { DataSession } from "./session";
     import { selectedCollection } from "./navigation";
     let { tab, context }: EditorRendererProps = $props();
@@ -15,7 +15,7 @@
 
 {#key tab.resource}
     <DataExplorer
-        client={dataClient}
+        invalidation={$catalogRevision} client={dataClient}
         collectionId={tab.resource ?? ""}
         locale={$language}
         session={session.state}

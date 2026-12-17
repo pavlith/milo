@@ -26,9 +26,9 @@ func TestFieldCodec(t *testing.T) {
 		{FieldSelect, `"red"`, true}, {FieldSelect, `"blue"`, false},
 		{FieldMultiSelect, `["red","red"]`, false}, {FieldMultiSelect, `["red"]`, true},
 		{FieldLocation, `[4.9,52.3]`, true}, {FieldLocation, `[181,0]`, false}, {FieldLocation, `[null,0]`, false},
-		{FieldReference, `"milo://pavlith.contact/contact/abc"`, true},
+		{FieldReference, `"milo://test.contacts/contact/abc"`, true},
 		{FieldFile, `"/etc/passwd"`, false},
-		{FieldMultiFile, `["milo://pavlith.drive/entry/abc"]`, true},
+		{FieldMultiFile, `["milo://test.files/entry/abc"]`, true},
 	} {
 		f := Field{Kind: tc.kind, Options: []string{"red"}}
 		value, err := EncodeValue(f, json.RawMessage(tc.raw))

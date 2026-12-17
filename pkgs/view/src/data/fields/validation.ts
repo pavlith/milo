@@ -20,7 +20,7 @@ export function validateValue(field: Field, value: JSONValue | undefined): Valid
         case "number":
             valid = typeof value === "number" && Number.isFinite(value);
             break;
-        case "currency":
+        case "integer": case "duration": case "currency":
             valid = typeof value === "number" && Number.isSafeInteger(value);
             break;
         case "checkbox":
@@ -37,6 +37,8 @@ export function validateValue(field: Field, value: JSONValue | undefined): Valid
             valid =
                 string && /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value) && !Number.isNaN(Date.parse(value));
             break;
+        case "url":
+            if (string) { try { const u = new URL(value); valid = (u.protocol === "https:" || u.protocol === "http:") && !!u.hostname && !u.username && !u.password; } catch { valid = false; } } break;
         case "email":
             valid = string && bytes(value) <= 254 && /^[^\s@<>]+@[^\s@<>]+$/.test(value);
             break;
@@ -60,7 +62,7 @@ export function validateValue(field: Field, value: JSONValue | undefined): Valid
         case "reference":
             valid = string && !!parseResourceRef(value);
             break;
-        case "multifile":
+        case "multireference": case "multifile":
             valid =
                 Array.isArray(value) &&
                 value.length <= 128 &&
@@ -81,7 +83,7 @@ export function validateValue(field: Field, value: JSONValue | undefined): Valid
         case "json":
             valid = true;
     }
-    if (valid && ["reference", "file", "multifile"].includes(field.kind)) {
+    if (valid && ["reference", "multireference", "file", "multifile"].includes(field.kind)) {
         const refs = Array.isArray(value) ? value : [value];
         valid = refs.every((v) => {
             const ref = typeof v === "string" ? parseResourceRef(v) : undefined;

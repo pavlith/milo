@@ -13,7 +13,7 @@ test("SDK exposes bridge contracts without duplicating canonical UI and CSS", ()
     assert.match(exportedSource("@milo-platform/plugin-ui/ui/surface.svelte"), /onAppearance/);
     const manifest = JSON.parse(read("sdk/typescript/package.json"));
     assert.deepEqual(Object.keys(manifest.exports).sort(), [
-        ".", "./i18n", "./integrations", "./resource", "./ui/surface.svelte", "./view", "./workspace",
+        ".", "./data", "./i18n", "./integrations", "./resource", "./ui/surface.svelte", "./view", "./workspace",
     ]);
     assert.ok(!Object.hasOwn(manifest.dependencies, "@milo-platform/ui"));
     for (const component of ["button", "avatar", "search-input", "segmented"]) {

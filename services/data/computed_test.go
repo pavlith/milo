@@ -2,6 +2,7 @@ package data
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -30,7 +31,7 @@ func TestComputedFormulaAndRollup(t *testing.T) {
 	if _, err := s.CreateRecord(ctx, owner, b, 2, r2, RecordValues{link: raw, amount: json.RawMessage("7")}); err != nil {
 		t.Fatal(err)
 	}
-	specs := []ComputedSpec{{ID: id("3"), Name: "Product", Kind: "formula", Operation: "multiply", Fields: []string{x, y}}, {ID: id("4"), Name: "Total", Kind: "rollup", Operation: "sum", SourceCollection: b, RelationField: link, ValueField: amount}}
+	specs := []ComputedSpec{{ID: id("3"), Name: "Product", Kind: "formula", Expression: &Expression{Op: "multiply", Args: []Expression{{Op: "field", FieldID: x}, {Op: "field", FieldID: y}}}}, {ID: id("4"), Name: "Total", Kind: "rollup", Operation: "sum", SourceCollection: b, RelationField: link, ValueField: amount}}
 	rev, err := s.ReplaceComputed(ctx, owner, a, 2, specs)
 	if err != nil || rev != 3 {
 		t.Fatalf("save: %d %v", rev, err)
@@ -38,7 +39,7 @@ func TestComputedFormulaAndRollup(t *testing.T) {
 	check := func(want float64) {
 		t.Helper()
 		got, err := s.ReadComputed(ctx, owner, a, r1, 3)
-		if err != nil || len(got) != 2 || !got[0].Valid || got[0].Value == nil || *got[0].Value != 6 || got[1].Value == nil || *got[1].Value != want {
+		if err != nil || len(got) != 2 || !got[0].Valid || string(got[0].Value) != "6" || string(got[1].Value) != strconv.FormatFloat(want, 'f', -1, 64) {
 			t.Fatalf("computed: %+v %v", got, err)
 		}
 	}
@@ -55,7 +56,7 @@ func TestComputedFormulaAndRollup(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.ReadComputed(ctx, owner, a, r1, 3)
-	if err != nil || len(got) != 2 || got[1].Valid || got[1].Value != nil {
+	if err != nil || len(got) != 2 || got[1].Valid || string(got[1].Value) != "null" {
 		t.Fatalf("invalid dependency: %+v %v", got, err)
 	}
 }

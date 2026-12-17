@@ -18,23 +18,27 @@ const MaxFields = 128
 type FieldKind = dataapi.FieldKind
 
 const (
-	FieldText        = dataapi.FieldText
-	FieldNumber      = dataapi.FieldNumber
-	FieldCheckbox    = dataapi.FieldCheckbox
-	FieldDate        = dataapi.FieldDate
-	FieldReference   = dataapi.FieldReference
-	FieldLongText    = dataapi.FieldLongText
-	FieldDateTime    = dataapi.FieldDateTime
-	FieldEmail       = dataapi.FieldEmail
-	FieldPhone       = dataapi.FieldPhone
-	FieldSelect      = dataapi.FieldSelect
-	FieldMultiSelect = dataapi.FieldMultiSelect
-	FieldCurrency    = dataapi.FieldCurrency
-	FieldJSON        = dataapi.FieldJSON
-	FieldColor       = dataapi.FieldColor
-	FieldLocation    = dataapi.FieldLocation
-	FieldFile        = dataapi.FieldFile
-	FieldMultiFile   = dataapi.FieldMultiFile
+	FieldInteger        = dataapi.FieldInteger
+	FieldURL            = dataapi.FieldURL
+	FieldDuration       = dataapi.FieldDuration
+	FieldMultiReference = dataapi.FieldMultiReference
+	FieldText           = dataapi.FieldText
+	FieldNumber         = dataapi.FieldNumber
+	FieldCheckbox       = dataapi.FieldCheckbox
+	FieldDate           = dataapi.FieldDate
+	FieldReference      = dataapi.FieldReference
+	FieldLongText       = dataapi.FieldLongText
+	FieldDateTime       = dataapi.FieldDateTime
+	FieldEmail          = dataapi.FieldEmail
+	FieldPhone          = dataapi.FieldPhone
+	FieldSelect         = dataapi.FieldSelect
+	FieldMultiSelect    = dataapi.FieldMultiSelect
+	FieldCurrency       = dataapi.FieldCurrency
+	FieldJSON           = dataapi.FieldJSON
+	FieldColor          = dataapi.FieldColor
+	FieldLocation       = dataapi.FieldLocation
+	FieldFile           = dataapi.FieldFile
+	FieldMultiFile      = dataapi.FieldMultiFile
 )
 
 type Field = dataapi.Field
@@ -127,7 +131,7 @@ func (s *Service) GetSchema(ctx context.Context, owner, id string) (CollectionSc
 		return CollectionSchema{}, ErrUnavailable
 	}
 	var out CollectionSchema
-	err := local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
+	err := s.transaction(ctx, func(tx *sql.Tx) error {
 		var err error
 		out, err = schemaInTx(ctx, tx, owner, id)
 		return err
@@ -154,7 +158,7 @@ func (s *Service) ReplaceSchema(ctx context.Context, owner, id string, revision 
 		return CollectionSchema{}, ErrUnavailable
 	}
 	var out CollectionSchema
-	err = local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
+	err = s.transaction(ctx, func(tx *sql.Tx) error {
 		previous, err := schemaInTx(ctx, tx, owner, id)
 		if err != nil {
 			return err

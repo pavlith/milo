@@ -24,7 +24,7 @@ func (s *Service) RenameGroup(ctx context.Context, owner, id, name string) (Grou
 		return Group{}, ErrUnavailable
 	}
 	var out Group
-	err := local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
+	err := s.transaction(ctx, func(tx *sql.Tx) error {
 		err := tx.QueryRowContext(ctx, "SELECT id,owner,name,created FROM data_groups WHERE owner=? AND id=?", owner, id).Scan(&out.ID, &out.Owner, &out.Name, &out.Created)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
@@ -41,7 +41,10 @@ func (s *Service) RenameGroup(ctx context.Context, owner, id, name string) (Grou
 		}
 		_, err = tx.ExecContext(ctx, "UPDATE data_groups SET name=?,name_key=? WHERE owner=? AND id=?", name, strings.ToLower(name), owner, id)
 		out.Name = name
-		return err
+		if err != nil {
+			return err
+		}
+		return catalogChange(ctx, tx, owner, "", "group.rename", 1)
 	})
 	return out, err
 }
@@ -56,7 +59,7 @@ func (s *Service) DeleteGroup(ctx context.Context, owner, id string) error {
 	if !s.running() {
 		return ErrUnavailable
 	}
-	return local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
+	return s.transaction(ctx, func(tx *sql.Tx) error {
 		var exists, used bool
 		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM data_groups WHERE owner=? AND id=?)", owner, id).Scan(&exists); err != nil {
 			return err
@@ -71,7 +74,10 @@ func (s *Service) DeleteGroup(ctx context.Context, owner, id string) error {
 			return ErrConflict
 		}
 		_, err := tx.ExecContext(ctx, "DELETE FROM data_groups WHERE owner=? AND id=?", owner, id)
-		return err
+		if err != nil {
+			return err
+		}
+		return catalogChange(ctx, tx, owner, "", "group.delete", 1)
 	})
 }
 

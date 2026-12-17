@@ -31,14 +31,21 @@ var (
 )
 
 type Service struct {
-	dir string
-	mu  sync.RWMutex
-	ctx context.Context
-	db  *sql.DB
+	dir     string
+	mu      sync.RWMutex
+	ctx     context.Context
+	db      *sql.DB
+	changed func()
 }
 
 // New receives an absolute, host-owned data directory.
-func New(dir string) *Service { return &Service{dir: dir} }
+func New(dir string, changed ...func()) *Service {
+	s := &Service{dir: dir}
+	if len(changed) > 0 {
+		s.changed = changed[0]
+	}
+	return s
+}
 
 func (s *Service) Definition() lifecycle.Definition {
 	return lifecycle.Definition{ID: ID, Start: s.start, Stop: s.stop}
@@ -50,7 +57,7 @@ func (s *Service) start(ctx context.Context, _ *lifecycle.Scope) error {
 	if !filepath.IsAbs(s.dir) || s.db != nil {
 		return ErrInvalid
 	}
-	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration, storageMigration, fieldsMigration, indexMigration, transactionMigration, relationMigration, computedMigration, activityMigration, viewsMigration, catalogLifecycleMigration, fieldConfigurationMigration)
+	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration, storageMigration, fieldsMigration, indexMigration, transactionMigration, relationMigration, computedMigration, activityMigration, viewsMigration, catalogLifecycleMigration, fieldConfigurationMigration, feedMigration, expressionMigration, extendedFieldsMigration)
 	if err != nil {
 		return err
 	}

@@ -33,6 +33,10 @@ const define = (
 ): FieldDefinition => ({ title: { en, ru }, icon, editor, operators, sortable });
 /** Presentation metadata for every physical kind accepted by the canonical SDK. */
 export const fieldRegistry = {
+    integer: define("Integer", "Целое число", "hash", "number", ordered),
+    duration: define("Duration (milliseconds)", "Длительность (миллисекунды)", "clock", "number", ordered),
+    url: define("URL", "URL", "link", "text", eq),
+    multireference: define("References", "Ссылки", "links", "references", array, false),
     text: define("Text", "Текст", "text", "text", text),
     longtext: define("Long text", "Длинный текст", "align-left", "textarea", text),
     number: define("Number", "Число", "hash", "number", ordered),
@@ -66,10 +70,10 @@ export function defaultValue(field: Field) {
         case "checkbox":
             return false;
         case "number":
-        case "currency":
+        case "integer": case "duration": case "currency":
             return 0;
         case "multiselect":
-        case "multifile":
+        case "multireference": case "multifile":
             return [];
         case "select":
             return field.options?.[0] ?? null;

@@ -44,7 +44,7 @@ func relationTargets(field Field, raw json.RawMessage) ([]string, error) {
 			return nil, err
 		}
 		return []string{uri}, nil
-	case FieldMultiFile:
+	case FieldMultiFile, FieldMultiReference:
 		var uris []string
 		if err := json.Unmarshal(raw, &uris); err != nil {
 			return nil, err
@@ -147,7 +147,7 @@ func backfillRelations(ctx context.Context, db *sql.DB) error {
 		if done {
 			return nil
 		}
-		rows, err := tx.QueryContext(ctx, "SELECT c.owner,c.id,f.id,f.kind FROM data_collections c JOIN data_fields f ON f.collection_id=c.id WHERE f.kind IN ('reference','file','multifile') ORDER BY c.id,f.position")
+		rows, err := tx.QueryContext(ctx, "SELECT c.owner,c.id,f.id,f.kind FROM data_collections c JOIN data_fields f ON f.collection_id=c.id WHERE f.kind IN ('reference','file','multifile','multireference') ORDER BY c.id,f.position")
 		if err != nil {
 			return err
 		}
@@ -256,7 +256,7 @@ func (s *Service) ListBacklinks(ctx context.Context, owner string, target protoc
 		return RelationPage{}, ErrUnavailable
 	}
 	var out RelationPage
-	err := local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
+	err := s.transaction(ctx, func(tx *sql.Tx) error {
 		if target.Owner == RecordResourceOwner {
 			if err := validateInternalTargets(ctx, tx, owner, []protocol.ResourceRef{target}); err != nil {
 				return err

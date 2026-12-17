@@ -63,23 +63,27 @@ type CollectionSchema struct {
 }
 
 const (
-	FieldText        FieldKind = "text"
-	FieldNumber      FieldKind = "number"
-	FieldCheckbox    FieldKind = "checkbox"
-	FieldDate        FieldKind = "date"
-	FieldReference   FieldKind = "reference"
-	FieldLongText    FieldKind = "longtext"
-	FieldDateTime    FieldKind = "datetime"
-	FieldEmail       FieldKind = "email"
-	FieldPhone       FieldKind = "phone"
-	FieldSelect      FieldKind = "select"
-	FieldMultiSelect FieldKind = "multiselect"
-	FieldCurrency    FieldKind = "currency"
-	FieldJSON        FieldKind = "json"
-	FieldColor       FieldKind = "color"
-	FieldLocation    FieldKind = "location"
-	FieldFile        FieldKind = "file"
-	FieldMultiFile   FieldKind = "multifile"
+	FieldInteger        FieldKind = "integer"
+	FieldURL            FieldKind = "url"
+	FieldDuration       FieldKind = "duration"
+	FieldMultiReference FieldKind = "multireference"
+	FieldText           FieldKind = "text"
+	FieldNumber         FieldKind = "number"
+	FieldCheckbox       FieldKind = "checkbox"
+	FieldDate           FieldKind = "date"
+	FieldReference      FieldKind = "reference"
+	FieldLongText       FieldKind = "longtext"
+	FieldDateTime       FieldKind = "datetime"
+	FieldEmail          FieldKind = "email"
+	FieldPhone          FieldKind = "phone"
+	FieldSelect         FieldKind = "select"
+	FieldMultiSelect    FieldKind = "multiselect"
+	FieldCurrency       FieldKind = "currency"
+	FieldJSON           FieldKind = "json"
+	FieldColor          FieldKind = "color"
+	FieldLocation       FieldKind = "location"
+	FieldFile           FieldKind = "file"
+	FieldMultiFile      FieldKind = "multifile"
 )
 
 type FieldType struct {
@@ -187,24 +191,33 @@ type RelationPage struct {
 	NextOffset *int             `json:"nextOffset,omitempty"`
 }
 
+type Expression struct {
+	Op      string          `json:"op"`
+	FieldID string          `json:"fieldId,omitempty"`
+	Value   json.RawMessage `json:"value,omitempty"`
+	Args    []Expression    `json:"args,omitempty"`
+}
+
 type ComputedSpec struct {
-	ID               string   `json:"id"`
-	Name             string   `json:"name"`
-	Kind             string   `json:"kind"`
-	Operation        string   `json:"operation"`
-	Fields           []string `json:"fields,omitempty"`
-	SourceCollection string   `json:"sourceCollection,omitempty"`
-	RelationField    string   `json:"relationField,omitempty"`
-	ValueField       string   `json:"valueField,omitempty"`
+	Direction        string      `json:"direction,omitempty"`
+	Expression       *Expression `json:"expression,omitempty"`
+	ID               string      `json:"id"`
+	Name             string      `json:"name"`
+	Kind             string      `json:"kind"`
+	Operation        string      `json:"operation,omitempty"`
+	SourceCollection string      `json:"sourceCollection,omitempty"`
+	RelationField    string      `json:"relationField,omitempty"`
+	ValueField       string      `json:"valueField,omitempty"`
 }
 
 type ComputedValue struct {
-	Definition ComputedSpec `json:"definition"`
-	Valid      bool         `json:"valid"`
-	Value      *float64     `json:"value"`
+	Definition ComputedSpec    `json:"definition"`
+	Valid      bool            `json:"valid"`
+	Value      json.RawMessage `json:"value"`
 }
 
 type ChangeEvent struct {
+	Actor         string   `json:"actor,omitempty"`
 	Sequence      int64    `json:"sequence"`
 	TransactionID string   `json:"transactionId"`
 	CollectionID  string   `json:"collectionId"`
@@ -216,9 +229,11 @@ type ChangeEvent struct {
 }
 
 type ChangePage struct {
-	Items []ChangeEvent `json:"items"`
-	Next  int64         `json:"next"`
-	More  bool          `json:"more"`
+	PrunedThrough int64         `json:"prunedThrough"`
+	ResetRequired bool          `json:"resetRequired"`
+	Items         []ChangeEvent `json:"items"`
+	Next          int64         `json:"next"`
+	More          bool          `json:"more"`
 }
 
 type ChangeQuery struct {

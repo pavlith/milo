@@ -25,6 +25,7 @@ const (
 	TaskEvent          = "milo:task-changed"
 	NotifyEvent        = "milo:notification-changed"
 	LoggerEvent        = "milo:log-changed"
+	DataEvent          = "milo:data-changed"
 	SettingsEvent      = "milo:settings-changed"
 )
 
@@ -75,7 +76,7 @@ func New(paths core.Paths, console *slog.Logger, dispatch func(string, any)) (*M
 		if !filepath.IsAbs(paths.Data) {
 			return nil, errors.New("system data path must be absolute")
 		}
-		catalog = data.New(filepath.Join(paths.Data, "data"))
+		catalog = data.New(filepath.Join(paths.Data, "data"), func() { dispatch(DataEvent, true) })
 		if err := manager.Register(catalog.Definition()); err != nil {
 			return nil, err
 		}

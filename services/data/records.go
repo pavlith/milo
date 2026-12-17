@@ -30,7 +30,7 @@ func (s *Service) recordTransaction(ctx context.Context, owner, collectionID str
 	if !s.running() {
 		return ErrUnavailable
 	}
-	return local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
+	return s.transaction(ctx, func(tx *sql.Tx) error {
 		schema, err := schemaInTx(ctx, tx, owner, collectionID)
 		if err != nil {
 			return err

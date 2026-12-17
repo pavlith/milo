@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net/mail"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -26,6 +27,7 @@ type FieldType = dataapi.FieldType
 
 // One registry controls both schema validation and physical storage.
 var fieldTypes = []FieldType{
+	{Kind: FieldInteger, SQLite: "INTEGER"}, {Kind: FieldDuration, SQLite: "INTEGER"}, {Kind: FieldURL, SQLite: "TEXT"}, {Kind: FieldMultiReference, SQLite: "TEXT"},
 	{Kind: FieldText, SQLite: "TEXT", Options: false}, {Kind: FieldNumber, SQLite: "REAL", Options: false},
 	{Kind: FieldCheckbox, SQLite: "INTEGER", Options: false}, {Kind: FieldDate, SQLite: "TEXT", Options: false},
 	{Kind: FieldReference, SQLite: "TEXT", Options: false}, {Kind: FieldLongText, SQLite: "TEXT", Options: false},
@@ -104,7 +106,7 @@ func EncodeValue(field Field, raw json.RawMessage) (any, error) {
 			return fail()
 		}
 		return n, nil
-	case FieldCurrency:
+	case FieldCurrency, FieldInteger, FieldDuration:
 		// Currency is an integer count of minor units; never a binary float.
 		var n int64
 		if json.Unmarshal(raw, &n) != nil || n < -9007199254740991 || n > 9007199254740991 {
@@ -126,7 +128,7 @@ func EncodeValue(field Field, raw json.RawMessage) (any, error) {
 			return fail()
 		}
 		return out.String(), nil
-	case FieldMultiSelect, FieldMultiFile:
+	case FieldMultiSelect, FieldMultiFile, FieldMultiReference:
 		var items []*string
 		if json.Unmarshal(raw, &items) != nil || len(items) > MaxOptions {
 			return fail()
@@ -200,6 +202,11 @@ func EncodeValue(field Field, raw json.RawMessage) (any, error) {
 			if !hasOption(field, v) {
 				return fail()
 			}
+		case FieldURL:
+			u, err := url.Parse(v)
+			if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil {
+				return fail()
+			}
 		case FieldReference, FieldFile:
 			if err := validateFieldReference(field, v); err != nil {
 				return fail()
@@ -234,7 +241,7 @@ func DecodeValue(field Field, stored any) (json.RawMessage, error) {
 			default:
 				return nil, ErrValue
 			}
-		} else if field.Kind == FieldCurrency || field.Kind == FieldNumber {
+		} else if (field.Kind == FieldCurrency || field.Kind == FieldInteger || field.Kind == FieldDuration) || field.Kind == FieldNumber {
 			raw = []byte(strconv.FormatInt(v, 10))
 		} else {
 			return nil, ErrValue
@@ -246,9 +253,9 @@ func DecodeValue(field Field, stored any) (json.RawMessage, error) {
 		raw, err = json.Marshal(v)
 	case string:
 		switch field.Kind {
-		case FieldJSON, FieldMultiSelect, FieldMultiFile, FieldLocation:
+		case FieldJSON, FieldMultiSelect, FieldMultiFile, FieldMultiReference, FieldLocation:
 			raw = []byte(v)
-		case FieldText, FieldLongText, FieldDate, FieldDateTime, FieldEmail, FieldPhone, FieldSelect, FieldReference, FieldFile, FieldColor:
+		case FieldURL, FieldText, FieldLongText, FieldDate, FieldDateTime, FieldEmail, FieldPhone, FieldSelect, FieldReference, FieldFile, FieldColor:
 			raw, err = json.Marshal(v)
 		default:
 			return nil, ErrValue
@@ -303,7 +310,7 @@ func validateFieldConfig(field Field) error {
 			return ErrInvalid
 		}
 	}
-	if (len(c.AllowedOwners) > 0 || len(c.AllowedTypes) > 0) && field.Kind != FieldReference && field.Kind != FieldFile && field.Kind != FieldMultiFile {
+	if (len(c.AllowedOwners) > 0 || len(c.AllowedTypes) > 0) && field.Kind != FieldReference && field.Kind != FieldFile && field.Kind != FieldMultiFile && field.Kind != FieldMultiReference {
 		return ErrInvalid
 	}
 	for _, owner := range c.AllowedOwners {

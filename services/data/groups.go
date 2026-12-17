@@ -2,6 +2,7 @@ package data
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"time"
 
@@ -25,16 +26,22 @@ func (s *Service) CreateGroup(ctx context.Context, owner, id, name string) (Grou
 		return Group{}, ErrUnavailable
 	}
 	now := time.Now().UnixMilli()
-	result, err := s.db.ExecContext(ctx, "INSERT INTO data_groups(id,owner,name,name_key,created) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING", id, owner, name, strings.ToLower(name), now)
+	err := s.transaction(ctx, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx, "INSERT INTO data_groups(id,owner,name,name_key,created) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING", id, owner, name, strings.ToLower(name), now)
+		if err != nil {
+			return err
+		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return ErrConflict
+		}
+		return catalogChange(ctx, tx, owner, "", "group.create", 1)
+	})
 	if err != nil {
 		return Group{}, err
-	}
-	n, err := result.RowsAffected()
-	if err != nil {
-		return Group{}, err
-	}
-	if n != 1 {
-		return Group{}, ErrConflict
 	}
 	return Group{ID: id, Owner: owner, Name: name, Created: now}, nil
 }
