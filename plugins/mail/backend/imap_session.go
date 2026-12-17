@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"net"
 	"strconv"
 	"time"
 
+	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 )
 
@@ -38,6 +40,10 @@ func openIMAPSessionWithHandler(ctx context.Context, config IMAPConfig, password
 	})
 	if err := secure.HandshakeContext(ctx); err != nil {
 		closeTransport()
+		var verification *tls.CertificateVerificationError
+		if errors.As(err, &verification) {
+			return nil, nil, errors.Join(ErrIMAPConnection, errIMAPTLSVerification)
+		}
 		return nil, nil, ErrIMAPConnection
 	}
 	client := imapclient.New(secure, &imapclient.Options{UnilateralDataHandler: handler})
@@ -51,7 +57,24 @@ func openIMAPSessionWithHandler(ctx context.Context, config IMAPConfig, password
 	}
 	if err := client.Login(config.Username, password).Wait(); err != nil {
 		closeSession()
-		return nil, nil, ErrIMAPLogin
+		return nil, nil, classifyLoginFailure(err)
 	}
 	return client, closeSession, nil
+}
+
+ // Preserve the public error categories without exposing server response text.
+func classifyLoginFailure(err error) error {
+	var response *imap.Error
+	if errors.As(err, &response) {
+		switch response.Code {
+		case imap.ResponseCodeAuthenticationFailed, imap.ResponseCodeAuthorizationFailed,
+			imap.ResponseCodeExpired, imap.ResponseCodePrivacyRequired, imap.ResponseCodeNoPerm:
+			return ErrIMAPLogin
+		case "":
+			if response.Type == imap.StatusResponseTypeNo {
+				return ErrIMAPLogin
+			}
+		}
+	}
+	return ErrIMAPConnection
 }

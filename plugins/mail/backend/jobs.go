@@ -23,6 +23,7 @@ type accountJob struct {
 	ErrorKey  string `json:"errorKey,omitempty"`
 	FolderID  string `json:"folderId,omitempty"`
 	Background *backgroundSyncStatus `json:"background,omitempty"`
+	SyncHealth []accountSyncHealth `json:"syncHealth,omitempty"`
 }
 
 // Account operations can outlive an action RPC. Their lifetime belongs to the
@@ -45,11 +46,14 @@ type accountJobs struct {
 	idlePending map[string]uint64
 	idleSequence uint64
 	idleWake chan struct{}
+	retries map[syncRetryKey]syncRetryState
+	blockedAccounts map[string]syncRetryState
+	syncSuccess map[string]int64
 }
 
 func newAccountJobs(credentials CredentialStore) *accountJobs {
 	lifetime, stop := context.WithCancel(context.Background())
-	return &accountJobs{credentials: credentials, lifetime: lifetime, stop: stop, idleWake: make(chan struct{}, 1), idleWatchers: make(map[string]*idleWatcher), idlePending: make(map[string]uint64)}
+	return &accountJobs{credentials: credentials, lifetime: lifetime, stop: stop, idleWake: make(chan struct{}, 1), idleWatchers: make(map[string]*idleWatcher), idlePending: make(map[string]uint64), retries: make(map[syncRetryKey]syncRetryState), blockedAccounts: make(map[string]syncRetryState), syncSuccess: make(map[string]int64)}
 }
 
 func (j *accountJobs) snapshot() accountJob {
@@ -58,6 +62,7 @@ func (j *accountJobs) snapshot() accountJob {
 	job := j.job
 	job.Revision = j.revision
 	job.Background = j.backgroundStatus
+	job.SyncHealth = j.healthSnapshotLocked()
 	return job
 }
 
@@ -150,7 +155,9 @@ func (j *accountJobs) action(current func() (*Store, error), kind string) func(c
 				store.imapPool.invalidate(account)
 				return "", nil
 			default:
-				if err := store.syncMailbox(ctx, account, args["folder"], j.credentials, nil); err != nil {
+				err := store.syncMailbox(ctx, account, args["folder"], j.credentials, nil)
+				j.recordManualSync(ctx, account, args["folder"], err)
+				if err != nil {
 					return "", err
 				}
 				if args["folder"] != "" {
@@ -250,9 +257,9 @@ func (j *accountJobs) start(id, kind, account string, run func(context.Context) 
 	var idleDone chan struct{}
 	if kind == "update" || kind == "password" {
 		if watcher := j.idleWatchers[account]; watcher != nil {
+			watcher.retired = true
 			watcher.cancel()
 			idleDone = watcher.done
-			delete(j.idleWatchers, account)
 		}
 		delete(j.idlePending, account)
 	}
@@ -297,6 +304,10 @@ func (j *accountJobs) start(id, kind, account string, run func(context.Context) 
 		j.job = accountJob{ID: id, Kind: kind, AccountID: account, State: state, Error: message, ErrorKey: key, FolderID: folder}
 		if state == "done" || kind == "send" {
 			j.revision++
+		}
+		if state == "done" && (kind == "update" || kind == "password") {
+			j.resetAccountRetryLocked(account)
+			j.queueSyncLocked(account)
 		}
 		j.cancel = nil
 	}()

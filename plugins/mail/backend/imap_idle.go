@@ -14,8 +14,6 @@ const (
 	maxIdleWatchers = 8
 	idleWatchDuration = 10 * time.Minute
 	idleSetupTimeout = 20 * time.Second
-	idleRetryDelay = time.Minute
-	idleUnsupportedDelay = 10 * time.Minute
 )
 
 var errIdleUnsupported = errors.New("IMAP IDLE unavailable")
@@ -24,7 +22,8 @@ type idleWatcher struct {
 	config IMAPConfig
 	cancel context.CancelFunc
 	done chan struct{}
-	retryAt time.Time // published by closing done
+	retired bool // protected by accountJobs.mu
+	connected bool // protected by accountJobs.mu
 }
 
 // Watch on a dedicated, read-only connection. Callbacks do not perform DB
@@ -88,7 +87,18 @@ func watchIMAPIdle(ctx context.Context, config IMAPConfig, password string, root
 func (j *accountJobs) signalIdle(account string, watcher *idleWatcher) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if j.lifetime.Err() != nil || j.idleWatchers[account] != watcher {
+	if j.lifetime.Err() != nil || j.idleWatchers[account] != watcher || watcher.retired {
+		return
+	}
+	if !watcher.connected {
+		watcher.connected = true
+		j.recordRetryLocked(syncRetryKey{account: account, idle: true}, nil, time.Now(), false)
+	}
+	j.queueSyncLocked(account)
+}
+
+func (j *accountJobs) queueSyncLocked(account string) {
+	if account == "" || j.lifetime.Err() != nil {
 		return
 	}
 	j.idleSequence++
@@ -190,15 +200,16 @@ func (j *accountJobs) refreshIdleWatchers(candidates []idleCandidate) {
 	now := time.Now()
 	for account, watcher := range j.idleWatchers {
 		config, exists := valid[account]
-		if !exists || config != watcher.config {
+		if !exists || config != watcher.config || j.blockedAccounts[account].permanent {
+			watcher.retired = true
 			watcher.cancel()
-			delete(j.idlePending, account)
+			if !exists || config != watcher.config {
+				delete(j.idlePending, account)
+			}
 		}
 		select {
 		case <-watcher.done:
-			if !exists || config != watcher.config || !now.Before(watcher.retryAt) {
-				delete(j.idleWatchers, account)
-			}
+			delete(j.idleWatchers, account)
 		default:
 			active++
 		}
@@ -207,7 +218,7 @@ func (j *accountJobs) refreshIdleWatchers(candidates []idleCandidate) {
 		if active >= maxIdleWatchers {
 			break
 		}
-		if j.idleWatchers[c.account] != nil {
+		if j.idleWatchers[c.account] != nil || !j.retryAllowedLocked(syncRetryKey{account: c.account, idle: true}, now) {
 			continue
 		}
 		ctx, cancel := context.WithCancel(j.lifetime)
@@ -227,13 +238,12 @@ func (j *accountJobs) refreshIdleWatchers(candidates []idleCandidate) {
 			} else {
 				err = ErrCredentialUnavailable
 			}
-			delay := idleRetryDelay
-			if errors.Is(err, errIdleUnsupported) {
-				delay = idleUnsupportedDelay
-			} else if err == nil {
-				delay = schedulerTick
+			j.mu.Lock()
+			if j.idleWatchers[c.account] == w && !w.retired && ctx.Err() == nil {
+				j.recordRetryLocked(syncRetryKey{account: c.account, idle: true}, err, time.Now(), false)
 			}
-			w.retryAt = time.Now().Add(delay)
+			w.connected = false
+			j.mu.Unlock()
 		}(c, watcher)
 	}
 }

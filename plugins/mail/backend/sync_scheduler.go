@@ -12,7 +12,6 @@ const (
 	schedulerTick = 5 * time.Second
 	inboxSyncInterval = time.Minute
 	folderSyncInterval = 5 * time.Minute
-	backgroundFailureDelay = time.Minute
 )
 
 type syncTarget struct {
@@ -84,9 +83,6 @@ func (j *accountJobs) startScheduler(store *Store) {
 		defer close(done)
 		ticker := time.NewTicker(schedulerTick)
 		defer ticker.Stop()
-		// In-memory account cooldown avoids a failing server or locked
-		// credential store monopolizing all subsequent scheduler ticks.
-		cooldown := make(map[string]time.Time)
 		for {
 			select {
 			case <-j.lifetime.Done():
@@ -95,11 +91,6 @@ func (j *accountJobs) startScheduler(store *Store) {
 			case <-j.idleWake:
 			}
 			now := time.Now()
-			for account, until := range cooldown {
-				if !now.Before(until) {
-					delete(cooldown, account)
-				}
-			}
 			targets, err := store.dueSyncTargets(j.lifetime, now)
 			if err != nil {
 				continue
@@ -118,7 +109,7 @@ func (j *accountJobs) startScheduler(store *Store) {
 			}
 			targets = append(urgent, targets...)
 			for _, target := range targets {
-				if _, blocked := cooldown[target.account]; blocked {
+				if !j.retryAllowed(syncRetryKey{account: target.account, folder: target.folder}, now) {
 					continue
 				}
 				started, err := j.runBackground(target, func(ctx context.Context) error {
@@ -126,9 +117,6 @@ func (j *accountJobs) startScheduler(store *Store) {
 				})
 				if started && err == nil && target.folder == "" {
 					j.ackIdle(target.account, pending[target.account])
-				}
-				if started && err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, ErrIMAPSyncRunning) {
-					cooldown[target.account] = time.Now().Add(backgroundFailureDelay)
 				}
 				// Exactly one bounded sync per tick. A foreground action
 				// reserving the job slot prevents any new background lease.
@@ -143,7 +131,8 @@ func (j *accountJobs) startScheduler(store *Store) {
 // successful transaction without treating automatic work as a manual action.
 func (j *accountJobs) runBackground(target syncTarget, run func(context.Context) error) (bool, error) {
 	j.mu.Lock()
-	if j.lifetime.Err() != nil || j.cancel != nil || j.backgroundCancel != nil {
+	if j.lifetime.Err() != nil || j.cancel != nil || j.backgroundCancel != nil ||
+		!j.retryAllowedLocked(syncRetryKey{account: target.account, folder: target.folder}, time.Now()) {
 		j.mu.Unlock()
 		return false, nil
 	}
@@ -166,8 +155,12 @@ func (j *accountJobs) runBackground(target syncTarget, run func(context.Context)
 			key = "timedOut"
 		}
 	}
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) && err != nil {
+		err = context.DeadlineExceeded
+	}
 	cancel()
 	j.mu.Lock()
+	j.recordRetryLocked(syncRetryKey{account: target.account, folder: target.folder}, err, time.Now(), false)
 	j.backgroundStatus = &backgroundSyncStatus{AccountID: target.account, FolderID: target.folder, State: state, ErrorKey: key}
 	if err == nil {
 		j.revision++

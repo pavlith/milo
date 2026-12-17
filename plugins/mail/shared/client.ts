@@ -61,6 +61,21 @@ export function draftArgs(draft: Draft): Record<string,string> {
     return actionJSON(draft, "part");
 }
 
+export interface SyncFailure {
+    folderId?: string;
+    channel: "account" | "sync" | "idle";
+    state: "blocked" | "retrying" | "polling";
+    errorKey?: string;
+    attempts: number;
+    retryAt?: number;
+}
+export interface AccountSyncHealth {
+    accountId: string;
+    lastSuccess?: number;
+    idleState: "polling" | "connected" | "retrying" | "blocked";
+    failures?: SyncFailure[];
+}
+
 export interface Status {
     id?: string;
     kind?: "add" | "update" | "password" | "sync" | "seen" | "favorite" | "move" | "smtp" | "send";
@@ -70,6 +85,8 @@ export interface Status {
     errorKey?: string;
     revision: number;
     folderId?: string;
+    background?: { accountId: string; folderId?: string; state: "running" | "done" | "failed" | "cancelled"; errorKey?: string };
+    syncHealth?: AccountSyncHealth[];
 }
 
 export type Operation = NonNullable<Status["kind"]>;
