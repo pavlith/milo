@@ -13,7 +13,7 @@
     import ArrowUp from "@lucide/svelte/icons/arrow-up";
     import Trash from "@lucide/svelte/icons/trash-2";
     import { translator, type Locale } from "./i18n";
-    import { validTreeTitle, type DocumentClient, type TreeEntry, type TreeKind, type Ref } from "./client";
+    import { validTreeTitle, type DocumentClient, type TreeEntry, type TreeKind, type Ref, type PageShortcut } from "./client";
     import PageTree from "./page-tree.svelte";
 
     let { client, locale, active, onDataChanged, onRefresh, onChanged }: {
@@ -24,6 +24,16 @@
     } = $props();
     let t = $derived(translator(locale));
     let version = $state(0);
+    let shortcuts = $state.raw<{ favorite: PageShortcut[]; recent: PageShortcut[]; draft: PageShortcut[] }>({favorite:[],recent:[],draft:[]});
+    const shortcutKinds = ["favorite","recent","draft"] as const;
+    $effect(() => {
+        void version;
+        const request = new AbortController();
+        void Promise.all(shortcutKinds.map(kind => client.pageShortcuts(kind, request.signal))).then(([favorite,recent,draft]) => {
+            if (!request.signal.aborted) shortcuts = {favorite,recent,draft};
+        }).catch(() => { if (!request.signal.aborted) failed = true; });
+        return () => request.abort();
+    });
     let expanded = $state.raw<ReadonlySet<string>>(new Set());
     let reveal = $state.raw<readonly string[]>([]);
     let selected = $state("");
@@ -136,6 +146,16 @@
 </script>
 
 <PrimarySidebar standalone aria-label={t("title")} aria-busy={busy}>
+    {#each shortcutKinds as kind}
+        {#if shortcuts[kind].length}
+            <details open={kind !== "recent"}>
+                <summary class="shortcut-title">{t(kind === "favorite" ? "pageFavorites" : kind === "recent" ? "pageRecent" : "pageDrafts")}</summary>
+                {#each shortcuts[kind] as item (item.id)}
+                    <button class="shortcut-item" class:active={active === item.id} onclick={() => void open(kind === "draft" ? "new:" + item.id : item.id)}>{item.title}</button>
+                {/each}
+            </details>
+        {/if}
+    {/each}
     <div use:treeKeyboard={false}>
         <PageTree {client} {locale} parent="" {active} {selected} {expanded} {reveal} {version} {toggle} {select} {actions} {move} />
     </div>
@@ -163,3 +183,9 @@
         </ModalForm>
     </ModalDialog>
 </Dialog.Root>
+
+<style>
+    .shortcut-title { padding: var(--milo-space-2); color: var(--muted-foreground); font-size: .8rem; cursor: pointer; }
+    .shortcut-item { display: block; width: 100%; padding: var(--milo-space-1) var(--milo-space-3); text-align: start; overflow-wrap: anywhere; border-radius: var(--radius); }
+    .shortcut-item:hover, .shortcut-item.active { background: var(--accent); }
+</style>

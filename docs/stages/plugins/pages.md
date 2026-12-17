@@ -186,3 +186,15 @@ Pages schedules its existing staged, revision-checked save after 1.5 seconds of 
 Save-time block IDs are assigned in a validated, non-history ProseMirror attribute transaction rather than by replacing editor content. This keeps the editor instance, positions and undo history intact during ordinary saves. The backend remains authoritative for revisions and block reservations. Tests exercise identity allocation, collision rejection, undo and redo.
 
 Scope: this initial implementation uses the existing brief read-only save interval. Persistent crash recovery and conflict-copy UX are the next separate increment; no draft recovery after process termination is claimed.
+
+### P02a.2–P02i — Page experience (verification pending)
+
+- P02a.2: bounded SQLite recovery checkpoints use existing chunked, checksum-verified transfers, separate from saved document revisions and Knowledge. A checkpoint is committed before saving; token compare-and-swap prevents blind replacement or stale cleanup. Up to 32 checkpoints (1 MiB per body), discoverable from the sidebar after restart. Recovery starts only after the checkpoint finishes; edits made before that are not crash durable.
+- P02a.3: explicit restore for matching revision, discard or copy to a new page with fresh block identities for conflicts/locked pages. Normal revision checks remain authoritative. Failed saves stop autosave; reload reconciles ambiguous replies. No automatic merge.
+- P02b/c: labeled ancestor breadcrumbs and inline page title, using the existing tree and save flow.
+- P02d: text/emoji icon and a Drive resource cover using the existing bounded raster preview. No remote URL fetch, separate image store or imported icon catalog.
+- P02e: persistent favorite/recent shortcuts and recovery drafts, bounded sidebar lists.
+- P02f/g: page options menu, page link, layout width, smaller body text and edit lock; SQL trigger prevents content changes to a locked page (including block moves). Hierarchy/metadata actions remain separate.
+- P02h/i: revision-aware duplication with fresh block IDs and sibling parent, explicit move-to-page/root, nested page creation; existing sidebar drag-and-drop supports folders and pages. Duplicate shares referenced resources/collection definitions, does not recursively copy children or rewrite internal reference targets.
+
+One migration adds page options and recovery storage. No new dependencies. Native UI acceptance and CI verification remain pending.

@@ -7,11 +7,12 @@
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
     import { Toolbar } from "@milo-platform/ui/toolbar";
+    import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@milo-platform/ui/dropdown-menu";
     import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
     import { TextEditor } from "@milo-platform/editor/rich-text";
     import { checkedContent } from "@milo-platform/editor/schema";
-    import { emptyDocument, type RichDocument } from "@milo-platform/editor/document";
-    import { documentResource, owner, type DocumentClient, type Ref } from "./client";
+    import { emptyDocument, type RichDocument, type Node } from "@milo-platform/editor/document";
+    import { documentResource, owner, type DocumentClient, type Ref, type PageContext, type PageOptions, type RecoveryDraft } from "./client";
     import { referenceProviderKey, parseReferenceProvider, type ReferenceProviderKey } from "@milo-platform/plugin-ui/integrations";
     import { ResourceLink, ResourcePicker, type ResourcePickerSelection } from "@milo-platform/view/resources";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
@@ -60,6 +61,105 @@
     let busy = $state(false);
     let embedDrafts = $state(0);
     let blocked = $state(false);
+    let experience = $state.raw<PageContext | null>(null);
+    let recovery = $state.raw<RecoveryDraft | null>(null);
+    let checkpointToken = "";
+    let experienceFailed = $state(false);
+    let coverPicker = $state(false);
+    let pageMove = $state(false);
+    let editIcon = $state(false);
+    let iconDraft = $state("");
+    let copyFailed = $state(false);
+    let locked = $derived(!!experience?.options.locked);
+    let recoveryConflict = $derived(!!recovery && (!ref || recovery.revision !== ref.revision || locked));
+    let cleanPage = $derived(!!ref?.revision && !dirty && !blocked && !busy && !embedDrafts && !recovery);
+    async function refreshExperience(signal?: AbortSignal) {
+        const id = ref?.id;
+        if (!id || !ref?.revision) { experience = null; return; }
+        try {
+            const value = await client.pageContext(id, signal);
+            if (alive && !signal?.aborted && ref?.id === id) experience = value;
+        } catch { if (alive && !signal?.aborted) experienceFailed = true; }
+    }
+    async function options(changes: Partial<PageOptions>) {
+        if (!ref?.revision || !experience || busy || recovery || (changes.locked === true && !cleanPage)) return;
+        busy = true;
+        experienceFailed = false;
+        try {
+            await client.setPageOptions(ref.id, { ...experience.options, ...changes });
+            await refreshExperience();
+            onChanged();
+        } catch { experienceFailed = true; await refreshExperience(); }
+        finally { if (alive) busy = false; }
+    }
+    async function copyPageLink() {
+        if (!ref?.revision) return;
+        try { await navigator.clipboard.writeText(`milo://${owner}/document/${ref.id}`); copyFailed = false; }
+        catch { copyFailed = true; }
+    }
+    async function pageAction(kind: "duplicate" | "child" | "move", destination = "") {
+        if (!cleanPage || !ref || !experience) return;
+        busy = true;
+        experienceFailed = false;
+        try {
+            let created: string | undefined;
+            if (kind === "duplicate") created = await client.duplicatePage(ref, title);
+            else if (kind === "child") created = await client.createTreeEntry("page", ref.id, t("untitled"));
+            else await client.moveTreeEntry({ id: ref.id, revision: experience.treeRevision }, destination);
+            pageMove = false;
+            await refreshExperience();
+            onChanged();
+            if (created) await client.open(created);
+        } catch { experienceFailed = true; }
+        finally { if (alive) busy = false; }
+    }
+    async function clearRecovery() {
+        if (!recovery || busy) return;
+        const draft = recovery;
+        busy = true;
+        experienceFailed = false;
+        try {
+            await client.discardDraft({ id: draft.id, token: draft.token });
+            checkpointToken = "";
+            recovery = null;
+            onChanged();
+        } catch { experienceFailed = true; }
+        finally { if (alive) busy = false; }
+    }
+    function restoreRecovery() {
+        if (!recovery || recoveryConflict || busy || !ref) return;
+        try {
+            const body = checkedContent(recovery.content) as RichDocument["content"];
+            checkpointToken = recovery.token;
+            title = recovery.title;
+            content = { version: 1, content: body };
+            recovery = null;
+            blocked = false;
+        } catch { experienceFailed = true; }
+    }
+    async function copyRecovery() {
+        if (!recovery || busy) return;
+        const draft = recovery;
+        busy = true;
+        experienceFailed = false;
+        try {
+            const body = structuredClone(draft.content);
+            function clear(node: Node) {
+                if (node.attrs) delete node.attrs.blockId;
+                node.content?.forEach(clear);
+            }
+            clear(body.content);
+            checkedContent(body);
+            const id = resourceID();
+            await client.save({ id, revision: 0 }, draft.title, body);
+            await client.discardDraft({ id: draft.id, token: draft.token });
+            checkpointToken = "";
+            recovery = null;
+            onChanged();
+            await client.open(id);
+        } catch { experienceFailed = true; }
+        finally { if (alive) busy = false; }
+    }
     let movePicker = $state<string>();
     let status = $state<"moveBlockFailed" | "missing" | "failed" | "unsupported" | "saveFailed" | "deleteFailed" | "saved">();
     let scope: AbortController | undefined;
@@ -167,7 +267,7 @@
     let dirty = $derived(!!ref && (ref.revision === 0 || JSON.stringify([title, content]) !== original));
     let canSave = $derived(dirty || hasUnassignedBlocks(content));
     const autosaveDelay = 1500;
-    let canMoveBlock = $derived(!!ref?.revision && !dirty && !busy && !embedDrafts && !blocked);
+    let canMoveBlock = $derived(!!ref?.revision && !dirty && !busy && !embedDrafts && !blocked && !locked && !recovery);
 
     function selectMoveTarget(blockId: string) {
         if (!canMoveBlock) return;
@@ -203,18 +303,18 @@
     }
 
     let validTitle = $derived(!!title.trim() && new TextEncoder().encode(title.trim()).length <= 220 && !/\p{Cc}/u.test(title));
-    $effect(() => onDirty(dirty || busy || embedDrafts > 0));
+    $effect(() => onDirty(dirty || busy || embedDrafts > 0 || !!recovery));
 
     // Do not create an untouched new page just because revision is zero.
     // Any actual title/body edit restarts this debounce. Use the same save
     // operation and revision checks as the explicit Save button.
     $effect(() => {
         if (!ref || loading || busy || blocked || embedDrafts || !validTitle || !editorReady ||
-            !textEditor || pickerOpen || movePicker || referenceBusy || JSON.stringify([title, content]) === original) return;
+            !textEditor || pickerOpen || movePicker || referenceBusy || locked || recovery || coverPicker || pageMove || editIcon || JSON.stringify([title, content]) === original) return;
         let timer: ReturnType<typeof setTimeout>;
         let stopped = false;
         function attempt() {
-            if (stopped || !alive || loading || busy || blocked || embedDrafts || !validTitle || pickerOpen || movePicker || referenceBusy) return;
+            if (stopped || !alive || loading || busy || blocked || embedDrafts || !validTitle || pickerOpen || movePicker || referenceBusy || locked || recovery || coverPicker || pageMove || editIcon) return;
             if (!textEditor?.autosaveReady()) {
                 timer = setTimeout(attempt, autosaveDelay);
                 return;
@@ -261,10 +361,14 @@
         editorReady = false;
         status = undefined;
         blocked = false;
+        experience = null;
+        recovery = null;
+        checkpointToken = "";
         try {
             const target = documentResource(currentResource);
             if (!target) { ref = undefined; status = "missing"; return; }
             const stored = await client.read(target.id, request.signal);
+            const draft = await client.recoverDraft(target.id, request.signal);
             if (!alive || request.signal.aborted) return;
             if (stored) {
                 persisted = true;
@@ -272,16 +376,26 @@
                     const normalized = checkedContent(stored.content) as RichDocument["content"];
                     assign({ id: stored.id, revision: stored.revision }, stored.title, {version: 1, content: normalized});
                     await canonicalize(stored.id);
+                    await client.visitPage(stored.id).catch(() => {});
+                    await refreshExperience(request.signal);
+                    if (alive && !request.signal.aborted) onChanged();
                 } catch { ref = undefined; status = "unsupported"; }
-            } else if (target.fresh && !persisted) {
+            } else if ((target.fresh && !persisted) || draft?.revision === 0) {
                 assign({ id: target.id, revision: 0 }, t("untitled"), emptyDocument());
             } else { ref = undefined; status = "missing"; }
+            if (draft && alive && !request.signal.aborted) {
+                // A commit may have succeeded before its response or cleanup.
+                const candidate = checkedContent(draft.content);
+                if (stored && stored.title === draft.title && original === JSON.stringify([draft.title, {version: 1, content: candidate}])) {
+                    await client.discardDraft({ id: draft.id, token: draft.token });
+                } else recovery = draft;
+            }
         } catch { if (alive && !request.signal.aborted) { ref = undefined; status = "failed"; } }
         finally { if (scope === request && alive) loading = false; }
     }
 
     async function save() {
-        if (!ref || busy || embedDrafts || blocked || !canSave || !validTitle || !editorReady || !textEditor) return;
+        if (!ref || busy || embedDrafts || blocked || !canSave || !validTitle || !editorReady || !textEditor || locked || recovery) return;
         const expected = ref;
         const name = title.trim();
         let body: RichDocument;
@@ -294,19 +408,22 @@
         const request = new AbortController();
         scope = request;
         try {
+            checkpointToken = await client.checkpoint(expected, name, body, checkpointToken, request.signal);
             await client.save(expected, name, body, request.signal);
             if (!alive || request.signal.aborted) return;
             persisted = true;
             assign({ id: expected.id, revision: expected.revision + 1 }, name, body);
             status = "saved";
             await canonicalize(expected.id);
+            await client.discardDraft({id: expected.id, token: checkpointToken}).then(() => { checkpointToken = ""; }).catch(() => {});
+            if (expected.revision === 0) { await client.visitPage(expected.id).catch(() => {}); await refreshExperience(request.signal); }
             if (alive && !request.signal.aborted) onChanged();
         } catch {
             if (alive && !request.signal.aborted) { status = "saveFailed"; blocked = true; }
         } finally { if (alive) busy = false; }
     }
     async function remove() {
-        if (!ref || ref.revision < 1 || busy || embedDrafts || blocked) return;
+        if (!ref || ref.revision < 1 || busy || embedDrafts || blocked || locked || recovery) return;
         busy = true;
         try {
             await client.remove(ref);
@@ -363,23 +480,82 @@
     onMount(() => {
         const stopAnchor = onResourceAnchor((value, acknowledge) => { pendingAnchor = { value, acknowledge }; });
         void untrack(load);
-        return () => { alive = false; stopAnchor(); scope?.abort(); referenceScope?.abort(); };
+        const stopData = onDataChanged(() => { if (!busy && !loading) void refreshExperience(); });
+        return () => { alive = false; stopAnchor(); stopData(); scope?.abort(); referenceScope?.abort(); };
     });
 </script>
 
-<div class="document-page">
+<div class="document-page" class:wide={experience?.options.wide} class:small={experience?.options.small}>
     {#if loading}<p role="status">{t("loading")}</p>
     {:else if ref}
+        {#if experience?.path.length}
+            <nav class="page-crumbs" aria-label={t("pageBreadcrumbs")}>
+                {#each experience.path as crumb, index (crumb.id)}
+                    {#if index > 0}<span aria-hidden="true">/</span>{/if}
+                    {#if crumb.id === ref.id}<span aria-current="page">{title}</span>
+                    {:else if crumb.kind === "page"}<Button size="sm" variant="ghost" onclick={() => client.open(crumb.id).catch(() => { experienceFailed = true; })}>{crumb.title}</Button>
+                    {:else}<span>{crumb.title}</span>{/if}
+                {/each}
+            </nav>
+        {/if}
+        {#if experience?.options.cover}
+            <div class="page-cover">
+                <ResourceLink address={experience.options.cover} label={t("pageCover")} subscribe={client.subscribeResource} preview={client.previewResource} media={client.readResourceMedia} open={() => void openReference(experience!.options.cover)} {locale} />
+            </div>
+        {/if}
         <Toolbar aria-label={t("title")}>
-            <Button size="sm" disabled={busy || !!embedDrafts || blocked || !canSave || !validTitle || !editorReady} onclick={save}>{t("save")}</Button>
+            {#if experience}
+                <DropdownMenu>
+                    <DropdownMenuTrigger>
+                        {#snippet child({props})}<Button {...props} size="sm" variant="outline" disabled={busy || !!recovery}>{t("pageOptions")}</Button>{/snippet}
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                        <DropdownMenuItem onSelect={() => void options({ favorite: !experience?.options.favorite })}>{t(experience.options.favorite ? "pageUnfavorite" : "pageFavorite")}</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => { iconDraft = experience?.options.icon ?? ""; editIcon = true; }}>{t("pageIcon")}</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => { coverPicker = true; }}>{t("pageCover")}</DropdownMenuItem>
+                        {#if experience.options.cover}<DropdownMenuItem onSelect={() => void options({cover:""})}>{t("pageRemoveCover")}</DropdownMenuItem>{/if}
+                        <DropdownMenuItem onSelect={() => void options({ wide: !experience?.options.wide })}>{t(experience.options.wide ? "pageNormalWidth" : "pageFullWidth")}</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => void options({ small: !experience?.options.small })}>{t(experience.options.small ? "pageNormalText" : "pageSmallText")}</DropdownMenuItem>
+                        <DropdownMenuItem disabled={!locked && !cleanPage} onSelect={() => void options({locked: !locked})}>{t(locked ? "pageUnlock" : "pageLock")}</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => void copyPageLink()}>{t("pageCopyLink")}</DropdownMenuItem>
+                        <DropdownMenuItem disabled={!cleanPage} onSelect={() => void pageAction("duplicate")}>{t("pageDuplicate")}</DropdownMenuItem>
+                        <DropdownMenuItem disabled={!cleanPage} onSelect={() => void pageAction("child")}>{t("pageNewChild")}</DropdownMenuItem>
+                        <DropdownMenuItem disabled={!cleanPage} onSelect={() => { pageMove = true; }}>{t("pageMoveTo")}</DropdownMenuItem>
+                        {#if experience.parent}<DropdownMenuItem disabled={!cleanPage} onSelect={() => void pageAction("move")}>{t("treeMoveRoot")}</DropdownMenuItem>{/if}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            {/if}
+            <Button size="sm" disabled={busy || !!embedDrafts || blocked || !canSave || !validTitle || !editorReady || locked || !!recovery} onclick={save}>{t("save")}</Button>
             <Button size="sm" variant="outline" disabled={busy || !!embedDrafts} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmReload.show(event.currentTarget)}>{t("reload")}</Button>
             {#if ref.revision > 0}
-                <Button size="sm" variant="outline" disabled={busy || !!embedDrafts || blocked} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("remove")}</Button>
+                <Button size="sm" variant="outline" disabled={busy || !!embedDrafts || blocked || locked || !!recovery} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("remove")}</Button>
             {/if}
             <span role="status">{busy ? t("saving") : dirty ? t("unsaved") : t("saved")}</span>
             <span class="autosave-hint">{t("autosaveHint")}</span>
         </Toolbar>
-        <label>{t("documentTitle")}<Input bind:value={title} disabled={busy} maxlength={220} /></label>
+        {#if locked}<p role="status">{t("pageLocked")}</p>{/if}
+        <div class="page-heading">
+            {#if experience?.options.icon}<span class="page-icon" aria-hidden="true">{experience.options.icon}</span>{/if}
+            <Input class="page-title" aria-label={t("documentTitle")} bind:value={title} disabled={busy || locked || !!recovery} maxlength={220} />
+        </div>
+        {#if editIcon}
+            <div class="reference-tools">
+                <Input aria-label={t("pageIcon")} bind:value={iconDraft} maxlength={16} />
+                <Button size="sm" onclick={() => { if (new TextEncoder().encode(iconDraft).length <= 32) { editIcon = false; void options({icon: iconDraft}); } }}>{t("save")}</Button>
+                <Button size="sm" variant="ghost" onclick={() => { editIcon = false; }}>{t("cancel")}</Button>
+            </div>
+        {/if}
+        {#if coverPicker}
+            <ResourcePicker discover={signal => discoverFiles("image", signal)} load={(key, search, cursor, signal) => searchFiles("image", key, search, cursor, signal)} {locale}
+                labels={{type:t("pageCover"),search:t("resourceSearch"),find:t("find"),loading:t("resourceLoading"),failed:t("referenceFailed"),empty:t("noReferences"),noProviders:t("noResourceProviders"),retry:t("retry"),cancel:t("cancel"),more:t("editorMoreFiles")}}
+                disabled={busy} onPick={({item}) => { coverPicker = false; void options({cover:item.id}); }} onCancel={() => { coverPicker = false; }} />
+        {/if}
+        {#if pageMove}
+            <ResourcePicker local={["page"]} load={moveTargets} {locale} browse
+                labels={{type:t("pageMoveTo"),search:t("findDestinationPage"),find:t("find"),loading:t("loading"),failed:t("failed"),empty:t("noDestinationPages"),noProviders:t("noDestinationPages"),retry:t("retry"),cancel:t("cancel")}}
+                disabled={!cleanPage} onPick={({item}) => void pageAction("move",item.id)} onCancel={() => { pageMove = false; }} />
+        {/if}
+        {#if copyFailed || experienceFailed}<p role="alert">{t("pageActionFailed")}</p>{/if}
         <p class="address">{t("address")}: milo://pavlith.document/document/{ref.id}</p>
         {#if canonicalFailed}
             <p role="alert">{t("canonicalFailed")}</p>
@@ -411,7 +587,7 @@
                     retry: t("retry"), cancel: t("cancel") }}
                 disabled={!canMoveBlock} onPick={moveToTarget} onCancel={() => { movePicker = undefined; }} />
         {/if}
-        <TextEditor {mountCollectionEmbed} {mountResourceReference} {mountResourceAttachment} bind:this={textEditor} bind:content editable={!busy && !embedDrafts} {labels} {blockLabels} {tableLabels} {slashLabels} {colorLabels} {attachmentLabels} {bookmarkLabels} {outlineLabels} {mathLabels} onOpenExternal={client.openExternal} onFetchBookmarkMetadata={client.linkMetadata}
+        <TextEditor {mountCollectionEmbed} {mountResourceReference} {mountResourceAttachment} bind:this={textEditor} bind:content editable={!busy && !embedDrafts && !locked && !recovery} {labels} {blockLabels} {tableLabels} {slashLabels} {colorLabels} {attachmentLabels} {bookmarkLabels} {outlineLabels} {mathLabels} onOpenExternal={client.openExternal} onFetchBookmarkMetadata={client.linkMetadata}
             moveToPage={{ label: t("moveBlockToPage"), enabled: canMoveBlock, run: selectMoveTarget }} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
             {#snippet collectionPicker(choose, cancel)}
                 <CollectionPicker client={collections} {locale} {choose} {cancel} />
@@ -436,6 +612,16 @@
     {:else if status === "failed"}
         <Button size="sm" onclick={load}>{t("retry")}</Button>
     {/if}
+    {#if recovery && !loading}
+        <section class="recovery-panel" aria-label={t("pageRecovery")}>
+            <strong>{t("pageRecovery")}: {recovery.title}</strong>
+            <p>{t(recoveryConflict ? "pageRecoveryConflict" : "pageRecoveryFound")}</p>
+            {#if !recoveryConflict}<Button size="sm" disabled={busy} onclick={restoreRecovery}>{t("pageRestoreDraft")}</Button>{/if}
+            <Button size="sm" variant="outline" disabled={busy} onclick={copyRecovery}>{t("pageDraftCopy")}</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onclick={clearRecovery}>{t("draftDiscard")}</Button>
+            {#if experienceFailed}<p role="alert">{t("pageActionFailed")}</p>{/if}
+        </section>
+    {/if}
     {#if status && status !== "saved"}<p role="alert">{t(status)}</p>{/if}
     <ConfirmDialog bind:this={confirmDelete} title={t("remove")} description={t("deleteConfirm")}
         confirmLabel={t("remove")} cancelLabel={t("cancel")} errorMessage={t("deleteFailed")} destructive confirm={remove} />
@@ -445,6 +631,16 @@
 
 <style>
     .document-page { display: grid; align-content: start; gap: var(--milo-space-3); padding: var(--milo-space-4); min-width: 0; height: 100%; overflow: auto; }
+    .document-page:not(.wide) > :global(*) { width: min(100%, 54rem); margin-inline: auto; }
+    .document-page.small :global(.milo-rich-content) { font-size: .875rem; }
+    .page-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--milo-space-1); color: var(--muted-foreground); }
+    .page-heading { display: flex; align-items: center; gap: var(--milo-space-2); }
+    .page-heading :global(.page-title) { font-size: 1.8rem; font-weight: 700; height: auto; min-height: 3rem; border-color: transparent; }
+    .page-icon { font-size: 2rem; }
+    .page-cover { overflow: hidden; }
+    .page-cover :global(img) { max-height: 16rem; width: 100%; object-fit: cover; }
+    .recovery-panel { display: flex; flex-wrap: wrap; align-items: center; gap: var(--milo-space-2); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--milo-space-3); }
+    .recovery-panel p { width: 100%; }
     label { display: grid; gap: var(--milo-space-1); }
     .address { overflow-wrap: anywhere; color: var(--muted-foreground); }
     .autosave-hint { color: var(--muted-foreground); font-size: .75rem; }

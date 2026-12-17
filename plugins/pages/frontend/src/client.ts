@@ -13,6 +13,13 @@ type Chunk = Ref & { offset: number; size: number; data: string };
 export type TreeKind = "page" | "folder";
 export type TreeEntry = Ref & { parent: string; kind: TreeKind; title: string; hasChildren: boolean };
 export type TreePage = { items: TreeEntry[]; next: string };
+export type PageOptions = { revision: number; icon: string; cover: string; favorite: boolean; wide: boolean; small: boolean; locked: boolean };
+export type PageContext = { options: PageOptions; path: { id: string; kind: TreeKind; title: string }[]; treeRevision: number; parent: string };
+export type PageShortcut = { id: string; title: string };
+export type RecoveryRef = { id: string; token: string };
+export type RecoveryDraft = Ref & RecoveryRef & { title: string; content: RichDocument };
+type RecoveryHeader = Ref & RecoveryRef & { title: string; size: number };
+type RecoveryChunk = RecoveryRef & { offset: number; size: number; data: string };
 const readBytes = 32768, writeBytes = 4096;
 
 export type ReferenceMatch = { uri: string; label: string };
@@ -45,8 +52,54 @@ export function documentClient(transport: OwnedTransport) {
     const { query, mutate, open } = ownedClient(owner, transport);
     const pageHeader = (id: string, signal?: AbortSignal) => query<Header | null>("read-header", { id }, signal);
     const subscribeResource = liveResourceLinks(transport.integrations);
+    async function write(ref: Ref, title: string, content: RichDocument, signal?: AbortSignal, recovery = false, previous = "") {
+        const bytes = new TextEncoder().encode(serializeDocument(content));
+        const sha256 = await checksum(bytes);
+        const transfer = resourceID();
+        signal?.throwIfAborted();
+        try {
+            await mutate("write-begin", { transfer, ...ref, title, size: bytes.length, sha256, recovery, previous });
+            for (let offset = 0; offset < bytes.length; offset += writeBytes) {
+                signal?.throwIfAborted();
+                await mutate("write-chunk", { transfer, offset, data: encode(bytes.subarray(offset, offset + writeBytes)) });
+            }
+            signal?.throwIfAborted();
+            await mutate("write-commit", { transfer });
+            return transfer;
+        } catch (error) {
+            await mutate("write-cancel", { transfer }).catch(() => {});
+            throw error;
+        }
+    }
     return {
         subscribeResource,
+        pageContext: (id: string, signal?: AbortSignal) => query<PageContext | null>("page-context", { id }, signal),
+        pageShortcuts: (kind: "favorite" | "recent" | "draft", signal?: AbortSignal) => query<PageShortcut[]>("page-shortcuts", { kind }, signal),
+        setPageOptions: (id: string, options: PageOptions) => mutate("page-options", { id, ...options }),
+        visitPage: (id: string) => mutate("page-visit", { id }),
+        async duplicatePage(ref: Ref, title: string) {
+            const newId = resourceID();
+            await mutate("page-duplicate", { ...ref, newId, title });
+            return newId;
+        },
+        checkpoint: (ref: Ref, title: string, content: RichDocument, previous: string, signal?: AbortSignal) =>
+            write(ref, title, content, signal, true, previous),
+        discardDraft: (ref: RecoveryRef) => mutate("draft-discard", ref),
+        async recoverDraft(id: string, signal?: AbortSignal): Promise<RecoveryDraft | null> {
+            const h = await query<RecoveryHeader | null>("draft-header", { id }, signal);
+            if (!h) return null;
+            if (h.id !== id || !validResourceID(h.token) || !Number.isSafeInteger(h.revision) || h.revision < 0 ||
+                !Number.isSafeInteger(h.size) || h.size < 1 || h.size > maxDocumentBytes) throw Error("Invalid recovery header");
+            const bytes = new Uint8Array(h.size);
+            for (let offset = 0; offset < h.size; offset += readBytes) {
+                signal?.throwIfAborted();
+                const part = await query<RecoveryChunk>("draft-chunk", { id, token: h.token, offset }, signal);
+                if (part.id !== id || part.token !== h.token || part.offset !== offset || part.size !== h.size) throw Error("Recovery draft changed");
+                bytes.set(decode(part.data, Math.min(readBytes, h.size - offset)), offset);
+            }
+            return { id, token: h.token, revision: h.revision, title: h.title,
+                content: parseDocument(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) };
+        },
         openExternal: (url: string, signal?: AbortSignal) => transport.openExternal?.(url, signal) ?? Promise.resolve(false),
         linkMetadata: (url: string, signal?: AbortSignal) => transport.linkMetadata?.(url, signal) ?? Promise.resolve(null),
         readResourceMedia: (uri: string, signal?: AbortSignal) => readResourceMedia(transport.integrations, uri, signal),
@@ -138,24 +191,7 @@ export function documentClient(transport: OwnedTransport) {
                 content: parseDocument(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) };
         },
         async save(ref: Ref, title: string, content: RichDocument, signal?: AbortSignal): Promise<void> {
-            const bytes = new TextEncoder().encode(serializeDocument(content));
-            const sha256 = await checksum(bytes);
-            const transfer = resourceID();
-            signal?.throwIfAborted();
-            try {
-                await mutate("write-begin", { transfer, ...ref, title, size: bytes.length, sha256 });
-                for (let offset = 0; offset < bytes.length; offset += writeBytes) {
-                    signal?.throwIfAborted();
-                    await mutate("write-chunk", { transfer, offset, data: encode(bytes.subarray(offset, offset + writeBytes)) });
-                }
-                signal?.throwIfAborted();
-                await mutate("write-commit", { transfer });
-            } catch (error) {
-                // Commit may already have succeeded if its response was lost.
-                // The caller must reload/compare before any retry.
-                await mutate("write-cancel", { transfer }).catch(() => {});
-                throw error;
-            }
+            await write(ref, title, content, signal);
         },
         remove: ({ id, revision }: Ref) => mutate("delete", { id, revision }),
     };
