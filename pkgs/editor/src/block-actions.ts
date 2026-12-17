@@ -18,6 +18,13 @@ export function blockAt(doc: Node, pos: number, bias: -1 | 1 = 1, depth = 0): Bl
     return { index, start: $pos.posAtIndex(index, depth), node: $pos.node(depth).child(index) };
 }
 
+/** Resolve the hovered block, including atoms at nested child boundaries. */
+export function blockAtPointer(doc: Node, pos: number): BlockBoundary {
+    const $pos = doc.resolve(pos);
+    const depth = $pos.parent.inlineContent ? Math.max(0, $pos.depth - 1) : $pos.depth;
+    return blockAt(doc, pos, 1, depth);
+}
+
 export function selectedBlocks(state: EditorState) {
     const { doc, selection } = state;
     const range = selection.$from.blockRange(selection.$to);
@@ -73,10 +80,26 @@ export function blockAction(state: EditorState, action: BlockAction): Transactio
 
 export function moveBlocks(state: EditorState, target: number): Transaction | undefined {
     const { doc, selection } = state;
-    const { from, to, parent, parentStart, parentEnd, depth } = selectedBlocks(state);
-    if (target < parentStart || target > parentEnd || target >= from && target <= to ||
-        doc.resolve(target).depth !== depth || doc.resolve(target).start(depth) !== parentStart ||
+    const { first, last, from, to, parent, parentStart, depth } = selectedBlocks(state);
+    if (!Number.isInteger(target) || target < 0 || target > doc.content.size || target >= from && target <= to ||
         ["table", "tableRow"].includes(parent.type.name)) return;
+    const $target = doc.resolve(target);
+    if (["table", "tableRow"].includes($target.parent.type.name) || $target.textOffset) return;
+    if ($target.depth !== depth || $target.start() !== parentStart) {
+        const moved = doc.slice(from, to).content;
+        const index = $target.index();
+        if (!$target.parent.canReplace(index, index, moved)) return;
+        let replacement = Fragment.empty;
+        if (!parent.canReplace(first.index, last.index + 1, replacement)) {
+            replacement = Fragment.from(state.schema.nodes.paragraph.create());
+            if (!parent.canReplace(first.index, last.index + 1, replacement)) return;
+        }
+        const tr = closeHistory(state.tr).replaceWith(from, to, replacement);
+        const destination = tr.mapping.map(target);
+        tr.insert(destination, moved);
+        selectMovedBlocks(tr, selection, destination - from);
+        return tr.scrollIntoView();
+    }
     const localFrom = from - parentStart, localTo = to - parentStart;
     const destination = target > to ? target - (to - from) : target;
     const remaining = parent.content.cut(0, localFrom).append(parent.content.cut(localTo));

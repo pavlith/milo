@@ -24,7 +24,7 @@
     import { Button } from "@milo-platform/ui/button";
     import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@milo-platform/ui/dropdown-menu";
     import { BlockClipboard } from "./block-clipboard.ts";
-    import { blockAction, blockAt, moveBlocks, selectedBlocks, identifyBlocks, setBlockBackground, setAttachmentLayout, updateBookmark, turnBlocksInto, type BlockAction, type BlockType } from "./block-actions.ts";
+    import { blockAction, blockAtPointer, moveBlocks, selectedBlocks, identifyBlocks, setBlockBackground, setAttachmentLayout, updateBookmark, turnBlocksInto, type BlockAction, type BlockType } from "./block-actions.ts";
     import { Input } from "@milo-platform/ui/input";
     import { backgroundBlockTypes, editorColors, validReference, validCollectionEmbed, attachmentLayout, validBookmark, type BookmarkData, type AttachmentLayout, type EditorColor } from "./extensions.ts";
     import { hostedCollectionEmbed, type CollectionEmbedMount } from "./collection-node-view.ts";
@@ -78,6 +78,7 @@
     let slashPosition = $state({ x: 0, y: 0 });
     let dropTop = $state<number>();
     let dragging: EditorState | undefined;
+    let dropMove: { state: EditorState; position: number; transaction?: Transaction } | undefined;
     const dragType = "application/x-milo-editor-blocks";
     const commandIcons = { paragraph: Pilcrow, heading1: Heading1, heading2: Heading2, heading3: Heading3,
         bullets: List, taskList: ListChecks, ordered: ListOrdered, quote: Quote, toggle: ChevronRight, callout: NotebookText, divider: Minus, columns: Columns2, code: Braces, table: Table, reference: Link, attachment: Paperclip, image: Image, file: FileIcon, bookmark: BookmarkIcon, toc: List, math: Sigma, collection: Database };
@@ -174,12 +175,14 @@
     function startBlockDrag(event: DragEvent) {
         if (!editor?.isEditable || !event.dataTransfer) return;
         dragging = editor.state;
+        dropMove = undefined;
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData(dragType, "1");
     }
 
     function endBlockDrag() {
         dragging = undefined;
+        dropMove = undefined;
         dropTop = undefined;
     }
 
@@ -189,16 +192,17 @@
         const coordinates = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
         if (!coordinates) return;
         const positionAtPointer = coordinates.pos;
-        const resolved = editor.state.doc.resolve(positionAtPointer);
-        if (resolved.depth < blockRange.depth || resolved.start(blockRange.depth) !== blockRange.parentStart) return;
-        const block = blockAt(editor.state.doc, positionAtPointer, 1, blockRange.depth);
+        const block = blockAtPointer(editor.state.doc, positionAtPointer);
         const element = editor.view.nodeDOM(block.start);
         if (!(element instanceof Element)) return;
         const bounds = element.getBoundingClientRect();
         const after = event.clientY > bounds.top + bounds.height / 2;
         const position = block.start + (after ? block.node.nodeSize : 0);
-        if (position >= blockRange.from && position <= blockRange.to) return;
-        return { position, top: (after ? bounds.bottom : bounds.top) - body.getBoundingClientRect().top };
+        if (dropMove?.state !== editor.state || dropMove.position !== position) {
+            dropMove = { state: editor.state, position, transaction: moveBlocks(editor.state, position) };
+        }
+        if (!dropMove.transaction) return;
+        return { transaction: dropMove.transaction, top: (after ? bounds.bottom : bounds.top) - body.getBoundingClientRect().top };
     }
 
     function overBlocks(event: DragEvent) {
@@ -222,7 +226,7 @@
         event.stopPropagation();
         event.preventDefault();
         const target = dropTarget(event);
-        if (editor && target) applyBlockTransaction(moveBlocks(editor.state, target.position));
+        if (editor && target) applyBlockTransaction(target.transaction);
         endBlockDrag();
     }
     let editor = $state.raw<Editor>();

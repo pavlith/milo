@@ -5,7 +5,7 @@ import { getSchema } from "@tiptap/core";
 import { AllSelection, EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { history, undo, redo } from "@tiptap/pm/history";
 import { editorKit, checkedContent } from "../src/schema.ts";
-import { blockAction, moveBlocks, selectedBlocks, identifyBlocks, setBlockBackground, setAttachmentLayout, updateBookmark, turnBlocksInto } from "../src/block-actions.ts";
+import { blockAction, blockAtPointer, moveBlocks, selectedBlocks, identifyBlocks, setBlockBackground, setAttachmentLayout, updateBookmark, turnBlocksInto } from "../src/block-actions.ts";
 import { serializeBlocks, deserializeBlocks, pasteBlocks } from "../src/block-clipboard.ts";
 import { MathInline, MathBlock, changeMath, insertInlineMath } from "../src/math.ts";
 import { documentOutline, navigateToHeading, navigateToOutlineHeading } from "@milo-platform/editor/outline";
@@ -17,6 +17,115 @@ const schema = getSchema(editorKit());
 const paragraph = (blockId, text) => schema.nodes.paragraph.create({ blockId }, schema.text(text));
 const ids = state => [...blockIDs({ version: 1, content: state.doc.toJSON() })];
 const stateFor = (...nodes) => EditorState.create({ schema, doc: schema.nodes.doc.create(null, nodes), plugins: [history()] });
+
+const blockPosition = (state, id) => {
+    let position;
+    state.doc.descendants((node, at) => { if (node.attrs.blockId === id) position = at; });
+    assert.ok(position !== undefined);
+    return position;
+};
+
+test("pointer targets resolve nested atoms and text blocks without selecting the outer container", () => {
+    const atom=schema.nodes.collectionEmbed.create({blockId:first,collectionId:third});
+    const state=stateFor(schema.nodes.callout.create({blockId:second},[atom,paragraph(third,"text")]));
+    assert.equal(blockAtPointer(state.doc,1).node,atom);
+    assert.equal(blockAtPointer(state.doc,blockPosition(state,third)+2).node.attrs.blockId,third);
+    assert.equal(blockAtPointer(state.doc,0).node.attrs.blockId,second);
+    assert.equal(blockAtPointer(state.doc,state.doc.content.size).node.attrs.blockId,second);
+});
+
+test("dragging a sole nested block to the root preserves IDs with one undo boundary", () => {
+    let state = stateFor(schema.nodes.callout.create({blockId:first}, paragraph(second,"inside")), paragraph(third,"outside"));
+    const original = state.doc;
+    const apply = tr => { state = state.apply(tr); };
+    apply(moveBlocks(state, state.doc.content.size));
+    assert.equal(state.doc.firstChild.type.name,"callout");
+    assert.equal(state.doc.firstChild.firstChild.type.name,"paragraph");
+    assert.equal(state.doc.firstChild.textContent,"");
+    assert.equal(state.doc.lastChild.attrs.blockId,second);
+    assert.equal(state.selection.$from.parent.attrs.blockId,second);
+    assert.deepEqual(ids(state),[first,third,second]);
+    checkedContent({version:1,content:state.doc.toJSON()});
+    assert.ok(undo(state,apply));
+    assert.ok(state.doc.eq(original));
+    assert.ok(redo(state,apply));
+    assert.equal(state.doc.lastChild.attrs.blockId,second);
+});
+
+test("save-time placeholder identity allocation does not break drag undo", () => {
+    let state=stateFor(schema.nodes.callout.create({blockId:first},paragraph(second,"inside")),paragraph(third,"outside"));
+    const original=state.doc;
+    const apply=tr=>{state=state.apply(tr);};
+    apply(moveBlocks(state,state.doc.content.size));
+    apply(identifyBlocks(state,()=>"d".repeat(32)));
+    assert.deepEqual(ids(state),[first,"d".repeat(32),third,second]);
+    assert.ok(undo(state,apply));
+    assert.ok(state.doc.eq(original));
+    checkedContent({version:1,content:state.doc.toJSON()});
+});
+
+test("dragging a selected root block into a container maps its node selection", () => {
+    const embed = schema.nodes.collectionEmbed.create({blockId:first,collectionId:third});
+    let state = stateFor(embed, schema.nodes.callout.create({blockId:second},paragraph(third,"inside")));
+    state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc,0)));
+    const target = embed.nodeSize + 1;
+    const tr = moveBlocks(state,target);
+    assert.ok(tr);
+    state = state.apply(tr);
+    assert.equal(state.doc.childCount,1);
+    assert.equal(state.doc.firstChild.firstChild,embed);
+    assert.equal(state.selection.node,embed);
+    assert.deepEqual(ids(state),[second,first,third]);
+    checkedContent({version:1,content:state.doc.toJSON()});
+});
+
+test("dragging a backwards sibling range between columns preserves order and selection", () => {
+    const column = schema.nodes.column.create(null,[paragraph(first,"a"),paragraph(second,"b")]);
+    const other = schema.nodes.column.create(null,paragraph(third,"c"));
+    let state = stateFor(schema.nodes.columnLayout.create(null,[column,other]));
+    const from = blockPosition(state,first)+1, to=blockPosition(state,second)+2;
+    state=state.apply(state.tr.setSelection(TextSelection.create(state.doc,to,from)));
+    const tr=moveBlocks(state,blockPosition(state,third));assert.ok(tr);
+    state=state.apply(tr);
+    assert.equal(state.doc.firstChild.firstChild.textContent,"");
+    assert.equal(state.doc.firstChild.lastChild.textContent,"abc");
+    assert.ok(state.selection.anchor>state.selection.head);
+    assert.deepEqual(ids(state),[first,second,third]);
+    checkedContent({version:1,content:state.doc.toJSON()});
+});
+
+test("dragging a required list paragraph leaves its prefix and nested list intact", () => {
+    for (const [list,item] of [["bulletList","listItem"],["taskList","taskItem"]]) {
+        const nested = schema.nodes[list].create(null,schema.nodes[item].create(null,paragraph(second,"child")));
+        const parent = schema.nodes[item].create(null,[paragraph(first,"prefix"),nested]);
+        let state=stateFor(schema.nodes[list].create(null,parent),paragraph(third,"outside"));
+        const original=state.doc;
+        state=state.apply(moveBlocks(state,state.doc.content.size));
+        const retained=state.doc.firstChild.firstChild;
+        assert.equal(retained.firstChild.type.name,"paragraph");
+        assert.equal(retained.firstChild.textContent,"");
+        assert.equal(retained.lastChild.textContent,"child");
+        assert.equal(state.doc.lastChild.attrs.blockId,first);
+        checkedContent({version:1,content:state.doc.toJSON()});
+        assert.ok(undo(state,tr=>{state=state.apply(tr);}));
+        assert.ok(state.doc.eq(original));
+    }
+});
+
+test("cross-container drops reject self containment, inline positions and structural table moves", () => {
+    let state=stateFor(schema.nodes.callout.create({blockId:first},paragraph(second,"inside")),paragraph(third,"outside"));
+    state=state.apply(state.tr.setSelection(NodeSelection.create(state.doc,0)));
+    assert.ok(!moveBlocks(state,1));
+    assert.ok(!moveBlocks(state,state.doc.content.size-2));
+    for (const target of [NaN,Infinity,-1,state.doc.content.size+1,0.5]) assert.ok(!moveBlocks(state,target));
+    const cell=schema.nodes.tableCell.create(null,paragraph(first,"cell"));
+    const table=schema.nodes.table.create(null,schema.nodes.tableRow.create(null,cell));
+    state=stateFor(table,paragraph(second,"outside"));
+    state=state.apply(state.tr.setSelection(NodeSelection.create(state.doc,2)));
+    assert.ok(!moveBlocks(state,state.doc.content.size));
+    state=state.apply(state.tr.setSelection(TextSelection.create(state.doc,blockPosition(state,second)+1)));
+    assert.ok(!moveBlocks(state,2));
+});
 
 test("nested sibling moves preserve their container, selection direction, IDs and undo", () => {
     const container = schema.nodes.callout.create(null, [paragraph(first, "a"), paragraph(second, "b"), paragraph(third, "c")]);
@@ -79,9 +188,8 @@ test("nested clipboard preserves its container and refuses schema-invalid replac
     assert.equal(pasteBlocks(state, deserializeBlocks(JSON.stringify({version:1,content:{type:"doc",content:[heading.toJSON()]}}),schema)), undefined);
 });
 
-test("nested drops stay within the same parent and structural boundaries remain valid", () => {
+test("nested drops reject interior positions and preserve sibling boundaries", () => {
     let state = stateFor(schema.nodes.callout.create(null, [paragraph(first, "a"), paragraph(second, "b")]), paragraph(third, "outside"));
-    assert.equal(moveBlocks(state, state.doc.content.size), undefined);
     assert.equal(moveBlocks(state, 2), undefined);
     const range = selectedBlocks(state);
     state = state.apply(moveBlocks(state, range.parentEnd));

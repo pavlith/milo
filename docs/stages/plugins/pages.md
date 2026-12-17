@@ -58,11 +58,11 @@ whole container. Moves preserve IDs and selection direction; duplicate and
 clipboard copies clear copied identities. Deleting all children leaves an
 editable paragraph where the schema permits it.
 
-Drag targets stay within the same parent. Schema checks reject invalid list
+P01b.5 below extends drag targets across parents. Schema checks reject invalid list
 prefixes, column counts and clipboard replacements; generic block operations
 do not reorder or delete structural table rows/cells. Cross-page transfers
-are extended to nested blocks by P01d.4 below. Cross-parent dragging remains
-separate work; P01d.3–P01d.6 add explicit single-move undo/redo across pages.
+are extended to nested blocks by P01d.4 below; P01d.3–P01d.6 add explicit
+single-move undo/redo across pages.
 
 The editor lifecycle suite passes 37 tests, including seven new nested-operation
 regressions for undo/redo, selection, clipboard, schema restrictions, columns
@@ -70,6 +70,31 @@ and cross-container ranges. `task ai:check` and the Pages production frontend
 build passed with zero Svelte errors/warnings. The final `task pages:verify`
 passes all 61 Pages/editor tests. Native Linux pointer/keyboard
 acceptance remains pending.
+
+### P01b.5 — Drag across block containers
+
+The block handle can move a selected block or sibling range between compatible
+containers in the same editor: into/out of callouts, between columns and through
+other schema-valid block boundaries. The shared transaction retains all block
+IDs, child order, node selections and backwards text selections. Removing the
+last child or a required list paragraph inserts an editable blank when needed.
+Undo/redo restores the whole operation, including the source placeholder, in
+one history step.
+
+Drop targets use the hovered block's parent, reject self/descendant drops,
+inline offsets, invalid positions and structural table operations, and check
+both source and destination schemas. The indicator appears only for valid
+moves. The prepared transaction is cached for the current editor state and
+drop position during the gesture; a document/selection change cancels the drop.
+Cross-page transfer continues to use P01d's SQLite operation.
+
+The editor lifecycle suite passes 44 tests, including seven new regressions for
+cross-container movement, selection and identity preservation, required list
+prefixes, one-step undo/redo, save-time identity allocation, pointer target
+resolution and rejected structural targets. `task ai:check`, `task pages:verify`,
+the final combined Pages/editor suite (75 tests), Linux Pages packaging and
+package-layout verification passed with zero Svelte errors/warnings. Native
+Linux pointer acceptance remains pending.
 
 ### P01c.1 — Ordinary document tables
 
