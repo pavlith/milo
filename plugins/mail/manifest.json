@@ -178,6 +178,12 @@
                 "title": "Prepare attachment",
                 "acceptsArguments": true,
                 "titleKey": "prepareAttachment"
+            },
+            {
+                "id": "pavlith.mail.folder-manage",
+                "title": "Manage remote folder",
+                "titleKey": "manageFolders",
+                "acceptsArguments": true
             }
         ],
         "sidebarActions": [

@@ -302,11 +302,16 @@ func (j *accountJobs) start(id, kind, account string, run func(context.Context) 
 		j.mu.Lock()
 		defer j.mu.Unlock()
 		j.job = accountJob{ID: id, Kind: kind, AccountID: account, State: state, Error: message, ErrorKey: key, FolderID: folder}
-		if state == "done" || kind == "send" {
+		if state == "done" || kind == "send" || kind == "folder" {
 			j.revision++
 		}
 		if state == "done" && (kind == "update" || kind == "password") {
 			j.resetAccountRetryLocked(account)
+			j.queueSyncLocked(account)
+		}
+		if kind == "folder" {
+			// A failed mutation may have reached the server. Reconcile
+			// through read-only sync; never replay the mutation.
 			j.queueSyncLocked(account)
 		}
 		j.cancel = nil
@@ -344,6 +349,10 @@ func accountJobError(err error) (string, string) {
 		{ErrMessageFlags, "flagsFailed"},
 		{ErrMessageStale, "messageStale"},
 		{ErrFolderCatalog, "folderCatalogFailed"},
+		{ErrFolderOperation, "folderOperationFailed"},
+		{ErrFolderProtected, "folderProtected"},
+		{ErrFolderNotEmpty, "folderNotEmpty"},
+		{ErrFolderUncertain, "folderUncertain"},
 		{ErrMoveUnavailable, "moveUnsupported"},
 		{ErrMoveFailed, "moveFailed"},
 		{ErrSMTPConfig, "smtpInvalid"},
