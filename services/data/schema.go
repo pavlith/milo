@@ -136,3 +136,14 @@ CREATE INDEX data_changes_owner ON data_changes(owner,sequence);
 CREATE INDEX data_changes_collection ON data_changes(owner,collection_id,sequence);
 CREATE INDEX data_changes_record ON data_changes(owner,collection_id,record_id,sequence);
 `
+
+const viewsMigration = `
+CREATE TABLE data_views (
+ collection_id TEXT NOT NULL REFERENCES data_collections(id) ON DELETE CASCADE,
+ id TEXT NOT NULL,
+ position INTEGER NOT NULL CHECK(position>=0),
+ definition TEXT NOT NULL CHECK(json_valid(definition)),
+ PRIMARY KEY(collection_id,id),
+ UNIQUE(collection_id,position)
+);
+`

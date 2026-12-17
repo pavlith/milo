@@ -143,3 +143,13 @@ and sequence pagination. Deletion events carry the last live revision.
 Values are intentionally not logged. Prior changes are not reconstructed;
 live notifications, retention policy, user attribution, before/after
 diffs and automation dispatch remain future work.
+
+## DS12 — Saved Views
+
+Version 10 persists ordered, named views with stable IDs. Table, list, gallery,
+board (select grouping), and calendar (date/datetime field) are presentation
+metadata; rendering is a later frontend stage. Views store typed filters,
+sorts, projections, literal FTS search and count preferences. ReplaceViews
+is revision-checked and journals the change. QueryView uses QueryRecords,
+rejecting a stale revision. Invalid dependencies are retained and explicitly
+marked invalid on list rather than silently deleting a user's view.
