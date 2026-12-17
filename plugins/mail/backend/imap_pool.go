@@ -19,6 +19,7 @@ const imapIdleTimeout = 2 * time.Minute
 type imapSessionKey struct {
 	host, username string
 	port uint16
+	oauth2 bool
 	roots *x509.CertPool
 	credential [sha256.Size]byte
 }
@@ -56,7 +57,7 @@ func (p *imapSessionPool) key(config IMAPConfig, password string, roots *x509.Ce
 	_, _ = mac.Write([]byte(password))
 	var digest [sha256.Size]byte
 	copy(digest[:], mac.Sum(nil))
-	return imapSessionKey{host: config.Host, username: config.Username, port: config.Port, roots: roots, credential: digest}
+	return imapSessionKey{host: config.Host, username: config.Username, port: config.Port, oauth2:config.OAuth2, roots: roots, credential: digest}
 }
 
 func (p *imapSessionPool) signalLocked() {

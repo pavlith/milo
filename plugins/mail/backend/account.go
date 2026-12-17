@@ -27,6 +27,7 @@ type IMAPConfig struct {
 	Host     string
 	Port     uint16
 	Username string
+	OAuth2 bool // explicit transport selection; never inferred from a password
 }
 
 // AddIMAPAccount saves an account and returns its local credential lookup key.

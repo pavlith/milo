@@ -41,6 +41,7 @@ type SMTPSettings struct {
 	Port uint16 `json:"port"`
 	Username string `json:"username"`
 	Mode string `json:"mode"`
+	OAuth2 bool `json:"-"` // set only by trusted account credential resolution
 }
 
 const draftColumns = "id,account_id,recipients,cc,bcc,subject,body,state,updated,version"

@@ -55,9 +55,19 @@ func openIMAPSessionWithHandler(ctx context.Context, config IMAPConfig, password
 		closeSession()
 		return nil, nil, ErrIMAPConnection
 	}
-	if err := client.Login(config.Username, password).Wait(); err != nil {
+	var authErr error
+	if config.OAuth2 {
+		if !client.Caps().Has(imap.Cap("AUTH=XOAUTH2")) {
+			closeSession()
+			return nil, nil, ErrOAuthUnsupported
+		}
+		authErr = client.Authenticate(&imapBearer{user:config.Username, token:password})
+	} else {
+		authErr = client.Login(config.Username, password).Wait()
+	}
+	if authErr != nil {
 		closeSession()
-		return nil, nil, classifyLoginFailure(err)
+		return nil, nil, classifyLoginFailure(authErr)
 	}
 	return client, closeSession, nil
 }

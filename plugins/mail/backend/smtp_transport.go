@@ -63,6 +63,14 @@ func (a *smtpLogin) Next(challenge []byte,more bool)([]byte,error){
 func smtpAuthFor(client *smtp.Client,c SMTPSettings,password string)(smtp.Auth,error){
 	ok,methods:=client.Extension("AUTH")
 	if !ok{return nil,ErrSMTPAuth}
+	if c.OAuth2 {
+		for _,method:=range strings.Fields(methods){
+			if strings.EqualFold(method,"XOAUTH2"){
+				return &smtpBearer{user:c.Username,token:password,host:c.Host},nil
+			}
+		}
+		return nil,ErrOAuthUnsupported
+	}
 	var plain,login bool
 	for _,method:=range strings.Fields(methods){
 		plain=plain||strings.EqualFold(method,"PLAIN")
