@@ -1,7 +1,7 @@
 <script lang="ts">
  import TemplatePicker from "./template-picker.svelte";
  import TemplateManagement from "./template-management.svelte";
- let managingTemplates=$state(false);
+ let managingTemplates=$state(false);let templateBusy=$state(false);
     import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
@@ -32,10 +32,10 @@
     let alive = true;
     let scope: AbortController | undefined;
     let ready = $derived(snapshot?.status === "ready" ? snapshot : undefined);
-    let locked = $derived(disabled || loading || saving || blocked || !!draft || failed || !ready);
+    let locked = $derived(templateBusy || disabled || loading || saving || blocked || !!draft || failed || !ready);
     let counts = $derived(Object.fromEntries(ready?.counts.map(c => [c.recordId+":"+c.relationId,c.count]) ?? []));
     let computed = $derived(Object.fromEntries(ready?.rollups.values.map(c => [c.recordId+":"+c.rollupId,c.value]) ?? []));
-    $effect(() => { const dirty = !!draft || saving; untrack(() => onDirty(dirty)); });
+    $effect(() => { const dirty = templateBusy || !!draft || saving; untrack(() => onDirty(dirty)); });
     $effect(() => {
         if (refreshPending && !disabled && !loading && !saving && !draft && !blocked) {
             refreshPending = false;
@@ -153,7 +153,7 @@
             <Button size="xs" variant="outline" disabled={!snapshot || snapshot.status === "missing"} onclick={openCollection}>{t("collectionOpen")}</Button>
         </div>
     </header>
-    {#if managingTemplates && ready}<TemplateManagement {client} {locale} collectionId={ready.collection.id} {onChanged} onClose={()=>{managingTemplates=false;}}/>{/if}
+    {#if managingTemplates && ready}<TemplateManagement {client} {locale} collectionId={ready.collection.id} onBusy={(value)=>{templateBusy=value;}} {onChanged} onClose={()=>{managingTemplates=false;}}/>{/if}
     {#if loading}<p role="status">{t("loading")}</p>{/if}
     {#if failed}<p role="alert">{t("collectionFailed")}</p>
     {:else if snapshot?.status === "missing"}<p role="status">{t("collectionMissing")}</p>

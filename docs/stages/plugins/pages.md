@@ -307,3 +307,18 @@ Remaining acceptance: saved-view navigation context (previous/next still use def
 collection order), global graph/search presentation of technically addressable body
 documents, complete UI scenario coverage and native desktop interaction acceptance.
 P03i/P03j and the overall P03 Definition of Done remain open.
+
+
+#### P03 verification on this increment
+
+`task ai:check BASE=8b4e7d55`, full `task linux:verify`, Pages Go tests/vet,
+Pages and graph/plugins/agent race tests, 47 Pages/editor frontend tests,
+Context Receipt tests, SDK checks/tests, plugin packaging and binding drift
+checks passed. Svelte checks report zero warnings/errors. The initial ai:check
+found a stale local-skill link to the removed task plugin; it now points to
+Projects, and instruction validation plus the selected checks passed again.
+
+A bounded `task dev:x11` smoke run with isolated XDG config/data/cache directories
+built and activated development packages and reached desktop host started and
+Workbench ready before being stopped with SIGINT. This verifies startup, not
+manual visual/keyboard/interaction acceptance. Existing user profiles were not used.

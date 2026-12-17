@@ -7,7 +7,7 @@
  import type { Collection, CollectionClient, CollectionRelation } from "./collections";
  import { ResourcePicker } from "@milo-platform/view/resources";
  import {referenceProviderKey,parseReferenceProvider,type ReferenceProviderKey} from "@milo-platform/plugin-ui/integrations";
- import type {DocumentClient} from "./client";
+ import {validTreeTitle,type DocumentClient} from "./client";
  import type { RecordTemplate } from "./templates";
  import { translator, type Locale } from "./i18n";
  let { value, collection, relations, client, documents, locale, busy, onSave, onCancel }:{value:RecordTemplate;collection:Collection;relations:CollectionRelation[];client:CollectionClient;documents:DocumentClient;locale:Locale;busy:boolean;onSave:(value:RecordTemplate)=>void;onCancel:()=>void}=$props();
@@ -17,6 +17,8 @@
  let selected=$state<Record<string,boolean>>(untrack(()=>Object.fromEntries(value.cells.map(c=>[c.propertyId,!value.diagnostics.includes("property:"+c.propertyId)]))));
  let invalid=$state(false);
  function save(){
+  invalid=false;
+  if(!validTreeTitle(draft.title)||!Number.isSafeInteger(draft.position)||draft.position<0||draft.position>1000000){invalid=true;return;}
   try { const cells=collection.properties.filter(p=>selected[p.id]).map(p=>({propertyId:p.id,value:recordCellValue(p,inputs[p.id]??"")}));onSave({...draft,cells}); }
   catch {invalid=true;}
  }

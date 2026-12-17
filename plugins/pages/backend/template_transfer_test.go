@@ -146,11 +146,11 @@ func TestTemplateMetadataTransferAndConflictCopy(t *testing.T) {
 		cells = append(cells, CellChange{PropertyID: p, Value: json.RawMessage(`"` + strings.Repeat("v", 2048) + `"`)})
 	}
 	must(t, s.SaveTemplate(ctx, TemplateSaveRequest{TemplateRef: TemplateRef{Ref: Ref{ID: c, Revision: 5}, TemplateID: id}, Title: "Template"}))
-	settings := TemplateSaveRequest{TemplateRef: TemplateRef{Ref: Ref{ID: c, Revision: 6}, TemplateID: id, TemplateRevision: 1}, Title: "Template", Description: "Updated defaults", Cells: cells}
+	settings := TemplateSaveRequest{TemplateRef: TemplateRef{Ref: Ref{ID: c, Revision: 6}, TemplateID: id, TemplateRevision: 1}, Title: " Template ", Description: "Updated defaults", Cells: cells}
 	raw, err := json.Marshal(settings)
 	must(t, err)
 	digest := sha256.Sum256(raw)
-	header := BeginWrite{Ref: Ref{ID: id, Revision: 1}, TemplateCollection: c, CollectionRevision: 6, TemplateMetadata: true, Title: "Template", Transfer: strings.Repeat("1", 32), Size: len(raw), SHA256: hex.EncodeToString(digest[:])}
+	header := BeginWrite{Ref: Ref{ID: id, Revision: 1}, TemplateCollection: c, CollectionRevision: 6, TemplateMetadata: true, Title: " Template ", Transfer: strings.Repeat("1", 32), Size: len(raw), SHA256: hex.EncodeToString(digest[:])}
 	must(t, s.Begin(ctx, header))
 	for offset := 0; offset < len(raw); offset += WriteChunkBytes {
 		must(t, s.Write(ctx, WriteChunk{Transfer: header.Transfer, Offset: offset, Data: base64.StdEncoding.EncodeToString(raw[offset:min(offset+WriteChunkBytes, len(raw))])}))
@@ -158,7 +158,7 @@ func TestTemplateMetadataTransferAndConflictCopy(t *testing.T) {
 	must(t, s.Commit(ctx, TransferID{Transfer: header.Transfer}))
 	item, err := s.GetTemplate(ctx, TemplateRef{Ref: Ref{ID: c, Revision: 7}, TemplateID: id})
 	must(t, err)
-	if item.Revision != 2 || len(item.Cells) != 4 || item.Description != "Updated defaults" {
+	if item.Title!="Template"||item.Revision != 2 || len(item.Cells) != 4 || item.Description != "Updated defaults" {
 		t.Fatal("settings transfer lost values")
 	}
 	raw = json.RawMessage(emptyTemplateBody)

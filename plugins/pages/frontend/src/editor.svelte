@@ -4,6 +4,7 @@
     import CollectionPicker from "./collection-picker.svelte";
     import AttachmentImport from "./attachment-import.svelte";
     import RecordPageProperties from "./record-page-properties.svelte";
+ import {localTemplateBlock} from "./templates.ts";
     import { recordPageID, pageResourceAddress, duplicateRecordTitle } from "./record-page-navigation";
     import type { CollectionClient } from "./collections";
     import { Button } from "@milo-platform/ui/button";
@@ -298,6 +299,11 @@
         try {
             const target = parseResourceRef(uri);
             if (target?.owner === owner && target.type === "block" && validBlockID(target.id)) {
+                if(templateMode&&localTemplateBlock(content,uri)) {
+                    blockAddress=uri;jumpToBlock();
+                    if(blockMissing)throw Error("Template block unavailable");
+                    return;
+                }
                 const item = await client.locateBlock(target.id, request.signal);
                 if (!item || item.id !== target.id || !validBlockID(item.documentId)) throw Error("Block unavailable");
                 request.signal.throwIfAborted();
@@ -575,9 +581,10 @@
         if (!loading && !busy) void refreshExperience();
     }
     function mountResourceReference(element: HTMLElement, uri: string, label: string) {
+        const localBlock=templateMode&&!!localTemplateBlock(content,uri);
         const component = mount(ResourceLink, {
             target: element, context: embedContext,
-            props: { address: uri, label, subscribe: client.subscribeResource, preview: client.previewResource, open: () => void openReference(uri), get locale() { return locale; }, inline: true },
+            props: { address: uri, label, subscribe: localBlock?undefined:client.subscribeResource, preview: localBlock?undefined:client.previewResource, open: () => void openReference(uri), get locale() { return locale; }, inline: true },
         });
         return () => { void unmount(component); };
     }

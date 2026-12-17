@@ -1,7 +1,7 @@
 <script lang="ts">
  import TemplatePicker from "./template-picker.svelte";
  import TemplateManagement from "./template-management.svelte";
- let managingTemplates=$state(false);
+ let managingTemplates=$state(false);let templateBusy=$state(false);
     import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
@@ -82,8 +82,8 @@
     let draft = $state<Draft>();
     let kindLabels = $derived({text:t("cellText"), number:t("cellNumber"), checkbox:t("cellCheckbox"), date:t("cellDate"), reference:t("cellReference")});
     let refreshPending = $state(false);
-    let locked = $derived(busy || blocked || !!draft || failed || missing || canonicalFailed);
-    $effect(() => { const dirty = !!draft || busy && !!collection; untrack(() => onDirty(dirty)); });
+    let locked = $derived(templateBusy || busy || blocked || !!draft || failed || missing || canonicalFailed);
+    $effect(() => { const dirty = templateBusy || !!draft || busy && !!collection; untrack(() => onDirty(dirty)); });
     $effect(() => {
         if (refreshPending && !busy && !draft && !blocked && !canonicalFailed) {
             refreshPending = false;
@@ -359,7 +359,7 @@
             <Button size="sm" variant="outline" disabled={locked} onclick={() => start({mode:"delete",target:"collection"})}>{t("collectionDelete")}</Button>
         {/if}
     </Toolbar>
-    {#if managingTemplates && collection}<TemplateManagement {client} {locale} collectionId={collection.id} {onChanged} onClose={()=>{managingTemplates=false;}}/>{/if}
+    {#if managingTemplates && collection}<TemplateManagement {client} {locale} collectionId={collection.id} onBusy={(value)=>{templateBusy=value;}} {onChanged} onClose={()=>{managingTemplates=false;}}/>{/if}
     {#if busy}<p role="status">{t("loading")}</p>{/if}
     {#if blocked}<p role="alert">{t("collectionWriteFailed")}</p>{/if}
     {#if failed}<p role="alert">{t("collectionFailed")}</p>{/if}

@@ -178,7 +178,7 @@ func (s *Store) Commit(ctx context.Context, req TransferID) error {
 	}
 	if d.header.TemplateMetadata {
  var settings TemplateSaveRequest
- if protocol.Decode(json.RawMessage(d.body),&settings)!=nil||settings.ID!=d.header.TemplateCollection||settings.Revision!=d.header.CollectionRevision||settings.TemplateID!=d.header.ID||settings.TemplateRevision!=d.header.Revision||settings.Title!=d.header.Title{return local.Invalid()}
+ if protocol.Decode(json.RawMessage(d.body),&settings)!=nil||settings.ID!=d.header.TemplateCollection||settings.Revision!=d.header.CollectionRevision||settings.TemplateID!=d.header.ID||settings.TemplateRevision!=d.header.Revision||strings.TrimSpace(settings.Title)!=d.header.Title{return local.Invalid()}
  return s.SaveTemplate(ctx,settings)
  }
  if d.header.TemplateCollection!="" {return s.SaveTemplateBody(ctx,d.header,json.RawMessage(d.body))}

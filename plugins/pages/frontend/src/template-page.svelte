@@ -39,7 +39,7 @@
 </script>
 <Toolbar aria-label={t("templates")}>
  <strong>{t("templateEditing")}</strong>
- <Button size="sm" variant="outline" disabled={dirty||saving||busy||settings} onclick={()=>collections.open(route!.collectionId)}>{collection?.title??t("collectionOpen")}</Button>
+ <Button size="sm" variant="outline" disabled={dirty||saving||busy||settings} onclick={()=>collections.open(route!.collectionId).catch(()=>{failed=true;})}>{collection?.title??t("collectionOpen")}</Button>
  <Button size="sm" variant="outline" disabled={!template||dirty||saving||busy||settings} onclick={edit}>{t("templateDefaults")}</Button>
 </Toolbar>
 {#if template?.diagnostics.length}<p role="alert">{t("templateStale")}</p>{/if}

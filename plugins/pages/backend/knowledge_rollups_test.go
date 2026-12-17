@@ -96,18 +96,21 @@ func TestKnowledgeRollupsRequireAllCurrentDependencies(t *testing.T) {
 		}
 		return got
 	}
-	checkOmitted := func(got protocol.ResourceContent) {
+	base := "Project row\nCollection: Project (milo://pavlith.document/collection/"+source.ID+")\nRecord revision: 2\nCollection revision: "+strconv.Itoa(source.Revision)
+ checkOmitted := func(got protocol.ResourceContent,budget ...int) {
 		t.Helper()
-		if !strings.HasPrefix(got.Fragments[0].Text,"Project row")||strings.Contains(got.Fragments[0].Text,"rollup") || len(got.Fragments[0].Dependencies) != 0 || !got.Fragments[0].Partial {
+		expected:=base
+        if len(budget)>0 {expected=strings.TrimSpace(base[:budget[0]])}
+        if got.Fragments[0].Text!=expected || len(got.Fragments[0].Dependencies) != 0 || !got.Fragments[0].Partial {
 			t.Fatalf("unauthorized or unbudgeted rollup was included: %+v", got)
 		}
 	}
 	a, b := dependency(first), dependency(second)
 	checkOmitted(read(256))
 	checkOmitted(read(256, a))
-	checkOmitted(read(24, a, b))
+	checkOmitted(read(24, a, b),24)
 	got := read(256, a, b)
-	if !strings.HasSuffix(got.Fragments[0].Text,"\nTotal hours (rollup sum): 21") || len(got.Fragments[0].Dependencies) != 2 || got.Fragments[0].Dependencies[0] != a || got.Fragments[0].Dependencies[1] != b {
+	if got.Fragments[0].Text!=base+"\nTotal hours (rollup sum): 21" || len(got.Fragments[0].Dependencies) != 2 || got.Fragments[0].Dependencies[0] != a || got.Fragments[0].Dependencies[1] != b {
 		t.Fatalf("approved rollup or provenance missing: %+v", got)
 	}
 

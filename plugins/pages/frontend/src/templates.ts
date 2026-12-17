@@ -2,6 +2,9 @@ import { ownedClient, resourceID, type OwnedTransport } from "@milo-platform/plu
 import type { Ref,Summary } from "./client";
 import { owner } from "./identity.ts";
 import { sendTransfer } from "./transfer.ts";
+import {parseResourceRef} from "@milo-platform/plugin-ui/resource";
+import {blockIDs} from "@milo-platform/editor/blocks";
+import type {RichDocument} from "@milo-platform/editor/document";
 import type { CellChange } from "./cell-values";
 export type TemplateLinks = { relationId: string; targetIds: string[] };
 export type RecordTemplate = Summary & { collectionId: string; description: string; icon: string; cover: string; wide: boolean; small: boolean; position: number; default: boolean; cells: CellChange[]; links: TemplateLinks[]; diagnostics: string[] };
@@ -17,8 +20,8 @@ export function templateClient(transport: OwnedTransport) {
   list:(collection:Ref,signal?:AbortSignal)=>query<RecordTemplate[]>("template-list",collection,signal),
   get:(collection:Ref,id:string,signal?:AbortSignal)=>query<RecordTemplate|null>("template-get",{...collection,templateId:id},signal),
   save:async(collection:Ref,template:RecordTemplate)=>{
-   const settings={...ref(collection,template),title:template.title,description:template.description,icon:template.icon,cover:template.cover,wide:template.wide,small:template.small,position:template.position,cells:template.cells,links:template.links};
-   await sendTransfer(mutate,{id:template.id,revision:template.revision,title:template.title,templateCollection:collection.id,collectionRevision:collection.revision,templateMetadata:true},new TextEncoder().encode(JSON.stringify(settings)));
+   const settings={...ref(collection,template),title:template.title.trim(),description:template.description,icon:template.icon,cover:template.cover,wide:template.wide,small:template.small,position:template.position,cells:template.cells,links:template.links};
+   await sendTransfer(mutate,{id:template.id,revision:template.revision,title:template.title.trim(),templateCollection:collection.id,collectionRevision:collection.revision,templateMetadata:true},new TextEncoder().encode(JSON.stringify(settings)));
   },
   async create(collection:Ref,title:string) { const id=resourceID();await mutate("template-save",{...collection,templateId:id,templateRevision:0,title,cells:[],links:[]});return id; },
   duplicate:async(collection:Ref,template:Ref,title:string)=>{const id=resourceID();await mutate("template-duplicate",{...ref(collection,template),newTemplateId:id,title});return id;},
@@ -29,3 +32,9 @@ export function templateClient(transport: OwnedTransport) {
  };
 }
 export type TemplateClient=ReturnType<typeof templateClient>;
+
+// Isolated template blocks navigate in the current editor, never via Knowledge.
+export function localTemplateBlock(content:RichDocument,uri:string){
+ const ref=parseResourceRef(uri);
+ return ref?.owner===owner&&ref.type==="block"&&blockIDs(content).has(ref.id)?ref.id:undefined;
+}

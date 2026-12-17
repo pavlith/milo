@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { templateRoute,parseTemplateRoute,templateClient } from "../src/templates.ts";
+import { templateRoute,parseTemplateRoute,templateClient,localTemplateBlock } from "../src/templates.ts";
 import { sendTransfer } from "../src/transfer.ts";
 const collection={id:"a".repeat(32),revision:4},template={id:"b".repeat(32),revision:2};
 function payload(action){return JSON.parse(Object.keys(action.args).sort((a,b)=>Number(a.slice(1))-Number(b.slice(1))).map(k=>action.args[k]).join(""));}
@@ -10,9 +10,9 @@ test("template routes separate collection and template identities",()=>{
 });
 test("template settings use chunked, revision-pinned transport beyond the action budget",async()=>{
  const actions=[];const transport={invoke:async action=>{actions.push(action);return true;},query:async()=>null};
- const value={...template,title:"Template",description:"",icon:"",cover:"",wide:false,small:false,position:0,cells:Array.from({length:12},(_,i)=>({propertyId:String(i),value:"Я".repeat(2048)})),links:[]};
+ const value={...template,title:" Template ",description:"",icon:"",cover:"",wide:false,small:false,position:0,cells:Array.from({length:12},(_,i)=>({propertyId:String(i),value:"Я".repeat(2048)})),links:[]};
  await templateClient(transport).save(collection,value);
- const begin=payload(actions[0]);assert.equal(begin.templateMetadata,true);assert.equal(begin.templateCollection,collection.id);assert.equal(begin.collectionRevision,4);assert.equal(begin.id,template.id);assert.equal(begin.revision,2);
+ const begin=payload(actions[0]);assert.equal(begin.title,"Template");assert.equal(begin.templateMetadata,true);assert.equal(begin.templateCollection,collection.id);assert.equal(begin.collectionRevision,4);assert.equal(begin.id,template.id);assert.equal(begin.revision,2);
  const chunks=actions.filter(a=>a.id.endsWith("write-chunk")).map(payload);assert.ok(chunks.length>2);
  const bytes=Buffer.concat(chunks.map(part=>Buffer.from(part.data,"base64")));assert.equal(bytes.length,begin.size);assert.deepEqual(JSON.parse(bytes).cells,value.cells);assert.equal(actions.at(-1).id,"pavlith.document.write-commit");
 });
@@ -55,4 +55,11 @@ test("template editor scopes body writes and recovery without ordinary page acti
  actions.length=0;await assert.rejects(client.save({id:"c".repeat(32),revision:0},"Page",content));assert.ok(actions.every(a=>a.id.endsWith("write-cancel")));
  await assert.rejects(client.remove(template));await assert.rejects(client.duplicatePage(template,"Copy"));assert.ok(actions.every(a=>a.id.endsWith("write-cancel")));
  await client.open(template.id);assert.equal(actions.at(-1).id,"pavlith.document.template-open");
+});
+
+test("isolated template block references resolve locally without claiming public resources",()=>{
+ const id="d".repeat(32),content={version:1,content:{type:"doc",content:[{type:"paragraph",attrs:{blockId:id}}]}};
+ assert.equal(localTemplateBlock(content,`milo://pavlith.document/block/${id}`),id);
+ for(const uri of [`milo://pavlith.document/record/${id}`,`milo://pavlith.other/block/${id}`,`milo://pavlith.document/block/${"e".repeat(32)}`,"invalid"])
+  assert.equal(localTemplateBlock(content,uri),undefined);
 });
