@@ -11,6 +11,7 @@ export const unifiedInboxId = "milo-unified-inbox";
 export type { Locale } from "@milo-platform/plugin-ui/i18n";
 export type Density = "compact" | "comfortable";
 
+export type OAuthProvider = "google" | "microsoft";
 export interface Account {
     id: string;
     address: string;
@@ -18,6 +19,7 @@ export interface Account {
     port?: number;
     username?: string;
     lastSync?: number;
+    provider?: OAuthProvider;
 }
 
 export interface Folder {
@@ -121,7 +123,7 @@ type HostAttachmentSave = (source: string, resource: string, options: Record<str
 
 export interface Status {
     id?: string;
-    kind?: "add" | "update" | "password" | "sync" | "seen" | "favorite" | "move" | "smtp" | "send" | "hydrate" | "attachment" | "folder";
+    kind?: "add" | "update" | "password" | "sync" | "seen" | "favorite" | "move" | "smtp" | "send" | "hydrate" | "attachment" | "folder" | "oauth";
     state: "" | "running" | "done" | "failed" | "cancelled";
     accountId?: string;
     error?: string;
@@ -145,6 +147,7 @@ export function mailClient(transport: Transport, hostSave?: HostAttachmentSave, 
     const { query, invoke, open } = ownedClient(owner, transport);
     return {
         subscribeVisible: transport.subscribeVisible,
+        oauthProviders: (signal?:AbortSignal) => query<OAuthProvider[]>("oauth-providers",{},signal),
         contactMail: transport.integrations && contactRecipients(transport.integrations),
         draft: (id: string) => query<Draft | null>("draft", {id}),
         drafts: (after = "", signal?: AbortSignal) => query<Draft[]>("drafts", { after }, signal),
@@ -235,7 +238,7 @@ export function mailClient(transport: Transport, hostSave?: HostAttachmentSave, 
         setDensity: (density: Density) => invoke("density-set", { density }),
         async start(kind: Operation, args: Record<string, string>) {
             const job = Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(36)).join("-");
-            await invoke(kind === "seen" ? "seen-set" : kind === "favorite" ? "favorite-set" : kind === "move" ? "move-message" : kind === "smtp" ? "smtp-save" : kind === "send" ? "draft-send" : kind === "hydrate" ? "content-hydrate" : kind === "attachment" ? "attachment-prepare" : kind === "folder" ? "folder-manage" : "imap-" + kind, { ...args, job });
+            await invoke(kind === "seen" ? "seen-set" : kind === "favorite" ? "favorite-set" : kind === "move" ? "move-message" : kind === "smtp" ? "smtp-save" : kind === "send" ? "draft-send" : kind === "hydrate" ? "content-hydrate" : kind === "attachment" ? "attachment-prepare" : kind === "folder" ? "folder-manage" : kind === "oauth" ? "oauth-connect" : "imap-" + kind, { ...args, job });
             return job;
         },
         cancel: (job: string) => invoke("imap-cancel", { job }),

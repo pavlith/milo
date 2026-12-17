@@ -271,5 +271,17 @@
     "attachOriginal": "Прикрепить оригинал",
     "draftAttachmentPending": "Незавершённая загрузка вложения блокирует отправку.",
     "discardPendingAttachment": "Отменить незавершённую загрузку",
-    "draftAttachmentFailed": "Не удалось изменить вложения. Проверьте ограничения размера и состояние черновика."
+    "draftAttachmentFailed": "Не удалось изменить вложения. Проверьте ограничения размера и состояние черновика.",
+    "oauthConnect": "Подключить аккаунт",
+    "oauthGoogle": "Подключить Google",
+    "oauthMicrosoft": "Подключить Microsoft",
+    "oauthAddress": "Адрес почтового ящика",
+    "oauthBrowserHint": "Войдите через системный браузер. Milo проверит почтовый ящик перед сохранением подключения.",
+    "oauthRunning": "Завершите авторизацию в браузере…",
+    "oauthConnected": "OAuth-аккаунт подключён",
+    "oauthFailed": "Не удалось подключить OAuth-аккаунт.",
+    "oauthUnavailable": "Регистрация OAuth-приложения для desktop недоступна.",
+    "oauthProtected": "Этот аккаунт использует настройки OAuth-провайдера.",
+    "oauthUnsupported": "Сервер не поддерживает XOAUTH2.",
+    "oauthReconnect": "Повторно подключить OAuth-аккаунт"
 }

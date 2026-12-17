@@ -122,7 +122,7 @@ func(s *Store) oauthAccess(ctx context.Context,credentials CredentialStore,id,pr
 	if err:=ctx.Err();err!=nil{return nil,err}
 	actual,actualKey,err:=s.oauthLink(ctx,id)
 	if err!=nil{return nil,err}
-	if actual!=provider||actualKey!=key{return nil,ErrOAuthReconnect}
+	if actual!=provider||actualKey!=key||s.oauthBlocked[key]{return nil,ErrOAuthReconnect}
 	raw,err:=passwordSecret(ctx,credentials,key)
 	if err!=nil{return nil,err}
 	var secret mailOAuthSecret
@@ -141,7 +141,11 @@ func(s *Store) oauthAccess(ctx context.Context,credentials CredentialStore,id,pr
 	if err!=nil{return nil,ErrCredentialUnavailable}
 	persist,cancel:=context.WithTimeout(context.WithoutCancel(ctx),3*time.Second)
 	defer cancel()
-	if err:=credentials.Set(persist,key,encoded);err!=nil{return nil,ErrOAuthReconnect}
+	if err:=credentials.Set(persist,key,encoded);err!=nil{
+		if s.oauthBlocked==nil{s.oauthBlocked=make(map[string]bool)}
+		s.oauthBlocked[key]=true
+		return nil,ErrOAuthReconnect
+	}
 	return []byte(next.AccessToken),nil
 }
 
@@ -192,6 +196,7 @@ func(s *Store) persistOAuthAccount(ctx context.Context,credentials CredentialSto
 		ON CONFLICT(account_id) DO UPDATE SET host=excluded.host,port=excluded.port,username=excluded.username,mode=excluded.mode,secret_id=excluded.secret_id`,id,p.smtpHost,secret.Address,key);err!=nil{return "",err}
 	if err:=tx.Commit();err!=nil{return "",err}
 	committed=true
+	delete(s.oauthBlocked,oldKey)
 	s.imapPool.invalidate(id)
 	return id,nil
 }

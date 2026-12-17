@@ -85,6 +85,7 @@ type Store struct {
 	inboxSyncs sync.Map
 	imapPool *imapSessionPool
 	oauthMu sync.Mutex
+	oauthBlocked map[string]bool // guarded by oauthMu; failed rotated-token persistence
 }
 
 // Open creates or opens a private Mail database within the host-assigned

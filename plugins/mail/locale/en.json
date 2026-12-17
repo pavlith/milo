@@ -271,5 +271,17 @@
     "attachOriginal": "Attach original",
     "draftAttachmentPending": "An incomplete attachment upload is blocking submission.",
     "discardPendingAttachment": "Discard incomplete upload",
-    "draftAttachmentFailed": "Could not change the attachments. Check the size limits and draft state."
+    "draftAttachmentFailed": "Could not change the attachments. Check the size limits and draft state.",
+    "oauthConnect": "Connect account",
+    "oauthGoogle": "Connect Google",
+    "oauthMicrosoft": "Connect Microsoft",
+    "oauthAddress": "Mailbox address",
+    "oauthBrowserHint": "Sign in in your system browser. Milo verifies the mailbox before saving the connection.",
+    "oauthRunning": "Complete authorization in your browser…",
+    "oauthConnected": "OAuth account connected",
+    "oauthFailed": "Could not connect the OAuth account.",
+    "oauthUnavailable": "Desktop OAuth application registration is unavailable.",
+    "oauthProtected": "This account uses provider-owned OAuth connection settings.",
+    "oauthUnsupported": "The server does not advertise XOAUTH2.",
+    "oauthReconnect": "Reconnect OAuth account"
 }

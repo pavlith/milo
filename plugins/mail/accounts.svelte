@@ -6,7 +6,7 @@
     import { SettingsAccount, SettingsContent, SettingsGroup, SettingsRow, SettingsChoice } from "@milo-platform/ui/settings";
     import { FormField } from "@milo-platform/ui/form-field";
     import { onMount, untrack } from "svelte";
-    import type { Account, Density, Locale, MailClient } from "./shared/client";
+    import type { Account, Density, Locale, MailClient, OAuthProvider } from "./shared/client";
     import { dateFormatter, jobLabel, translator, type Label } from "./shared/i18n";
     import { paged } from "@milo-platform/view/pagination";
     import { observeStatus } from "./shared/status.svelte";
@@ -23,6 +23,14 @@
     let t = $derived(translator(locale));
     let date = $derived(dateFormatter(locale));
     let available = $state(false);
+    let providers = $state.raw<OAuthProvider[]>([]);
+    let oauthAddress = $state("");
+    const oauthLifetime = new AbortController();
+    function connectOAuth(provider:OAuthProvider, account?:Account){
+        const address=(account?.address ?? oauthAddress).trim();
+        if(!address || job.busy)return;
+        void job.start("oauth",{provider,address,account:account?.id ?? ""});
+    }
     let density = $state<Density>();
     let densityPending = $state(false);
     let densityLoadFailed = $state(false);
@@ -113,11 +121,15 @@
         hydrate: "contentFailed",
         attachment: "contentFailed",
         folder: "folderOperationFailed",
+        oauth: "oauthFailed",
     };
     onMount(() => {
         void reload();
         void loadDensity();
-        return () => list.invalidate();
+        if(!mobile)void client.oauthProviders(oauthLifetime.signal).then(result=>{
+            if(!oauthLifetime.signal.aborted)providers=result;
+        }).catch(()=>{});
+        return () => {list.invalidate();oauthLifetime.abort();};
     });
 </script>
 
@@ -154,9 +166,27 @@
             </p>
         {/if}
 
+        {#if job.current?.kind === "oauth" && job.current.state === "running"}
+            <Button variant="outline" disabled={!!job.pending} onclick={job.cancel}>{t("cancelSync")}</Button>
+        {/if}
         {#if available}
             <div id="mail-add-account" hidden={!addForm}>
                 {#if addForm}
+                    {#if !mobile && providers.length}
+                        <div class="mail-settings-form mail-stack">
+                            <FormField label={t("oauthAddress")} required>
+                                {#snippet children(control)}
+                                    <input {...control} type="email" bind:value={oauthAddress} maxlength="254" disabled={job.busy} autocomplete="email" />
+                                {/snippet}
+                            </FormField>
+                            <div class="mail-flex mail-html-controls">
+                                {#each providers as provider (provider)}
+                                    <Button variant="outline" disabled={job.busy || !oauthAddress.trim()} onclick={()=>connectOAuth(provider)}>{t(provider === "google" ? "oauthGoogle" : "oauthMicrosoft")}</Button>
+                                {/each}
+                            </div>
+                            <p class="mail-muted">{t("oauthBrowserHint")}</p>
+                        </div>
+                    {/if}
                     <div class="mail-settings-form"><AccountForm {t} disabled={job.busy} save={(args) => void job.start("add", args)} /></div>
                 {/if}
             </div>
@@ -261,6 +291,14 @@
 
 {#snippet accountForms(account: Account, smtpOpen = false)}
     <div class="mail-stack mail-settings-form">
+        {#if account.provider}
+            <p class="mail-muted">{t("oauthProtected")}</p>
+            {#if !mobile && available && providers.includes(account.provider)}
+                <Button variant="outline" disabled={job.busy} onclick={()=>connectOAuth(account.provider!,account)}>{t("oauthReconnect")}</Button>
+            {:else}
+                <p class="mail-muted">{t("oauthUnavailable")}</p>
+            {/if}
+        {:else}
         <details>
             <summary>{t("edit")}</summary>
             {#key account.address + "|" + account.host + "|" + account.port + "|" + account.username}
@@ -291,6 +329,7 @@
                     <div><Button variant="outline" type="submit" disabled={job.busy}>{t("savePassword")}</Button></div>
                 </form>
             </details>
+        {/if}
         {/if}
     </div>
 {/snippet}

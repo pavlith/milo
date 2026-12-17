@@ -107,7 +107,7 @@ func (j *accountJobs) recordRetryLocked(key syncRetryKey, err error, now time.Ti
 	previous := j.retries[key]
 	state := syncRetryState{attempts: min(previous.attempts+1, 1000)}
 	_, state.errorKey = accountJobError(err)
-	if errors.Is(err, ErrIMAPLogin) || errors.Is(err, errIMAPTLSVerification) {
+	if errors.Is(err, ErrIMAPLogin) || errors.Is(err, errIMAPTLSVerification) || errors.Is(err,ErrOAuthReconnect) || errors.Is(err,ErrOAuthUnsupported) || errors.Is(err,ErrOAuthProtected) {
 		state.permanent = true
 		if errors.Is(err, errIMAPTLSVerification) {
 			state.errorKey = "tlsFailed"
