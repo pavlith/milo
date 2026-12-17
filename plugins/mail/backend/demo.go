@@ -62,6 +62,8 @@ type FolderEntry struct {
 	Role      string `json:"role,omitempty"`
 	Remote    bool   `json:"remote"`
 	Unread    int    `json:"unread"`
+	Delimiter string `json:"delimiter,omitempty"`
+	Subscribed *bool `json:"subscribed,omitempty"`
 }
 
 type FolderPage struct {
@@ -74,7 +76,7 @@ func (s *Store) ListFolders(ctx context.Context, after string, limit int) (Folde
 }
 
 const folderSelect = `SELECT f.id,f.account_id,a.address,f.name,i.account_id IS NOT NULL,
-	(SELECT COUNT(*) FROM messages m WHERE m.folder_id=f.id AND m.unread=1), COALESCE(meta.role, '')
+	(SELECT COUNT(*) FROM messages m WHERE m.folder_id=f.id AND m.unread=1), COALESCE(meta.role, ''),COALESCE(meta.delimiter,''),meta.subscribed
 	FROM folders f JOIN accounts a ON a.id=f.account_id LEFT JOIN imap_accounts i ON i.account_id=a.id LEFT JOIN folder_metadata meta ON meta.folder_id=f.id`
 
 func (s *Store) listFolders(ctx context.Context, account, after string, limit int) (FolderPage, error) {
@@ -90,7 +92,7 @@ func (s *Store) listFolders(ctx context.Context, account, after string, limit in
 	page := FolderPage{Folders: make([]FolderEntry, 0, limit)}
 	for rows.Next() {
 		var item FolderEntry
-		if err := rows.Scan(&item.ID, &item.AccountID, &item.Address, &item.Name, &item.Remote, &item.Unread, &item.Role); err != nil {
+		if err := rows.Scan(&item.ID, &item.AccountID, &item.Address, &item.Name, &item.Remote, &item.Unread, &item.Role,&item.Delimiter,&item.Subscribed); err != nil {
 			return FolderPage{}, err
 		}
 		if len(page.Folders) == limit {
@@ -111,7 +113,7 @@ func (s *Store) readFolder(ctx context.Context, id string) (FolderEntry, error) 
 	}
 	var item FolderEntry
 	err := s.db.QueryRowContext(ctx, folderSelect+" WHERE f.id = ?", id).
-		Scan(&item.ID, &item.AccountID, &item.Address, &item.Name, &item.Remote, &item.Unread, &item.Role)
+		Scan(&item.ID, &item.AccountID, &item.Address, &item.Name, &item.Remote, &item.Unread, &item.Role,&item.Delimiter,&item.Subscribed)
 	item.Role = folderRole(item)
 	return item, err
 }

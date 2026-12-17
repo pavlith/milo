@@ -105,6 +105,7 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 			ID + ".imap-password": jobs.action(current, "password"),
 			ID + ".imap-sync":     jobs.action(current, "sync"),
 			ID + ".imap-cancel":   jobs.cancelSync,
+			ID + ".folder-manage": jobs.folderAction(current),
 			ID + ".content-hydrate": jobs.contentAction(current, false),
 			ID + ".attachment-prepare": jobs.contentAction(current, true),
 			ID + ".demo": func(ctx context.Context, args map[string]string) error {
