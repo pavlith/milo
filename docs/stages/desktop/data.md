@@ -172,3 +172,24 @@ connect() exposes dataStore with the same operation classes, through the
 existing MessagePort and session-checked Workbench transport. The frame
 allowlist includes only the two new data store methods, not arbitrary
 service calls.
+
+## DS00 — Stabilization in progress
+
+The initial DS01–DS13 implementation has been formatted with `gofmt`.
+Verified locally: Data Service, Plugin Host, System and Go Data SDK tests.
+Mail's inline-image occurrence counter had been declared in the attribute
+sanitizer instead of the traversal; that build blocker is fixed separately.
+
+The query compiler now supports bounded typed `between`, `in`, `notIn`,
+`notContains`, `hasAny` and `hasAll`, with parameter binding and regression
+coverage for zero, null, literal wildcard characters and SQL-like input.
+
+Catalog version 11 adds archive metadata and permanent collection tombstones.
+Trusted callers can rename/delete empty groups, rename/archive/restore
+collections, inspect dependency counts and explicitly confirm deletion of
+populated collections. Incoming references and computed dependents prevent
+deletion. Physical tables, FTS triggers, indexes and catalog metadata are
+removed atomically, while activity and deleted identity remain durable.
+These APIs do not yet constitute DS15/DS16 UI completion. Safe field
+conversion/backfill, full expressions, attribution and live notifications
+remain part of stabilization.

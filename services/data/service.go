@@ -17,16 +17,16 @@ import (
 const ID = "data"
 
 var (
-	ErrUnavailable = errors.New("data service unavailable")
-	ErrInvalid     = errors.New("invalid data catalog request")
-	ErrNotFound    = errors.New("data resource not found")
-	ErrConflict    = errors.New("data catalog entry already exists")
-	ErrRevision    = errors.New("collection revision conflict")
+	ErrUnavailable    = errors.New("data service unavailable")
+	ErrInvalid        = errors.New("invalid data catalog request")
+	ErrNotFound       = errors.New("data resource not found")
+	ErrConflict       = errors.New("data catalog entry already exists")
+	ErrRevision       = errors.New("collection revision conflict")
 	ErrRecordRevision = errors.New("record revision conflict")
-	ErrRecordSize = errors.New("record or batch exceeds value byte limit")
-	ErrRelation = errors.New("invalid or referenced data record target")
-	ErrValue = errors.New("invalid data field value")
-	ErrUnsafeSchema = errors.New("schema change would lose data or requires backfill")
+	ErrRecordSize     = errors.New("record or batch exceeds value byte limit")
+	ErrRelation       = errors.New("invalid or referenced data record target")
+	ErrValue          = errors.New("invalid data field value")
+	ErrUnsafeSchema   = errors.New("schema change would lose data or requires backfill")
 )
 
 type Service struct {
@@ -49,7 +49,7 @@ func (s *Service) start(ctx context.Context, _ *lifecycle.Scope) error {
 	if !filepath.IsAbs(s.dir) || s.db != nil {
 		return ErrInvalid
 	}
-	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration, storageMigration, fieldsMigration, indexMigration, transactionMigration, relationMigration, computedMigration, activityMigration, viewsMigration)
+	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration, storageMigration, fieldsMigration, indexMigration, transactionMigration, relationMigration, computedMigration, activityMigration, viewsMigration, catalogLifecycleMigration)
 	if err != nil {
 		return err
 	}

@@ -147,3 +147,8 @@ CREATE TABLE data_views (
  UNIQUE(collection_id,position)
 );
 `
+
+const catalogLifecycleMigration = `
+ALTER TABLE data_collections ADD COLUMN archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1));
+CREATE TABLE data_collection_tombstones(id TEXT PRIMARY KEY NOT NULL, owner TEXT NOT NULL, deleted INTEGER NOT NULL);
+`

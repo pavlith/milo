@@ -39,6 +39,13 @@ func (s *Service) CreateCollection(ctx context.Context, owner, id, name string) 
 	}
 	now := time.Now().UnixMilli()
 	err := local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
+		var deleted bool
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM data_collection_tombstones WHERE id=?)", id).Scan(&deleted); err != nil {
+			return err
+		}
+		if deleted {
+			return ErrConflict
+		}
 		result, err := tx.ExecContext(ctx, `INSERT INTO data_collections(id,owner,name,name_key,revision,created,updated)
  VALUES(?,?,?,?,1,?,?) ON CONFLICT DO NOTHING`, id, owner, name, strings.ToLower(name), now, now)
 		if err != nil {
@@ -51,8 +58,10 @@ func (s *Service) CreateCollection(ctx context.Context, owner, id, name string) 
 		if n != 1 {
 			return ErrConflict
 		}
-		if err:=initializeTable(ctx,tx,id,nil);err!=nil{return err}
-		return catalogChange(ctx,tx,owner,id,"collection.create",1)
+		if err := initializeTable(ctx, tx, id, nil); err != nil {
+			return err
+		}
+		return catalogChange(ctx, tx, owner, id, "collection.create", 1)
 	})
 	if err != nil {
 		return Collection{}, err
@@ -60,13 +69,13 @@ func (s *Service) CreateCollection(ctx context.Context, owner, id, name string) 
 	return Collection{ID: id, Owner: owner, Name: name, Revision: 1, Created: now, Updated: now}, nil
 }
 
-const collectionColumns = "id,owner,name,revision,created,updated"
+const collectionColumns = "id,owner,name,revision,created,updated,archived"
 
 type scanner interface{ Scan(...any) error }
 
 func readCollection(row scanner) (Collection, error) {
 	var c Collection
-	err := row.Scan(&c.ID, &c.Owner, &c.Name, &c.Revision, &c.Created, &c.Updated)
+	err := row.Scan(&c.ID, &c.Owner, &c.Name, &c.Revision, &c.Created, &c.Updated, &c.Archived)
 	return c, err
 }
 

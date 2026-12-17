@@ -19,7 +19,7 @@ import (
 
 const (
 	MaxValueBytes = 65536
-	MaxOptions = 128
+	MaxOptions    = 128
 )
 
 type FieldType = dataapi.FieldType
@@ -41,7 +41,9 @@ func FieldTypes() []FieldType { return append([]FieldType(nil), fieldTypes...) }
 
 func fieldType(kind FieldKind) (FieldType, bool) {
 	for _, t := range fieldTypes {
-		if t.Kind == kind { return t, true }
+		if t.Kind == kind {
+			return t, true
+		}
 	}
 	return FieldType{}, false
 }
@@ -51,16 +53,20 @@ func normalizeOptions(field Field) ([]string, error) {
 	if !ok || (!t.Options && len(field.Options) != 0) || len(field.Options) > MaxOptions || (t.Options && len(field.Options) == 0) {
 		return nil, ErrInvalid
 	}
-	if len(field.Options) == 0 { return nil, nil }
-	out := make([]string,len(field.Options))
+	if len(field.Options) == 0 {
+		return nil, nil
+	}
+	out := make([]string, len(field.Options))
 	seen := map[string]bool{}
 	for i, option := range field.Options {
 		name, ok := normalizedName(option)
-		if !ok || seen[name] { return nil, ErrInvalid }
+		if !ok || seen[name] {
+			return nil, ErrInvalid
+		}
 		seen[name] = true
 		out[i] = name
 	}
-	return out,nil
+	return out, nil
 }
 
 var (
@@ -69,112 +75,192 @@ var (
 )
 
 func hasOption(field Field, value string) bool {
-	for _, option := range field.Options { if option == value { return true } }
+	for _, option := range field.Options {
+		if option == value {
+			return true
+		}
+	}
 	return false
 }
 
 // EncodeValue validates JSON input and produces a SQLite driver value. Null
 // is distinct from false, zero and empty text. References are syntax-checked
 // only; live resolution/authorization belongs to DS09 and the host.
-func EncodeValue(field Field, raw json.RawMessage) (any,error) {
-	fail := func() (any,error) { return nil, fmt.Errorf("%w: field %s (%s)", ErrValue, field.ID, field.Kind) }
-	if !validKind(field.Kind) || len(raw)>MaxValueBytes || !utf8.Valid(raw) || !json.Valid(raw) { return fail() }
+func EncodeValue(field Field, raw json.RawMessage) (any, error) {
+	fail := func() (any, error) { return nil, fmt.Errorf("%w: field %s (%s)", ErrValue, field.ID, field.Kind) }
+	if !validKind(field.Kind) || len(raw) > MaxValueBytes || !utf8.Valid(raw) || !json.Valid(raw) {
+		return fail()
+	}
 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-		if field.Required { return fail() }; return nil,nil
+		if field.Required {
+			return fail()
+		}
+		return nil, nil
 	}
 	switch field.Kind {
 	case FieldNumber:
 		var n float64
-		if json.Unmarshal(raw,&n)!=nil || math.IsNaN(n)||math.IsInf(n,0) { return fail() }
-		return n,nil
+		if json.Unmarshal(raw, &n) != nil || math.IsNaN(n) || math.IsInf(n, 0) {
+			return fail()
+		}
+		return n, nil
 	case FieldCurrency:
 		// Currency is an integer count of minor units; never a binary float.
 		var n int64
-		if json.Unmarshal(raw,&n)!=nil || n < -9007199254740991 || n > 9007199254740991 { return fail() }
-		return n,nil
+		if json.Unmarshal(raw, &n) != nil || n < -9007199254740991 || n > 9007199254740991 {
+			return fail()
+		}
+		return n, nil
 	case FieldCheckbox:
 		var b bool
-		if json.Unmarshal(raw,&b)!=nil { return fail() }
-		if b { return int64(1),nil }; return int64(0),nil
+		if json.Unmarshal(raw, &b) != nil {
+			return fail()
+		}
+		if b {
+			return int64(1), nil
+		}
+		return int64(0), nil
 	case FieldJSON:
 		var out bytes.Buffer
-		if json.Compact(&out,raw)!=nil { return fail() }; return out.String(),nil
-	case FieldMultiSelect,FieldMultiFile:
-		var items []*string
-		if json.Unmarshal(raw,&items)!=nil || len(items)>MaxOptions { return fail() }
-		values:=make([]string,0,len(items))
-		seen:=map[string]bool{}
-		for _, item:=range items {
-			if item==nil { return fail() }
-			v:=*item
-			values=append(values,v)
-			if seen[v] { return fail() }; seen[v]=true
-			if field.Kind==FieldMultiSelect {
-				if !hasOption(field,v) { return fail() }
-			} else if _,err:=protocol.ParseResourceRef(v); err!=nil { return fail() }
+		if json.Compact(&out, raw) != nil {
+			return fail()
 		}
-		b,err:=json.Marshal(values); if err!=nil { return fail() }; return string(b),nil
+		return out.String(), nil
+	case FieldMultiSelect, FieldMultiFile:
+		var items []*string
+		if json.Unmarshal(raw, &items) != nil || len(items) > MaxOptions {
+			return fail()
+		}
+		values := make([]string, 0, len(items))
+		seen := map[string]bool{}
+		for _, item := range items {
+			if item == nil {
+				return fail()
+			}
+			v := *item
+			values = append(values, v)
+			if seen[v] {
+				return fail()
+			}
+			seen[v] = true
+			if field.Kind == FieldMultiSelect {
+				if !hasOption(field, v) {
+					return fail()
+				}
+			} else if _, err := protocol.ParseResourceRef(v); err != nil {
+				return fail()
+			}
+		}
+		b, err := json.Marshal(values)
+		if err != nil {
+			return fail()
+		}
+		return string(b), nil
 	case FieldLocation:
 		var p []*float64
-		if json.Unmarshal(raw,&p)!=nil || len(p)!=2 || p[0]==nil || p[1]==nil || *p[0] < -180 || *p[0]>180 || *p[1] < -90 || *p[1]>90 || math.IsNaN(*p[0]) || math.IsNaN(*p[1]) { return fail() }
-		b,err:=json.Marshal(p); if err!=nil { return fail() }; return string(b),nil
+		if json.Unmarshal(raw, &p) != nil || len(p) != 2 || p[0] == nil || p[1] == nil || *p[0] < -180 || *p[0] > 180 || *p[1] < -90 || *p[1] > 90 || math.IsNaN(*p[0]) || math.IsNaN(*p[1]) {
+			return fail()
+		}
+		b, err := json.Marshal(p)
+		if err != nil {
+			return fail()
+		}
+		return string(b), nil
 	default:
 		var v string
-		if json.Unmarshal(raw,&v)!=nil || !local.TextOK(v,MaxValueBytes) { return fail() }
+		if json.Unmarshal(raw, &v) != nil || !local.TextOK(v, MaxValueBytes) {
+			return fail()
+		}
 		switch field.Kind {
 		case FieldText:
-			if len(v)>4096 { return fail() }
+			if len(v) > 4096 {
+				return fail()
+			}
 		case FieldLongText:
 		case FieldDate:
-			if _,err:=time.Parse("2006-01-02",v); err!=nil { return fail() }
+			if _, err := time.Parse("2006-01-02", v); err != nil {
+				return fail()
+			}
 		case FieldDateTime:
-			t,err:=time.Parse(time.RFC3339Nano,v); if err!=nil || t.UTC().Year()<0 || t.UTC().Year()>9999 { return fail() }
-			v=t.UTC().Format("2006-01-02T15:04:05.000000000Z")
+			t, err := time.Parse(time.RFC3339Nano, v)
+			if err != nil || t.UTC().Year() < 0 || t.UTC().Year() > 9999 {
+				return fail()
+			}
+			v = t.UTC().Format("2006-01-02T15:04:05.000000000Z")
 		case FieldEmail:
-			a,err:=mail.ParseAddress(v); if err!=nil || a.Address!=v || len(v)>254 { return fail() }
+			a, err := mail.ParseAddress(v)
+			if err != nil || a.Address != v || len(v) > 254 {
+				return fail()
+			}
 		case FieldPhone:
-			if !phonePattern.MatchString(v) { return fail() }
+			if !phonePattern.MatchString(v) {
+				return fail()
+			}
 		case FieldSelect:
-			if !hasOption(field,v) { return fail() }
-		case FieldReference,FieldFile:
-			if _,err:=protocol.ParseResourceRef(v); err!=nil { return fail() }
+			if !hasOption(field, v) {
+				return fail()
+			}
+		case FieldReference, FieldFile:
+			if _, err := protocol.ParseResourceRef(v); err != nil {
+				return fail()
+			}
 		case FieldColor:
-			if !colorPattern.MatchString(v) { return fail() }; v=strings.ToLower(v)
+			if !colorPattern.MatchString(v) {
+				return fail()
+			}
+			v = strings.ToLower(v)
 		default:
 			return fail()
 		}
-		return v,nil
+		return v, nil
 	}
 }
 
 // DecodeValue returns the canonical JSON representation of a SQLite value.
 // It rejects malformed stored values rather than silently coercing them.
-func DecodeValue(field Field, stored any) (json.RawMessage,error) {
+func DecodeValue(field Field, stored any) (json.RawMessage, error) {
 	var raw []byte
 	var err error
-	switch v:=stored.(type) {
+	switch v := stored.(type) {
 	case nil:
-		raw=[]byte("null")
+		raw = []byte("null")
 	case int64:
-		if field.Kind==FieldCheckbox {
-			switch v {case 0:raw=[]byte("false");case 1:raw=[]byte("true");default:return nil,ErrValue}
-		} else if field.Kind==FieldCurrency || field.Kind==FieldNumber {
-			raw=[]byte(strconv.FormatInt(v,10))
-		} else { return nil,ErrValue }
+		if field.Kind == FieldCheckbox {
+			switch v {
+			case 0:
+				raw = []byte("false")
+			case 1:
+				raw = []byte("true")
+			default:
+				return nil, ErrValue
+			}
+		} else if field.Kind == FieldCurrency || field.Kind == FieldNumber {
+			raw = []byte(strconv.FormatInt(v, 10))
+		} else {
+			return nil, ErrValue
+		}
 	case float64:
-		if field.Kind!=FieldNumber { return nil,ErrValue }
-		raw,err=json.Marshal(v)
+		if field.Kind != FieldNumber {
+			return nil, ErrValue
+		}
+		raw, err = json.Marshal(v)
 	case string:
 		switch field.Kind {
-		case FieldJSON,FieldMultiSelect,FieldMultiFile,FieldLocation:
-			raw=[]byte(v)
-		case FieldText,FieldLongText,FieldDate,FieldDateTime,FieldEmail,FieldPhone,FieldSelect,FieldReference,FieldFile,FieldColor:
-			raw,err=json.Marshal(v)
-		default:return nil,ErrValue
+		case FieldJSON, FieldMultiSelect, FieldMultiFile, FieldLocation:
+			raw = []byte(v)
+		case FieldText, FieldLongText, FieldDate, FieldDateTime, FieldEmail, FieldPhone, FieldSelect, FieldReference, FieldFile, FieldColor:
+			raw, err = json.Marshal(v)
+		default:
+			return nil, ErrValue
 		}
-	default:return nil,ErrValue
+	default:
+		return nil, ErrValue
 	}
-	if err!=nil { return nil,ErrValue }
-	if _,err:=EncodeValue(field,raw);err!=nil { return nil,err }
-	return json.RawMessage(raw),nil
+	if err != nil {
+		return nil, ErrValue
+	}
+	if _, err := EncodeValue(field, raw); err != nil {
+		return nil, err
+	}
+	return json.RawMessage(raw), nil
 }

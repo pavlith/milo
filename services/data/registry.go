@@ -18,23 +18,23 @@ const MaxFields = 128
 type FieldKind = dataapi.FieldKind
 
 const (
-	FieldText = dataapi.FieldText
-	FieldNumber = dataapi.FieldNumber
-	FieldCheckbox = dataapi.FieldCheckbox
-	FieldDate = dataapi.FieldDate
-	FieldReference = dataapi.FieldReference
-	FieldLongText = dataapi.FieldLongText
-	FieldDateTime = dataapi.FieldDateTime
-	FieldEmail = dataapi.FieldEmail
-	FieldPhone = dataapi.FieldPhone
-	FieldSelect = dataapi.FieldSelect
+	FieldText        = dataapi.FieldText
+	FieldNumber      = dataapi.FieldNumber
+	FieldCheckbox    = dataapi.FieldCheckbox
+	FieldDate        = dataapi.FieldDate
+	FieldReference   = dataapi.FieldReference
+	FieldLongText    = dataapi.FieldLongText
+	FieldDateTime    = dataapi.FieldDateTime
+	FieldEmail       = dataapi.FieldEmail
+	FieldPhone       = dataapi.FieldPhone
+	FieldSelect      = dataapi.FieldSelect
 	FieldMultiSelect = dataapi.FieldMultiSelect
-	FieldCurrency = dataapi.FieldCurrency
-	FieldJSON = dataapi.FieldJSON
-	FieldColor = dataapi.FieldColor
-	FieldLocation = dataapi.FieldLocation
-	FieldFile = dataapi.FieldFile
-	FieldMultiFile = dataapi.FieldMultiFile
+	FieldCurrency    = dataapi.FieldCurrency
+	FieldJSON        = dataapi.FieldJSON
+	FieldColor       = dataapi.FieldColor
+	FieldLocation    = dataapi.FieldLocation
+	FieldFile        = dataapi.FieldFile
+	FieldMultiFile   = dataapi.FieldMultiFile
 )
 
 type Field = dataapi.Field
@@ -67,7 +67,9 @@ func validatedFields(fields []Field) ([]Field, error) {
 		ids[field.ID], names[key] = true, true
 		field.Name = name
 		options, err := normalizeOptions(field)
-		if err != nil { return nil, err }
+		if err != nil {
+			return nil, err
+		}
 		field.Options = options
 		result[i] = field
 	}
@@ -103,7 +105,9 @@ func schemaInTx(ctx context.Context, tx *sql.Tx, owner, id string) (CollectionSc
 		if err := rows.Scan(&field.ID, &field.Name, &field.Kind, &field.Required, &options); err != nil {
 			return CollectionSchema{}, err
 		}
-		if err := json.Unmarshal([]byte(options), &field.Options); err != nil { return CollectionSchema{}, err }
+		if err := json.Unmarshal([]byte(options), &field.Options); err != nil {
+			return CollectionSchema{}, err
+		}
 		out.Fields = append(out.Fields, field)
 	}
 	return out, rows.Err()
@@ -165,18 +169,26 @@ func (s *Service) ReplaceSchema(ctx context.Context, owner, id string, revision 
 			}
 		}
 		indexes, err := indexesInTx(ctx, tx, id)
-		if err != nil { return err }
-		if err := validateIndexes(normalized,indexes); err != nil { return ErrUnsafeSchema }
+		if err != nil {
+			return err
+		}
+		if err := validateIndexes(normalized, indexes); err != nil {
+			return ErrUnsafeSchema
+		}
 		if err := reconcileTable(ctx, tx, id, previous.Fields, normalized); err != nil {
 			return err
 		}
-		if err := ensureIndexes(ctx,tx,id,indexes); err != nil { return err }
+		if err := ensureIndexes(ctx, tx, id, indexes); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM data_fields WHERE collection_id=?", id); err != nil {
 			return err
 		}
 		for position, field := range normalized {
 			options, err := json.Marshal(field.Options)
-			if err != nil { return err }
+			if err != nil {
+				return err
+			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO data_fields(collection_id,id,name,name_key,kind,required,position,options)
  VALUES(?,?,?,?,?,?,?,?)`, id, field.ID, field.Name, strings.ToLower(field.Name), field.Kind, field.Required, position, string(options)); err != nil {
 				return err
@@ -201,7 +213,9 @@ func (s *Service) ReplaceSchema(ctx context.Context, owner, id string, revision 
 		if n != 1 {
 			return ErrRevision
 		}
-		if err:=catalogChange(ctx,tx,owner,id,"collection.schema",revision+1);err!=nil{return err}
+		if err := catalogChange(ctx, tx, owner, id, "collection.schema", revision+1); err != nil {
+			return err
+		}
 		out, err = schemaInTx(ctx, tx, owner, id)
 		return err
 	})

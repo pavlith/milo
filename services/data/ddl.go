@@ -34,7 +34,9 @@ func columnDefinition(field Field) (string, error) {
 		return "", err
 	}
 	typ, ok := fieldType(field.Kind)
-	if !ok { return "", ErrInvalid }
+	if !ok {
+		return "", ErrInvalid
+	}
 	def := name + " " + typ.SQLite
 	if field.Required {
 		def += " NOT NULL"
@@ -137,19 +139,31 @@ func reconcileTable(ctx context.Context, tx *sql.Tx, id string, previous, next [
 	changed := len(old) != len(newFields)
 	for id, before := range old {
 		after, ok := newFields[id]
-		if ok && before.Kind == after.Kind && !slices.Equal(before.Options,after.Options) {
+		if ok && before.Kind == after.Kind && !slices.Equal(before.Options, after.Options) {
 			col, err := columnName(id)
-			if err != nil { return err }
-			rows, err := tx.QueryContext(ctx,"SELECT "+col+" FROM "+name+" WHERE "+col+" IS NOT NULL")
-			if err != nil { return err }
+			if err != nil {
+				return err
+			}
+			rows, err := tx.QueryContext(ctx, "SELECT "+col+" FROM "+name+" WHERE "+col+" IS NOT NULL")
+			if err != nil {
+				return err
+			}
 			for rows.Next() {
 				var value any
-				if err:=rows.Scan(&value);err!=nil { rows.Close();return err }
-				if _,err:=DecodeValue(after,value);err!=nil { rows.Close();return fmt.Errorf("%w: existing option in field %s",ErrUnsafeSchema,id) }
+				if err := rows.Scan(&value); err != nil {
+					rows.Close()
+					return err
+				}
+				if _, err := DecodeValue(after, value); err != nil {
+					rows.Close()
+					return fmt.Errorf("%w: existing option in field %s", ErrUnsafeSchema, id)
+				}
 			}
-			err=rows.Err()
+			err = rows.Err()
 			rows.Close()
-			if err!=nil {return err}
+			if err != nil {
+				return err
+			}
 		}
 		if !ok || before.Kind != after.Kind || before.Required != after.Required {
 			changed = true
@@ -204,7 +218,9 @@ func reconcileTable(ctx context.Context, tx *sql.Tx, id string, previous, next [
 	if _, err := tx.ExecContext(ctx, "INSERT INTO "+temp+" ("+columns+") SELECT "+columns+" FROM "+name); err != nil {
 		return err
 	}
-	if err := dropFullText(ctx, tx, id); err != nil { return err }
+	if err := dropFullText(ctx, tx, id); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, "DROP TABLE "+name); err != nil {
 		return err
 	}

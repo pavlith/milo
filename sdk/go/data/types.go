@@ -9,6 +9,7 @@ import (
 )
 
 type Collection struct {
+	Archived bool   `json:"archived"`
 	ID       string `json:"id"`
 	Owner    string `json:"owner"`
 	Name     string `json:"name"`
@@ -41,7 +42,7 @@ type Field struct {
 	Name     string    `json:"name"`
 	Kind     FieldKind `json:"kind"`
 	Required bool      `json:"required"`
-	Options []string `json:"options,omitempty"`
+	Options  []string  `json:"options,omitempty"`
 }
 
 type CollectionSchema struct {
@@ -51,39 +52,39 @@ type CollectionSchema struct {
 }
 
 const (
-	FieldText      FieldKind = "text"
-	FieldNumber    FieldKind = "number"
-	FieldCheckbox  FieldKind = "checkbox"
-	FieldDate      FieldKind = "date"
-	FieldReference FieldKind = "reference"
-	FieldLongText FieldKind = "longtext"
-	FieldDateTime FieldKind = "datetime"
-	FieldEmail FieldKind = "email"
-	FieldPhone FieldKind = "phone"
-	FieldSelect FieldKind = "select"
+	FieldText        FieldKind = "text"
+	FieldNumber      FieldKind = "number"
+	FieldCheckbox    FieldKind = "checkbox"
+	FieldDate        FieldKind = "date"
+	FieldReference   FieldKind = "reference"
+	FieldLongText    FieldKind = "longtext"
+	FieldDateTime    FieldKind = "datetime"
+	FieldEmail       FieldKind = "email"
+	FieldPhone       FieldKind = "phone"
+	FieldSelect      FieldKind = "select"
 	FieldMultiSelect FieldKind = "multiselect"
-	FieldCurrency FieldKind = "currency"
-	FieldJSON FieldKind = "json"
-	FieldColor FieldKind = "color"
-	FieldLocation FieldKind = "location"
-	FieldFile FieldKind = "file"
-	FieldMultiFile FieldKind = "multifile"
+	FieldCurrency    FieldKind = "currency"
+	FieldJSON        FieldKind = "json"
+	FieldColor       FieldKind = "color"
+	FieldLocation    FieldKind = "location"
+	FieldFile        FieldKind = "file"
+	FieldMultiFile   FieldKind = "multifile"
 )
 
 type FieldType struct {
-	Kind FieldKind `json:"kind"`
-	SQLite string `json:"sqlite"`
-	Options bool `json:"options"`
+	Kind    FieldKind `json:"kind"`
+	SQLite  string    `json:"sqlite"`
+	Options bool      `json:"options"`
 }
 
 type RecordValues map[string]json.RawMessage
 
 type Record struct {
-	ID         string       `json:"id"`
-	Revision   int64        `json:"revision"`
-	Created    int64        `json:"created"`
-	Updated    int64        `json:"updated"`
-	Values     RecordValues `json:"values"`
+	ID       string       `json:"id"`
+	Revision int64        `json:"revision"`
+	Created  int64        `json:"created"`
+	Updated  int64        `json:"updated"`
+	Values   RecordValues `json:"values"`
 }
 
 type RecordPage struct {
@@ -102,7 +103,7 @@ type RecordMutation struct {
 }
 
 type RecordMutationResult struct {
-	ID     string `json:"id"`
+	ID     string  `json:"id"`
 	Record *Record `json:"record,omitempty"`
 }
 
@@ -113,14 +114,14 @@ const (
 )
 
 type CollectionMutation struct {
-	CollectionID string `json:"collectionId"`
-	SchemaRevision int64 `json:"schemaRevision"`
-	Operations []RecordMutation `json:"operations"`
+	CollectionID   string           `json:"collectionId"`
+	SchemaRevision int64            `json:"schemaRevision"`
+	Operations     []RecordMutation `json:"operations"`
 }
 
 type CollectionMutationResult struct {
-	CollectionID string `json:"collectionId"`
-	Results []RecordMutationResult `json:"results"`
+	CollectionID string                 `json:"collectionId"`
+	Results      []RecordMutationResult `json:"results"`
 }
 
 type Filter struct {
@@ -131,19 +132,19 @@ type Filter struct {
 }
 
 type SortField struct {
-	FieldID string `json:"fieldId"`
-	Descending bool `json:"descending,omitempty"`
+	FieldID    string `json:"fieldId"`
+	Descending bool   `json:"descending,omitempty"`
 }
 
 type RecordQuery struct {
-	SchemaRevision int64 `json:"schemaRevision"`
-	Filter *Filter `json:"filter,omitempty"`
-	Sort []SortField `json:"sort,omitempty"`
-	Fields []string `json:"fields,omitempty"`
-	After string `json:"after,omitempty"`
-	Limit int `json:"limit"`
-	Count bool `json:"count,omitempty"`
-	Text string `json:"text,omitempty"`
+	SchemaRevision int64       `json:"schemaRevision"`
+	Filter         *Filter     `json:"filter,omitempty"`
+	Sort           []SortField `json:"sort,omitempty"`
+	Fields         []string    `json:"fields,omitempty"`
+	After          string      `json:"after,omitempty"`
+	Limit          int         `json:"limit"`
+	Count          bool        `json:"count,omitempty"`
+	Text           string      `json:"text,omitempty"`
 }
 
 type QueryResult struct {
@@ -152,14 +153,14 @@ type QueryResult struct {
 }
 
 type IndexSpec struct {
-	ID string `json:"id"`
-	Kind string `json:"kind"`
+	ID     string   `json:"id"`
+	Kind   string   `json:"kind"`
 	Fields []string `json:"fields"`
 }
 
 type IndexCatalog struct {
-	SchemaRevision int64 `json:"schemaRevision"`
-	Indexes []IndexSpec `json:"indexes"`
+	SchemaRevision int64       `json:"schemaRevision"`
+	Indexes        []IndexSpec `json:"indexes"`
 }
 
 type RecordRelation struct {
@@ -176,69 +177,79 @@ type RelationPage struct {
 }
 
 type ComputedSpec struct {
-	ID string `json:"id"`
-	Name string `json:"name"`
-	Kind string `json:"kind"`
-	Operation string `json:"operation"`
-	Fields []string `json:"fields,omitempty"`
-	SourceCollection string `json:"sourceCollection,omitempty"`
-	RelationField string `json:"relationField,omitempty"`
-	ValueField string `json:"valueField,omitempty"`
+	ID               string   `json:"id"`
+	Name             string   `json:"name"`
+	Kind             string   `json:"kind"`
+	Operation        string   `json:"operation"`
+	Fields           []string `json:"fields,omitempty"`
+	SourceCollection string   `json:"sourceCollection,omitempty"`
+	RelationField    string   `json:"relationField,omitempty"`
+	ValueField       string   `json:"valueField,omitempty"`
 }
 
 type ComputedValue struct {
 	Definition ComputedSpec `json:"definition"`
-	Valid bool `json:"valid"`
-	Value *float64 `json:"value"`
+	Valid      bool         `json:"valid"`
+	Value      *float64     `json:"value"`
 }
 
 type ChangeEvent struct {
-	Sequence int64 `json:"sequence"`
-	TransactionID string `json:"transactionId"`
-	CollectionID string `json:"collectionId"`
-	RecordID string `json:"recordId,omitempty"`
-	Kind string `json:"kind"`
-	Revision int64 `json:"revision"`
-	At int64 `json:"at"`
-	Fields []string `json:"fields,omitempty"`
+	Sequence      int64    `json:"sequence"`
+	TransactionID string   `json:"transactionId"`
+	CollectionID  string   `json:"collectionId"`
+	RecordID      string   `json:"recordId,omitempty"`
+	Kind          string   `json:"kind"`
+	Revision      int64    `json:"revision"`
+	At            int64    `json:"at"`
+	Fields        []string `json:"fields,omitempty"`
 }
 
 type ChangePage struct {
 	Items []ChangeEvent `json:"items"`
-	Next int64 `json:"next"`
-	More bool `json:"more"`
+	Next  int64         `json:"next"`
+	More  bool          `json:"more"`
 }
 
 type ChangeQuery struct {
 	CollectionID string `json:"collectionId,omitempty"`
-	RecordID string `json:"recordId,omitempty"`
-	After int64 `json:"after"`
-	Limit int `json:"limit"`
+	RecordID     string `json:"recordId,omitempty"`
+	After        int64  `json:"after"`
+	Limit        int    `json:"limit"`
 }
 
 type SavedQuery struct {
-	Filter *Filter `json:"filter,omitempty"`
-	Sort []SortField `json:"sort,omitempty"`
-	Fields []string `json:"fields"`
-	Text string `json:"text,omitempty"`
-	Count bool `json:"count,omitempty"`
+	Filter *Filter     `json:"filter,omitempty"`
+	Sort   []SortField `json:"sort,omitempty"`
+	Fields []string    `json:"fields"`
+	Text   string      `json:"text,omitempty"`
+	Count  bool        `json:"count,omitempty"`
 }
 
 type ViewSpec struct {
-	ID string `json:"id"`
-	Name string `json:"name"`
-	Kind string `json:"kind"`
-	Query SavedQuery `json:"query"`
-	GroupField string `json:"groupField,omitempty"`
-	DateField string `json:"dateField,omitempty"`
+	ID         string     `json:"id"`
+	Name       string     `json:"name"`
+	Kind       string     `json:"kind"`
+	Query      SavedQuery `json:"query"`
+	GroupField string     `json:"groupField,omitempty"`
+	DateField  string     `json:"dateField,omitempty"`
 }
 
 type SavedView struct {
 	Definition ViewSpec `json:"definition"`
-	Valid bool `json:"valid"`
+	Valid      bool     `json:"valid"`
 }
 
 type ViewCatalog struct {
-	SchemaRevision int64 `json:"schemaRevision"`
-	Views []SavedView `json:"views"`
+	SchemaRevision int64       `json:"schemaRevision"`
+	Views          []SavedView `json:"views"`
+}
+
+// CollectionDependencies is an owner-scoped, bounded summary for destructive-operation previews.
+type CollectionDependencies struct {
+	Records            int64 `json:"records"`
+	IncomingRelations  int64 `json:"incomingRelations"`
+	OutgoingRelations  int64 `json:"outgoingRelations"`
+	ComputedDependents int64 `json:"computedDependents"`
+	Views              int64 `json:"views"`
+	Indexes            int64 `json:"indexes"`
 }
