@@ -141,13 +141,9 @@ func (s *Store) DuplicatePage(ctx context.Context,req DuplicatePageRequest)error
     return local.Transaction(ctx,s.DB,func(tx *sql.Tx)error{
         var raw string;var parent sql.NullString
         if err:=tx.QueryRowContext(ctx,`SELECT d.content,t.parent FROM documents d JOIN page_tree t ON t.id=d.id
- WHERE d.id=? AND d.revision=? AND d.deleted=0`,req.ID,req.Revision).Scan(&raw,&parent);err!=nil{return err}
-        envelope,err:=validatedContent(json.RawMessage(raw));if err!=nil{return err}
-        var clear func(map[string]any)
-        clear=func(node map[string]any){attrs,_:=attributes(node);delete(attrs,"blockId");children,_:=node["content"].([]any);for _,child:=range children{clear(child.(map[string]any))}}
-        clear(envelope["content"].(map[string]any))
-        body,err:=json.Marshal(envelope);if err!=nil{return err}
-        body,entries,err:=prepareBlocks(body,true);if err!=nil{return err}
+ WHERE d.id=? AND d.revision=? AND d.deleted=0 AND NOT EXISTS(SELECT 1 FROM record_pages p WHERE p.document_id=d.id)`,req.ID,req.Revision).Scan(&raw,&parent);err!=nil{return err}
+        refs:=copyReferences{document:req.ID,newDocument:req.NewID}
+        body,entries,err:=clonePageBody(json.RawMessage(raw),&refs);if err!=nil{return err}
         if err:=insertDocument(ctx,tx,req.NewID,title,body);err!=nil{return err}
         if err:=replaceBlocks(ctx,tx,req.NewID,entries);err!=nil{return err}
         if err:=local.Changed(tx.ExecContext(ctx,"UPDATE page_tree SET parent=? WHERE id=?",treeParent(parent.String),req.NewID));err!=nil{return err}

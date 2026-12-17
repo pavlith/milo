@@ -138,6 +138,7 @@
                 "acceptsArguments": true
             },
             { "id": "pavlith.document.record-page-ensure", "title": "Open record page", "titleKey": "recordPageOpen", "acceptsArguments": true },
+            { "id": "pavlith.document.record-duplicate", "title": "Duplicate record", "titleKey": "recordDuplicate", "acceptsArguments": true },
             {
                 "id": "pavlith.document.record-delete",
                 "title": "Delete record",

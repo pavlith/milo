@@ -56,6 +56,7 @@ func Handler() milo.Handler {
 			"property-delete":   local.ActionJSON((*Store).DeleteProperty),
 			"record-save": local.ActionJSON((*Store).SaveRecord),
 			"record-page-ensure": local.ActionJSON((*Store).EnsureRecordPage),
+			"record-duplicate": local.ActionJSON((*Store).DuplicateRecord),
 			"record-delete": local.ActionJSON((*Store).DeleteRecord),
 			"view-save": local.ActionJSON((*Store).SaveView),
 			"view-delete": local.ActionJSON((*Store).DeleteView),
