@@ -17,3 +17,5 @@ Roadmap: C03 attendees and event editor, C04 ICS, C05 recurrence, C06 calendar
 views, C07 CalDAV, C08 Google, C09 Microsoft, C10 Mail invitations and RSVP,
 C11 Contacts, C12 Notify, C13 Universal Resources, C14 global search and AI,
 C15 desktop/Android validation.
+
+C01 desktop manifest, PrimarySidebar, Agenda and basic local event editor share the same SDK client with the bundled Android destination. The initial agenda shows seven civil days, with explicit pagination. Timed event input uses the device timezone; nonexistent DST wall times are rejected, and ambiguous fall-back times use the browser's default choice. Rich timezone editing, attendees, recurrence and calendar grid views are future steps. Build with `task calendar:package`, verify with `task calendar:verify`, cross-compile with `task calendar:android-check`.

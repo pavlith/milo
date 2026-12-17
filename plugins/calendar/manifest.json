@@ -1,0 +1,85 @@
+{
+    "id": "pavlith.calendar",
+    "name": "Calendar",
+    "nameKey": "calendar",
+    "version": "0.1.0",
+    "apiVersion": "1",
+    "description": "Manage local calendars and events.",
+    "descriptionKey": "description",
+    "entrypoints": {
+        "backend": {
+            "linux-amd64": "backend/linux-amd64/calendar"
+        },
+        "frontend": "frontend/index.html"
+    },
+    "permissions": [
+        "action.register",
+        "action.invoke",
+        "data.query"
+    ],
+    "localization": {
+        "en": "locale/en.json",
+        "ru": "locale/ru.json"
+    },
+    "contributes": {
+        "activities": [
+            {
+                "id": "pavlith.calendar.activity",
+                "title": "Calendar",
+                "titleKey": "calendar",
+                "icon": "calendar"
+            }
+        ],
+        "views": [
+            {
+                "id": "pavlith.calendar.sidebar",
+                "title": "Calendar",
+                "titleKey": "calendar",
+                "region": "primary",
+                "activity": "pavlith.calendar.activity"
+            }
+        ],
+        "editors": [
+            {
+                "id": "pavlith.calendar.agenda",
+                "title": "Calendar",
+                "titleKey": "calendar",
+                "resource": true,
+                "icon": "calendar"
+            }
+        ],
+        "actions": [
+            {
+                "id": "pavlith.calendar.open",
+                "title": "Open calendar",
+                "titleKey": "open",
+                "editor": "pavlith.calendar.agenda",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.calendar.calendar-save",
+                "title": "Save calendar",
+                "titleKey": "saveCalendar",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.calendar.calendar-delete",
+                "title": "Delete calendar",
+                "titleKey": "deleteCalendar",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.calendar.event-save",
+                "title": "Save event",
+                "titleKey": "saveEvent",
+                "acceptsArguments": true
+            },
+            {
+                "id": "pavlith.calendar.event-delete",
+                "title": "Delete event",
+                "titleKey": "deleteEvent",
+                "acceptsArguments": true
+            }
+        ]
+    }
+}

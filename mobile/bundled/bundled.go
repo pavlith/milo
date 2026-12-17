@@ -4,6 +4,8 @@ package bundled
 import (
 	"io/fs"
 
+	"github.com/pavlith/milo/plugins/calendar"
+	calendarBackend "github.com/pavlith/milo/plugins/calendar/backend"
 	"github.com/pavlith/milo/plugins/contact"
 	contactBackend "github.com/pavlith/milo/plugins/contact/backend"
 	"github.com/pavlith/milo/plugins/drive"
@@ -18,6 +20,7 @@ import (
 func Plugins() []plugins.Bundle {
 	return []plugins.Bundle{
 		mailBundle(),
+		standardBundle(calendar.BundledManifest(), calendar.Locales, calendarBackend.Handler),
 		standardBundle(contact.BundledManifest(), contact.Locales, contactBackend.Handler),
 		standardBundle(drive.BundledManifest(), drive.Locales, driveBackend.Handler),
 		standardBundle(task.BundledManifest(), task.Locales, taskBackend.Handler),

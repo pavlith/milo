@@ -254,6 +254,24 @@ tasks:
     cmds:
       - task --dir plugins/mail android-check
 
+  calendar:package:
+    desc: Build the standalone Linux Calendar plugin
+    cmds:
+      - task --dir plugins/calendar package
+
+  calendar:verify:
+    desc: Check and test Calendar
+    cmds:
+      - task --dir plugins/calendar check
+      - task --dir plugins/calendar test
+
+  calendar:android-check:
+    desc: Cross-compile the Calendar backend for Android
+    vars:
+      ARCH: '{{default "arm64" .ARCH}}'
+    cmds:
+      - task --dir plugins/calendar android-check ARCH={{.ARCH}}
+
   contact:package:
     desc: Build the standalone Linux Contacts plugin package
     cmds:
@@ -329,6 +347,7 @@ tasks:
       - task: sdk:test
       - task: mail:verify
       - task: contact:verify
+      - task: calendar:verify
       - task: drive:verify
       - task: project:verify
       - task: pages:verify
@@ -346,6 +365,7 @@ tasks:
     cmds:
       - task: mail:package
       - task: contact:package
+      - task: calendar:package
       - task: drive:package
       - task: project:package
       - task: pages:package
@@ -415,6 +435,9 @@ tasks:
       - go test ./mobile/... ./services/plugins ./services/system/...
       - task: mail:android-check
       - task: contact:android-check
+        vars:
+          ARCH: '{{.ARCH}}'
+      - task: calendar:android-check
         vars:
           ARCH: '{{.ARCH}}'
       - task: drive:android-check
