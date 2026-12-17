@@ -119,3 +119,20 @@ CREATE TABLE data_computed (
  PRIMARY KEY(collection_id,id)
 );
 `
+
+const activityMigration = `
+CREATE TABLE data_changes (
+ sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+ owner TEXT NOT NULL,
+ transaction_id TEXT NOT NULL,
+ collection_id TEXT NOT NULL,
+ record_id TEXT NOT NULL,
+ kind TEXT NOT NULL,
+ revision INTEGER NOT NULL CHECK(revision>0),
+ at INTEGER NOT NULL,
+ fields TEXT NOT NULL CHECK(json_valid(fields))
+);
+CREATE INDEX data_changes_owner ON data_changes(owner,sequence);
+CREATE INDEX data_changes_collection ON data_changes(owner,collection_id,sequence);
+CREATE INDEX data_changes_record ON data_changes(owner,collection_id,record_id,sequence);
+`

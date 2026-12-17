@@ -108,7 +108,7 @@ func(s *Service) ReplaceComputed(ctx context.Context,owner,cid string,revision i
 		res,err:=tx.ExecContext(ctx,"UPDATE data_collections SET revision=revision+1,updated=max(updated,?) WHERE owner=? AND id=? AND revision=?",time.Now().UnixMilli(),owner,cid,revision)
 		if err!=nil{return err}
 		n,err:=res.RowsAffected();if err!=nil{return err};if n!=1{return ErrRevision}
-		return nil
+		return catalogChange(ctx,tx,owner,cid,"collection.computed",revision+1)
 	})
 	if err!=nil{return 0,err}
 	return revision+1,nil

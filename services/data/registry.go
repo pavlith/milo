@@ -210,6 +210,7 @@ func (s *Service) ReplaceSchema(ctx context.Context, owner, id string, revision 
 		if n != 1 {
 			return ErrRevision
 		}
+		if err:=catalogChange(ctx,tx,owner,id,"collection.schema",revision+1);err!=nil{return err}
 		out, err = schemaInTx(ctx, tx, owner, id)
 		return err
 	})

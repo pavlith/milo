@@ -52,6 +52,8 @@ func(s *Service) MutateCollections(ctx context.Context,owner string,batch []Coll
 			if schema.Collection.Revision!=group.SchemaRevision{return ErrRevision}
 			schemas[i]=schema
 		}
+		transactionID,err:=changeTransactionID()
+		if err!=nil{return err}
 		size:=0
 		var targets,deleted []protocol.ResourceRef
 		for i,group:=range batch{
@@ -73,6 +75,7 @@ func(s *Service) MutateCollections(ctx context.Context,owner string,batch []Coll
 					if err!=nil{return err}
 					deleted=append(deleted,ref)
 				}
+				if err:=mutationChange(ctx,tx,owner,transactionID,group.CollectionID,op,result);err!=nil{return err}
 				results=append(results,result)
 			}
 			out=append(out,CollectionMutationResult{CollectionID:group.CollectionID,Results:results})

@@ -170,7 +170,7 @@ func(s *Service) ReplaceIndexes(ctx context.Context,owner,id string,revision int
 		n,err:=res.RowsAffected();if err!=nil{return err};if n!=1{return ErrRevision}
 		current,err:=indexesInTx(ctx,tx,id);if err!=nil{return err}
 		out=IndexCatalog{SchemaRevision:revision+1,Indexes:current}
-		return nil
+		return catalogChange(ctx,tx,owner,id,"collection.indexes",revision+1)
 	})
 	if err!=nil{return IndexCatalog{},err}
 	return out,nil

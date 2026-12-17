@@ -60,7 +60,8 @@ func (s *Service) CreateCollection(ctx context.Context, owner, id, name string) 
 		if n != 1 {
 			return ErrConflict
 		}
-		return initializeTable(ctx, tx, id, nil)
+		if err:=initializeTable(ctx,tx,id,nil);err!=nil{return err}
+		return catalogChange(ctx,tx,owner,id,"collection.create",1)
 	})
 	if err != nil {
 		return Collection{}, err

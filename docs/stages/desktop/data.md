@@ -132,3 +132,14 @@ Missing dependencies remain visible as invalid, consistent with Pages.
 No arbitrary scripts, persisted computed cells, currency arithmetic,
 computed sorting/filtering or direct Pages migration yet. Computed values
 have a separate read API rather than writable physical field columns.
+
+## DS11 — Change Events and Activity History (durable feed)
+
+Version 9 adds an append-only owner-scoped metadata feed. Collection creation,
+schema/index/computed updates and record create/update/delete append events
+in the same transaction. Record batch events share one transaction ID;
+rollback leaves no event. ListChanges supports collection/record filters
+and sequence pagination. Deletion events carry the last live revision.
+Values are intentionally not logged. Prior changes are not reconstructed;
+live notifications, retention policy, user attribution, before/after
+diffs and automation dispatch remain future work.
