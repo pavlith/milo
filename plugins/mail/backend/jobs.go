@@ -347,6 +347,7 @@ func accountJobError(err error) (string, string) {
 		{ErrOAuthProtected,"oauthProtected"},
 		{ErrOAuthUnsupported,"oauthUnsupported"},
 		{ErrOAuthReconnect,"oauthReconnect"},
+		{ErrOAuthRateLimited,"oauthRateLimited"},
 		{ErrIMAPConnection, "tlsFailed"},
 		{ErrIMAPLogin, "loginFailed"},
 		{ErrIMAPInbox, "snapshotFailed"},

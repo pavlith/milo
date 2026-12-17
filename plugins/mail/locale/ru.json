@@ -283,5 +283,6 @@
     "oauthUnavailable": "Регистрация OAuth-приложения для desktop недоступна.",
     "oauthProtected": "Этот аккаунт использует настройки OAuth-провайдера.",
     "oauthUnsupported": "Сервер не поддерживает XOAUTH2.",
-    "oauthReconnect": "Повторно подключить OAuth-аккаунт"
+    "oauthReconnect": "Повторно подключить OAuth-аккаунт",
+    "oauthRateLimited": "Сервер авторизации ограничил частоту запросов. Повторите позже."
 }

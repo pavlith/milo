@@ -27,6 +27,7 @@ var (
 	ErrAttempt=errors.New("OAuth authorization attempt invalid or expired")
 	ErrDenied=errors.New("OAuth authorization denied or expired")
 	ErrNetwork=errors.New("OAuth token endpoint unavailable")
+	ErrRateLimited=errors.New("OAuth token endpoint rate limited")
 	ErrToken=errors.New("invalid OAuth token response")
 )
 
@@ -176,6 +177,7 @@ func exchange(ctx context.Context,client *http.Client,c Config,form url.Values,n
 	resp,err:=safe.Do(req)
 	if err!=nil{return Token{},ErrNetwork}
 	defer resp.Body.Close()
+	if resp.StatusCode==http.StatusTooManyRequests{return Token{},ErrRateLimited}
 	if resp.StatusCode==400||resp.StatusCode==401||resp.StatusCode==403{return Token{},ErrDenied}
 	if resp.StatusCode!=200{return Token{},ErrNetwork}
 	const limit=64<<10

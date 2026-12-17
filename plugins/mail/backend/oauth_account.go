@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"net/http"
 	"strings"
 	"time"
 
@@ -21,10 +22,13 @@ const oauthAccountMigration = `CREATE TABLE mail_oauth_accounts(
 	secret_id TEXT NOT NULL UNIQUE
 );`
 
+const oauthRefreshMigration = `ALTER TABLE mail_oauth_accounts ADD COLUMN refresh_pending INTEGER NOT NULL DEFAULT 0 CHECK(refresh_pending IN (0,1));`
+
 var (
 	ErrOAuthUnavailable=errors.New("OAuth desktop client registration unavailable")
 	ErrOAuthProtected=errors.New("OAuth account uses provider-owned connection settings")
 	ErrOAuthReconnect=errors.New("OAuth account requires authorization again")
+	ErrOAuthRateLimited=errors.New("OAuth token endpoint rate limited")
 )
 
 type mailOAuthProvider struct{
@@ -114,15 +118,24 @@ func(s *Store) smtpSecret(ctx context.Context,credentials CredentialStore,id,key
 	return s.oauthAccess(ctx,credentials,id,provider,oauthKey,c.Username)
 }
 
+type refreshOAuthToken func(context.Context,*http.Client,oauth.Config,oauth.Token,time.Time)(oauth.Token,error)
+
 func(s *Store) oauthAccess(ctx context.Context,credentials CredentialStore,id,provider,key,user string)([]byte,error){
+	return s.oauthAccessWithRefresh(ctx,credentials,id,provider,key,user,oauth.Refresh)
+}
+
+func(s *Store) oauthAccessWithRefresh(ctx context.Context,credentials CredentialStore,id,provider,key,user string,refresh refreshOAuthToken)([]byte,error){
 	// Serialize read/refresh/persist with reconnect. The second caller sees
 	// a rotated token instead of sending the old refresh token again.
 	s.oauthMu.Lock()
 	defer s.oauthMu.Unlock()
 	if err:=ctx.Err();err!=nil{return nil,err}
-	actual,actualKey,err:=s.oauthLink(ctx,id)
+	var actual,actualKey string
+	var pending bool
+	err:=s.db.QueryRowContext(ctx,"SELECT provider,secret_id,refresh_pending FROM mail_oauth_accounts WHERE account_id=?",id).Scan(&actual,&actualKey,&pending)
+	if errors.Is(err,sql.ErrNoRows){return nil,ErrOAuthReconnect}
 	if err!=nil{return nil,err}
-	if actual!=provider||actualKey!=key||s.oauthBlocked[key]{return nil,ErrOAuthReconnect}
+	if actual!=provider||actualKey!=key||pending{return nil,ErrOAuthReconnect}
 	raw,err:=passwordSecret(ctx,credentials,key)
 	if err!=nil{return nil,err}
 	var secret mailOAuthSecret
@@ -133,20 +146,40 @@ func(s *Store) oauthAccess(ctx context.Context,credentials CredentialStore,id,pr
 	reg,ok:=oauth.LookupProvider(provider)
 	if !ok{return nil,ErrOAuthReconnect}
 	config:=reg.Config(secret.ClientID,secret.ClientSecret,secret.RedirectURI,p.scopes)
-	next,err:=oauth.Refresh(ctx,nil,config,secret.Token,time.Now())
-	if errors.Is(err,oauth.ErrDenied)||errors.Is(err,oauth.ErrConfiguration)||errors.Is(err,oauth.ErrToken){return nil,ErrOAuthReconnect}
+	// Durable intent must precede the token endpoint request. A crash or
+	// uncertain reply may mean the old refresh token has been rotated.
+	// Keep the marker until the new credential is securely persisted.
+	result,err:=s.db.ExecContext(ctx,"UPDATE mail_oauth_accounts SET refresh_pending=1 WHERE account_id=? AND secret_id=? AND refresh_pending=0",id,key)
 	if err!=nil{return nil,err}
+	if n,err:=result.RowsAffected();err!=nil||n!=1{return nil,ErrOAuthReconnect}
+	next,err:=refresh(ctx,nil,config,secret.Token,time.Now())
+	if err!=nil{
+		// An explicit rate-limit response is the only automatically
+		// retryable failure here. Other outcomes require reconnect.
+		if errors.Is(err,oauth.ErrRateLimited){
+			persist,cancel:=context.WithTimeout(context.WithoutCancel(ctx),3*time.Second)
+			defer cancel()
+			if err:=s.clearRefreshIntent(persist,id,key);err!=nil{return nil,ErrOAuthReconnect}
+			return nil,ErrOAuthRateLimited
+		}
+		return nil,ErrOAuthReconnect
+	}
+	if !next.Fresh(time.Now())||next.RefreshToken==""{return nil,ErrOAuthReconnect}
 	secret.Token=next
 	encoded,err:=json.Marshal(secret)
 	if err!=nil{return nil,ErrCredentialUnavailable}
 	persist,cancel:=context.WithTimeout(context.WithoutCancel(ctx),3*time.Second)
 	defer cancel()
-	if err:=credentials.Set(persist,key,encoded);err!=nil{
-		if s.oauthBlocked==nil{s.oauthBlocked=make(map[string]bool)}
-		s.oauthBlocked[key]=true
-		return nil,ErrOAuthReconnect
-	}
+	if err:=credentials.Set(persist,key,encoded);err!=nil{return nil,ErrOAuthReconnect}
+	if err:=s.clearRefreshIntent(persist,id,key);err!=nil{return nil,ErrOAuthReconnect}
 	return []byte(next.AccessToken),nil
+}
+
+func(s *Store) clearRefreshIntent(ctx context.Context,id,key string)error{
+	result,err:=s.db.ExecContext(ctx,"UPDATE mail_oauth_accounts SET refresh_pending=0 WHERE account_id=? AND secret_id=? AND refresh_pending=1",id,key)
+	if err!=nil{return err}
+	if n,err:=result.RowsAffected();err!=nil||n!=1{return ErrOAuthReconnect}
+	return nil
 }
 
 func openOAuthBrowser(location string)error{
@@ -190,13 +223,12 @@ func(s *Store) persistOAuthAccount(ctx context.Context,credentials CredentialSto
 		if n,err:=result.RowsAffected();err!=nil||n!=1{return "",ErrIMAPAccountExists}
 		if _,err:=tx.ExecContext(ctx,"INSERT INTO mail_oauth_accounts(account_id,provider,secret_id) VALUES(?,?,?)",id,p.id,key);err!=nil{return "",err}
 	}else{
-		if _,err:=tx.ExecContext(ctx,"UPDATE mail_oauth_accounts SET secret_id=? WHERE account_id=? AND secret_id=?",key,id,oldKey);err!=nil{return "",err}
+		if _,err:=tx.ExecContext(ctx,"UPDATE mail_oauth_accounts SET secret_id=?,refresh_pending=0 WHERE account_id=? AND secret_id=?",key,id,oldKey);err!=nil{return "",err}
 	}
 	if _,err:=tx.ExecContext(ctx,`INSERT INTO smtp_accounts(account_id,host,port,username,mode,secret_id) VALUES(?,?,587,?,'starttls',?)
 		ON CONFLICT(account_id) DO UPDATE SET host=excluded.host,port=excluded.port,username=excluded.username,mode=excluded.mode,secret_id=excluded.secret_id`,id,p.smtpHost,secret.Address,key);err!=nil{return "",err}
 	if err:=tx.Commit();err!=nil{return "",err}
 	committed=true
-	delete(s.oauthBlocked,oldKey)
 	s.imapPool.invalidate(id)
 	return id,nil
 }

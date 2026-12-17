@@ -283,5 +283,6 @@
     "oauthUnavailable": "Desktop OAuth application registration is unavailable.",
     "oauthProtected": "This account uses provider-owned OAuth connection settings.",
     "oauthUnsupported": "The server does not advertise XOAUTH2.",
-    "oauthReconnect": "Reconnect OAuth account"
+    "oauthReconnect": "Reconnect OAuth account",
+    "oauthRateLimited": "The authorization server is rate limiting requests. Try again later."
 }

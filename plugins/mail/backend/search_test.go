@@ -32,7 +32,7 @@ func TestMailFTSMigrationAndIndexLifecycle(t *testing.T) {
 	check("in","budget.pdf",1)
 	check("sent","budget",0)
 	check(unifiedInboxID,"Синхронизация",1)
-	check("in","" OR * )",0)
+	check("in",`" OR * )`,0)
 	check("in","***",0)
 	if _,err:=s.db.ExecContext(ctx,"UPDATE messages SET text_body='newword' WHERE id=1");err!=nil{t.Fatal(err)}
 	check("in","Синхронизация",0)

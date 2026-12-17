@@ -103,12 +103,13 @@ type imapAccountEntry struct {
 	Username string `json:"username,omitempty"`
 	LastSync int64  `json:"lastSync,omitempty"`
 	Provider string `json:"provider,omitempty"`
+	ReconnectRequired bool `json:"reconnectRequired,omitempty"`
 }
 
 func (s *Store) listAccounts(ctx context.Context, after string, onlyIMAP bool) ([]imapAccountEntry, string, error) {
 	const limit = 20
 	rows, err := s.db.QueryContext(ctx, `SELECT a.id, a.address, COALESCE(i.host, ''), COALESCE(i.port, 0),
-		COALESCE(i.username, ''), COALESCE(i.last_sync, 0),COALESCE(o.provider,'') FROM accounts a
+		COALESCE(i.username, ''), COALESCE(i.last_sync, 0),COALESCE(o.provider,''),COALESCE(o.refresh_pending,0) FROM accounts a
 		LEFT JOIN imap_accounts i ON a.id=i.account_id
 		LEFT JOIN mail_oauth_accounts o ON o.account_id=a.id
 		WHERE a.id > ? AND (NOT ? OR i.account_id IS NOT NULL) ORDER BY a.id LIMIT ?`, after, onlyIMAP, limit+1)
@@ -122,7 +123,7 @@ func (s *Store) listAccounts(ctx context.Context, after string, onlyIMAP bool) (
 			return entries, entries[limit-1].ID, nil
 		}
 		var entry imapAccountEntry
-		if err := rows.Scan(&entry.ID, &entry.Address, &entry.Host, &entry.Port, &entry.Username, &entry.LastSync, &entry.Provider); err != nil {
+		if err := rows.Scan(&entry.ID, &entry.Address, &entry.Host, &entry.Port, &entry.Username, &entry.LastSync, &entry.Provider,&entry.ReconnectRequired); err != nil {
 			return nil, "", err
 		}
 		entries = append(entries, entry)
