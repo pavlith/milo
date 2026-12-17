@@ -143,6 +143,7 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 		},
 		Data: map[string]func(context.Context, json.RawMessage) (any, error){
 			ID + ".content-status": contentStatus(current),
+			ID + ".thread": threadData(current),
 			ID + ".attachment-info": attachmentFileInfo(current),
 			ID + ".attachment-read": attachmentFileRead(current),
 			ID + ".inline-image": inlineImageData(current),
