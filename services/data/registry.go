@@ -3,6 +3,7 @@ package data
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -21,6 +22,18 @@ const (
 	FieldCheckbox  FieldKind = "checkbox"
 	FieldDate      FieldKind = "date"
 	FieldReference FieldKind = "reference"
+	FieldLongText FieldKind = "longtext"
+	FieldDateTime FieldKind = "datetime"
+	FieldEmail FieldKind = "email"
+	FieldPhone FieldKind = "phone"
+	FieldSelect FieldKind = "select"
+	FieldMultiSelect FieldKind = "multiselect"
+	FieldCurrency FieldKind = "currency"
+	FieldJSON FieldKind = "json"
+	FieldColor FieldKind = "color"
+	FieldLocation FieldKind = "location"
+	FieldFile FieldKind = "file"
+	FieldMultiFile FieldKind = "multifile"
 )
 
 type Field struct {
@@ -28,6 +41,7 @@ type Field struct {
 	Name     string    `json:"name"`
 	Kind     FieldKind `json:"kind"`
 	Required bool      `json:"required"`
+	Options []string `json:"options,omitempty"`
 }
 
 type CollectionSchema struct {
@@ -42,11 +56,8 @@ func normalizedName(name string) (string, bool) {
 }
 
 func validKind(kind FieldKind) bool {
-	switch kind {
-	case FieldText, FieldNumber, FieldCheckbox, FieldDate, FieldReference:
-		return true
-	}
-	return false
+	_, ok := fieldType(kind)
+	return ok
 }
 
 // validatedFields returns a normalized copy; the caller's slice is unchanged.
@@ -64,6 +75,9 @@ func validatedFields(fields []Field) ([]Field, error) {
 		}
 		ids[field.ID], names[key] = true, true
 		field.Name = name
+		options, err := normalizeOptions(field)
+		if err != nil { return nil, err }
+		field.Options = options
 		result[i] = field
 	}
 	return result, nil
@@ -87,16 +101,18 @@ func schemaInTx(ctx context.Context, tx *sql.Tx, owner, id string) (CollectionSc
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return CollectionSchema{}, err
 	}
-	rows, err := tx.QueryContext(ctx, "SELECT id,name,kind,required FROM data_fields WHERE collection_id=? ORDER BY position", id)
+	rows, err := tx.QueryContext(ctx, "SELECT id,name,kind,required,options FROM data_fields WHERE collection_id=? ORDER BY position", id)
 	if err != nil {
 		return CollectionSchema{}, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var field Field
-		if err := rows.Scan(&field.ID, &field.Name, &field.Kind, &field.Required); err != nil {
+		var options string
+		if err := rows.Scan(&field.ID, &field.Name, &field.Kind, &field.Required, &options); err != nil {
 			return CollectionSchema{}, err
 		}
+		if err := json.Unmarshal([]byte(options), &field.Options); err != nil { return CollectionSchema{}, err }
 		out.Fields = append(out.Fields, field)
 	}
 	return out, rows.Err()
@@ -164,8 +180,10 @@ func (s *Service) ReplaceSchema(ctx context.Context, owner, id string, revision 
 			return err
 		}
 		for position, field := range normalized {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO data_fields(collection_id,id,name,name_key,kind,required,position)
- VALUES(?,?,?,?,?,?,?)`, id, field.ID, field.Name, strings.ToLower(field.Name), field.Kind, field.Required, position); err != nil {
+			options, err := json.Marshal(field.Options)
+			if err != nil { return err }
+			if _, err := tx.ExecContext(ctx, `INSERT INTO data_fields(collection_id,id,name,name_key,kind,required,position,options)
+ VALUES(?,?,?,?,?,?,?,?)`, id, field.ID, field.Name, strings.ToLower(field.Name), field.Kind, field.Required, position, string(options)); err != nil {
 				return err
 			}
 		}

@@ -49,3 +49,15 @@ is rejected. Renames/reordering are metadata-only.
 Structural changes rebuild the table atomically; future DS07 indexes and
 FTS must be reconciled in the same transaction. No arbitrary SQL, record
 RPC or plugin access is exposed. DS04 adds typed value validation.
+
+## DS04 — Typed Fields Registry
+
+Version 4 expands field kinds and persists select options. A single registry
+maps field kinds to SQLite storage. EncodeValue and DecodeValue validate JSON
+values without permissive coercion. Dates are YYYY-MM-DD; timestamps normalize
+to fixed-width UTC RFC3339; currency uses signed integer minor units within
+the JavaScript safe integer range (currency code is application metadata).
+Location is [longitude, latitude]. References and file fields accept canonical
+Milo resource URIs; existence, file kind and authorization are not checked yet.
+Select options are strings; removing an option in use is rejected. Formula,
+rollup and record CRUD remain future stages. No frontend or RPC is exposed.

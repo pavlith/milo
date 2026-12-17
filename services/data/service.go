@@ -22,6 +22,7 @@ var (
 	ErrNotFound    = errors.New("collection not found")
 	ErrConflict    = errors.New("data catalog entry already exists")
 	ErrRevision    = errors.New("collection revision conflict")
+	ErrValue = errors.New("invalid data field value")
 	ErrUnsafeSchema = errors.New("schema change would lose data or requires backfill")
 )
 
@@ -45,7 +46,7 @@ func (s *Service) start(ctx context.Context, _ *lifecycle.Scope) error {
 	if !filepath.IsAbs(s.dir) || s.db != nil {
 		return ErrInvalid
 	}
-	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration, storageMigration)
+	db, err := local.OpenSQLite(ctx, s.dir, "data.sqlite", schema, registryMigration, storageMigration, fieldsMigration)
 	if err != nil {
 		return err
 	}

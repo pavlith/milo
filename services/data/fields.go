@@ -1,0 +1,178 @@
+package data
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"math"
+	"net/mail"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/pavlith/milo/sdk/go/local"
+	"github.com/pavlith/milo/sdk/go/protocol"
+)
+
+const (
+	MaxValueBytes = 65536
+	MaxOptions = 128
+)
+
+type FieldType struct {
+	Kind FieldKind `json:"kind"`
+	SQLite string `json:"sqlite"`
+	Options bool `json:"options"`
+}
+
+// One registry controls both schema validation and physical storage.
+var fieldTypes = []FieldType{
+	{FieldText,"TEXT",false}, {FieldNumber,"REAL",false},
+	{FieldCheckbox,"INTEGER",false}, {FieldDate,"TEXT",false},
+	{FieldReference,"TEXT",false}, {FieldLongText,"TEXT",false},
+	{FieldDateTime,"TEXT",false}, {FieldEmail,"TEXT",false},
+	{FieldPhone,"TEXT",false}, {FieldSelect,"TEXT",true},
+	{FieldMultiSelect,"TEXT",true}, {FieldCurrency,"INTEGER",false},
+	{FieldJSON,"TEXT",false}, {FieldColor,"TEXT",false},
+	{FieldLocation,"TEXT",false}, {FieldFile,"TEXT",false},
+	{FieldMultiFile,"TEXT",false},
+}
+
+func FieldTypes() []FieldType { return append([]FieldType(nil), fieldTypes...) }
+
+func fieldType(kind FieldKind) (FieldType, bool) {
+	for _, t := range fieldTypes {
+		if t.Kind == kind { return t, true }
+	}
+	return FieldType{}, false
+}
+
+func normalizeOptions(field Field) ([]string, error) {
+	t, ok := fieldType(field.Kind)
+	if !ok || (!t.Options && len(field.Options) != 0) || len(field.Options) > MaxOptions || (t.Options && len(field.Options) == 0) {
+		return nil, ErrInvalid
+	}
+	if len(field.Options) == 0 { return nil, nil }
+	out := make([]string,len(field.Options))
+	seen := map[string]bool{}
+	for i, option := range field.Options {
+		name, ok := normalizedName(option)
+		if !ok || seen[name] { return nil, ErrInvalid }
+		seen[name] = true
+		out[i] = name
+	}
+	return out,nil
+}
+
+var (
+	phonePattern = regexp.MustCompile(`^\+?[0-9][0-9 ()-]{2,30}$`)
+	colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+)
+
+func hasOption(field Field, value string) bool {
+	for _, option := range field.Options { if option == value { return true } }
+	return false
+}
+
+// EncodeValue validates JSON input and produces a SQLite driver value. Null
+// is distinct from false, zero and empty text. References are syntax-checked
+// only; live resolution/authorization belongs to DS09 and the host.
+func EncodeValue(field Field, raw json.RawMessage) (any,error) {
+	fail := func() (any,error) { return nil, fmt.Errorf("%w: field %s (%s)", ErrValue, field.ID, field.Kind) }
+	if !validKind(field.Kind) || len(raw)>MaxValueBytes || !json.Valid(raw) { return fail() }
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		if field.Required { return fail() }; return nil,nil
+	}
+	switch field.Kind {
+	case FieldNumber:
+		var n float64
+		if json.Unmarshal(raw,&n)!=nil || math.IsNaN(n)||math.IsInf(n,0) { return fail() }
+		return n,nil
+	case FieldCurrency:
+		// Currency is an integer count of minor units; never a binary float.
+		var n int64
+		if json.Unmarshal(raw,&n)!=nil || n < -9007199254740991 || n > 9007199254740991 { return fail() }
+		return n,nil
+	case FieldCheckbox:
+		var b bool
+		if json.Unmarshal(raw,&b)!=nil { return fail() }
+		if b { return int64(1),nil }; return int64(0),nil
+	case FieldJSON:
+		var out bytes.Buffer
+		if json.Compact(&out,raw)!=nil { return fail() }; return out.String(),nil
+	case FieldMultiSelect,FieldMultiFile:
+		var values []string
+		if json.Unmarshal(raw,&values)!=nil || len(values)>MaxOptions { return fail() }
+		seen:=map[string]bool{}
+		for _, v:=range values {
+			if seen[v] { return fail() }; seen[v]=true
+			if field.Kind==FieldMultiSelect {
+				if !hasOption(field,v) { return fail() }
+			} else if _,err:=protocol.ParseResourceRef(v); err!=nil { return fail() }
+		}
+		b,err:=json.Marshal(values); if err!=nil { return fail() }; return string(b),nil
+	case FieldLocation:
+		var p []float64
+		if json.Unmarshal(raw,&p)!=nil || len(p)!=2 || p[0] < -180 || p[0]>180 || p[1] < -90 || p[1]>90 || math.IsNaN(p[0]) || math.IsNaN(p[1]) { return fail() }
+		b,err:=json.Marshal(p); if err!=nil { return fail() }; return string(b),nil
+	default:
+		var v string
+		if json.Unmarshal(raw,&v)!=nil || !local.TextOK(v,MaxValueBytes) { return fail() }
+		switch field.Kind {
+		case FieldText:
+			if len(v)>4096 { return fail() }
+		case FieldLongText:
+		case FieldDate:
+			if _,err:=time.Parse("2006-01-02",v); err!=nil { return fail() }
+		case FieldDateTime:
+			t,err:=time.Parse(time.RFC3339Nano,v); if err!=nil || t.UTC().Year()<0 || t.UTC().Year()>9999 { return fail() }
+			v=t.UTC().Format("2006-01-02T15:04:05.000000000Z")
+		case FieldEmail:
+			a,err:=mail.ParseAddress(v); if err!=nil || a.Address!=v || len(v)>254 { return fail() }
+		case FieldPhone:
+			if !phonePattern.MatchString(v) { return fail() }
+		case FieldSelect:
+			if !hasOption(field,v) { return fail() }
+		case FieldReference,FieldFile:
+			if _,err:=protocol.ParseResourceRef(v); err!=nil { return fail() }
+		case FieldColor:
+			if !colorPattern.MatchString(v) { return fail() }; v=strings.ToLower(v)
+		default:
+			return fail()
+		}
+		return v,nil
+	}
+}
+
+// DecodeValue returns the canonical JSON representation of a SQLite value.
+// It rejects malformed stored values rather than silently coercing them.
+func DecodeValue(field Field, stored any) (json.RawMessage,error) {
+	var raw []byte
+	var err error
+	switch v:=stored.(type) {
+	case nil:
+		raw=[]byte("null")
+	case int64:
+		if field.Kind==FieldCheckbox {
+			switch v {case 0:raw=[]byte("false");case 1:raw=[]byte("true");default:return nil,ErrValue}
+		} else if field.Kind==FieldCurrency || field.Kind==FieldNumber {
+			raw=[]byte(strconv.FormatInt(v,10))
+		} else { return nil,ErrValue }
+	case float64:
+		if field.Kind!=FieldNumber { return nil,ErrValue }
+		raw,err=json.Marshal(v)
+	case string:
+		switch field.Kind {
+		case FieldJSON,FieldMultiSelect,FieldMultiFile,FieldLocation:
+			raw=[]byte(v)
+		case FieldText,FieldLongText,FieldDate,FieldDateTime,FieldEmail,FieldPhone,FieldSelect,FieldReference,FieldFile,FieldColor:
+			raw,err=json.Marshal(v)
+		default:return nil,ErrValue
+		}
+	default:return nil,ErrValue
+	}
+	if err!=nil { return nil,ErrValue }
+	if _,err:=EncodeValue(field,raw);err!=nil { return nil,err }
+	return json.RawMessage(raw),nil
+}

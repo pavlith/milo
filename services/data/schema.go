@@ -55,3 +55,23 @@ CREATE TABLE data_record_tables (
  collection_id TEXT PRIMARY KEY NOT NULL REFERENCES data_collections(id) ON DELETE RESTRICT
 );
 `
+
+const fieldsMigration = `
+CREATE TABLE data_fields_v4 (
+ collection_id TEXT NOT NULL REFERENCES data_collections(id) ON DELETE CASCADE,
+ id TEXT NOT NULL,
+ name TEXT NOT NULL,
+ name_key TEXT NOT NULL,
+ kind TEXT NOT NULL CHECK(kind IN ('text','number','checkbox','date','reference','longtext','datetime','email','phone','select','multiselect','currency','json','color','location','file','multifile')),
+ required INTEGER NOT NULL CHECK(required IN (0,1)),
+ position INTEGER NOT NULL CHECK(position >= 0),
+ options TEXT NOT NULL DEFAULT 'null' CHECK(json_valid(options)),
+ PRIMARY KEY(collection_id,id),
+ UNIQUE(collection_id,name_key),
+ UNIQUE(collection_id,position)
+);
+INSERT INTO data_fields_v4(collection_id,id,name,name_key,kind,required,position)
+ SELECT collection_id,id,name,name_key,kind,required,position FROM data_fields;
+DROP TABLE data_fields;
+ALTER TABLE data_fields_v4 RENAME TO data_fields;
+`

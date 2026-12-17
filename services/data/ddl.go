@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/pavlith/milo/sdk/go/local"
@@ -32,18 +33,9 @@ func columnDefinition(field Field) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var typ string
-	switch field.Kind {
-	case FieldText, FieldDate, FieldReference:
-		typ = "TEXT"
-	case FieldNumber:
-		typ = "REAL"
-	case FieldCheckbox:
-		typ = "INTEGER"
-	default:
-		return "", ErrInvalid
-	}
-	def := name + " " + typ
+	typ, ok := fieldType(field.Kind)
+	if !ok { return "", ErrInvalid }
+	def := name + " " + typ.SQLite
 	if field.Required {
 		def += " NOT NULL"
 	}
@@ -145,6 +137,20 @@ func reconcileTable(ctx context.Context, tx *sql.Tx, id string, previous, next [
 	changed := len(old) != len(newFields)
 	for id, before := range old {
 		after, ok := newFields[id]
+		if ok && before.Kind == after.Kind && !slices.Equal(before.Options,after.Options) {
+			col, err := columnName(id)
+			if err != nil { return err }
+			rows, err := tx.QueryContext(ctx,"SELECT "+col+" FROM "+name+" WHERE "+col+" IS NOT NULL")
+			if err != nil { return err }
+			for rows.Next() {
+				var value any
+				if err:=rows.Scan(&value);err!=nil { rows.Close();return err }
+				if _,err:=DecodeValue(after,value);err!=nil { rows.Close();return fmt.Errorf("%w: existing option in field %s",ErrUnsafeSchema,id) }
+			}
+			err=rows.Err()
+			rows.Close()
+			if err!=nil {return err}
+		}
 		if !ok || before.Kind != after.Kind || before.Required != after.Required {
 			changed = true
 		}
