@@ -21,8 +21,10 @@ Aerion source.
 - M02a — retain previously downloaded messages; reconcile older cached UIDs
   and flags in batches of 250. Apply upserts, confirmed remote deletions and
   index changes atomically. Keep the existing private SQLite schema.
-- M02b–d — incremental UID discovery, durable folder checkpoints, CONDSTORE
-  and historical backfill. Reference internal/sync and internal/message.
+- M02b — durable per-folder forward UID checkpoints (SQLite v2); bounded UID
+  SEARCH and body fetch batches. Resume pending bursts after restart. Never
+  advance after an incomplete fetch or failed transaction.
+- M02c–d — CONDSTORE and historical backfill. Reference internal/sync and internal/message.
 - M03 — activation-owned scheduler, IDLE, retry/backoff and per-account status.
 - M04 — bounded MIME parsing, HTML sanitization, on-demand attachments and
   CID handling. Reference internal/email and internal/sync/parse.go.
@@ -44,7 +46,8 @@ task mail:verify and task mail:android-check in the Milo development
 environment. M01a/M01b do not change SQLite schema, plugin RPC, manifest, frontend or
 sync window. A later parallel sync engine may raise the per-account limit.
 
-M02a retains the latest-50 discovery window, but no longer evicts cached
-history. Initial history and bursts larger than that window require the next
-incremental discovery/backfill stages. Cached UID reconciliation is currently
-linear in the number of cached messages; optimize in M02b/M02c.
+M02b retains a latest-50 initial bootstrap, then discovers up to 250 new UIDs
+per manual sync (body fetches of 50). Pending arrivals remain behind the
+persisted cursor for the next sync. Older initial history remains a backfill
+stage; migrated v1 caches may also have historical gaps. Cached flag/deletion
+reconciliation is still linear in cached messages.

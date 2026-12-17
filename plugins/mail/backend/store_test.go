@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/pavlith/milo/sdk/go/local"
 )
 
 func TestStoreFixture(t *testing.T) {
@@ -86,7 +88,7 @@ func TestStoreRejectsPreReleaseSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	var version int
-	if err := store.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 1 {
+	if err := store.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 2 {
 		t.Fatalf("initial schema version: %d, %v", version, err)
 	}
 	if _, err := store.db.ExecContext(ctx, "PRAGMA application_id = 0; PRAGMA user_version = 6"); err != nil {
@@ -204,5 +206,45 @@ func TestLocalMessageFlagsAndCounts(t *testing.T) {
 	}
 	if page, err := reopened.filteredMailboxMessages(ctx, folder, 0, 20, "", false, true); err != nil || len(page.Messages) != 0 {
 		t.Fatalf("unstar: %+v, %v", page, err)
+	}
+}
+
+func TestFolderSyncMigrationPreservesCache(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	db, err := local.OpenSQLite(ctx, dir, "mail.sqlite", schema+indexChangesSchema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{
+		"INSERT INTO accounts VALUES ('old','old@example.invalid')",
+		"INSERT INTO folders VALUES ('old-inbox','old','INBOX',42)",
+		"INSERT INTO imap_accounts(account_id,host,port,username) VALUES ('old','old.example.invalid',993,'old')",
+		"INSERT INTO messages(folder_id,uid,subject,sender,received_at,unread,text_body) VALUES ('old-inbox',10,'Old','sender',1,1,'body'),('old-inbox',30,'New','sender',2,1,'body')",
+	} {
+		if _, err := db.ExecContext(ctx, statement); err != nil {
+			db.Close()
+			t.Fatal(err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err := Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	page, err := store.ListMessages(ctx, "old-inbox", 0, 20)
+	if err != nil || len(page.Messages) != 2 || page.Messages[0].ID != 2 || page.Messages[1].ID != 1 {
+		t.Fatalf("migration lost identity: %+v, %v", page, err)
+	}
+	state, err := store.folderCheckpoint(ctx, "old", "INBOX", 42)
+	if err != nil || state.nextUID != 31 || state.historyBeforeUID != 31 {
+		t.Fatalf("upgrade checkpoint: %+v, %v", state, err)
+	}
+	state, err = store.folderCheckpoint(ctx, "old", "INBOX", 43)
+	if err != nil || state.nextUID != 0 {
+		t.Fatalf("wrong generation checkpoint: %+v, %v", state, err)
 	}
 }

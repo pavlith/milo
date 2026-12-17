@@ -1,7 +1,6 @@
 package backend
 
 import (
-	"cmp"
 	"context"
 	"crypto/x509"
 	"database/sql"
@@ -33,8 +32,8 @@ var (
 	ErrIMAPInbox       = errors.New("could not read a complete IMAP inbox snapshot")
 )
 
-// SyncInbox refreshes the newest INBOX messages without evicting older
-// cached messages. It opens INBOX read-only and uses trusted TLS roots.
+// SyncInbox discovers new UIDs without evicting older cached messages.
+// It opens INBOX read-only and uses trusted TLS roots.
 func (s *Store) SyncInbox(ctx context.Context, accountID string, credentials CredentialStore) error {
 	return s.syncInbox(ctx, accountID, credentials, nil)
 }
@@ -44,7 +43,7 @@ func (s *Store) syncInbox(ctx context.Context, accountID string, credentials Cre
 }
 
 // syncMailbox discovers selectable folders on account sync; a specific
-// folder sync refreshes its bounded discovery window and reconciles cached UIDs.
+// folder sync advances its durable UID checkpoint and reconciles cached UIDs.
 func (s *Store) syncMailbox(ctx context.Context, accountID, folderID string, credentials CredentialStore, roots *x509.CertPool) error {
 	if _, running := s.inboxSyncs.LoadOrStore(accountID, struct{}{}); running {
 		return ErrIMAPSyncRunning
@@ -97,6 +96,7 @@ type inboxSnapshot struct {
 	folders     []remoteFolder
 	cachedFlags []cachedMessageFlags
 	deletedUIDs []uint32
+	checkpoint  *folderSyncCheckpoint
 }
 
 func (s *Store) fetchMailbox(ctx context.Context, accountID string, config IMAPConfig, password string, roots *x509.CertPool, name string, discover bool) (snapshot inboxSnapshot, resultErr error) {
@@ -117,36 +117,10 @@ func (s *Store) fetchMailbox(ctx context.Context, accountID string, config IMAPC
 		return snapshot, ErrIMAPInbox
 	}
 	snapshot.uidValidity = selected.UIDValidity
-	if selected.NumMessages == 0 {
-		if err := s.reconcileCachedMessages(ctx, client, accountID, name, &snapshot, nil); err != nil {
-			return inboxSnapshot{}, err
-		}
-		return snapshot, nil
+	seen, err := s.discoverMessages(ctx, client, accountID, name, selected, &snapshot)
+	if err != nil {
+		return inboxSnapshot{}, err
 	}
-
-	count := min(inboxWindow, selected.NumMessages)
-	var sequence imap.SeqSet
-	sequence.AddRange(selected.NumMessages-count+1, selected.NumMessages)
-	section := &imap.FetchItemBodySection{Peek: true, Partial: &imap.SectionPartial{Size: maxMessageBytes}}
-	fetch := client.Fetch(sequence, &imap.FetchOptions{
-		UID: true, Flags: true, Envelope: true, InternalDate: true, BodySection: []*imap.FetchItemBodySection{section},
-		BodyStructure: &imap.FetchItemBodyStructure{Extended: true},
-	})
-	defer fetch.Close()
-	seen := make(map[uint32]bool, count)
-	snapshot.messages = make([]Message, 0, count)
-	for message := fetch.Next(); message != nil; message = fetch.Next() {
-		value := readIMAPMessage(message)
-		if value.UID == 0 || seen[value.UID] || len(snapshot.messages) >= int(count) {
-			return inboxSnapshot{}, ErrIMAPInbox
-		}
-		seen[value.UID] = true
-		snapshot.messages = append(snapshot.messages, value)
-	}
-	if err := fetch.Close(); err != nil || len(snapshot.messages) != int(count) {
-		return inboxSnapshot{}, ErrIMAPInbox
-	}
-	slices.SortFunc(snapshot.messages, func(a, b Message) int { return cmp.Compare(a.UID, b.UID) })
 	if err := s.reconcileCachedMessages(ctx, client, accountID, name, &snapshot, seen); err != nil {
 		return inboxSnapshot{}, err
 	}
@@ -319,6 +293,15 @@ func (s *Store) saveMailbox(ctx context.Context, accountID, name string, snapsho
 			if _, err := tx.ExecContext(ctx, `DELETE FROM messages WHERE folder_id=? AND uid=?`, folderID, uid); err != nil {
 				return err
 			}
+		}
+	}
+	if snapshot.checkpoint != nil {
+		if err := saveFolderCheckpoint(ctx, tx, folderID, snapshot.uidValidity, *snapshot.checkpoint); err != nil {
+			return err
+		}
+	} else if reset || validity != snapshot.uidValidity {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM folder_sync_state WHERE folder_id=?", folderID); err != nil {
+			return err
 		}
 	}
 	if name == inboxName {
