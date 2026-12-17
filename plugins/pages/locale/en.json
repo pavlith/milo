@@ -339,5 +339,6 @@
     "pageDraftCopy": "Save draft as copy",
     "pageFavorites": "Favorites",
     "pageRecent": "Recent pages",
-    "pageDrafts": "Recovery drafts"
+    "pageDrafts": "Recovery drafts",
+    "pageCheckpointFailed": "Local draft could not be saved. Keep this page open until your edits are saved."
 }

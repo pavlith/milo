@@ -64,6 +64,11 @@
     let experience = $state.raw<PageContext | null>(null);
     let recovery = $state.raw<RecoveryDraft | null>(null);
     let checkpointToken = "";
+    let checkpointSnapshot = $state("");
+    let checkpointing = $state(false);
+    let checkpointFailed = $state(false);
+    let checkpointAttempt = $state("");
+    let checkpointScope: AbortController | undefined;
     let experienceFailed = $state(false);
     let coverPicker = $state(false);
     let pageMove = $state(false);
@@ -72,7 +77,7 @@
     let copyFailed = $state(false);
     let locked = $derived(!!experience?.options.locked);
     let recoveryConflict = $derived(!!recovery && (!ref || recovery.revision !== ref.revision || locked));
-    let cleanPage = $derived(!!ref?.revision && !dirty && !blocked && !busy && !embedDrafts && !recovery);
+    let cleanPage = $derived(!!ref?.revision && !dirty && !blocked && !busy && !checkpointing && !embedDrafts && !recovery);
     async function refreshExperience(signal?: AbortSignal) {
         const id = ref?.id;
         if (!id || !ref?.revision) { experience = null; return; }
@@ -82,7 +87,7 @@
         } catch { if (alive && !signal?.aborted) experienceFailed = true; }
     }
     async function options(changes: Partial<PageOptions>) {
-        if (!ref?.revision || !experience || busy || recovery || (changes.locked === true && !cleanPage)) return;
+        if (!ref?.revision || !experience || busy || checkpointing || recovery || (changes.locked === true && !cleanPage)) return;
         busy = true;
         experienceFailed = false;
         try {
@@ -131,6 +136,7 @@
         try {
             const body = checkedContent(recovery.content) as RichDocument["content"];
             checkpointToken = recovery.token;
+            checkpointSnapshot = JSON.stringify([recovery.title, recovery.content]);
             title = recovery.title;
             content = { version: 1, content: body };
             recovery = null;
@@ -151,7 +157,7 @@
             clear(body.content);
             checkedContent(body);
             const id = resourceID();
-            await client.save({ id, revision: 0 }, draft.title, body);
+            await client.save({ id, revision: 0 }, validRecoveryTitle(draft.title) ? draft.title.trim() : t("untitled"), body);
             await client.discardDraft({ id: draft.id, token: draft.token });
             checkpointToken = "";
             recovery = null;
@@ -302,19 +308,54 @@
         } finally { if (alive) busy = false; }
     }
 
-    let validTitle = $derived(!!title.trim() && new TextEncoder().encode(title.trim()).length <= 220 && !/\p{Cc}/u.test(title));
-    $effect(() => onDirty(dirty || busy || embedDrafts > 0 || !!recovery));
+    function validRecoveryTitle(name: string) { return !!name.trim() && new TextEncoder().encode(name.trim()).length <= 220 && !/\p{Cc}/u.test(name); }
+    let validTitle = $derived(validRecoveryTitle(title));
+    $effect(() => onDirty(dirty || busy || checkpointing || embedDrafts > 0 || !!recovery));
+
+    // Persist a detached checkpoint earlier than the domain save. Editing
+    // remains enabled; an intervening edit schedules a new snapshot.
+    $effect(() => {
+        if (!ref || loading || busy || checkpointing || locked || recovery || !editorReady) return;
+        const snapshot = JSON.stringify([title, content]);
+        if (snapshot === original ? !checkpointToken : snapshot === checkpointSnapshot || snapshot === checkpointAttempt) return;
+        const timer = setTimeout(() => { void checkpointCurrent(); }, 600);
+        return () => clearTimeout(timer);
+    });
+    async function checkpointCurrent() {
+        if (!ref || loading || busy || checkpointing || locked || recovery || !editorReady) return;
+        const expected = ref, name = title, body = content;
+        const snapshot = JSON.stringify([name, body]);
+        if (snapshot === checkpointSnapshot && snapshot !== original) return;
+        const request = new AbortController();
+        checkpointScope = request;
+        checkpointing = true;
+        checkpointAttempt = snapshot;
+        try {
+            if (snapshot === original) {
+                if (checkpointToken) await client.discardDraft({ id: expected.id, token: checkpointToken });
+                checkpointToken = "";
+                checkpointSnapshot = "";
+            } else {
+                checkedContent(body);
+                checkpointToken = await client.checkpoint(expected, name, body, checkpointToken, request.signal);
+                checkpointSnapshot = snapshot;
+            }
+            checkpointFailed = false;
+            if (alive && !request.signal.aborted) onChanged();
+        } catch { if (alive && !request.signal.aborted) checkpointFailed = true; }
+        finally { if (checkpointScope === request) { checkpointScope = undefined; if (alive) checkpointing = false; } }
+    }
 
     // Do not create an untouched new page just because revision is zero.
     // Any actual title/body edit restarts this debounce. Use the same save
     // operation and revision checks as the explicit Save button.
     $effect(() => {
-        if (!ref || loading || busy || blocked || embedDrafts || !validTitle || !editorReady ||
+        if (!ref || loading || busy || checkpointing || blocked || embedDrafts || !validTitle || !editorReady ||
             !textEditor || pickerOpen || movePicker || referenceBusy || locked || recovery || coverPicker || pageMove || editIcon || JSON.stringify([title, content]) === original) return;
         let timer: ReturnType<typeof setTimeout>;
         let stopped = false;
         function attempt() {
-            if (stopped || !alive || loading || busy || blocked || embedDrafts || !validTitle || pickerOpen || movePicker || referenceBusy || locked || recovery || coverPicker || pageMove || editIcon) return;
+            if (stopped || !alive || loading || busy || checkpointing || blocked || embedDrafts || !validTitle || pickerOpen || movePicker || referenceBusy || locked || recovery || coverPicker || pageMove || editIcon) return;
             if (!textEditor?.autosaveReady()) {
                 timer = setTimeout(attempt, autosaveDelay);
                 return;
@@ -352,7 +393,7 @@
     }
 
     async function load() {
-        if (embedDrafts) return;
+        if (embedDrafts || checkpointing) return;
         scope?.abort();
         const request = new AbortController();
         scope = request;
@@ -364,6 +405,9 @@
         experience = null;
         recovery = null;
         checkpointToken = "";
+        checkpointSnapshot = "";
+        checkpointAttempt = "";
+        checkpointFailed = false;
         try {
             const target = documentResource(currentResource);
             if (!target) { ref = undefined; status = "missing"; return; }
@@ -395,7 +439,7 @@
     }
 
     async function save() {
-        if (!ref || busy || embedDrafts || blocked || !canSave || !validTitle || !editorReady || !textEditor || locked || recovery) return;
+        if (!ref || busy || checkpointing || embedDrafts || blocked || !canSave || !validTitle || !editorReady || !textEditor || locked || recovery) return;
         const expected = ref;
         const name = title.trim();
         let body: RichDocument;
@@ -409,13 +453,15 @@
         scope = request;
         try {
             checkpointToken = await client.checkpoint(expected, name, body, checkpointToken, request.signal);
+            checkpointSnapshot = JSON.stringify([name, body]);
+            checkpointFailed = false;
             await client.save(expected, name, body, request.signal);
             if (!alive || request.signal.aborted) return;
             persisted = true;
             assign({ id: expected.id, revision: expected.revision + 1 }, name, body);
             status = "saved";
             await canonicalize(expected.id);
-            await client.discardDraft({id: expected.id, token: checkpointToken}).then(() => { checkpointToken = ""; }).catch(() => {});
+            await client.discardDraft({id: expected.id, token: checkpointToken}).then(() => { checkpointToken = ""; checkpointSnapshot = ""; checkpointAttempt = ""; }).catch(() => {});
             if (expected.revision === 0) { await client.visitPage(expected.id).catch(() => {}); await refreshExperience(request.signal); }
             if (alive && !request.signal.aborted) onChanged();
         } catch {
@@ -423,7 +469,7 @@
         } finally { if (alive) busy = false; }
     }
     async function remove() {
-        if (!ref || ref.revision < 1 || busy || embedDrafts || blocked || locked || recovery) return;
+        if (!ref || ref.revision < 1 || busy || checkpointing || embedDrafts || blocked || locked || recovery) return;
         busy = true;
         try {
             await client.remove(ref);
@@ -481,7 +527,7 @@
         const stopAnchor = onResourceAnchor((value, acknowledge) => { pendingAnchor = { value, acknowledge }; });
         void untrack(load);
         const stopData = onDataChanged(() => { if (!busy && !loading) void refreshExperience(); });
-        return () => { alive = false; stopAnchor(); stopData(); scope?.abort(); referenceScope?.abort(); };
+        return () => { alive = false; stopAnchor(); stopData(); scope?.abort(); referenceScope?.abort(); checkpointScope?.abort(); };
     });
 </script>
 
@@ -507,7 +553,7 @@
             {#if experience}
                 <DropdownMenu>
                     <DropdownMenuTrigger>
-                        {#snippet child({props})}<Button {...props} size="sm" variant="outline" disabled={busy || !!recovery}>{t("pageOptions")}</Button>{/snippet}
+                        {#snippet child({props})}<Button {...props} size="sm" variant="outline" disabled={busy || checkpointing || !!recovery}>{t("pageOptions")}</Button>{/snippet}
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start">
                         <DropdownMenuItem onSelect={() => void options({ favorite: !experience?.options.favorite })}>{t(experience.options.favorite ? "pageUnfavorite" : "pageFavorite")}</DropdownMenuItem>
@@ -525,13 +571,14 @@
                     </DropdownMenuContent>
                 </DropdownMenu>
             {/if}
-            <Button size="sm" disabled={busy || !!embedDrafts || blocked || !canSave || !validTitle || !editorReady || locked || !!recovery} onclick={save}>{t("save")}</Button>
-            <Button size="sm" variant="outline" disabled={busy || !!embedDrafts} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmReload.show(event.currentTarget)}>{t("reload")}</Button>
+            <Button size="sm" disabled={busy || checkpointing || !!embedDrafts || blocked || !canSave || !validTitle || !editorReady || locked || !!recovery} onclick={save}>{t("save")}</Button>
+            <Button size="sm" variant="outline" disabled={busy || checkpointing || !!embedDrafts} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmReload.show(event.currentTarget)}>{t("reload")}</Button>
             {#if ref.revision > 0}
-                <Button size="sm" variant="outline" disabled={busy || !!embedDrafts || blocked || locked || !!recovery} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("remove")}</Button>
+                <Button size="sm" variant="outline" disabled={busy || checkpointing || !!embedDrafts || blocked || locked || !!recovery} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("remove")}</Button>
             {/if}
             <span role="status">{busy ? t("saving") : dirty ? t("unsaved") : t("saved")}</span>
             <span class="autosave-hint">{t("autosaveHint")}</span>
+            {#if checkpointFailed}<span role="alert">{t("pageCheckpointFailed")}</span>{/if}
         </Toolbar>
         {#if locked}<p role="status">{t("pageLocked")}</p>{/if}
         <div class="page-heading">

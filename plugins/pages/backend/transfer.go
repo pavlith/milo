@@ -60,9 +60,11 @@ func (s *Store) prune(now time.Time) {
 // Begin starts an activation-local transfer. An identical begin can be
 // retried after a lost reply. Final revision validation occurs in Save.
 func (s *Store) Begin(ctx context.Context, req BeginWrite) error {
-	req.Title = strings.TrimSpace(req.Title)
+	if !req.Recovery { req.Title = strings.TrimSpace(req.Title) }
+	validHeader := validSaveHeader(req.Ref, req.Title)
+	if req.Recovery { validHeader = validRecoveryHeader(req.Ref, req.Title) }
 	digest, err := hex.DecodeString(req.SHA256)
-	if !local.ValidID(req.Transfer) || !validSaveHeader(req.Ref, req.Title) ||
+	if !local.ValidID(req.Transfer) || !validHeader ||
 		req.Size < 1 || req.Size > MaxContentBytes || err != nil ||
 		len(digest) != sha256.Size || hex.EncodeToString(digest) != req.SHA256 {
 		return local.Invalid()

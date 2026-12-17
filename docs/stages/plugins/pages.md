@@ -198,3 +198,7 @@ Scope: this initial implementation uses the existing brief read-only save interv
 - P02h/i: revision-aware duplication with fresh block IDs and sibling parent, explicit move-to-page/root, nested page creation; existing sidebar drag-and-drop supports folders and pages. Duplicate shares referenced resources/collection definitions, does not recursively copy children or rewrite internal reference targets.
 
 One migration adds page options and recovery storage. No new dependencies. Native UI acceptance and CI verification remain pending.
+
+#### Early recovery checkpoint
+
+In addition to the pre-commit checkpoint, a separate 600 ms idle timer persists a detached draft before the normal save, including temporarily empty/long titles. Typing remains enabled during this early checkpoint. An intervening edit schedules another checkpoint; ordinary saving waits for the current checkpoint to complete. Unchanged/reverted drafts are discarded by token, not by page ID alone. A failed checkpoint is surfaced in the editor and does not silently evict other drafts. Edits before a completed checkpoint are still not guaranteed to survive a crash.

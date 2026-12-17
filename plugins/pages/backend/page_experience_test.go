@@ -21,6 +21,7 @@ func TestPageExperienceAndRecovery(t *testing.T){
     if string(a.Content)==string(b.Content){t.Fatal("copied block IDs")}
     p,err=s.PageContext(ctx,documentID{ID:copyID});must(t,err)
     if p.Parent!=folder||!p.Options.Wide||p.Options.Locked||p.Options.Favorite{t.Fatalf("duplicate: %+v",p)}
+    if !validRecoveryHeader(Ref{ID:id,Revision:1},"") || validRecoveryHeader(Ref{ID:id,Revision:1},"bad\nname") {t.Fatal("draft title policy")}
     h:=BeginWrite{Ref:Ref{ID:id,Revision:1},Transfer:token,Title:"Draft",Recovery:true}
     must(t,s.saveRecovery(ctx,h,json.RawMessage(empty)))
     if s.saveRecovery(ctx,h,json.RawMessage(empty))==nil{t.Fatal("unconditional draft overwrite")}

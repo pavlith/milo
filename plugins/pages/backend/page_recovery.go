@@ -7,11 +7,17 @@ import (
     "encoding/json"
     "errors"
     "time"
+    "strings"
+    "unicode"
 
     "github.com/pavlith/milo/sdk/go/local"
 )
 
 const maxRecoveryPages=32
+
+func validRecoveryHeader(ref Ref,title string)bool{
+    return local.ValidID(ref.ID)&&ref.Revision>=0&&local.TextOK(title,880)&&!strings.ContainsFunc(title,unicode.IsControl)
+}
 type RecoveryRef struct { ID string `json:"id"`; Token string `json:"token"` }
 type RecoveryHeader struct {
     RecoveryRef
@@ -23,6 +29,7 @@ type RecoveryReadRequest struct { RecoveryRef; Offset int `json:"offset"` }
 type RecoveryChunk struct { RecoveryRef; Offset int `json:"offset"`; Size int `json:"size"`; Data string `json:"data"` }
 
 func (s *Store) saveRecovery(ctx context.Context,header BeginWrite,body json.RawMessage)error{
+    if !validRecoveryHeader(header.Ref,header.Title){return local.Invalid()}
     if err:=ValidateContent(body);err!=nil{return err}
     return local.Transaction(ctx,s.DB,func(tx *sql.Tx)error{
         if header.Previous!=""{

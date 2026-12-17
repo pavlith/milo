@@ -151,7 +151,7 @@
             <details open={kind !== "recent"}>
                 <summary class="shortcut-title">{t(kind === "favorite" ? "pageFavorites" : kind === "recent" ? "pageRecent" : "pageDrafts")}</summary>
                 {#each shortcuts[kind] as item (item.id)}
-                    <button class="shortcut-item" class:active={active === item.id} onclick={() => void open(kind === "draft" ? "new:" + item.id : item.id)}>{item.title}</button>
+                    <button class="shortcut-item" class:active={active === item.id} onclick={() => void open(kind === "draft" ? "new:" + item.id : item.id)}>{item.title || t("untitled")}</button>
                 {/each}
             </details>
         {/if}
