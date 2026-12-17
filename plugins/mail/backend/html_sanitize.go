@@ -11,6 +11,7 @@ import (
 
 // The result is a freshly generated fragment, not a modified copy of
 // attacker-supplied markup. No URL-bearing attribute survives this policy.
+// CID placeholders contain only validated numeric IMAP section paths.
 const (
 	maxSafeHTMLBytes = 16 << 10
 	maxSafeHTMLNodes = 1024
@@ -23,6 +24,7 @@ type safeMailHTML struct {
 	Images int
 	Links int
 	Partial bool
+	InlineSections []string
 }
 
 var mailHTMLTags = func() map[string]bool {
@@ -140,7 +142,13 @@ func mailHTMLAttr(node *xhtml.Node, name string) string {
 }
 
 func sanitizeMailHTML(raw string) safeMailHTML {
+	return sanitizeMailHTMLWithCID(raw, nil)
+}
+
+func sanitizeMailHTMLWithCID(raw string, parts []mimePart) safeMailHTML {
 	var result safeMailHTML
+	candidates := inlineCandidates(parts)
+	seen := make(map[string]bool)
 	if len(raw) > maxHTMLBytes {
 		raw = boundedUTF8(raw, maxHTMLBytes)
 		result.Partial = true
@@ -184,7 +192,19 @@ func sanitizeMailHTML(raw string) safeMailHTML {
 			}
 			switch node.Data {
 			case "img", "picture":
-				result.Images++
+				section := ""
+				if node.Data == "img" {
+					section = candidates[parseCIDURL(mailHTMLAttr(node, "src"))]
+				}
+				if section != "" && (seen[section] || len(result.InlineSections) < maxInlineImages) {
+					if !seen[section] {
+						seen[section] = true
+						result.InlineSections = append(result.InlineSections, section)
+					}
+					write("<span data-mail-inline=\""+section+"\"></span>")
+				} else {
+					result.Images++
+				}
 				alt := mailHeader(mailHTMLAttr(node, "alt"))
 				if alt != "" {
 					write("<span>"+html.EscapeString(alt)+"</span>")
@@ -244,9 +264,10 @@ func sanitizeMailHTML(raw string) safeMailHTML {
 		// Never slice serialized markup at an arbitrary byte boundary.
 		// Fall back to the bounded plain-text projection instead.
 		result.Partial = true
+		result.InlineSections = nil
 		return result
 	}
-	if result.Text != "" {
+	if result.Text != "" || len(result.InlineSections) != 0 {
 		result.HTML = out.String()
 	}
 	return result

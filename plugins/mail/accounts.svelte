@@ -110,6 +110,8 @@
         move: "moveFailed",
         smtp: "smtpFailed",
         send: "sendFailed",
+        hydrate: "contentFailed",
+        attachment: "contentFailed",
     };
     onMount(() => {
         void reload();

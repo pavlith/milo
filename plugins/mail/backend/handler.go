@@ -145,6 +145,7 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 			ID + ".content-status": contentStatus(current),
 			ID + ".attachment-info": attachmentFileInfo(current),
 			ID + ".attachment-read": attachmentFileRead(current),
+			ID + ".inline-image": inlineImageData(current),
 			ID + ".imap-accounts": listAccounts(true),
 			ID + ".mailboxes":     listAccounts(false),
 			ID + ".draft": func(ctx context.Context, input json.RawMessage) (any, error) {

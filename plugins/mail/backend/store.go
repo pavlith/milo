@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -64,6 +65,7 @@ type Message struct {
 	TextBody             string
 	HTMLBody             string `json:",omitempty"`
 	BlockedImages        int `json:",omitempty"`
+	InlineImages         []string `json:",omitempty"`
 	DisabledLinks        int `json:",omitempty"`
 	BodyPartial          bool `json:",omitempty"`
 	knowledgeRecipients  string
@@ -239,21 +241,26 @@ func (s *Store) ReadMessage(ctx context.Context, folderID string, id int64) (Mes
 	if folderID == "" || id < 1 {
 		return m, errors.New("invalid mail message reference")
 	}
-	var rawHTML string
-	var malformed bool
+	var rawHTML, partsJSON string
+	var malformed, structureTruncated bool
 	err := s.db.QueryRowContext(ctx, `SELECT m.id,m.folder_id,m.uid,m.subject,m.sender,
 		m.received_at,m.unread,m.flagged,m.text_body,COALESCE(mm.html_preview,''),
-		COALESCE(mm.partial,0),COALESCE(mm.malformed,0)
+		COALESCE(mm.partial,0),COALESCE(mm.malformed,0),COALESCE(mm.parts_json,'[]'),COALESCE(mm.structure_truncated,0)
 		FROM messages m LEFT JOIN message_mime mm ON mm.message_id=m.id
 		WHERE m.folder_id=? AND m.id=?`, folderID, id).
 		Scan(&m.ID, &m.FolderID, &m.UID, &m.Subject, &m.From, &m.ReceivedAt, &m.Unread,
-			&m.Flagged, &m.TextBody, &rawHTML, &m.BodyPartial, &malformed)
+			&m.Flagged, &m.TextBody, &rawHTML, &m.BodyPartial, &malformed, &partsJSON, &structureTruncated)
 	if err != nil {
 		return Message{}, err
 	}
 	if rawHTML != "" && !malformed {
-		safe := sanitizeMailHTML(rawHTML)
+		var parts []mimePart
+		if structureTruncated || json.Unmarshal([]byte(partsJSON), &parts) != nil {
+			parts = nil
+		}
+		safe := sanitizeMailHTMLWithCID(rawHTML, parts)
 		m.HTMLBody = safe.HTML
+		m.InlineImages = safe.InlineSections
 		m.BlockedImages, m.DisabledLinks = safe.Images, safe.Links
 		m.BodyPartial = m.BodyPartial || safe.Partial
 		if m.TextBody == "" {
