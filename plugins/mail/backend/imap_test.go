@@ -105,6 +105,7 @@ func TestIMAPInboxSync(t *testing.T) {
 		t.Fatalf("unexpected inbox window: %+v", page)
 	}
 	first := page.Messages[0]
+	oldest := page.Messages[len(page.Messages)-1]
 	message, err := store.ReadMessage(ctx, first.FolderID, first.ID)
 	if err != nil || message.TextBody != "A plaintext fixture.\r\n" || !message.Unread {
 		t.Fatalf("unexpected message: %+v, %v", message, err)
@@ -164,13 +165,34 @@ func TestIMAPInboxSync(t *testing.T) {
 	}, nil).Close(); err != nil {
 		t.Fatal(err)
 	}
-	_ = client.Close()
+	if err := client.Store(imap.UIDSetNum(imap.UID(oldest.UID)), &imap.StoreFlags{
+		Op: imap.StoreFlagsAdd, Flags: []imap.Flag{imap.FlagSeen, imap.FlagFlagged},
+	}, nil).Close(); err != nil {
+		t.Fatal(err)
+	}
 	appendFixture(t, user, "New message")
 	sync()
 	page = readPage()
-	if len(page.Messages) != inboxWindow || page.Messages[1].ID != first.ID || page.Messages[1].Unread ||
-		page.Messages[inboxWindow-1].UID != 4 {
-		t.Fatalf("stable identity, flag and eviction check failed: %+v", page)
+	if len(page.Messages) != inboxWindow+1 || page.Messages[1].ID != first.ID || page.Messages[1].Unread ||
+		page.Messages[inboxWindow].ID != oldest.ID || page.Messages[inboxWindow].Unread || !page.Messages[inboxWindow].Flagged {
+		t.Fatalf("stable identity, retained history and flag reconciliation failed: %+v", page)
+	}
+	if err := client.Store(imap.UIDSetNum(imap.UID(oldest.UID)), &imap.StoreFlags{
+		Op: imap.StoreFlagsAdd, Flags: []imap.Flag{imap.FlagDeleted},
+	}, nil).Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.Expunge().Close(); err != nil {
+		t.Fatal(err)
+	}
+	_ = client.Close()
+	sync()
+	if _, err := store.ReadMessage(ctx, oldest.FolderID, oldest.ID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("expunged cached message retained: %v", err)
+	}
+	page = readPage()
+	if len(page.Messages) != inboxWindow {
+		t.Fatalf("unexpected count after expunge: %d", len(page.Messages))
 	}
 	reused := page.Messages[inboxWindow-1]
 	if err := store.syncInbox(ctx, id, fixtureSecret{id: id, password: "wrong"}, roots); !errors.Is(err, ErrIMAPLogin) {

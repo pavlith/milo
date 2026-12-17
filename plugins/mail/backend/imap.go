@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/x509"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"io"
 	"slices"
@@ -34,8 +33,8 @@ var (
 	ErrIMAPInbox       = errors.New("could not read a complete IMAP inbox snapshot")
 )
 
-// SyncInbox replaces the account's cached window with the newest INBOX
-// messages. It opens INBOX read-only and uses the platform's trusted TLS roots.
+// SyncInbox refreshes the newest INBOX messages without evicting older
+// cached messages. It opens INBOX read-only and uses trusted TLS roots.
 func (s *Store) SyncInbox(ctx context.Context, accountID string, credentials CredentialStore) error {
 	return s.syncInbox(ctx, accountID, credentials, nil)
 }
@@ -45,7 +44,7 @@ func (s *Store) syncInbox(ctx context.Context, accountID string, credentials Cre
 }
 
 // syncMailbox discovers selectable folders on account sync; a specific
-// folder sync loads only its bounded window.
+// folder sync refreshes its bounded discovery window and reconciles cached UIDs.
 func (s *Store) syncMailbox(ctx context.Context, accountID, folderID string, credentials CredentialStore, roots *x509.CertPool) error {
 	if _, running := s.inboxSyncs.LoadOrStore(accountID, struct{}{}); running {
 		return ErrIMAPSyncRunning
@@ -96,6 +95,8 @@ type inboxSnapshot struct {
 	uidValidity uint32
 	messages    []Message
 	folders     []remoteFolder
+	cachedFlags []cachedMessageFlags
+	deletedUIDs []uint32
 }
 
 func (s *Store) fetchMailbox(ctx context.Context, accountID string, config IMAPConfig, password string, roots *x509.CertPool, name string, discover bool) (snapshot inboxSnapshot, resultErr error) {
@@ -117,6 +118,9 @@ func (s *Store) fetchMailbox(ctx context.Context, accountID string, config IMAPC
 	}
 	snapshot.uidValidity = selected.UIDValidity
 	if selected.NumMessages == 0 {
+		if err := s.reconcileCachedMessages(ctx, client, accountID, name, &snapshot, nil); err != nil {
+			return inboxSnapshot{}, err
+		}
 		return snapshot, nil
 	}
 
@@ -143,6 +147,9 @@ func (s *Store) fetchMailbox(ctx context.Context, accountID string, config IMAPC
 		return inboxSnapshot{}, ErrIMAPInbox
 	}
 	slices.SortFunc(snapshot.messages, func(a, b Message) int { return cmp.Compare(a.UID, b.UID) })
+	if err := s.reconcileCachedMessages(ctx, client, accountID, name, &snapshot, seen); err != nil {
+		return inboxSnapshot{}, err
+	}
 	return snapshot, nil
 }
 
@@ -288,7 +295,6 @@ func (s *Store) saveMailbox(ctx context.Context, accountID, name string, snapsho
 	if err != nil {
 		return err
 	}
-	uids := make([]uint32, 0, len(snapshot.messages))
 	for _, message := range snapshot.messages {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO messages (folder_id, uid, subject, sender, received_at, unread, flagged, text_body, knowledge_recipients, knowledge_attachments)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -299,15 +305,21 @@ func (s *Store) saveMailbox(ctx context.Context, accountID, name string, snapsho
 			message.knowledgeRecipients, message.knowledgeAttachments); err != nil {
 			return err
 		}
-		uids = append(uids, message.UID)
 	}
-	encoded, err := json.Marshal(uids)
-	if err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM messages WHERE folder_id = ? AND uid NOT IN (SELECT value FROM json_each(?))`,
-		folderID, string(encoded)); err != nil {
-		return err
+	// The discovery window is not the remote mailbox's full UID set.
+	// Reconcile only UIDs explicitly checked against this mailbox generation.
+	if validity == snapshot.uidValidity && !reset {
+		for _, flags := range snapshot.cachedFlags {
+			if _, err := tx.ExecContext(ctx, `UPDATE messages SET unread=?, flagged=? WHERE folder_id=? AND uid=?`,
+				flags.unread, flags.flagged, folderID, flags.uid); err != nil {
+				return err
+			}
+		}
+		for _, uid := range snapshot.deletedUIDs {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM messages WHERE folder_id=? AND uid=?`, folderID, uid); err != nil {
+				return err
+			}
+		}
 	}
 	if name == inboxName {
 		if _, err := tx.ExecContext(ctx, "UPDATE imap_accounts SET last_sync = ?, reset_inbox = 0 WHERE account_id = ?",

@@ -18,10 +18,11 @@ Aerion source.
   health checks, two-minute idle expiry and invalidation on credential or
   account changes. Inspired by internal/imap/pool.go; native implementation
   for Milo's serialized account operations. No donor source copied.
-- M02 — durable incremental UID synchronization, backfill, folder checkpoints,
-  deletion reconciliation and optional CONDSTORE with full fallback.
-  Preserve local identities and publish knowledge-index changes transactionally.
-  Reference internal/sync and internal/message.
+- M02a — retain previously downloaded messages; reconcile older cached UIDs
+  and flags in batches of 250. Apply upserts, confirmed remote deletions and
+  index changes atomically. Keep the existing private SQLite schema.
+- M02b–d — incremental UID discovery, durable folder checkpoints, CONDSTORE
+  and historical backfill. Reference internal/sync and internal/message.
 - M03 — activation-owned scheduler, IDLE, retry/backoff and per-account status.
 - M04 — bounded MIME parsing, HTML sanitization, on-demand attachments and
   CID handling. Reference internal/email and internal/sync/parse.go.
@@ -42,3 +43,8 @@ Run go -C plugins/mail test ./..., go -C plugins/mail test -race ./...,
 task mail:verify and task mail:android-check in the Milo development
 environment. M01a/M01b do not change SQLite schema, plugin RPC, manifest, frontend or
 sync window. A later parallel sync engine may raise the per-account limit.
+
+M02a retains the latest-50 discovery window, but no longer evicts cached
+history. Initial history and bursts larger than that window require the next
+incremental discovery/backfill stages. Cached UID reconciliation is currently
+linear in the number of cached messages; optimize in M02b/M02c.
