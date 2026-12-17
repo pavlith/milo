@@ -235,5 +235,6 @@
     "threadPartial": "Only a bounded part of this conversation is shown.",
     "threadLatest": "Latest messages",
     "threadOlder": "Older messages",
-    "threadFailed": "Could not load conversation."
+    "threadFailed": "Could not load conversation.",
+    "manageFolders": "Manage folders"
 }
