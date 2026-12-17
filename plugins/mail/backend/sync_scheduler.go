@@ -3,6 +3,8 @@ package backend
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -77,6 +79,7 @@ func (j *accountJobs) startScheduler(store *Store) {
 	}
 	done := make(chan struct{})
 	j.schedulerDone = done
+	j.startIdleSupervisorLocked(store)
 	go func() {
 		defer close(done)
 		ticker := time.NewTicker(schedulerTick)
@@ -89,6 +92,7 @@ func (j *accountJobs) startScheduler(store *Store) {
 			case <-j.lifetime.Done():
 				return
 			case <-ticker.C:
+			case <-j.idleWake:
 			}
 			now := time.Now()
 			for account, until := range cooldown {
@@ -100,6 +104,19 @@ func (j *accountJobs) startScheduler(store *Store) {
 			if err != nil {
 				continue
 			}
+			pending := j.pendingIdle()
+			// Push INBOX events ahead of ordinary due work. Preserve events
+			// received during a sync until a subsequent successful cycle.
+			accounts := make([]string, 0, len(pending))
+			for account := range pending {
+				accounts = append(accounts, account)
+			}
+			slices.SortFunc(accounts, strings.Compare)
+			urgent := make([]syncTarget, 0, len(accounts))
+			for _, account := range accounts {
+				urgent = append(urgent, syncTarget{account: account})
+			}
+			targets = append(urgent, targets...)
 			for _, target := range targets {
 				if _, blocked := cooldown[target.account]; blocked {
 					continue
@@ -107,6 +124,9 @@ func (j *accountJobs) startScheduler(store *Store) {
 				started, err := j.runBackground(target, func(ctx context.Context) error {
 					return store.syncMailbox(ctx, target.account, target.folder, j.credentials, nil)
 				})
+				if started && err == nil && target.folder == "" {
+					j.ackIdle(target.account, pending[target.account])
+				}
 				if started && err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, ErrIMAPSyncRunning) {
 					cooldown[target.account] = time.Now().Add(backgroundFailureDelay)
 				}

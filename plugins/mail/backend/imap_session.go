@@ -17,6 +17,10 @@ import (
 // The pool supplies a connection-lifetime context, separate from a lease's
 // operation context. No two operations may use a session concurrently.
 func openIMAPSession(ctx context.Context, config IMAPConfig, password string, roots *x509.CertPool) (*imapclient.Client, func(), error) {
+	return openIMAPSessionWithHandler(ctx, config, password, roots, nil)
+}
+
+func openIMAPSessionWithHandler(ctx context.Context, config IMAPConfig, password string, roots *x509.CertPool, handler *imapclient.UnilateralDataHandler) (*imapclient.Client, func(), error) {
 	dialer := net.Dialer{Timeout: 10 * time.Second}
 	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(config.Host, strconv.Itoa(int(config.Port))))
 	if err != nil {
@@ -36,7 +40,7 @@ func openIMAPSession(ctx context.Context, config IMAPConfig, password string, ro
 		closeTransport()
 		return nil, nil, ErrIMAPConnection
 	}
-	client := imapclient.New(secure, nil)
+	client := imapclient.New(secure, &imapclient.Options{UnilateralDataHandler: handler})
 	closeSession := func() {
 		_ = client.Close()
 		closeTransport()

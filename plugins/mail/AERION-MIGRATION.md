@@ -37,7 +37,11 @@ Aerion source.
   other-folder refresh. Foreground operations preempt background sync; preserve
   manual job status and refresh the UI through its existing revision counter.
   Fixed per-account failure cooldown until M03c.
-- M03b–c — IDLE, reconnect and adaptive retry/backoff.
+- M03b — dedicated read-only INBOX IDLE watchers (up to eight concurrent
+  accounts), coalesced wake signals, generation-aware acknowledgment and
+  polling fallback. Account setting/password edits cancel their watcher.
+  Native implementation using go-imap, inspired by Aerion internal/imap/idle.go.
+- M03c — reconnect and adaptive retry/backoff.
 - M04 — bounded MIME parsing, HTML sanitization, on-demand attachments and
   CID handling. Reference internal/email and internal/sync/parse.go.
 - M05 — search, message threading and remote folder operations.

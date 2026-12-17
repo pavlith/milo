@@ -40,11 +40,16 @@ type accountJobs struct {
 	backgroundDone chan struct{}
 	backgroundStatus *backgroundSyncStatus
 	schedulerDone chan struct{}
+	idleDone chan struct{}
+	idleWatchers map[string]*idleWatcher
+	idlePending map[string]uint64
+	idleSequence uint64
+	idleWake chan struct{}
 }
 
 func newAccountJobs(credentials CredentialStore) *accountJobs {
 	lifetime, stop := context.WithCancel(context.Background())
-	return &accountJobs{credentials: credentials, lifetime: lifetime, stop: stop}
+	return &accountJobs{credentials: credentials, lifetime: lifetime, stop: stop, idleWake: make(chan struct{}, 1), idleWatchers: make(map[string]*idleWatcher), idlePending: make(map[string]uint64)}
 }
 
 func (j *accountJobs) snapshot() accountJob {
@@ -65,9 +70,9 @@ func (j *accountJobs) changed() {
 func (j *accountJobs) shutdown(ctx context.Context) {
 	j.stop()
 	j.mu.Lock()
-	done, schedulerDone := j.done, j.schedulerDone
+	done, schedulerDone, idleDone := j.done, j.schedulerDone, j.idleDone
 	j.mu.Unlock()
-	for _, pending := range []chan struct{}{done, schedulerDone} {
+	for _, pending := range []chan struct{}{done, schedulerDone, idleDone} {
 		if pending != nil {
 			select {
 			case <-ctx.Done():
@@ -242,6 +247,15 @@ func (j *accountJobs) start(id, kind, account string, run func(context.Context) 
 	// Foreground actions reserve the existing job slot before interrupting
 	// background work. They must wait until its account lease is released.
 	backgroundDone := j.backgroundDone
+	var idleDone chan struct{}
+	if kind == "update" || kind == "password" {
+		if watcher := j.idleWatchers[account]; watcher != nil {
+			watcher.cancel()
+			idleDone = watcher.done
+			delete(j.idleWatchers, account)
+		}
+		delete(j.idlePending, account)
+	}
 	if j.backgroundCancel != nil {
 		j.backgroundCancel()
 	}
@@ -254,10 +268,12 @@ func (j *accountJobs) start(id, kind, account string, run func(context.Context) 
 		defer close(done)
 		var folder string
 		var err error
-		if backgroundDone != nil {
-			select {
-			case <-backgroundDone:
-			case <-ctx.Done():
+		for _, pending := range []chan struct{}{backgroundDone, idleDone} {
+			if pending != nil {
+				select {
+				case <-pending:
+				case <-ctx.Done():
+				}
 			}
 		}
 		if err = ctx.Err(); err == nil {
