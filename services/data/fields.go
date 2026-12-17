@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/pavlith/milo/sdk/go/local"
 	"github.com/pavlith/milo/sdk/go/protocol"
@@ -80,7 +81,7 @@ func hasOption(field Field, value string) bool {
 // only; live resolution/authorization belongs to DS09 and the host.
 func EncodeValue(field Field, raw json.RawMessage) (any,error) {
 	fail := func() (any,error) { return nil, fmt.Errorf("%w: field %s (%s)", ErrValue, field.ID, field.Kind) }
-	if !validKind(field.Kind) || len(raw)>MaxValueBytes || !json.Valid(raw) { return fail() }
+	if !validKind(field.Kind) || len(raw)>MaxValueBytes || !utf8.Valid(raw) || !json.Valid(raw) { return fail() }
 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		if field.Required { return fail() }; return nil,nil
 	}
@@ -113,8 +114,8 @@ func EncodeValue(field Field, raw json.RawMessage) (any,error) {
 		}
 		b,err:=json.Marshal(values); if err!=nil { return fail() }; return string(b),nil
 	case FieldLocation:
-		var p []float64
-		if json.Unmarshal(raw,&p)!=nil || len(p)!=2 || p[0] < -180 || p[0]>180 || p[1] < -90 || p[1]>90 || math.IsNaN(p[0]) || math.IsNaN(p[1]) { return fail() }
+		var p []*float64
+		if json.Unmarshal(raw,&p)!=nil || len(p)!=2 || p[0]==nil || p[1]==nil || *p[0] < -180 || *p[0]>180 || *p[1] < -90 || *p[1]>90 || math.IsNaN(*p[0]) || math.IsNaN(*p[1]) { return fail() }
 		b,err:=json.Marshal(p); if err!=nil { return fail() }; return string(b),nil
 	default:
 		var v string

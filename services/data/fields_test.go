@@ -21,7 +21,7 @@ func TestFieldCodec(t *testing.T) {
 		{FieldJSON,`{"x":[1,false]}`,true},
 		{FieldSelect,`"red"`,true},{FieldSelect,`"blue"`,false},
 		{FieldMultiSelect,`["red","red"]`,false},{FieldMultiSelect,`["red"]`,true},
-		{FieldLocation,`[4.9,52.3]`,true},{FieldLocation,`[181,0]`,false},
+		{FieldLocation,`[4.9,52.3]`,true},{FieldLocation,`[181,0]`,false},{FieldLocation,`[null,0]`,false},
 		{FieldReference,`"milo://pavlith.contact/contact/abc"`,true},
 		{FieldFile,`"/etc/passwd"`,false},
 		{FieldMultiFile,`["milo://pavlith.drive/entry/abc"]`,true},
