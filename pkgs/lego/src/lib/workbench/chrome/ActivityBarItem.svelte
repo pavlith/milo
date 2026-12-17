@@ -13,7 +13,7 @@
     title={item.title}
     aria-label={item.title}
     aria-pressed={bench.view === item.id}
-    onclick={() => bench.controllers.activityBar.onClick(item.id)}
+    onclick={() => bench.activity.toggleBar(item.id)}
 >
     {#if typeof item.icon === 'string'}<Icon icon={item.icon} size={20} />{:else if item.icon}<item.icon
             class="size-5"

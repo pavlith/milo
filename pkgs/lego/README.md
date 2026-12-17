@@ -11,9 +11,7 @@ IDE — встраиваемая IDE на Svelte 5. Корень репозит�
 | Каталог в `src/lib` | Ответственность |
 | --- | --- |
 | `typings/` | Типы идентификаторов и атрибутов Svelte, `LiteralUnion` и флаг разработки Vite |
-| `common/` | DOM, стили, события, дерево, наблюдаемые объекты и преобразование данных |
-| `controller/` | Обработчики действий пользователя и загрузка расширений для экземпляра IDE |
-| `model/` | Типы данных, модели панелей, редакторов и дерева, перечисления событий |
+| `common/` | DOM, стили, типизированные события, дерево и преобразование данных |
 | `i18n/` | Сервис локализации, наследование словарей и компонент `Localize` |
 | `icons/` | Codicons из Monaco, реестр тем и выбор значков файлов и папок |
 | `core/` | Создание и освобождение экземпляра, контекст Svelte, события и сборка API |
@@ -38,23 +36,19 @@ IDE — встраиваемая IDE на Svelte 5. Корень репозит�
 | Точка входа пакета | Как использовать |
 | --- | --- |
 | `@pavlith/ide/typings` | Импортируйте `LiteralUnion`, `HTMLElementProps` и `UniqueId` как типы. Флаг `__DEVELOPMENT__` экспортируется из модуля и получает значение из `import.meta.env.DEV`. |
-| `@pavlith/ide/common` | `TreeViewUtil` индексирует узлы по идентификатору. `EventBus` общий для всех экземпляров. Для событий конкретного рабочего пространства используйте `app.api.event`. |
+| `@pavlith/ide/common` | `TreeViewUtil` индексирует узлы по идентификатору. Для событий конкретного рабочего пространства используйте `app.api.event`. |
 | `@pavlith/ide/workbench` | Экспортирует части оболочки. Редактор и приветствие находятся в `editor/`, поиск в `search/`, настройки в `settings/`, проводник в `explorer/`, меню в `commands/`. |
 | `@pavlith/ide/ui` | Примитивы shadcn-svelte для приложений и расширений. |
 | `@pavlith/ide/components` | Общие компоненты Svelte, типы их параметров и составные элементы shadcn-svelte. Для отдельного дерева передайте `TreeView` данные через `data`, для редактора передайте `MonacoEditor` параметры через `options`. |
-| `@pavlith/ide/controller` | Готовые контроллеры доступны через `app.api.controllers`. Методы редактора принимают объекты документов и групп. |
 | `@pavlith/ide/extensions` | `defaultExtensions` загружаются при создании оболочки. Запись в `workspace.extensions` с таким же идентификатором заменяет встроенную регистрацию. Поле `disable` отключает регистрацию. Базовые словари и темы доступны ещё до загрузки расширений. |
 | `@pavlith/ide/i18n` | В компонентах IDE используйте `Localize` или `useWorkbench().i18n`. Вне компонентов вызывайте `app.api.i18n.localize`. Отдельный экспорт `localize` использует собственный экземпляр сервиса. Событие `onChange` передаёт идентификаторы предыдущего и нового языка. |
 | `@pavlith/ide/icons` | `Icon` принимает имя Codicon или компонент Svelte. `FileIcon` учитывает цветовую тему, тип узла, имя файла, расширение и язык. Свою тему можно зарегистрировать через `contributes.iconThemes`. |
-| `@pavlith/ide/model` | Модели описывают данные. Текущее реактивное состояние хранит `app.bench`. Подписки на события конкретного экземпляра доступны через `app.api.event`. |
-| `@pavlith/ide/services` | Типы сервисов, фабрики и классы. Настроенные сервисы доступны через `app.api`. |
 | `@pavlith/ide/monaco` | API редактора, `Action2`, `KeyChord` и API быстрого выбора. |
 | `@pavlith/ide/provider` | Императивный `createWorkbench()` и компонент `Provider`, который управляет монтированием и освобождением экземпляра. |
 | `@pavlith/ide/svelte` | Контекст IDE и функции монтирования Svelte, которые заменяют адаптер `src/react`. |
-| `@pavlith/ide/molecule.api` | Публичные модули и функции. Каждый вызов `createWorkbench()` создаёт собственный набор сервисов. |
 | `@pavlith/ide/style.css` | Стили оболочки, токены Tailwind и стили компонентов. |
 
-Визуальные расширения принимают компоненты Svelte и сниппеты. У `useContextMenu` и `useContextView` освобождайте ресурсы методом `dispose()`. При создании через `useContextViewEle` Svelte вызывает его при уничтожении компонента. Для подписок через стандартный декоратор TypeScript `@subscribe` предусмотрена функция `disposeSubscriptions(instance)`.
+Визуальные расширения принимают компоненты Svelte и сниппеты. У `useContextMenu` и `useContextView` освобождайте ресурсы методом `dispose()`. При создании через `useContextViewEle` Svelte вызывает его при уничтожении компонента. Для подписок используйте `app.api.event.on()` и возвращаемую функцию освобождения.
 
 Темы и язык интерфейса переключаются без перезагрузки. В панели уведомлений нет старого запроса на перезагрузку при смене языка.
 
@@ -97,7 +91,7 @@ IDE помещает текстовые копии в это же хранили
 
 ## Подключение
 
-Пакет поставляет исходники Svelte 5 и CSS для обработки в приложении на Vite с Svelte и Tailwind CSS. Приложение импортирует `create` из `@pavlith/ide` и подключает `@pavlith/ide/style.css`. Внутри этого проекта те же точки входа доступны как `./lib` и `./lib/styles.css` из `src/main.ts`.
+Пакет поставляет исходники Svelte 5 и CSS для обработки в приложении на Vite с Svelte и Tailwind CSS. Приложение импортирует `createWorkbench` из `@pavlith/ide` и подключает `@pavlith/ide/style.css`. Внутри этого проекта те же точки входа доступны как `./lib` и `./lib/styles.css` из `src/main.ts`.
 
 У контейнера должна быть задана высота. Для декларативного подключения создайте
 один `Provider` на рабочую область и передайте ему `config` либо готовый экземпляр
@@ -130,7 +124,7 @@ IDE помещает текстовые копии в это же хранили
 
 | Прежняя часть Molecule | Svelte |
 | --- | --- |
-| Provider и контейнер сервисов | `create(target, workspace)`, `app.bench` и `app.dispose()` |
+| Provider и контейнер сервисов | `createWorkbench(target, workspace)`, `app.bench` и `app.dispose()` |
 | React connect, состояние контроллеров | Поля классов на `$state`, вычисления на `$derived`, подписки в `$effect` |
 | Вкладки и группы | `bench.open`, `split`, `jump`, `requestClose`, `save` и `saveAll` |
 | Проводник и поиск | `bench.files`, `directories`, `change`, `search` и `matches` |
@@ -153,7 +147,7 @@ IDE помещает текстовые копии в это же хранили
 
 ## Границы переноса
 
-Совместимость с исходным API частичная. Получить сервисы можно через
+Публичный API является самостоятельным Svelte API; совместимость с исходным Molecule не поддерживается. Получить сервисы можно через
 `app.api` или через `useWorkbench()` при инициализации дочернего компонента IDE.
 Метод `render` принимает DOM-контейнер. Для визуальных расширений
 используйте компоненты Svelte. События вкладок передают объекты документа и группы.
@@ -176,4 +170,8 @@ await app.dispose();
 
 An extension may use its second activation argument to register its own cleanup and observe cancellation. Its scope is disposed on unload, activation failure or workbench disposal. This is a trusted extension API, not a sandbox.
 
-The deprecated Molecule aliases remain temporarily while internal feature/controller references and external consumers are migrated. A disposed runtime cannot be mounted again.
+A disposed runtime cannot be mounted again. Global event buses and controller adapters are not part of the public API.
+
+## API первой версии
+
+Используйте именованные экспорты из `@pavlith/ide`: `createWorkbench`, `WorkbenchRuntime`, `WorkbenchAPI`, `WorkbenchState`, `useWorkbench`, `Events`, `EditorState`, `DiagnosticsState`, `Command`, `Extension`, `Document`, `Workspace`, `ColorTheme` и `ThemeSource`. Контракты принадлежат функциональным модулям. Старые контроллеры, модели Molecule и глобальные события удалены; отдельного контейнера сервисов больше нет.

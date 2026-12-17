@@ -3,7 +3,7 @@
     import type { PaneGroup } from 'paneforge';
     import { Atom, PanelBottom, Save, Settings } from '@lucide/svelte';
     import { initializeExtensions } from '../extensions/initialize';
-    import { getThemeData } from '../services/theme';
+    import { getThemeData } from '../settings/theme-data';
     import ActivityBar from './chrome/ActivityBar.svelte';
     import StatusBar from './chrome/StatusBar.svelte';
     import { Button } from '../components/ui/button';
@@ -113,7 +113,7 @@
 >
     <header class="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
         <Atom class="text-[color:var(--ide-link)]" size={21} /><strong class="hidden md:block">
-            Lego
+            {bench.workspace.name}
         </strong>
         <Commands {bench} />
         <span class="mx-auto truncate text-[color:var(--ide-secondary)]">{bench.workspace.name}</span>

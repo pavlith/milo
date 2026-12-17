@@ -4,7 +4,7 @@
     let { bench, view }: { bench: WorkbenchState; view: View } = $props();
     function report(id: string) {
         return (node: HTMLElement) => {
-            const click = () => bench.controllers.statusBar.onClick(id);
+            const click = () => bench.events.emit('status', id);
             node.addEventListener('click', click);
             return () => node.removeEventListener('click', click);
         };

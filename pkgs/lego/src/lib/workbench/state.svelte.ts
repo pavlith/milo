@@ -1,5 +1,4 @@
 import { QuickAccess } from '../monaco/quick-access.svelte';
-import { createControllers, type Controllers } from '../controller';
 import { IconThemes } from '../icons/themes.svelte';
 import { Builtin } from '../core/builtin.svelte';
 import { ActivityBar } from './activity.svelte';
@@ -98,16 +97,7 @@ export class WorkbenchState {
     explorer = new Explorer(this);
     commands = new Commands(this);
     builtin = new Builtin(this);
-    private legacyControllers?: Controllers;
-    /** @deprecated Use the feature runtime and api directly. */
-    get controllers(): Controllers {
-        return this.legacyControllers ??= createControllers(this);
-    }
     readonly api: WorkbenchAPI;
-    /** @deprecated Use api. */
-    get molecule() {
-        return this.api;
-    }
     get query() {
         return this.search.query;
     }

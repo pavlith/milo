@@ -1,7 +1,15 @@
 import type { editor } from 'monaco-editor';
-import type { IColorTheme } from '../model/colorTheme';
-import type { ColorTheme } from '../settings/themes.svelte';
-import { builtInThemes } from '../settings/themes.svelte';
+import { builtInThemes, type ColorTheme } from './themes.svelte';
+
+/** VS Code-style theme input, normalized by getThemeData. */
+export interface ThemeSource {
+    id: string;
+    label: string;
+    uiTheme?: string;
+    type?: 'dark' | 'light' | 'hc';
+    colors?: Record<string, string>;
+    tokenColors?: { name?: string; scope?: string | string[]; settings?: { foreground?: string; fontStyle?: string } }[];
+}
 
 const hex = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i;
 
@@ -12,7 +20,7 @@ export function convertToCSSVars(colors: Record<string, string>, selector = ':ro
     return `${selector} { ${declarations.join(' ')} }`;
 }
 
-export function getThemeData(theme: IColorTheme | ColorTheme): editor.IStandaloneThemeData {
+export function getThemeData(theme: ThemeSource | ColorTheme): editor.IStandaloneThemeData {
     const base =
         theme.uiTheme === 'vs' || theme.uiTheme === 'hc-black' || theme.uiTheme === 'hc-light'
             ? theme.uiTheme

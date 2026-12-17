@@ -51,3 +51,10 @@ The root pnpm workspace integration needs a regenerated lockfile before it can b
 - Extract model and contributed diagnostics into DiagnosticsState, including path remapping and disposal.
 - Keep WorkbenchState as the composition root and preserve existing accessors during migration.
 - Reject detached groups during tab operations, preserve dirty documents when another view opens during confirmation, and recheck workspace mutation state before discarding.
+
+## IDE03f–IDE03g — public API cleanup
+
+- Remove controller adapters, global EventBus/decorators, observable wrappers, the old Molecule entry point and deprecated runtime aliases.
+- Remove legacy model and service barrels; use canonical feature contracts instead. Preserve VS Code-style theme conversion via the explicit ThemeSource type.
+- Keep source asset attribution and existing browser workspace storage keys; these are not runtime compatibility layers.
+- No dependency changes. Local build/typecheck/tests remain required before release.

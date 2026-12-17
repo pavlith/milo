@@ -17,8 +17,6 @@ export function createWorkbenchAPI(bench: WorkbenchState) {
         ...createExtensionServices(bench),
         ...createViewServices(bench),
         monacoService: createMonacoService(bench),
-        /** @deprecated Use feature runtimes directly. */
-        get controllers() { return bench.controllers; },
         event: bench.events,
         builtin: bench.builtin,
         keybinding: bench.commands.keybindings,
@@ -37,7 +35,3 @@ export function createWorkbenchAPI(bench: WorkbenchState) {
 }
 export type WorkbenchAPI = ReturnType<typeof createWorkbenchAPI>;
 
-/** @deprecated Use createWorkbenchAPI. */
-export const createServices = createWorkbenchAPI;
-/** @deprecated Use WorkbenchAPI. */
-export type Molecule = WorkbenchAPI;

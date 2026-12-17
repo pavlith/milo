@@ -8,10 +8,6 @@ export type Config = Partial<Workspace>;
 export class WorkbenchRuntime {
     readonly bench: WorkbenchState;
     readonly api: WorkbenchAPI;
-    /** @deprecated Use api. */
-    get molecule() {
-        return this.api;
-    }
     private cleanup?: () => Promise<void>;
     private disposed = false;
     private disposing?: Promise<void>;
@@ -81,7 +77,3 @@ export function createWorkbench(targetOrConfig: HTMLElement | Config = {}, works
     return new WorkbenchRuntime(targetOrConfig as Config);
 }
 
-/** @deprecated Use WorkbenchRuntime. */
-export { WorkbenchRuntime as Instance };
-/** @deprecated Use createWorkbench. */
-export const create = createWorkbench;

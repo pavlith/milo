@@ -8,16 +8,12 @@
         "./workbench": "./src/lib/workbench/index.ts",
         "./common": "./src/lib/common/index.ts",
         "./components": "./src/lib/components/index.ts",
-        "./controller": "./src/lib/controller/index.ts",
         "./extensions": "./src/lib/extensions/index.ts",
         "./i18n": "./src/lib/i18n/index.ts",
         "./icons": "./src/lib/icons/index.ts",
-        "./model": "./src/lib/model/index.ts",
         "./monaco": "./src/lib/monaco/index.ts",
-        "./services": "./src/lib/services/index.ts",
         "./provider": "./src/lib/provider/index.ts",
         "./svelte": "./src/lib/svelte/index.ts",
-        "./molecule.api": "./src/lib/molecule.api.ts",
         "./ui": "./src/lib/components/ui/index.ts"
     },
     "scripts": {
