@@ -17,7 +17,7 @@
     let t=$derived(translator(locale));
     let draft=$state<Draft>();
     let contactPickerAvailable = $state(false);
-    let recipientEdited = $state(false);
+    let recipientEdited = $state<"to"|"cc"|"bcc"|undefined>();
     let accounts=$state.raw<Account[]>([]);
     let next=$state("");
     let loaded=$state(false), loadFailed=$state(false), saving=$state(false), failed=$state(false), limit=$state(false), sending=$state(false), sendRejected=$state(false);
@@ -168,11 +168,11 @@
         </FormField>
         {#if next}<Button variant="outline" onclick={()=>more()}>{t("moreAccounts")}</Button>{/if}
         <FormField label={t("to")} disabled={locked}>
-            {#snippet children(control)}<Input {...control} bind:value={current.to} oninput={() => { edited(); recipientEdited = true; }} maxlength={512} />{/snippet}
+            {#snippet children(control)}<Input {...control} bind:value={current.to} oninput={() => { edited(); recipientEdited = "to"; }} maxlength={512} />{/snippet}
         </FormField>
         {#if contactPickerAvailable && client.contactMail && !locked}
-            <ContactRecipients api={client.contactMail} {t} value={draft.to} {mobile} active={recipientEdited}
-                change={(value) => { if (draft) draft.to = value; recipientEdited = false; edited(); }} />
+            <ContactRecipients api={client.contactMail} {t} value={draft.to} {mobile} active={recipientEdited==="to"}
+                change={(value) => { if (draft) draft.to = value; recipientEdited = undefined; edited(); }} />
         {/if}
         {#if mobile}{@render copyFields(current)}
         {:else}<FormRow>{@render copyFields(current)}</FormRow>{/if}
@@ -219,9 +219,17 @@
 
 {#snippet copyFields(current: Draft)}
     <FormField label={t("cc")} disabled={locked}>
-        {#snippet children(control)}<Input {...control} bind:value={current.cc} oninput={edited} maxlength={512}/>{/snippet}
+        {#snippet children(control)}<Input {...control} bind:value={current.cc} oninput={() => {edited();recipientEdited="cc";}} maxlength={512}/>{/snippet}
+        {#if contactPickerAvailable && client.contactMail && !locked}
+            <ContactRecipients api={client.contactMail} {t} value={current.cc} {mobile} active={recipientEdited==="cc"}
+                change={(value)=>{if(draft)draft.cc=value;recipientEdited=undefined;edited();}} />
+        {/if}
     </FormField>
     <FormField label={t("bcc")} disabled={locked}>
-        {#snippet children(control)}<Input {...control} bind:value={current.bcc} oninput={edited} maxlength={512}/>{/snippet}
+        {#snippet children(control)}<Input {...control} bind:value={current.bcc} oninput={() => {edited();recipientEdited="bcc";}} maxlength={512}/>{/snippet}
+        {#if contactPickerAvailable && client.contactMail && !locked}
+            <ContactRecipients api={client.contactMail} {t} value={current.bcc} {mobile} active={recipientEdited==="bcc"}
+                change={(value)=>{if(draft)draft.bcc=value;recipientEdited=undefined;edited();}} />
+        {/if}
     </FormField>
 {/snippet}

@@ -15,6 +15,7 @@
     import { Avatar } from "@milo-platform/ui/avatar";
     import Star from "./star-icon.svelte";
     import Conversation from "./conversation.svelte";
+    import Participants from "./participants.svelte";
     import { senderParts, senderInitials } from "./presentation";
 
     let {
@@ -129,42 +130,6 @@
     });
 
     let composing = $state(false);
-    let contactAvailable = $state(false);
-    let contactFound = $state<boolean>();
-    let contactBusy = $state(false);
-    let contactFailed = $state(false);
-
-    $effect(() => {
-        const address = sender.address;
-        const api = client.contactMail;
-        contactFound = undefined;
-        contactAvailable = false;
-        if (!api || !address.includes("@")) return;
-        let current = true;
-        void api.available("find").then(async (available) => {
-            if (!available || !current) return;
-            const matches = await api.find(address);
-            if (current) {
-                contactFound = matches.length > 0;
-                contactAvailable = true;
-            }
-        }).catch(() => {});
-        return () => { current = false; };
-    });
-
-    async function openContact() {
-        const api = client.contactMail;
-        if (!api || contactBusy) return;
-        contactFailed = false;
-        contactBusy = true;
-        const { address, name } = sender;
-        try {
-            const opened = contactFound ? await api.open(address) : await api.add(name, address);
-            if (!opened) throw new Error("Contact unavailable");
-            contactFound = true;
-        } catch { if (!disposed) contactFailed = true; }
-        finally { contactBusy = false; }
-    }
     async function composeResponse(mode: "reply" | "reply-all" | "forward") {
         if(!message || disposed || composing) return;
         actionError=undefined;
@@ -285,7 +250,7 @@
                 </ContentHeader>
             </div>
         {/if}
-        {#if contactFailed}<ErrorState class="mail-chrome mail-error" message={t("contactsUnavailable")} />{/if}
+
         {#if moving && !moved}
             <div class="mail-chrome mail-stack mail-move-picker">
                 <FormField label={t("moveChoose")} disabled={loadingDestinations || job.busy}>
@@ -331,6 +296,7 @@
                 </ContentHeader>
             {/if}
             {#if resource && !moved && !failed}
+                <Participants {client} {resource} {t} revision={job.current?.revision ?? 0} />
                 <Conversation {client} {resource} {locale} revision={job.current?.revision ?? 0} currentID={message.ID} />
             {/if}
             {#if content?.remote && (!content.hydrated || !message.ReplyHeadersAvailable)}
@@ -400,9 +366,7 @@
     <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse("reply-all")}>{t("replyAll")}</Button>
     <Button variant="ghost" disabled={moved||failed||composing} onclick={()=>composeResponse("forward")}>{t("forward")}</Button>
     <Button variant="ghost" disabled={job.busy || moved || failed} onclick={() => chooseDestination()}>{t("move")}</Button>
-    {#if contactAvailable}
-        <Button variant="ghost" disabled={contactBusy} onclick={openContact}>{t(contactFound ? "openContact" : "addContact")}</Button>
-    {/if}
+
     <Button variant="ghost" onclick={() => selectText(senderText)} disabled={!message.From}>{t("selectSender")}</Button>
     <Button variant="ghost" onclick={() => selectText(body)} disabled={!message.TextBody || showHTML}>{t("selectText")}</Button>
 {/snippet}

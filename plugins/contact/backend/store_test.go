@@ -367,3 +367,18 @@ func TestVCardImportNeverOverwritesExistingUID(t *testing.T) {
 		t.Fatal(page)
 	}
 }
+
+func TestAmbiguousRecipientRequiresExplicitChoice(t *testing.T) {
+	ctx:=t.Context()
+	s,err:=Open(ctx,t.TempDir());must(t,err)
+	defer s.Close()
+	a,b:=newID(),newID()
+	for _,id:=range []string{a,b}{
+		must(t,s.Save(ctx,Contact{ID:id,Kind:Person,Name:id,Channels:[]ContactChannel{{Kind:"email",Value:"same@example.test"}}}))
+	}
+	if _,err:=s.AddSender(ctx,"New","same@example.test");err==nil{t.Fatal("ambiguous contact silently selected")}
+	if _,err:=emailRecipients(true)(s,ctx,[]byte(`{"email":"same@example.test"}`));err==nil{t.Fatal("ambiguous open succeeded")}
+	result,err:=emailRecipients(true)(s,ctx,[]byte(`{"email":"same@example.test","id":"`+b+`"}`))
+	if err!=nil||result.Action==nil||result.Action.Args["resource"]!=b{t.Fatalf("explicit choice: %+v %v",result,err)}
+	if _,err:=emailRecipients(true)(s,ctx,[]byte(`{"email":"other@example.test","id":"`+b+`"}`));err==nil{t.Fatal("stale email match opened")}
+}

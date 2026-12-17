@@ -47,6 +47,8 @@ export interface Summary {
     AccountAddress?: string;
 }
 
+export interface MessageParticipant {role:"from"|"replyTo"|"to"|"cc";email:string;name?:string;}
+export interface ParticipantPage {items:MessageParticipant[];partial:boolean;}
 export interface Message extends Summary {
     TextBody: string;
     HTMLBody?: string;
@@ -207,6 +209,7 @@ export function mailClient(transport: Transport, hostSave?: HostAttachmentSave, 
             return { items: page.Messages, next: page.NextBeforeID };
         },
         message: (resource: string | undefined, signal?: AbortSignal) => query<Message>("message", messageQuery(resource), signal),
+        participants: (resource:string|undefined,signal?:AbortSignal) => query<ParticipantPage>("participants",messageQuery(resource),signal),
         contentStatus: (resource: string | undefined, signal?: AbortSignal) => query<ContentStatus>("content-status", messageQuery(resource), signal),
         thread: (resource: string | undefined, beforeId = 0, signal?: AbortSignal) => query<ThreadPage>("thread", {...messageQuery(resource), beforeId}, signal),
         async inlineImage(resource: string | undefined, section: string, signal?: AbortSignal) {

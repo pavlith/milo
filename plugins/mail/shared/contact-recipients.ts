@@ -7,8 +7,8 @@ export function contactRecipients(api: PluginIntegrations) {
     return {
         available: (operation = "search") => api.available(recipients, operation),
         search: (search: string, signal?: AbortSignal) => api.call<ContactRecipient[]>(recipients, "search", { search }, signal),
-        find: (email: string) => api.call<ContactRecipient[]>(recipients, "find", { email }),
-        open: (email: string) => api.open(recipients, "open", { email }),
+        find: (email: string, signal?:AbortSignal) => api.call<ContactRecipient[]>(recipients, "find", { email },signal),
+        open: (email: string, id?:string) => api.open(recipients, "open", { email, ...(id ? {id} : {}) }),
         add: (name: string, email: string) => api.open(recipients, "add", { name, email }),
     };
 }

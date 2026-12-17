@@ -293,5 +293,13 @@
     "discoverOAuth": "This provider advertises OAuth. Use the provider connection option when available, or configure the account manually.",
     "discoverApply": "Use suggested settings",
     "discoverReview": "Review the hostname and login settings with your provider before saving. Discovery does not verify a mailbox login.",
-    "discoverPrivacy": "Discovery may send only the domain to Thunderbird ISPDB and DNS; no password or full email address is sent."
+    "discoverPrivacy": "Discovery may send only the domain to Thunderbird ISPDB and DNS; no password or full email address is sent.",
+    "messageParticipants": "Message participants",
+    "participantFrom": "From",
+    "participantReplyTo": "Reply-To",
+    "participantIdentityHint": "Addresses are claims in the message headers, not verified sender identities.",
+    "participantsFailed": "Could not load message participants.",
+    "participantsPartial": "Only some cached participants are available.",
+    "findContact": "Find contact",
+    "participantAmbiguous": "Several contacts share this address. Choose the correct contact."
 }

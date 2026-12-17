@@ -102,15 +102,25 @@ func emailRecipients(open bool) func(*Store, context.Context, json.RawMessage) (
 	return func(s *Store, ctx context.Context, input json.RawMessage) (protocol.IntegrationResult, error) {
 		var req struct {
 			Email string `json:"email"`
+			ID string `json:"id,omitempty"`
 		}
 		if protocol.Decode(input, &req) != nil || !validEmail(req.Email) {
 			return protocol.IntegrationResult{}, invalid()
+		}
+		if req.ID!="" {
+			if !open || !validID(req.ID){return protocol.IntegrationResult{},invalid()}
+			// A choice must still match the address at the time of opening.
+			var id string
+			err:=s.db.QueryRowContext(ctx,`SELECT c.id FROM contacts c JOIN contact_channels e ON e.contact=c.id
+				WHERE c.id=? AND e.kind='email' AND e.normalized=? LIMIT 1`,req.ID,strings.ToLower(req.Email)).Scan(&id)
+			if err!=nil{return protocol.IntegrationResult{},unavailable()}
+			return openContact(id),nil
 		}
 		items, err := s.Recipients(ctx, req.Email, true)
 		if !open || err != nil {
 			return recipientResult(items, err)
 		}
-		if len(items) == 0 {
+		if len(items) != 1 {
 			return protocol.IntegrationResult{}, &protocol.Error{Code: protocol.Unavailable, Message: "contact unavailable"}
 		}
 		return openContact(items[0].ID), nil

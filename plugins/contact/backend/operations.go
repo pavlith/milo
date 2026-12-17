@@ -301,10 +301,12 @@ func (s *Store) Recipients(ctx context.Context, search string, exact bool) ([]Re
 			return nil, err
 		}
 		email := strings.ToLower(item.Email)
-		if !validEmail(item.Email) || (!exact && seen[email]) {
+		key:=email
+		if exact {key=item.ID+"\x00"+email}
+		if !validEmail(item.Email) || seen[key] {
 			continue
 		}
-		seen[email] = true
+		seen[key] = true
 		items = append(items, item)
 	}
 	return items, rows.Err()
@@ -319,11 +321,12 @@ func (s *Store) AddSender(ctx context.Context, name, email string) (string, erro
 	}
 	var id string
 	err := local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
-		err := tx.QueryRowContext(ctx, `SELECT contact FROM contact_channels WHERE kind='email' AND normalized=? ORDER BY contact LIMIT 1`,
-			strings.ToLower(email)).Scan(&id)
-		if !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
+		var count int
+		err := tx.QueryRowContext(ctx, `SELECT COUNT(DISTINCT contact),COALESCE(MIN(contact),'') FROM contact_channels WHERE kind='email' AND normalized=?`,
+			strings.ToLower(email)).Scan(&count,&id)
+		if err!=nil{return err}
+		if count>1{return invalid()}
+		if count==1{return nil}
 		id = newID()
 		return saveContact(ctx, tx, Contact{ID: id, Kind: Person, Name: name, Channels: []ContactChannel{{Kind: "email", Value: email}}})
 	})
