@@ -28,6 +28,8 @@ export interface Folder {
     role?: "inbox" | "sent" | "trash" | "archive" | "drafts" | "junk" | "unified";
     remote: boolean;
     unread?: number;
+    delimiter?: string;
+    subscribed?: boolean;
 }
 
 export interface Summary {
@@ -110,7 +112,7 @@ type HostAttachmentSave = (source: string, resource: string, options: Record<str
 
 export interface Status {
     id?: string;
-    kind?: "add" | "update" | "password" | "sync" | "seen" | "favorite" | "move" | "smtp" | "send" | "hydrate" | "attachment";
+    kind?: "add" | "update" | "password" | "sync" | "seen" | "favorite" | "move" | "smtp" | "send" | "hydrate" | "attachment" | "folder";
     state: "" | "running" | "done" | "failed" | "cancelled";
     accountId?: string;
     error?: string;
@@ -195,7 +197,7 @@ export function mailClient(transport: Transport, hostSave?: HostAttachmentSave, 
         setDensity: (density: Density) => invoke("density-set", { density }),
         async start(kind: Operation, args: Record<string, string>) {
             const job = Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(36)).join("-");
-            await invoke(kind === "seen" ? "seen-set" : kind === "favorite" ? "favorite-set" : kind === "move" ? "move-message" : kind === "smtp" ? "smtp-save" : kind === "send" ? "draft-send" : kind === "hydrate" ? "content-hydrate" : kind === "attachment" ? "attachment-prepare" : "imap-" + kind, { ...args, job });
+            await invoke(kind === "seen" ? "seen-set" : kind === "favorite" ? "favorite-set" : kind === "move" ? "move-message" : kind === "smtp" ? "smtp-save" : kind === "send" ? "draft-send" : kind === "hydrate" ? "content-hydrate" : kind === "attachment" ? "attachment-prepare" : kind === "folder" ? "folder-manage" : "imap-" + kind, { ...args, job });
             return job;
         },
         cancel: (job: string) => invoke("imap-cancel", { job }),

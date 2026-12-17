@@ -79,7 +79,15 @@ Aerion source.
   folder/unified paging and plaintext snippets. Workbench search provider
   returns canonical message references; resource picker retains metadata-only
   matching. No private message body copied into the global graph index.
-- M05c — remote folder operations.
+- M05c — account-scoped IMAP CREATE, leaf RENAME, empty-leaf DELETE,
+  SUBSCRIBE/UNSUBSCRIBE, delimiter and subscription metadata (SQLite v8).
+  Verify a fresh catalog after mutation; preserve renamed folder identity
+  and message identity only for matching UIDVALIDITY. Recreating the old
+  name allocates a distinct folder ID. Protect SPECIAL-USE/INBOX and parent
+  folders. Use the existing foreground job and pool; do not retry mutations.
+  Shared folder management UI requires exact deletion confirmation.
+  Nested names are supported; subtree rename/delete and a fully nested
+  navigation tree remain follow-up work.
 - M06 — SMTP compose, drafts, reply/forward, attachment sending and reliable
   send reconciliation (never blindly retry ambiguous submission).
 - M07 — account authentication, OAuth and provider-specific discovery.
