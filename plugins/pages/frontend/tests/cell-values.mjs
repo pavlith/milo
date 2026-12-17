@@ -143,3 +143,24 @@ test("linked record resolves outside the current view and checks ownership and r
     controller.abort();
     await assert.rejects(readReferencedRecord(client, collection, record.id, controller.signal), {name: "AbortError"});
 });
+
+import { readRecordPageProperties } from "../src/record-page-properties.ts";
+test("record page reads properties, relations and rollups from one revision", async () => {
+    const relation = {id:"f".repeat(32),name:"Related",targetCollectionId:collection.id,revision:1,cardinality:"many"};
+    const client = {
+        ...pageClient(), record:async () => record,
+        relations:async ref => { assert.equal(ref.revision,3); return [relation]; },
+        relationCounts:async (ref,ids) => { assert.equal(ref.revision,3); assert.deepEqual(ids,[record.id]); return [{recordId:record.id,relationId:relation.id,count:2}]; },
+        rollups:async (ref,ids) => { assert.equal(ref.revision,3); assert.deepEqual(ids,[record.id]); return {definitions:[],values:[]}; },
+    };
+    const signal = new AbortController().signal;
+    const snapshot = await readRecordPageProperties(client, record.id, signal);
+    assert.deepEqual(Object.values(snapshot.row.values),[0,false,""]);
+    assert.equal(snapshot.counts[0].count,2);
+    assert.equal(snapshot.relations[0].id,relation.id);
+    let reads = 0;
+    await assert.rejects(readRecordPageProperties({...client,get:async () => ++reads === 3 ? {...collection,revision:4} : collection}, record.id, signal), /Collection changed/);
+    await assert.rejects(readRecordPageProperties({...client,record:async () => null},record.id,signal), /Record unavailable/);
+    const abort = new AbortController(); abort.abort();
+    await assert.rejects(readRecordPageProperties(client,record.id,abort.signal), {name:"AbortError"});
+});

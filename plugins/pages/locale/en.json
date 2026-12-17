@@ -170,6 +170,7 @@
     "propertySave": "Save property",
     "propertyDelete": "Delete property",
     "recordSave": "Save record",
+    "recordPagePropertyScope": "Adds a property to the entire collection, not only this record.",
     "recordPageOpen": "Open record page",
     "recordDelete": "Delete record",
     "collectionOpen": "Open collection",

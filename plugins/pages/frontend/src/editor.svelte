@@ -3,6 +3,7 @@
     import EmbeddedCollection from "./embedded-collection.svelte";
     import CollectionPicker from "./collection-picker.svelte";
     import AttachmentImport from "./attachment-import.svelte";
+    import RecordPageProperties from "./record-page-properties.svelte";
     import type { CollectionClient } from "./collections";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
@@ -60,6 +61,7 @@
     let loading = $state(true);
     let busy = $state(false);
     let embedDrafts = $state(0);
+    let propertyEditing = $state(false);
     let blocked = $state(false);
     let experience = $state.raw<PageContext | null>(null);
     let recovery = $state.raw<RecoveryDraft | null>(null);
@@ -78,7 +80,7 @@
     let locked = $derived(!!experience?.options.locked);
     let recoveryConflict = $derived(!!recovery && (!ref || recovery.revision !== ref.revision || locked));
     let dirty = $derived(!!ref && (ref.revision === 0 || JSON.stringify([title, content]) !== original));
-    let cleanPage = $derived(!!ref?.revision && !dirty && !blocked && !busy && !checkpointing && !embedDrafts && !recovery);
+    let cleanPage = $derived(!!ref?.revision && !dirty && !blocked && !busy && !checkpointing && !embedDrafts && !propertyEditing && !recovery);
     async function refreshExperience(signal?: AbortSignal) {
         const id = ref?.id;
         if (!id || !ref?.revision) { experience = null; return; }
@@ -88,7 +90,7 @@
         } catch { if (alive && !signal?.aborted) experienceFailed = true; }
     }
     async function options(changes: Partial<PageOptions>) {
-        if (!ref?.revision || !experience || busy || checkpointing || recovery || (changes.locked === true && !cleanPage)) return;
+        if (!ref?.revision || !experience || busy || propertyEditing || checkpointing || recovery || (changes.locked === true && !cleanPage)) return;
         busy = true;
         experienceFailed = false;
         try {
@@ -239,7 +241,7 @@
     }
 
     async function openReference(uri: string) {
-        if (busy || referenceBusy) return;
+        if (busy || propertyEditing || referenceBusy) return;
         referenceFailed = false;
         referenceBusy = true;
         const request = new AbortController();
@@ -273,7 +275,7 @@
     }
     let canSave = $derived(dirty || hasUnassignedBlocks(content));
     const autosaveDelay = 1500;
-    let canMoveBlock = $derived(!!ref?.revision && !dirty && !busy && !embedDrafts && !blocked && !locked && !recovery);
+    let canMoveBlock = $derived(!!ref?.revision && !dirty && !busy && !embedDrafts && !propertyEditing && !blocked && !locked && !recovery);
 
     function selectMoveTarget(blockId: string) {
         if (!canMoveBlock) return;
@@ -316,7 +318,7 @@
 
     function validRecoveryTitle(name: string) { return !!name.trim() && new TextEncoder().encode(name.trim()).length <= 220 && !/\p{Cc}/u.test(name); }
     let validTitle = $derived(validRecoveryTitle(title));
-    $effect(() => onDirty(dirty || busy || checkpointing || embedDrafts > 0 || !!recovery));
+    $effect(() => onDirty(dirty || busy || checkpointing || embedDrafts > 0 || propertyEditing || !!recovery));
 
     // Persist a detached checkpoint earlier than the domain save. Editing
     // remains enabled; an intervening edit schedules a new snapshot.
@@ -356,12 +358,12 @@
     // Any actual title/body edit restarts this debounce. Use the same save
     // operation and revision checks as the explicit Save button.
     $effect(() => {
-        if (!ref || loading || busy || checkpointing || blocked || embedDrafts || !validTitle || !editorReady ||
+        if (!ref || loading || busy || checkpointing || blocked || embedDrafts || propertyEditing || !validTitle || !editorReady ||
             !textEditor || pickerOpen || movePicker || referenceBusy || locked || recovery || coverPicker || pageMove || editIcon || JSON.stringify([title, content]) === original) return;
         let timer: ReturnType<typeof setTimeout>;
         let stopped = false;
         function attempt() {
-            if (stopped || !alive || loading || busy || checkpointing || blocked || embedDrafts || !validTitle || pickerOpen || movePicker || referenceBusy || locked || recovery || coverPicker || pageMove || editIcon) return;
+            if (stopped || !alive || loading || busy || checkpointing || blocked || embedDrafts || propertyEditing || !validTitle || pickerOpen || movePicker || referenceBusy || locked || recovery || coverPicker || pageMove || editIcon) return;
             if (!textEditor?.autosaveReady()) {
                 timer = setTimeout(attempt, autosaveDelay);
                 return;
@@ -399,7 +401,7 @@
     }
 
     async function load() {
-        if (embedDrafts || checkpointing) return;
+        if (embedDrafts || propertyEditing || checkpointing) return;
         scope?.abort();
         const request = new AbortController();
         scope = request;
@@ -445,7 +447,7 @@
     }
 
     async function save() {
-        if (!ref || busy || checkpointing || embedDrafts || blocked || !canSave || !validTitle || !editorReady || !textEditor || locked || recovery) return;
+        if (!ref || busy || checkpointing || embedDrafts || propertyEditing || blocked || !canSave || !validTitle || !editorReady || !textEditor || locked || recovery) return;
         const expected = ref;
         const name = title.trim();
         let body: RichDocument;
@@ -475,7 +477,7 @@
         } finally { if (alive) busy = false; }
     }
     async function remove() {
-        if (!ref || ref.revision < 1 || busy || checkpointing || embedDrafts || blocked || locked || recovery) return;
+        if (!ref || ref.revision < 1 || busy || checkpointing || embedDrafts || propertyEditing || blocked || locked || recovery) return;
         busy = true;
         try {
             await client.remove(ref);
@@ -524,7 +526,7 @@
         const component = mount(EmbeddedCollection, {
             target: element,
             context: embedContext,
-            props: { client: collections, documents: client, get locale() { return locale; }, get disabled() { return busy; }, ...target, onChanged: notifyEmbed, onDataChanged: subscribeEmbed, onDirty: setDirty },
+            props: { client: collections, documents: client, get locale() { return locale; }, get disabled() { return busy || propertyEditing || locked; }, ...target, onChanged: notifyEmbed, onDataChanged: subscribeEmbed, onDirty: setDirty },
         });
         return () => { setDirty(false); disposed = true; void unmount(component); };
     }
@@ -559,7 +561,7 @@
             {#if experience}
                 <DropdownMenu>
                     <DropdownMenuTrigger>
-                        {#snippet child({props})}<Button {...props} size="sm" variant="outline" disabled={busy || checkpointing || !!recovery}>{t("pageOptions")}</Button>{/snippet}
+                        {#snippet child({props})}<Button {...props} size="sm" variant="outline" disabled={busy || propertyEditing || checkpointing || !!recovery}>{t("pageOptions")}</Button>{/snippet}
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start">
                         <DropdownMenuItem onSelect={() => void options({ favorite: !experience?.options.favorite })}>{t(experience.options.favorite ? "pageUnfavorite" : "pageFavorite")}</DropdownMenuItem>
@@ -578,10 +580,10 @@
                     </DropdownMenuContent>
                 </DropdownMenu>
             {/if}
-            <Button size="sm" disabled={busy || checkpointing || !!embedDrafts || blocked || !canSave || !validTitle || !editorReady || locked || !!recovery} onclick={save}>{t("save")}</Button>
-            <Button size="sm" variant="outline" disabled={busy || checkpointing || !!embedDrafts} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmReload.show(event.currentTarget)}>{t("reload")}</Button>
+            <Button size="sm" disabled={busy || checkpointing || !!embedDrafts || propertyEditing || blocked || !canSave || !validTitle || !editorReady || locked || !!recovery} onclick={save}>{t("save")}</Button>
+            <Button size="sm" variant="outline" disabled={busy || checkpointing || !!embedDrafts || propertyEditing} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmReload.show(event.currentTarget)}>{t("reload")}</Button>
             {#if ref.revision > 0 && experience && !experience.recordId}
-                <Button size="sm" variant="outline" disabled={busy || checkpointing || !!embedDrafts || blocked || locked || !!recovery} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("remove")}</Button>
+                <Button size="sm" variant="outline" disabled={busy || checkpointing || !!embedDrafts || propertyEditing || blocked || locked || !!recovery} onclick={(event: MouseEvent & { currentTarget: HTMLElement }) => confirmDelete.show(event.currentTarget)}>{t("remove")}</Button>
             {/if}
             <span role="status">{busy ? t("saving") : dirty ? t("unsaved") : t("saved")}</span>
             <span class="autosave-hint">{t("autosaveHint")}</span>
@@ -590,8 +592,15 @@
         {#if locked}<p role="status">{t("pageLocked")}</p>{/if}
         <div class="page-heading">
             {#if experience?.options.icon}<span class="page-icon" aria-hidden="true">{experience.options.icon}</span>{/if}
-            <Input class="page-title" aria-label={t("documentTitle")} bind:value={title} disabled={busy || locked || !!recovery} maxlength={220} />
+            <Input class="page-title" aria-label={t("documentTitle")} bind:value={title} disabled={busy || propertyEditing || locked || !!recovery} maxlength={220} />
         </div>
+        {#if experience?.recordId}
+            {#key experience.recordId}
+                <RecordPageProperties client={collections} documents={client} id={experience.recordId} {locale}
+                    disabled={dirty || busy || checkpointing || !!embedDrafts || blocked || locked || !!recovery}
+                    onDirty={(value) => { propertyEditing = value; }} onChanged={notifyEmbed} onDataChanged={subscribeEmbed} />
+            {/key}
+        {/if}
         {#if editIcon}
             <div class="reference-tools">
                 <Input aria-label={t("pageIcon")} bind:value={iconDraft} maxlength={16} />
@@ -621,7 +630,7 @@
             {#if blockMissing}<p role="alert">{t("blockMissing")}</p>{/if}
         {/if}
         <div class="reference-tools">
-            <Button size="sm" variant="outline" disabled={busy || referenceBusy} onclick={togglePicker}>{t("pickReference")}</Button>
+            <Button size="sm" variant="outline" disabled={busy || propertyEditing || referenceBusy} onclick={togglePicker}>{t("pickReference")}</Button>
             <Button size="sm" variant="outline" disabled={busy || !ref.revision} onclick={selectedAddress}>{t("selectedBlockAddress")}</Button>
         </div>
         {#if selectedBlockAddress}<label>{t("address")}<input class="copy-address" value={selectedBlockAddress} readonly onfocus={(event) => event.currentTarget.select()} /></label>{/if}
@@ -641,7 +650,7 @@
                     retry: t("retry"), cancel: t("cancel") }}
                 disabled={!canMoveBlock} onPick={moveToTarget} onCancel={() => { movePicker = undefined; }} />
         {/if}
-        <TextEditor {mountCollectionEmbed} {mountResourceReference} {mountResourceAttachment} bind:this={textEditor} bind:content editable={!busy && !embedDrafts && !locked && !recovery} {labels} {blockLabels} {tableLabels} {slashLabels} {colorLabels} {attachmentLabels} {bookmarkLabels} {outlineLabels} {mathLabels} onOpenExternal={client.openExternal} onFetchBookmarkMetadata={client.linkMetadata}
+        <TextEditor {mountCollectionEmbed} {mountResourceReference} {mountResourceAttachment} bind:this={textEditor} bind:content editable={!busy && !embedDrafts && !propertyEditing && !locked && !recovery} {labels} {blockLabels} {tableLabels} {slashLabels} {colorLabels} {attachmentLabels} {bookmarkLabels} {outlineLabels} {mathLabels} onOpenExternal={client.openExternal} onFetchBookmarkMetadata={client.linkMetadata}
             moveToPage={{ label: t("moveBlockToPage"), enabled: canMoveBlock, run: selectMoveTarget }} onReady={() => { editorReady = true; }} onOpenReference={(uri) => void openReference(uri)} openReferenceLabel={t("openReference")}>
             {#snippet collectionPicker(choose, cancel)}
                 <CollectionPicker client={collections} {locale} {choose} {cancel} />

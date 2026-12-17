@@ -170,6 +170,7 @@
     "propertySave": "Сохранить свойство",
     "propertyDelete": "Удалить свойство",
     "recordSave": "Сохранить запись",
+    "recordPagePropertyScope": "Свойство добавляется во всю коллекцию, а не только в эту запись.",
     "recordPageOpen": "Открыть страницу записи",
     "recordDelete": "Удалить запись",
     "collectionOpen": "Открыть коллекцию",
