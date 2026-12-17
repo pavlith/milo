@@ -68,6 +68,7 @@ type Message struct {
 	InlineImages         []string `json:",omitempty"`
 	DisabledLinks        int `json:",omitempty"`
 	BodyPartial          bool `json:",omitempty"`
+	ReplyHeadersAvailable bool `json:",omitempty"`
 	knowledgeRecipients  string
 	knowledgeAttachments string
 	mime *mimeDetails // private; never serialized to the reader or AI
@@ -88,7 +89,7 @@ type Store struct {
 // Open creates or opens a private Mail database within the host-assigned
 // plugin data directory. It does not import donor profiles or seed mail.
 func Open(ctx context.Context, dataDir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dataDir, "mail.sqlite", schema+indexChangesSchema, folderSyncMigration, condstoreMigration, mimeMigration, contentMigration, threadingMigration, mailSearchMigration, folderManagementMigration, submissionMigration)
+	db, err := local.OpenSQLite(ctx, dataDir, "mail.sqlite", schema+indexChangesSchema, folderSyncMigration, condstoreMigration, mimeMigration, contentMigration, threadingMigration, mailSearchMigration, folderManagementMigration, submissionMigration, responseMigration)
 	if err != nil {
 		return nil, err
 	}
@@ -240,18 +241,20 @@ func (s *Store) ReadMessage(ctx context.Context, folderID string, id int64) (Mes
 	if folderID == "" || id < 1 {
 		return m, errors.New("invalid mail message reference")
 	}
-	var rawHTML, partsJSON string
+	var rawHTML, partsJSON, responseJSON string
 	var malformed, structureTruncated bool
 	err := s.db.QueryRowContext(ctx, `SELECT m.id,m.folder_id,m.uid,m.subject,m.sender,
 		m.received_at,m.unread,m.flagged,m.text_body,COALESCE(mm.html_preview,''),
-		COALESCE(mm.partial,0),COALESCE(mm.malformed,0),COALESCE(mm.parts_json,'[]'),COALESCE(mm.structure_truncated,0)
+		COALESCE(mm.partial,0),COALESCE(mm.malformed,0),COALESCE(mm.parts_json,'[]'),COALESCE(mm.structure_truncated,0),COALESCE(mm.response_headers,'')
 		FROM messages m LEFT JOIN message_mime mm ON mm.message_id=m.id
 		WHERE m.folder_id=? AND m.id=?`, folderID, id).
 		Scan(&m.ID, &m.FolderID, &m.UID, &m.Subject, &m.From, &m.ReceivedAt, &m.Unread,
-			&m.Flagged, &m.TextBody, &rawHTML, &m.BodyPartial, &malformed, &partsJSON, &structureTruncated)
+			&m.Flagged, &m.TextBody, &rawHTML, &m.BodyPartial, &malformed, &partsJSON, &structureTruncated, &responseJSON)
 	if err != nil {
 		return Message{}, err
 	}
+	var headers responseHeaders
+	m.ReplyHeadersAvailable = json.Unmarshal([]byte(responseJSON), &headers) == nil && headers.Available
 	if rawHTML != "" && !malformed {
 		var parts []mimePart
 		if structureTruncated || json.Unmarshal([]byte(partsJSON), &parts) != nil {

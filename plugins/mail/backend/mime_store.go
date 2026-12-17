@@ -32,6 +32,7 @@ type mimeDetails struct {
 	Malformed bool
 	StructureTruncated bool
 	Hydrated bool
+	ResponseHeaders responseHeaders
 }
 
 func marshalMIMEList[T any](items []T) (string, error) {
@@ -55,16 +56,18 @@ func saveMIMEDetails(ctx context.Context, tx *sql.Tx, folder string, uid uint32,
 	if err != nil {
 		return err
 	}
+	headers, err := json.Marshal(details.ResponseHeaders)
+	if err != nil { return err }
 	_, err = tx.ExecContext(ctx, `INSERT INTO message_mime
-		(message_id,message_identifier,in_reply_to,references_json,parts_json,html_preview,body_available,partial,malformed,structure_truncated,hydrated)
-		VALUES((SELECT id FROM messages WHERE folder_id=? AND uid=?),?,?,?,?,?,?,?,?,?,?)
+		(message_id,message_identifier,in_reply_to,references_json,parts_json,html_preview,body_available,partial,malformed,structure_truncated,hydrated,response_headers)
+		VALUES((SELECT id FROM messages WHERE folder_id=? AND uid=?),?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(message_id) DO UPDATE SET
 		message_identifier=excluded.message_identifier,in_reply_to=excluded.in_reply_to,
 		references_json=excluded.references_json,parts_json=excluded.parts_json,
 		html_preview=excluded.html_preview,body_available=excluded.body_available,
-		partial=excluded.partial,malformed=excluded.malformed,structure_truncated=excluded.structure_truncated,hydrated=excluded.hydrated`,
+		partial=excluded.partial,malformed=excluded.malformed,structure_truncated=excluded.structure_truncated,hydrated=excluded.hydrated,response_headers=excluded.response_headers`,
 		folder, uid, details.MessageIdentifier, reply, refs, parts, details.HTML,
-		details.BodyAvailable, details.Partial, details.Malformed, details.StructureTruncated, details.Hydrated)
+		details.BodyAvailable, details.Partial, details.Malformed, details.StructureTruncated, details.Hydrated, string(headers))
 	if err != nil {
 		return err
 	}

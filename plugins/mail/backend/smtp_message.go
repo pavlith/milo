@@ -58,6 +58,16 @@ func prepareSubmission(d Draft,from,id string,now time.Time)([]string,[]byte,err
 	if strings.HasPrefix(subject,"=?"){subject=strings.ReplaceAll(subject,"?= =?","?=\r\n =?")}
 	fmt.Fprintf(&msg,"From: %s\r\nDate: %s\r\nMessage-ID: <%s>\r\nSubject: %s\r\n",a.String(),now.Format(time.RFC1123Z),id,subject)
 	for _,header:=range headers{fmt.Fprint(&msg,header,"\r\n")}
+	if d.Response!=nil && d.Response.Mode!="forward" {
+		if parent:=outgoingThreadID(d.Response.InReplyTo);parent!=""{
+			fmt.Fprintf(&msg,"In-Reply-To: <%s>\r\n",parent)
+		}
+		var refs []string
+		for _,ref:=range d.Response.References{
+			if value:=outgoingThreadID(ref);value!=""{refs=append(refs,"<"+value+">")}
+		}
+		if len(refs)>0{fmt.Fprint(&msg,"References: ",strings.Join(refs,"\r\n "),"\r\n")}
+	}
 	for _,line:=range strings.Split(msg.String(),"\r\n"){
 		if len(line)>998{return nil,nil,ErrSMTPConfig}
 	}

@@ -32,6 +32,7 @@ type Draft struct {
 	Updated int64 `json:"updated"`
 	Version int64 `json:"version"`
 	Delivery *submissionReceipt `json:"delivery,omitempty"`
+	Response *draftResponse `json:"response,omitempty"`
 }
 
 type SMTPSettings struct {
@@ -58,6 +59,8 @@ func (s *Store) draft(ctx context.Context,id string)(Draft,error) {
 		Scan(&receipt.MessageID,&receipt.State,&receipt.StartedAt,&receipt.FinishedAt,&receipt.Code)
 	if err==nil{d.Delivery=&receipt}
 	if errors.Is(err,sql.ErrNoRows){err=nil}
+	if err!=nil{return d,err}
+	d.Response,err=s.readDraftResponse(ctx,id)
 	return d,err
 }
 
@@ -85,7 +88,8 @@ func (s *Store) saveDraft(ctx context.Context,d Draft) error {
 	if d.Version==0 {
 		result,err=s.db.ExecContext(ctx,`INSERT INTO mail_drafts(id,account_id,recipients,cc,bcc,subject,body,updated) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`,d.ID,d.Account,d.To,d.Cc,d.Bcc,d.Subject,d.Body,time.Now().Unix())
 	}else{
-		result,err=s.db.ExecContext(ctx,`UPDATE mail_drafts SET account_id=?,recipients=?,cc=?,bcc=?,subject=?,body=?,updated=?,version=version+1 WHERE id=? AND version=? AND state='draft'`,d.Account,d.To,d.Cc,d.Bcc,d.Subject,d.Body,time.Now().Unix(),d.ID,d.Version)
+		result,err=s.db.ExecContext(ctx,`UPDATE mail_drafts SET account_id=?,recipients=?,cc=?,bcc=?,subject=?,body=?,updated=?,version=version+1 WHERE id=? AND version=? AND state='draft'
+			AND NOT EXISTS(SELECT 1 FROM draft_responses r WHERE r.draft_id=mail_drafts.id AND r.account_id<>?)`,d.Account,d.To,d.Cc,d.Bcc,d.Subject,d.Body,time.Now().Unix(),d.ID,d.Version,d.Account)
 	}
 	if err!=nil{return err}
 	if n,err:=result.RowsAffected();err!=nil||n!=1{return invalidInput()}

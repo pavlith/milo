@@ -126,6 +126,7 @@ func HandlerWithCredentials(credentials CredentialStore) milo.Handler {
 			ID + ".favorite-set": jobs.flagAction(current, "favorite"),
 			ID + ".move-message": jobs.moveAction(current),
 			ID + ".draft-save":   jobs.draftSave(current),
+			ID + ".draft-response": jobs.responseDraft(current),
 			ID + ".smtp-save":    jobs.smtpSave(current),
 			ID + ".draft-send":   jobs.sendDraft(current),
 			ID + ".density-set": func(ctx context.Context, args map[string]string) error {
