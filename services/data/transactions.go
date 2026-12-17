@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/pavlith/milo/sdk/go/local"
+	"github.com/pavlith/milo/sdk/go/protocol"
 )
 
 const MaxTransactionCollections=16
@@ -52,6 +53,7 @@ func(s *Service) MutateCollections(ctx context.Context,owner string,batch []Coll
 			schemas[i]=schema
 		}
 		size:=0
+		var targets,deleted []protocol.ResourceRef
 		for i,group:=range batch{
 			table,err:=tableName(group.CollectionID)
 			if err!=nil{return err}
@@ -63,11 +65,20 @@ func(s *Service) MutateCollections(ctx context.Context,owner string,batch []Coll
 					for id,value:=range result.Record.Values{size+=len(id)+len(value)}
 					if size>MaxBatchBytes{return ErrRecordSize}
 				}
+				refs,err:=syncRecordRelations(ctx,tx,owner,group.CollectionID,op.ID,schemas[i].Fields,result.Record)
+				if err!=nil{return err}
+				targets=append(targets,refs...)
+				if op.Kind==RemoveRecord {
+					ref,err:=RecordReference(group.CollectionID,op.ID)
+					if err!=nil{return err}
+					deleted=append(deleted,ref)
+				}
 				results=append(results,result)
 			}
 			out=append(out,CollectionMutationResult{CollectionID:group.CollectionID,Results:results})
 		}
-		return nil
+		if err:=validateInternalTargets(ctx,tx,owner,targets);err!=nil{return err}
+		return validateDeletedTargets(ctx,tx,owner,deleted)
 	})
 	if err!=nil{return nil,err}
 	return out,nil

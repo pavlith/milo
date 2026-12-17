@@ -108,3 +108,16 @@ operation limits and a shared 4 MiB value budget. All collection revisions
 are validated in the transaction before writes. Existing MutateRecords is
 a wrapper over the same implementation. Tombstones cover deletions from
 this version onward; previously deleted IDs are not recoverable.
+
+## DS09 — Relations and Reverse References
+
+Version 7 adds a transactional derived reference index for reference, file
+and multifile values. Native records have canonical milo://milo.data/record/
+addresses with collection ID and record ID separated by a colon. Internal
+targets must exist and belong to the same owner. Batches validate the
+final state, allowing forward references and unlink+delete in one commit.
+Deletion of a still-referenced internal target is rejected. External
+references are syntax-only until provider authorization and resolution are
+wired; the backlink API is owner-scoped and trusted-only. Existing links
+are backfilled without destructive repair. Relation pages use bounded
+offset pagination, not a stable snapshot across concurrent writes.

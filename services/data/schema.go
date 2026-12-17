@@ -95,3 +95,18 @@ CREATE TABLE data_record_tombstones (
  PRIMARY KEY(collection_id,record_id)
 );
 `
+
+const relationMigration = `
+CREATE TABLE data_relations (
+ owner TEXT NOT NULL,
+ collection_id TEXT NOT NULL,
+ record_id TEXT NOT NULL,
+ field_id TEXT NOT NULL,
+ position INTEGER NOT NULL CHECK(position>=0),
+ target TEXT NOT NULL,
+ PRIMARY KEY(collection_id,record_id,field_id,position),
+ FOREIGN KEY(owner,collection_id) REFERENCES data_collections(owner,id) ON DELETE CASCADE
+);
+CREATE INDEX data_relations_target ON data_relations(owner,target,collection_id,record_id,field_id,position);
+CREATE TABLE data_relation_state(id INTEGER PRIMARY KEY CHECK(id=1));
+`
