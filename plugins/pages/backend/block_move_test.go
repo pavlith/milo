@@ -157,7 +157,7 @@ func TestUndoBlockMoveRestoresOrderAndIdentity(t *testing.T) {
 }
 
 func TestUndoBlockMoveRejectsConflictsAndRollsBack(t *testing.T) {
-	for _, scenario := range []string{"source-edit", "destination-edit", "locked", "deleted", "bad-index", "nonempty-replacement"} {
+	for _, scenario := range []string{"source-edit", "destination-edit", "locked", "deleted", "bad-index", "bad-path", "inline-parent", "long-path", "nonempty-replacement"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx := t.Context()
 			s, err := Open(ctx, t.TempDir())
@@ -186,9 +186,17 @@ func TestUndoBlockMoveRejectsConflictsAndRollsBack(t *testing.T) {
 				must(t, s.SetPageOptions(ctx, SetPageOptionsRequest{ID: source.ID, PageOptions: PageOptions{Locked: true}}))
 			case "deleted":
 				must(t, s.Delete(ctx, source))
+			case "bad-path":
+				undo.Placement.Path = []int{-1}
+			case "inline-parent":
+				undo.Placement.Path = []int{0}
+				undo.Placement.ReplaceEmpty = false
+			case "long-path":
+				undo.Placement.Path = make([]int, 33)
 			case "bad-index":
 				undo.Placement.Index = 4
 			case "nonempty-replacement":
+				undo.Placement.Index = 1
 				undo.Source, undo.Destination = source, destination
 				undo.BlockID = ""
 				doc, err := s.Get(ctx, source.ID)
@@ -213,6 +221,120 @@ func TestUndoBlockMoveRejectsConflictsAndRollsBack(t *testing.T) {
 			must(t, s.QueryRowContext(ctx, "SELECT MAX(sequence) FROM knowledge_resource_changes").Scan(&after))
 			if after != before {
 				t.Fatal("failed undo published changes")
+			}
+		})
+	}
+}
+
+func TestNestedBlockTransferUndoAndRedo(t *testing.T) {
+	paragraph := `{"type":"paragraph","attrs":{"blockId":"cccccccccccccccccccccccccccccccc"},"content":[{"type":"text","text":"Nested"}]}`
+	sibling := `{"type":"paragraph","content":[{"type":"text","text":"Sibling"}]}`
+	cases := []struct {
+		name, tree string
+		path       []int
+		blank      bool
+	}{
+		{"subtree", `{"type":"blockquote","content":[{"type":"callout","attrs":{"blockId":"cccccccccccccccccccccccccccccccc"},"content":[{"type":"paragraph","attrs":{"blockId":"dddddddddddddddddddddddddddddddd"},"content":[{"type":"text","text":"Child"}]}]}]}`, []int{0}, true},
+		{"callout", `{"type":"callout","content":[` + paragraph + `]}`, []int{0}, true},
+		{"quote-siblings", `{"type":"blockquote","content":[` + paragraph + `,` + sibling + `]}`, []int{0}, false},
+		{"columns", `{"type":"columnLayout","content":[{"type":"column","content":[` + paragraph + `]},{"type":"column","content":[` + sibling + `]}]}`, []int{0, 0}, true},
+		{"toggle", `{"type":"details","content":[{"type":"detailsSummary","content":[{"type":"text","text":"Title"}]},{"type":"detailsContent","content":[` + paragraph + `]}]}`, []int{0, 1}, true},
+		{"list-prefix", `{"type":"bulletList","content":[{"type":"listItem","content":[` + paragraph + `,{"type":"bulletList","content":[{"type":"listItem","content":[` + sibling + `]}]}]}]}`, []int{0, 0}, true},
+		{"table-cell", `{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableCell","content":[` + paragraph + `]}]}]}`, []int{0, 0, 0}, true},
+	}
+	for _, item := range cases {
+		t.Run(item.name, func(t *testing.T) {
+			ctx := t.Context()
+			s, err := Open(ctx, t.TempDir())
+			must(t, err)
+			t.Cleanup(func() { _ = s.Close() })
+			a := Ref{ID: strings.Repeat("a", 32), Revision: 1}
+			b := Ref{ID: strings.Repeat("b", 32), Revision: 1}
+			id := strings.Repeat("c", 32)
+			must(t, s.Save(ctx, SaveRequest{Ref: Ref{ID: a.ID}, Title: "Source", Content: json.RawMessage(`{"version":1,"content":{"type":"doc","content":[` + item.tree + `]}}`)}))
+			must(t, s.Save(ctx, SaveRequest{Ref: Ref{ID: b.ID}, Title: "Destination", Content: json.RawMessage(empty)}))
+			original, err := s.Get(ctx, a.ID)
+			must(t, err)
+			must(t, s.MoveBlock(ctx, BlockMoveRequest{Source: a, Destination: b, BlockID: id}))
+			forward, err := s.Get(ctx, b.ID)
+			must(t, err)
+			metadata, err := s.BlockMetadata(ctx, id)
+			must(t, err)
+			if item.name == "subtree" {
+				child, err := s.BlockMetadata(ctx, strings.Repeat("d", 32))
+				must(t, err)
+				if child == nil || child.DocumentID != b.ID {
+					t.Fatal("subtree child not transferred")
+				}
+			}
+			if metadata.DocumentID != b.ID {
+				t.Fatal("wrong owner after transfer")
+			}
+			undo := BlockMoveRequest{Source: Ref{ID: b.ID, Revision: 2}, Destination: Ref{ID: a.ID, Revision: 2}, BlockID: id, Placement: &BlockMovePlacement{Path: item.path, Index: 0, ReplaceEmpty: item.blank}}
+			must(t, s.MoveBlock(ctx, undo))
+			restored, err := s.Get(ctx, a.ID)
+			must(t, err)
+			var before, after any
+			must(t, json.Unmarshal(original.Content, &before))
+			must(t, json.Unmarshal(restored.Content, &after))
+			if fmt.Sprint(before) != fmt.Sprint(after) {
+				t.Fatalf("nested undo changed structure: %s", restored.Content)
+			}
+			// The destination originally had one blank paragraph; redo restores the appended position.
+			must(t, s.MoveBlock(ctx, BlockMoveRequest{Source: Ref{ID: a.ID, Revision: 3}, Destination: Ref{ID: b.ID, Revision: 3}, BlockID: id, Placement: &BlockMovePlacement{Index: 1}}))
+			redone, err := s.Get(ctx, b.ID)
+			must(t, err)
+			must(t, json.Unmarshal(forward.Content, &before))
+			must(t, json.Unmarshal(redone.Content, &after))
+			if fmt.Sprint(before) != fmt.Sprint(after) {
+				t.Fatal("redo changed transferred content")
+			}
+			if s.MoveBlock(ctx, undo) == nil {
+				t.Fatal("old nested receipt accepted")
+			}
+			var violations int
+			must(t, s.QueryRowContext(ctx, "SELECT count(*) FROM pragma_foreign_key_check").Scan(&violations))
+			if violations != 0 {
+				t.Fatal("foreign key violations")
+			}
+		})
+	}
+}
+
+func TestBlockMoveRejectsStructuralNodesAndInvalidListPrefix(t *testing.T) {
+	for _, structural := range []bool{false, true} {
+		t.Run(fmt.Sprint(structural), func(t *testing.T) {
+			ctx := t.Context()
+			s, err := Open(ctx, t.TempDir())
+			must(t, err)
+			t.Cleanup(func() { _ = s.Close() })
+			a := Ref{ID: strings.Repeat("a", 32), Revision: 1}
+			b := Ref{ID: strings.Repeat("b", 32), Revision: 1}
+			id := strings.Repeat("c", 32)
+			sourceBody := `{"version":1,"content":{"type":"doc","content":[{"type":"heading","attrs":{"blockId":"` + id + `","level":1},"content":[{"type":"text","text":"Heading"}]}]}}`
+			destinationBody := `{"version":1,"content":{"type":"doc","content":[{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph"}]}]}]}}`
+			placement := &BlockMovePlacement{Path: []int{0, 0}, Index: 0}
+			if structural {
+				sourceBody = `{"version":1,"content":{"type":"doc","content":[{"type":"columnLayout","content":[{"type":"column","attrs":{"blockId":"` + id + `"},"content":[{"type":"paragraph"}]},{"type":"column","content":[{"type":"paragraph"}]}]}]}}`
+				destinationBody = empty
+				placement = nil
+			}
+			must(t, s.Save(ctx, SaveRequest{Ref: Ref{ID: a.ID}, Title: "Source", Content: json.RawMessage(sourceBody)}))
+			must(t, s.Save(ctx, SaveRequest{Ref: Ref{ID: b.ID}, Title: "Destination", Content: json.RawMessage(destinationBody)}))
+			if s.MoveBlock(ctx, BlockMoveRequest{Source: a, Destination: b, BlockID: id, Placement: placement}) == nil {
+				t.Fatal("schema-invalid move accepted")
+			}
+			for _, ref := range []Ref{a, b} {
+				header, err := s.ReadHeader(ctx, ref.ID)
+				must(t, err)
+				if header.Ref != ref {
+					t.Fatal("rejected move changed revision")
+				}
+			}
+			metadata, err := s.BlockMetadata(ctx, id)
+			must(t, err)
+			if metadata.DocumentID != a.ID {
+				t.Fatal("rejected move changed ownership")
 			}
 		})
 	}

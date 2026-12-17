@@ -61,8 +61,8 @@ editable paragraph where the schema permits it.
 Drag targets stay within the same parent. Schema checks reject invalid list
 prefixes, column counts and clipboard replacements; generic block operations
 do not reorder or delete structural table rows/cells. Cross-page transfers
-still require a top-level block. Cross-parent dragging remains separate work;
-P01d.3 below adds an explicit single-move undo across pages.
+are extended to nested blocks by P01d.4 below. Cross-parent dragging remains
+separate work; P01d.3–P01d.6 add explicit single-move undo/redo across pages.
 
 The editor lifecycle suite passes 37 tests, including seven new nested-operation
 regressions for undo/redo, selection, clipboard, schema restrictions, columns
@@ -87,7 +87,7 @@ The root frozen-lockfile install, Pages package assembly, EN/RU checks and Workb
 
 Pages offers an owned-page picker from the block menu on a clean, saved page. Moving an addressable top-level block appends it to the destination and checks both page revisions. Its canonical URI survives. SQLite updates both document bodies and block ownership together. Existing Graph relations and content resolve at the new location, and the same transaction advances the index cursors for both pages and the block. The destination revision advances above the former block revision.
 
-This increment exercises the transaction with the existing addressable block types before the remaining rich blocks are introduced. Nested cross-page block targeting remains pending. Clean destination refresh and explicit single-move undo are implemented in the follow-ups below. A dirty destination tab retains its draft and its next save uses the existing revision check.
+This increment exercises the transaction with the existing addressable block types before the remaining rich blocks are introduced. Clean destination refresh, nested targeting and explicit single-move undo/redo are implemented in the follow-ups below. A dirty destination tab retains its draft and its next save uses the existing revision check.
 
 SQLite tests cover stale revisions, a retry, oversized-destination rollback, retained IDs, containment and reference edges, citation content and index changes. Pages Go and frontend checks, the Workbench Svelte check, Graph and plugin-host tests, EN/RU checks, and package assembly and verification passed. Chromium exercised selecting a destination and reloading the source in the packaged UI with a simulated host bridge.
 
@@ -125,7 +125,7 @@ replacement rejects the operation without publishing partial index changes.
 Unsaved edits, checkpoints, recovery and active editor forms disable the button.
 The action has EN/RU feedback. This is one explicit undo in the current mounted
 source editor, separate from ProseMirror history; it does not persist across
-closing/restarting the editor and does not provide redo.
+closing/restarting the editor. P01d.6 below adds redo to this same bounded history.
 
 `task pages:verify` passed with zero Svelte errors/warnings and 64 Pages/editor
 tests. Backend regressions cover original order and sole-block restoration,
@@ -134,6 +134,36 @@ invalid placement and transaction rollback. `task ai:check`, the Pages
 production frontend build and documentation validation passed. Native Linux
 multi-tab undo acceptance remains pending. Targeted move/undo backend tests
 also passed under the Go race detector.
+
+#### P01d.4–P01d.6 — Nested transfers, restoration and redo
+
+- P01d.4: the block menu can transfer a standalone addressable block from a
+  nested container to another page. All descendant identities move with it.
+  Empty source containers retain an editable paragraph, and list/task items
+  retain their required paragraph prefix. Structural columns and task items
+  cannot be detached into the page root. Tables keep their rows and cells.
+- P01d.5: undo receipts retain the original parent path and sibling position.
+  Paths resolve only inside a transaction pinned to both document revisions;
+  the host never treats them as resource identity. Undo replaces only the
+  generated blank at that position, retaining all other siblings. Unknown,
+  oversized, inline or structural target paths and invalid list prefixes fail
+  atomically. No profile migration or new SDK contract is required.
+- P01d.6: successful undo produces a revision-pinned redo receipt from the
+  live donor before committing. The same source editor can alternate Undo
+  and Redo for its latest transfer. A new successful transfer replaces that
+  history; unmount/restart clears it. This remains separate from text undo.
+  Missing, foreign, changed or cancelled donor reads dispatch no mutation;
+  a failed transaction retains the previous receipt and reports EN/RU feedback.
+
+Regression coverage includes callout and quote bodies, nested subtrees,
+columns, toggle bodies, list prefixes, table cells, complete body restoration,
+redo, ownership, stale receipts, invalid paths and foreign-key integrity.
+`task ai:check`, `task pages:verify` (68 Pages/editor tests, zero Svelte
+errors/warnings), targeted move/undo/redo backend race tests and
+`task pages:package` plus package-layout verification passed. The initial invalid-path regression exposed an
+inline-container insertion gap; explicit container and standalone-node checks
+now reject that route and invalid list prefixes before committing.
+Native Linux pointer/keyboard and multi-tab acceptance remain pending.
 
 ### P01c.2 — Text color, highlight and block background
 

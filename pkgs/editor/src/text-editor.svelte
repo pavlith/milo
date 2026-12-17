@@ -17,6 +17,7 @@
 <script lang="ts">
     import { Sigma, Braces, ChevronRight, Columns2, Database, Paperclip, Bookmark as BookmarkIcon, Image, File as FileIcon, Heading1, Heading2, Heading3, Link, List, ListChecks, ListOrdered, Minus, NotebookText, Pilcrow, Quote, Table } from "@lucide/svelte";
     import { Editor } from "@tiptap/core";
+    import { Fragment } from "@tiptap/pm/model";
     import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
     import { onMount, untrack, type Snippet } from "svelte";
     import type { EditorState, Transaction } from "@tiptap/pm/state";
@@ -86,7 +87,8 @@
         return editor ? selectedBlocks(editor.state) : undefined;
     });
     let movableBlockID = $derived.by(() => {
-        if (!blockRange || blockRange.depth !== 0 || blockRange.first.index !== blockRange.last.index) return undefined;
+        if (!editor || !blockRange || blockRange.first.index !== blockRange.last.index ||
+            !editor.schema.nodes.doc.validContent(Fragment.from(blockRange.first.node))) return undefined;
         const id = blockRange.first.node.attrs.blockId;
         return validBlockID(id) ? id : undefined;
     });

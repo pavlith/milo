@@ -19,8 +19,9 @@ type BlockMoveRequest struct {
 }
 
 type BlockMovePlacement struct {
-	Index        int  `json:"index"`
-	ReplaceEmpty bool `json:"replaceEmpty"`
+	Index        int   `json:"index"`
+	ReplaceEmpty bool  `json:"replaceEmpty"`
+	Path         []int `json:"path,omitempty"`
 }
 
 func moveBody(ctx context.Context, tx *sql.Tx, ref Ref) (map[string]any, error) {
@@ -52,7 +53,7 @@ func moveDocumentContent(ctx context.Context, tx *sql.Tx, ref Ref, revision int,
 	return replaceBlocks(ctx, tx, ref.ID, entries)
 }
 
-// MoveBlock places one top-level block in an existing page, appending by default.
+// MoveBlock places one addressable block in an existing page, appending by default.
 // An explicit placement supports revision-pinned undo. Its owner and
 // position change atomically with both document bodies and index triggers.
 func (s *Store) MoveBlock(ctx context.Context, req BlockMoveRequest) error {
@@ -70,16 +71,17 @@ func (s *Store) MoveBlock(ctx context.Context, req BlockMoveRequest) error {
 		if err != nil {
 			return err
 		}
-		root := from["content"].(map[string]any)
-		blocks, _ := root["content"].([]any)
-		index := slices.IndexFunc(blocks, func(block any) bool {
-			attrs, _ := attributes(block.(map[string]any))
-			return attrs["blockId"] == req.BlockID
-		})
-		if index < 0 {
+		root, index := moveBlockParent(from["content"].(map[string]any), req.BlockID)
+		if root == nil {
 			return local.Unavailable()
 		}
+		blocks, _ := root["content"].([]any)
+
 		moved := blocks[index]
+		kind, _ := moved.(map[string]any)["type"].(string)
+		if !moveContainer(root) || !addressableBlock(kind) || kind == "column" || kind == "taskItem" {
+			return local.Invalid()
+		}
 		movedEntries, _, err := collectBlocks(map[string]any{"content": map[string]any{"type": "doc", "content": []any{moved}}}, false)
 		if err != nil {
 			return err
@@ -91,21 +93,36 @@ func (s *Store) MoveBlock(ctx context.Context, req BlockMoveRequest) error {
 			}
 		}
 		remaining := slices.Delete(blocks, index, index+1)
-		if len(remaining) == 0 {
-			remaining = []any{map[string]any{"type": "paragraph"}}
+		if moveNeedsBlank(root, index, len(blocks)) {
+			remaining = slices.Insert(remaining, index, any(map[string]any{"type": "paragraph"}))
 		}
 		root["content"] = remaining
 		target := into["content"].(map[string]any)
+		if req.Placement != nil {
+			if len(req.Placement.Path) > 32 {
+				return local.Invalid()
+			}
+			for _, step := range req.Placement.Path {
+				children, _ := target["content"].([]any)
+				if step < 0 || step >= len(children) {
+					return local.Invalid()
+				}
+				target = children[step].(map[string]any)
+			}
+		}
+		if !moveContainer(target) {
+			return local.Invalid()
+		}
 		targetBlocks, _ := target["content"].([]any)
 		position := len(targetBlocks)
 		if placement := req.Placement; placement != nil {
 			if placement.ReplaceEmpty {
-				// A move of the sole source block leaves one allocated blank
-				// paragraph. Only this empty shape can be replaced on undo.
-				if len(targetBlocks) != 1 {
+				// An emptied container or required list prefix leaves an
+				// allocated blank. Undo can replace only this empty shape.
+				if placement.Index < 0 || placement.Index >= len(targetBlocks) {
 					return local.Unavailable()
 				}
-				blank := targetBlocks[0].(map[string]any)
+				blank := targetBlocks[placement.Index].(map[string]any)
 				children, _ := blank["content"].([]any)
 				if blank["type"] != "paragraph" || len(children) != 0 || len(blank) > 3 {
 					return local.Unavailable()
@@ -121,12 +138,15 @@ func (s *Store) MoveBlock(ctx context.Context, req BlockMoveRequest) error {
 						return local.Unavailable()
 					}
 				}
-				targetBlocks = nil
+				targetBlocks = slices.Delete(targetBlocks, placement.Index, placement.Index+1)
 			}
 			position = placement.Index
 			if position < 0 || position > len(targetBlocks) {
 				return local.Invalid()
 			}
+		}
+		if position == 0 && (target["type"] == "listItem" || target["type"] == "taskItem") && kind != "paragraph" {
+			return local.Invalid()
 		}
 		target["content"] = slices.Insert(targetBlocks, position, moved)
 		now := time.Now().UnixMilli()
@@ -137,4 +157,33 @@ func (s *Store) MoveBlock(ctx context.Context, req BlockMoveRequest) error {
 		// moved block revisions increasing even if the destination is older.
 		return moveDocumentContent(ctx, tx, destination, max(source.Revision, destination.Revision)+1, into, now)
 	})
+}
+
+// Paths are resolved only inside the revision-pinned document transaction.
+func moveBlockParent(parent map[string]any, id string) (map[string]any, int) {
+	children, _ := parent["content"].([]any)
+	for index, value := range children {
+		child := value.(map[string]any)
+		attrs, _ := attributes(child)
+		if attrs["blockId"] == id {
+			return parent, index
+		}
+		if found, at := moveBlockParent(child, id); found != nil {
+			return found, at
+		}
+	}
+	return nil, 0
+}
+
+func moveNeedsBlank(parent map[string]any, index, count int) bool {
+	return count == 1 || index == 0 && (parent["type"] == "listItem" || parent["type"] == "taskItem")
+}
+
+func moveContainer(node map[string]any) bool {
+	switch node["type"] {
+	case "doc", "blockquote", "callout", "column", "detailsContent", "tableCell", "tableHeader", "listItem", "taskItem":
+		return true
+	default:
+		return false
+	}
 }

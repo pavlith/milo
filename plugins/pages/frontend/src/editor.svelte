@@ -23,7 +23,7 @@
     import { resourceID } from "@milo-platform/plugin-ui/workspace";
     import { translator, type Locale } from "./i18n";
     import { changedPage } from "./page-refresh.ts";
-    import { blockMoveUndo, type BlockMoveUndo } from "./block-transfer.ts";
+    import { blockMoveUndo, reverseBlockMove, type BlockMoveUndo } from "./block-transfer.ts";
 
     let { client, collections, locale, resource, templateMode = false, peek = false, initialViewAnchor, rememberViewAnchor, onResourceAnchor, onDirty, onTitle, onChanged, onDataChanged, onCanonicalize, onClose }: {
         client: DocumentClient; collections: CollectionClient; locale: Locale; resource: string; templateMode?: boolean; peek?: boolean;
@@ -236,6 +236,7 @@
     }
     let movePicker = $state<string>();
     let moveUndo = $state.raw<BlockMoveUndo>();
+    let moveRedo = $state(false);
     let status = $state<"moveBlockUndoFailed" | "moveBlockFailed" | "missing" | "failed" | "unsupported" | "saveFailed" | "deleteFailed" | "saved">();
     let scope: AbortController | undefined;
     let alive = true;
@@ -349,7 +350,8 @@
     let canMoveBlock = $derived(!!ref?.revision && !dirty && !busy && !loading && !checkpointing && !embedDrafts && !propertyEditing && !blocked && !locked && !recovery);
     let canUndoBlockMove = $derived(!!moveUndo && cleanPage && !loading && !pickerOpen && !movePicker &&
         !referenceBusy && !coverPicker && !pageMove && !editIcon && !!textEditor?.autosaveReady() &&
-        ref?.id === moveUndo.destination.id && ref?.revision === moveUndo.destination.revision);
+        (ref?.id === moveUndo.destination.id && ref?.revision === moveUndo.destination.revision ||
+            ref?.id === moveUndo.source.id && ref?.revision === moveUndo.source.revision));
 
     function selectMoveTarget(blockId: string) {
         if (!canMoveBlock) return;
@@ -383,6 +385,7 @@
             const undo = blockMoveUndo(source, destination, blockId, content);
             await client.moveBlock(source, { id: destination.id, revision: destination.revision }, blockId);
             moveUndo = undo;
+            moveRedo = false;
             if (!alive || request.signal.aborted) return;
             movePicker = undefined;
             onChanged();
@@ -397,9 +400,11 @@
         if (!undo || !canUndoBlockMove || !textEditor?.autosaveReady()) return;
         busy = true;
         status = undefined;
+        const request = new AbortController();
+        scope = request;
         try {
-            await client.moveBlock(undo.source, undo.destination, undo.blockId, undo.placement);
-            moveUndo = undefined;
+            moveUndo = await reverseBlockMove(undo, client, request.signal);
+            moveRedo = !moveRedo;
             if (!alive) return;
             onChanged();
             await load();
@@ -856,7 +861,7 @@
         </section>
     {/if}
     {#if moveUndo}
-        <Button size="sm" variant="outline" disabled={!canUndoBlockMove} onclick={undoBlockMove}>{t("moveBlockUndo")}</Button>
+        <Button size="sm" variant="outline" disabled={!canUndoBlockMove} onclick={undoBlockMove}>{t(moveRedo ? "moveBlockRedo" : "moveBlockUndo")}</Button>
     {/if}
     {#if status && status !== "saved"}<p role="alert">{t(status)}</p>{/if}
     <ConfirmDialog bind:this={confirmDelete} title={t("remove")} description={t("deleteConfirm")}
