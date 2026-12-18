@@ -49,7 +49,7 @@ Click **Search** in the Header or press **Ctrl+P** to find open tabs, editor cho
 
 Open Welcome from **Open tab** or Search. Installed plugins can add activities, views and editor types. Click a selected activity again to close or reopen its Primary Sidebar. The tab context menu offers pinning, reordering, moving between groups and closing. Editors that provide editable sessions participate in save, discard and dirty-close confirmation.
 
-Use the group toolbar, **View → Split Editor Right** or **Ctrl+\** to split. Each split group has its own close button and an ellipsis menu for open tabs, merge and maximize/restore. Drag tabs between groups; double-click the divider to reset the split. Groups emptied by closing or moving their last tab collapse automatically. **Ctrl+Tab** and **Ctrl+Shift+Tab** cycle recently used tabs. **Ctrl+W** closes the active tab or an empty split group, and **Ctrl+Shift+T** reopens a closed tab. Pane visibility and tab layout are restored from the WebKit profile. Go stores the theme and other durable preferences in `${XDG_CONFIG_HOME:-$HOME/.config}/milo-platform/settings.json`.
+Use the group toolbar, **View → Split Editor Right / Down** or **Ctrl+\** for nested editor splits. Each split group has its own close button and an ellipsis menu for open tabs, merge and maximize/restore. Drag tabs between groups; double-click the divider to reset the split. Groups emptied by closing or moving their last tab collapse automatically. **Ctrl+Tab** and **Ctrl+Shift+Tab** cycle recently used tabs. **Ctrl+W** closes the active tab or an empty split group, and **Ctrl+Shift+T** reopens a closed tab. Pane visibility and tab layout are restored from the WebKit profile. Go stores the theme and other durable preferences in `${XDG_CONFIG_HOME:-$HOME/.config}/milo-platform/settings.json`.
 
 Use the three header pane buttons to toggle panes, or **View** to toggle panes, enter Focus Mode or reset pane sizes. **Ctrl+B**, **Ctrl+J** and **Ctrl+Alt+B** toggle the Primary Sidebar, Bottom Panel and Secondary Sidebar. The sidebars are available when they have contributed content.
 
@@ -81,6 +81,8 @@ task release
 ```
 
 The generated bindings are checked in for frontend-only checks. Regenerate them when Go service methods or Wails events change. The Wails build also generates bindings before compiling the frontend.
+
+Run `task ide:verify` for IDE type checks, unit tests, production demo build and browser interactions. Linux CI runs this alongside the host checks.
 
 Run `task test:desktop` for isolated Linux launcher and icon registration tests, and `task test:race` for lifecycle and concurrency coverage. Focused scenarios exercise module lifecycle, editor close protection, action dispatch, shortcut conflicts, and progressive search with cancellation and isolated provider failures. [Module contract](./docs/MODULES.md#common-lifecycle)
 

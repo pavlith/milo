@@ -167,6 +167,40 @@ tasks:
       - task: build
       - task: run:wayland
 
+  ide:check:
+    desc: Check IDE Svelte and TypeScript contracts
+    cmds:
+      - pnpm -C pkgs/ide check
+
+  ide:test:
+    desc: Run IDE unit tests
+    cmds:
+      - pnpm -C pkgs/ide test
+
+  ide:build:
+    desc: Build the standalone IDE browser host
+    cmds:
+      - pnpm -C pkgs/ide build
+
+  ide:test:browser:
+    desc: Run IDE browser interaction tests
+    cmds:
+      - pnpm -C pkgs/ide test:browser
+
+  ide:test:package:
+    desc: Build an isolated consumer from IDE and shared package tarballs
+    cmds:
+      - node tools/ide/package-smoke.mjs
+
+  ide:verify:
+    desc: Verify IDE contracts, unit tests, build and browser interactions
+    cmds:
+      - task: ide:check
+      - task: ide:test
+      - task: ide:build
+      - task: ide:test:package
+      - task: ide:test:browser
+
   frontend:build:
     desc: Build the frontend only
     cmds:

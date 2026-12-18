@@ -93,6 +93,10 @@ test("quick, full and fallback plans select applicable read-only checks", () => 
     assert.ok(plan(["plugins/mail/locale/ru.json"]).includes(task("mail:verify")));
     assert.ok(sdk.includes(task("frontend:test")));
     assert.ok(sdk.includes("go test ./services/plugins"));
+    const ide = plan(["pkgs/ide/src/runtime/editors/manager.ts"]);
+    assert.ok(ide.includes(task("ide:check")));
+    assert.ok(ide.includes(task("ide:test")));
+    assert.ok(!ide.some(command => command.startsWith("go ")));
     const theme = plan(["pkgs/theme/src/styles/plugin.css"]);
     assert.ok(theme.includes(task("mail:verify")));
     assert.ok(plan(["sdk/go/local/sqlite.go"]).includes(task("drive:verify")));

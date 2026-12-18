@@ -51,6 +51,7 @@ export function isBinding(path) {
 }
 
 export function classify(path) {
+    if (path.startsWith("tools/ide/")) return ["frontend", "ci"];
     if (/^(\.agents\/skills\/|tools\/ai\/)|(^|\/)AGENTS\.md$/.test(path) || path === ".gitignore") return ["ai"];
     if (path.startsWith("docs/") || /\.(md|mdx)$/.test(path) || path === "LICENSE") return ["docs"];
     if (path === "Taskfile.yml") return ["ai", "ci"];

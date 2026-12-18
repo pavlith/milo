@@ -4,6 +4,93 @@ The desktop target is a host-neutral `@pavlith/ide` with
 `@milo-platform/workbench` providing Milo adapters. Existing mobile code remains frozen.
 Plugin permission boundaries and owner-scoped cleanup remain host responsibilities.
 
+## Current handoff — shared runtime and desktop consumer
+
+Baseline before this increment: `0a4c2a20` on `dev`, clean working tree.
+IDE04/05 composites, theme storage, Monaco policy and shell persistence were
+already implemented and were not rebuilt.
+
+Implemented:
+
+- The mature Milo registry graph moved to `pkgs/ide/src/runtime`: universal
+  EditorInput/registry/sessions, lazy renderers, preview/pinned/dirty-close,
+  reopen, command/menu/search registries, owner-scoped contributions and lifetime.
+  Workbench exports the same objects as adapters; it has no second implementation.
+- Desktop and shared presentation moved to IDE. Milo desktop imports IDE header,
+  layout, activities, sidebars, editor area, panel, status bar, menus, command center
+  and presentation directly. Native controls, service/AI/plugin integration and
+  permissions remain host-owned. Mobile implementation files are unchanged; three
+  typed component exports and the shared context preserve its composition.
+- Universal editor groups support nested horizontal/vertical splits (bounded to
+  32 groups), stable group/split IDs, measured ratios, topology/session metadata
+  restoration, equal-share divider reset and transient maximization without
+  unmounting drafts. Invalid/foreign topology fails validation before restoration.
+  Closing/moving/merging groups retains unrelated tabs and sessions and a single
+  preview per destination. Focus targets include the runtime instance ID.
+- Editor area uses the existing IDE recursive renderer. Measurement updates skip
+  unchanged snapshots to avoid a render/report loop. Shell PaneForge persistence
+  remains independent of editor topology. Native profile keys are preserved.
+- The text-workspace facade allocates Monaco models on first use, reconciles only
+  open documents and retains in-memory view state outside remounting editor views.
+  It still eagerly imports Monaco and retains its separate runtime (see below).
+- `task ide:check`, `ide:test`, `ide:build`, `ide:test:browser`, `ide:test:package`, `ide:verify` and Linux
+  workflow verification are added. AI diff selection checks IDE/shared consumers
+  without selecting Go solely because a TypeScript package changed. Actual SDK
+  and backend changes retain Go checks. Root workspace dependencies/lockfile updated.
+- Removed unused ID_APP and IDE's duplicate shadcn generator config. Renamed demo
+  title and welcome keys. The old browser workspace storage key intentionally
+  remains: changing its label is not justification for losing user workspace data.
+
+Verification: 71 IDE unit tests, 465 frontend tests and 12 Playwright tests passed;
+IDE and frontend Svelte checks passed with one existing warning each. Both IDE and
+frontend production builds passed. Localization, AI workflow tests (7), YAML/docs
+validation and diff whitespace checks passed. Browser coverage includes two
+standalone universal editor areas, nested splits, keyboard resize, measured model
+updates and mounted draft retention through maximization. Unit regressions cover
+multi-group move/close/merge, malformed topology and unchanged measurement updates.
+IDE and its shared dependencies also packed successfully, and an isolated Svelte consumer built from those tarballs outside the workspace (runtime and recursive renderer; not a full native shell acceptance). View/Data Contract now have publishable file lists and project license copies. `ide:test:package` reproduces this offline using installed dependency versions. The large Monaco demo chunk warning remains. No Go/backend/Android code changed;
+full Linux native/WebKitGTK verification and hosted CI execution were not run.
+
+### Remaining implementation — do not mark IDE06–IDE15 complete
+
+Continue in three blocks, reading only the affected contracts and changes since
+this handoff. Do not copy the moved runtime back into Workbench or create another
+registry. Keep `src/mobile` frozen and preserve host plugin permission checks.
+
+1. **Finish convergence of text and universal hosts (IDE06–IDE10, IDE14).**
+   `src/lib/core/provider.ts`, `workbench/state.svelte.ts`, `editor/state.svelte.ts`,
+   `commands/` and `extensions/` still implement the file-oriented facade separately.
+   Replace that internal graph with the shared runtime and implement Monaco as a
+   resource/session adapter. Keep Tiptap in Editor and reuse Milo's existing provider.
+   Complete durable view-state/focus restoration, presets and facade Zen/Focus Mode.
+   Extract concrete host capabilities from existing browser/native adapters and
+   wire them to the shared runtime; interface-only stubs do not count as completion.
+   Adopt ThemeRegistry in Milo's actual theme composition. Extend command context
+   conditions where real consumers need them, keeping owner checks at dispatch.
+2. **Complete consumer/UI/performance work (IDE04, IDE11–IDE12).**
+   The moved desktop editor tabs still use their mature tab/menu presentation;
+   consume UI EditorTabs without losing pinned/dirty/drag/menu behavior. Finish
+   lazy Monaco/workers, lazy contribution disposal and view-state acceptance.
+   Remove remaining hardcoded captions; EN/RU and accessibility acceptance remain.
+   Virtualize only measured large-list/tree use cases. Keep the explicit global
+   Monaco theme policy and preserve browser storage records.
+3. **Release and acceptance (IDE11, IDE13, IDE15).**
+   Broaden the passing isolated tarball smoke to the complete shell and styling,
+   validate declarations and explicit exports, and make the PaneForge patch policy
+   portable outside the root workspace; current source exports and the focused
+   consumer build are not full npm release acceptance. Complete original theme/icon/code attribution
+   inventory (the existing IDE LICENSE alone is not a completed audit). Run real
+   Linux/WebKitGTK and plugin/AI acceptance and record the actual CI run. Remove
+   obsolete code only after its consumers migrate. Then update completion statuses.
+
+Verification economy: after block 1 run IDE/frontend checks and targeted runtime
+regressions; after block 2 run affected UI/browser regressions. At release run one
+`ide:verify`, frontend check/test/build and Linux verification when available.
+Do not repeat successful heavy builds unless affected code changes. Commit logical
+blocks and keep this handoff current; report failures with bounded log excerpts.
+
+## Implementation history
+
 ## IDE04.2 — Shared composites and tree (in progress)
 
 Implemented the shared `InteractiveTree` in `@milo-platform/view/tree`, composed

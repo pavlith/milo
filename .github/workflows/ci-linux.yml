@@ -44,6 +44,12 @@ jobs:
       - name: Verify and build
         run: task linux:verify
 
+      - name: Install IDE browser
+        run: pnpm -C pkgs/ide exec playwright install --with-deps chromium
+
+      - name: Verify IDE
+        run: task ide:verify
+
       - name: Race tests
         if: env.FULL == 'true'
         run: task ci:race

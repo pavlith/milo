@@ -1,8 +1,12 @@
 # @pavlith/ide
 
-IDE — встраиваемая IDE на Svelte 5. Корень репозитория содержит npm-пакет, `src/lib/` — библиотеку, `src/app/` — браузерный адаптер.
+IDE — встраиваемая IDE на Svelte 5. Пакет входит в корневой pnpm workspace Milo. `src/runtime/` содержит универсальные реестры и lifecycle редакторов, `src/desktop/` — используемую Milo Desktop оболочку, `src/shared/` — presentation context. `src/lib/` пока сохраняет отдельный файловый facade Monaco; `src/app/` — его браузерный адаптер.
 Код использует Svelte 5 runes, TypeScript, Vite, Tailwind CSS, shadcn-svelte, PaneForge и Monaco Editor.
 Таблицы переводов и данные тем из Molecule перенесены в `assets/locales` и `assets/themes`.
+
+Публичные `@pavlith/ide/runtime/*`, `desktop/components/*`, `presentation/*` и `layout/renderer` позволяют хосту использовать оболочку без Monaco, Wails и сервисов Milo. Хост передаёт переводы, хранилище, native controls и trusted contributions. Сессии, preview/pinned tabs, dirty-close и owner cleanup используют перенесённую реализацию Milo; вложенная topology сохраняет группы и измеренные размеры. Публикация в npm и объединение с файловым facade ещё не завершены.
+
+Проверки из корня: `task ide:check`, `task ide:test`, `task ide:build`, `task ide:test:browser`; проверка внешнего потребителя tarball — `task ide:test:package`; полный цикл — `task ide:verify`. Пакетные зависимости устанавливаются только из корневого workspace.
 
 ## Структура проекта
 

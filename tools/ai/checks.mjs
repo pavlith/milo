@@ -17,6 +17,7 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
     const plan = [];
     const paths = files.map(file => file.path);
     const sharedPluginUI = paths.some(path => /^(pkgs\/(theme|ui|view)\/|sdk\/typescript\/|build\/plugins\/)/.test(path));
+    const sdkBoundary = paths.some(path => /^(sdk\/|services\/plugins\/)/.test(path));
     const localSDK = paths.some(path => path.startsWith("sdk/go/"));
     const candidates = fallback ? [...new Set([...tracked(), ...paths])] : paths;
     const scripts = candidates
@@ -39,6 +40,8 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
     for (const script of scripts) plan.push(["bash", "-n", "--", script]);
     // The pinned generator cleans the output directory even during a dry run.
     if (binding) plan.push(["wails3", "generate", "bindings", "-ts", "-i", "-dry", "-clean=false"]);
+    const ide = paths.some(path => /^(pkgs\/(ide|ui|view|theme|workbench)\/|tools\/ide\/)/.test(path));
+    if (ide) plan.push(task("ide:check"), task("ide:test"));
     if (full) {
         plan.push(task("verify:checks"));
     } else {
@@ -50,9 +53,9 @@ export function checks(files, mode, { exists, hasGo, tracked }) {
             }
         }
         const desktopGo = files.filter(({ path }) => !/^(mobile\/|host_android\.go$)/.test(path));
-        if (desktopGo.some(({ areas }) => areas.includes("go")) || includes("sdk") || binding) {
+        if (desktopGo.some(({ areas }) => areas.includes("go")) || sdkBoundary || binding) {
             const packages = new Set(goPackages(desktopGo, hasGo));
-            if (includes("sdk")) packages.add("./services/plugins");
+            if (sdkBoundary) packages.add("./services/plugins");
             if (files.some(file => file.path.startsWith("core/lifecycle/"))) packages.add("./desktop");
             if (binding || files.some(file => /^go\.(mod|sum)$/.test(file.path)) || !packages.size) {
                 plan.push(task("go:test"), task("go:vet"));

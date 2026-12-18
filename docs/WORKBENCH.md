@@ -2,18 +2,19 @@
 
 ## Source layers
 
-The Workbench package uses four source layers under `pkgs/workbench/src/`:
+Desktop implementation belongs to `@pavlith/ide`:
 
-- `runtime/`: host-independent contribution and menu registries, actions, editors, search, persistence, platform contracts and shared lifetime/navigation helpers. No desktop or mobile component imports.
-- `shared/components/`: presentation context, contribution rendering, view refresh and horizontal scrolling.
-- `desktop/components/`: desktop header, activity sidebar, panes, editor area, command center, menu and status bar. PaneForge remains responsible for pane geometry.
-- `mobile/`: mobile navigation/search and presentation components, with native host composition in `frontend/src/lib/workbench/mobile/`.
+- `pkgs/ide/src/runtime/`: host-independent contributions, menu/action/search registries, universal editor sessions, workspace state and lifecycle. No desktop/mobile, frontend, native or plugin imports.
+- `pkgs/ide/src/shared/components/`: presentation context, contribution rendering and shared chrome.
+- `pkgs/ide/src/desktop/components/`: header, activity/navigation panes, editor area, command center and status bar. Hosts import public `@pavlith/ide/desktop/components/*` and `presentation/*` entrypoints.
+- `pkgs/workbench/src/runtime/`: Milo adapter exports of the same IDE implementation. The frozen mobile composition and its public imports retain the same registry/context identities through these adapters.
+- `pkgs/workbench/src/mobile/`: frozen mobile implementation, with host composition in `frontend/src/lib/workbench/mobile/`.
 
-The existing package export names remain compatible; consumers must import through the manifest rather than use physical source paths. Platform services, translations, native bindings and registration remain in the host composition root. UI05 moves sources first, then consolidates UX using the UI04 shared components. Header actions, both sidebar headers, Bottom Panel and Status Bar use the shared Toolbar chrome variant without changing PaneForge geometry or the existing menu registries. ShellAction shares icon-button semantics for view refresh and pane actions. Primary navigation uses NavigationItem; the icon-only Activity Bar retains Sidebar.MenuButton and the shared tooltip provider. Header overflow preserves registry order and limits inline icon actions to two at widths of at least 960 CSS pixels. Native drag regions, editor focus targets and contribution toolbar mount points remain unchanged.
+The host supplies storage, translations, native window controls, service connections and trusted registration. Plugin permissions and sandboxed frames stay in Milo. IDE does not depend on Workbench, frontend or domain plugins. The older `src/lib/` text-workspace facade is still distinct and remains consolidation work; relocation of the mature Milo implementation alone does not close IDE07–IDE14.
 
 ## App Shell
 
-Desktop renders seven regions with one or two side-by-side editor groups. The Primary Sidebar and Command Center open trusted editors. Each editor group owns its tab bar, active renderer and preview. The Status Bar shows the focused editor and its dirty state.
+Desktop renders seven regions with up to 32 editor groups in nested horizontal/vertical splits. The Primary Sidebar and Command Center open trusted editors. Each editor group owns its tab bar, active renderer and preview. The Status Bar shows the focused editor and its dirty state.
 
 ```text
 App Shell
@@ -27,7 +28,7 @@ App Shell
 │           └── Horizontal group
 │               ├── Center column
 │               │   └── Vertical group
-│               │       ├── Editor Area (optional horizontal editor split)
+│               │       ├── Editor Area (recursive editor splits)
 │               │       ├── Resizer
 │               │       └── Bottom Panel
 │               ├── Resizer
@@ -167,11 +168,11 @@ One shadcn-svelte Alert Dialog handles individual, bulk, group, owner and applic
 
 ### Groups and keyboard
 
-The group toolbar uses the shared non-wrapping Toolbar and ShellAction controls. An empty editor uses the shared EmptyState. The group toolbar has a dedicated **Split Editor Right** button when there is one group and a visible **Close Editor Group** button when there are two. Splitting opens the current resource in the right group as a separate instance when possible; a singleton remains unique and may instead be moved there. An explicitly created empty split remains available until populated or closed. A group that becomes empty after closing or moving its last tab is removed automatically, with focus transferred to a surviving group. At least one editor group always remains.
+The group toolbar uses the shared non-wrapping Toolbar and ShellAction controls. An empty editor uses the shared EmptyState. Each group toolbar has **Split Editor Right** and **Split Editor Down** controls and a **Close Editor Group** button when multiple groups exist. Splitting nests a new stable group beside the focused group. Splitting opens the current resource in the new group as a separate instance when possible; a singleton remains unique and may instead be moved there. An explicitly created empty split remains available until populated or closed. A group that becomes empty after closing or moving its last tab is removed automatically, with focus transferred to a surviving group. At least one editor group always remains.
 
-Drag tabs along or between tab bars, or onto the content area of another group where the host receives drag events. Moving preserves identity, pins and sessions. A moved preview becomes permanent if the destination already has a preview. The split resizer supports pointer and keyboard input; double-click resets it to 50/50.
+Drag tabs along or between tab bars, or onto the content area of another group where the host receives drag events. Moving preserves identity, pins and sessions. A moved preview becomes permanent if the destination already has a preview. Each split resizer supports pointer and keyboard input; double-click resets that split to equal shares. Nested split IDs and measured ratios belong to the editor workspace snapshot.
 
-**Merge Editor Groups** moves all tabs and sessions into the selected group without closing them. **Maximize Editor Group** temporarily hides the other group and divider without unmounting their content or modifying the saved split proportions. **Restore Editor Groups** restores the split. Focusing the other group also restores it. Closing or merging a group clears maximization.
+**Merge Editor Groups** moves all tabs and sessions into the selected group without closing them. **Maximize Editor Group** temporarily hides the other groups and dividers without unmounting their content or modifying the saved split proportions. **Restore Editor Groups** restores the split. Focusing the other group also restores it. Closing or merging a group clears maximization.
 
 | Shortcut | Operation |
 | --- | --- |
@@ -193,7 +194,7 @@ Palette mode starts with `>` and filters available commands immediately. Typing 
 
 ### Workspace storage
 
-The `milo.workbench` key stores version 3 and an `editor` object with `focusedGroupId` and ordered `groups`. Each group stores its ID, active tab ID and ordered tabs. Persisted tab fields are `id`, `ownerId`, `editorTypeId`, optional `resource`, `pinned` and `preview`. The current registry supplies labels and icons when restoring tabs. Validation drops duplicate IDs, missing editor registrations and unavailable resources. Empty secondary groups are not restored; if all groups are empty, one remains. Malformed or unsupported snapshots fall back to the default workspace. PaneForge persists pane geometry and visibility independently. Editor workspace writes are debounced and identical snapshots are skipped; approved window shutdown flushes the latest state before closing.
+The `milo.workbench` key stores version 3 and an `editor` object with `focusedGroupId`, ordered `groups`, and optional version-1 `layout` topology. Topology validates exact group membership, bounded depth and unique IDs before restoration. Existing flat editor snapshots have an implicit horizontal topology; no profile keys are deleted. Removed/unavailable groups are pruned from the restored tree, and surviving branch sizes and IDs are retained. Each group stores its ID, active tab ID and ordered tabs. Persisted tab fields are `id`, `ownerId`, `editorTypeId`, optional `resource`, `pinned` and `preview`. The current registry supplies labels and icons when restoring tabs. Validation drops duplicate IDs, missing editor registrations and unavailable resources. Empty secondary groups are not restored; if all groups are empty, one remains. Malformed or unsupported snapshots fall back to the default workspace. Shell PaneForge geometry and visibility persist independently; editor split ratios persist with their topology. Editor workspace writes are debounced and identical snapshots are skipped; approved window shutdown flushes the latest state before closing.
 
 The workspace snapshot contains metadata. Dirty state, drafts, renderer state, MRU history, maximization and close history stay in the current session. Durable preferences, including theme, are stored by Settings. API v1 plugin editors have transient state and open in a session after activation. Switching to another tab can still recreate a plugin iframe and lose local component state; group maximization alone keeps mounted renderers. No persistent iframe cache or SDK change is introduced.
 
