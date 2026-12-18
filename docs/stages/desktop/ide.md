@@ -68,15 +68,21 @@ found two stale presentation tests after the shared-tab migration. Their focus
 mock now models instance-scoped lookup, and source assertions follow EditorTabs.
 The old keyboard helper moved into UI and is consumed by EditorTabs, retaining
 its pure regression tests. Browser coverage verifies RTL and modified keys;
-17 presentation tests and the affected browser test passed. The replacement
-Linux run is recorded below after completion.
+17 presentation tests and the affected browser test passed. The next Linux run
+[50294187640](https://github.com/pavlith/milo/actions/runs/50294187640) passed
+frontend regressions and exposed a baseline Calendar manifest failure: its
+`calendar` icon was absent from the existing contribution icon allowlist. Only
+the two manifest icon values were changed to the supported `table` grid icon;
+`go test ./services/plugins -run '^TestFirstPartyLinuxManifests$' -count=1` passed.
+The final replacement Linux run is recorded below after completion.
 
 Objective limits: PaneForge 1.0.2 consumers must apply the supplied patch using
 their package manager; no install script mutates their dependencies. Monaco keeps
 its explicit page-global theme policy and large lazy chunks. Browser acceptance
 uses Chromium; interactive Linux/WebKitGTK, real plugin/AI workflows and physical
 contrast review are not substituted by the automated build. Android stays frozen.
-No Go/backend/plugin implementation or dependency versions were changed.
+No Go/backend/plugin implementation or dependency versions were changed; the
+only plugin metadata correction is the CI-required Calendar icon fix above.
 
 ## Implementation history
 

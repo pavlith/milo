@@ -28,7 +28,7 @@
                 "id": "pavlith.calendar.activity",
                 "title": "Calendar",
                 "titleKey": "calendar",
-                "icon": "calendar"
+                "icon": "table"
             }
         ],
         "views": [
@@ -46,7 +46,7 @@
                 "title": "Calendar",
                 "titleKey": "calendar",
                 "resource": true,
-                "icon": "calendar"
+                "icon": "table"
             }
         ],
         "actions": [
