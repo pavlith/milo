@@ -44,7 +44,7 @@ test("host and isolated documents load the shared theme", () => {
     assert.match(themeTokens(), /--background:\s*#ffffff/);
     assert.match(themeTokens(), /\.dark\s*\{/);
     assert.match(themeTokens(), /prefers-reduced-motion: reduce/);
-    assert.match(exportedSource("@milo-platform/theme/styles.css"), /@theme inline/);
+    assert.match(cssWithRelativeImports(new URL(import.meta.resolve("@milo-platform/theme/styles.css"))), /@theme inline/);
     assert.match(exportedSource("@milo-platform/theme/plugin.css"), /background: transparent/);
 });
 

@@ -56,7 +56,8 @@
         "./collapsible": "./src/components/collapsible/index.ts",
         "./scroll-area": "./src/components/scroll-area/index.ts",
         "./separator": "./src/components/separator/index.ts",
-        "./style-scope": "./src/internal/style-scope.ts"
+        "./style-scope": "./src/internal/style-scope.ts",
+        "./editor-tabs": "./src/composites/editor-tabs/index.ts"
     },
     "peerDependencies": {
         "svelte": "^5.0.0"

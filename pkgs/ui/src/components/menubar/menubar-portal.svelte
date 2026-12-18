@@ -8,7 +8,7 @@
 
 <MenubarPrimitive.Portal {...restProps}>
     {#if scope}
-        <div class={scope.className} style="display:contents;{scope.style()}">
+        <div class={scope.className} data-density={scope.density?.()} style="display:contents;{scope.style()}">
             {@render children?.()}
         </div>
     {:else}

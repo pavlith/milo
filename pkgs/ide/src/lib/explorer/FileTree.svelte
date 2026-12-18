@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { ChevronRight } from '@lucide/svelte';
+    import { InteractiveTree, type TreeNode } from '@milo-platform/view/tree';
+    import { writeResourceDrag, readResourceDrag, hasResourceDrag } from '../workbench/drag';
     import FileIcon from '../icons/FileIcon.svelte';
     import * as Context from '@milo-platform/ui/context-menu';
     import type { WorkbenchState } from '../workbench/state.svelte';
@@ -7,15 +8,35 @@
     let { bench }: { bench: WorkbenchState } = $props();
     const t = (key: string) => bench.prefs.t(key);
     const explorer = $derived(bench.explorer);
-    async function drop(event: DragEvent, folder: string) {
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.dataTransfer?.getData('application/x-molecule-settings')) return;
-        const dir = event.dataTransfer?.getData('application/x-molecule-folder');
-        const from = dir || event.dataTransfer?.getData('application/x-molecule-file');
-        if (!from) return;
-        await explorer.move(from, folder, !!dir);
+    type FileNode = TreeNode<Document>;
+    function nodes(prefix: string): FileNode[] {
+        return [
+            ...(explorer.children.folders.get(prefix) ?? []).map((dir) => ({
+                id: dir,
+                name: dir.slice(prefix.length),
+                isLeaf: false,
+                children: nodes(dir + '/'),
+            })),
+            ...(explorer.children.files.get(prefix) ?? []).map((file) => ({
+                id: file.path,
+                name: file.path.slice(prefix.length),
+                isLeaf: true,
+                data: file,
+            })),
+        ];
     }
+    const data = $derived(nodes(''));
+    function expanded(nodes: FileNode[]): string[] {
+        return nodes.flatMap((node) =>
+            node.isLeaf
+                ? []
+                : [
+                      ...(!explorer.collapsed.has(String(node.id)) ? [String(node.id)] : []),
+                      ...expanded(node.children ?? []),
+                  ]
+        );
+    }
+    const expandKeys = $derived(expanded(data));
 </script>
 
 {#snippet actions(path: string, file?: Document)}
@@ -53,94 +74,92 @@
         </Context.ContextMenuItem>
     </Context.ContextMenuContent>
 {/snippet}
-{#snippet tree(prefix: string)}
-    {#each explorer.children.folders.get(prefix) ?? [] as dir (dir)}
-        <details
-            open={!explorer.collapsed.has(dir)}
-            ontoggle={(event) => explorer.setFolder(dir, event.currentTarget.open)}
+{#if explorer.entry && !bench.files.length && !bench.folders.length}
+    <explorer.entry {bench} />
+{:else}
+    <div
+        role="group"
+        ondragover={(event) => {
+            if (hasResourceDrag(event)) event.preventDefault();
+        }}
+        ondrop={(event) => {
+            const resource = readResourceDrag(event, bench);
+            if (resource && !resource.settings) {
+                event.preventDefault();
+                void explorer.move(resource.path, '', !!resource.folder);
+            }
+        }}
+    >
+        <InteractiveTree
+            {data}
+            label={bench.workspace.name}
+            {expandKeys}
+            activeKey={bench.active?.path}
+            draggable
+            onExpand={(keys, item) => explorer.setFolder(String(item.id), keys.includes(item.id))}
+            onSelect={(item) => {
+                if (item.data) explorer.select(item.data);
+                else explorer.setFolder(String(item.id), explorer.collapsed.has(String(item.id)));
+            }}
+            onRename={(item) => {
+                void explorer.rename(String(item.id), !item.isLeaf);
+            }}
+            onDropRoot={(source) => {
+                void explorer.move(String(source.id), '', !source.isLeaf);
+            }}
+            onDropTree={(source, target) => {
+                const folder = target.isLeaf
+                    ? String(target.id).split('/').slice(0, -1).join('/')
+                    : String(target.id);
+                void explorer.move(String(source.id), folder, !source.isLeaf);
+            }}
         >
-            <summary
-                draggable="true"
-                ondragover={(event) => event.preventDefault()}
-                ondragstart={(event) =>
-                    event.dataTransfer?.setData('application/x-molecule-folder', dir)}
-                ondrop={(event) => drop(event, dir)}
-            >
+            {#snippet renderTitle(item)}
+                <FileIcon
+                    {bench}
+                    path={String(item.id)}
+                    language={item.data?.language}
+                    kind={item.isLeaf
+                        ? undefined
+                        : explorer.collapsed.has(String(item.id))
+                          ? 'folder'
+                          : 'folderExpanded'}
+                />
+                {item.name}{item.data && bench.dirty(item.data) ? ' •' : ''}
+            {/snippet}
+            {#snippet wrapRow(item, row)}
                 <Context.ContextMenu>
                     <Context.ContextMenuTrigger
-                        oncontextmenu={() => bench.events.emit('rightClick', dir)}
-                        class="flex items-center gap-2 py-1 pl-2"
+                        class="block"
+                        ondragstart={(event) =>
+                            writeResourceDrag(event, bench, {
+                                path: String(item.id),
+                                folder: !item.isLeaf,
+                            })}
+                        ondragover={(event) => {
+                            if (hasResourceDrag(event)) {
+                                event.preventDefault();
+                                event.stopPropagation();
+                            }
+                        }}
+                        ondrop={(event) => {
+                            const resource = readResourceDrag(event, bench);
+                            if (resource && !resource.settings) {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                const folder = item.isLeaf
+                                    ? String(item.id).split('/').slice(0, -1).join('/')
+                                    : String(item.id);
+                                void explorer.move(resource.path, folder, !!resource.folder);
+                            }
+                        }}
+                        oncontextmenu={() => bench.events.emit('rightClick', String(item.id))}
                     >
-                        <ChevronRight class="arrow" size={14} /><FileIcon
-                            {bench}
-                            path={dir}
-                            kind={explorer.collapsed.has(dir) ? 'folder' : 'folderExpanded'}
-                        />{dir.slice(prefix.length)}
+                        {@render row()}
                     </Context.ContextMenuTrigger>
-                    {@render actions(dir)}
+                    {@render actions(String(item.id), item.data)}
                 </Context.ContextMenu>
-            </summary>
-            {#if !explorer.collapsed.has(dir)}
-                <div class="ml-3 border-l border-border">{@render tree(dir + '/')}</div>
-            {/if}
-        </details>
-    {/each}
-    {#each explorer.children.files.get(prefix) ?? [] as file (file)}
-        <Context.ContextMenu>
-            <Context.ContextMenuTrigger oncontextmenu={() => bench.events.emit('rightClick', file.path)} class="block">
-                <button
-                    class="row pl-7"
-                    class:current={file === bench.active}
-                    onclick={() => explorer.select(file)}
-                    draggable="true"
-                    ondragstart={(event) =>
-                        event.dataTransfer?.setData('application/x-molecule-file', file.path)}
-                >
-                    <FileIcon {bench} path={file.path} language={file.language} />{file.path.slice(
-                        prefix.length
-                    )}{bench.dirty(file) ? ' •' : ''}
-                </button>
-            </Context.ContextMenuTrigger>
-            {@render actions(file.path, file)}
-        </Context.ContextMenu>
-    {/each}
-{/snippet}
-<div
-    role="group"
-    aria-label={bench.workspace.name}
-    ondragover={(event) => event.preventDefault()}
-    ondrop={(event) => drop(event, '')}
->
-    {#if explorer.entry && !bench.files.length && !bench.folders.length}<explorer.entry
-            {bench}
-        />{:else}{@render tree('')}{/if}
-</div>
-
-<style>
-    summary {
-        cursor: pointer;
-    }
-    summary {
-        list-style: none;
-    }
-    .row {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        min-width: 100%;
-        width: max-content;
-        height: 28px;
-        padding-right: 10px;
-    }
-    details[open] > summary :global(.arrow) {
-        transform: rotate(90deg);
-    }
-    .row:hover,
-    summary:hover {
-        background: var(--muted);
-    }
-    .current {
-        background: var(--accent);
-        color: var(--accent-foreground);
-    }
-</style>
+            {/snippet}
+        </InteractiveTree>
+    </div>
+{/if}

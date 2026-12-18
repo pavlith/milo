@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount, untrack } from 'svelte';
-    import { monaco, type Editors } from './monaco';
+    import { monaco, monacoThemePolicy, type Editors } from './monaco';
     import type { Group } from './group.svelte';
     import type { Document } from '../workspace/documents';
     let { editors, group }: { editors: Editors; group: Group } = $props();
@@ -15,6 +15,7 @@
             scrollBeyondLastLine: false,
             fontFamily: "'JetBrains Mono', 'DejaVu Sans Mono', monospace",
         });
+        monacoThemePolicy.refresh();
         editors.instances.set(group, instance);
         editors.bench.events.emit('mount', instance, group);
         instance.onDidFocusEditorText(() => editors.bench.editorState.focus(group));

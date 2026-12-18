@@ -3,7 +3,9 @@
     min-width: 0;
     overflow: hidden;
     background: var(--workbench-activity-bar, var(--background));
-    font-family: system-ui, sans-serif;
+    font-family: var(--milo-font-sans);
+    font-size: var(--milo-font-size);
+    line-height: var(--milo-leading-body);
     color: var(--foreground);
     outline: none;
 }
@@ -18,10 +20,10 @@
 }
 
 .ide .codicon-spin {
-    animation: lego-codicon-spin 2s linear infinite;
+    animation: ide-codicon-spin 2s linear infinite;
 }
 
-@keyframes lego-codicon-spin {
+@keyframes ide-codicon-spin {
     to {
         transform: rotate(360deg);
     }

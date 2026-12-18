@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { WorkbenchState } from '../workbench/state.svelte';
     import type { Document } from '../workspace/documents';
-    import PickerDialog from '../components/overlay/PickerDialog.svelte';
+    import { CommandPicker } from '@milo-platform/ui/command';
     let { bench }: { bench: WorkbenchState } = $props();
     let filter = $state('');
 
@@ -14,15 +14,17 @@
     }
 </script>
 
-<PickerDialog
+<CommandPicker
+    closeLabel={bench.prefs.t('editor.close')}
     bind:open={bench.quickOpen}
     bind:query={filter}
-    title="Search files by name"
-    inputLabel="File name"
-    listLabel="Files"
+    title={bench.prefs.t('picker.files.title')}
+    inputLabel={bench.prefs.t('picker.files.input')}
+    listLabel={bench.prefs.t('picker.files.list')}
     items={matches}
+    keyOf={(item) => item.path}
     select={open}
-    empty="No matching files"
+    empty={bench.prefs.t('picker.files.empty')}
 >
     {#snippet row(file)}<span class="truncate">{file.path}</span>{/snippet}
-</PickerDialog>
+</CommandPicker>

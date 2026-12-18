@@ -9,6 +9,7 @@
         ref = $bindable(null),
         title: dialogTitle,
         closeLabel,
+        closable = true,
         size = "md",
         requestClose,
         class: className,
@@ -17,6 +18,8 @@
     }: Omit<ComponentProps<typeof Dialog.Content>, "showCloseButton" | "title"> & {
         title: string;
         closeLabel: string;
+        /** Hide the header close action; Escape and outside dismissal remain controlled by Content props. */
+        closable?: boolean;
         size?: ModalSize;
         /** Controlled forms route header dismissal through their own lifecycle. */
         requestClose?: () => void;
@@ -34,8 +37,10 @@
     )}
 >
     <ModalHeader>
-        {#snippet title()}<Dialog.Title tabindex={-1} class="text-sm font-semibold">{dialogTitle}</Dialog.Title>{/snippet}
-        {#snippet actions()}<Dialog.Close label={closeLabel} {requestClose} />{/snippet}
+        {#snippet title()}<Dialog.Title tabindex={-1} class="text-sm font-semibold">
+                {dialogTitle}
+            </Dialog.Title>{/snippet}
+        {#snippet actions()}{#if closable}<Dialog.Close label={closeLabel} {requestClose} />{/if}{/snippet}
     </ModalHeader>
     {@render children()}
 </Dialog.Content>

@@ -4,7 +4,7 @@
     import { Button } from '@milo-platform/ui/button';
     import { Input } from '@milo-platform/ui/input';
     import type { Dialogs } from '../dialogs.svelte';
-    let { dialogs }: { dialogs: Dialogs } = $props();
+    let { dialogs, t }: { t: (key: string) => string; dialogs: Dialogs } = $props();
     let value = $state('');
     let input = $state<HTMLInputElement>()!;
 </script>
@@ -13,6 +13,7 @@
     {@const request = dialogs.current}
     {#key request}
         <Modal
+            closeLabel={t('editor.close')}
             open
             title={request.title}
             onclose={() => {
@@ -38,9 +39,11 @@
                 {/if}
                 <Dialog.Footer>
                     <Button type="button" variant="outline" onclick={() => dialogs.finish(null)}>
-                        Cancel
+                        {t('dialog.cancel')}
                     </Button>
-                    <Button type="submit">{request.initial === undefined ? 'Confirm' : 'OK'}</Button>
+                    <Button type="submit">
+                        {t(request.initial === undefined ? 'dialog.confirm' : 'dialog.ok')}
+                    </Button>
                 </Dialog.Footer>
             </form>
         </Modal>

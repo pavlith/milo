@@ -4,7 +4,7 @@
     import QuickAccess from '../monaco/QuickAccess.svelte';
     import QuickOpen from './QuickOpen.svelte';
     import * as Menu from '@milo-platform/ui/menubar';
-    import PickerDialog from '../components/overlay/PickerDialog.svelte';
+    import { CommandPicker } from '@milo-platform/ui/command';
     import type { WorkbenchState } from '../workbench/state.svelte';
 
     let picker: HTMLInputElement;
@@ -69,10 +69,7 @@
                 <Menu.SubContent>{@render entries(item.children)}</Menu.SubContent>
             </Menu.Sub>
         {:else}
-            <Menu.Item
-                disabled={item.disabled}
-                onSelect={() => bench.commands.run(item)}
-            >
+            <Menu.Item disabled={item.disabled} onSelect={() => bench.commands.run(item)}>
                 {item.title}<Menu.Shortcut>{bench.commands.keybindings.shortcut(item)}</Menu.Shortcut>
             </Menu.Item>
         {/if}
@@ -90,16 +87,22 @@
         {/each}
     </Menu.Root>
 {/if}
-<PickerDialog
+<CommandPicker
+    closeLabel={t('editor.close')}
     bind:open={bench.palette}
     bind:query={filter}
     title={t('menu.commandPalette')}
     items={matches}
+    keyOf={(item) => item.id}
     select={(item) => bench.commands.run(item)}
-    empty="No matching commands"
+    empty={t('picker.commands.empty')}
 >
     {#snippet row(item)}{item.title}<kbd>{bench.commands.keybindings.shortcut(item)}</kbd>{/snippet}
-</PickerDialog>
+</CommandPicker>
 <QuickOpen {bench} />
 
-<QuickAccess access={bench.quickAccess} onerror={(message) => bench.notify(message)} />
+<QuickAccess
+    closeLabel={t('editor.close')}
+    access={bench.quickAccess}
+    onerror={(message) => bench.notify(message)}
+/>

@@ -175,3 +175,41 @@ A disposed runtime cannot be mounted again. Global event buses and controller ad
 ## API первой версии
 
 Используйте именованные экспорты из `@pavlith/ide`: `createWorkbench`, `WorkbenchRuntime`, `WorkbenchAPI`, `WorkbenchState`, `useWorkbench`, `Events`, `EditorState`, `DiagnosticsState`, `Command`, `Extension`, `Document`, `Workspace`, `ColorTheme` и `ThemeSource`. Контракты принадлежат функциональным модулям. Старые контроллеры, модели Molecule и глобальные события удалены; отдельного контейнера сервисов больше нет.
+
+## Theme selection and Monaco ownership
+
+`settings.theme` selects the shell; `settings.editorTheme` selects a separate editor
+palette, or follows the shell when empty. `system` tracks the system light/dark
+preference. `settings.density` accepts `compact`, `comfortable` or `touch`.
+JSON themes load on demand. Custom trusted contributions can supply a `ColorTheme`
+with an optional `load(signal)` returning colors/rules; registration cleanup aborts
+stale requests. Headless callers can await `bench.themes.loadSelected()`.
+
+Monaco has a page-global theme. The last focused IDE owns its palette; changing an
+inactive IDE's settings does not steal ownership. Disposing the active participant
+restores a live participant's palette. Shell colors remain scoped. This policy
+covers IDEs sharing this module; external direct Monaco theme calls require host
+coordination. [Theme stage and verification](../../docs/stages/desktop/ide.md#ide05--theme-foundation-in-progress)
+
+User themes can be imported and removed in Settings. Supply host storage to retain
+them between sessions:
+
+```ts
+const app = createWorkbench({
+    name: 'Example', files: [],
+    themeStorage: {
+        initial: savedThemeSnapshot, // undefined, or a validated version-1 snapshot
+        save: (snapshot, signal) => host.saveThemesAtomically(snapshot, signal),
+    },
+});
+```
+
+The host loads `initial` before creating the runtime and atomically replaces the
+snapshot before resolving `save`. A failed write must retain prior durable data.
+Without `save`, imported themes last for this session; the UI states this explicitly.
+Unknown snapshot versions fail before writes. Imports accept strict JSON with HEX
+colors and scoped foreground/font-style rules; external includes, JSONC and remote
+loaders are unsupported. The limits are 2 MiB per file, 64 themes and 8 MiB per
+snapshot. The API also exposes `userThemes.import(json, fallbackName)` and
+`userThemes.remove(id)`. Import does not change selection through the API; Settings
+selects the imported shell theme. Removing a selected theme resets its selection.

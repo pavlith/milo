@@ -31,7 +31,8 @@
         bind:value={search.query}
         bind:replacement={search.replacement}
         showReplace={search.showReplace}
-        label="Search in files"
+        label={t('sidebar.search.title')}
+        clearLabel={t('toolbar.clearAll')}
         replaceLabel={t('sidebar.replace.placement')}
         onreplace={() => {
             if (bench.matches.length && !bench.changing) void replace();

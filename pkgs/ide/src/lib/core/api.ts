@@ -29,9 +29,9 @@ export function createWorkbenchAPI(bench: WorkbenchState) {
         dialogs: bench.dialogs,
         settings: createSettings(bench),
         colorTheme: bench.themes,
+        userThemes: bench.userThemes,
         iconTheme: bench.icons,
         i18n: createLocaleService(bench),
     };
 }
 export type WorkbenchAPI = ReturnType<typeof createWorkbenchAPI>;
-

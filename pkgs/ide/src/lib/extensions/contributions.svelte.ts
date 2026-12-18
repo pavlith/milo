@@ -133,10 +133,11 @@ export class Contributions {
                 });
             }
             for (const theme of ext.contributes?.themes ?? []) {
-                if (bench.themes.registry.get(theme.id) === theme) continue;
-                register(bench.themes.registry, theme);
+                if (bench.themes.isRegistered(theme)) continue;
+                scope.add(bench.themes.registerTheme(theme));
                 scope.add(() => {
                     if (bench.prefs.theme === theme.id) bench.prefs.theme = 'vs-dark';
+                    if (bench.prefs.editorTheme === theme.id) bench.prefs.editorTheme = '';
                 });
             }
             for (const theme of ext.contributes?.iconThemes ?? []) {

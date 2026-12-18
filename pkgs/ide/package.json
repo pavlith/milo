@@ -31,7 +31,8 @@
         "tailwind-merge": "^3.7.3",
         "tailwind-variants": "^4.1.0",
         "@milo-platform/ui": "workspace:*",
-        "@milo-platform/theme": "workspace:*"
+        "@milo-platform/theme": "workspace:*",
+        "@milo-platform/view": "workspace:*"
     },
     "devDependencies": {
         "@sveltejs/vite-plugin-svelte": "catalog:",

@@ -1,8 +1,12 @@
 <script lang="ts">
-    import PickerDialog from '../components/overlay/PickerDialog.svelte';
+    import { CommandPicker } from '@milo-platform/ui/command';
     import type { QuickAccess, QuickAccessItem } from './quick-access.svelte';
 
-    let { access, onerror }: { access: QuickAccess; onerror: (message: string) => void } = $props();
+    let {
+        access,
+        onerror,
+        closeLabel,
+    }: { closeLabel: string; access: QuickAccess; onerror: (message: string) => void } = $props();
     async function select(item: QuickAccessItem) {
         access.close();
         try {
@@ -15,16 +19,18 @@
 
 {#if access.active}
     {#key access.active}
-        <PickerDialog
+        <CommandPicker
+            {closeLabel}
             open
             bind:query={access.query}
             title={access.active.label}
             items={access.items}
+            keyOf={(item) => item.id}
             {select}
             resetOnOpen={false}
             onclose={() => access.close()}
         >
             {#snippet row(item)}{item.label}{/snippet}
-        </PickerDialog>
+        </CommandPicker>
     {/key}
 {/if}

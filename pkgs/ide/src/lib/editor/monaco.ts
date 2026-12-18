@@ -1,3 +1,4 @@
+import { MonacoThemePolicy } from './theme-policy';
 import * as monaco from 'monaco-editor';
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
 import JsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker';
@@ -29,6 +30,11 @@ if (typeof self !== 'undefined')
             }
         },
     };
+
+export const monacoThemePolicy = new MonacoThemePolicy((name, data) => {
+    monaco.editor.defineTheme(name, data);
+    monaco.editor.setTheme(name);
+});
 
 let sequence = 0;
 export class Editors {

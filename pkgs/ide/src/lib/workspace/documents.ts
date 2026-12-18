@@ -12,6 +12,7 @@ export interface Workspace {
     save?: (file: Document) => Promise<void> | void;
     extensions?: Extension[];
     defaultLocale?: string;
+    themeStorage?: import('../settings/user-themes.svelte').ThemeStorage;
     settings?: Partial<import('../settings/preferences.svelte').Settings>;
 
     beforeLoad?: (api: WorkbenchAPI) => void;

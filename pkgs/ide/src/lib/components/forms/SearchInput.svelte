@@ -1,33 +1,38 @@
 <script lang="ts">
+    import { SearchInput as SharedSearchInput } from '@milo-platform/ui/search-input';
     import { Input } from '@milo-platform/ui/input';
     let {
         value = $bindable(''),
         replacement = $bindable(''),
         showReplace = false,
-        label = 'Search',
-        replaceLabel = 'Replace',
+        label,
+        clearLabel,
+        replaceLabel,
         onsearch,
         onreplace,
     }: {
         value?: string;
         replacement?: string;
         showReplace?: boolean;
-        label?: string;
+        label: string;
+        clearLabel: string;
         replaceLabel?: string;
         onsearch?: (query: string) => void;
         onreplace?: (query: string, replace: string) => void;
     } = $props();
-    let input = $state<HTMLInputElement>()!;
+    let input = $state<HTMLInputElement | null>(null);
     export function focus() {
         input?.focus();
     }
 </script>
 
-<Input
+<SharedSearchInput
     bind:ref={input}
-    bind:value
-    placeholder={label}
-    aria-label={label}
+    {value}
+    {label}
+    {clearLabel}
+    maxlength={undefined}
+    change={(next) => (value = next)}
     onkeydown={(e) => {
         if (e.key === 'Enter' && !e.isComposing) onsearch?.(value);
     }}

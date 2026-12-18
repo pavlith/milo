@@ -11,6 +11,7 @@ import { Dialogs } from './dialogs.svelte';
 import { parseSettings } from '../settings/settings';
 import { Layout } from './layout.svelte';
 import { Notifications } from './notifications.svelte';
+import { UserThemes } from '../settings/user-themes.svelte';
 import { Themes } from '../settings/themes.svelte';
 import { Commands } from '../commands/registry.svelte';
 import { Explorer } from '../explorer/state.svelte';
@@ -102,6 +103,7 @@ export class WorkbenchState {
     prefs = new Preferences((previous, next) => this.events.emit('locale', previous, next));
     icons = new IconThemes(this.prefs);
     themes = new Themes(this.prefs, this.events);
+    readonly userThemes: UserThemes;
     extensions = new Contributions();
     editorEntry = $state.raw<import('svelte').Component<{ bench: WorkbenchState }>>();
     defaultActions = $state.raw<import('../extensions/contributions.svelte').Command[]>([]);
@@ -131,12 +133,15 @@ export class WorkbenchState {
         this.prefs.locale = workspace.defaultLocale ?? 'en';
         this.prefs.update(workspace.settings ?? {});
         this.storage = new WorkspaceFiles(workspace);
+        this.userThemes = new UserThemes(this.themes, this.prefs, this.lifetime.signal, workspace.themeStorage);
         this.api = createWorkbenchAPI(this);
         this.lifetime.add(() => this.events.dispose());
         this.lifetime.add(() => this.diagnostics.clear());
         this.lifetime.add(() => this.quickAccess.dispose());
         this.lifetime.add(() => this.dialogs.dispose());
+        this.lifetime.add(() => this.themes.dispose());
         this.lifetime.add(() => this.extensions.dispose());
+        this.lifetime.add(() => this.userThemes.dispose());
         if (this.files.length) this.open(this.files[0]);
     }
     /** Release instance-owned registrations, including those created before mounting. */

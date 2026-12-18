@@ -56,3 +56,13 @@ Mail's shared composer uses FormField, Toolbar and feedback; the shared message 
 Contacts and Mail use `ObjectSearchBox` for asynchronous pickers. It composes the canonical `SearchInput` when given a localized `clearLabel` and passes an abort signal to caller-owned queries. Contacts shares its editing, comparison and directory views across platforms. Desktop navigation uses `NavigationItem` and Workbench resource tabs, while the Android destination uses touch filters and action sheets.
 
 Stage A covers the shared theme, collections, selection, filtering, view options, navigation and typed presentation. Rich editing now has a separate foundation in the editor package; media, calendar, kanban and gantt can become separate packages when their consumers need them. The current task board lives in `@milo-platform/view/board`. [Stage A audit](stages/plugins/contact.md)
+
+`@milo-platform/view/tree` also exports `InteractiveTree`, `TreeNode` and `TreeKey` for interactive resource hierarchies. It composes TreeView with keyboard navigation, selection, lazy loading, scoped internal drag/drop and caller-provided title/menu snippets. Hosts own persistence, rename dialogs and external resource transfers. [IDE consolidation](stages/desktop/ide.md)
+
+`@milo-platform/ui/toolbar` exports `ActionBar` and `ActionBarItem` alongside Toolbar. Toolbar enables action navigation with `keyboard` and accepts `orientation`. `@milo-platform/ui/command` exports the generic `CommandPicker`; hosts provide filtered items, stable keys, localized labels and selection callbacks.
+
+`@milo-platform/ui/editor-tabs` exports `EditorTabs` and `EditorToolbar`. Hosts provide stable item keys, localized labels, content and tab-menu snippets, and selection/close/drag callbacks. The composition retains a single content region across tab selection; editor/session state remains caller-owned. IDE no longer exports its unused List/Item adapters; use View ListView/ListItem or UI CommandPicker.
+
+`@milo-platform/theme/registry` exports `ThemeRegistry`, `ThemeDescriptor` and `ThemeLoader`. Registrations return owner disposers; `load` deduplicates requests and rejects stale completions after removal/update. IDE contributes synchronous metadata and lazy JSON loaders through this shared catalog. A host may inject an empty reactive Map; Theme itself has no Svelte or Monaco dependency.
+
+IDE user themes use the host-supplied `Workspace.themeStorage` contract for versioned snapshots and atomic saving. Settings composes View lists and shared controls; theme data stays independent of Wails/native bindings. [Import, persistence and verification](stages/desktop/ide.md#user-theme-import-and-persistence)

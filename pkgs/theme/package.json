@@ -11,7 +11,8 @@
         "./mappings.css": "./src/styles/mappings.css",
         "./foundation.css": "./src/tokens/foundation.css",
         "./density.css": "./src/tokens/density.css",
-        "./resolver": "./src/resolver.ts"
+        "./resolver": "./src/resolver.ts",
+        "./registry": "./src/registry.ts"
     },
     "files": [
         "src",

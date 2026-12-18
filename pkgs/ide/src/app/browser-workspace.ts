@@ -16,6 +16,8 @@ export function browserWorkspace(storage: Storage): Workspace {
     }
 
     const settingsKey = storageKey + ':settings';
+    const themesKey = storageKey + ':themes';
+    const storedThemes = storage.getItem(themesKey);
     return {
         beforeLoad(api) {
             api.settings.onChangeSettings((settings) =>
@@ -23,8 +25,12 @@ export function browserWorkspace(storage: Storage): Workspace {
             );
             api.panel.appendOutput('Workspace ready');
         },
+        themeStorage: {
+            initial: storedThemes === null ? undefined : JSON.parse(storedThemes),
+            save: (snapshot) => storage.setItem(themesKey, JSON.stringify(snapshot)),
+        },
         settings: JSON.parse(storage.getItem(settingsKey) ?? '{}'),
-        name: 'Lego IDE',
+        name: 'Milo IDE',
         ...snapshot,
         save(file) {
             persist({

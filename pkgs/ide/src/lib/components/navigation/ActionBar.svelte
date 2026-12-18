@@ -1,6 +1,5 @@
 <script lang="ts">
-    import Toolbar from '../layout/Toolbar.svelte';
-    import { Button } from '@milo-platform/ui/button';
+    import { ActionBar } from '@milo-platform/ui/toolbar';
     import type { Command } from '../../extensions/contributions.svelte';
     import type { WorkbenchState } from '../../workbench/state.svelte';
     let {
@@ -16,19 +15,12 @@
     } = $props();
 </script>
 
-<Toolbar {label}>
-    {#each items as item (item.id)}
-        <Button
-            size="sm"
-            variant="ghost"
-            disabled={item.disabled}
-            title={bench.commands.keybindings.shortcut(item)}
-            onclick={() => {
-                onaction?.(item);
-                void bench.commands.run(item);
-            }}
-        >
-            {item.title}
-        </Button>
-    {/each}
-</Toolbar>
+<ActionBar
+    {items}
+    {label}
+    shortcut={(item) => bench.commands.keybindings.shortcut(item)}
+    execute={(item) => {
+        onaction?.(item);
+        return bench.commands.run(item);
+    }}
+/>

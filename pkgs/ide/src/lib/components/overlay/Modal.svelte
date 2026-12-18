@@ -1,9 +1,11 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
+    import ModalDialog from '@milo-platform/ui/modal-dialog';
     import * as Dialog from '@milo-platform/ui/dialog';
     let {
         open = $bindable(false),
         title,
+        closeLabel,
         children,
         footer,
         onclose,
@@ -12,6 +14,7 @@
     }: {
         open?: boolean;
         title: string;
+        closeLabel: string;
         children: Snippet;
         footer?: Snippet;
         onclose?: () => void;
@@ -27,9 +30,12 @@
         if (!value) onclose?.();
     }}
 >
-    <Dialog.Content showCloseButton={closable} onOpenAutoFocus={onfocusopen}>
-        <Dialog.Title class="break-words">{title}</Dialog.Title>
-        {@render children()}
-        {#if footer}<Dialog.Footer>{@render footer()}</Dialog.Footer>{/if}
-    </Dialog.Content>
+    <ModalDialog {title} {closeLabel} {closable} onOpenAutoFocus={onfocusopen}>
+        <div class="min-h-0 overflow-auto p-4">
+            {@render children()}
+        </div>
+        {#if footer}<Dialog.Footer class="border-t border-border p-4">
+                {@render footer()}
+            </Dialog.Footer>{/if}
+    </ModalDialog>
 </Dialog.Root>

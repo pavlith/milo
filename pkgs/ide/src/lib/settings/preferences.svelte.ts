@@ -1,3 +1,5 @@
+import { normalizeDensity, type Density } from '@milo-platform/theme/appearance';
+import ru from '../../../assets/locales/ru.json';
 import en from '../../../assets/locales/en.json';
 import zh from '../../../assets/locales/zh-CN.json';
 import ko from '../../../assets/locales/ko-KR.json';
@@ -10,11 +12,13 @@ export interface Locale {
     inherit?: string;
     source: Record<string, string>;
 }
-export const locales: Locale[] = [en, zh, ko];
+export const locales: Locale[] = [en, ru, zh, ko];
 export interface Settings {
     [key: string]: unknown;
     iconTheme: string;
     theme: string;
+    editorTheme: string;
+    density: Density;
     locale: string;
     fontSize: number;
     minimap: boolean;
@@ -33,6 +37,8 @@ export class Preferences {
             ...this.extra,
             iconTheme: this.iconTheme,
             theme,
+            editorTheme: this.editorTheme,
+            density: this.density,
             locale,
             fontSize,
             minimap,
@@ -66,11 +72,16 @@ export class Preferences {
         if (typeof next.fontSize === 'number' && Number.isFinite(next.fontSize))
             this.fontSize = Math.max(10, Math.min(32, Math.round(next.fontSize)));
         if (typeof next.iconTheme === 'string' && next.iconTheme) this.iconTheme = next.iconTheme;
+        if (typeof next.editorTheme === 'string') this.editorTheme = next.editorTheme;
+        const density = normalizeDensity(next.density);
+        if (density) this.density = density;
         if (typeof next.theme === 'string' && next.theme) this.theme = next.theme;
         if (typeof next.locale === 'string' && next.locale) this.locale = next.locale;
     }
     iconTheme = $state('vs-minimal');
     theme = $state('vs-dark');
+    editorTheme = $state('');
+    density = $state<Density>('compact');
     constructor(private onLocale?: (previous: string, next: string) => void) {}
     private language = $state('en');
     get locale() {

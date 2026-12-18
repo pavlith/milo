@@ -61,3 +61,5 @@ export {
     KeybindingWeight,
     type IMonacoService,
 } from './monaco';
+
+export { UserThemes, UserThemeError, parseUserThemeFile, type ThemeStorage, type UserThemeSnapshot } from './settings/user-themes.svelte';

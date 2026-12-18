@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onMount, untrack } from 'svelte';
+    import { onMount, onDestroy, untrack } from 'svelte';
     import { provideUIStyleScope } from '@milo-platform/ui/style-scope';
     import { Atom, PanelBottom, Save, Settings } from '@lucide/svelte';
     import { initializeExtensions } from '../extensions/initialize';
@@ -9,7 +9,7 @@
     import { Button } from '@milo-platform/ui/button';
     import Renderer from '../layout/renderer.svelte';
     import { editorRegionId, projectWorkbenchLayout } from '../layout/projection';
-    import { Editors, monaco } from '../editor/monaco';
+    import { Editors, monacoThemePolicy } from '../editor/monaco';
     import { provideWorkbench } from '../core/context';
     import type { WorkbenchState } from './state.svelte';
     import EditorGroup from '../editor/EditorGroup.svelte';
@@ -25,6 +25,8 @@
         if (bench.lifetime.disposed) throw Error('Workbench has been disposed');
         return bench;
     }));
+    const editorTheme = monacoThemePolicy.register();
+    onDestroy(() => editorTheme.dispose());
     const t = (key: string) => bench.prefs.t(key);
     let container: HTMLElement;
     const renderTree = $derived(projectWorkbenchLayout(
@@ -35,7 +37,7 @@
     ));
 
     provideWorkbench(editors.bench.api);
-    provideUIStyleScope({ className: 'ide', style: () => bench.themes.variables });
+    provideUIStyleScope({ className: 'ide', style: () => bench.themes.variables, density: () => bench.prefs.density });
     untrack(() => {
         bench.editors = editors;
         bench.workspace.beforeLoad?.(bench.api);
@@ -43,11 +45,13 @@
     });
     onMount(() => {
         const listener = editors.listen();
+        const stopSystemTheme = bench.themes.observeSystem(window.matchMedia('(prefers-color-scheme: dark)'));
         bench.container = container;
         bench.extensions.initialized = true;
         if (document.activeElement === document.body) container.focus({ preventScroll: true });
         bench.events.emit('ready', container);
         return () => {
+            stopSystemTheme();
             listener.dispose();
             bench.disposeRegistrations();
             editors.dispose();
@@ -75,10 +79,14 @@
     $effect(() => {
         const theme = bench.themes.getColorTheme();
         untrack(() => bench.events.emit('theme', theme));
-        if (theme.colors || theme.rules) {
-            monaco.editor.defineTheme(theme.id, getThemeData(theme));
-        }
-        monaco.editor.setTheme(theme.colors || theme.rules ? theme.id : theme.uiTheme);
+    });
+    $effect(() => {
+        void bench.themes.loadSelected().catch(error => {
+            if (!bench.lifetime.disposed && error?.name !== 'AbortError') bench.notify(String(error));
+        });
+    });
+    $effect(() => {
+        editorTheme.update(getThemeData(bench.themes.getEditorTheme()));
     });
     $effect(() => {
         const id = bench.view;
@@ -115,7 +123,9 @@
 <section
     bind:this={container}
     style={bench.themes.variables}
-    class="ide flex h-full flex-col text-[13px]"
+    data-density={bench.prefs.density}
+    onfocusin={() => editorTheme.activate()}
+    class="ide flex h-full flex-col"
     role="application"
     tabindex="-1"
     aria-label={bench.workspace.name}
@@ -164,4 +174,4 @@
     </div>
     {#if bench.prefs.status}<StatusBar {bench} />{/if}
 </section>
-<DialogHost dialogs={bench.dialogs} />
+<DialogHost {t} dialogs={bench.dialogs} />

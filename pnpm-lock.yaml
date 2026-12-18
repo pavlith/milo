@@ -384,6 +384,9 @@ importers:
       '@milo-platform/ui':
         specifier: workspace:*
         version: link:../ui
+      '@milo-platform/view':
+        specifier: workspace:*
+        version: link:../view
       clsx:
         specifier: ^2.1.1
         version: 2.1.1

@@ -1,5 +1,5 @@
 import type { editor } from 'monaco-editor';
-import { builtInThemes, type ColorTheme } from './themes.svelte';
+import type { ColorTheme } from './themes.svelte';
 
 /** VS Code-style theme input, normalized by getThemeData. */
 export interface ThemeSource {
@@ -8,7 +8,11 @@ export interface ThemeSource {
     uiTheme?: string;
     type?: 'dark' | 'light' | 'hc';
     colors?: Record<string, string>;
-    tokenColors?: { name?: string; scope?: string | string[]; settings?: { foreground?: string; fontStyle?: string } }[];
+    tokenColors?: {
+        name?: string;
+        scope?: string | string[];
+        settings?: { foreground?: string; fontStyle?: string };
+    }[];
 }
 
 const hex = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i;
@@ -29,13 +33,10 @@ export function getThemeData(theme: ThemeSource | ColorTheme): editor.IStandalon
               : 'type' in theme && theme.type === 'hc'
                 ? 'hc-black'
                 : 'vs-dark';
-    const fallbackId = base === 'vs' ? 'lightVS' : base === 'hc-black' ? 'hcBlack' : 'darkVS';
-    const fallback =
-        base === 'hc-light' ? undefined : builtInThemes.find((item) => item.id === fallbackId);
     const colors = Object.fromEntries(
-        Object.entries({ ...fallback?.colors, ...theme.colors }).filter(([, color]) => hex.test(color))
+        Object.entries({ ...theme.colors }).filter(([, color]) => hex.test(color))
     );
-    const rules: editor.ITokenThemeRule[] = [...(fallback?.rules ?? [])];
+    const rules: editor.ITokenThemeRule[] = [];
     if ('rules' in theme && theme.rules) rules.push(...theme.rules);
     if ('tokenColors' in theme) {
         for (const tokenColor of theme.tokenColors ?? []) {

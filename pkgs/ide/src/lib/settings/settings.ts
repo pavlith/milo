@@ -1,3 +1,4 @@
+import { normalizeDensity } from '@milo-platform/theme/appearance';
 import type { WorkbenchState } from '../workbench/state.svelte';
 import type { Settings } from './preferences.svelte';
 
@@ -32,6 +33,10 @@ export function parseSettings(text: string, bench: WorkbenchState) {
         throw Error('Unknown icon theme');
     if (result.theme !== undefined && !bench.themes.getThemeById(result.theme))
         throw Error('Unknown theme');
+    if (result.editorTheme && !bench.themes.getThemeById(result.editorTheme))
+        throw Error('Unknown editor theme');
+    if (result.density !== undefined && !normalizeDensity(result.density))
+        throw Error('Unknown density');
     if (result.locale !== undefined && !bench.prefs.packs.has(result.locale))
         throw Error('Unknown language');
     if (
