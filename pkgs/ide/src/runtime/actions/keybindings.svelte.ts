@@ -1,5 +1,5 @@
 import { SvelteMap } from 'svelte/reactivity';
-import type { Command } from '../extensions/contributions.svelte';
+export interface KeybindingCommand { id: string; shortcut?: string; }
 
 export interface KeyStroke {
     ctrlKey: boolean;
@@ -19,11 +19,12 @@ function parse(part: string): KeyStroke {
         key,
     };
 }
-export class Keybindings {
+export class Keybindings<T extends KeybindingCommand> {
     private overrides = new SvelteMap<string, string>();
     private prefix = '';
     private expires = 0;
-    constructor(private items: () => Command[]) {}
+    private readonly items: () => T[];
+    constructor(items: () => T[]) { this.items = items; }
     set(id: string, shortcut: string) {
         this.overrides.set(id, shortcut);
     }
@@ -32,7 +33,7 @@ export class Keybindings {
         else this.overrides.clear();
         this.prefix = '';
     }
-    shortcut(item: Command) {
+    shortcut(item: T) {
         return this.overrides.get(item.id) ?? item.shortcut ?? '';
     }
     queryGlobalKeybinding(id: string) {

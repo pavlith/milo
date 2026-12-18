@@ -1,5 +1,5 @@
 import { createWorkbench } from './lib';
-import { browserWorkspace } from './app/browser-workspace';
+import { browserWorkspace } from './lib/provider/browser-workspace';
 import './lib/styles.css';
 
 const app = createWorkbench(browserWorkspace(window.localStorage));

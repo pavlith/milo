@@ -11,7 +11,7 @@
         for (const issue of bench.problems) {
             if (![issue.message, issue.path, issue.severity].some((s) => s.toLowerCase().includes(text)))
                 continue;
-            const key = issue.file === bench.settingsFile ? 'Preferences / settings.json' : issue.path;
+            const key = issue.file === bench.settingsFile ? bench.prefs.t('settings.resourceTitle') : issue.path;
             const entries = result.get(key) ?? [];
             entries.push(issue);
             result.set(key, entries);
@@ -22,8 +22,8 @@
 
 <Input
     class="mb-2 max-w-sm"
-    aria-label="Filter diagnostics"
-    placeholder="Filter diagnostics"
+    aria-label={bench.prefs.t('panel.problems.filter')}
+    placeholder={bench.prefs.t('panel.problems.filter')}
     bind:value={filter}
 />
 {#each groups as [path, issues] (path)}

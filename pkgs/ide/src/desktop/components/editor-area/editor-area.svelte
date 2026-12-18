@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { onMount } from "svelte";
+    import { focusActiveEditor } from "./focus";
     import Renderer from "@pavlith/ide/layout/renderer";
     import { editorTopology } from "@pavlith/ide/runtime/editors/topology";
     import type { EditorManager } from "@pavlith/ide/runtime/editors/manager";
@@ -13,6 +15,7 @@
     } = $props();
     const { translate: t } = useWorkbenchPresentation();
     let dragging = $state<string>();
+    onMount(() => { void focusActiveEditor(manager, true); });
     const topology = $derived(editorTopology(workspace.groups, workspace.layout));
 </script>
 

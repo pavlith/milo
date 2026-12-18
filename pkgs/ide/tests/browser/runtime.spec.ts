@@ -5,6 +5,9 @@ test('standalone runtime renders nested groups, measured sizes and mounted maxim
     const first = page.getByRole('region', { name: 'Runtime one' });
     const second = page.getByRole('region', { name: 'Runtime two' });
     await expect(first.locator('[data-editor-group]')).toHaveCount(1);
+    await expect(first.getByRole('tab', { name: 'Draft', exact: true })).toBeFocused();
+    await second.getByRole('button', { name: 'Focus editor', exact: true }).click();
+    await expect(second.getByRole('tab', { name: 'Draft', exact: true })).toBeFocused();
     await first.getByRole('button', { name: 'Split right', exact: true }).click();
     await first.getByRole('button', { name: 'Split down', exact: true }).click();
     await expect(first.locator('[data-editor-group]')).toHaveCount(3);

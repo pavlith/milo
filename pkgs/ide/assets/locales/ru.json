@@ -149,6 +149,11 @@
         "workspace.saved": "Сохранён {0}",
         "workspace.saveFailed": "Не удалось сохранить: {0}",
         "workspace.busy": "Выполняется операция с рабочей областью. Дождитесь её завершения.",
-        "editor.position": "Стр {0}, стлб {1}"
+        "editor.position": "Стр {0}, стлб {1}",
+        "panel.problems.filter": "Фильтр проблем",
+        "sidebar.closeSettings": "Закрыть настройки",
+        "sidebar.view": "Представление",
+        "sidebar.search.invalidExpression": "Некорректное выражение",
+        "settings.resourceTitle": "Настройки / settings.json"
     }
 }

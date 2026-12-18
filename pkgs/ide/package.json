@@ -30,7 +30,7 @@
         "check": "svelte-check --tsconfig ./tsconfig.json",
         "test": "vitest run",
         "test:browser": "playwright test",
-        "prepack": "svelte-package -i src -o dist"
+        "prepack": "svelte-package -i src -o dist && node package.mjs"
     },
     "dependencies": {
         "@lucide/svelte": "catalog:",
@@ -60,16 +60,121 @@
     "license": "MIT",
     "description": "Embeddable Svelte 5 IDE with Monaco",
     "files": [
-        "src/lib",
-        "assets",
-        "src/runtime",
-        "src/desktop",
-        "src/shared",
         "dist",
+        "assets",
         "LICENSE",
-        "NOTICE"
+        "NOTICE",
+        "README.md"
     ],
     "peerDependencies": {
         "svelte": "^5.61.1"
+    },
+    "publishConfig": {
+        "exports": {
+            ".": {
+                "types": "./dist/lib/index.d.ts",
+                "svelte": "./dist/lib/index.js",
+                "default": "./dist/lib/index.js"
+            },
+            "./style.css": {
+                "types": "./dist/lib/styles.css.d.ts",
+                "default": "./dist/lib/styles.css"
+            },
+            "./typings": {
+                "types": "./dist/lib/typings/index.d.ts",
+                "svelte": "./dist/lib/typings/index.js",
+                "default": "./dist/lib/typings/index.js"
+            },
+            "./workbench": {
+                "types": "./dist/lib/workbench/index.d.ts",
+                "svelte": "./dist/lib/workbench/index.js",
+                "default": "./dist/lib/workbench/index.js"
+            },
+            "./common": {
+                "types": "./dist/lib/common/index.d.ts",
+                "svelte": "./dist/lib/common/index.js",
+                "default": "./dist/lib/common/index.js"
+            },
+            "./components": {
+                "types": "./dist/lib/components/index.d.ts",
+                "svelte": "./dist/lib/components/index.js",
+                "default": "./dist/lib/components/index.js"
+            },
+            "./extensions": {
+                "types": "./dist/lib/extensions/index.d.ts",
+                "svelte": "./dist/lib/extensions/index.js",
+                "default": "./dist/lib/extensions/index.js"
+            },
+            "./i18n": {
+                "types": "./dist/lib/i18n/index.d.ts",
+                "svelte": "./dist/lib/i18n/index.js",
+                "default": "./dist/lib/i18n/index.js"
+            },
+            "./icons": {
+                "types": "./dist/lib/icons/index.d.ts",
+                "svelte": "./dist/lib/icons/index.js",
+                "default": "./dist/lib/icons/index.js"
+            },
+            "./monaco": {
+                "types": "./dist/lib/monaco/index.d.ts",
+                "svelte": "./dist/lib/monaco/index.js",
+                "default": "./dist/lib/monaco/index.js"
+            },
+            "./provider": {
+                "types": "./dist/lib/provider/index.d.ts",
+                "svelte": "./dist/lib/provider/index.js",
+                "default": "./dist/lib/provider/index.js"
+            },
+            "./svelte": {
+                "types": "./dist/lib/svelte/index.d.ts",
+                "svelte": "./dist/lib/svelte/index.js",
+                "default": "./dist/lib/svelte/index.js"
+            },
+            "./ui": {
+                "types": "./dist/lib/components/ui/index.d.ts",
+                "svelte": "./dist/lib/components/ui/index.js",
+                "default": "./dist/lib/components/ui/index.js"
+            },
+            "./runtime": {
+                "types": "./dist/runtime/index.d.ts",
+                "svelte": "./dist/runtime/index.js",
+                "default": "./dist/runtime/index.js"
+            },
+            "./runtime/*": {
+                "types": "./dist/runtime/*.d.ts",
+                "svelte": "./dist/runtime/*.js",
+                "default": "./dist/runtime/*.js"
+            },
+            "./layout/renderer": {
+                "types": "./dist/lib/layout/renderer.svelte.d.ts",
+                "svelte": "./dist/lib/layout/renderer.svelte",
+                "default": "./dist/lib/layout/renderer.svelte"
+            },
+            "./layout/model": {
+                "types": "./dist/lib/layout/model.d.ts",
+                "svelte": "./dist/lib/layout/model.js",
+                "default": "./dist/lib/layout/model.js"
+            },
+            "./desktop/components/*": {
+                "types": "./dist/desktop/components/*.d.ts",
+                "svelte": "./dist/desktop/components/*.js",
+                "default": "./dist/desktop/components/*.js"
+            },
+            "./desktop/components/*.svelte": {
+                "types": "./dist/desktop/components/*.svelte.d.ts",
+                "svelte": "./dist/desktop/components/*.svelte",
+                "default": "./dist/desktop/components/*.svelte"
+            },
+            "./presentation/*": {
+                "types": "./dist/shared/components/*.d.ts",
+                "svelte": "./dist/shared/components/*.js",
+                "default": "./dist/shared/components/*.js"
+            },
+            "./presentation/*.svelte": {
+                "types": "./dist/shared/components/*.svelte.d.ts",
+                "svelte": "./dist/shared/components/*.svelte",
+                "default": "./dist/shared/components/*.svelte"
+            }
+        }
     }
 }

@@ -10,18 +10,6 @@ export function createExtensionServices(bench: WorkbenchState) {
         return { dispose: () => bench.extensions.unload(id) };
     };
     return {
-        menuBar: {
-            setMenus: (menus: import('../commands/menu.svelte').MenuGroup[]) =>
-                bench.commands.menu.setMenus(menus),
-            append: (item: Command, parent?: string) => bench.commands.menu.append(item, parent),
-            update: (id: string, patch: Partial<Command>) => bench.commands.menu.update(id, patch),
-            getMenuById: (id: string) => bench.commands.menu.getMenuById(id),
-            reset: () => bench.commands.menu.reset(),
-            remove: (id: string) => bench.commands.menu.remove(id),
-            getMenuItem: (id: string) => bench.commands.get(id),
-            getMenus: () => bench.commands.menus,
-            onSelect: listen('command'),
-        },
         extension: {
             registerAction,
             executeCommand: (id: string, ...args: unknown[]) =>

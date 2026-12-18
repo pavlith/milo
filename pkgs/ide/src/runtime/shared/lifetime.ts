@@ -5,7 +5,8 @@ export class Lifetime {
     private readonly controller = new AbortController();
     private cleanups = new Set<() => Promise<void>>();
     private completion?: Promise<void>;
-    constructor(private readonly report: (error: unknown) => void = console.error) {}
+    private readonly report: (error: unknown) => void;
+    constructor(report: (error: unknown) => void = console.error) { this.report = report; }
     get signal() { return this.controller.signal; }
     get disposed() { return this.signal.aborted; }
     add(cleanup: Cleanup): () => void {

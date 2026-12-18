@@ -10,7 +10,8 @@ export class MonacoThemePolicy {
         symbol,
         { name: string; data?: editor.IStandaloneThemeData; touched: number }
     >();
-    constructor(private readonly apply: (name: string, data: editor.IStandaloneThemeData) => void) {}
+    private readonly apply: (name: string, data: editor.IStandaloneThemeData) => void;
+    constructor(apply: (name: string, data: editor.IStandaloneThemeData) => void) { this.apply = apply; }
     refresh() {
         const entry = this.active && this.entries.get(this.active);
         if (entry?.data) this.apply(entry.name, entry.data);

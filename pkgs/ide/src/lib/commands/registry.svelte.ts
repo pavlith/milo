@@ -1,11 +1,17 @@
 import type { Action } from '../../runtime/actions/registry';
 import { showChoices } from '../monaco/quick-access.svelte';
-import { Menus, type MenuGroup } from './menu.svelte';
-import { Keybindings } from './keybindings.svelte';
+import { Keybindings } from '../../runtime/actions/keybindings.svelte';
 import { SvelteSet } from 'svelte/reactivity';
 import { constants as ids } from './constants';
 import type { Command } from '../extensions/contributions.svelte';
 import type { WorkbenchState } from '../workbench/state.svelte';
+
+export interface MenuGroup { id: string; title: string; items: Command[]; }
+
+function flattenMenus(groups: readonly MenuGroup[]): Command[] {
+    const visit = (items: readonly Command[]): Command[] => items.flatMap(item => [item, ...visit(item.children ?? [])]);
+    return groups.flatMap(group => visit(group.items));
+}
 
 export class Commands {
     private disabled = new SvelteSet<string>();
@@ -62,10 +68,9 @@ export class Commands {
     reset() {
         this.disabled.clear();
     }
-    menu = new Menus(() => this.defaults);
     keybindings = new Keybindings(() => this.available);
     get menus() {
-        return this.menu.groups;
+        return this.defaults;
     }
     private defaults: MenuGroup[] = $derived.by(() => {
         const b = this.bench;
@@ -215,13 +220,13 @@ export class Commands {
         ];
     });
     private available: Command[] = $derived.by(() => [
-        ...this.menu.all,
+        ...flattenMenus(this.menus),
         ...[...this.bench.extensions.commands.values()].filter(
             (item) => item.menu === false && !this.disabled.has(item.id)
         ),
     ]);
     items: Command[] = $derived(
-        this.menu.all.filter(
+        flattenMenus(this.menus).filter(
             (item) => !item.children || item.shortcut || item.id === ids.ACTION_SELECT_LOCALE
         )
     );

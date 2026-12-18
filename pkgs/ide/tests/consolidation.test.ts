@@ -66,6 +66,8 @@ describe('file host on the universal runtime', () => {
         let count = 0;
         const command = { id: 'test.command', title: 'Test', run: () => { count++; return 'result'; } };
         bench.extensions.load({ id: 'test.extension', commands: [command] }, bench);
+        expect(bench.api.runtime).toBe(bench.runtime);
+        expect('menuBar' in bench.api).toBe(false);
         const action = bench.runtime.actions.list()[0];
         expect(action.owner).toMatch(/^ide.extension\./);
         expect(await bench.commands.executeCommand(command.id)).toBe('result');

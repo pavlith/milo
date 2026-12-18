@@ -59,7 +59,8 @@ export interface WorkbenchEvents {
 export class Events {
     private listeners = new Map<keyof WorkbenchEvents, Set<(...args: unknown[]) => void>>();
     private disposed = false;
-    constructor(private report: (error: unknown) => void) {}
+    private report: (error: unknown) => void;
+    constructor(report: (error: unknown) => void) { this.report = report; }
     listen =
         <K extends keyof WorkbenchEvents>(event: K) =>
         (listener: (...args: WorkbenchEvents[K]) => void) =>

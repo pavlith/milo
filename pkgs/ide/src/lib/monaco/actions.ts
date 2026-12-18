@@ -10,7 +10,8 @@ export interface ActionDescriptor {
 }
 
 export abstract class Action2 {
-    constructor(readonly desc: ActionDescriptor) {}
+    readonly desc: ActionDescriptor;
+    constructor(desc: ActionDescriptor) { this.desc = desc; }
     abstract run(bench: WorkbenchState, ...args: unknown[]): unknown;
 }
 export type ActionConstructor = new () => Action2;

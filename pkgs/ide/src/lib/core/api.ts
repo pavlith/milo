@@ -11,6 +11,7 @@ import { createLocaleService } from '../settings/locale-api';
 export function createWorkbenchAPI(bench: WorkbenchState) {
     const { resolve, ...editorServices } = createEditorServices(bench);
     return {
+        runtime: bench.runtime,
         signal: bench.lifetime.signal,
         onDispose: (cleanup: () => void) => bench.lifetime.add(cleanup),
         ...editorServices,

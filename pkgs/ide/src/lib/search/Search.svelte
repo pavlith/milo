@@ -54,7 +54,7 @@
         </Button>
     {/if}
     {#if search.validation}<p role="status">{search.validation.text}</p>{/if}
-    {#if search.query && !search.pattern}<p role="alert">Invalid expression</p>{/if}
+    {#if search.query && !search.pattern}<p role="alert">{t('sidebar.search.invalidExpression')}</p>{/if}
 </div>
 {#if search.query}
     <p class="px-3 py-1 text-[color:var(--muted-foreground)]">

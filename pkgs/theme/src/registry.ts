@@ -14,7 +14,9 @@ type Entry<T> = {
 /** Host-neutral catalog. Loaders run only on demand; disposed registrations cannot return. */
 export class ThemeRegistry<T extends ThemeDescriptor> {
     private readonly entries = new Map<string, Entry<T>>();
-    constructor(private readonly themes: Map<string, T> = new Map()) {
+    private readonly themes: Map<string, T>;
+    constructor(themes: Map<string, T> = new Map()) {
+        this.themes = themes;
         if (themes.size) throw Error('Theme backing map must be empty');
     }
     get(id: string) {

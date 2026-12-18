@@ -1,3 +1,4 @@
+import { createMemoryStorage, type PreferenceStorage } from '../../runtime/model/platform';
 import { QuickAccess } from '../monaco/quick-access.svelte';
 import { IconThemes } from '../icons/themes.svelte';
 import { Builtin } from '../core/builtin.svelte';
@@ -130,7 +131,9 @@ export class WorkbenchState {
         this.editorState.target = value;
     }
 
+    readonly preferences: PreferenceStorage;
     constructor(readonly workspace: Workspace) {
+        this.preferences = workspace.preferences ?? createMemoryStorage();
         this.prefs.locale = workspace.defaultLocale ?? 'en';
         this.prefs.update(workspace.settings ?? {});
         this.storage = new WorkspaceFiles(workspace);

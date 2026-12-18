@@ -148,6 +148,11 @@
         "workspace.saved": "Saved {0}",
         "workspace.saveFailed": "Save failed: {0}",
         "workspace.busy": "A workspace operation is in progress. Try again when it finishes.",
-        "editor.position": "Ln {0}, Col {1}"
+        "editor.position": "Ln {0}, Col {1}",
+        "panel.problems.filter": "Filter diagnostics",
+        "sidebar.closeSettings": "Close settings",
+        "sidebar.view": "View",
+        "sidebar.search.invalidExpression": "Invalid expression",
+        "settings.resourceTitle": "Preferences / settings.json"
     }
 }

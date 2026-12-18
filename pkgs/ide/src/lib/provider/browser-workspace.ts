@@ -1,18 +1,27 @@
-import { language, type Document, type Workspace } from '../lib';
+import { language, type Document, type Workspace } from '../workspace/documents';
+import type { PreferenceStorage } from '../../runtime/model/platform';
 
-const storageKey = 'molecule:demo:workspace';
+const defaultStorageKey = 'molecule:demo:workspace';
 interface Snapshot {
     files: Document[];
     folders: string[];
 }
 
-export function browserWorkspace(storage: Storage): Workspace {
+export function browserWorkspace(storage: PreferenceStorage, storageKey = defaultStorageKey): Workspace {
     const stored = storage.getItem(storageKey);
     let snapshot: Snapshot = stored ? JSON.parse(stored) : { files: [], folders: [] };
+    if (!snapshot || !Array.isArray(snapshot.files) || !Array.isArray(snapshot.folders) ||
+        !snapshot.folders.every(path => typeof path === 'string') ||
+        !snapshot.files.every(file => file && typeof file.path === 'string' && typeof file.value === 'string' &&
+            (file.language === undefined || typeof file.language === 'string')) ||
+        new Set(snapshot.files.map(file => file.path)).size !== snapshot.files.length)
+        throw Error('Invalid workspace snapshot');
 
     function persist(next: Snapshot) {
-        storage.setItem(storageKey, JSON.stringify(next));
-        snapshot = next;
+        const serialized = JSON.stringify(next);
+        storage.setItem(storageKey, serialized);
+        // Never retain live document references in the last successfully saved snapshot.
+        snapshot = JSON.parse(serialized);
     }
 
     const settingsKey = storageKey + ':settings';
@@ -21,11 +30,11 @@ export function browserWorkspace(storage: Storage): Workspace {
     const storedLayout = storage.getItem(layoutKey);
     const storedThemes = storage.getItem(themesKey);
     return {
+        preferences: storage,
         beforeLoad(api) {
             api.settings.onChangeSettings((settings) =>
                 storage.setItem(settingsKey, JSON.stringify(settings))
             );
-            api.panel.appendOutput('Workspace ready');
         },
         layoutStorage: {
             initial: storedLayout === null ? undefined : JSON.parse(storedLayout),
@@ -37,7 +46,8 @@ export function browserWorkspace(storage: Storage): Workspace {
         },
         settings: JSON.parse(storage.getItem(settingsKey) ?? '{}'),
         name: 'Milo IDE',
-        ...snapshot,
+        files: snapshot.files.map(file => ({ ...file })),
+        folders: [...snapshot.folders],
         save(file) {
             persist({
                 ...snapshot,

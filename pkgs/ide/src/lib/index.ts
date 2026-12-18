@@ -36,8 +36,8 @@ export { convertToCSSVars, getThemeData, type ThemeSource } from './settings/the
 export type { IconTheme, FileKind } from './icons/themes.svelte';
 export { createSettings, parseSettings, flatObject, normalizeFlatObject } from './settings/settings';
 export * as component from './components';
-export type { MenuGroup } from './commands/menu.svelte';
-export { Keybindings, type KeyStroke } from './commands/keybindings.svelte';
+export type { MenuGroup } from './commands/registry.svelte';
+export { Keybindings, type KeyStroke } from '../runtime/actions/keybindings.svelte';
 export { ActivityBar, type Activity } from './workbench/activity.svelte';
 export type { ProblemSource } from './workbench/problems';
 export { Builtin, type BuiltinName } from './core/builtin.svelte';
@@ -65,3 +65,5 @@ export {
 export { UserThemes, UserThemeError, parseUserThemeFile, type ThemeStorage, type UserThemeSnapshot } from './settings/user-themes.svelte';
 
 export { parseWorkbenchLayout, type WorkbenchLayoutSnapshot, type LayoutStorage } from './layout/persistence';
+
+export { browserWorkspace } from './provider/browser-workspace';

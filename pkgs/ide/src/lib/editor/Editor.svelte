@@ -64,6 +64,8 @@
         const tab = untrack(() => editors.bench.editorState.tab(file, group));
         const context = untrack(() => tab && editors.bench.runtime.manager.context(tab.id));
         instance.restoreViewState(untrack(() => (context?.viewState as monaco.editor.ICodeEditorViewState) ?? null));
+        if (editors.bench.current === group && document.activeElement === editors.bench.container)
+            instance.focus();
         const saveView = () => context?.setViewState(instance.saveViewState());
         const cursor = instance.onDidChangeCursorPosition(saveView);
         const scroll = instance.onDidScrollChange(saveView);

@@ -7,3 +7,6 @@ export { SearchRegistry } from "./search/registry.ts";
 export { createWorkbenchLifetime } from "./shared/lifetime.ts";
 export { createWorkbenchRuntime, type WorkbenchRuntime, type WorkbenchRuntimeOptions } from "./shared/runtime.ts";
 export type { DisplayText, LocalizedText, Translate } from "./model/text.ts";
+
+export { createMemoryStorage, type PreferenceStorage, type WindowControls } from "./model/platform.ts";
+export { Keybindings, type KeyStroke, type KeybindingCommand } from "./actions/keybindings.svelte.ts";

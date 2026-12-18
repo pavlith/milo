@@ -4,3 +4,4 @@ coverage/
 !src/lib/
 test-results/
 playwright-report/
+.svelte-kit/

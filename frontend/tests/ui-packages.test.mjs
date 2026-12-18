@@ -66,7 +66,7 @@ test("theme, UI and view expose explicit source entrypoints", () => {
         const manifest = JSON.parse(read("pkgs/" + pkg + "/package.json"));
         for (const [entry, target] of Object.entries(manifest.exports)) {
             assert.doesNotMatch(entry, /\*/);
-            assert.match(target, /^\.\/src\//);
+            assert.match(target, entry === "./patches/paneforge.patch" ? /^\.\/patches\// : /^\.\/src\//);
             assert.ok(exportedSource(manifest.name + entry.slice(1)).trim());
         }
     }

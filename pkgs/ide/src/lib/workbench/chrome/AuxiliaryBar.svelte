@@ -9,7 +9,7 @@
 
 <aside class="h-full space-y-4 overflow-auto bg-[var(--workbench-sidebar)] p-3">
     <div class="flex items-center justify-between">
-        <select aria-label="View" bind:value={bench.auxiliary}>
+        <select aria-label={prefs.t('sidebar.view')} bind:value={bench.auxiliary}>
             <option value="Settings">{prefs.t('menu.settings')}</option>
             {#each bench.extensions.area('auxiliary') as item}<option value={item.id}>
                     {item.title}
@@ -18,7 +18,7 @@
         <Button
             size="icon-xs"
             variant="ghost"
-            aria-label="Close settings"
+            aria-label={prefs.t('sidebar.closeSettings')}
             onclick={() => (bench.auxiliary = null)}
         >
             <X />

@@ -89,7 +89,7 @@
             >
                 {#each items as item, index (keyOf(item))}
                     {#snippet tab()}
-                        <div class="editor-tab group/tab" data-tab={keyOf(item)} id={'editor-tab-' + keyOf(item)} class:active={keyOf(item) === activeKey} class:focused>
+                        <div class="editor-tab group/tab" data-tab={keyOf(item)} class:active={keyOf(item) === activeKey} class:focused>
                             <Tabs.Trigger
                                 value={keyOf(item)}
                                 title={titleOf(item)}
