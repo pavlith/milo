@@ -63,3 +63,5 @@ export {
 } from './monaco';
 
 export { UserThemes, UserThemeError, parseUserThemeFile, type ThemeStorage, type UserThemeSnapshot } from './settings/user-themes.svelte';
+
+export { parseWorkbenchLayout, type WorkbenchLayoutSnapshot, type LayoutStorage } from './layout/persistence';

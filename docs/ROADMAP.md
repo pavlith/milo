@@ -4,7 +4,7 @@
 
 ## Active work
 
-- IDE04.2 implements shared IDE composites (native/tree acceptance pending): View owns the interactive tree used by IDE Explorer and generic trees; UI owns search, toolbar/action navigation, breadcrumbs, modal composition, CommandPicker, editor tabs and settings controls. Unused local IDE List/Item adapters are removed. IDE05 adds the shared lazy theme catalog, separate shell/editor choices, System/density, explicit Monaco ownership and host-persisted user-theme import/removal. Desktop shell migration and layout completion remain pending. [IDE consolidation](stages/desktop/ide.md)
+- IDE04.2 implements shared IDE composites (native/tree acceptance pending): View owns the interactive tree used by IDE Explorer and generic trees; UI owns search, toolbar/action navigation, breadcrumbs, modal composition, CommandPicker, editor tabs and settings controls. Unused local IDE List/Item adapters are removed. IDE05 adds the shared lazy theme catalog, separate shell/editor choices, System/density, explicit Monaco ownership and host-persisted user-theme import/removal. IDE06 now synchronizes measured PaneForge sizes, persists validated shell snapshots through the host and retains editors during panel maximization. Nested editor topology and desktop shell migration remain pending. [IDE consolidation](stages/desktop/ide.md)
 
 - AR01 reorganizes the repository into Go services and TypeScript workspace packages while preserving plugin contracts and native host behavior. The inventory and migration design are recorded; relocation and verification are pending. [Repository architecture migration](stages/desktop/repository-architecture.md)
 

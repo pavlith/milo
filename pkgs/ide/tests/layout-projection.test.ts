@@ -22,10 +22,10 @@ describe('Workbench render projection', () => {
         findLayoutNode(snapshot.root, 'bottom-panel')!.hidden = false;
         const before = JSON.stringify(snapshot);
         const maximized = projectWorkbenchLayout(snapshot, [7], 'horizontal', true)!;
-        expect(findLayoutNode(maximized, 'editor')).toBeUndefined();
+        expect(findLayoutNode(maximized, 'editor')?.size).toEqual({ unit: 'percent', value: 0 });
         const main = findLayoutNode(maximized, 'main') as LayoutSplit;
-        expect(main.children.map((node) => node.id)).toEqual(['bottom-panel']);
-        expect(paneOptions(main.children[0], true).defaultSize).toBe(100);
+        expect(main.children.map((node) => node.id)).toEqual(['editor', 'bottom-panel']);
+        expect(paneOptions(main.children[0], false)).toEqual({ defaultSize: 0, minSize: 0, maxSize: 0 });
         const restored = projectWorkbenchLayout(snapshot, [7], 'horizontal', false)!;
         expect(findLayoutNode(restored, editorRegionId(7))).toBeDefined();
         expect(JSON.stringify(snapshot)).toBe(before);

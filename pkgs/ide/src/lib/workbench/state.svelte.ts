@@ -143,6 +143,8 @@ export class WorkbenchState {
         this.lifetime.add(() => this.extensions.dispose());
         this.lifetime.add(() => this.userThemes.dispose());
         if (this.files.length) this.open(this.files[0]);
+        this.layout.initialize(workspace.layoutStorage);
+        this.lifetime.add(() => this.layout.dispose());
     }
     /** Release instance-owned registrations, including those created before mounting. */
     disposeRegistrations() {

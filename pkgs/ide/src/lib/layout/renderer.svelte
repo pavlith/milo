@@ -1,19 +1,79 @@
 <script lang="ts">
-    import type { Snippet } from 'svelte';
+    import { tick, untrack, type Snippet } from 'svelte';
     import type { PaneGroup } from 'paneforge';
     import { ResizablePaneGroup, ResizablePane, ResizableHandle } from '@milo-platform/ui/resizable';
     import type { LayoutNode } from './model';
+    import { panePercentages } from './sizing';
     import { paneOptions } from './projection';
     import Renderer from './renderer.svelte';
 
-    let { node, renderRegion, registerGroup }: {
+    let {
+        node,
+        renderRegion,
+        registerGroup,
+        onSizes,
+    }: {
         node: LayoutNode;
         renderRegion: Snippet<[string]>;
+        onSizes?: (id: string, children: string[], sizes: number[], extent: number) => void;
         registerGroup: (id: string, group: PaneGroup, element: HTMLElement) => () => void;
     } = $props();
 
+    const suppressed = (child: LayoutNode) => child.size.unit === 'percent' && child.size.value === 0;
     let paneGroup = $state.raw<PaneGroup>();
     let element = $state.raw<HTMLElement | null>(null);
+    let extent = $state(0);
+    let reportPending = false;
+    let alive = false;
+    $effect(() => {
+        alive = true;
+        return () => {
+            alive = false;
+        };
+    });
+    function report() {
+        if (reportPending) return;
+        reportPending = true;
+        void tick().then(() => {
+            reportPending = false;
+            if (alive && node.kind === 'split' && paneGroup && extent > 0) {
+                const children = node.children.map((child) => child.id);
+                const sizes = paneGroup.getLayout();
+                if (children.length === sizes.length) onSizes?.(node.id, children, sizes, extent);
+            }
+        });
+    }
+    $effect(() => {
+        const ref = element;
+        const direction = node.kind === 'split' ? node.direction : undefined;
+        if (!ref || !direction) return;
+        const measure = () => {
+            extent = direction === 'horizontal' ? ref.clientWidth : ref.clientHeight;
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(ref);
+        return () => observer.disconnect();
+    });
+    $effect(() => {
+        const group = paneGroup;
+        if (!group || node.kind !== 'split' || extent <= 0) return;
+        const sizes = panePercentages(node.children, extent);
+        untrack(() => {
+            const current = group.getLayout();
+            if (current.length !== sizes.length) return;
+            if (sizes.some((size, index) => Math.abs(size - current[index]) > 0.01))
+                group.setLayout(sizes);
+            report();
+        });
+    });
+    // PaneForge's imperative setLayout changes reactive state without emitting onLayoutChange.
+    $effect(() => {
+        if (paneGroup) {
+            paneGroup.getLayout();
+            report();
+        }
+    });
     const splitId = $derived(node.kind === 'split' ? node.id : undefined);
 
     $effect(() => {
@@ -25,11 +85,24 @@
 </script>
 
 {#if node.kind === 'split'}
-    <ResizablePaneGroup direction={node.direction} bind:paneGroup bind:ref={element}>
+    <ResizablePaneGroup
+        direction={node.direction}
+        bind:paneGroup
+        bind:ref={element}
+        onLayoutChange={report}
+    >
         {#each node.children as child, index (child.id)}
-            {#if index > 0}<ResizableHandle class="z-10 hover:bg-ring" />{/if}
-            <ResizablePane order={index + 1} {...paneOptions(child, node.children.length === 1)}>
-                <Renderer node={child} {renderRegion} {registerGroup} />
+            {#if index > 0 && !suppressed(child) && !suppressed(node.children[index - 1])}<ResizableHandle
+                    class="z-10 hover:bg-ring"
+                />{/if}
+            <ResizablePane
+                class={suppressed(child) ? 'hidden' : undefined}
+                inert={suppressed(child)}
+                aria-hidden={suppressed(child) || undefined}
+                order={index + 1}
+                {...paneOptions(child, node.children.length === 1, node.children.length)}
+            >
+                <Renderer node={child} {renderRegion} {registerGroup} {onSizes} />
             </ResizablePane>
         {/each}
     </ResizablePaneGroup>

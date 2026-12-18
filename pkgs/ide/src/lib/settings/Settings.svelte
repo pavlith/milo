@@ -16,6 +16,15 @@
     const id = $props.id();
     let picker: HTMLInputElement;
     let reading = $state(false);
+    let layoutSaving = $state(false);
+    async function saveLayout() {
+        layoutSaving = true;
+        try {
+            if (await bench.layout.flush()) bench.notify(prefs.t('layout.saved'));
+        } finally {
+            layoutSaving = false;
+        }
+    }
     let failure = $state('');
     const busy = $derived(reading || bench.userThemes.busy);
     async function importTheme(event: Event) {
@@ -182,4 +191,30 @@
             </ListItem>
         {/snippet}
     </ListView>
+</SettingsGroup>
+
+<SettingsGroup title={prefs.t('layout.title')}>
+    {#if !bench.layout.persistent}<p class="text-muted-foreground">
+            {prefs.t('layout.sessionOnly')}
+        </p>{/if}
+    <SettingsRow>
+        <Button
+            size="sm"
+            variant="outline"
+            disabled={layoutSaving || !bench.layout.persistent}
+            onclick={saveLayout}
+        >
+            {prefs.t('layout.save')}
+        </Button>
+        <Button
+            size="sm"
+            variant="ghost"
+            disabled={layoutSaving}
+            onclick={async () => {
+                if (await bench.dialogs.confirm(prefs.t('layout.resetConfirm'))) bench.layout.reset();
+            }}
+        >
+            {prefs.t('layout.reset')}
+        </Button>
+    </SettingsRow>
 </SettingsGroup>

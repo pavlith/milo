@@ -1,7 +1,7 @@
 import { findLayoutNode, parseLayoutSnapshot } from './model';
 import type { ExpandedSize, LayoutNode, LayoutRegion, LayoutSplit, LayoutSnapshot } from './model';
 
-/** Logical shell only: editor topology and measured PaneForge sizes are not captured yet. */
+/** Default canonical shell; editor membership is projected from the editor runtime. */
 export function createWorkbenchLayout(): LayoutSnapshot {
     const flex: ExpandedSize = { unit: 'flex', value: 1 };
     const region = (id: string, hidden: boolean, size: ExpandedSize): LayoutRegion =>

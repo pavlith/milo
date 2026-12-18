@@ -213,3 +213,21 @@ loaders are unsupported. The limits are 2 MiB per file, 64 themes and 8 MiB per
 snapshot. The API also exposes `userThemes.import(json, fallbackName)` and
 `userThemes.remove(id)`. Import does not change selection through the API; Settings
 selects the imported shell theme. Removing a selected theme resets its selection.
+
+## Layout persistence
+
+Supply `layoutStorage: { initial, save(snapshot, signal) }` in Workspace to persist
+shell layout. `initial` is undefined or a version-1 WorkbenchLayoutSnapshot; unknown
+schemas or region topology fail before any write. The host atomically replaces
+its stored snapshot before resolving `save`. Without it, layout is session-only.
+
+`api.layout.snapshot()` captures the logical shell with measured sizes and selected
+views. `api.layout.restore(snapshot)` validates before changing state. Automatic
+writes debounce, serialize and keep failed changes available for retry. Settings
+exposes save/reset; hosts can `await api.layout.flush()` before graceful shutdown
+and inspect its boolean result. Disposing cancels pending background work.
+
+PaneForge resize and programmatic size changes flow back to the shell model.
+Hidden regions retain their shares, and panel maximization keeps editors mounted.
+Pixel inputs normalize to measured percentages. Open documents, arbitrary nested
+editor groups and durable editor view state are not part of this shell snapshot.

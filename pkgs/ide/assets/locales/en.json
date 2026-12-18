@@ -124,6 +124,13 @@
         "theme.error.duplicate": "A theme with this ID already exists.",
         "theme.error.storage": "Could not save themes. The catalog has not changed. Try again.",
         "theme.error.busy": "A theme operation is already in progress.",
-        "theme.error.disposed": "This workbench has been closed."
+        "theme.error.disposed": "This workbench has been closed.",
+        "layout.saveError": "Could not save the layout. Your current layout remains available; retry saving before closing.",
+        "layout.title": "Layout",
+        "layout.save": "Save layout",
+        "layout.saved": "Layout saved",
+        "layout.reset": "Reset layout",
+        "layout.resetConfirm": "Reset the shell layout? Open documents will stay open.",
+        "layout.sessionOnly": "This host does not provide layout storage. Layout changes last for this session."
     }
 }

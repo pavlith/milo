@@ -174,6 +174,64 @@ and complete contrast/typography acceptance.
 Native Linux and a real two-Workbench Monaco focus regression remain pending;
 the ownership service is covered with a controlled Monaco sink. Android is unchanged.
 
+## IDE06 — Measured layout and host persistence (in progress)
+
+The existing recursive renderer now resolves percent/pixel/flex sizes against its
+measured extent and synchronizes logical changes into mounted PaneGroups. Renderer
+reports actual post-layout sizes to LayoutRuntime. It observes both the normal
+`onLayoutChange` callback and PaneForge's reactive `getLayout()` state: imperative
+`setLayout()` does not emit that callback in the installed PaneForge version.
+Reports wait for the Svelte update to settle before mapping ordered pane IDs.
+Removed renderers ignore late reports; ResizeObservers are mount-owned.
+
+Measured shell weights normalize to percentages and retain reserved shares for
+hidden/collapsed siblings. Hide/show and snapshot restore reproduce the visible
+ratios. Pixel inputs are interpreted against the current extent and become measured
+percentages. Editor-group ratios are retained while this runtime is alive and
+redistributed when its group membership changes. They are not restored across
+sessions without the future editor-session/topology contract.
+
+Bottom Panel maximization keeps the editor subtree mounted in an inert, hidden,
+zero-sized transient pane. Returning restores editor content/view state. The saved
+shell retains its normal sizes; transient maximized sizes never overwrite them.
+Collapse/expand presentation now agrees with effective runtime visibility while
+`isHidden` continues to mean the explicit hidden flag.
+
+### Durable shell contract
+
+`Layout.snapshot()` and validated `restore(snapshot)` use a version-1
+WorkbenchLayoutSnapshot containing the shell tree, selected primary/secondary/panel
+views, editor direction and maximized-panel state. Restoration reconciles the
+current known shell regions and rejects unknown topology/schema before mutation.
+Appearance/chrome preferences remain in Settings; documents and editor sessions
+remain in EditorState. This is not a full application/session backup.
+
+`Workspace.layoutStorage` accepts an initial snapshot and a host-owned atomic
+`save(snapshot, signal)` callback. Unknown/corrupt initial snapshots fail safely
+before writes. Live changes debounce for 150 ms, serialize writes and coalesce
+intermediate states. A failed write leaves UI state intact and keeps the latest
+snapshot for retry. Settings provides save/retry and reset actions in English and
+Russian; hosts without storage are explicitly identified as session-only.
+
+`await api.layout.flush()` captures mounted pane sizes and waits for queued writes,
+returning false on failure. Hosts should await it before graceful shutdown when
+final layout durability is required. Runtime disposal cancels timers and signals
+in-flight work; it does not block editor cleanup waiting for a storage callback.
+The browser demo stores the snapshot under a separate layout key without changing
+existing workspace/settings/theme records.
+
+Verification: 71 IDE unit tests passed, including shape validation, measured mixed
+units, round-trip shell restoration, collapse/selection, write serialization,
+coalescing, failure retry and disposal cancellation. All 11 browser tests passed,
+including imperative and keyboard resize, measured-model agreement, hide/show and
+restore, and mounted draft preservation during panel maximization. IDE type checks
+passed with the existing fixture warning. Production build and localization checks passed. The existing large Monaco chunk
+warning remains.
+
+Remaining IDE06: arbitrary nested editor topology, durable editor-session/group
+restoration, focus restoration, presets and Zen/Focus Mode. Native Linux/WebKitGTK
+acceptance is still pending. Mobile remains unchanged.
+
 ## Following stages
 
 - IDE05: shared theme registry, shell/editor themes and explicit Monaco global-theme policy.

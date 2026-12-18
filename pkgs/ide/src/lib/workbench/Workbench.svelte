@@ -34,6 +34,7 @@
         bench.groups.map((group) => group.id),
         bench.direction,
         bench.panel && bench.maximized,
+        bench.layout.editorWeights(),
     ));
 
     provideWorkbench(editors.bench.api);
@@ -76,6 +77,7 @@
             bench.events.emit('settings', settings);
         });
     });
+    $effect(() => { bench.layout.scheduleSave(); });
     $effect(() => {
         const theme = bench.themes.getColorTheme();
         untrack(() => bench.events.emit('theme', theme));
@@ -169,7 +171,7 @@
     <div class="flex min-h-0 flex-1">
         {#if bench.prefs.activity}<ActivityBar {bench} />{/if}
         {#if renderTree}
-            <Renderer node={renderTree} {renderRegion} registerGroup={bench.layout.registerGroup} />
+            <Renderer node={renderTree} {renderRegion} registerGroup={bench.layout.registerGroup} onSizes={bench.layout.captureSizes} />
         {/if}
     </div>
     {#if bench.prefs.status}<StatusBar {bench} />{/if}

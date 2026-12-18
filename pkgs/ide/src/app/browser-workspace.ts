@@ -17,6 +17,8 @@ export function browserWorkspace(storage: Storage): Workspace {
 
     const settingsKey = storageKey + ':settings';
     const themesKey = storageKey + ':themes';
+    const layoutKey = storageKey + ':layout';
+    const storedLayout = storage.getItem(layoutKey);
     const storedThemes = storage.getItem(themesKey);
     return {
         beforeLoad(api) {
@@ -24,6 +26,10 @@ export function browserWorkspace(storage: Storage): Workspace {
                 storage.setItem(settingsKey, JSON.stringify(settings))
             );
             api.panel.appendOutput('Workspace ready');
+        },
+        layoutStorage: {
+            initial: storedLayout === null ? undefined : JSON.parse(storedLayout),
+            save: (snapshot) => storage.setItem(layoutKey, JSON.stringify(snapshot)),
         },
         themeStorage: {
             initial: storedThemes === null ? undefined : JSON.parse(storedThemes),
