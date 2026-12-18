@@ -1,5 +1,6 @@
 <script lang="ts" generics="T">
     import { tick, type Snippet } from "svelte";
+    import { tabNavigationTarget } from "./keyboard";
     import PinIcon from "@lucide/svelte/icons/pin";
     import XIcon from "@lucide/svelte/icons/x";
     import * as Tabs from "../../components/tabs/index.js";
@@ -96,6 +97,16 @@
                                 data-editor-tab-button={keyOf(item)}
                                 aria-pressed={keyOf(item) === activeKey}
                                 aria-label={stateLabel?.(item) ?? titleOf(item)}
+                                onkeydowncapture={(event) => {
+                                    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                                    const key = tabNavigationTarget(items.map(keyOf), keyOf(item), event, getComputedStyle(event.currentTarget).direction === 'rtl');
+                                    // Preserve modified browser keys while keeping the primitive from handling them.
+                                    event.stopPropagation();
+                                    if (key) {
+                                        event.preventDefault();
+                                        root?.querySelector<HTMLElement>('[data-editor-tab-button="' + CSS.escape(key) + '"]')?.focus();
+                                    }
+                                }}
                                 ondblclick={() => promote?.(item)}
                                 onauxclick={(event) => { if (event.button === 1) { event.preventDefault(); void close(item); } }}
                                 ondragend={dragEnd}

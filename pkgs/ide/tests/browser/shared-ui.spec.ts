@@ -104,6 +104,13 @@ test('editor tabs keep content mounted and respect host close decisions', async 
     await page.keyboard.press('Home');
     await page.keyboard.press('ArrowRight');
     await expect(fixture.getByRole('tab', { name: 'Second', exact: true })).toBeFocused();
+    await page.keyboard.press('Control+ArrowRight');
+    await expect(fixture.getByRole('tab', { name: 'Second', exact: true })).toBeFocused();
+    await fixture.evaluate(element => element.setAttribute('dir', 'rtl'));
+    await page.keyboard.press('ArrowRight');
+    await expect(fixture.getByRole('tab', { name: 'First', exact: true })).toBeFocused();
+    await fixture.evaluate(element => element.removeAttribute('dir'));
+    await page.keyboard.press('ArrowRight');
     await fixture.getByRole('button', { name: 'Close Protected', exact: true }).click();
     await expect(fixture.getByRole('tab', { name: 'Protected', exact: true })).toBeVisible();
     await fixture.getByRole('button', { name: 'Close Second', exact: true }).click();

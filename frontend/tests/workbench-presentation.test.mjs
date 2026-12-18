@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { mobileViewportMetrics, dismissNativeOverlay } from "@milo-platform/workbench/mobile/viewport";
 import { commandCenterWidth, splitHeaderActions } from "@pavlith/ide/desktop/components/header-actions";
-import { tabNavigationTarget } from "@pavlith/ide/desktop/components/editor-area/tab-navigation";
+import { tabNavigationTarget } from "../../pkgs/ui/src/composites/editor-tabs/keyboard.ts";
 import { focusActiveEditor } from "@pavlith/ide/desktop/components/editor-area/focus";
 const read = (path) => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
 
@@ -138,17 +138,18 @@ test("focus restoration uses the current group's tab or falls back to its open-e
     const focused = [];
     const button = { focus: () => focused.push("tab") };
     const open = { focus: () => focused.push("open") };
-    const tab = { querySelector: () => button };
-    const group = {
-        contains: (node) => node === tab,
-        querySelector: () => open,
-    };
-    const nodes = new Map([["editor-group-instance-main", group], ["editor-tab-a", tab]]);
+    let selected = button;
+    const group = { querySelector: selector => selector.startsWith("[data-editor-tab-button") ? selected : open };
+    const nodes = new Map([["editor-group-instance-main", group]]);
+    const previousCSS = Object.getOwnPropertyDescriptor(globalThis, "CSS");
+    Object.defineProperty(globalThis, "CSS", { configurable: true, value: { escape: id => id } });
     const previous = Object.getOwnPropertyDescriptor(globalThis, "document");
     Object.defineProperty(globalThis, "document", {
         configurable: true, value: { getElementById: (id) => nodes.get(id) ?? null },
     });
     t.after(() => {
+        if (previousCSS) Object.defineProperty(globalThis, "CSS", previousCSS);
+        else delete globalThis.CSS;
         if (previous) Object.defineProperty(globalThis, "document", previous);
         else delete globalThis.document;
     });
@@ -156,22 +157,25 @@ test("focus restoration uses the current group's tab or falls back to its open-e
     await focusActiveEditor(manager);
     nodes.set("editor-tab-a", { querySelector: () => button });
     await focusActiveEditor(manager);
-    nodes.delete("editor-tab-a");
+    selected = null;
     await focusActiveEditor(manager);
     manager.focusedGroup.activeId = null;
     await focusActiveEditor(manager);
-    assert.deepEqual(focused, ["tab", "open", "open", "open"]);
+    assert.deepEqual(focused, ["tab", "tab", "open", "open"]);
 });
 
 test("editor group controls and command center reuse shared UI without bypassing the editor runtime", () => {
     const root = "pkgs/ide/src/desktop/components/";
     const group = read(root + "editor-area/editor-group.svelte");
-    assert.match(group, /tabNavigationTarget/);
-    assert.match(group, /manager\.focusTab\(target\)/);
+    assert.match(group, /<EditorTabs/);
+    assert.match(group, /manager\.focusTab\(tab\.id\)/);
+    const tabs = read("pkgs/ui/src/composites/editor-tabs/editor-tabs.svelte");
+    assert.match(tabs, /tabNavigationTarget/);
+    assert.match(tabs, /<EditorToolbar/);
     assert.match(group, /actionIDs\.closeGroup/);
     assert.match(group, /actionIDs\.split/);
     assert.match(group, /<EmptyState/);
-    assert.match(group, /<Toolbar variant="chrome"/);
+    assert.match(read("pkgs/ui/src/composites/editor-tabs/editor-toolbar.svelte"), /<Toolbar variant="chrome"/);
     assert.match(group, /<ShellAction/);
     assert.match(group, /data-editor-actions/);
     assert.doesNotMatch(group, /DropdownMenu|OpenEditorMenu|<Ellipsis\b/);
