@@ -43,7 +43,7 @@ test("Drive manifest exposes two valid creation contributions", () => {
 
 
 test("both sidebar headers use the same divider and inspector geometry is density-owned", () => {
-    const part = read("pkgs/workbench/src/desktop/components/sidebar-part.svelte");
+    const part = read("pkgs/ide/src/desktop/components/sidebar-part.svelte");
     const tokens = read("pkgs/theme/src/tokens/density.css");
     const details = read("pkgs/view/src/presentation/entity-details.svelte");
     const header = read("pkgs/ui/src/composites/section/content-header.svelte");

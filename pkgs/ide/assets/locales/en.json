@@ -2,7 +2,8 @@
     "id": "en",
     "name": "English",
     "source": {
-        "molecule.welcome": "Welcome to Molecule",
+        "ide.welcome": "Welcome to Milo IDE",
+        "editor.save": "Save",
         "menubar": "Menu Bar",
         "menu.file": "File",
         "menu.settings": "Settings",

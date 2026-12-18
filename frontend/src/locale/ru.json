@@ -271,6 +271,7 @@
     "workbench.editor.ok": "ОК",
     "workbench.editor.group": "Группа редакторов {0}",
     "workbench.editor.split": "Разделить редактор справа",
+    "workbench.editor.splitDown": "Разделить редактор снизу",
     "workbench.editor.focusOther": "Перейти к другой группе редакторов",
     "workbench.editor.focusFirst": "Перейти к первой группе редакторов",
     "workbench.editor.focusSecond": "Перейти ко второй группе редакторов",

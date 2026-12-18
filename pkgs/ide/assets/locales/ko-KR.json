@@ -2,7 +2,7 @@
     "id": "ko-KR",
     "name": "한국어",
     "source": {
-        "molecule.welcome": "Molecule에 오신 것을 환영합니다",
+        "ide.welcome": "Milo IDE에 오신 것을 환영합니다",
         "menubar": "메뉴 모음",
         "menu.file": "파일",
         "menu.settings": "설정",

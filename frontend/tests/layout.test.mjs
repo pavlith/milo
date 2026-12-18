@@ -11,7 +11,7 @@ import {
     saveContributionSelection,
     selectedActivity,
     selectedPanel,
-} from "@milo-platform/workbench/components/layout-visibility";
+} from "@pavlith/ide/desktop/components/layout-visibility";
 import { ContributionRegistry } from "@milo-platform/workbench/contributions";
 import { actionIDs, paneAction, workbenchOwner } from "@milo-platform/workbench/actions/ids";
 import { ActionRegistry } from "@milo-platform/workbench/actions/registry";

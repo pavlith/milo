@@ -12,13 +12,25 @@
         renderRegion,
         registerGroup,
         onSizes,
+        maximizedRegion,
+        resizeLabel,
+        onResetSplit,
     }: {
         node: LayoutNode;
+        maximizedRegion?: string;
+        resizeLabel?: string;
+        onResetSplit?: (id: string) => void;
         renderRegion: Snippet<[string]>;
         onSizes?: (id: string, children: string[], sizes: number[], extent: number) => void;
         registerGroup: (id: string, group: PaneGroup, element: HTMLElement) => () => void;
     } = $props();
 
+    function contains(node: LayoutNode, id: string): boolean {
+        return node.id === id || (node.kind === 'split' && node.children.some(child => contains(child, id)));
+    }
+    const maximizedClass = (child: LayoutNode) => maximizedRegion
+        ? contains(child, maximizedRegion) ? 'ide-pane-maximized' : 'ide-pane-obscured'
+        : undefined;
     const suppressed = (child: LayoutNode) => child.size.unit === 'percent' && child.size.value === 0;
     let paneGroup = $state.raw<PaneGroup>();
     let element = $state.raw<HTMLElement | null>(null);
@@ -93,19 +105,26 @@
     >
         {#each node.children as child, index (child.id)}
             {#if index > 0 && !suppressed(child) && !suppressed(node.children[index - 1])}<ResizableHandle
-                    class="z-10 hover:bg-ring"
+                    class={maximizedRegion ? "ide-pane-obscured" : "z-10 hover:bg-ring"}
+                    aria-label={resizeLabel}
+                    ondblclick={() => onResetSplit?.(node.id)}
                 />{/if}
             <ResizablePane
-                class={suppressed(child) ? 'hidden' : undefined}
-                inert={suppressed(child)}
-                aria-hidden={suppressed(child) || undefined}
+                class={suppressed(child) ? 'hidden' : maximizedClass(child)}
+                inert={suppressed(child) || !!(maximizedRegion && !contains(child, maximizedRegion))}
+                aria-hidden={suppressed(child) || !!(maximizedRegion && !contains(child, maximizedRegion)) || undefined}
                 order={index + 1}
                 {...paneOptions(child, node.children.length === 1, node.children.length)}
             >
-                <Renderer node={child} {renderRegion} {registerGroup} {onSizes} />
+                <Renderer node={child} {renderRegion} {registerGroup} {onSizes} {maximizedRegion} {resizeLabel} {onResetSplit} />
             </ResizablePane>
         {/each}
     </ResizablePaneGroup>
 {:else}
     {@render renderRegion(node.id)}
 {/if}
+
+<style>
+    :global(.ide-pane-obscured) { display: none !important; }
+    :global(.ide-pane-maximized) { flex: 1 1 0% !important; min-width: 0 !important; min-height: 0 !important; }
+</style>

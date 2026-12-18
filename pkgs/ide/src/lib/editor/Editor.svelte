@@ -6,7 +6,11 @@
     let { editors, group }: { editors: Editors; group: Group } = $props();
     let host: HTMLDivElement;
     let editor = $state.raw<monaco.editor.IStandaloneCodeEditor>();
-    const views = new WeakMap<Document, monaco.editor.ICodeEditorViewState | null>();
+    const views = untrack(() => {
+        let saved = editors.viewStates.get(group);
+        if (!saved) editors.viewStates.set(group, saved = new WeakMap());
+        return saved;
+    });
     onMount(() => {
         const instance = monaco.editor.create(host, {
             model: null,

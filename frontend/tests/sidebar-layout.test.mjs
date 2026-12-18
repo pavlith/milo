@@ -3,9 +3,9 @@ import test from "node:test";
 import {
     activitySecondaryView, defaultViewState, loadViewState, moveSidebarView,
     reorderSidebarView, saveViewState, secondaryPresentation, selectSecondaryView, sidebarLayout, toggleViewState,
-} from "@milo-platform/workbench/components/sidebar-views";
+} from "@pavlith/ide/desktop/components/sidebar-views";
 
-import { selectedActivity } from "@milo-platform/workbench/components/layout-visibility";
+import { selectedActivity } from "@pavlith/ide/desktop/components/layout-visibility";
 
 const owner = "fixture.plugin";
 const activity = { id: owner + ".activity", owner, title: "Test" };
@@ -110,7 +110,7 @@ test("view layout migrates existing collapse preferences, validates entries, and
 
 test("sidebar controls inherit action metadata and dispatch only in their contribution scope", async () => {
     const { ActionRegistry } = await import("@milo-platform/workbench/actions/registry");
-    const { sidebarControls } = await import("@milo-platform/workbench/components/sidebar-actions");
+    const { sidebarControls } = await import("@pavlith/ide/desktop/components/sidebar-actions");
     const registry = new ActionRegistry(() => context, () => {});
     const run = [];
     const ref = { id: owner + ".create" };

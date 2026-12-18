@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { mobileViewportMetrics, dismissNativeOverlay } from "@milo-platform/workbench/mobile/viewport";
-import { commandCenterWidth, splitHeaderActions } from "@milo-platform/workbench/components/header-actions";
-import { tabNavigationTarget } from "@milo-platform/workbench/components/editor-area/tab-navigation";
-import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
+import { commandCenterWidth, splitHeaderActions } from "@pavlith/ide/desktop/components/header-actions";
+import { tabNavigationTarget } from "@pavlith/ide/desktop/components/editor-area/tab-navigation";
+import { focusActiveEditor } from "@pavlith/ide/desktop/components/editor-area/focus";
 const read = (path) => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
 
 test("desktop and editor presentation use host-independent contracts", () => {
     for (const component of ["workbench-layout.svelte", "workbench-header.svelte", "left-sidebar.svelte", "editor-area/editor-area.svelte", "editor-area/editor-renderer.svelte"]) {
-        const source = readFileSync(new URL(import.meta.resolve("@milo-platform/workbench/components/" + component)), "utf8");
+        const source = readFileSync(new URL(import.meta.resolve("@pavlith/ide/desktop/components/" + component)), "utf8");
         assert.doesNotMatch(source, /\$lib\//);
         assert.match(source, /useWorkbenchPresentation/);
     }
@@ -20,7 +20,7 @@ test("desktop and editor presentation use host-independent contracts", () => {
 
 test("command, panel and mobile presentation remain independent of native host imports", () => {
     for (const component of ["components/command.svelte", "components/app-menu.svelte", "components/panel.svelte", "components/status-bar.svelte", "mobile/components/app-bar.svelte", "mobile/components/bottom-navigation.svelte"]) {
-        const source = readFileSync(new URL(import.meta.resolve("@milo-platform/workbench/" + component)), "utf8");
+        const source = readFileSync(new URL(import.meta.resolve((component.startsWith("mobile/") ? "@milo-platform/workbench/" : "@pavlith/ide/desktop/") + component)), "utf8");
         assert.doesNotMatch(source, /\$lib\//);
         assert.match(source, /useWorkbenchPresentation/);
     }
@@ -35,31 +35,26 @@ test("host uses package exports instead of package-specific bundler aliases", ()
     assert.doesNotMatch(vite, /resolve\("\.\.\/pkgs\//);
     assert.doesNotMatch(tsconfig, /"\.\.\/pkgs\//);
     for (const component of ["app-menu.svelte", "workbench-layout.svelte", "command.svelte"]) {
-        assert.ok(read("frontend/src/app.svelte").includes("@milo-platform/workbench/components/" + component));
+        assert.ok(read("frontend/src/app.svelte").includes("@pavlith/ide/desktop/components/" + component));
     }
 });
 
 
-test("Workbench source layers retain compatible exports and a platform-neutral runtime", () => {
+test("Milo keeps adapters and frozen mobile code while desktop implementation belongs to IDE", () => {
     const manifest = JSON.parse(read("pkgs/workbench/package.json"));
     for (const [entry, target] of Object.entries(manifest.exports)) {
-        assert.match(target, /^\.\/src\/(runtime|desktop|mobile|shared)\//, entry);
+        assert.match(target, /^\.\/src\/(runtime|adapters|mobile|shared)\//, entry);
     }
-    for (const [entry, layer] of [
-        ["", "runtime"], ["/actions/registry", "runtime"], ["/editors/manager", "runtime"],
-        ["/shared/runtime", "runtime"], ["/components/workbench-layout.svelte", "desktop"],
-        ["/components/context", "shared"], ["/components/contribution-content.svelte", "shared"],
-        ["/mobile/components/app-bar.svelte", "mobile"], ["/mobile/navigation", "mobile"],
-    ]) {
-        assert.ok(import.meta.resolve("@milo-platform/workbench" + entry).includes("/src/" + layer + "/"), entry);
-    }
-    const runtime = new URL("../../pkgs/workbench/src/runtime/", import.meta.url);
+    assert.equal(manifest.dependencies["@pavlith/ide"], "workspace:*");
+    const runtime = new URL("../../pkgs/ide/src/runtime/", import.meta.url);
     for (const file of readdirSync(runtime, { recursive: true, withFileTypes: true })) {
         if (!file.isFile()) continue;
         assert.match(file.name, /\.ts$/);
         const source = readFileSync(file.parentPath + "/" + file.name, "utf8");
-        assert.doesNotMatch(source, /from\s+["'](?:@milo-platform\/workbench\/(?:components|mobile)\/|(?:\.\.\/)+(?:desktop|mobile|shared\/components)\/)/);
+        assert.doesNotMatch(source, /@milo-platform\/workbench|from\s+["'](?:\.\.\/)+(?:desktop|mobile|shared\/components)\//);
     }
+    const ide = JSON.parse(read("pkgs/ide/package.json"));
+    assert.equal(ide.dependencies["@milo-platform/workbench"], undefined);
 });
 
 test("header action overflow keeps registry order and text actions reachable at all widths", () => {
@@ -79,7 +74,7 @@ test("the header reserves symmetric space for a centered, responsive search and 
     assert.equal(commandCenterWidth(720, 120, 190), 308);
     assert.equal(commandCenterWidth(720, 190, 120), 308);
     assert.equal(commandCenterWidth(0, 0, 0), 76);
-    const header = read("pkgs/workbench/src/desktop/components/workbench-header.svelte");
+    const header = read("pkgs/ide/src/desktop/components/workbench-header.svelte");
     assert.match(header, /\{#each layoutRegions as region/);
     assert.match(header, /aria-pressed=\{pressed\}/);
     assert.match(header, /actions\.invoke\(\{ id: actionIDs\.search \}\)/);
@@ -88,7 +83,7 @@ test("the header reserves symmetric space for a centered, responsive search and 
 });
 
 test("desktop shell shares non-wrapping chrome without replacing pane or menu contracts", () => {
-    const root = "pkgs/workbench/src/desktop/components/";
+    const root = "pkgs/ide/src/desktop/components/";
     for (const component of ["workbench-header.svelte", "panel.svelte", "status-bar.svelte"]) {
         const source = read(root + component);
         assert.match(source, /@milo-platform\/ui\/toolbar/);
@@ -117,7 +112,7 @@ test("desktop shell shares non-wrapping chrome without replacing pane or menu co
     assert.match(status, /\{#each pinned as entry/);
     const toolbar = read("pkgs/ui/src/composites/toolbar/toolbar.svelte");
     assert.match(toolbar, /\.chrome\s*\{\s*flex-wrap:\s*nowrap/);
-    const action = read("pkgs/workbench/src/shared/components/shell-action.svelte");
+    const action = read("pkgs/ide/src/shared/components/shell-action.svelte");
     assert.match(action, /aria-label=\{label\}/);
 });
 
@@ -148,7 +143,7 @@ test("focus restoration uses the current group's tab or falls back to its open-e
         contains: (node) => node === tab,
         querySelector: () => open,
     };
-    const nodes = new Map([["editor-group-main", group], ["editor-tab-a", tab]]);
+    const nodes = new Map([["editor-group-instance-main", group], ["editor-tab-a", tab]]);
     const previous = Object.getOwnPropertyDescriptor(globalThis, "document");
     Object.defineProperty(globalThis, "document", {
         configurable: true, value: { getElementById: (id) => nodes.get(id) ?? null },
@@ -157,7 +152,7 @@ test("focus restoration uses the current group's tab or falls back to its open-e
         if (previous) Object.defineProperty(globalThis, "document", previous);
         else delete globalThis.document;
     });
-    const manager = { focusedGroup: { id: "main", activeId: "a" } };
+    const manager = { instanceId: "instance", focusedGroup: { id: "main", activeId: "a" } };
     await focusActiveEditor(manager);
     nodes.set("editor-tab-a", { querySelector: () => button });
     await focusActiveEditor(manager);
@@ -169,7 +164,7 @@ test("focus restoration uses the current group's tab or falls back to its open-e
 });
 
 test("editor group controls and command center reuse shared UI without bypassing the editor runtime", () => {
-    const root = "pkgs/workbench/src/desktop/components/";
+    const root = "pkgs/ide/src/desktop/components/";
     const group = read(root + "editor-area/editor-group.svelte");
     assert.match(group, /tabNavigationTarget/);
     assert.match(group, /manager\.focusTab\(target\)/);
@@ -211,7 +206,7 @@ test("settings share schema controls and search without changing platform prefer
     const search = read("pkgs/ui/src/components/search-input/search-input.svelte");
     assert.match(search, /ref = \$bindable\(null\)/);
     assert.match(search, /ref\?\.focus\(\)/);
-    const left = read("pkgs/workbench/src/desktop/components/left-sidebar.svelte");
+    const left = read("pkgs/ide/src/desktop/components/left-sidebar.svelte");
     assert.match(left, /\{#snippet activityList\(/);
     assert.match(left, /\{@render activityList\(false\)\}/);
     assert.match(left, /\{@render activityList\(true\)\}/);

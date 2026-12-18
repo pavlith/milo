@@ -1,4 +1,4 @@
-import { findLayoutNode, parseLayoutSnapshot, type LayoutNode, type LayoutSnapshot } from './model';
+import { findLayoutNode, parseLayoutSnapshot, type LayoutNode, type LayoutSnapshot } from './model.ts';
 
 /** Resolve mixed units, then normalize projected siblings to PaneForge percentages. */
 export function panePercentages(nodes: readonly LayoutNode[], extent: number): number[] {

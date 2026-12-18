@@ -9,7 +9,7 @@ import { ActionRegistry } from "@milo-platform/workbench/actions/registry";
 import { bindShortcuts, formatShortcut, resolveShortcut } from "@milo-platform/workbench/actions/shortcuts";
 import { commandHistoryKey, commandHistoryLimit, loadCommandHistory, rememberCommand } from "@milo-platform/workbench/actions/history";
 import { fuzzyScore, highlightMatch, rankMatches, searchTerms } from "@milo-platform/workbench/search/fuzzy";
-import { nextRegion } from "@milo-platform/workbench/components/workbench-focus";
+import { nextRegion } from "@pavlith/ide/desktop/components/workbench-focus";
 import { connectCatalog } from "../src/lib/modules/backend-catalog.ts";
 import { SearchRegistry } from "@milo-platform/workbench/search/registry";
 import { registerEditorActions } from "../src/lib/workbench-editor-actions.ts";
@@ -320,7 +320,7 @@ test("registered editor commands use the dirty-close lifecycle, reopen history a
     await actions.invoke({ id: actionIDs.reopenTab });
     assert.equal(manager.focusedGroup.tabs[0].title, "Sample");
     const restored = manager.focusedGroup.activeId;
-    manager.splitRight();
+    manager.split("horizontal");
     context = { layer: "workbench", flags: ["workbench", "group", "multiple-groups"] };
     assert.equal(manager.focusedGroup.activeId, null);
     assert.equal(actions.status({ id: actionIDs.closeTab }), "enabled");

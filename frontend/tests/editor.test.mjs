@@ -74,7 +74,7 @@ test("opening a message beside its Inbox preserves the source and reuses the mes
 test("resource focus is group-scoped, new instances use distinct IDs, and singletons are workspace-wide", () => {
     const { editor } = fixture();
     const settings = editor.open(singleton);
-    editor.splitRight();
+    editor.split("horizontal");
     const [left, right] = editor.state.groups;
     assert.equal(editor.open(singleton, { groupId: right.id, newInstance: true }).id, settings.id);
     assert.equal(editor.focusedGroup.id, left.id);
@@ -237,11 +237,10 @@ test("a cancelled bulk decision leaves all targets and pending discards intact",
 test("navigation, active tabs, previews and focus are independent in each group", () => {
     const { editor } = fixture();
     const settings = editor.open(singleton);
-    editor.splitRight();
+    editor.split("horizontal");
     const right = editor.focusedGroup;
     const one = editor.open(resource(), { preview: true });
     const two = editor.open(resource("beta"));
-    editor.splitRight();
     assert.equal(editor.state.groups.length, 2);
     editor.navigate(1);
     assert.equal(editor.focusedGroup.activeId, one.id);
@@ -255,7 +254,7 @@ test("navigation, active tabs, previews and focus are independent in each group"
     assert.equal(editor.state.groups[1].id, right.id);
     assert.equal(editor.state.groups[1].activeId, two.id);
     assert.equal(editor.state.groups[1].tabs[0].preview, true);
-    editor.splitRight();
+    editor.focusGroup(right.id);
     assert.equal(editor.focusedGroup.activeId, two.id);
     assert.notEqual(leftPreview.id, two.id);
 });
@@ -299,7 +298,7 @@ test("group close shares dirty protection and moves pinned tabs to the surviving
     report(one.id);
     const dirty = editor.open(resource("beta"));
     report(dirty.id);
-    editor.splitRight();
+    editor.split("horizontal");
     const survivor = editor.focusedGroup.id;
     assert.equal(await editor.closeGroup(one.groupId), false);
     assert.equal(editor.state.groups.length, 2);
@@ -323,7 +322,7 @@ test("reopen targets the focused group, keeps pins, skips stale entries and boun
     await close(settings.id);
     disposeSingleton();
     assert.equal(registry.get(singleton.editorTypeId), undefined);
-    editor.splitRight();
+    editor.split("horizontal");
     const reopened = editor.reopen();
     assert.equal(reopened.groupId, editor.state.groups[1].id);
     assert.equal(reopened.pinned, true);
@@ -349,7 +348,7 @@ test("shutdown protects pinned and inactive editors and keeps the restorable lay
     const pinned = editor.open(resource());
     editor.pin(pinned.id, true);
     report(pinned.id);
-    editor.splitRight();
+    editor.split("horizontal");
     const right = editor.open(resource("beta"));
     report(right.id);
     const approve = async () => ++calls;
@@ -412,7 +411,7 @@ test("the current workspace stores only registration-supported editor metadata",
     const first = editor.open(resource());
     editor.pin(first.id, true);
     report(first.id);
-    editor.splitRight();
+    editor.split("horizontal");
     const last = editor.open(resource("beta"), { preview: true });
     editor.open(resource("temporary"));
     editor.focusTab(last.id);
@@ -476,7 +475,7 @@ test("invalid workspace recovers safely from duplicate IDs, missing types and un
 test("closing the last tab collapses a populated split but keeps an explicitly opened empty group", async () => {
     const { editor, close } = fixture();
     const left = editor.open(singleton);
-    editor.splitRight();
+    editor.split("horizontal");
     const right = editor.focusedGroup.id;
     assert.equal(editor.state.groups.length, 2);
     assert.equal(editor.focusedGroup.tabs.length, 0);
@@ -493,7 +492,7 @@ test("closing the last tab collapses a populated split but keeps an explicitly o
 test("moving the last tab removes its source group without disposing the session", () => {
     const { editor, report, tab } = fixture();
     const first = editor.open(singleton);
-    editor.splitRight();
+    editor.split("horizontal");
     const moved = editor.open(resource());
     report(moved.id);
     const session = editor.context(moved.id);
@@ -512,7 +511,7 @@ test("merging groups preserves dirty pinned tabs, sessions and a single preview"
     report(pinned.id);
     const session = editor.context(pinned.id);
     editor.open(resource("beta"), { preview: true });
-    editor.splitRight();
+    editor.split("horizontal");
     const right = editor.open(resource("gamma"), { preview: true });
     const target = editor.focusedGroup.id;
     assert.equal(editor.mergeGroups(), true);
@@ -528,7 +527,7 @@ test("merging groups preserves dirty pinned tabs, sessions and a single preview"
 test("workspace restoration drops empty splits and retains at least one group", () => {
     const { editor, registry } = fixture();
     const left = editor.open(singleton);
-    editor.splitRight();
+    editor.split("horizontal");
     const restored = restoreWorkbench(
         { version: 3, editor: serializeEditorWorkspace(editor.state, registry) }, registry
     );
@@ -571,7 +570,7 @@ test("MRU navigation skips closed tabs and stays within the focused group", asyn
     await close(c.id);
     editor.navigate(1);
     assert.equal(editor.focusedGroup.activeId, b.id);
-    editor.splitRight();
+    editor.split("horizontal");
     const right = editor.focusedGroup.id;
     const d = editor.open(resource("delta"));
     editor.navigate(1);
@@ -583,7 +582,7 @@ test("MRU navigation skips closed tabs and stays within the focused group", asyn
 test("group maximization is temporary, preserves tabs and clears when the other group receives focus", () => {
     const { editor, registry } = fixture();
     const left = editor.open(singleton);
-    editor.splitRight();
+    editor.split("horizontal");
     const right = editor.open(resource());
     const session = editor.context(right.id);
     assert.equal(editor.toggleMaximizeGroup(right.groupId), true);
@@ -740,4 +739,64 @@ test("canonical promotion refuses a collision across groups without closing eith
     assert.equal(editor.state.groups.flatMap(group => group.tabs).length, 2);
     assert.equal(editor.focusedGroup.tabs[0].dirty, true);
     assert.equal(editor.state.groups[0].tabs[0].resource, "new:alpha");
+});
+
+test("nested horizontal and vertical groups preserve unrelated tabs, sessions and measured topology", async () => {
+    const { editor, registry } = fixture({ confirm: () => "discard" });
+    const a = editor.open(resource());
+    const session = editor.context(a.id);
+    editor.split("horizontal");
+    const second = editor.focusedGroup.id;
+    editor.split("vertical");
+    const third = editor.focusedGroup.id;
+    assert.equal(editor.state.groups.length, 3);
+    assert.equal(editor.layout.root.direction, "horizontal");
+    const nested = editor.layout.root.children[1];
+    assert.equal(nested.direction, "vertical");
+    editor.captureLayout(nested.id, nested.children.map(child => child.id), [30, 70], 400);
+    assert.deepEqual(editor.layout.root.children[1].children.map(child => child.size.value), [30, 70]);
+    let updates = 0;
+    const stop = editor.subscribe(() => updates++);
+    editor.captureLayout(nested.id, nested.children.map(child => child.id), [30, 70], 400);
+    assert.equal(updates, 1, "unchanged measurements must not publish recursively");
+    stop();
+    const other = editor.open(resource("beta"));
+    editor.moveTab(a.id, second);
+    assert.ok(editor.state.groups.find(group => group.id === third).tabs.some(tab => tab.id === other.id));
+    assert.strictEqual(editor.context(a.id), session);
+    const saved = serializeEditorWorkspace(editor.state, registry);
+    const restored = restoreWorkbench({ version: 3, editor: saved }, registry);
+    assert.equal(restored.groups.length, 2);
+    assert.deepEqual(restored.layout, saved.layout);
+    editor.pin(other.id, true);
+    assert.equal(await editor.closeGroup(third), true);
+    assert.ok(editor.focusedGroup.tabs.some(tab => tab.id === other.id && tab.pinned));
+    assert.strictEqual(editor.context(a.id), session);
+});
+
+test("merge collects every group without disposing sessions or creating multiple previews", () => {
+    const { editor } = fixture();
+    const a = editor.open(resource(), { preview: true });
+    editor.split("horizontal");
+    editor.open(resource("beta"), { preview: true });
+    editor.split("vertical");
+    const c = editor.open(resource("gamma"), { preview: true });
+    const session = editor.context(c.id);
+    const before = editor.state.groups.flatMap(group => group.tabs).map(tab => tab.id).sort();
+    assert.equal(editor.mergeGroups(a.groupId), true);
+    assert.deepEqual(editor.focusedGroup.tabs.map(tab => tab.id).sort(), before);
+    assert.equal(editor.focusedGroup.tabs.filter(tab => tab.preview).length, 1);
+    assert.strictEqual(editor.context(c.id), session);
+    assert.equal(editor.layout.root.kind, "region");
+});
+
+test("restoration rejects foreign or malformed editor topology atomically", () => {
+    const { editor, registry } = fixture();
+    editor.open(resource());
+    editor.split("horizontal");
+    const snapshot = serializeEditorWorkspace(editor.state, registry);
+    snapshot.layout.root.children[1].id = "foreign";
+    const result = restoreWorkbench({ version: 3, editor: snapshot }, registry);
+    assert.equal(result.groups.length, 1);
+    assert.equal(result.groups[0].tabs.length, 0);
 });

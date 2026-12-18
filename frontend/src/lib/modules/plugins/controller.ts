@@ -3,7 +3,7 @@ import { graphNavigation } from "../graph/navigation";
 import type { PreferenceStorage } from "$lib/platform/types";
 import { pluginViewPreferences } from "./view-preferences";
 import { pluginColumnPreferences } from "./column-preferences";
-import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
+import { focusActiveEditor } from "@pavlith/ide/desktop/components/editor-area/focus";
 import type { ContributionRegistry, DialogProps, PanelProps, RegisterContribution, SettingsPageProps, SidebarAction } from "@milo-platform/workbench/contributions";
 import type { EditorManager } from "@milo-platform/workbench/editors/manager";
 import { openObjectEditor } from "@milo-platform/workbench/editors/object-editor";

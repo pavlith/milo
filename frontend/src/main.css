@@ -9,9 +9,9 @@
 @source "../../pkgs/ui/src/composites/ai";
 @source "../../pkgs/ui/src/composites/modal-*.svelte";
 @source "../../pkgs/ui/src/composites/modal-size.ts";
-@source "../../pkgs/workbench/src/desktop";
+@source "../../pkgs/ide/src/desktop";
 @source "../../pkgs/workbench/src/mobile";
-@source "../../pkgs/workbench/src/shared";
+@source "../../pkgs/ide/src/shared";
 @source "../../plugins/mail/accounts.svelte";
 
 @layer base {

@@ -41,6 +41,7 @@ export class Editors {
     private root = '/workspace-' + ++sequence + '/';
     private models = new Map<Document, monaco.editor.ITextModel>();
     private byUri = new Map<string, Document>();
+    readonly viewStates = new WeakMap<Group, WeakMap<Document, monaco.editor.ICodeEditorViewState | null>>();
     instances = new Map<Group, monaco.editor.IStandaloneCodeEditor>();
     constructor(readonly bench: WorkbenchState) {}
     private path(file: Document) {
@@ -78,6 +79,9 @@ export class Editors {
         model.dispose();
     }
     sync(file: Document) {
+        // Observe host replacements without allocating models for unopened resources.
+        void file.value; void file.language; void file.path;
+        if (!this.models.has(file)) return;
         const model = this.model(file);
         if (file.language && model.getLanguageId() !== file.language)
             monaco.editor.setModelLanguage(model, file.language);

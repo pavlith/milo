@@ -7,7 +7,7 @@ const read = (path) => readFileSync(new URL(path, root), "utf8");
 
 test("settings and contributed dialogs use the same viewport-bounded modal shell", () => {
     const settings = read("frontend/src/lib/modules/settings/settings-dialog.svelte");
-    const contributed = read("pkgs/workbench/src/desktop/components/contributed-dialog.svelte");
+    const contributed = read("pkgs/ide/src/desktop/components/contributed-dialog.svelte");
     const shell = read("pkgs/ui/src/composites/modal-dialog.svelte");
     for (const source of [settings, contributed]) {
         assert.match(source, /from "@milo-platform\/ui\/modal-dialog"/);
@@ -24,7 +24,7 @@ test("settings and contributed dialogs use the same viewport-bounded modal shell
 });
 
 test("shared header close preserves controlled dismissal and focus recovery", () => {
-    const contributed = read("pkgs/workbench/src/desktop/components/contributed-dialog.svelte");
+    const contributed = read("pkgs/ide/src/desktop/components/contributed-dialog.svelte");
     const close = read("pkgs/ui/src/components/dialog/dialog-close.svelte");
     assert.match(contributed, /requestClose=\{\(\) => \{ void dialog\.requestClose\(\); \}\}/);
     assert.match(contributed, /onEscapeKeydown=\{dismiss\}/);
@@ -50,7 +50,7 @@ test("embedded modal forms constrain scrolling to their body and keep the footer
     const form = read("pkgs/ui/src/composites/form-field/modal-form.svelte");
     const body = read("pkgs/ui/src/composites/modal-body.svelte");
     const footer = read("pkgs/ui/src/composites/modal-footer.svelte");
-    const host = read("pkgs/workbench/src/desktop/components/contributed-dialog.svelte");
+    const host = read("pkgs/ide/src/desktop/components/contributed-dialog.svelte");
     assert.match(surface, /root\.dataset\.miloSurface = connected\.surface\.kind/);
     assert.match(sizing, /html\[data-milo-surface="dialog"\]:has\(\[data-slot="modal-layout"\]\[data-embedded\], \[data-slot="modal-form"\]\)/);
     assert.match(sizing, /block-size: 100%;[\s\S]*min-block-size: 0;[\s\S]*overflow: hidden/);

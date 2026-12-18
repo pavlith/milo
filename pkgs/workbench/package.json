@@ -7,11 +7,7 @@
     "exports": {
         ".": "./src/runtime/index.ts",
         "./actions/*": "./src/runtime/actions/*.ts",
-        "./components/*": "./src/desktop/components/*.ts",
-        "./components/*.svelte": "./src/desktop/components/*.svelte",
         "./components/context": "./src/shared/components/context.ts",
-        "./components/contribution-content.svelte": "./src/shared/components/contribution-content.svelte",
-        "./components/horizontal-scroll": "./src/shared/components/horizontal-scroll.ts",
         "./contributions": "./src/runtime/contributions.ts",
         "./editors/*": "./src/runtime/editors/*.ts",
         "./menu": "./src/runtime/menu.ts",
@@ -21,13 +17,15 @@
         "./model/*": "./src/runtime/model/*.ts",
         "./search/*": "./src/runtime/search/*.ts",
         "./shared/*": "./src/runtime/shared/*.ts",
-        "./state": "./src/runtime/state.ts"
+        "./state": "./src/runtime/state.ts",
+        "./components/contribution-content.svelte": "./src/adapters/contribution-content.ts",
+        "./components/editor-area/close-dialog.svelte": "./src/adapters/close-dialog.ts",
+        "./components/editor-area/editor-renderer.svelte": "./src/adapters/editor-renderer.ts"
     },
     "dependencies": {
         "@lucide/svelte": "catalog:",
         "@milo-platform/ui": "workspace:*",
-        "bits-ui": "catalog:",
-        "paneforge": "catalog:"
+        "@pavlith/ide": "workspace:*"
     },
     "peerDependencies": {
         "svelte": "^5.0.0"

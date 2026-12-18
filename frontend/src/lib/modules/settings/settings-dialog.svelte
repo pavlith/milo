@@ -7,10 +7,10 @@
     import { EmptyState } from "@milo-platform/ui/empty-state";
     import SettingControl from "./setting-control.svelte";
     import { SearchInput } from "@milo-platform/ui/search-input";
-    import ContributionContent from "@milo-platform/workbench/components/contribution-content.svelte";
+    import ContributionContent from "@pavlith/ide/presentation/contribution-content.svelte";
     import type { SettingsPage } from "@milo-platform/workbench/contributions";
     import type { Readable } from "svelte/store";
-    import { horizontalScroll } from "@milo-platform/workbench/components/horizontal-scroll";
+    import { horizontalScroll } from "@pavlith/ide/presentation/horizontal-scroll";
     import * as AlertDialog from "@milo-platform/ui/alert-dialog";
     import { Button } from "@milo-platform/ui/button";
     import * as Dialog from "@milo-platform/ui/dialog";

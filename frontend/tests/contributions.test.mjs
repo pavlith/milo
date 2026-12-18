@@ -168,7 +168,7 @@ test("settings pages sort by order and ID and roll back atomically", async () =>
 });
 
 test("the sidebar projects contextual views without eager loading", async () => {
-    const { sidebarLayout, defaultViewState } = await import("@milo-platform/workbench/components/sidebar-views");
+    const { sidebarLayout, defaultViewState } = await import("@pavlith/ide/desktop/components/sidebar-views");
     const registry = createRegistry();
     let loaded = 0;
     const dispose = registry.register(owner, "view", {

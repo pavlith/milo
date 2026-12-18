@@ -51,7 +51,7 @@ test("workspace persistence coalesces changes, ignores transient state and flush
     persistence.schedule({ ...manager.state, maximizedGroupId: manager.state.focusedGroupId });
     t.mock.timers.tick(250);
     assert.equal(writes.length, 1);
-    manager.splitRight();
+    manager.split("horizontal");
     persistence.schedule(manager.state);
     persistence.flush(manager.state);
     assert.equal(writes.length, 2);

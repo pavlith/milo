@@ -284,6 +284,9 @@ importers:
       '@milo-platform/workbench':
         specifier: workspace:*
         version: link:../pkgs/workbench
+      '@pavlith/ide':
+        specifier: workspace:*
+        version: link:../pkgs/ide
       '@wailsio/runtime':
         specifier: 3.2.0-nightly.20261216
         version: 3.2.0-nightly.20261216
@@ -387,6 +390,9 @@ importers:
       '@milo-platform/view':
         specifier: workspace:*
         version: link:../view
+      bits-ui:
+        specifier: 'catalog:'
+        version: 2.24.1(@internationalized/date@3.12.4)(svelte@5.61.1)
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -396,12 +402,6 @@ importers:
       paneforge:
         specifier: 'catalog:'
         version: 1.0.2(patch_hash=7cee3fd860b4dae2e8cb15cfc82d6cca173f5dad9b2d4b29ace82ee2127b875f)(svelte@5.61.1)
-      tailwind-merge:
-        specifier: ^3.7.3
-        version: 3.7.3
-      tailwind-variants:
-        specifier: ^4.1.0
-        version: 4.1.0
     devDependencies:
       '@playwright/test':
         specifier: 'catalog:'
@@ -494,12 +494,9 @@ importers:
       '@milo-platform/ui':
         specifier: workspace:*
         version: link:../ui
-      bits-ui:
-        specifier: 'catalog:'
-        version: 2.24.1(@internationalized/date@3.12.4)(svelte@5.61.1)
-      paneforge:
-        specifier: 'catalog:'
-        version: 1.0.2(patch_hash=7cee3fd860b4dae2e8cb15cfc82d6cca173f5dad9b2d4b29ace82ee2127b875f)(svelte@5.61.1)
+      '@pavlith/ide':
+        specifier: workspace:*
+        version: link:../ide
     devDependencies:
       svelte:
         specifier: 'catalog:'

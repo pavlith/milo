@@ -2,7 +2,7 @@
     "id": "zh-CN",
     "name": "简体中文",
     "source": {
-        "molecule.welcome": "欢迎!",
+        "ide.welcome": "欢迎使用 Milo IDE",
         "menubar": "菜单栏",
         "menu.file": "文件",
         "menu.settings": "设置",

@@ -9,3 +9,6 @@
 @import './style/workbench.css';
 @source './';
 @source '../../../ui/src';
+
+@source '../desktop';
+@source '../shared';

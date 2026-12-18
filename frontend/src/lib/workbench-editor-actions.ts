@@ -1,4 +1,4 @@
-import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
+import { focusActiveEditor } from "@pavlith/ide/desktop/components/editor-area/focus";
 import type { RegisterContribution } from "@milo-platform/workbench/contributions";
 import type { EditorManager } from "@milo-platform/workbench/editors/manager";
 import { activeTab, type EditorGroup, type EditorWorkspace } from "@milo-platform/workbench/editors/model";
@@ -76,10 +76,21 @@ export function registerEditorActions(
             binding: { key: "\\", code: "Backslash", context: "group", editable: true },
             requires: ["group"],
             validate: groupArgs,
-            enabled: (_context, args) => findGroup(args) === workspace().groups[0],
+            enabled: (_context, args) => !!findGroup(args) && workspace().groups.length < 32,
             run: targeted((group) => {
                 manager.focusGroup(group.id);
-                manager.splitRight();
+                manager.split("horizontal");
+            }),
+        },
+        {
+            id: actionIDs.splitDown,
+            title: "workbench.editor.splitDown",
+            requires: ["group"],
+            validate: groupArgs,
+            enabled: (_context, args) => !!findGroup(args) && workspace().groups.length < 32,
+            run: targeted((group) => {
+                manager.focusGroup(group.id);
+                manager.split("vertical");
             }),
         },
         {

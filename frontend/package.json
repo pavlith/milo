@@ -20,7 +20,8 @@
         "@milo-platform/ui": "workspace:*",
         "@milo-platform/view": "workspace:*",
         "@milo-platform/workbench": "workspace:*",
-        "@wailsio/runtime": "3.2.0-nightly.20261216"
+        "@wailsio/runtime": "3.2.0-nightly.20261216",
+        "@pavlith/ide": "workspace:*"
     },
     "devDependencies": {
         "@lucide/svelte": "catalog:",

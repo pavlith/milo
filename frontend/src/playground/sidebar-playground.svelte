@@ -2,21 +2,21 @@
     import { Select } from "@milo-platform/ui/select";
     import Folder from "@lucide/svelte/icons/folder";
     import FileText from "@lucide/svelte/icons/file-text";
-    import ContributedDialog from "@milo-platform/workbench/components/contributed-dialog.svelte";
+    import ContributedDialog from "@pavlith/ide/desktop/components/contributed-dialog.svelte";
     import { createViewRefresh } from "@milo-platform/workbench/shared/view-refresh";
     import SidebarForm from "./sidebar-form.svelte";
     import { onMount, tick } from "svelte";
     import { ActionRegistry } from "@milo-platform/workbench/actions/registry";
     import { provideActions } from "@milo-platform/workbench/actions/context";
     import { paneAction, workbenchOwner } from "@milo-platform/workbench/actions/ids";
-    import { provideWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    import { provideWorkbenchPresentation } from "@pavlith/ide/presentation/context";
     import { ContributionRegistry } from "@milo-platform/workbench/contributions";
     import { SearchRegistry } from "@milo-platform/workbench/search/registry";
-    import SidebarPart from "@milo-platform/workbench/components/sidebar-part.svelte";
+    import SidebarPart from "@pavlith/ide/desktop/components/sidebar-part.svelte";
     import {
         defaultViewState, loadViewState, moveSidebarView, saveViewState, sidebarLayout,
         sidebarViewMenuSelector, type ViewState,
-    } from "@milo-platform/workbench/components/sidebar-views";
+    } from "@pavlith/ide/desktop/components/sidebar-views";
     import SidebarSample from "./sidebar-sample.svelte";
     import InspectorSample from "./inspector-sample.svelte";
     import { t } from "../lib/i18n";

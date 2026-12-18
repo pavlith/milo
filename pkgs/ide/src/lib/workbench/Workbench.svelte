@@ -107,7 +107,7 @@
 </script>
 
 <svelte:window onbeforeunload={beforeUnload} />
-{#each bench.documents as file (file)}
+{#each Array.from(new Set(bench.groups.flatMap(group => group.tabs))) as file (file)}
     <Model {file} {editors} />
 {/each}
 {#snippet renderRegion(id: string)}
@@ -146,7 +146,7 @@
                 disabled={!bench.active || !bench.dirty(bench.active) || bench.saving || bench.changing}
                 onclick={() => bench.save()}
             >
-                <Save />Save
+                <Save />{t("editor.save") }
             </Button>
         {/if}
         <Button

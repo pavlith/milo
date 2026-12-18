@@ -1,23 +1,23 @@
 <script lang="ts">
-    import { provideWorkbenchPresentation } from "@milo-platform/workbench/components/context";
+    import { provideWorkbenchPresentation } from "@pavlith/ide/presentation/context";
     import { provideWorkbenchUILabels } from "$lib/components/ui-labels";
-    import AppMenu from "@milo-platform/workbench/components/app-menu.svelte";
+    import AppMenu from "@pavlith/ide/desktop/components/app-menu.svelte";
     import {
         loadContributionSelection,
         panelStorageKey,
         saveContributionSelection,
         selectedPanel,
         type ContributionSelection,
-    } from "@milo-platform/workbench/components/layout-visibility";
-    import ContributionContent from "@milo-platform/workbench/components/contribution-content.svelte";
+    } from "@pavlith/ide/desktop/components/layout-visibility";
+    import ContributionContent from "@pavlith/ide/presentation/contribution-content.svelte";
     import type { ComponentView } from "@milo-platform/workbench/contributions";
-    import ContributedDialog from "@milo-platform/workbench/components/contributed-dialog.svelte";
-    import Command from "@milo-platform/workbench/components/command.svelte";
-    import CloseDialog, { EditorCloseDialog } from "@milo-platform/workbench/components/editor-area/close-dialog.svelte";
-    import WorkbenchLayout from "@milo-platform/workbench/components/workbench-layout.svelte";
-    import { focusWorkbenchRegion } from "@milo-platform/workbench/components/workbench-focus";
-    import { focusActiveEditor } from "@milo-platform/workbench/components/editor-area/focus";
-    import WorkbenchHeader, { paneIcons } from "@milo-platform/workbench/components/workbench-header.svelte";
+    import ContributedDialog from "@pavlith/ide/desktop/components/contributed-dialog.svelte";
+    import Command from "@pavlith/ide/desktop/components/command.svelte";
+    import CloseDialog, { EditorCloseDialog } from "@pavlith/ide/desktop/components/editor-area/close-dialog.svelte";
+    import WorkbenchLayout from "@pavlith/ide/desktop/components/workbench-layout.svelte";
+    import { focusWorkbenchRegion } from "@pavlith/ide/desktop/components/workbench-focus";
+    import { focusActiveEditor } from "@pavlith/ide/desktop/components/editor-area/focus";
+    import WorkbenchHeader, { paneIcons } from "@pavlith/ide/desktop/components/workbench-header.svelte";
     import { registerWelcome } from "$lib/editors/builtins";
     import { activeTab } from "@milo-platform/workbench/editors/model";
     import { t } from "$lib/i18n";
@@ -36,7 +36,7 @@
     import { graphEditorTarget } from "$lib/modules/graph/navigation";
     import { connectPlugins } from "$lib/modules/plugins/controller";
     import SystemFooter from "$lib/modules/footer.svelte";
-    import SystemPanel from "@milo-platform/workbench/components/panel.svelte";
+    import SystemPanel from "@pavlith/ide/desktop/components/panel.svelte";
     import { registerBuiltinSearch } from "$lib/modules/search/builtins";
     import { settingsOpen } from "$lib/modules/settings/dialog";
     import { createSystemState, provideSystemState } from "$lib/modules/system-state";

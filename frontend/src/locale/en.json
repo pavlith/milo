@@ -271,6 +271,7 @@
     "workbench.editor.ok": "OK",
     "workbench.editor.group": "Editor group {0}",
     "workbench.editor.split": "Split Editor Right",
+    "workbench.editor.splitDown": "Split Editor Down",
     "workbench.editor.focusOther": "Focus Other Editor Group",
     "workbench.editor.focusFirst": "Focus First Editor Group",
     "workbench.editor.focusSecond": "Focus Second Editor Group",

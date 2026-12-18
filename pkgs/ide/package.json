@@ -14,7 +14,15 @@
         "./monaco": "./src/lib/monaco/index.ts",
         "./provider": "./src/lib/provider/index.ts",
         "./svelte": "./src/lib/svelte/index.ts",
-        "./ui": "./src/lib/components/ui/index.ts"
+        "./ui": "./src/lib/components/ui/index.ts",
+        "./runtime": "./src/runtime/index.ts",
+        "./runtime/*": "./src/runtime/*.ts",
+        "./layout/renderer": "./src/lib/layout/renderer.svelte",
+        "./layout/model": "./src/lib/layout/model.ts",
+        "./desktop/components/*": "./src/desktop/components/*.ts",
+        "./desktop/components/*.svelte": "./src/desktop/components/*.svelte",
+        "./presentation/*": "./src/shared/components/*.ts",
+        "./presentation/*.svelte": "./src/shared/components/*.svelte"
     },
     "scripts": {
         "dev": "vite",
@@ -28,11 +36,10 @@
         "clsx": "^2.1.1",
         "monaco-editor": "^0.52.2",
         "paneforge": "catalog:",
-        "tailwind-merge": "^3.7.3",
-        "tailwind-variants": "^4.1.0",
         "@milo-platform/ui": "workspace:*",
         "@milo-platform/theme": "workspace:*",
-        "@milo-platform/view": "workspace:*"
+        "@milo-platform/view": "workspace:*",
+        "bits-ui": "catalog:"
     },
     "devDependencies": {
         "@sveltejs/vite-plugin-svelte": "catalog:",
@@ -52,7 +59,10 @@
     "description": "Embeddable Svelte 5 IDE with Monaco",
     "files": [
         "src/lib",
-        "assets"
+        "assets",
+        "src/runtime",
+        "src/desktop",
+        "src/shared"
     ],
     "peerDependencies": {
         "svelte": "^5.61.1"

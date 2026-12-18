@@ -3,7 +3,8 @@
     "name": "Русский",
     "inherit": "en",
     "source": {
-        "molecule.welcome": "Добро пожаловать в Molecule",
+        "ide.welcome": "Добро пожаловать в Milo IDE",
+        "editor.save": "Сохранить",
         "menubar": "Строка меню",
         "menu.file": "Файл",
         "menu.settings": "Настройки",
