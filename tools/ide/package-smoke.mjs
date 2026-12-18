@@ -49,7 +49,8 @@ bench.runtime.contributions.menus.register({ id: 'acceptance.item', owner: 'acce
 <div style="height: 600px"><Workbench {bench} /></div>`);
     writeFileSync(join(temporary, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2023", module: "ESNext", moduleResolution: "bundler", strict: true, skipLibCheck: true, allowJs: true, noEmit: true }, include: ["App.svelte"] }));
     writeFileSync(join(temporary, "vite.config.js"), 'import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({plugins: [svelte(), tailwindcss()]});');
-    run(["install", "--offline", "--ignore-scripts"], temporary);
+    // Frozen workspace installs may cache payloads without registry metadata.
+    run(["install", "--prefer-offline", "--ignore-scripts"], temporary);
     const manifest = json(join(temporary, "node_modules/@pavlith/ide/package.json"));
     for (const [entry, target] of Object.entries(manifest.exports)) {
         const path = typeof target === "string" ? target : target.default;

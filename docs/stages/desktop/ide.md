@@ -87,6 +87,12 @@ Run [50295543663](https://github.com/pavlith/milo/actions/runs/50295543663)
 completed Linux verification/native build after those Calendar repairs; a final
 palette projection follow-up passed IDE check, seven consolidation tests and
 isolated shell acceptance before the final CI push.
+Run [50296234106](https://github.com/pavlith/milo/actions/runs/50296234106)
+passed native verification/build and all 82 IDE unit tests, then exposed missing
+pnpm offline registry metadata for svelte-check. The external install now prefers
+the cache but fetches missing metadata, as frozen-lockfile workspace installation
+can cache package payloads without registry metadata. Consumer toolchain versions
+remain pinned to installed versions; no acceptance checks were removed.
 
 Objective limits: PaneForge 1.0.2 consumers must apply the supplied patch using
 their package manager; no install script mutates their dependencies. Monaco keeps
