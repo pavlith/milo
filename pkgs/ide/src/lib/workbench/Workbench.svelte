@@ -44,7 +44,7 @@
 
     provideWorkbench(editors.bench.api);
     provideActions(editors.bench.runtime.actions);
-    const translate = writable<Translate>(key => typeof key === 'string' ? bench.prefs.t(key) : (bench.prefs.locale === 'ru' ? key.ru : undefined) ?? key.en);
+    const translate = writable<Translate>(key => bench.translate(key));
     provideWorkbenchPresentation({ translate, preferences: untrack(() => bench.preferences) });
     provideUIStyleScope({ className: 'ide', style: () => bench.themes.variables, density: () => bench.prefs.density });
     untrack(() => {

@@ -1,6 +1,6 @@
 import { resolveShortcut } from '../../runtime/actions/shortcuts';
 import { editableControl } from '../../runtime/actions/context';
-import type { Action } from '../../runtime/actions/registry';
+import { titleOf, type Action } from '../../runtime/actions/registry';
 import { showChoices } from '../monaco/quick-access.svelte';
 import { Keybindings } from '../../runtime/actions/keybindings.svelte';
 import { SvelteSet } from 'svelte/reactivity';
@@ -21,6 +21,7 @@ export class Commands {
     private revision = $state(0);
     private sequence = 0;
     private readonly metadata = new WeakMap<Action, Command>();
+    private readonly externalSources = new WeakMap<Command, Action>();
     private readonly registered = new WeakMap<Command, { id: string; owner: string }>();
     private readonly invocations = new Map<string, { item: Command; args: unknown[]; result?: unknown }>();
     constructor(private bench: WorkbenchState) {
@@ -227,11 +228,22 @@ export class Commands {
             (item) => item.menu === false && !this.disabled.has(item.id)
         ),
     ]);
-    items: Command[] = $derived(
-        flattenMenus(this.menus).filter(
+    private externalItems: Command[] = $derived.by(() => {
+        this.revision;
+        return this.bench.runtime.actions.list().flatMap(action => {
+            if (action.owner === 'ide.facade' || this.metadata.has(action) || action.listed === false ||
+                this.bench.runtime.actions.status({ id: action.id }, action.owner) !== 'enabled') return [];
+            const item: Command = { id: action.id, title: titleOf(action.title, this.bench.translate), run: () => this.runExternal(action) };
+            this.externalSources.set(item, action);
+            return [item];
+        });
+    });
+    items: Command[] = $derived([...new Map([
+        ...this.available.filter(
             (item) => !item.children || item.shortcut || item.id === ids.ACTION_SELECT_LOCALE
-        )
-    );
+        ),
+        ...this.externalItems,
+    ].map(item => [item.id, item])).values()]);
     get(id: string) {
         return this.available.find((item) => item.id === id);
     }
@@ -242,6 +254,8 @@ export class Commands {
     }
     async run(item: Command, ...args: unknown[]) {
         if (item.disabled || this.bench.lifetime.disposed) return;
+        const external = this.externalSources.get(item);
+        if (external) return this.runExternal(external);
         const contributed = this.contributed.get(item.id);
         let ref = this.registered.get(contributed ?? item);
         let release: (() => void) | undefined;
@@ -259,6 +273,14 @@ export class Commands {
             this.invocations.delete(call);
             release?.();
             if (release) this.registered.delete(item);
+        }
+    }
+    private async runExternal(action: Action) {
+        if (this.bench.lifetime.disposed || this.bench.runtime.actions.lookup(action.id) !== action) return;
+        const succeeded = await this.bench.runtime.actions.invoke({ id: action.id }, action.owner, { signal: this.bench.lifetime.signal });
+        if (succeeded) {
+            this.bench.palette = false;
+            this.bench.events.emit('command', action.id);
         }
     }
     shortcut(event: KeyboardEvent) {

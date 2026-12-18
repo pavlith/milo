@@ -87,6 +87,12 @@ bench.runtime.contributions.menus.register({ id: 'acceptance.item', owner: 'acce
     await expect(page.getByLabel("Canonical dispatches")).toHaveText("2");
     const height = await page.getByRole("application").evaluate(element => element.getBoundingClientRect().height);
     if (height < 500) throw Error("Standalone shell styles were not applied");
+    await page.keyboard.press("Control+Shift+P");
+    const contributedPalette = page.getByRole("dialog", { name: "Command Palette", exact: true });
+    await contributedPalette.getByRole("combobox").fill("Increment");
+    await contributedPalette.getByRole("option", { name: "Increment", exact: true }).click();
+    await contributedPalette.waitFor({ state: "hidden" });
+    await expect(page.getByLabel("Canonical dispatches")).toHaveText("3");
     for (let toggle = 0; toggle < 2; toggle++) {
         await page.keyboard.press("Control+Shift+P");
         const palette = page.getByRole("dialog", { name: "Command Palette", exact: true });

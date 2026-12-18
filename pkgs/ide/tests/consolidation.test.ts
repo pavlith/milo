@@ -64,8 +64,9 @@ describe('file host on the universal runtime', () => {
     it('executes extension commands through the shared action owner and removes them on unload', async () => {
         const bench = create();
         let count = 0;
-        const command = { id: 'test.command', title: 'Test', run: () => { count++; return 'result'; } };
+        const command = { id: 'test.command', title: 'Test', menu: false as const, run: () => { count++; return 'result'; } };
         bench.extensions.load({ id: 'test.extension', commands: [command] }, bench);
+        expect(bench.commands.items.some(item => item.id === command.id)).toBe(true);
         expect(bench.api.runtime).toBe(bench.runtime);
         expect('menuBar' in bench.api).toBe(false);
         const action = bench.runtime.actions.list()[0];
@@ -77,6 +78,25 @@ describe('file host on the universal runtime', () => {
         await bench.commands.run(command);
         expect(count).toBe(1);
         bench.disposeRegistrations();
+    });
+
+    it('projects canonical actions into the palette and rejects stale replaced registrations', async () => {
+        const bench = create();
+        let count = 0;
+        const release = bench.runtime.actions.register({ id: 'test.external', owner: 'test', title: { en: 'External', ru: 'Внешняя' }, run: () => { count++; } });
+        const item = bench.commands.items.find(item => item.id === 'test.external')!;
+        expect(item.title).toBe('External');
+        bench.palette = true;
+        await bench.commands.run(item);
+        expect(count).toBe(1);
+        expect(bench.palette).toBe(false);
+        bench.prefs.locale = 'ru';
+        expect(bench.commands.items.find(item => item.id === 'test.external')?.title).toBe('Внешняя');
+        release();
+        bench.runtime.actions.register({ id: 'test.external', owner: 'test', title: 'Replaced', run: () => { count++; } });
+        await bench.commands.run(item);
+        expect(count).toBe(1);
+        await bench.disposeRegistrations();
     });
 
     it('projects editor, split and overlay context through the canonical action registry', async () => {

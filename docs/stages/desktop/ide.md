@@ -28,7 +28,10 @@ This increment:
   `api.runtime.contributions.menus`. Commands dispatch through the same ActionRegistry.
   Both shells render runtime menu contributions with the same AppMenu component.
   The text host resolves contributed shortcuts through the canonical resolver and
-  reports real editor/split/overlay context keys. Generic chord bindings now live
+  reports real editor/split/overlay context keys. Canonical listed actions also
+  appear in the standalone Command Palette, including localized titles; stale
+  replaced registrations cannot dispatch. Menu-hidden extension commands remain
+  palette-visible. Generic chord bindings now live
   in `src/runtime/actions`; no runtime imports
   frontend, native bindings, domain plugins or Workbench implementation.
 - Browser workspace persistence is a public provider adapter. Hosts can supply
@@ -80,6 +83,10 @@ Calendar's missing required Surface loading/error snippets. They now reuse the
 existing localized dictionaries and shared LoadingState/ErrorState; its isolated
 frontend check/build/bundle passed. The final replacement Linux run is recorded
 below after completion.
+Run [50295543663](https://github.com/pavlith/milo/actions/runs/50295543663)
+completed Linux verification/native build after those Calendar repairs; a final
+palette projection follow-up passed IDE check, seven consolidation tests and
+isolated shell acceptance before the final CI push.
 
 Objective limits: PaneForge 1.0.2 consumers must apply the supplied patch using
 their package manager; no install script mutates their dependencies. Monaco keeps

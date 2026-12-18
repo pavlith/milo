@@ -1,6 +1,7 @@
 import { createMemoryStorage, type PreferenceStorage } from '../../runtime/model/platform';
 import { createWorkbenchRuntime } from '../../runtime/shared/runtime';
 import { actionLayer, focusFlags } from '../../runtime/actions/context';
+import type { DisplayText } from '../../runtime/model/text';
 import type { ActionContext, ContextFlag } from '../../runtime/actions/registry';
 import { QuickAccess } from '../monaco/quick-access.svelte';
 import { IconThemes } from '../icons/themes.svelte';
@@ -165,6 +166,8 @@ export class WorkbenchState {
     disposeRegistrations() {
         return this.lifetime.dispose();
     }
+
+    translate = (text: DisplayText) => typeof text === 'string' ? this.prefs.t(text) : (this.prefs.locale === 'ru' ? text.ru : undefined) ?? text.en;
 
     private actionContext(): ActionContext {
         const layer = actionLayer(!!this.dialogs.current, this.palette || this.quickOpen, this.quickOpen ? '' : '>');
