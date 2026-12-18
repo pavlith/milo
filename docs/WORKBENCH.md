@@ -10,7 +10,7 @@ Desktop implementation belongs to `@pavlith/ide`:
 - `pkgs/workbench/src/runtime/`: Milo adapter exports of the same IDE implementation. The frozen mobile composition and its public imports retain the same registry/context identities through these adapters.
 - `pkgs/workbench/src/mobile/`: frozen mobile implementation, with host composition in `frontend/src/lib/workbench/mobile/`.
 
-The host supplies storage, translations, native window controls, service connections and trusted registration. Plugin permissions and sandboxed frames stay in Milo. IDE does not depend on Workbench, frontend or domain plugins. The older `src/lib/` text-workspace facade is still distinct and remains consolidation work; relocation of the mature Milo implementation alone does not close IDE07–IDE14.
+The host supplies storage, translations, native window controls, service connections and trusted registration. Plugin permissions and sandboxed frames stay in Milo. IDE does not depend on Workbench, frontend or domain plugins. The `src/lib/` file-oriented host projects the same editor sessions and contribution graph through its Monaco resource adapter. Its built-in menu tree is presentation metadata; mutable pre-release menu APIs are removed, and integrations use `api.runtime.contributions.menus`. Browser storage is a public provider adapter; hosts without preferences receive isolated memory storage.
 
 ## App Shell
 
