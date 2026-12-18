@@ -8,6 +8,7 @@ export interface WorkbenchLayoutSnapshot {
     panelView: string;
     editorDirection: LayoutDirection;
     panelMaximized: boolean;
+    editor?: unknown;
 }
 export interface LayoutStorage {
     initial?: unknown;
@@ -61,6 +62,7 @@ export function parseWorkbenchLayout(value: unknown): WorkbenchLayoutSnapshot | 
     if (input.panelMaximized && (panel.hidden || panel.size.unit === 'collapsed')) return null;
     return {
         version: 1,
+        editor: input.editor,
         shell,
         primaryView: input.primaryView,
         secondaryView: input.secondaryView,

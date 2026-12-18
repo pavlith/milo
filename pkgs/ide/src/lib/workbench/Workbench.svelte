@@ -9,7 +9,10 @@
     import { Button } from '@milo-platform/ui/button';
     import Renderer from '../layout/renderer.svelte';
     import { editorRegionId, projectWorkbenchLayout } from '../layout/projection';
-    import { Editors, monacoThemePolicy } from '../editor/monaco';
+    import { Editors, monacoThemePolicy } from '../editor/monaco.svelte';
+    import type { Translate } from '../../runtime/model/text';
+    import { writable } from 'svelte/store';
+    import { provideWorkbenchPresentation } from '../../shared/components/context';
     import { provideWorkbench } from '../core/context';
     import type { WorkbenchState } from './state.svelte';
     import EditorGroup from '../editor/EditorGroup.svelte';
@@ -35,9 +38,12 @@
         bench.direction,
         bench.panel && bench.maximized,
         bench.layout.editorWeights(),
+        bench.runtime.manager.layout,
     ));
 
     provideWorkbench(editors.bench.api);
+    const translate = writable<Translate>(key => typeof key === 'string' ? bench.prefs.t(key) : (bench.prefs.locale === 'ru' ? key.ru : undefined) ?? key.en);
+    provideWorkbenchPresentation({ translate, preferences: { getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value), removeItem: key => localStorage.removeItem(key) } });
     provideUIStyleScope({ className: 'ide', style: () => bench.themes.variables, density: () => bench.prefs.density });
     untrack(() => {
         bench.editors = editors;
@@ -45,7 +51,13 @@
         initializeExtensions(bench);
     });
     onMount(() => {
-        const listener = editors.listen();
+        let listener: { dispose(): void } | undefined;
+        let cancelled = false;
+        // Marker listeners are installed only once an editor actually requests Monaco.
+        const stopMount = bench.events.on("mount", () => {
+            if (listener) return;
+            void editors.listen().then(value => { if (cancelled || listener) value.dispose(); else listener = value; });
+        });
         const stopSystemTheme = bench.themes.observeSystem(window.matchMedia('(prefers-color-scheme: dark)'));
         bench.container = container;
         bench.extensions.initialized = true;
@@ -53,7 +65,9 @@
         bench.events.emit('ready', container);
         return () => {
             stopSystemTheme();
-            listener.dispose();
+            cancelled = true;
+            stopMount();
+            listener?.dispose();
             bench.disposeRegistrations();
             editors.dispose();
             bench.layout.outer = bench.layout.inner = bench.layout.groups = undefined;
@@ -118,7 +132,7 @@
     {:else if id === 'bottom-panel'}
         <Panel {bench} />
     {:else}
-        {@const group = bench.groups.find((item) => editorRegionId(item.id) === id)}
+        {@const group = bench.groups.find((item) => item.id === id || editorRegionId(item.id) === id)}
         {#if group}<EditorGroup {editors} {group} />{/if}
     {/if}
 {/snippet}
@@ -133,7 +147,7 @@
     aria-label={bench.workspace.name}
     onkeydowncapture={(event) => bench.commands.shortcut(event)}
 >
-    <header class="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
+    <header class:hidden={bench.layout.mode === 'zen'} class="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
         <Atom class="text-[color:var(--primary)]" size={21} /><strong class="hidden md:block">
             {bench.workspace.name}
         </strong>
@@ -169,11 +183,11 @@
         </Button>
     </header>
     <div class="flex min-h-0 flex-1">
-        {#if bench.prefs.activity}<ActivityBar {bench} />{/if}
+        {#if bench.prefs.activity && bench.layout.mode !== 'zen'}<ActivityBar {bench} />{/if}
         {#if renderTree}
-            <Renderer node={renderTree} {renderRegion} registerGroup={bench.layout.registerGroup} onSizes={bench.layout.captureSizes} />
+            <Renderer maximizedRegion={bench.layout.mode === 'normal' ? undefined : bench.current.id} resizeLabel={t('layout.resize')} onResetSplit={(id) => bench.runtime.manager.resetLayoutSplit(id)} node={renderTree} {renderRegion} registerGroup={bench.layout.registerGroup} onSizes={bench.layout.captureSizes} />
         {/if}
     </div>
-    {#if bench.prefs.status}<StatusBar {bench} />{/if}
+    {#if bench.prefs.status && bench.layout.mode !== 'zen'}<StatusBar {bench} />{/if}
 </section>
 <DialogHost {t} dialogs={bench.dialogs} />

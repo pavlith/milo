@@ -1,3 +1,4 @@
+import { get } from 'svelte/store';
 import { normalizeLocale, type ILocale } from '../i18n/locale';
 import type { Component } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
@@ -64,7 +65,17 @@ export interface Problem {
     message: string;
 }
 
+const contributionKey = (id: string) => 'x' + Array.from(new TextEncoder().encode(id), byte => byte.toString(16).padStart(2, '0')).join('');
 export class Contributions {
+    private revision = $state(0);
+    private readonly viewMetadata = new WeakMap<Component, View>();
+    private readonly editorMetadata = new WeakMap<object, EditorView>();
+    constructor(private readonly bench: WorkbenchState) {
+        const registry = bench.runtime.contributions;
+        for (const source of [registry.views, registry.panels, registry.statusItems])
+            bench.lifetime.add(source.subscribe(() => { this.revision++; }));
+        bench.lifetime.add(registry.editors.subscribe(() => { this.revision++; }));
+    }
     initialized = $state(false);
     loaded = new SvelteMap<string, Extension>();
     private pending = new SvelteMap<string, Extension>();
@@ -99,9 +110,31 @@ export class Contributions {
             this.load(this.pending.get(item.id) ?? item, bench);
         }
     }
-    commands = new SvelteMap<string, Command>();
-    views = new SvelteMap<string, View>();
-    editors = new SvelteMap<string, EditorView>();
+    get commands() { return this.bench.commands.contributed; }
+    get views() {
+        this.revision;
+        const registry = this.bench.runtime.contributions;
+        return new Map([...get(registry.views), ...get(registry.panels), ...get(registry.statusItems)].flatMap(entry => {
+            const component = 'component' in entry && entry.component;
+            const view = component && this.viewMetadata.get(component as Component);
+            return view ? [[view.id, view] as const] : [];
+        }));
+    }
+    get editors() {
+        this.revision;
+        return new Map(this.bench.runtime.registry.list().flatMap(entry => {
+            const view = this.editorMetadata.get(entry);
+            return view ? [[view.id, view] as const] : [];
+        }));
+    }
+    editorType(file: Document) {
+        this.revision;
+        return this.bench.runtime.registry.list().find(entry => this.editorMetadata.get(entry)?.accepts(file))?.id ?? 'ide.text';
+    }
+    editorView(type: string) {
+        const entry = this.bench.runtime.registry.get(type);
+        return entry && this.editorMetadata.get(entry);
+    }
     private disposers = new Map<string, () => void>();
 
     load(ext: Extension, bench: WorkbenchState) {
@@ -109,6 +142,7 @@ export class Contributions {
         if (this.disposers.has(ext.id)) throw Error('Duplicate extension: ' + ext.id);
         if (ext.disable || [...this.filters].some((filter) => filter(ext))) return;
         this.pending.delete(ext.id);
+        const owner = 'ide.extension.' + contributionKey(ext.id);
         const scope = new Lifetime((error) => bench.notify(String(error)));
         const register = <T extends { id: string }>(target: Map<string, T>, item: T) => {
             if (target.has(item.id)) throw Error('Duplicate contribution: ' + item.id);
@@ -148,7 +182,7 @@ export class Contributions {
                 });
             }
             for (const command of [...(ext.commands ?? []), ...(ext.contributes?.commands ?? [])])
-                register(this.commands, command);
+                scope.add(bench.commands.register(command, owner));
             for (const view of ext.views ?? []) {
                 if (
                     ['Explorer', 'Search', 'Settings', 'Problems', 'Output', 'Notifications'].includes(
@@ -156,14 +190,43 @@ export class Contributions {
                     )
                 )
                     throw Error('Reserved view: ' + view.id);
-                register(this.views, view);
+                if (this.views.has(view.id)) throw Error('Duplicate contribution: ' + view.id);
+                const component: Component = internals => view.component(internals, { bench });
+                this.viewMetadata.set(component, view);
+                const metadata = { id: owner + '.' + contributionKey(view.id), title: view.title, order: view.order };
+                const release = view.area === 'panel'
+                    ? bench.runtime.contributions.register(owner, 'panel', metadata, { component })
+                    : view.area === 'status'
+                      ? bench.runtime.contributions.register(owner, 'statusItem', { ...metadata, align: view.align === 'right' ? 'end' : 'start' }, { component })
+                      : view.area === 'auxiliary'
+                        ? bench.runtime.contributions.register(owner, 'view', { ...metadata, kind: 'custom', region: 'secondary' }, { component })
+                        : bench.runtime.contributions.register(owner, 'view', { ...metadata, kind: 'custom', region: 'primary', activity: owner + '.activity' }, { component });
+                scope.add(() => { void release(); });
                 scope.add(() => {
                     if (bench.view === view.id) bench.view = 'Explorer';
                     if (bench.auxiliary === view.id) bench.auxiliary = null;
                     if (bench.panelTab === view.id) bench.panelTab = 'Output';
                 });
             }
-            for (const editor of ext.editors ?? []) register(this.editors, editor);
+            for (const editor of ext.editors ?? []) {
+                if (this.editors.has(editor.id)) throw Error('Duplicate contribution: ' + editor.id);
+                const id = owner + '.' + contributionKey(editor.id);
+                const release = bench.runtime.contributions.register(owner, 'editor', { id, kind: 'resource', title: editor.id }, {
+                    load: () => import('../editor/ResourceEditor.svelte'),
+                    describe: resource => {
+                        const file = bench.editorState.document(resource);
+                        return file && editor.accepts(file) ? { title: file.path } : undefined;
+                    },
+                    canRestore: resource => {
+                        const file = bench.editorState.document(resource);
+                        return !!file && editor.accepts(file);
+                    },
+                    createSession: () => ({ state: bench.editorState, dispose() {} }),
+                });
+                this.editorMetadata.set(bench.runtime.registry.get(id)!, editor);
+                this.revision++;
+                scope.add(() => { void release(); });
+            }
             if (ext.dispose) scope.add(() => ext.dispose?.());
             const stop = ext.activate?.(bench, {
                 signal: scope.signal,

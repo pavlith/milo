@@ -25,7 +25,7 @@
             <TriangleAlert size={14} />{bench.problems.length}
         </button>
     {/if}
-    <span>{bench.files.length} files</span>
+    <span>{t('status.files').replace('{0}', String(bench.files.length))}</span>
     {@render entries('left')}
     <span class="flex-1"></span>
     {@render entries('right')}

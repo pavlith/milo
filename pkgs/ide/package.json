@@ -29,7 +29,8 @@
         "build": "vite build",
         "check": "svelte-check --tsconfig ./tsconfig.json",
         "test": "vitest run",
-        "test:browser": "playwright test"
+        "test:browser": "playwright test",
+        "prepack": "svelte-package -i src -o dist"
     },
     "dependencies": {
         "@lucide/svelte": "catalog:",
@@ -52,7 +53,8 @@
         "vite": "catalog:",
         "vitest": "^5.1.2",
         "svelte": "catalog:",
-        "@playwright/test": "catalog:"
+        "@playwright/test": "catalog:",
+        "@sveltejs/package": "catalog:"
     },
     "version": "0.1.0",
     "license": "MIT",
@@ -62,7 +64,10 @@
         "assets",
         "src/runtime",
         "src/desktop",
-        "src/shared"
+        "src/shared",
+        "dist",
+        "LICENSE",
+        "NOTICE"
     ],
     "peerDependencies": {
         "svelte": "^5.61.1"

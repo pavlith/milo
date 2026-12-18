@@ -1,3 +1,5 @@
+@source "../";
+
 @utility ui-focus {
     &:focus-visible {
         outline: var(--milo-focus-width) solid var(--ring);

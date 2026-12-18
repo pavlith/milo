@@ -75,6 +75,8 @@ export class EditorRegistry {
             }));
     }
 
+    list(): readonly EditorRegistration[] { return [...this.entries.values()]; }
+
     get(id: string): EditorRegistration | undefined {
         return this.entries.get(id);
     }

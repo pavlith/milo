@@ -13,7 +13,7 @@ export { Group } from './editor/group.svelte';
 export { EditorState, type EditorTarget } from './editor/state.svelte';
 export { DiagnosticsState } from './workbench/diagnostics.svelte';
 export type { EditorTab } from './editor/editor-api';
-export { Editors, monaco } from './editor/monaco';
+export { Editors, loadMonaco } from './editor/monaco.svelte';
 export { Commands } from './commands/registry.svelte';
 export { constants } from './commands/constants';
 export { Explorer, type ExplorerPanel, type OutlineEntry } from './explorer/state.svelte';

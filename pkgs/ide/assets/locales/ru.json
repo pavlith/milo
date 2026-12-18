@@ -131,8 +131,24 @@
         "layout.title": "Раскладка",
         "layout.save": "Сохранить раскладку",
         "layout.saved": "Раскладка сохранена",
-        "layout.reset": "Сбросить раскладку",
+        "layout.reset": "Сбросить компоновку",
         "layout.resetConfirm": "Сбросить раскладку оболочки? Открытые документы останутся открытыми.",
-        "layout.sessionOnly": "Хост не предоставляет хранилище раскладки. Изменения действуют в текущем сеансе."
+        "layout.sessionOnly": "Хост не предоставляет хранилище раскладки. Изменения действуют в текущем сеансе.",
+        "layout.focus": "Режим фокуса",
+        "layout.zen": "Режим дзен",
+        "layout.preset.default": "Стандартная компоновка",
+        "layout.preset.editor": "Компоновка редактора",
+        "layout.preset.review": "Компоновка для проверки",
+        "layout.resize": "Изменить размеры областей редактора",
+        "layout.sidebarRight": "Переместить боковую панель вправо",
+        "layout.sidebarLeft": "Переместить боковую панель влево",
+        "menu.searchFiles": "Поиск файлов по имени",
+        "menu.editSettings": "Редактировать settings.json",
+        "status.files": "Файлов: {0}",
+        "workspace.discard": "Отменить изменения в {0}?",
+        "workspace.saved": "Сохранён {0}",
+        "workspace.saveFailed": "Не удалось сохранить: {0}",
+        "workspace.busy": "Выполняется операция с рабочей областью. Дождитесь её завершения.",
+        "editor.position": "Стр {0}, стлб {1}"
     }
 }

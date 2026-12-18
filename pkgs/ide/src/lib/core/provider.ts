@@ -62,7 +62,7 @@ export class WorkbenchRuntime {
             try {
                 await this.cleanup?.();
             } finally {
-                this.bench.disposeRegistrations();
+                await this.bench.disposeRegistrations();
             }
         });
         return this.disposing;

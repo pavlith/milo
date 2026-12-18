@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Events } from '../src/lib/core/events';
 import { EditorState } from '../src/lib/editor/state.svelte';
-import { Group } from '../src/lib/editor/group.svelte';
 import { WorkbenchState } from '../src/lib/workbench/state.svelte';
 
 const create = () => new WorkbenchState({
@@ -28,8 +27,8 @@ describe('EditorState', () => {
     it('ignores stale groups without removing a valid group', () => {
         const bench = create();
         const file = bench.active!;
-        const stale = new Group();
-        stale.open(file);
+        const foreign = create();
+        const stale = foreign.current;
         bench.split();
         const groups = [...bench.groups];
         expect(bench.editorState.move(file, stale, bench.current, 0)).toBe(false);
@@ -37,6 +36,7 @@ describe('EditorState', () => {
         expect(bench.editorState.detach(file, stale)).toBe(false);
         expect(bench.groups).toEqual(groups);
         expect(bench.current).toBe(groups[1]);
+        foreign.disposeRegistrations();
         bench.disposeRegistrations();
     });
 

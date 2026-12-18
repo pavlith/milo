@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { monaco, type Editors } from './monaco';
+    import type * as monaco from 'monaco-editor';
+    import { loadMonaco, type Editors } from './monaco.svelte';
     import type { Group } from './group.svelte';
     import Editor from './Editor.svelte';
     let {
@@ -27,14 +28,17 @@
     }
     onMount(() => {
         if (editors && group) return;
-        const editor = monaco.editor.create(host, { automaticLayout: true, ...options }, override);
-        instance = editor;
-        const sub = editor.onDidChangeModelContent(() => onchange?.(editor.getValue()));
-        editorInstanceRef?.(editor);
-        return () => {
-            sub.dispose();
-            editor.dispose();
-        };
+        let cancelled = false;
+        let release: (() => void) | undefined;
+        void loadMonaco().then(monaco => {
+            if (cancelled) return;
+            const editor = monaco.editor.create(host, { automaticLayout: true, ...options }, override);
+            instance = editor;
+            const sub = editor.onDidChangeModelContent(() => onchange?.(editor.getValue()));
+            editorInstanceRef?.(editor);
+            release = () => { sub.dispose(); editor.dispose(); };
+        });
+        return () => { cancelled = true; release?.(); };
     });
     $effect(() => {
         if (!instance) return;
@@ -43,7 +47,7 @@
         if (model !== undefined && instance.getModel() !== model) instance.setModel(model);
         const current = instance.getModel();
         if (current && language && current.getLanguageId() !== language)
-            monaco.editor.setModelLanguage(current, language);
+            void loadMonaco().then(monaco => { if (!current.isDisposed()) monaco.editor.setModelLanguage(current, language); });
         if (current && value !== undefined && current.getValue() !== value) current.setValue(value);
     });
 </script>

@@ -1,22 +1,26 @@
 import type { Command } from '../extensions/contributions.svelte';
 import type { Document } from '../workspace/documents';
-let groupId = 0;
+import type { EditorGroup } from '../../runtime/editors/model';
+
+/** File presentation over a universal group; owns no tabs or selection. */
 export class Group {
-    readonly id = ++groupId;
     actions = $state.raw<Command[]>();
     menus = $state.raw<Command[]>();
-    tabs = $state<Document[]>([]);
-    active = $state<Document>();
     position = $state('');
-    open(file: Document) {
-        const index = this.tabs.indexOf(file);
-        if (index < 0) this.tabs.push(file);
-        this.active = this.tabs[index < 0 ? this.tabs.length - 1 : index];
+    constructor(
+        readonly id: string,
+        private readonly snapshot: () => EditorGroup | undefined,
+        private readonly document: (resource: string) => Document | undefined,
+    ) {}
+    get tabs(): Document[] {
+        return (this.snapshot()?.tabs ?? []).flatMap(tab => {
+            const file = tab.resource && this.document(tab.resource);
+            return file ? [file] : [];
+        });
     }
-    remove(file: Document) {
-        const i = this.tabs.indexOf(file);
-        if (i < 0) return;
-        this.tabs.splice(i, 1);
-        if (this.active === file) this.active = this.tabs[i] ?? this.tabs.at(-1);
+    get active() {
+        const group = this.snapshot();
+        const resource = group?.tabs.find(tab => tab.id === group.activeId)?.resource;
+        return resource ? this.document(resource) : undefined;
     }
 }

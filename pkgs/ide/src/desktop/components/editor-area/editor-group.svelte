@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { horizontalScroll } from "@pavlith/ide/presentation/horizontal-scroll";
+    import { EditorTabs } from "@milo-platform/ui/editor-tabs";
     import { Button } from "@milo-platform/ui/button";
     import { cn } from "@milo-platform/ui/utils";
     import type { EditorManager } from "@pavlith/ide/runtime/editors/manager";
@@ -11,9 +11,7 @@
     import EditorRenderer from "./editor-renderer.svelte";
     import EditorTab from "./editor-tab.svelte";
     import { focusActiveEditor } from "./focus";
-    import { tabNavigationTarget } from "./tab-navigation.ts";
     import { EmptyState } from "@milo-platform/ui/empty-state";
-    import { Toolbar } from "@milo-platform/ui/toolbar";
     import ShellAction from "../../../shared/components/shell-action.svelte";
     import { Columns2, Rows2, X } from "@lucide/svelte";
 
@@ -31,16 +29,15 @@
     const dragType = "application/x-milo-editor-tab";
     let { manager, group, choices, focused, split, index, dragging, ondragtab }: Props = $props();
 
-    const actions = useActions();
+    const actionRegistry = useActions();
     let active = $derived(activeTab(group));
-    let dropBefore = $state<string | null>();
     let contentDrop = $state(false);
 
     let welcome = $derived(choices.find(({ id }) => id === welcomeEditor));
 
     const close = async (mode: CloseMode, id: string) => {
         if (mode === "self") {
-            await actions.invoke({ id: actionIDs.closeTab, args: { tab: id } });
+            await actionRegistry.invoke({ id: actionIDs.closeTab, args: { tab: id } });
             return;
         }
         const focusedTab = document.activeElement?.closest<HTMLElement>("[data-tab]")?.dataset.tab;
@@ -50,16 +47,6 @@
             }
         }
     };
-
-    function navigateTab(event: KeyboardEvent, id: string) {
-        const rtl = event.currentTarget instanceof HTMLElement && getComputedStyle(event.currentTarget).direction === "rtl";
-        const target = tabNavigationTarget(group.tabs.map((tab) => tab.id), id, event, rtl);
-        if (!target) return;
-        event.preventDefault();
-        event.stopPropagation();
-        manager.focusTab(target);
-        void focusActiveEditor(manager);
-    }
 
     const startDrag = (event: DragEvent, id: string) => {
         if (!event.dataTransfer) return;
@@ -74,19 +61,6 @@
         const bounds = element.getBoundingClientRect();
         const index = group.tabs.findIndex((tab) => tab.id === element.dataset.tab);
         return (event.clientX < bounds.x + bounds.width / 2 ? group.tabs[index] : group.tabs[index + 1])?.id ?? null;
-    };
-
-    const dragOver = (event: DragEvent) => {
-        if (!dragging || !event.dataTransfer?.types.includes(dragType)) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-        dropBefore = insertionPoint(event);
-    };
-
-    const leave = (event: DragEvent) => {
-        if (event.relatedTarget instanceof Node && (event.currentTarget as HTMLElement).contains(event.relatedTarget))
-            return;
-        dropBefore = undefined;
     };
 
     const contentDragOver = (event: DragEvent) => {
@@ -119,7 +93,6 @@
         event.preventDefault();
         const before = insertionPoint(event);
         manager.moveTab(id, group.id, before ?? undefined);
-        dropBefore = undefined;
         ondragtab(undefined);
         void focusActiveEditor(manager);
     };
@@ -134,81 +107,62 @@
     onfocusin={() => manager.focusGroup(group.id)}
     onpointerdown={() => manager.focusGroup(group.id)}
 >
-    <!-- The strip draws its own baseline; an opaque active tab covers it. -->
-    <div class="bg-sidebar h-editor-tab min-h-editor-tab flex w-full items-stretch shadow-[inset_0_-1px_0_var(--border)]">
-        <div
-            class={cn(
-                "flex min-w-0 flex-1 scrollbar-none overflow-x-auto",
-                dragging && dropBefore !== undefined && "bg-accent",
-                dragging && dropBefore === null && "shadow-[inset_-2px_0_var(--ring)]"
-            )}
-            use:horizontalScroll
-            role="group"
-            aria-label={$t("workbench.editor.tabs")}
-            ondragover={dragOver}
-            ondragleave={leave}
-            ondrop={drop}
-        >
-            {#each group.tabs as tab (tab.id)}
-                <div
-                    id={"editor-tab-" + tab.id}
-                    class={cn("shrink-0", dragging && dropBefore === tab.id && "shadow-[inset_2px_0_var(--ring)]")}
-                    data-tab={tab.id}
-                    role="presentation"
-                    draggable="true"
-                    ondragstart={(event) => startDrag(event, tab.id)}
-                    ondragend={() => {
-                        dropBefore = undefined;
-                        contentDrop = false;
-                        ondragtab(undefined);
-                    }}
-                >
-                    <EditorTab
-                        tabId={tab.id}
-                        name={$t(tab.title)}
-                        icon={tab.icon}
-                        active={group.activeId === tab.id}
-                        focusedGroup={focused}
-                        pinned={tab.pinned}
-                        dirty={tab.dirty}
-                        preview={tab.preview}
-                        canMoveLeft={manager.canStepTab(group, tab.id, -1)}
-                        canMoveRight={manager.canStepTab(group, tab.id, 1)}
-                        onclick={() => manager.focusTab(tab.id)}
-                        onkeydown={(event) => navigateTab(event, tab.id)}
-                        onclose={(mode) => close(mode, tab.id)}
-                        onpin={(pinned) => manager.pin(tab.id, pinned)}
-                        onmove={(direction) => manager.stepTab(tab.id, direction)}
-                        onpromote={() => manager.promote(tab.id)}
-                        onnew={tab.resource === undefined
-                            ? undefined
-                            : () => {
-                                  manager.open(tab, { groupId: group.id, newInstance: true });
-                                  void focusActiveEditor(manager);
-                              }}
-                        onothergroup={() => void actions.invoke({ id: actionIDs.moveGroup, args: { tab: tab.id } })}
-                    />
-                </div>
-            {/each}
-        </div>
+    <EditorTabs
+        items={group.tabs}
+        keyOf={tab => tab.id}
+        titleOf={tab => $t(tab.title)}
+        activeKey={group.activeId ?? undefined}
+        {focused}
+        label={$t('workbench.editor.tabs')}
+        toolbarLabel={$t('workbench.editor.groupActions')}
+        closeLabel={tab => $t('workbench.tab.close', $t(tab.title))}
+        stateLabel={tab => [$t(tab.title), tab.pinned && $t('workbench.tab.pinned'), tab.dirty && $t('workbench.editor.dirty'), tab.preview && $t('workbench.editor.preview')].filter(Boolean).join(' · ')}
+        select={tab => manager.focusTab(tab.id)}
+        close={tab => close('self', tab.id)}
+        dirty={tab => tab.dirty}
+        pinned={tab => tab.pinned}
+        preview={tab => tab.preview}
+        promote={tab => manager.promote(tab.id)}
+        dragStart={(event, tab) => startDrag(event, tab.id)}
+        dragEnd={() => { contentDrop = false; ondragtab(undefined); }}
+        drop={(event) => drop(event)}
+    >
+        {#snippet renderLabel(tab)}
+            {@const Icon = tab.icon}
+            {#if Icon}<Icon class="size-toolbar-icon shrink-0" aria-hidden="true" />{/if}
+            <span class="truncate">{$t(tab.title)}</span>
+        {/snippet}
+        {#snippet wrapTab(tab, content)}
+            <EditorTab
+                name={$t(tab.title)} pinned={tab.pinned} preview={tab.preview}
+                canMoveLeft={manager.canStepTab(group, tab.id, -1)}
+                canMoveRight={manager.canStepTab(group, tab.id, 1)}
+                onclose={mode => close(mode, tab.id)}
+                onpin={pinned => manager.pin(tab.id, pinned)}
+                onmove={direction => manager.stepTab(tab.id, direction)}
+                onpromote={() => manager.promote(tab.id)}
+                onnew={tab.resource === undefined ? undefined : () => { manager.open(tab, { groupId: group.id, newInstance: true }); void focusActiveEditor(manager); }}
+                onothergroup={() => void actionRegistry.invoke({ id: actionIDs.moveGroup, args: { tab: tab.id } })}
+            >{@render content()}</EditorTab>
+        {/snippet}
+        {#snippet actions()}
 
-        <Toolbar variant="chrome" class="shrink-0" aria-label={$t("workbench.editor.groupActions")}>
             {#if split}
                 <ShellAction class="mx-0.5" label={$t("workbench.editor.closeGroup")} data-editor-actions
-                    onclick={() => void actions.invoke({ id: actionIDs.closeGroup, args: { group: group.id } })}>
+                    onclick={() => void actionRegistry.invoke({ id: actionIDs.closeGroup, args: { group: group.id } })}>
                     <X aria-hidden="true" />
                 </ShellAction>
             {/if}
                 <ShellAction class="mx-0.5" label={$t("workbench.editor.split")} data-editor-actions
-                    onclick={() => void actions.invoke({ id: actionIDs.split, args: { group: group.id } })}>
+                    onclick={() => void actionRegistry.invoke({ id: actionIDs.split, args: { group: group.id } })}>
                     <Columns2 aria-hidden="true" />
                 </ShellAction>
                 <ShellAction class="mx-0.5" label={$t("workbench.editor.splitDown")} data-editor-actions
-                    onclick={() => void actions.invoke({ id: actionIDs.splitDown, args: { group: group.id } })}>
+                    onclick={() => void actionRegistry.invoke({ id: actionIDs.splitDown, args: { group: group.id } })}>
                     <Rows2 aria-hidden="true" />
                 </ShellAction>
-        </Toolbar>
-    </div>
+        {/snippet}
+        {#snippet children()}
 
     <div
         class={cn(
@@ -235,7 +189,7 @@
                         size="sm"
                         variant="outline"
                         onclick={() =>
-                            void actions.invoke({
+                            void actionRegistry.invoke({
                                 id: actionIDs.openEditor,
                                 args: { choice: welcome.id, group: group.id },
                             })}
@@ -246,4 +200,6 @@
             </div>
         {/if}
     </div>
+        {/snippet}
+    </EditorTabs>
 </section>

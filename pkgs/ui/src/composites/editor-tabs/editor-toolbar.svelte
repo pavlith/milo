@@ -5,7 +5,13 @@
 </script>
 
 <div class="editor-toolbar">
-    <div class="tabs">{@render tabs()}</div>
+    <div class="tabs" onwheel={(event) => {
+        if (event.ctrlKey || event.shiftKey) return;
+        const element = event.currentTarget;
+        if (element.scrollWidth <= element.clientWidth) return;
+        element.scrollLeft += event.deltaY || event.deltaX;
+        event.preventDefault();
+    }}>{@render tabs()}</div>
     {#if children}<Toolbar variant="chrome" keyboard aria-label={label}>{@render children()}</Toolbar>{/if}
 </div>
 

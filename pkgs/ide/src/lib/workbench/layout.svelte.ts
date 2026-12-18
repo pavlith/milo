@@ -1,3 +1,4 @@
+import { serializeEditorWorkspace } from '../../runtime/editors/persistence';
 import { tick } from 'svelte';
 import {
     LayoutPersistence,
@@ -39,6 +40,25 @@ function resize(group: PaneGroup | undefined, sizes: PaneSize[], extent: number)
 }
 
 export class Layout {
+    mode = $state<'normal' | 'focus' | 'zen'>('normal');
+    toggleFocusMode = () => { this.mode = this.mode === 'focus' ? 'normal' : 'focus'; this.focusEditor(); };
+    toggleZenMode = () => { this.mode = this.mode === 'zen' ? 'normal' : 'zen'; this.focusEditor(); };
+    private focusEditor() {
+        void tick().then(() => {
+            const editor = this.bench.editors?.instances.get(this.bench.current);
+            if (editor) editor.focus();
+            else this.bench.container?.focus({ preventScroll: true });
+        });
+    }
+    applyPreset = (preset: 'default' | 'editor' | 'review') => {
+        this.mode = 'normal';
+        this.runtime.reset();
+        this.primaryView = preset === 'editor' ? null : 'Explorer';
+        this.secondaryView = preset === 'review' ? 'Settings' : null;
+        this.panelVisible = preset === 'review';
+        this.scheduleSave();
+        this.focusEditor();
+    };
     outer?: PaneGroup;
     inner?: PaneGroup;
     groups?: PaneGroup;
@@ -108,6 +128,7 @@ export class Layout {
     snapshot(): WorkbenchLayoutSnapshot {
         return {
             version: 1,
+            editor: serializeEditorWorkspace(this.bench.runtime.manager.state, this.bench.runtime.registry),
             shell: this.runtime.snapshot(),
             primaryView: this.selectedPrimary,
             secondaryView: this.selectedSecondary,
@@ -119,6 +140,7 @@ export class Layout {
     restore(value: unknown): boolean {
         const valid = parseWorkbenchLayout(value);
         if (!valid) return false;
+        if (valid.editor !== undefined && !this.bench.runtime.manager.restore(valid.editor)) return false;
         this.runtime.restore(valid.shell);
         this.selectedPrimary = valid.primaryView;
         this.selectedSecondary = valid.secondaryView;
@@ -141,7 +163,8 @@ export class Layout {
             this.bench.groups.map((group) => group.id),
             this.bench.direction,
             this.panelVisible && this.bench.maximized,
-            this.editorWeights()
+            this.editorWeights(),
+            this.bench.runtime.manager.layout
         );
         if (tree)
             for (const [id, group, element] of [
@@ -177,7 +200,9 @@ export class Layout {
     }
     captureSizes = (id: string, ids: string[], sizes: number[], extent: number) => {
         if (extent <= 0 || !Number.isFinite(extent)) return;
-        if (id === 'editor') {
+        if (id.startsWith('editor-split:') || id.startsWith('editor-root:')) {
+            this.bench.runtime.manager.captureLayout(id, ids, sizes, extent);
+        } else if (id === 'editor') {
             const expected = this.bench.groups.map((group) => 'editor-group:' + group.id);
             if (
                 sizes.length !== ids.length ||
@@ -309,6 +334,7 @@ export class Layout {
     togglePanelVisibility = () => this.setPanel(this.bench.panel);
     togglePanelMaximized = () => (this.bench.maximized = !this.bench.maximized);
     reset = () => {
+        this.mode = 'normal';
         this.runtime.reset();
         this.editorSizes = {};
         this.bench.view = 'Explorer';

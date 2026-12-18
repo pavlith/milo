@@ -8,9 +8,10 @@ onlyBuiltDependencies:
   - esbuild
 
 patchedDependencies:
-  paneforge@1.0.2: frontend/patches/paneforge@1.0.2.patch
+  paneforge@1.0.2: pkgs/ui/patches/paneforge@1.0.2.patch
 
 catalog:
+  "@sveltejs/package": "3.0.3"
   "@playwright/test": "1.66.0"
   "@lucide/svelte": "1.93.0"
   "@sveltejs/vite-plugin-svelte": "7.3.3"

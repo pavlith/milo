@@ -15,7 +15,7 @@ import { UserThemes } from '../settings/user-themes.svelte';
 import { Themes } from '../settings/themes.svelte';
 import { Commands } from '../commands/registry.svelte';
 import { Explorer } from '../explorer/state.svelte';
-import type { Editors } from '../editor/monaco';
+import type { Editors } from '../editor/monaco.svelte';
 import { Events } from '../core/events';
 import { createWorkbenchAPI, type WorkbenchAPI } from '../core/api';
 import { Lifetime } from '../core/lifetime';
@@ -95,6 +95,7 @@ export class WorkbenchState {
     quickOpen = $state(false);
     events = new Events((error) => this.output.push(String(error)));
     readonly editorState = new EditorState(this.events, () => { this.maximized = false; });
+    readonly runtime = this.editorState.runtime;
 
     activity = new ActivityBar(this);
     notifications = new Notifications(this);
@@ -104,7 +105,7 @@ export class WorkbenchState {
     icons = new IconThemes(this.prefs);
     themes = new Themes(this.prefs, this.events);
     readonly userThemes: UserThemes;
-    extensions = new Contributions();
+    extensions = new Contributions(this);
     editorEntry = $state.raw<import('svelte').Component<{ bench: WorkbenchState }>>();
     defaultActions = $state.raw<import('../extensions/contributions.svelte').Command[]>([]);
     defaultMenus = $state.raw<import('../extensions/contributions.svelte').Command[]>([]);
@@ -134,6 +135,12 @@ export class WorkbenchState {
         this.prefs.update(workspace.settings ?? {});
         this.storage = new WorkspaceFiles(workspace);
         this.userThemes = new UserThemes(this.themes, this.prefs, this.lifetime.signal, workspace.themeStorage);
+        this.editorState.editorType = file => this.extensions.editorType(file);
+        this.editorState.editorView = type => this.extensions.editorView(type);
+        this.editorState.resourceOf = file => file === this.settingsFile ? 'settings:' : 'file:' + file.path;
+        this.editorState.resolveDocument = ref => ref === 'settings:' ? this.settingsFile : this.files.find(file => 'file:' + file.path === ref);
+        this.editorState.getEditors = () => this.editors;
+        this.lifetime.add(() => this.runtime.lifetime.dispose());
         this.api = createWorkbenchAPI(this);
         this.lifetime.add(() => this.events.dispose());
         this.lifetime.add(() => this.diagnostics.clear());
@@ -148,7 +155,7 @@ export class WorkbenchState {
     }
     /** Release instance-owned registrations, including those created before mounting. */
     disposeRegistrations() {
-        this.lifetime.dispose();
+        return this.lifetime.dispose();
     }
 
     selectSearchMatch(match: import('../search/state.svelte').Match) {
@@ -228,7 +235,7 @@ export class WorkbenchState {
         if (
             this.saving ||
             this.changing ||
-            !(await this.dialogs.confirm('Discard changes to ' + file.path + '?'))
+            !(await this.dialogs.confirm(this.prefs.t('workspace.discard').replace('{0}', file.path)))
         )
             return false;
         if (!group.tabs.includes(file)) return true;
@@ -249,10 +256,10 @@ export class WorkbenchState {
             } else {
                 if (!(await this.storage.save(snapshot))) return;
             }
-            this.output.push('Saved ' + snapshot.path);
+            this.output.push(this.prefs.t('workspace.saved').replace('{0}', snapshot.path));
             this.events.emit('save', snapshot);
         } catch (error) {
-            this.notify('Save failed: ' + String(error));
+            this.notify(this.prefs.t('workspace.saveFailed').replace('{0}', String(error)));
             this.showPanel('Output');
         } finally {
             this.saving = false;
@@ -279,7 +286,7 @@ export class WorkbenchState {
 
     async change(kind: WorkspaceChange['kind'], path: string, folder = false, to?: string, value = '') {
         if (this.saving || this.changing) {
-            this.notify('A workspace operation is in progress. Try again when it finishes.');
+            this.notify(this.prefs.t('workspace.busy'));
             return false;
         }
         let result;
@@ -303,6 +310,7 @@ export class WorkbenchState {
             this.events.emit('create', path, folder);
             return true;
         }
+        for (const file of this.files) this.editorState.resource(file);
         this.explorer.remap(path, to);
         for (const file of removed) {
             for (const group of [...this.groups]) this.detach(file, group);

@@ -15,12 +15,12 @@ export function createEditorServices(bench: WorkbenchState) {
         const file = aliases.get(id)?.deref();
         return file && bench.files.includes(file) ? file : bench.files.find((file) => file.path === id);
     };
-    function groupFor(ref: Group | number = bench.current) {
-        const group = typeof ref === 'number' ? bench.groups.find((group) => group.id === ref) : ref;
+    function groupFor(ref: Group | string = bench.current) {
+        const group = typeof ref === 'string' ? bench.groups.find((group) => group.id === ref) : ref;
         if (!group || !bench.groups.includes(group)) throw Error('Unknown editor group');
         return group;
     }
-    function open(input: string | Document | EditorTab, ref: Group | number = bench.current) {
+    function open(input: string | Document | EditorTab, ref: Group | string = bench.current) {
         const group = groupFor(ref);
         if (typeof input === 'string') {
             const file = resolve(input);
@@ -39,7 +39,7 @@ export function createEditorServices(bench: WorkbenchState) {
         return file;
     }
     function updateGroup(
-        ref: Group | number,
+        ref: Group | string,
         patch: Partial<Pick<Group, 'active' | 'actions' | 'menus'>>
     ) {
         const group = groupFor(ref);
@@ -68,7 +68,7 @@ export function createEditorServices(bench: WorkbenchState) {
             get editorInstance() {
                 return bench.editors?.instances.get(bench.current);
             },
-            getTabById(id: string | number, ref?: Group | number) {
+            getTabById(id: string | number, ref?: Group | string) {
                 const file = resolve(id);
                 if (!file) return;
                 const groups = ref === undefined ? bench.groups : [groupFor(ref)];
@@ -79,7 +79,7 @@ export function createEditorServices(bench: WorkbenchState) {
             setDefaultMenus: (items: Command[]) => (bench.defaultMenus = items),
             getDefaultActions: () => bench.defaultActions,
             getDefaultMenus: () => bench.defaultMenus,
-            updateActions: (items: Command[], ref?: Group | number) => (groupFor(ref).actions = items),
+            updateActions: (items: Command[], ref?: Group | string) => (groupFor(ref).actions = items),
             updateGroup,
             updateCurrentGroup: (patch: Parameters<typeof updateGroup>[1]) =>
                 updateGroup(bench.current, patch),
@@ -96,7 +96,7 @@ export function createEditorServices(bench: WorkbenchState) {
                 bench.events.emit('update', file);
                 return file;
             },
-            setActive(id: string | number, groupId: number) {
+            setActive(id: string | number, groupId: string) {
                 const group = bench.groups.find((item) => item.id === groupId);
                 const file = resolve(id);
                 if (group && file) bench.open(file, group);
@@ -119,7 +119,7 @@ export function createEditorServices(bench: WorkbenchState) {
                 bench.events.emit('update', group.active);
             },
             getState: () => ({ groups: bench.groups, current: bench.current }),
-            getGroupById: (id: number) => bench.groups.find((group) => group.id === id),
+            getGroupById: (id: string) => bench.groups.find((group) => group.id === id),
             isOpened: (id: string | number) =>
                 bench.groups.some((group) => group.tabs.some((file) => file === resolve(id))),
             closeTab(id: string | number, groupId = bench.current.id) {
@@ -127,37 +127,37 @@ export function createEditorServices(bench: WorkbenchState) {
                 const file = resolve(id);
                 if (group && file && group.tabs.includes(file)) bench.requestClose(file, group);
             },
-            async closeAll(ref?: Group | number) {
+            async closeAll(ref?: Group | string) {
                 const group = groupFor(ref);
                 await closeWhere(group, () => true);
                 if (!group.tabs.length) bench.events.emit('closeAll', group);
             },
-            async closeSaved(ref?: Group | number) {
+            async closeSaved(ref?: Group | string) {
                 const group = groupFor(ref);
                 await closeWhere(group, (file) => !bench.dirty(file));
                 bench.events.emit('closeSaved', group);
             },
-            closeOther(file: Document, ref?: Group | number) {
+            closeOther(file: Document, ref?: Group | string) {
                 const group = groupFor(ref);
                 if (!group.tabs.includes(file)) return;
                 bench.events.emit('closeOther', file, group);
                 return closeWhere(group, (other) => other !== file);
             },
-            closeToLeft(file: Document, ref?: Group | number) {
+            closeToLeft(file: Document, ref?: Group | string) {
                 const group = groupFor(ref);
                 const index = group.tabs.indexOf(file);
                 if (index < 0) return;
                 bench.events.emit('closeLeft', file, group);
                 return closeWhere(group, (_, i) => i < index);
             },
-            closeToRight(file: Document, ref?: Group | number) {
+            closeToRight(file: Document, ref?: Group | string) {
                 const group = groupFor(ref);
                 const index = group.tabs.indexOf(file);
                 if (index < 0) return;
                 bench.events.emit('closeRight', file, group);
                 return closeWhere(group, (_, i) => i > index);
             },
-            cloneGroup: (ref?: Group | number) => bench.cloneGroup(groupFor(ref)),
+            cloneGroup: (ref?: Group | string) => bench.cloneGroup(groupFor(ref)),
             save: () => bench.save(),
             onOpenTab: listen('open'),
             onSelectTab: listen('select'),

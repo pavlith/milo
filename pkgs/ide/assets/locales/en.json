@@ -132,6 +132,22 @@
         "layout.saved": "Layout saved",
         "layout.reset": "Reset layout",
         "layout.resetConfirm": "Reset the shell layout? Open documents will stay open.",
-        "layout.sessionOnly": "This host does not provide layout storage. Layout changes last for this session."
+        "layout.sessionOnly": "This host does not provide layout storage. Layout changes last for this session.",
+        "layout.focus": "Focus Mode",
+        "layout.zen": "Zen Mode",
+        "layout.preset.default": "Default layout",
+        "layout.preset.editor": "Editor layout",
+        "layout.preset.review": "Review layout",
+        "layout.resize": "Resize editor panes",
+        "layout.sidebarRight": "Move sidebar right",
+        "layout.sidebarLeft": "Move sidebar left",
+        "menu.searchFiles": "Search files by name",
+        "menu.editSettings": "Edit settings.json",
+        "status.files": "{0} files",
+        "workspace.discard": "Discard changes to {0}?",
+        "workspace.saved": "Saved {0}",
+        "workspace.saveFailed": "Save failed: {0}",
+        "workspace.busy": "A workspace operation is in progress. Try again when it finishes.",
+        "editor.position": "Ln {0}, Col {1}"
     }
 }

@@ -13,7 +13,7 @@ export interface ResourceDrag {
     path: string;
     folder?: boolean;
     settings?: boolean;
-    group?: number;
+    group?: string;
 }
 export function writeResourceDrag(event: DragEvent, owner: object, resource: ResourceDrag) {
     event.dataTransfer?.setData(type, JSON.stringify({ ...resource, scope: scope(owner) }));
@@ -25,7 +25,7 @@ export function readResourceDrag(event: DragEvent, owner: object): ResourceDrag 
             !value ||
             value.scope !== scope(owner) ||
             typeof value.path !== 'string' ||
-            (value.group !== undefined && typeof value.group !== 'number') ||
+            (value.group !== undefined && typeof value.group !== 'string') ||
             (value.folder !== undefined && typeof value.folder !== 'boolean') ||
             (value.settings !== undefined && typeof value.settings !== 'boolean')
         )

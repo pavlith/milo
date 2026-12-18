@@ -10,6 +10,8 @@ export interface EditorSession {
 }
 
 export interface EditorContext {
+    readonly viewState?: unknown;
+    setViewState(value: unknown): boolean;
     session?: EditorSession;
     save(): Promise<boolean>;
     discard(): Promise<boolean>;

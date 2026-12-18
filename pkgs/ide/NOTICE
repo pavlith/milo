@@ -1,0 +1,32 @@
+Third-party code and asset inventory
+
+Milo IDE is distributed under the project MIT license (LICENSE).
+
+- src/lib and assets/locales/{en,ru,zh-CN,ko-KR}.json: the file facade,
+  dictionaries and VS Code compatibility concepts were adapted from DTStack/Molecule
+  (https://github.com/DTStack/molecule), whose LICENSE declares MIT.
+  The current runtime and desktop presentation originated in Milo.
+- assets/themes/{dark_defaults,dark_vs,dark_plus,light_defaults,light_vs,light_plus,
+  hc_black,hc_black_defaults,monokai-color-theme}.json and assets/fileicons/**:
+  Microsoft VS Code default themes and Minimal file icons, imported through
+  Molecule. MIT; Microsoft notice and permission: assets/licenses/vscode.txt.
+- assets/themes/palenight*.json: Olaolu Olawuyi's Palenight themes,
+  https://github.com/whizkydee/vscode-palenight-theme.
+  MIT; original notice and permission: assets/licenses/palenight.txt.
+- assets/themes/darcula-color-theme.json: xr0master's Webstorm IntelliJ Darcula,
+  https://github.com/xr0master/vscode-intellij-darcula-theme.
+  MIT declaration and permission: assets/licenses/darcula.txt.
+- assets/themes/github-plus-theme.json: Nicola Peduzzi's GitHub Plus,
+  https://github.com/thenikso/nikso-vscode-theme (formerly github-plus-theme).
+  MIT; notice and permission: assets/licenses/github-plus.txt.
+- Codicons font/CSS and Monaco code/workers are imported from monaco-editor,
+  not copied into assets. Monaco/VS Code: Microsoft Corporation, MIT;
+  Codicons: CC BY 4.0, https://github.com/microsoft/vscode-codicons.
+  Bundlers must preserve the notices shipped with monaco-editor.
+- Lucide icons are imported from @lucide/svelte (ISC); the dependency supplies
+  its own license. Shared UI components retain their upstream notices in
+  @milo-platform/ui/NOTICE. PaneForge is MIT; its portable patch and upstream
+  attribution ship with @milo-platform/ui.
+
+No third-party font files or application icon sets are vendored in IDE assets.
+JetBrains Mono and DejaVu Sans Mono in editor settings are CSS fallback names.

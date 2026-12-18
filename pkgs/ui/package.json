@@ -57,7 +57,8 @@
         "./scroll-area": "./src/components/scroll-area/index.ts",
         "./separator": "./src/components/separator/index.ts",
         "./style-scope": "./src/internal/style-scope.ts",
-        "./editor-tabs": "./src/composites/editor-tabs/index.ts"
+        "./editor-tabs": "./src/composites/editor-tabs/index.ts",
+        "./patches/paneforge.patch": "./patches/paneforge@1.0.2.patch"
     },
     "peerDependencies": {
         "svelte": "^5.0.0"
@@ -78,6 +79,7 @@
     "files": [
         "src",
         "LICENSE",
-        "NOTICE"
+        "NOTICE",
+        "patches"
     ]
 }

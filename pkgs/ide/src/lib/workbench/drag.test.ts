@@ -11,8 +11,8 @@ function drag() {
 describe('resource drag ownership', () => {
     it('preserves resource and source group only for the originating workbench', () => {
         const owner = {}, other = {}, event = drag();
-        writeResourceDrag(event, owner, { path: 'same.txt', group: 2 });
-        expect(readResourceDrag(event, owner)).toMatchObject({ path: 'same.txt', group: 2 });
+        writeResourceDrag(event, owner, { path: 'same.txt', group: 'two' });
+        expect(readResourceDrag(event, owner)).toMatchObject({ path: 'same.txt', group: 'two' });
         expect(readResourceDrag(event, other)).toBeUndefined();
     });
     it('ignores malformed external data', () => {

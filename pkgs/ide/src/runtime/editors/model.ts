@@ -19,6 +19,7 @@ export interface EditorTab extends EditorMetadata {
     pinned: boolean;
     preview: boolean;
     dirty: boolean;
+    viewState?: unknown;
 }
 
 export interface EditorGroup {

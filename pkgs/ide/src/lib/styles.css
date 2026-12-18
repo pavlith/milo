@@ -8,7 +8,6 @@
 @import '@milo-platform/ui/controls.css';
 @import './style/workbench.css';
 @source './';
-@source '../../../ui/src';
 
 @source '../desktop';
 @source '../shared';

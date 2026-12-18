@@ -1,3 +1,4 @@
+import { editorViewState, restoreEditorWorkspace } from './persistence.ts';
 import { editorTopology, splitEditorTopology } from "./topology.ts";
 import { capturePaneSizes } from "../../lib/layout/sizing.ts";
 import { findLayoutNode, type LayoutDirection } from "../../lib/layout/model.ts";
@@ -346,6 +347,36 @@ export class EditorManager {
         return right;
     }
 
+    /** Restore only over a clean workspace; a preset must never discard drafts. */
+    restore(value: unknown): boolean {
+        if (this.closing || this.shuttingDown || this.workspace.groups.some(group => group.tabs.some(tab => tab.dirty))) return false;
+        const workspace = restoreEditorWorkspace(value, this.registry);
+        if (!workspace) return false;
+        for (const id of this.sessions.keys()) this.disposeSession(id);
+        this.update(workspace);
+        return true;
+    }
+
+    /** Trusted resource-provider rename, retaining each instance and session. */
+    renameResource(editorTypeId: string, from: string, to: string): boolean {
+        const resolved = this.registry.resolve({ editorTypeId, resource: to });
+        if (!resolved || this.closing || this.shuttingDown) return false;
+        const groups = this.workspace.groups.map(group => ({ ...group, tabs: group.tabs.map(tab =>
+            tab.editorTypeId === editorTypeId && tab.resource === from && tab.ownerId === resolved.registration.ownerId
+                ? { ...tab, ...resolved.metadata, resource: to } : tab) }));
+        this.closed = this.closed.map(entry => entry.editorTypeId === editorTypeId && entry.resource === from ? { ...entry, resource: to } : entry);
+        this.update({ ...this.workspace, groups });
+        return true;
+    }
+
+    /** Remove an already protected clean view synchronously (e.g. a shared text resource). */
+    closeClean(id: string): boolean {
+        const tab = this.tab(id);
+        if (!tab || tab.dirty || this.closing || this.shuttingDown || this.sessions.get(id)?.operating) return false;
+        this.removeClosed([tab]);
+        return true;
+    }
+
     async close(groupId: string, mode: CloseMode, id?: string): Promise<boolean> {
         const group = this.group(groupId);
         if (!group) return false;
@@ -434,10 +465,21 @@ export class EditorManager {
         const registration = tab && this.registry.get(tab.editorTypeId);
         if (!tab || !registration || registration.ownerId !== tab.ownerId) throw new Error("Editor is unavailable");
 
+        const manager = this;
         const record: SessionRecord = {
             revision: 0,
             operating: false,
-            context: { save: () => this.operate(id, "save"), discard: () => this.operate(id, "discard") },
+            context: {
+                get viewState() { return manager.tab(id)?.viewState; },
+                setViewState: value => {
+                    const viewState = editorViewState(value);
+                    if (value !== undefined && viewState === undefined || this.unmounted || this.shuttingDown) return false;
+                    if (JSON.stringify(this.tab(id)?.viewState) !== JSON.stringify(viewState))
+                        this.changeTab(id, tab => ({ ...tab, viewState }));
+                    return true;
+                },
+                save: () => this.operate(id, "save"), discard: () => this.operate(id, "discard"),
+            },
         };
         this.sessions.set(id, record);
         try {

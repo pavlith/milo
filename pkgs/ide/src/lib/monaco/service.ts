@@ -1,5 +1,5 @@
 import type { editor } from 'monaco-editor';
-import { monaco } from '../editor/monaco';
+import { loadMonaco } from '../editor/monaco.svelte';
 import type { WorkbenchState } from '../workbench/state.svelte';
 import type { Document } from '../workspace/documents';
 
@@ -8,11 +8,13 @@ export function createMonacoService(bench: WorkbenchState) {
         get container() {
             return bench.container ?? null;
         },
-        create(
+        async create(
             target: HTMLElement,
             options?: editor.IStandaloneEditorConstructionOptions,
             overrides?: editor.IEditorOverrideServices
         ) {
+            const monaco = await loadMonaco();
+            if (bench.lifetime.disposed) throw new DOMException("Disposed", "AbortError");
             return monaco.editor.create(target, options, overrides);
         },
         getEditor: (group = bench.current) => bench.editors?.instances.get(group),

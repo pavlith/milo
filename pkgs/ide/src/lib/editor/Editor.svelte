@@ -1,18 +1,19 @@
 <script lang="ts">
     import { onMount, untrack } from 'svelte';
-    import { monaco, monacoThemePolicy, type Editors } from './monaco';
+    import type * as monaco from 'monaco-editor';
+    import { monacoThemePolicy, type Editors } from './monaco.svelte';
     import type { Group } from './group.svelte';
     import type { Document } from '../workspace/documents';
     let { editors, group }: { editors: Editors; group: Group } = $props();
+    let activeFile = $derived(group.active);
     let host: HTMLDivElement;
     let editor = $state.raw<monaco.editor.IStandaloneCodeEditor>();
-    const views = untrack(() => {
-        let saved = editors.viewStates.get(group);
-        if (!saved) editors.viewStates.set(group, saved = new WeakMap());
-        return saved;
-    });
     onMount(() => {
-        const instance = monaco.editor.create(host, {
+        let cancelled = false;
+        let instance: monaco.editor.IStandaloneCodeEditor | undefined;
+        void editors.ready().then(monaco => {
+            if (cancelled) return;
+        instance = monaco.editor.create(host, {
             model: null,
             automaticLayout: true,
             padding: { top: 14 },
@@ -24,12 +25,16 @@
         editors.bench.events.emit('mount', instance, group);
         instance.onDidFocusEditorText(() => editors.bench.editorState.focus(group));
         instance.onDidChangeCursorPosition(
-            ({ position: p }) => (group.position = 'Ln ' + p.lineNumber + ', Col ' + p.column)
+            ({ position: p }) => (group.position = editors.bench.prefs.t('editor.position').replace('{0}', String(p.lineNumber)).replace('{1}', String(p.column)))
         );
         editor = instance;
+        }).catch(error => { if (!cancelled) editors.bench.notify(String(error)); });
         return () => {
-            editors.instances.delete(group);
-            instance.dispose();
+            cancelled = true;
+            if (instance) {
+                editors.instances.delete(group);
+                instance.dispose();
+            }
         };
     });
     $effect(() => {
@@ -46,7 +51,7 @@
     });
     $effect(() => {
         const instance = editor;
-        const file = group.active;
+        const file = activeFile;
         if (!instance) return;
         if (!file) {
             instance.setModel(null);
@@ -56,11 +61,18 @@
         // A rename changes the model URI even when the document object stays the same.
         void file.path;
         instance.setModel(untrack(() => editors.model(file)));
-        instance.restoreViewState(views.get(file) ?? null);
+        const tab = untrack(() => editors.bench.editorState.tab(file, group));
+        const context = untrack(() => tab && editors.bench.runtime.manager.context(tab.id));
+        instance.restoreViewState(untrack(() => (context?.viewState as monaco.editor.ICodeEditorViewState) ?? null));
+        const saveView = () => context?.setViewState(instance.saveViewState());
+        const cursor = instance.onDidChangeCursorPosition(saveView);
+        const scroll = instance.onDidScrollChange(saveView);
         const p = instance.getPosition()!;
-        group.position = 'Ln ' + p.lineNumber + ', Col ' + p.column;
+        group.position = editors.bench.prefs.t('editor.position').replace('{0}', String(p.lineNumber)).replace('{1}', String(p.column));
         return () => {
-            views.set(file, instance.saveViewState());
+            cursor.dispose();
+            scroll.dispose();
+            context?.setViewState(instance.saveViewState());
         };
     });
     $effect(() => {

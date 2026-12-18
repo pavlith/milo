@@ -1,3 +1,4 @@
+import type { Action } from '../../runtime/actions/registry';
 import { showChoices } from '../monaco/quick-access.svelte';
 import { Menus, type MenuGroup } from './menu.svelte';
 import { Keybindings } from './keybindings.svelte';
@@ -9,7 +10,41 @@ import type { WorkbenchState } from '../workbench/state.svelte';
 export class Commands {
     private disabled = new SvelteSet<string>();
     pick?: (folder: boolean) => void;
-    constructor(private bench: WorkbenchState) {}
+    private revision = $state(0);
+    private sequence = 0;
+    private readonly metadata = new WeakMap<Action, Command>();
+    private readonly registered = new WeakMap<Command, { id: string; owner: string }>();
+    private readonly invocations = new Map<string, { item: Command; args: unknown[]; result?: unknown }>();
+    constructor(private bench: WorkbenchState) {
+        bench.lifetime.add(bench.runtime.actions.subscribe(() => { this.revision++; }));
+        bench.lifetime.add(() => this.invocations.clear());
+    }
+    get contributed() {
+        this.revision;
+        return new Map(this.bench.runtime.actions.list().flatMap(action => {
+            const command = action.owner === 'ide.facade' ? undefined : this.metadata.get(action);
+            return command ? [[command.id, command] as const] : [];
+        }));
+    }
+    register(item: Command, owner: string) {
+        if (this.contributed.has(item.id)) throw Error('Duplicate contribution: ' + item.id);
+        const id = owner + '.command-' + ++this.sequence;
+        const release = this.bench.runtime.actions.register({
+            id, owner, title: item.title,
+            enabled: () => !item.disabled && !this.bench.lifetime.disposed,
+            validate: args => Object.keys(args).length === 1 && this.invocations.has(args.call),
+            run: async args => {
+                const invocation = this.invocations.get(args.call)!;
+                this.bench.palette = false;
+                this.bench.events.emit('command', item.id);
+                invocation.result = await invocation.item.run(this.bench, ...invocation.args);
+            },
+        });
+        this.metadata.set(this.bench.runtime.actions.lookup(id)!, item);
+        this.registered.set(item, { id, owner });
+        this.revision++;
+        return release;
+    }
     getConstants() {
         return Object.fromEntries(
             Object.entries(ids).filter(([, id]) => !this.disabled.has(id))
@@ -55,14 +90,14 @@ export class Commands {
             menu('File', [
                 c(ids.MENU_FILE_OPEN, t('menu.open'), () => this.pick?.(false), 'Ctrl+O'),
                 c('openFolder', t('contextmenu.addFolderToSpace'), () => this.pick?.(true)),
-                c('QuickOpenFile', 'Search files by name', () => (b.quickOpen = true), 'Ctrl+P'),
+                c('QuickOpenFile', t('menu.searchFiles'), () => (b.quickOpen = true), 'Ctrl+P'),
                 c(ids.NEW_FILE_COMMAND_ID, t('menu.newFile'), () => b.explorer.create(false), 'Ctrl+N'),
                 c(ids.NEW_FOLDER_COMMAND_ID, t('menu.newFolder'), () => b.explorer.create(true)),
-                c('save', 'Save', () => b.save(), 'Ctrl+S'),
+                c('save', t('editor.save'), () => b.save(), 'Ctrl+S'),
                 c('saveAll', t('sidebar.explore.saveAll'), () => b.saveAll(), 'Ctrl+Shift+S'),
                 c(ids.EDITOR_MENU_CLOSE, t('editor.close'), () => b.active && b.requestClose(b.active)),
                 c(ids.EDITOR_MENU_CLOSE_ALL, t('editor.closeAll'), () => b.api.editor.closeAll()),
-                c('settings.json', 'Edit settings.json', () => b.openSettings()),
+                c('settings.json', t('menu.editSettings'), () => b.openSettings()),
                 c(
                     ids.ACTION_QUICK_ACCESS_SETTINGS,
                     t('menu.settings'),
@@ -167,10 +202,15 @@ export class Commands {
                 ),
                 c(
                     'layout.side',
-                    'Move sidebar to ' + (layout.position === 'left' ? 'right' : 'left'),
+                    t(layout.position === 'left' ? 'layout.sidebarRight' : 'layout.sidebarLeft'),
                     () => layout.setSideBarPosition(layout.position === 'left' ? 'right' : 'left')
                 ),
-                c('layout.reset', 'Reset layout', layout.reset),
+                c('layout.focus', t('layout.focus'), layout.toggleFocusMode),
+                c('layout.zen', t('layout.zen'), layout.toggleZenMode),
+                c('layout.preset.default', t('layout.preset.default'), () => layout.applyPreset('default')),
+                c('layout.preset.editor', t('layout.preset.editor'), () => layout.applyPreset('editor')),
+                c('layout.preset.review', t('layout.preset.review'), () => layout.applyPreset('review')),
+                c('layout.reset', t('layout.reset'), layout.reset),
             ]),
         ];
     });
@@ -194,13 +234,24 @@ export class Commands {
         return this.run(item, ...args);
     }
     async run(item: Command, ...args: unknown[]) {
-        if (item.disabled) return;
-        this.bench.palette = false;
-        this.bench.events.emit('command', item.id);
+        if (item.disabled || this.bench.lifetime.disposed) return;
+        const contributed = this.contributed.get(item.id);
+        let ref = this.registered.get(contributed ?? item);
+        let release: (() => void) | undefined;
+        if (!ref) {
+            release = this.register(item, 'ide.facade');
+            ref = this.registered.get(item)!;
+        }
+        const call = String(++this.sequence);
+        const invocation = { item, args, result: undefined as unknown };
+        this.invocations.set(call, invocation);
         try {
-            return await item.run(this.bench, ...args);
-        } catch (error) {
-            this.bench.notify(String(error));
+            const succeeded = await this.bench.runtime.actions.invoke({ id: ref.id, args: { call } }, ref.owner, { signal: this.bench.lifetime.signal });
+            return succeeded ? invocation.result : undefined;
+        } finally {
+            this.invocations.delete(call);
+            release?.();
+            if (release) this.registered.delete(item);
         }
     }
     shortcut(event: KeyboardEvent) {

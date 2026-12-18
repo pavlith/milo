@@ -6,11 +6,11 @@
     import { Button } from '@milo-platform/ui/button';
     import * as Context from '@milo-platform/ui/context-menu';
     import Welcome from './Welcome.svelte';
-    import Editor from './Editor.svelte';
+    import EditorRenderer from '../../desktop/components/editor-area/editor-renderer.svelte';
     import Breadcrumb from '../components/navigation/Breadcrumb.svelte';
     import type { Group } from './group.svelte';
     import type { Document } from '../workspace/documents';
-    import type { Editors } from './monaco';
+    import type { Editors } from './monaco.svelte';
     let { editors, group }: { editors: Editors; group: Group } = $props();
     let bench = $derived(editors.bench);
     const menus = $derived(
@@ -20,11 +20,6 @@
         group.actions ??
             (bench.builtin.enabled('builtInEditorInitialActions') ? bench.defaultActions : [])
     );
-    let custom = $derived.by(() => {
-        const file = group.active;
-        if (file === bench.settingsFile) return undefined;
-        return file && [...bench.extensions.editors.values()].find((view) => view.accepts(file));
-    });
     const t = (key: string) => bench.prefs.t(key);
     const api = $derived(bench.api.editor);
     function action(item: import('../extensions/contributions.svelte').Command, file?: Document) {
@@ -158,10 +153,9 @@
                 <Welcome {bench} />
             {/if}
             <div class="min-h-0 flex-1" class:hidden={!group.active}>
-                {#if custom && group.active}
-                    <custom.component {bench} {group} file={group.active} />
-                {:else}
-                    <Editor {editors} {group} />
+                {#if group.active}
+                    {@const tab = bench.editorState.tab(group.active, group)}
+            {#if tab}<EditorRenderer manager={bench.runtime.manager} {tab} onclose={() => { void bench.requestClose(group.active!, group); }} />{/if}
                 {/if}
             </div>
         {/snippet}

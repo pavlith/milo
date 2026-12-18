@@ -1,35 +1,41 @@
-type Cleanup = () => void | PromiseLike<void>;
+type Cleanup = () => unknown;
 
-// Terminal shell lifetime, not a suspend/resume or editor close protocol.
-// Abort first, then synchronously start every cleanup in reverse order.
-export function createWorkbenchLifetime(report: (error: unknown) => void = console.error) {
-    const controller = new AbortController();
-    const cleanups: Cleanup[] = [];
-    let completion: Promise<void> | undefined;
-    function run(cleanup: Cleanup): Promise<void> {
-        try {
-            return Promise.resolve(cleanup()).catch(report);
-        } catch (error) {
-            report(error);
-            return Promise.resolve();
-        }
+/** Instance-owned cancellation and deterministic, LIFO resource cleanup. */
+export class Lifetime {
+    private readonly controller = new AbortController();
+    private cleanups = new Set<() => Promise<void>>();
+    private completion?: Promise<void>;
+    constructor(private readonly report: (error: unknown) => void = console.error) {}
+    get signal() { return this.controller.signal; }
+    get disposed() { return this.signal.aborted; }
+    add(cleanup: Cleanup): () => void {
+        let pending: Promise<void> | undefined;
+        const release = () => {
+            if (pending) return pending;
+            this.cleanups.delete(release);
+            let finish!: () => void;
+            pending = new Promise<void>(resolve => { finish = resolve; });
+            try {
+                void Promise.resolve(cleanup()).catch(this.report).finally(finish);
+            } catch (error) {
+                this.report(error);
+                finish();
+            }
+            return pending;
+        };
+        if (this.disposed) void release();
+        else this.cleanups.add(release);
+        return () => { void release(); };
     }
-    function add(cleanup: Cleanup) {
-        if (controller.signal.aborted) {
-            void run(cleanup);
-            return;
-        }
-        cleanups.push(cleanup);
-    }
-    function dispose(): Promise<void> {
-        if (completion) return completion;
-        // Set the completion before aborting: callbacks can reenter dispose.
+    dispose(): Promise<void> {
+        if (this.completion) return this.completion;
         let finish!: () => void;
-        completion = new Promise<void>((resolve) => { finish = resolve; });
-        controller.abort();
-        const pending = cleanups.splice(0).reverse().map(run);
+        this.completion = new Promise<void>(resolve => { finish = resolve; });
+        this.controller.abort();
+        const pending = [...this.cleanups].reverse().map(release => release());
         void Promise.allSettled(pending).then(() => finish());
-        return completion;
+        return this.completion;
     }
-    return { signal: controller.signal, add, dispose };
 }
+
+export const createWorkbenchLifetime = (report?: (error: unknown) => void) => new Lifetime(report);

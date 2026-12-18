@@ -1,5 +1,6 @@
 <script lang="ts" generics="T">
     import { tick, type Snippet } from "svelte";
+    import PinIcon from "@lucide/svelte/icons/pin";
     import XIcon from "@lucide/svelte/icons/x";
     import * as Tabs from "../../components/tabs/index.js";
     import { Button } from "../../components/button/index.js";
@@ -21,7 +22,12 @@
         actions,
         children,
         dragStart,
+        dragEnd,
         drop,
+        promote,
+        pinned,
+        preview,
+        stateLabel,
         focused = false,
     }: {
         items: readonly T[];
@@ -34,6 +40,11 @@
         select: (item: T) => unknown;
         close: (item: T) => unknown;
         dirty?: (item: T) => boolean;
+        pinned?: (item: T) => boolean;
+        preview?: (item: T) => boolean;
+        promote?: (item: T) => unknown;
+        stateLabel?: (item: T) => string;
+        dragEnd?: (event: DragEvent) => void;
         focused?: boolean;
         renderLabel?: Snippet<[T]>;
         wrapTab?: Snippet<[T, Snippet]>;
@@ -48,9 +59,15 @@
         await close(item);
         await tick();
         if (!source.isConnected && document.activeElement === document.body) {
-            root?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+            (root?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ?? root?.querySelector<HTMLElement>('[data-editor-actions]') ?? root)?.focus();
         }
     }
+    $effect(() => {
+        const key = activeKey;
+        void tick().then(() => {
+            if (key) root?.querySelector<HTMLElement>('[data-editor-tab-button="' + CSS.escape(key) + '"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        });
+    });
 </script>
 
 <Tabs.Root
@@ -72,10 +89,16 @@
             >
                 {#each items as item, index (keyOf(item))}
                     {#snippet tab()}
-                        <div class="editor-tab" class:active={keyOf(item) === activeKey} class:focused>
+                        <div class="editor-tab group/tab" data-tab={keyOf(item)} id={'editor-tab-' + keyOf(item)} class:active={keyOf(item) === activeKey} class:focused>
                             <Tabs.Trigger
                                 value={keyOf(item)}
                                 title={titleOf(item)}
+                                data-editor-tab-button={keyOf(item)}
+                                aria-pressed={keyOf(item) === activeKey}
+                                aria-label={stateLabel?.(item) ?? titleOf(item)}
+                                ondblclick={() => promote?.(item)}
+                                onauxclick={(event) => { if (event.button === 1) { event.preventDefault(); void close(item); } }}
+                                ondragend={dragEnd}
                                 draggable={!!dragStart}
                                 class="h-full flex-none rounded-none px-3 shadow-none data-[state=active]:bg-transparent"
                                 ondragstart={(event) => dragStart?.(event, item)}
@@ -89,13 +112,15 @@
                                     }
                                 }}
                             >
-                                {#if renderLabel}{@render renderLabel(item)}{:else}{titleOf(item)}{/if}
+                                <span class="flex min-w-0 items-center gap-1.5 truncate" class:italic={preview?.(item)}>{#if renderLabel}{@render renderLabel(item)}{:else}{titleOf(item)}{/if}</span>
+                                {#if pinned?.(item)}<PinIcon class="size-3 shrink-0" aria-hidden="true" />{/if}
                                 {#if dirty?.(item)}<span aria-hidden="true">•</span>{/if}
                             </Tabs.Trigger>
                             <Button
                                 size="icon-xs"
                                 variant="ghost"
                                 aria-label={closeLabel(item)}
+                                class={keyOf(item) !== activeKey && !dirty?.(item) ? 'opacity-0 group-focus-within/tab:opacity-100 group-hover/tab:opacity-100' : undefined}
                                 onclick={(event: MouseEvent) => requestClose(item, event)}
                             >
                                 <XIcon />

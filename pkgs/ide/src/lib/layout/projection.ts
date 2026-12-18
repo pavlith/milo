@@ -1,16 +1,17 @@
 import type { LayoutDirection, LayoutNode, LayoutRegion, LayoutSnapshot } from './model';
 
-export const editorRegionId = (id: number) => `editor-group:${id}`;
+export const editorRegionId = (id: number | string) => `editor-group:${id}`;
 
 /** A transient render tree; unary splits are retained for existing PaneGroup APIs.
  * EditorState owns group membership; maximization never mutates the saved shell.
  */
 export function projectWorkbenchLayout(
     snapshot: LayoutSnapshot,
-    editorGroups: readonly number[],
+    editorGroups: readonly (number | string)[],
     direction: LayoutDirection,
     panelMaximized: boolean,
-    editorSizes: Readonly<Record<string, number>> = {}
+    editorSizes: Readonly<Record<string, number>> = {},
+    editorTopology?: LayoutSnapshot
 ): LayoutNode | undefined {
     function project(node: LayoutNode): LayoutNode | undefined {
         if (node.hidden || node.size.unit === 'collapsed') return;
@@ -21,6 +22,10 @@ export function projectWorkbenchLayout(
             return children.length ? { ...node, children } : undefined;
         }
         if (node.id !== 'editor') return node;
+
+        if (editorTopology) return { ...node, kind: 'split', direction,
+            size: panelMaximized ? { unit: 'percent', value: 0 } : node.size,
+            children: [editorTopology.root] };
 
         const children: LayoutRegion[] = editorGroups.map((id) => ({
             id: editorRegionId(id),

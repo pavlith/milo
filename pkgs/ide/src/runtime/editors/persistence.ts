@@ -7,6 +7,15 @@ export function asRecord(value: unknown): Record<string, unknown> {
     return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
 }
 
+/** Bound host/provider view data to plain JSON; never persist live editor objects. */
+export function editorViewState(value: unknown): unknown {
+    if (value === undefined) return;
+    try {
+        const encoded = JSON.stringify(value);
+        if (encoded && encoded.length <= 65536) return JSON.parse(encoded);
+    } catch { /* Cyclic/non-serializable provider state is not durable. */ }
+}
+
 export function restoreEditorWorkspace(value: unknown, registry: EditorRegistry): EditorWorkspace | undefined {
     const input = asRecord(value);
     if (!Array.isArray(input.groups) || !input.groups.length) return;
@@ -44,6 +53,7 @@ export function restoreEditorWorkspace(value: unknown, registry: EditorRegistry)
                 pinned: pinned === true,
                 preview: isPreview,
                 dirty: false,
+                viewState: editorViewState(asRecord(raw).viewState),
             });
             tabIds.add(id);
             if (resolved.registration.kind === "singleton") singletons.add(editorTypeId);
@@ -73,10 +83,10 @@ export function serializeEditorWorkspace(workspace: EditorWorkspace, registry: E
         groups: workspace.groups.map(({ id, activeId, tabs }) => ({
             id,
             activeId,
-            tabs: tabs.flatMap(({ id, ownerId, editorTypeId, resource, pinned, preview }) => {
+            tabs: tabs.flatMap(({ id, ownerId, editorTypeId, resource, pinned, preview, viewState }) => {
                 const editor = registry.resolve({ editorTypeId, resource }, true);
                 return editor?.registration.ownerId === ownerId
-                    ? [{ id, ownerId, editorTypeId, resource, pinned, preview }]
+                    ? [{ id, ownerId, editorTypeId, resource, pinned, preview, viewState: editorViewState(viewState) }]
                     : [];
             }),
         })),
