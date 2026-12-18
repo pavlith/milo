@@ -13,6 +13,7 @@
     import type { Translate } from '../../runtime/model/text';
     import { writable } from 'svelte/store';
     import { provideWorkbenchPresentation } from '../../shared/components/context';
+    import { provideActions } from '../../runtime/actions/context';
     import { provideWorkbench } from '../core/context';
     import type { WorkbenchState } from './state.svelte';
     import EditorGroup from '../editor/EditorGroup.svelte';
@@ -42,6 +43,7 @@
     ));
 
     provideWorkbench(editors.bench.api);
+    provideActions(editors.bench.runtime.actions);
     const translate = writable<Translate>(key => typeof key === 'string' ? bench.prefs.t(key) : (bench.prefs.locale === 'ru' ? key.ru : undefined) ?? key.en);
     provideWorkbenchPresentation({ translate, preferences: untrack(() => bench.preferences) });
     provideUIStyleScope({ className: 'ide', style: () => bench.themes.variables, density: () => bench.prefs.density });

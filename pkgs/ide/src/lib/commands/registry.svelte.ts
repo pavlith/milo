@@ -1,3 +1,5 @@
+import { resolveShortcut } from '../../runtime/actions/shortcuts';
+import { editableControl } from '../../runtime/actions/context';
 import type { Action } from '../../runtime/actions/registry';
 import { showChoices } from '../monaco/quick-access.svelte';
 import { Keybindings } from '../../runtime/actions/keybindings.svelte';
@@ -265,6 +267,14 @@ export class Commands {
             event.preventDefault();
             event.stopPropagation();
             void this.run(item);
+        } else {
+            const actions = this.bench.runtime.actions;
+            const id = resolveShortcut(actions, event, actions.context(), /Macintosh|Mac OS/.test(navigator.userAgent), editableControl(event.composedPath()[0] ?? event.target));
+            if (id) {
+                event.preventDefault();
+                event.stopPropagation();
+                void actions.invoke({ id }, '', { signal: this.bench.lifetime.signal });
+            }
         }
     }
 }

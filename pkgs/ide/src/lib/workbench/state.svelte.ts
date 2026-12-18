@@ -1,4 +1,7 @@
 import { createMemoryStorage, type PreferenceStorage } from '../../runtime/model/platform';
+import { createWorkbenchRuntime } from '../../runtime/shared/runtime';
+import { actionLayer, focusFlags } from '../../runtime/actions/context';
+import type { ActionContext, ContextFlag } from '../../runtime/actions/registry';
 import { QuickAccess } from '../monaco/quick-access.svelte';
 import { IconThemes } from '../icons/themes.svelte';
 import { Builtin } from '../core/builtin.svelte';
@@ -95,7 +98,9 @@ export class WorkbenchState {
     quickAccess = new QuickAccess();
     quickOpen = $state(false);
     events = new Events((error) => this.output.push(String(error)));
-    readonly editorState = new EditorState(this.events, () => { this.maximized = false; });
+    readonly editorState = new EditorState(this.events, () => { this.maximized = false; }, createWorkbenchRuntime({
+        context: () => this.actionContext(), report: failure => this.output.push(String(failure)),
+    }));
     readonly runtime = this.editorState.runtime;
 
     activity = new ActivityBar(this);
@@ -159,6 +164,15 @@ export class WorkbenchState {
     /** Release instance-owned registrations, including those created before mounting. */
     disposeRegistrations() {
         return this.lifetime.dispose();
+    }
+
+    private actionContext(): ActionContext {
+        const layer = actionLayer(!!this.dialogs.current, this.palette || this.quickOpen, this.quickOpen ? '' : '>');
+        const flags: ContextFlag[] = [layer, 'group'];
+        if (this.runtime.manager.focusedGroup.activeId) flags.push('editor');
+        if (this.runtime.manager.state.groups.length > 1) flags.push('multiple-groups');
+        if (typeof document !== 'undefined') flags.push(...focusFlags(document.activeElement));
+        return { layer, flags };
     }
 
     selectSearchMatch(match: import('../search/state.svelte').Match) {

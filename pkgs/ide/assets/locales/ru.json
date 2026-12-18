@@ -154,6 +154,7 @@
         "sidebar.closeSettings": "Закрыть настройки",
         "sidebar.view": "Представление",
         "sidebar.search.invalidExpression": "Некорректное выражение",
-        "settings.resourceTitle": "Настройки / settings.json"
+        "settings.resourceTitle": "Настройки / settings.json",
+        "workbench.menu": "Меню приложения"
     }
 }

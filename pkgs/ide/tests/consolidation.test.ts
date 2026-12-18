@@ -79,6 +79,21 @@ describe('file host on the universal runtime', () => {
         bench.disposeRegistrations();
     });
 
+    it('projects editor, split and overlay context through the canonical action registry', async () => {
+        const bench = create();
+        expect(bench.runtime.actions.context().flags).toEqual(['workbench', 'group', 'editor']);
+        bench.runtime.manager.split('vertical');
+        expect(bench.runtime.actions.context().flags).toContain('multiple-groups');
+        bench.palette = true;
+        expect(bench.runtime.actions.context().layer).toBe('command');
+        const confirmation = bench.dialogs.confirm('Continue?');
+        expect(bench.runtime.actions.context().layer).toBe('modal');
+        bench.dialogs.finish(null);
+        await confirmation;
+        expect(bench.runtime.actions.context().layer).toBe('command');
+        await bench.disposeRegistrations();
+    });
+
     it('keeps focus and Zen modes transient and preserves sessions when applying presets', () => {
         const bench = create();
         const tab = bench.runtime.manager.focusedGroup.tabs[0];

@@ -40,7 +40,12 @@ import { createMemoryStorage } from '@pavlith/ide/runtime';
 import '@pavlith/ide/style.css';
 const config: Config = browserWorkspace(createMemoryStorage());
 const bench = new WorkbenchState({ ...config, name: 'Standalone acceptance', files: [{path: 'hello.ts', value: 'const answer = 42;'}, {path: 'second.ts', value: 'export {};'}] });
+let calls = $state(0);
+bench.runtime.actions.register({ id: 'acceptance.increment', owner: 'acceptance', title: 'Increment', binding: { key: 'k', shift: true, editable: true }, run: () => { calls++; } });
+bench.runtime.contributions.menus.register({ id: 'acceptance.menu', owner: 'acceptance', kind: 'section', label: { en: 'Host', ru: 'Хост' } });
+bench.runtime.contributions.menus.register({ id: 'acceptance.item', owner: 'acceptance', kind: 'item', parent: 'acceptance.menu', action: 'acceptance.increment' });
 </script>
+<output aria-label="Canonical dispatches">{calls}</output>
 <div style="height: 600px"><Workbench {bench} /></div>`);
     writeFileSync(join(temporary, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2023", module: "ESNext", moduleResolution: "bundler", strict: true, skipLibCheck: true, allowJs: true, noEmit: true }, include: ["App.svelte"] }));
     writeFileSync(join(temporary, "vite.config.js"), 'import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({plugins: [svelte(), tailwindcss()]});');
@@ -75,6 +80,11 @@ const bench = new WorkbenchState({ ...config, name: 'Standalone acceptance', fil
     await page.getByRole("application", {name: "Standalone acceptance"}).waitFor();
     await expect(page.locator(".monaco-editor textarea").first()).toBeFocused();
     await page.getByRole("tab", { name: "hello.ts", exact: true }).waitFor();
+    await page.getByRole("menuitem", { name: "Host", exact: true }).click();
+    await page.getByRole("menuitem", { name: /Increment/ }).click();
+    await expect(page.getByLabel("Canonical dispatches")).toHaveText("1");
+    await page.keyboard.press("Control+Shift+K");
+    await expect(page.getByLabel("Canonical dispatches")).toHaveText("2");
     const height = await page.getByRole("application").evaluate(element => element.getBoundingClientRect().height);
     if (height < 500) throw Error("Standalone shell styles were not applied");
     for (let toggle = 0; toggle < 2; toggle++) {

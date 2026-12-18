@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { untrack } from 'svelte';
+    import AppMenu from '../../desktop/components/app-menu.svelte';
     import type { Command } from '../extensions/contributions.svelte';
     import { importFiles } from '../workspace/import-files';
     import QuickAccess from '../monaco/QuickAccess.svelte';
@@ -16,6 +18,7 @@
         void importFiles(bench, files);
     }
     let { bench }: { bench: WorkbenchState } = $props();
+    const registry = untrack(() => bench.runtime.contributions.menus);
     const t = (key: string) => bench.prefs.t(key);
     let filter = $state('');
     let menus = $derived(bench.commands.menus);
@@ -86,6 +89,7 @@
             </Menu.Menu>
         {/each}
     </Menu.Root>
+    {#if $registry.get(undefined)?.length}<AppMenu menu={registry} />{/if}
 {/if}
 <CommandPicker
     closeLabel={t('editor.close')}

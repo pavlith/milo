@@ -153,6 +153,7 @@
         "sidebar.closeSettings": "Close settings",
         "sidebar.view": "View",
         "sidebar.search.invalidExpression": "Invalid expression",
-        "settings.resourceTitle": "Preferences / settings.json"
+        "settings.resourceTitle": "Preferences / settings.json",
+        "workbench.menu": "Application menu"
     }
 }
