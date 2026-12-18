@@ -74,15 +74,21 @@ frontend regressions and exposed a baseline Calendar manifest failure: its
 `calendar` icon was absent from the existing contribution icon allowlist. Only
 the two manifest icon values were changed to the supported `table` grid icon;
 `go test ./services/plugins -run '^TestFirstPartyLinuxManifests$' -count=1` passed.
-The final replacement Linux run is recorded below after completion.
+The following run
+[50294838284](https://github.com/pavlith/milo/actions/runs/50294838284) exposed
+Calendar's missing required Surface loading/error snippets. They now reuse the
+existing localized dictionaries and shared LoadingState/ErrorState; its isolated
+frontend check/build/bundle passed. The final replacement Linux run is recorded
+below after completion.
 
 Objective limits: PaneForge 1.0.2 consumers must apply the supplied patch using
 their package manager; no install script mutates their dependencies. Monaco keeps
 its explicit page-global theme policy and large lazy chunks. Browser acceptance
 uses Chromium; interactive Linux/WebKitGTK, real plugin/AI workflows and physical
 contrast review are not substituted by the automated build. Android stays frozen.
-No Go/backend/plugin implementation or dependency versions were changed; the
-only plugin metadata correction is the CI-required Calendar icon fix above.
+No Go/backend code or dependency versions were changed. The only plugin repairs
+are Calendar's CI-required manifest icons and Surface loading/error snippets;
+plugin and security contracts are unchanged.
 
 ## Implementation history
 
