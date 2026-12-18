@@ -19,7 +19,7 @@ its actual platform composition. Those implementations were retained.
 | IDE08–IDE10 | Implemented: one runtime graph, owner-checked dispatch/contributions, canonical keybindings and concrete browser/memory/Milo adapters. |
 | IDE11–IDE12 | Implemented: lazy Monaco/workers/models, disposal, EN/RU captions and browser keyboard/focus acceptance. |
 | IDE13–IDE14 | Implemented: compiled package acceptance, Linux CI integration and Milo desktop consuming IDE directly. |
-| IDE15 | Legacy cleanup and package acceptance implemented; final hosted Linux CI result pending below. |
+| IDE15 | Implemented; complete Linux CI and independent package acceptance passed. Interactive acceptance limits below. |
 
 This increment:
 
@@ -59,40 +59,20 @@ This increment:
   LICENSE/NOTICE and the existing per-asset license inventory ship in the package;
   README documents standalone installation and the portable patch policy.
 
-Verification: `git diff --check`; one `task ide:verify` invocation passed IDE check,
-76 unit tests and demo build, then stopped at the expanded package test while its
-external resolution was being corrected. Only affected checks were repeated.
-The corrected isolated package acceptance, 4 host-storage regressions, affected
-consolidation tests, 12 browser tests, IDE/frontend checks, 465 frontend tests,
-frontend build and localization validation passed. The final focus regression (including identical restored IDs in two hosts),
-compiled-runtime Node import and standalone command/Zen acceptance also passed.
-CI run [50293329341](https://github.com/pavlith/milo/actions/runs/50293329341)
-found two stale presentation tests after the shared-tab migration. Their focus
-mock now models instance-scoped lookup, and source assertions follow EditorTabs.
-The old keyboard helper moved into UI and is consumed by EditorTabs, retaining
-its pure regression tests. Browser coverage verifies RTL and modified keys;
-17 presentation tests and the affected browser test passed. The next Linux run
-[50294187640](https://github.com/pavlith/milo/actions/runs/50294187640) passed
-frontend regressions and exposed a baseline Calendar manifest failure: its
-`calendar` icon was absent from the existing contribution icon allowlist. Only
-the two manifest icon values were changed to the supported `table` grid icon;
-`go test ./services/plugins -run '^TestFirstPartyLinuxManifests$' -count=1` passed.
-The following run
-[50294838284](https://github.com/pavlith/milo/actions/runs/50294838284) exposed
-Calendar's missing required Surface loading/error snippets. They now reuse the
-existing localized dictionaries and shared LoadingState/ErrorState; its isolated
-frontend check/build/bundle passed. The final replacement Linux run is recorded
-below after completion.
-Run [50295543663](https://github.com/pavlith/milo/actions/runs/50295543663)
-completed Linux verification/native build after those Calendar repairs; a final
-palette projection follow-up passed IDE check, seven consolidation tests and
-isolated shell acceptance before the final CI push.
-Run [50296234106](https://github.com/pavlith/milo/actions/runs/50296234106)
-passed native verification/build and all 82 IDE unit tests, then exposed missing
-pnpm offline registry metadata for svelte-check. The external install now prefers
-the cache but fetches missing metadata, as frozen-lockfile workspace installation
-can cache package payloads without registry metadata. Consumer toolchain versions
-remain pinned to installed versions; no acceptance checks were removed.
+Verification: [Linux CI 50297326203](https://github.com/pavlith/milo/actions/runs/50297326203)
+passed for code commit `5cc68212`: complete `task linux:verify`, native build and
+binding drift, `task ide:verify` (82 unit tests, isolated tarball shell acceptance,
+12 browser tests), Linux DEB/tar packaging and quick package verification, with
+artifacts uploaded. All 465 frontend tests and frontend check/build passed.
+Localization and documentation validation and `git diff --check` passed locally.
+Local verification used one initial `ide:verify` attempt, then only affected
+checks while correcting failures; the complete task passed in the final CI run.
+
+CI also exposed two baseline Calendar defects. Its two unsupported `calendar`
+icons now use the allowlisted `table` grid icon, and its isolated Surface supplies
+the required loading/error snippets using existing localized dictionaries and
+shared components. The targeted first-party manifest Go test and isolated Calendar
+check/build/bundle passed. No backend or security contract was changed.
 
 Objective limits: PaneForge 1.0.2 consumers must apply the supplied patch using
 their package manager; no install script mutates their dependencies. Monaco keeps
