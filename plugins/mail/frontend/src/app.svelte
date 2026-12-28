@@ -67,7 +67,7 @@
                 <Inspector {bridge} {client} {locale} active={context.resources[0]} />
             {:else if surface.kind === "view" && surface.id === owner + ".sidebar"}
                 {@const selection = activeMailboxSelection(context.resources, inboxId, messageId, composerId)}
-                <Sidebar {client} {locale} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged} initialState={bridge.surfaceState} saveState={bridge.setSurfaceState}
+                <Sidebar {client} {locale} onRefresh={bridge.onRefresh} onDataChanged={bridge.onVisibleDataChanged} initialState={bridge.surfaceState} saveState={bridge.setSurfaceState}
                     activeFolder={selection.folder} activeDraft={selection.draft} />
             {:else if surface.kind === "settings" && surface.id === settingsId}
                 <Accounts {client} {locale} section={surface.section} />
