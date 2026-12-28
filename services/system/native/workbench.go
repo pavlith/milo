@@ -27,7 +27,7 @@ func init() {
 
 func Services(m *system.Modules) []application.Service {
 	return []application.Service{
-		application.NewService(data.NewWorkbench(m.Data)),
+		application.NewService(data.NewWorkbenchWithSnapshots(m.Data, snapshotDialog(m.Data))),
 		application.NewService(settings.NewWorkbench(m.Settings, logger.ID)),
 		application.NewService(logger.NewWorkbench(m.Logger)),
 		application.NewService(notify.NewWorkbench(m.Notify)),

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Transfer from "./transfer.svelte";
     import { ResourcePicker } from "@milo-platform/view/resources";
     import { dataFieldResources } from "./resources";
     import { openResourceReference } from "@milo-platform/plugin-ui/integrations";
@@ -147,6 +148,7 @@
             </Button>
         </div>
     </details>
+    <Transfer {collections} />
     {#if busy}<SidebarFeedback state="loading" message={$t("pane.loading")} />{/if}
     {#if failed}<SidebarFeedback state="error" message={$t("data.failed")} />{/if}
     <SidebarMenu>
