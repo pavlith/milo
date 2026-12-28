@@ -1,3 +1,8 @@
+<script module lang="ts">
+    // Weak keys allow removed contributions to be collected; failed loads remain retryable.
+    const loaded = new WeakMap<object, unknown>();
+</script>
+
 <script lang="ts" generics="Props extends Record<string, unknown>">
     import type { ContributionComponent } from "@pavlith/ide/runtime/contributions";
     import { useWorkbenchPresentation } from "@pavlith/ide/presentation/context";
@@ -9,14 +14,22 @@
     let { entry, props }: { entry: ContributionComponent<Props>; props: Props } = $props();
     let loading = $derived(entry.load);
     let attempt = $state(0);
+    let cached = $derived(loading ? loaded.get(loading) as Awaited<ReturnType<NonNullable<typeof loading>>> | undefined : undefined);
     let pending = $derived.by(() => {
         void attempt;
-        return loading && Promise.resolve().then(loading);
+        const load = loading;
+        if (!load || cached) return undefined;
+        return Promise.resolve().then(load).then((module) => {
+            loaded.set(load, module);
+            return module;
+        });
     });
 </script>
 
 {#if entry.component}
     <entry.component {...props} />
+{:else if cached}
+    <cached.default {...props} />
 {:else if pending}
     {#await pending}
         <LoadingState class="px-3 py-2 text-xs" message={$t("system.loading")} />
