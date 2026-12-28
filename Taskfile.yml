@@ -65,7 +65,8 @@ tasks:
     env:
       WAILS_EXP_USE_WAKE: '1'
     cmds:
-      - wails3 build
+      # Wake fingerprints frontend/; Desktop also imports workspace packages and plugin sources.
+      - wails3 build --force
 
   release:
     desc: Build and package the Linux amd64 Core release (deb and tar.gz)
