@@ -9,8 +9,15 @@
     let { client, account, t, disabled, save, onDirty }: { client:MailClient; account:Account; t:Translate; disabled:boolean; onDirty?: (dirty: boolean) => void; save:(args:Record<string,string>)=>void } = $props();
     let host=$state(""); let port=$state<number|undefined>(465); let username=$state(""); let mode=$state<SMTPSettings["mode"]>("tls");
     let loading=$state(true); let failed=$state(false);
-    let initial: Pick<SMTPSettings, "host" | "port" | "username" | "mode">;
+    let initial = $state.raw<Pick<SMTPSettings, "host" | "port" | "username" | "mode">>();
+    let hasPassword = $state(false);
+    $effect(() => {
+        if (!initial || !onDirty) return;
+        onDirty(hasPassword || host !== initial.host || port !== initial.port ||
+            username !== initial.username || mode !== initial.mode);
+    });
     function restore() {
+        if (!initial) return;
         ({ host, port, username, mode } = initial);
     }
     onMount(() => {
@@ -27,7 +34,7 @@
         event.preventDefault();
         restore();
         event.currentTarget.querySelector<HTMLInputElement>("input[type=password]")!.value = "";
-        onDirty?.(false);
+        hasPassword = false;
     }
     let suggestion=$state.raw<DiscoveredServer>();
     let looking=$state(false);
@@ -47,18 +54,18 @@
     }
     function apply(){
         if(!suggestion||suggestion.auth==="oauth2")return;
-        onDirty?.(true);
         host=suggestion.host;port=suggestion.port;mode=suggestion.mode;username=suggestion.username;
     }
     function submit(event:SubmitEvent & {currentTarget:HTMLFormElement}){
         event.preventDefault();
         const password=event.currentTarget.querySelector<HTMLInputElement>("input[type=password]")!;
         const value=password.value;password.value="";
+        hasPassword = false;
         save({account:account.id,host,port:String(port),username,mode,password:value});
     }
 </script>
 {#if failed}<p class="mail-error" role="alert">{t("smtpFailed")}</p>{/if}
-<form inert={!!onDirty && (loading || disabled)} onreset={onDirty ? cancel : undefined} oninput={() => onDirty?.(true)} onsubmit={submit} autocomplete="off">
+<form inert={!!onDirty && (loading || disabled)} onreset={onDirty ? cancel : undefined} onsubmit={submit} autocomplete="off">
     <div class="mail-stack">
         <Button type="button" variant="outline" disabled={loading||failed||disabled||looking} onclick={discover}>{t(looking?"discoverRunning":"discoverSettings")}</Button>
         {#if discoveryFailed}<InlineStatus tone="error" message={t("discoverFailed")} />{/if}
@@ -83,7 +90,8 @@
         {#snippet children(control)}<input {...control} bind:value={username} maxlength="254" />{/snippet}
     </FormField>
     <FormField label={t("smtpPassword")} required>
-        {#snippet children(control)}<input {...control} type="password" maxlength="512" autocomplete="new-password" />{/snippet}
+        {#snippet children(control)}<input {...control} type="password" maxlength="512" autocomplete="new-password"
+            oninput={event => hasPassword = !!event.currentTarget.value} />{/snippet}
     </FormField>
     <div class:milo-settings-form-actions={!!onDirty}>
         {#if onDirty}<Button type="reset" variant="ghost" disabled={loading || failed || disabled}>{t("moveCancel")}</Button>{/if}

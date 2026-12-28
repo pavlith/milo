@@ -10,6 +10,11 @@ for (const [width, height, theme, density] of [[1100, 770, "vs", "compact"], [41
         const opener = button("Open");
         await opener.click();
         const search = page.getByLabel("Поиск настроек");
+        for (const [query, group] of [["Предпочтения", "settings.group.preferences"], ["Интерфейс", "settings.interface"]]) {
+            await search.fill(query);
+            await page.locator(".milo-settings-row:visible button").first().click();
+            await expect(page.locator(`[data-setting="${group}"] h2`)).toBeFocused();
+        }
         await search.fill("Размер шрифта");
         await expect(page.locator("mark").first()).toBeVisible();
         await page.locator(".milo-settings-row button").first().click();

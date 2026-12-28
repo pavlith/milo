@@ -92,9 +92,14 @@ export function desktopSettingsCategories(categories: readonly string[]) {
         ...categories.filter((category) => !preferred.includes(category))];
 }
 
+function settingGroup(schema: Setting["schema"]) {
+    return schema.id.startsWith("logger.")
+        ? "settings.group.diagnostics" : "settings.group.preferences";
+}
+
 export function desktopGeneralGroups(entries: readonly Setting[]) {
-    const diagnostics = entries.filter(({ schema }) => schema.id.startsWith("logger."));
-    const preferences = entries.filter(({ schema }) => !schema.id.startsWith("logger."));
+    const diagnostics = entries.filter(({ schema }) => settingGroup(schema) === "settings.group.diagnostics");
+    const preferences = entries.filter(({ schema }) => settingGroup(schema) === "settings.group.preferences");
     const preferred = ["settings.general.language", "settings.general.notification-toasts"];
     const priority = (entry: Setting) => {
         const index = preferred.indexOf(entry.schema.id);
@@ -119,25 +124,33 @@ export interface SettingsResult {
     owner?: string;
 }
 
-type AppearanceField = { id: string; group: string; name: string; options?: readonly { label: string }[] };
+type AppearanceField = { id: string; groupID: string; group: string; name: string; options?: readonly { label: string }[] };
 
 export function settingsIndex(entries: readonly Setting[], pages: readonly SettingsPage[],
     appearance: readonly AppearanceField[], t: Translate): SettingsResult[] {
     const results: SettingsResult[] = [];
-    const groups = new Map(desktopGeneralGroups(entries.filter(e => e.schema.category === "general"))
-        .flatMap(group => group.entries.map(entry => [entry.schema.id, t(group.title)] as const)));
     const category = (id: string) => t("settings.category." + id);
+    const groups = new Set<string>();
+    function addGroup(id: string, section: string, title: string) {
+        const key = id + "." + section;
+        if (groups.has(key)) return;
+        groups.add(key);
+        results.push({ id: key, category: id, section, title, description: category(id) });
+    }
     for (const { schema } of entries) {
         if (schema.kind === "text" || (appearance.length && schema.id === themeID)) continue;
+        const group = schema.category === "general" ? settingGroup(schema) : "settings.group.preferences";
+        addGroup(schema.category, group, t(group));
         results.push({
             id: schema.id, category: schema.category, section: schema.id, title: t(schema.label),
-            description: [category(schema.category), groups.get(schema.id), schema.description && t(schema.description)].filter(Boolean).join(" · "),
+            description: [category(schema.category), t(group), schema.description && t(schema.description)].filter(Boolean).join(" · "),
             options: schema.kind === "choice" ? schema.options?.map(value => settingOptionLabel(value, t)) :
                 [t("settings.enabled"), t("settings.disabled")],
         });
     }
     for (const field of appearance) {
         const theme = field.id === "theme";
+        if (field.id !== field.groupID) addGroup("appearance", field.groupID, field.group);
         results.push({
             id: "settings.appearance." + field.id, category: "appearance", section: field.id, title: field.name,
             description: [category("appearance"), field.group, theme && t("settings.theme"), theme && t("settings.theme.description")].filter(Boolean).join(" · "),

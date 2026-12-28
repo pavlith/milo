@@ -79,17 +79,17 @@
         }
     }
     const fields = $derived(appearanceFields(appearance));
-    const groups = $derived([...new Set(fields.filter(field => field.id !== 'userThemes').map(field => field.group))]);
+    const groups = $derived(new Map(fields.filter(field => field.id !== 'userThemes').map(field => [field.groupID, field.group])));
     function edit(input: HTMLInputElement, key: string) {
         prefs.update({ [key]: input.type === 'number' ? input.valueAsNumber : input.value });
         input.value = String(prefs.getSettings()[key]);
     }
 </script>
 
-{#each groups as title}
-    <SettingsGroup {title}>
+{#each groups as [groupID, title] (groupID)}
+    <SettingsGroup {title} fieldID={groupID}>
         {#each fields as field (field.id)}
-            {#if field.group === title && field.id !== 'userThemes'}
+            {#if field.id !== 'userThemes' && field.groupID === groupID}
                 {@const key = field.id}
                 {#if 'options' in field}
                     <SettingsChoice fieldID={key} label={field.name} disabled={key !== 'density' && busy}

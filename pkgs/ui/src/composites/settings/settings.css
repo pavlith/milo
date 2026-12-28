@@ -78,6 +78,7 @@
     .milo-settings-desktop { padding-inline: var(--milo-space-6); }
     .milo-settings-desktop .milo-settings-copy { flex-basis: 100%; }
     .milo-settings-desktop .milo-settings-actions { justify-content: flex-start; margin-inline-start: 0; }
+    .milo-settings-desktop .milo-settings-select { width: 15rem; }
 }
 .milo-settings-desktop .milo-settings-group { grid-template-columns: minmax(0, 1fr); gap: var(--milo-space-2); }
 .milo-settings-desktop .milo-settings-row { padding-block: var(--milo-space-4); }

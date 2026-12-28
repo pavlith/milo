@@ -350,7 +350,7 @@
                         {:else}
                             {#if category === "general"}
                                 {#each generalGroups as group (group.title)}
-                                    <SettingsGroup title={$t(group.title)}>
+                                    <SettingsGroup fieldID={group.title} title={$t(group.title)}>
                                         {#each group.entries as entry (entry.schema.id)}
                                             {@render settingRow(entry)}
                                         {/each}
@@ -368,7 +368,7 @@
                                 {/if}
                                 {@const other = categoryEntries.filter(entry => entry.schema.id !== themeID)}
                                 {#if other.length}
-                                    <SettingsGroup title={$t("settings.group.preferences")}>
+                                    <SettingsGroup fieldID="settings.group.preferences" title={$t("settings.group.preferences")}>
                                         {#each other as entry (entry.schema.id)}{@render settingRow(entry)}{/each}
                                     </SettingsGroup>
                                 {/if}

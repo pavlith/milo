@@ -5,8 +5,10 @@ for (const [name, initial, input, destination] of [
     ["drive", "transfers", '[data-setting="download-folder"] input', "layout"],
     ["contact", "carddav", 'input[name="username"]', "vcard-export"],
     ["mail", "add", 'input[name="address"]', "density"],
+    ["mail", "smtp", 'details[open] form input[maxlength="253"]', "density"],
 ]) {
-    test(`${name} retains its isolated draft across section changes and Escape`, async ({ page }) => {
+    const scenario = initial === "smtp" ? "clears dirty state after reverting edits" : "retains its draft across sections and Escape";
+    test(`${name} ${initial} ${scenario}`, async ({ page }) => {
         const folder = `../plugins/${name}/dist/package`;
         const path = folder + "/frontend/index.html";
         test.skip(!existsSync(path), `Build task ${name}:package before testing the iframe`);
@@ -14,6 +16,7 @@ for (const [name, initial, input, destination] of [
         const [entry] = manifest.contributes.settingsPages;
         await page.addInitScript(page => { window.pluginPage = page; },
             { id: entry.id, title: entry.title, sections: entry.settingsSections, owner: manifest.id });
+        if (initial === "smtp") await page.addInitScript(() => { window.smtpTest = true; });
         await page.route("**/fixture-plugin.html", route => route.fulfill({ path }));
         await page.setViewportSize({ width: 495, height: 525 });
         await page.goto("/tests/browser/");
@@ -26,6 +29,17 @@ for (const [name, initial, input, destination] of [
         await navigate(initial);
         const frame = page.frameLocator("iframe");
         const draft = frame.locator(input);
+        if (initial === "smtp") {
+            await expect(draft).toHaveValue("smtp.example.org");
+            await draft.fill("draft");
+            await draft.press("Escape");
+            await expect(page.getByRole("alertdialog")).toBeVisible();
+            await page.getByRole("alertdialog").getByText("Отмена").click();
+            await draft.fill("smtp.example.org");
+            await page.keyboard.press("Escape");
+            await expect(page.getByText("Open")).toBeFocused();
+            return;
+        }
         await draft.fill("draft");
         await navigate(destination);
         const target = frame.locator(`[data-setting="${destination}"] :focus`);

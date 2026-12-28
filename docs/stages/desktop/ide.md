@@ -15,6 +15,14 @@ On dev, frontend and IDE type checks, localization, 490 frontend tests,
 scenarios covered Drive, Contact and Mail drafts, appearance reset, Graph
 preferences and AI controls. Native Linux WebKit acceptance remains pending.
 
+The follow-up added search destinations for system and appearance groups,
+cleared the SMTP draft flag when edits were reverted and widened choice
+controls in narrow Desktop settings. Frontend and SDK checks, localization,
+490 frontend tests, 99 IDE tests, SDK tests and nine Chromium scenarios
+passed. The frontend and Contact, Drive, Mail and Pages packages built.
+The Russian high-contrast appearance page was inspected at 410 × 475
+with touch density.
+
 ## IDE07a–IDE07k — Sidebar rendering and plugin lifecycle
 
 On `dev`, `b3664661` and `32d88ead` keep visited primary panes in mount order
