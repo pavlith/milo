@@ -166,6 +166,11 @@ func (s *Service) Backup(ctx context.Context, path string) (SnapshotInfo, error)
 			continue
 		}
 		snapshot := filepath.Join(stage, item.name+".sqlite")
+		if item.name == "data" {
+			if err := native.StripDeviceState(ctx, snapshot); err != nil {
+				return info, err
+			}
+		}
 		version, err := inspectDatabase(ctx, snapshot, item.name, item.owner, &info)
 		if err != nil {
 			return info, err
@@ -230,6 +235,13 @@ func inspectDatabase(ctx context.Context, path, name, owner string, info *Snapsh
 	}
 	if name == "data" {
 		if owner != catalogSchema.Owner || version != catalogSchema.Version() {
+			return 0, ErrInvalid
+		}
+		var paired bool
+		if err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM data_sync_peers UNION ALL SELECT 1 FROM data_sync_conflicts UNION ALL SELECT 1 FROM data_sync_journal)").Scan(&paired); err != nil {
+			return 0, err
+		}
+		if paired {
 			return 0, ErrInvalid
 		}
 		info.Version = version

@@ -18,7 +18,7 @@ const ID = "data"
 
 var catalogSchema = native.Schema{
 	Owner: ID, Namespace: ID,
-	Tables:   []string{"data_plugin_schemas", "data_collections", "data_fields", "data_changes", "data_record_tables", "data_resource_epoch"},
+	Tables:   []string{"data_plugin_schemas", "data_collections", "data_fields", "data_changes", "data_record_tables", "data_resource_epoch", "data_sync_journal", "data_sync_peers"},
 	Baseline: schema,
 	Initial: []string{
 		registryMigration, storageMigration, fieldsMigration, indexMigration,
@@ -26,7 +26,7 @@ var catalogSchema = native.Schema{
 		viewsMigration, catalogLifecycleMigration, fieldConfigurationMigration, feedMigration,
 		expressionMigration, extendedFieldsMigration, resourceIndexMigration,
 	},
-	Migrations: []string{pluginSchemaMigration},
+	Migrations: []string{pluginSchemaMigration, syncMigration},
 }
 
 var (
@@ -44,6 +44,7 @@ var (
 )
 
 type Service struct {
+	replaying   bool
 	registering bool
 	registry    native.Registry
 	blobs       blob.Store

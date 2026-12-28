@@ -81,3 +81,21 @@ func Copy(ctx context.Context, db *sql.DB, path string) error {
 	}
 	return os.Link(tmp, path)
 }
+
+// StripDeviceState runs only on the private, standalone catalog copy.
+// VACUUM removes free pages containing previous pairing or journal data.
+func StripDeviceState(ctx context.Context, path string) error {
+	u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=rw"}
+	db, err := sql.Open("sqlite", u.String())
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	_, err = db.ExecContext(ctx, `PRAGMA journal_mode=DELETE;
+ DELETE FROM data_sync_peers;
+ DELETE FROM data_sync_journal;
+ DELETE FROM data_sync_conflicts;
+ VACUUM;`)
+	return err
+}

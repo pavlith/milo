@@ -80,6 +80,12 @@ func (s *Service) runMutations(ctx context.Context, owner string, batch []Collec
 		if err != nil {
 			return err
 		}
+		var journal syncTransaction
+		if owner == UserOwner && !s.replaying {
+			if err := journal.begin(ctx, tx, batch, schemas, transactionID); err != nil {
+				return err
+			}
+		}
 		size := 0
 		var targets, deleted []protocol.ResourceRef
 		for i, group := range batch {
@@ -89,6 +95,11 @@ func (s *Service) runMutations(ctx context.Context, owner string, batch []Collec
 			}
 			results := make([]RecordMutationResult, 0, len(group.Operations))
 			for j, op := range group.Operations {
+				if journal.enabled() {
+					if err := journal.capture(ctx, tx, group.CollectionID, table, schemas[i].Fields, op); err != nil {
+						return err
+					}
+				}
 				result, err := applyRecordMutation(ctx, tx, table, schemas[i].Fields, op)
 				if err != nil {
 					return fmt.Errorf("collection %d mutation %d: %w", i, j, err)
@@ -129,7 +140,7 @@ func (s *Service) runMutations(ctx context.Context, owner string, batch []Collec
 		if preview {
 			return rollback
 		}
-		return nil
+		return journal.commit(ctx, tx)
 	})
 	if err == rollback {
 		return out, ctx.Err()
