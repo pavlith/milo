@@ -210,7 +210,7 @@
             return;
         }
         saveSelection(selected);
-        if (location) setOpen(location, !!open);
+        if (location && isOpen(location) !== !!open) setOpen(location, !!open);
     }
 
     export function revealActivity(id: string) {
@@ -299,7 +299,7 @@
 
 {#snippet renderRegion(id: string)}
     {#if id === 'primary-sidebar'}
-        <div data-region="primary" class="h-full min-h-0 overflow-hidden">
+        <div data-region="primary" class="bg-sidebar h-full min-h-0 overflow-hidden">
             {#if activity && primaryHasContent}
                 <SidebarPart
                     container={{
@@ -320,7 +320,7 @@
             {/if}
         </div>
     {:else if id === 'secondary-sidebar'}
-        <div data-region="secondary" class="h-full min-h-0 overflow-hidden">
+        <div data-region="secondary" class="bg-sidebar h-full min-h-0 overflow-hidden">
             {#if secondaryViews.length}
                 <SidebarPart
                     container={{
