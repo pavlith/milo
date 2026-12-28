@@ -207,10 +207,89 @@ func (s *Service) dataIndexChanges(ctx context.Context, req protocol.IndexChange
 	return page, rows.Err()
 }
 
+// Page distinct endpoints, not individual field occurrences. The first edge
+// belongs to the collection. Reads and revision checks share one snapshot.
+func (s *Service) knowledgeEdges(ctx context.Context, req protocol.ResourceRelationRequest) (protocol.ResourceRelationPage, error) {
+	ref := req.Source
+	page := protocol.ResourceRelationPage{Source: ref, Revision: req.Revision, Offset: req.Offset, Edges: []protocol.ResourceEdge{}}
+	if req.Offset < 0 || req.Offset >= protocol.MaxPagedResourceEdges || ref.Owner != RecordResourceOwner || !ref.Valid() {
+		return page, ErrInvalid
+	}
+	if ref.Type != "record" {
+		p, _, err := s.ResourceSnapshot(ctx, ref)
+		if err != nil {
+			return page, err
+		}
+		if p.Revision != req.Revision {
+			return page, ErrRevision
+		}
+		if ref.Type == "view" {
+			cid, _, _ := strings.Cut(ref.ID, ":")
+			page.Edges = append(page.Edges, protocol.ResourceEdge{Target: protocol.ResourceRef{Owner: RecordResourceOwner, Type: "collection", ID: cid}, Kind: "collection"})
+		}
+		if !page.ValidFor(req) {
+			return page, ErrInvalid
+		}
+		return page, nil
+	}
+	cid, rid, err := parseInternalRef(ref)
+	if err != nil {
+		return page, err
+	}
+	err = s.recordTransaction(ctx, UserOwner, cid, func(tx *sql.Tx, schema CollectionSchema, table string) error {
+		var rev int64
+		if err := tx.QueryRowContext(ctx, "SELECT __revision FROM "+table+" WHERE __id=?", rid).Scan(&rev); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrNotFound
+			}
+			return err
+		}
+		if req.Revision != strconv.FormatInt(schema.Collection.Revision, 10)+":"+strconv.FormatInt(rev, 10) {
+			return ErrRevision
+		}
+		if req.Offset == 0 {
+			page.Edges = append(page.Edges, protocol.ResourceEdge{Target: protocol.ResourceRef{Owner: RecordResourceOwner, Type: "collection", ID: cid}, Kind: "collection"})
+		}
+		rows, err := tx.QueryContext(ctx, `SELECT DISTINCT target FROM data_relations
+ WHERE owner=? AND collection_id=? AND record_id=? AND target<>?
+ ORDER BY target LIMIT ? OFFSET ?`, UserOwner, cid, rid, ref.URI(), protocol.MaxResourceEdges+1-len(page.Edges), max(0, req.Offset-1))
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			if len(page.Edges) == protocol.MaxResourceEdges {
+				page.Next = req.Offset + len(page.Edges)
+				break
+			}
+			var uri string
+			if err := rows.Scan(&uri); err != nil {
+				return err
+			}
+			target, err := protocol.ParseResourceRef(uri)
+			if err != nil {
+				return err
+			}
+			page.Edges = append(page.Edges, protocol.ResourceEdge{Target: target, Kind: "reference"})
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if !page.ValidFor(req) {
+			return ErrInvalid
+		}
+		return nil
+	})
+	if err != nil {
+		return protocol.ResourceRelationPage{}, err
+	}
+	return page, nil
+}
+
 // RegisterKnowledge attaches Data to the existing resolver, indexing scheduler,
 // graph and content-approval policy. It creates no competing knowledge index.
 func (s *Service) RegisterKnowledge(scope *lifecycle.Scope, service *knowledge.Service) error {
-	owner, err := service.AttachProvider(scope, RecordResourceOwner, func(ctx context.Context, ref protocol.ResourceRef) (knowledge.Resource, error) {
+	owner, err := service.AttachPagedProvider(scope, RecordResourceOwner, func(ctx context.Context, ref protocol.ResourceRef) (knowledge.Resource, error) {
 		p, _, err := s.ResourceSnapshot(ctx, ref)
 		if errors.Is(err, ErrNotFound) {
 			return knowledge.Resource{}, knowledge.ErrNotFound
@@ -219,33 +298,7 @@ func (s *Service) RegisterKnowledge(scope *lifecycle.Scope, service *knowledge.S
 			return knowledge.Resource{}, knowledge.ErrUnavailable
 		}
 		return knowledge.Resource(p), nil
-	}, func(ctx context.Context, ref protocol.ResourceRef) (protocol.ResourceRelations, error) {
-		_, _, err := s.ResourceSnapshot(ctx, ref)
-		if err != nil {
-			return protocol.ResourceRelations{}, err
-		}
-		result := protocol.ResourceRelations{Source: ref, Edges: make([]protocol.ResourceEdge, 0)}
-		if ref.Type == "record" {
-			cid, rid, _ := strings.Cut(ref.ID, ":")
-			result.Edges = append(result.Edges, protocol.ResourceEdge{Target: protocol.ResourceRef{Owner: RecordResourceOwner, Type: "collection", ID: cid}, Kind: "collection"})
-			page, err := s.ListRecordRelations(ctx, UserOwner, cid, rid, 0, protocol.MaxResourceEdges)
-			if err != nil {
-				return result, err
-			}
-			if page.NextOffset != nil || len(page.Items) >= protocol.MaxResourceEdges {
-				return result, ErrInvalid
-			}
-			seen := map[protocol.ResourceRef]bool{}
-			for _, rel := range page.Items {
-				if seen[rel.Target] {
-					continue
-				}
-				seen[rel.Target] = true
-				result.Edges = append(result.Edges, protocol.ResourceEdge{Target: rel.Target, Kind: "reference"})
-			}
-		}
-		return result, nil
-	})
+	}, s.knowledgeEdges)
 	if err != nil {
 		return err
 	}
