@@ -29,7 +29,7 @@ import { pluginName, pluginText } from "./localization";
 import PluginFrame from "./frame.svelte";
 import { createViewRefresh } from "@pavlith/ide/runtime/shared/view-refresh";
 import { resolveIntegration } from "./integrations";
-import { createDocumentLoader } from "./document-loader";
+import { createDocumentLoader, scheduleDocumentPreload } from "./document-loader";
 import Management from "./management.svelte";
 import { connectPluginSessions, type Installed } from "./sessions";
 
@@ -108,6 +108,7 @@ export function connectPlugins(
         const titleOf = ({ title, titleKey }: Entry) => pluginText(dictionaries, titleKey, title);
         const metadata = (entry: Entry) => ({ id: entry.id, title: titleOf(entry), order: entry.order });
         const documentSource = createDocumentLoader(() => api().then((server) => server.Document(owner, session)));
+        const preloadLifetime = new AbortController();
         const viewStates = pluginViewPreferences(preferences, owner);
         const viewRefreshers = new Map<string, () => void>();
         const evictionPreparations = new Map<string, Set<(signal: AbortSignal) => Promise<boolean>>>();
@@ -359,7 +360,7 @@ export function connectPlugins(
             .map((item) => sidebarAction(item, titleOf));
         const dispose = registry.activate(owner, (add) => {
             for (const entry of c.activities ?? []) {
-                add("activity", { ...metadata(entry), actions: actionsFor(entry.id) }, { icon: nativeCommandIcon(entry.icon ?? "") });
+                add("activity", { ...metadata(entry), actions: actionsFor(entry.id) }, { icon: nativeCommandIcon(entry.icon ?? ""), preload: (signal) => { scheduleDocumentPreload(documentSource, AbortSignal.any([signal, preloadLifetime.signal])); } });
             }
             for (const entry of c.views ?? []) {
                 const icon = nativeCommandIcon(entry.icon ?? "");
@@ -492,7 +493,7 @@ export function connectPlugins(
                 });
             }
         });
-        return { token: session, dispose };
+        return { token: session, dispose: () => { preloadLifetime.abort(); return dispose(); } };
     }
 
     const controls: Component = (anchor) =>
