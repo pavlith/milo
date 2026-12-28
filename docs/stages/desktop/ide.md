@@ -4,6 +4,26 @@ The desktop target is a host-neutral `@pavlith/ide` with
 `@milo-platform/workbench` providing Milo adapters. Existing mobile code remains frozen.
 Plugin permission boundaries and owner-scoped cleanup remain host responsibilities.
 
+## IDE07a–IDE07k — Sidebar rendering and plugin lifecycle
+
+On `dev`, `b3664661` and `32d88ead` keep visited primary panes in mount order
+and retain contextual secondary panes while their contributions remain registered.
+The host applies semantic colors before loading each sandboxed document. Connected
+surfaces reveal on SDK readiness. Static documents use a bounded fallback.
+Hidden views defer invalidations and Drive pauses presentation polling.
+Contacts opts into eviction after restoring navigation and scroll. Other plugin
+views remain persistent. Document warming is bounded and scoped to the activation.
+Development diagnostics report timings and counts without plugin payloads.
+
+Linux verification covered the desktop build, Go and SDK tests, all six plugin
+packages, frontend checks and 486 tests, 97 IDE tests, 16 Chromium scenarios and
+the isolated IDE package. The X11 host used the compiled frontend in temporary
+light and dark profiles. Keyboard navigation exercised the activity bar and AI.
+Sampled dark sidebar frames showed no full white flash. A Chromium run with the
+packaged Contacts frontend verified restoration of scroll and reuse of the document.
+The browser suite still emitted ResizeObserver loop warnings. The Vite-backed
+native run failed to import a module, so native acceptance used the built assets.
+
 ## Current handoff — IDE25 consolidation and release hardening
 
 Baseline: `acf56bf8` on `dev`, refreshed before editing with a clean tree.

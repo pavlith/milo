@@ -27,6 +27,7 @@ const integrationFixtures = new Set([
     "services/plugins/contact_mail_test.go",
     "services/plugins/drive_export_test.go",
     "services/plugins/i18n_test.go",
+    "services/plugins/pages_data_test.go",
 ]);
 
 function* sources(directory) {

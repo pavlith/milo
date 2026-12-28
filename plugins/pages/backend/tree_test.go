@@ -36,7 +36,7 @@ func TestPageTreeMigrationAndNestedPages(t *testing.T) {
 	defer func() { _ = s.Close() }()
 	var version int
 	must(t, s.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
-	if version != 11 {
+	if version != 12 {
 		t.Fatalf("schema version: %d", version)
 	}
 	root, err := s.ListTree(ctx, TreeListRequest{})

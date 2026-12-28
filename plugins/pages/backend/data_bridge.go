@@ -32,33 +32,59 @@ CREATE TABLE data_pending(
 INSERT INTO data_bindings(collection_id,title_id) SELECT id,lower(hex(randomblob(16))) FROM collections WHERE deleted=0;
 INSERT INTO data_pending(collection_id,record_id) SELECT collection_id,'' FROM data_bindings;
 INSERT INTO data_pending(collection_id,record_id) SELECT r.collection_id,r.id FROM collection_records r JOIN data_bindings b ON b.collection_id=r.collection_id WHERE r.deleted=0;
+` + dataQueueTriggers
+
+const updateDataQueueTriggers = `
+DROP TRIGGER data_collection_add;
+DROP TRIGGER data_collection_change;
+DROP TRIGGER data_property_add;
+DROP TRIGGER data_property_change;
+DROP TRIGGER data_record_add;
+DROP TRIGGER data_record_change;
+DROP TRIGGER data_cell_add;
+DROP TRIGGER data_cell_change;
+DROP TRIGGER data_cell_remove;
+` + dataQueueTriggers
+
+// An outer UPSERT can override INSERT OR REPLACE in a trigger. Explicit
+// conflict targets also ensure that an earlier publish cannot clear a new edit.
+const dataQueueTriggers = `
 CREATE TRIGGER data_collection_add AFTER INSERT ON collections BEGIN
  INSERT INTO data_bindings(collection_id,title_id) VALUES(new.id,lower(hex(randomblob(16))));
- INSERT INTO data_pending(collection_id,record_id) VALUES(new.id,'');
+ INSERT INTO data_pending(collection_id,record_id) VALUES(new.id,'')
+ ON CONFLICT(collection_id,record_id) DO UPDATE SET seq=excluded.seq;
 END;
 CREATE TRIGGER data_collection_change AFTER UPDATE OF title,deleted ON collections BEGIN
- INSERT OR REPLACE INTO data_pending(collection_id,record_id) VALUES(new.id,'');
+ INSERT INTO data_pending(collection_id,record_id) VALUES(new.id,'')
+ ON CONFLICT(collection_id,record_id) DO UPDATE SET seq=excluded.seq;
 END;
 CREATE TRIGGER data_property_add AFTER INSERT ON collection_properties BEGIN
- INSERT OR REPLACE INTO data_pending(collection_id,record_id) VALUES(new.collection_id,'');
+ INSERT INTO data_pending(collection_id,record_id) VALUES(new.collection_id,'')
+ ON CONFLICT(collection_id,record_id) DO UPDATE SET seq=excluded.seq;
 END;
 CREATE TRIGGER data_property_change AFTER UPDATE ON collection_properties BEGIN
- INSERT OR REPLACE INTO data_pending(collection_id,record_id) VALUES(new.collection_id,'');
+ INSERT INTO data_pending(collection_id,record_id) VALUES(new.collection_id,'')
+ ON CONFLICT(collection_id,record_id) DO UPDATE SET seq=excluded.seq;
 END;
 CREATE TRIGGER data_record_add AFTER INSERT ON collection_records BEGIN
- INSERT OR REPLACE INTO data_pending(collection_id,record_id) VALUES(new.collection_id,new.id);
+ INSERT INTO data_pending(collection_id,record_id) VALUES(new.collection_id,new.id)
+ ON CONFLICT(collection_id,record_id) DO UPDATE SET seq=excluded.seq;
 END;
 CREATE TRIGGER data_record_change AFTER UPDATE ON collection_records BEGIN
- INSERT OR REPLACE INTO data_pending(collection_id,record_id) VALUES(new.collection_id,new.id);
+ INSERT INTO data_pending(collection_id,record_id) VALUES(new.collection_id,new.id)
+ ON CONFLICT(collection_id,record_id) DO UPDATE SET seq=excluded.seq;
 END;
 CREATE TRIGGER data_cell_add AFTER INSERT ON collection_cells BEGIN
- INSERT OR REPLACE INTO data_pending(collection_id,record_id) VALUES(new.collection_id,new.record_id);
+ INSERT INTO data_pending(collection_id,record_id) VALUES(new.collection_id,new.record_id)
+ ON CONFLICT(collection_id,record_id) DO UPDATE SET seq=excluded.seq;
 END;
 CREATE TRIGGER data_cell_change AFTER UPDATE ON collection_cells BEGIN
- INSERT OR REPLACE INTO data_pending(collection_id,record_id) VALUES(new.collection_id,new.record_id);
+ INSERT INTO data_pending(collection_id,record_id) VALUES(new.collection_id,new.record_id)
+ ON CONFLICT(collection_id,record_id) DO UPDATE SET seq=excluded.seq;
 END;
 CREATE TRIGGER data_cell_remove AFTER DELETE ON collection_cells BEGIN
- INSERT OR REPLACE INTO data_pending(collection_id,record_id) VALUES(old.collection_id,old.record_id);
+ INSERT INTO data_pending(collection_id,record_id) VALUES(old.collection_id,old.record_id)
+ ON CONFLICT(collection_id,record_id) DO UPDATE SET seq=excluded.seq;
 END;
 `
 
