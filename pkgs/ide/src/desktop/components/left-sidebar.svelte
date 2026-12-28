@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { Snippet } from 'svelte';
+    import { onDestroy, type Snippet } from 'svelte';
     import type { SidebarLocation } from './sidebar-views.ts';
     import type { Activity } from '@pavlith/ide/runtime/contributions';
     import * as Sidebar from '@milo-platform/ui/sidebar';
@@ -23,6 +23,18 @@
         isOpen?: (location: SidebarLocation) => boolean;
         select?: (activity: Activity) => void;
     } = $props();
+    let warmup: AbortController | undefined;
+    function cancelWarmup() {
+        warmup?.abort();
+        warmup = undefined;
+    }
+    function warm(activity: Activity) {
+        cancelWarmup();
+        if (!activity.preload || isSelected(activity)) return;
+        warmup = new AbortController();
+        activity.preload(warmup.signal);
+    }
+    onDestroy(cancelWarmup);
     const actions = useActions();
     const actionDisabled = (action: NonNullable<Activity['action']>, owner: string) => {
         $actions;
@@ -39,7 +51,7 @@
     {@const ref = activity.action}
     {@const location = ref ? undefined : locationFor(activity)}
     {@const open = !!location && selected && isOpen(location)}
-    <Sidebar.MenuItem>
+    <Sidebar.MenuItem onpointerenter={() => warm(activity)} onpointerleave={cancelWarmup}>
         <Sidebar.MenuButton
             class={ref ? buttonClass : activityButtonClass}
             isActive={open}
