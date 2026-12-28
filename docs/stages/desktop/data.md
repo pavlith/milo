@@ -359,3 +359,37 @@ remain outstanding; the initial relation adapter retains the existing complete
 Verified: canonical record resolution, revision-bound full-text indexing,
 incremental feed and plugin-owned resource non-disclosure; desktop lifecycle
 and Data/Plugin Host tests.
+
+## Desktop forms and transfer verification
+
+The shared UI form-field package owns conditional field rendering, defaults,
+validation and JSON draft differences. The Data registry still owns physical
+field types. RecordForm submits a patch on edit. The inspector loads full rows
+even when saved views hide columns. Pages template settings use the shared
+field controls. Temphia's form, multi-text, dirty-row and table search code was
+adapted from dev cbe8c197. The MIT notice is in
+`pkgs/ui/src/composites/form-field/Temphia-LICENSE`.
+
+Record links open a collection and record by their composite ID. Agent tools
+`get_data_schema` and `get_data_record` require one current-turn handle and
+separate content approval. They return bounded Knowledge excerpts and cannot
+expand related resources or mutate records.
+
+Workbench settings export the current page with all fields. A versioned row
+package requires the same collection ID and schema revision and preserves row
+IDs. Plain JSON arrays use field names and create new IDs. Both modes are
+insert-only, limited to 100 operations and bounded by the transport.
+`record.preview` requires write permission and rolls the entire transaction
+back. Commit rechecks constraints. A page package does not clone a collection.
+
+The trusted Go host can use Backup, PreviewSnapshot and RestoreSnapshot for
+standalone Data SQLite files. Restore requires a new directory. No plugin
+or Workbench RPC exposes whole-store backups. Snapshot verification covers
+the current schema version, integrity and foreign keys. Tests exercise FTS,
+record identity, revision, owner isolation, cancellation and no overwrite.
+
+Pages collection storage remains in documents.sqlite. Its embedded block,
+record body, template and relation transactions still depend on that store.
+No legacy tables were removed. Domain providers remain read/search only.
+The full Pages migration, cross-collection packages, host backup UI and
+large-profile performance acceptance remain open.
