@@ -21,7 +21,7 @@
             <Inspector {bridge} {locale} resource={context.resources[0]?.id === "pavlith.task.editor" || context.resources[0]?.id === "pavlith.task.browser" ? context.resources[0].resource : undefined} />
         {:else if surface.kind === "view" && surface.id === "pavlith.task.sidebar"}
             {@const active = context.resources.find(({ id }) => id === "pavlith.task.browser")?.resource}
-            <Sidebar {client} {locale} {active} initialState={bridge.surfaceState} saveState={bridge.setSurfaceState} onDataChanged={bridge.onDataChanged} onRefresh={bridge.onRefresh}
+            <Sidebar {client} {locale} {active} initialState={bridge.surfaceState} saveState={bridge.setSurfaceState} onDataChanged={bridge.onVisibleDataChanged} onRefresh={bridge.onRefresh}
                 manageProjects={() => bridge.openSettings("pavlith.task.settings", "projects")} onChanged={bridge.dataChanged}
                 onViewRemoved={(id) => bridge.closeResource("pavlith.task.browser", "view:" + id, "all")} />
         {:else if surface.kind === "editor" && surface.id === "pavlith.task.browser"}
