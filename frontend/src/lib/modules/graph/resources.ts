@@ -13,7 +13,7 @@ import {
 import type { ActionRegistry } from "@pavlith/ide/runtime/actions/registry";
 import { KnowledgeSearchTitles } from "../../../../bindings/github.com/pavlith/milo/desktop/host";
 import { dataClient } from "../data/client";
-import { openDataCollectionID } from "../data/navigation";
+import { dataTarget, openDataCollectionID } from "../data/navigation";
 import { resolveIntegration } from "../plugins/integrations";
 
 export function knowledgeResources(actions: ActionRegistry) {
@@ -101,7 +101,7 @@ export function knowledgeResources(actions: ActionRegistry) {
             const [descriptor] = await dataClient.resolveResources([ref], signal);
             if (descriptor?.status !== "available") return false;
             return actions.invoke(
-                { id: openDataCollectionID, args: { collectionId: ref.id.split(":")[0] } },
+                { id: openDataCollectionID, args: { collectionId: dataTarget(ref) } },
                 "milo.data",
                 { signal }
             );

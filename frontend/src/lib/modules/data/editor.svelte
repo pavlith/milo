@@ -11,15 +11,16 @@
     let { tab, context }: EditorRendererProps = $props();
     const resources = dataFieldResources(useActions());
     const session = untrack(() => context.session as DataSession);
+    const target = $derived((tab.resource ?? "").split(":"));
     $effect(() => {
-        selectedCollection.set(tab.resource ?? "");
+        selectedCollection.set(target[0]);
     });
 </script>
 
 {#key tab.resource}
     <DataExplorer
         invalidation={$catalogRevision} client={dataClient}
-        collectionId={tab.resource ?? ""}
+        collectionId={target[0]} recordId={target[1]} {resources}
         locale={$language}
         session={session.state}
         ondirty={session.changed}

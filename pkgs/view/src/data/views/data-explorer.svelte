@@ -19,8 +19,8 @@
     import SchemaDesigner from "../schema/schema-designer.svelte";
     import type { DataExplorerSession } from "../record/session";
     import type { FieldResources } from "../fields/types";
-    let { client, collectionId, invalidation = 0, locale = "en", resources, session = {}, onCatalogChange, ondirty }: {
-        invalidation?: number; session?: DataExplorerSession; client: DataStoreClient; collectionId: string; locale?: "en" | "ru"; resources?: FieldResources; onCatalogChange?: () => void; ondirty?: (dirty: boolean) => void;
+    let { client, collectionId, recordId, invalidation = 0, locale = "en", resources, session = {}, onCatalogChange, ondirty }: {
+        recordId?: string; invalidation?: number; session?: DataExplorerSession; client: DataStoreClient; collectionId: string; locale?: "en" | "ru"; resources?: FieldResources; onCatalogChange?: () => void; ondirty?: (dirty: boolean) => void;
     } = $props();
     const labels = $derived(locale === "ru" ? {
         add: "Добавить запись", schema: "Схема", records: "Записи", search: "Полнотекстовый поиск", find: "Найти", filter: "Фильтр JSON", apply: "Применить", reset: "Сбросить", next: "Далее", back: "Назад", refresh: "Обновить", select: "Выбрать", remove: "Удалить", cancel: "Отмена", confirm: "Подтвердить удаление", empty: "Нет записей", properties: "Свойства", activity: "История", relations: "Связи", computed: "Вычисления", saveView: "Сохранить представление", name: "Название", indexes: "Индексы", addIndex: "Добавить индекс", columns: "Колонки", loading: "Загрузка…", failed: "Не удалось выполнить операцию. Обновите данные и повторите попытку.", total: "Всего", page: "Показаны записи текущей страницы", settings: "Настройки", views: "Представления", ungrouped: "Без группы",
@@ -50,6 +50,7 @@
     $effect(() => { session.submit = () => recordForm?.save() ?? Promise.resolve(false); session.reset = () => { session.draft = undefined; session.dirty = false; ondirty?.(false); active = undefined; creating = false; return true; }; });
     function dirtyChanged(value: boolean) { dirty = value; session.dirty = value; ondirty?.(value); }
     const columns = createTableColumns("data", () => (schema?.fields ?? []).map(f => ({ id: f.id, title: f.name, sortable: fieldRegistry[f.kind].sortable }) satisfies TableColumn));
+    let pendingRecord = untrack(() => session.active || session.creating ? undefined : recordId);
     function refresh() { version++; }
     function resetPage() { after = ""; history = []; selected = []; }
     $effect(() => {
@@ -66,10 +67,21 @@
                         schemaRevision: metadata.collection.revision, after: cursor, limit: 50,
                         count: true, text: queryText || undefined, filter: queryFilter, sort: order,
                     } }, lifetime.signal);
-                    lifetime.signal.throwIfAborted(); schema = metadata; result = records; views = catalog; indexes = ix.indexes; computedSpecs = specs;
+                    const target = pendingRecord && !dirty && !creating && !active ? pendingRecord : active?.id;
+                    let current = records.items.find(r => r.id === target);
+                    if (target && !current && !dirty) {
+                        current = await api.getRecord({ collectionId: cid, recordId: target }, lifetime.signal);
+                    }
+                    lifetime.signal.throwIfAborted();
+                    pendingRecord = undefined;
+                    if (!dirty && !creating && current && (!active || active.id === current.id)) {
+                        session.draft = undefined;
+                        active = current;
+                    }
+                    schema = metadata; result = records; views = catalog; indexes = ix.indexes; computedSpecs = specs;
                     computedDraft = JSON.stringify(specs, null, 2);
                     if (viewID && !catalog.views.some(v => v.definition.id === viewID && v.valid)) chooseView("");
-                    if (active && !dirty) active = records.items.find(r => r.id === active?.id) ?? active;
+
                 } catch { if (!lifetime.signal.aborted) { failed = true; result = undefined; } }
                 finally { if (!lifetime.signal.aborted) busy = false; }
             })();

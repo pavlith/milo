@@ -3,7 +3,7 @@ import type { ContributionRegistry } from "@pavlith/ide/runtime/contributions";
 import { Events } from "@wailsio/runtime";
 import { MiloDataChanged } from "../../../../bindings/events";
 import { dataClient, invalidateDataCatalog } from "./client";
-import { dataActivityID, dataEditorID, openDataCollectionID } from "./navigation";
+import { validDataResource, dataActivityID, dataEditorID, openDataCollectionID } from "./navigation";
 import { createDataSession } from "./session";
 export function registerData(
     registry: ContributionRegistry,
@@ -33,7 +33,7 @@ export function registerData(
                 icon: Database,
                 load: () => import("./editor.svelte"),
                 createSession: createDataSession,
-                describe: (resource) => (/^[0-9a-f]{32}$/.test(resource) ? { title: "data.collection" } : undefined),
+                describe: (resource) => (validDataResource(resource) ? { title: "data.collection" } : undefined),
             }
         );
         add(
@@ -46,7 +46,7 @@ export function registerData(
             { id: openDataCollectionID, title: "data.openCollection", listed: false },
             {
                 icon: Database,
-                validate: (args) => Object.keys(args).length === 1 && /^[0-9a-f]{32}$/.test(args.collectionId ?? ""),
+                validate: (args) => Object.keys(args).length === 1 && validDataResource(args.collectionId ?? ""),
                 run: ({ collectionId }) => openCollection(collectionId),
             }
         );

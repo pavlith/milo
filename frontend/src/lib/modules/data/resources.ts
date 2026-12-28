@@ -6,7 +6,7 @@ import type { ActionRegistry } from "@pavlith/ide/runtime/actions/registry";
 import { get } from "svelte/store";
 import { knowledgeResources } from "../graph/resources";
 import { dataClient } from "./client";
-import { openDataCollectionID } from "./navigation";
+import { dataTarget, openDataCollectionID } from "./navigation";
 
 export function dataFieldResources(actions: ActionRegistry): FieldResources {
     const api = knowledgeResources(actions);
@@ -40,6 +40,11 @@ export function dataFieldResources(actions: ActionRegistry): FieldResources {
                   },
             discover: async (signal) => {
                 const result = await dataClient.listCollections({ limit: 100 }, signal);
+                while (result.next) {
+                    const page = await dataClient.listCollections({ after: result.next, limit: 100 }, signal);
+                    result.items.push(...page.items);
+                    result.next = page.next;
+                }
                 const providers = await dataClient.listProviders(signal);
                 return [
                     ...result.items
@@ -91,7 +96,7 @@ export function dataFieldResources(actions: ActionRegistry): FieldResources {
                       label: ref.id,
                       open: () => {
                           void actions.invoke(
-                              { id: openDataCollectionID, args: { collectionId: ref.id.split(":")[0] } },
+                              { id: openDataCollectionID, args: { collectionId: dataTarget(ref) } },
                               "milo.data"
                           );
                       },
