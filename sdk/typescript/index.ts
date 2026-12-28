@@ -72,6 +72,8 @@ export type PluginBridge = OwnedTransport & {
     dataStore: DataStoreClient;
     onLocale: (listener: (locale: Locale) => void) => () => void;
     markReady: () => void;
+    /** Host surface visibility; does not suspend durable operations. */
+    onVisibilityChange: (listener: (visible: boolean) => void) => () => void;
     onAppearance: (listener: (appearance: Appearance) => void) => () => void;
     onResources: (listener: (resources: readonly ActiveResource[]) => void) => () => void;
     /** Ephemeral anchor for this editor tab; acknowledge after handling. */
@@ -127,6 +129,8 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
     const pending = new Map<number, (event?: MessageEvent) => void>();
     const listeners = new Set<(appearance: Appearance) => void>();
     let appearance: Appearance;
+    let visible = true;
+    const visibilityListeners = new Set<(visible: boolean) => void>();
     const setAppearance = (value: Appearance) => {
         const density = normalizeDensity(value.density);
         appearance = {
@@ -167,6 +171,7 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
         for (const resolve of pending.values()) resolve();
         pending.clear();
         listeners.clear();
+        visibilityListeners.clear();
         resourceListeners.clear();
         anchorListeners.clear();
         pendingAnchor = undefined;
@@ -231,6 +236,7 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                     theme: event.data.surface.theme, locale: event.data.surface.locale, colors: {},
                 });
                 resources = event.data.resources ?? [];
+                visible = event.data.visible !== false;
                 dialog = event.data.surface.kind === "dialog";
                 if (dialog) window.addEventListener("keydown", dialogKey);
                 const layouts: Map<string, ColumnState> = event.data.tableColumns instanceof Map
@@ -239,6 +245,12 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                     surface: { ...event.data.surface, locale: appearance.locale },
                     markReady: () => surfaceMessage("milo.surface.ready"),
                     onAppearance,
+                    onVisibilityChange(listener) {
+                        if (closed) return () => {};
+                        visibilityListeners.add(listener);
+                        listener(visible);
+                        return () => visibilityListeners.delete(listener);
+                    },
                     onLocale(listener) {
                         let current: Locale | undefined;
                         return onAppearance(({ locale }) => {
@@ -342,6 +354,14 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                     themePreference: () => call("settings.theme", null),
                     close,
                 });
+                return;
+            }
+            if (event.data?.type === "milo.surface.visibility") {
+                const next = event.data.visible;
+                if (typeof next === "boolean" && next !== visible) {
+                    visible = next;
+                    for (const listener of visibilityListeners) listener(visible);
+                }
                 return;
             }
             if (event.data?.type === "milo.appearance") {
