@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount, tick, untrack } from "svelte";
     import { NavigationItem, PrimarySidebar, SidebarMenu, SidebarSection, SidebarFeedback, type SidebarControl } from "@milo-platform/ui/sidebar/navigation";
-    import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
+    import { createSidebarPresentation, subscribeSidebarRefresh } from "@milo-platform/view/layout";
     import { latestRequest } from "@milo-platform/view/pagination";
     import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
     import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
@@ -26,7 +26,8 @@
         onViewRemoved: (id: string) => Promise<boolean>;
     } = $props();
 
-    const saved = untrack(() => readSidebarState(initialState, { selected: "all", expanded: ["projects", "views"] }));
+    const sidebar = untrack(() => createSidebarPresentation(initialState, saveState, { selected: "all", expanded: ["projects", "views"] }));
+    const { saved } = sidebar;
     // Legacy status tabs remain valid browser resources, but are no longer
     // permanent navigation items.
     const valid = (value?: string): value is string => !!value &&
@@ -36,8 +37,6 @@
     let viewsExpanded = $state(saved.expanded.includes("views"));
     let projects = $state.raw<Project[]>([]);
     let views = $state.raw<SavedView[]>([]);
-    let scroll = $state(saved.scrollTop);
-    const sidebarScroll = createSidebarScroll(saved.scrollTop);
     let scroller = $state<HTMLElement | null>(null);
     let failed = $state<string>();
     let loadState = $state<"loading" | "ready" | "failed">("loading");
@@ -68,7 +67,7 @@
         });
     });
     $effect(() => {
-        saveState(sidebarStateJSON({ selected, expanded: [...(projectsExpanded ? ["projects"] : []), ...(viewsExpanded ? ["views"] : [])], scrollTop: scroll }));
+        sidebar.save({ selected, expanded: [...(projectsExpanded ? ["projects"] : []), ...(viewsExpanded ? ["views"] : [])] });
     });
 
     async function browse(value: string) {
@@ -132,16 +131,15 @@
     onMount(() => {
         void refresh().then(async () => {
             await tick();
-            sidebarScroll.restore(scroller);
+            sidebar.restore(scroller);
         });
-        const release = onDataChanged?.(refresh);
-        const releaseRefresh = onRefresh?.(refresh);
-        return () => { scope?.abort(); release?.(); releaseRefresh?.(); navigation.invalidate(); };
+        const stop = subscribeSidebarRefresh({ onRefresh, onDataChanged }, refresh);
+        return () => { scope?.abort(); stop(); navigation.invalidate(); };
     });
 </script>
 
 <PrimarySidebar standalone aria-label={t("title")} aria-busy={loadState === "loading"} bind:ref={scroller}
-    onscroll={(event) => { scroll = sidebarScroll.capture(event.currentTarget) ?? scroll; }}>
+    onscroll={(event) => sidebar.capture(event.currentTarget)}>
     <SidebarMenu>
         {#each systemResources as resource (resource)}
             {@const Icon = icons[resource]}

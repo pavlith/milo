@@ -1,17 +1,29 @@
+<script module lang="ts">
+    import type { ActiveResource, Surface } from "../index";
+
+    export interface SurfaceContext {
+        surface: Surface;
+        resources: readonly ActiveResource[];
+    }
+</script>
+
 <script lang="ts">
     import { onMount, type Snippet } from "svelte";
     import { appearanceColorTokens, type AppearanceColors } from "@milo-platform/theme/appearance";
-    import { connect, type Locale } from "../index";
+    import { ErrorState } from "@milo-platform/ui/error-state";
+    import { LoadingState } from "@milo-platform/ui/loading-state";
+    import { connect, type Locale, type PluginBridge } from "../index";
     import "./dialog-surface.css";
 
-    type Bridge = Awaited<ReturnType<typeof connect>>;
-    let { children, failed, loading, onConnected }: {
-        children: Snippet<[Bridge, Locale]>;
-        failed: Snippet;
-        loading: Snippet;
-        onConnected?: (bridge: Bridge) => void;
+    let { children, feedback, failed, loading, onConnected }: {
+        children: Snippet<[PluginBridge, Locale, SurfaceContext]>;
+        feedback?: { loading: string; failed: string; class?: string };
+        failed?: Snippet;
+        loading?: Snippet;
+        onConnected?: (bridge: PluginBridge) => void | (() => void);
     } = $props();
-    let bridge = $state.raw<Bridge>();
+    let bridge = $state.raw<PluginBridge>();
+    let context = $state.raw<SurfaceContext>();
     let locale = $state<Locale>("en");
     let error = $state(false);
 
@@ -70,10 +82,43 @@
     onMount(() => {
         let alive = true;
         let close: (() => void) | undefined;
+        let cleanup: void | (() => void);
+        let restoreAppearance: (() => void) | undefined;
+        function release() {
+            try { cleanup?.(); }
+            finally {
+                close?.();
+                restoreAppearance?.();
+                cleanup = close = restoreAppearance = undefined;
+            }
+        }
         void connect().then((connected) => {
             if (!alive) { connected.close(); return; }
             close = connected.close;
             const root = document.documentElement;
+            const original = {
+                surface: root.getAttribute("data-milo-surface"),
+                density: root.getAttribute("data-density"),
+                lang: root.getAttribute("lang"),
+                dark: root.classList.contains("dark"),
+            };
+            const originalColors = new Map(appearanceColorTokens.map((token) => {
+                const name = "--" + token;
+                return [name, [root.style.getPropertyValue(name), root.style.getPropertyPriority(name)] as const];
+            }));
+            restoreAppearance = () => {
+                for (const [attribute, value] of [
+                    ["data-milo-surface", original.surface], ["data-density", original.density], ["lang", original.lang],
+                ] as const) {
+                    if (value === null) root.removeAttribute(attribute);
+                    else root.setAttribute(attribute, value);
+                }
+                root.classList.toggle("dark", original.dark);
+                for (const [name, [value, priority]] of originalColors) {
+                    if (value) root.style.setProperty(name, value, priority);
+                    else root.style.removeProperty(name);
+                }
+            };
             root.dataset.miloSurface = connected.surface.kind;
             let appliedColors: AppearanceColors = {};
             connected.onAppearance(({ theme, density = "compact", colors, locale: language }) => {
@@ -89,21 +134,28 @@
                 }
                 appliedColors = colors;
             });
-            onConnected?.(connected);
+            connected.onResources((resources) => { context = { surface: connected.surface, resources }; });
+            cleanup = onConnected?.(connected);
             bridge = connected;
         }).catch(() => {
-            close?.();
+            release();
             if (alive) error = true;
         });
         return () => {
             alive = false;
-            close?.();
-            delete document.documentElement.dataset.miloSurface;
+            release();
         };
     });
 </script>
 
-{#if bridge}{@render children(bridge, locale)}
-{:else if error}{@render failed()}
-{:else}{@render loading()}
+{#if bridge && context}
+    {@render children(bridge, locale, context)}
+{:else if error}
+    {#if failed}{@render failed()}
+    {:else if feedback}<ErrorState class={feedback.class} message={feedback.failed} />
+    {/if}
+{:else}
+    {#if loading}{@render loading()}
+    {:else if feedback}<LoadingState class={feedback.class} message={feedback.loading} />
+    {/if}
 {/if}

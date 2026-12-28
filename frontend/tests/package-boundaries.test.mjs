@@ -240,12 +240,17 @@ test("contacts, drive and tasks share editor and collection compositions", () =>
 });
 
 test("first-party plugin entrypoints use shared connection feedback", () => {
-    const paths = [
-        "mail/frontend/src/app.svelte", "mail/mobile/connection.svelte",
-        "contact/frontend/src/app.svelte", "contact/mobile/connection.svelte",
-        "drive/frontend/src/app.svelte", "drive/mobile/surface.svelte",
-        "project/frontend/src/app.svelte", "project/mobile/surface.svelte",
-    ];
+    const surface = readFileSync(resolve(root, "sdk/typescript/ui/surface.svelte"), "utf8");
+    assert.match(surface, /<LoadingState\b/);
+    assert.match(surface, /<ErrorState\b/);
+    for (const plugin of ["calendar", "contact", "drive", "mail", "pages", "project"]) {
+        const path = plugin + "/frontend/src/app.svelte";
+        const source = readFileSync(resolve(root, "plugins", path), "utf8");
+        assert.match(source, /<Surface\b[^>]*feedback=/, path);
+        assert.doesNotMatch(source, /\.onResources\(/, path);
+    }
+    const paths = ["mail/mobile/connection.svelte", "contact/mobile/connection.svelte",
+        "drive/mobile/surface.svelte", "project/mobile/surface.svelte"];
     for (const path of paths) {
         const source = readFileSync(resolve(root, "plugins", path), "utf8");
         assert.match(source, /<LoadingState\b/, path);

@@ -5,6 +5,10 @@
     import { onMount, untrack } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
+    import { FormField } from "@milo-platform/ui/form-field";
+    import { Select } from "@milo-platform/ui/select";
+    import { InlineStatus } from "@milo-platform/ui/inline-status";
+    import { CollectionView } from "@milo-platform/plugin-ui/view";
     import { Toolbar } from "@milo-platform/ui/toolbar";
     import RollupOptions from "./rollup-options.svelte";
     import RelationPicker from "./relation-picker.svelte";
@@ -360,15 +364,15 @@
         {/if}
     </Toolbar>
     {#if managingTemplates && collection}<TemplateManagement {client} {locale} collectionId={collection.id} onBusy={(value)=>{templateBusy=value;}} {onChanged} onClose={()=>{managingTemplates=false;}}/>{/if}
-    {#if busy}<p role="status">{t("loading")}</p>{/if}
-    {#if blocked}<p role="alert">{t("collectionWriteFailed")}</p>{/if}
-    {#if failed}<p role="alert">{t("collectionFailed")}</p>{/if}
-    {#if missing}<p role="alert">{t("collectionMissing")}</p>{/if}
+    {#if busy && (!collection || missing || viewBroken)}<InlineStatus message={t("loading")} />{/if}
+    {#if blocked}<InlineStatus tone="error" message={t("collectionWriteFailed")} />{/if}
+    {#if failed}<InlineStatus tone="error" message={t("collectionFailed")} />{/if}
+    {#if missing}<InlineStatus tone="error" message={t("collectionMissing")} />{/if}
     {#if canonicalFailed}
-        <p role="alert">{t("collectionCanonical")}</p>
+        <InlineStatus tone="error" message={t("collectionCanonical")} />
         <Button size="sm" disabled={busy} onclick={canonicalize}>{t("retry")}</Button>
     {/if}
-    {#if navigationFailed}<p role="alert">{t("navigationFailed")}</p>{/if}
+    {#if navigationFailed}<InlineStatus tone="error" message={t("navigationFailed")} />{/if}
     {#if collection}
         <h2>{collection.title}</h2>
         <p class="address">milo://{owner}/collection/{collection.id}</p>
@@ -461,17 +465,19 @@
     {#if draft}
         <section class="draft" aria-label={t("edit")}>
             {#if draft.mode === "collection"}
-                <label>{t("collectionTitle")}<Input bind:value={draft.title} disabled={busy || blocked} maxlength={220} /></label>
+                {@const current = draft}
+                <FormField label={t("collectionTitle")}>{#snippet children(control)}<Input {...control} bind:value={current.title} disabled={busy || blocked} maxlength={220} />{/snippet}</FormField>
             {:else if draft.mode === "rollup"}
                 <RollupOptions {client} {locale} {relations} rollup={draft.rollup} disabled={busy || blocked} onChange={(value) => { if (draft?.mode === "rollup") draft.rollup = value; }} />
             {:else if draft.mode === "relation"}
-                <label>{t("relationName")}<Input bind:value={draft.relation.name} disabled={busy || blocked} maxlength={120} /></label>
+                {@const current = draft}
+                <FormField label={t("relationName")}>{#snippet children(control)}<Input {...control} bind:value={current.relation.name} disabled={busy || blocked} maxlength={120} />{/snippet}</FormField>
                 {#if draft.relation.revision === 0}
-                    <label>{t("relationCardinality")}
-                        <select bind:value={draft.relation.cardinality} disabled={busy || blocked}>
+                    <FormField label={t("relationCardinality")}>
+                        {#snippet children(control)}<Select {...control} bind:value={current.relation.cardinality} disabled={busy || blocked}>
                             <option value="one">{t("relationOne")}</option><option value="many">{t("relationMany")}</option>
-                        </select>
-                    </label>
+                        </Select>{/snippet}
+                    </FormField>
                     <RelationPicker {client} {locale} single selected={draft.relation.targetCollectionId ? [draft.relation.targetCollectionId] : []} disabled={busy || blocked} onChange={(ids) => { if (draft?.mode === "relation") draft.relation.targetCollectionId = ids[0] ?? ""; }} />
                 {:else}
                     <p>{t("relationTarget")}: {draft.relation.targetCollectionId} · {t(draft.relation.cardinality === "one" ? "relationOne" : "relationMany")}</p>
@@ -481,14 +487,16 @@
                 <RelationPicker {client} {locale} target={draft.relation.targetCollectionId} exclude={draft.row.id} single={draft.relation.cardinality === "one"} selected={draft.targetIds} disabled={busy || blocked}
                     onChange={(ids) => { if (draft?.mode === "links") draft.targetIds = ids; }} onOpen={openRecord} />
             {:else if draft.mode === "view"}
-                <label>{t("viewTitle")}<Input bind:value={draft.title} disabled={busy || blocked} maxlength={220} /></label>
+                {@const current = draft}
+                <FormField label={t("viewTitle")}>{#snippet children(control)}<Input {...control} bind:value={current.title} disabled={busy || blocked} maxlength={220} />{/snippet}</FormField>
             {:else if draft.mode === "property"}
-                <label>{t("propertyName")}<Input bind:value={draft.name} disabled={busy || blocked} maxlength={120} /></label>
-                <label>{t("propertyKind")}
-                    <select bind:value={draft.kind} disabled={busy || blocked || !draft.create}>
+                {@const current = draft}
+                <FormField label={t("propertyName")}>{#snippet children(control)}<Input {...control} bind:value={current.name} disabled={busy || blocked} maxlength={120} />{/snippet}</FormField>
+                <FormField label={t("propertyKind")}>
+                        {#snippet children(control)}<Select {...control} bind:value={current.kind} disabled={busy || blocked || !current.create}>
                         {#each propertyKinds as kind (kind)}<option value={kind}>{kindLabels[kind]}</option>{/each}
-                    </select>
-                </label>
+                    </Select>{/snippet}
+                    </FormField>
             {:else if draft.mode === "record"}
                 <label>{t("recordTitle")}<Input bind:value={draft.record.title} disabled={busy || blocked} maxlength={220} /></label>
                 <label>{t("binding")}<Input bind:value={draft.record.blockId} disabled={busy || blocked} maxlength={96} /></label>
@@ -513,7 +521,7 @@
             {:else}
                 <p>{t("confirmRemove")}: {draft.row?.title ?? draft.property?.name ?? draft.saved?.title ?? draft.relation?.name ?? draft.rollup?.name ?? collection?.title}</p>
             {/if}
-            {#if invalid}<p role="alert">{t("collectionInvalid")}</p>{/if}
+            {#if invalid}<InlineStatus tone="error" message={t("collectionInvalid")} />{/if}
             <div class="controls">
                 <Button size="sm" disabled={busy || blocked || failed || missing} onclick={() => save()}>{draft.mode === "delete" ? t("confirmRemove") : draft.mode === "collection" ? t("collectionSave") : draft.mode === "property" ? t("propertySave") : draft.mode === "view" ? t("viewSave") : draft.mode === "rollup" ? t("rollupSave") : draft.mode === "relation" ? t("relationSave") : draft.mode === "links" ? t("relationLinksSave") : t("recordSave")}</Button>
                 <Button size="sm" variant="outline" disabled={busy || blocked || !collection} onclick={() => { draft = undefined; invalid = false; }}>{t("cancel")}</Button>
@@ -521,13 +529,19 @@
         </section>
     {/if}
     {#if collection && !failed && !missing && !viewBroken}
-        <CollectionRenderer {collection} {rows} {config} {relations} {rollups} {counts} {computed} {locale}
-            renderTitle={editTitle} renderProperty={propertyValue} renderRelation={relationValue} rowActions={viewRowActions} {createInGroup} />
-        {#if !rows.length && !busy}<p role="status">{t(view ? "viewNoResults" : "recordEmpty")}</p>{/if}
-        <div class="controls">
-            <Button size="sm" variant="outline" disabled={locked || !cursor} onclick={() => load("")}>{t("previous")}</Button>
-            <Button size="sm" variant="outline" disabled={locked || !next} onclick={() => load(next)}>{t("nextPage")}</Button>
-        </div>
+        <CollectionView page={{ items: rows, loading: busy, loaded: true, failed: false }}
+            loading={t("loading")} failed={t("collectionFailed")} empty={t("recordEmpty")}
+            searching={!!view} noResults={t("viewNoResults")} feedbackAfter>
+            {#snippet retry()}<Button size="sm" variant="outline" onclick={() => load(cursor)}>{t("retry")}</Button>{/snippet}
+            {#snippet pagination()}
+                <Toolbar>
+                    <Button size="sm" variant="outline" disabled={locked || !cursor} onclick={() => load("")}>{t("previous")}</Button>
+                    <Button size="sm" variant="outline" disabled={locked || !next} onclick={() => load(next)}>{t("nextPage")}</Button>
+                </Toolbar>
+            {/snippet}
+            <CollectionRenderer {collection} {rows} {config} {relations} {rollups} {counts} {computed} {locale}
+                renderTitle={editTitle} renderProperty={propertyValue} renderRelation={relationValue} rowActions={viewRowActions} {createInGroup} />
+        </CollectionView>
     {/if}
 </div>
 {#snippet editTitle(row: CollectionRow)}

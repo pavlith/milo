@@ -17,8 +17,8 @@ test("Pages primary sidebar uses shared navigation and persists host state", () 
         assert.ok(sidebar.includes("<" + component));
     }
     assert.doesNotMatch(sidebar, /<details|shortcut-title|shortcut-item/);
-    assert.match(sidebar, /sidebarStateJSON\(/);
-    assert.match(sidebar, /createSidebarScroll\(saved\.scrollTop\)/);
+    assert.match(sidebar, /sidebar\.save\(/);
+    assert.match(sidebar, /createSidebarPresentation\(/);
     assert.match(app, /presentation=\{\{ initial: bridge\.surfaceState, save: bridge\.setSurfaceState \}\}/);
 });
 

@@ -67,7 +67,7 @@ export class BridgeError extends Error {
     }
 }
 
-export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
+export type PluginBridge = OwnedTransport & {
     surface: Surface;
     dataStore: DataStoreClient;
     onLocale: (listener: (locale: Locale) => void) => () => void;
@@ -117,7 +117,9 @@ export function connect(timeoutMS = 3000): Promise<OwnedTransport & {
     linkMetadata: (url: string, signal?: AbortSignal) => Promise<LinkMetadata | null>;
     themePreference: () => Promise<"light" | "dark" | "system">;
     close: () => void;
-}> {
+};
+
+export function connect(timeoutMS = 3000): Promise<PluginBridge> {
     const nonce = document.querySelector<HTMLMetaElement>('meta[name="milo-bridge"]')?.content;
     if (!nonce || window.parent === window) return Promise.reject(new Error("Milo plugin frame required"));
     const { port1: port, port2: remote } = new MessageChannel();

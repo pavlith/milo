@@ -1,5 +1,6 @@
 import { ownedClient, resourceID, type OwnedTransport } from "@milo-platform/plugin-ui/workspace";
 export const owner="pavlith.calendar";
+export const agendaEditor = owner + ".agenda";
 export type Calendar={id:string;name:string;color:string;revision:number};
 export type EventStatus="confirmed"|"tentative"|"cancelled";
 export type Availability="busy"|"free";
@@ -26,7 +27,6 @@ export function calendarClient(transport:OwnedTransport,changed?:()=>void){
         calendars:(signal?:AbortSignal)=>query<Calendar[]>("calendars",{},signal),
         events:(window:EventWindow,signal?:AbortSignal)=>query<EventPage>("events",window,signal),
         saveCalendar:(value:Calendar)=>save("calendar-save",value),
-        deleteCalendar:({id,revision}:Calendar)=>save("calendar-delete",{id,revision}),
         saveEvent:(value:CalendarEvent)=>save("event-save",value),
         deleteEvent:({id,revision}:Pick<CalendarEvent,"id"|"revision">)=>save("event-delete",{id,revision}),
         open:(id="all")=>open("open",id)

@@ -41,10 +41,10 @@
     import { viewFor, type BatchOperation, type ContactClient, type Group, type Summary, type View } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, resource = "all", mobile = false, onGroupTitle, onReturn, onGroupRemoved, onContactsRemoved, onDataChanged, presentation, columnStorage, onSelectEntity }: {
+    let { client, locale, resource = "all", mobile = false, onGroupTitle, active, onGroupRemoved, onContactsRemoved, onDataChanged, presentation, columnStorage, onSelectEntity }: {
         onSelectEntity?: (id?: string) => void;
         client: ContactClient; locale: Locale; resource?: string; mobile?: boolean; onGroupTitle?: (name: string) => void;
-        onReturn?: (refresh: () => void) => () => void;
+        active?: boolean;
         onGroupRemoved?: (id: string) => Promise<boolean>;
         onContactsRemoved?: (ids: string[]) => Promise<void>;
         onDataChanged?: (refresh: () => void) => () => void; presentation?: PresentationState; columnStorage?: ColumnStorage;
@@ -183,9 +183,15 @@
             if (!restoring) position = scroller?.scrollTop ?? 0;
         }
         scrollTarget?.addEventListener("scroll", scroll, { passive: true });
-        const release = onReturn?.(refresh);
         const unsubscribe = onDataChanged?.(refresh);
-        return () => { scrollTarget?.removeEventListener("scroll", scroll); release?.(); unsubscribe?.(); if (!mobile) onSelectEntity?.(undefined); };
+        return () => { scrollTarget?.removeEventListener("scroll", scroll); unsubscribe?.(); if (!mobile) onSelectEntity?.(undefined); };
+    });
+
+    let wasActive: boolean | undefined;
+    $effect(() => {
+        const returning = wasActive === false && active === true;
+        wasActive = active;
+        if (returning) untrack(refresh);
     });
 
     $effect(() => {

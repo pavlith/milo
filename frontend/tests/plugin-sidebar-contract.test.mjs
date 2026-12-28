@@ -11,10 +11,10 @@ for (const plugin of ["contact", "drive", "mail", "project"]) {
         const manifest = JSON.parse(read(root + "manifest.json"));
         assert.match(primary, /<PrimarySidebar standalone/);
         assert.match(primary, /aria-busy=/);
-        assert.match(primary, /createSidebarScroll\(saved\.scrollTop\)/);
-        assert.match(primary, /sidebarScroll\.restore\(scroller\)/);
-        assert.match(primary, /sidebarScroll\.capture\(event\.currentTarget\)/);
-        assert.match(primary, /sidebarStateJSON\(/);
+        assert.match(primary, /createSidebarPresentation\(/);
+        assert.match(primary, /sidebar\.restore\(scroller\)/);
+        assert.match(primary, /sidebar\.capture\(event\.currentTarget\)/);
+        assert.match(primary, /sidebar\.save\(/);
         assert.match(secondary, /<EntityDetails/);
         assert.match(secondary, /onRefresh=\{bridge\.onRefresh\} onDataChanged=\{bridge\.onDataChanged\}/);
         if (plugin === "contact") {
@@ -41,11 +41,11 @@ test("all desktop plugin creation contributions target their navigation view", (
 });
 
 test("desktop sidebar refresh and selection follow the host contract", () => {
-    for (const plugin of ["contact", "drive", "mail", "project"]) {
+    for (const plugin of ["calendar", "contact", "drive", "mail", "pages", "project"]) {
         const sidebar = read("plugins/" + plugin + "/frontend/src/sidebar.svelte");
-        assert.match(sidebar, /onRefresh/);
-        assert.match(sidebar, /onDataChanged/);
-        assert.match(sidebar, /latestRequest\(\)/);
+        assert.match(sidebar, /subscribeSidebarRefresh\(/);
+        assert.match(sidebar, /createSidebarPresentation\(/);
+        if (plugin !== "pages") assert.match(sidebar, /latestRequest\(\)/);
     }
     for (const path of ["plugins/project/shared/task-list.svelte", "plugins/contact/shared/contact-list.svelte", "plugins/drive/frontend/src/cloud-browser.svelte"]) {
         assert.match(read(path), /singleSelectedResource\(/);

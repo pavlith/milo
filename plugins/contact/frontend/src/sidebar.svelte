@@ -9,7 +9,7 @@
     import ContactsTabs from "../../shared/contacts-tabs.svelte";
     import { sectionResource, type ContactClient, type Group } from "../../shared/client";
     import type { PresentationState } from "../../shared/navigation-state";
-    import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
+    import { createSidebarPresentation, subscribeSidebarRefresh } from "@milo-platform/view/layout";
     import { translator, type Locale } from "../../shared/i18n";
 
     let { client, locale, active, onRefresh, onDataChanged, onGroupRemoved, presentation }: {
@@ -17,12 +17,11 @@
         onGroupRemoved: (id: string) => Promise<boolean>; presentation: PresentationState; onDataChanged: (fn: () => void) => () => void;
     } = $props();
 
-    const saved = untrack(() => readSidebarState(presentation.initial, { selected: "all", expanded: ["groups"] }));
+    const sidebar = untrack(() => createSidebarPresentation(presentation.initial, presentation.save, { selected: "all", expanded: ["groups"] }));
+    const { saved } = sidebar;
     let t = $derived(translator(locale));
     let lastSection = $state(sectionResource(saved.selected) ? saved.selected : "all");
     let expanded = $state(saved.expanded.includes("groups"));
-    let scroll = $state(saved.scrollTop);
-    const sidebarScroll = createSidebarScroll(saved.scrollTop);
     let scroller = $state<HTMLElement | null>(null);
     let groups = $state.raw<Group[]>([]);
     let loadState = $state<"loading" | "ready" | "failed">("loading");
@@ -36,7 +35,7 @@
     const groupList = $props.id();
 
     $effect(() => {
-        presentation.save(sidebarStateJSON({ selected: lastSection, expanded: expanded ? ["groups"] : [], scrollTop: scroll }));
+        sidebar.save({ selected: lastSection, expanded: expanded ? ["groups"] : [] });
     });
 
     $effect(() => {
@@ -121,16 +120,15 @@
     onMount(() => {
         void refresh().then(async () => {
             await tick();
-            sidebarScroll.restore(scroller);
+            sidebar.restore(scroller);
         });
-        const release = onRefresh(refresh);
-        const unsubscribe = onDataChanged(refresh);
-        return () => { groupRequest?.abort(); navigationRequest.invalidate(); release(); unsubscribe(); };
+        const stop = subscribeSidebarRefresh({ onRefresh, onDataChanged }, refresh);
+        return () => { groupRequest?.abort(); navigationRequest.invalidate(); stop(); };
     });
 </script>
 
 <PrimarySidebar standalone aria-label={t("contacts")} aria-busy={loadState === "loading"} bind:ref={scroller}
-    onscroll={(event) => { scroll = sidebarScroll.capture(event.currentTarget) ?? scroll; }}>
+    onscroll={(event) => sidebar.capture(event.currentTarget)}>
     <ContactsTabs active={lastSection} {t} change={browse} />
     <SidebarSection label={t("groups")} {expanded} controls={groupList}
         toggle={() => { expanded = !expanded; }}>

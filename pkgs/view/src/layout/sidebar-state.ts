@@ -102,3 +102,57 @@ export function createSidebarScroll(initialScrollTop: number) {
         },
     };
 }
+
+type SidebarNavigation = Omit<Parameters<typeof sidebarStateJSON>[0], "scrollTop">;
+
+/** Persist caller-owned selection and expansion, with one restored scroll position. */
+export function createSidebarPresentation(
+    initial: string | undefined,
+    write: (value: string) => void,
+    defaults?: Partial<SidebarState>,
+    legacyExpanded?: readonly string[]
+) {
+    const saved = readSidebarState(initial, defaults, legacyExpanded);
+    const scroll = createSidebarScroll(saved.scrollTop);
+    let scrollTop = saved.scrollTop;
+    let navigation: SidebarNavigation | undefined;
+    let previous = initial;
+    function persist() {
+        if (!navigation) return;
+        const value = sidebarStateJSON({ ...navigation, scrollTop });
+        if (value !== previous) {
+            write(value);
+            previous = value;
+        }
+    }
+    return {
+        saved,
+        restore: scroll.restore,
+        capture(element: Pick<HTMLElement, "scrollTop">) {
+            const position = scroll.capture(element);
+            if (position === undefined || position === scrollTop) return;
+            scrollTop = position;
+            persist();
+        },
+        save(state: SidebarNavigation) {
+            navigation = state;
+            persist();
+        },
+    };
+}
+
+/** Bind host refresh and same-owner data invalidation to the same loader. */
+export function subscribeSidebarRefresh(
+    sources: {
+        onRefresh?: (listener: () => Promise<void>) => () => void;
+        onDataChanged?: (listener: () => void) => () => void;
+    },
+    refresh: () => void | Promise<void>
+) {
+    const stopRefresh = sources.onRefresh?.(async () => { await refresh(); });
+    const stopDataChanged = sources.onDataChanged?.(() => { void refresh(); });
+    return () => {
+        stopRefresh?.();
+        stopDataChanged?.();
+    };
+}

@@ -304,8 +304,8 @@ test("each bundled desktop plugin contributes its own settings page", () => {
             }
         }
         const app = read("plugins/" + name + "/frontend/src/app.svelte");
-        if (name === "drive") assert.match(app, /bridge\.surface\.id === owner \+ "\.settings"/);
-        else assert.match(app, /\.kind === "settings"/);
+        assert.match(app, /surface\.kind === "settings"/);
+        if (name === "drive") assert.match(app, /surface\.id === owner \+ "\.settings"/);
     }
     const mail = read("plugins/mail/accounts.svelte");
     const drive = read("plugins/drive/frontend/src/settings.svelte");

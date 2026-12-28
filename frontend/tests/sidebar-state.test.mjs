@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "../../pkgs/view/src/layout/sidebar-state.ts";
+import { createSidebarPresentation, subscribeSidebarRefresh, createSidebarScroll, readSidebarState, sidebarStateJSON } from "../../pkgs/view/src/layout/sidebar-state.ts";
 
 test("sidebar state migrates legacy Contacts and Drive state", () => {
     assert.deepEqual(readSidebarState('{"section":"group:1","expanded":true,"scroll":42}', { expanded: ["groups"] }), {
@@ -84,4 +84,48 @@ test("trash tray height and disclosure survive bounded sidebar state restoration
  const state=readSidebarState(raw);assert.equal(state.trayHeight,320);assert.ok(state.expanded.includes("section:trash"));
  assert.equal(readSidebarState(sidebarStateJSON({expanded:[],scrollTop:0,trayHeight:1000})).trayHeight,480);
  assert.equal(readSidebarState(sidebarStateJSON({expanded:[],scrollTop:0,trayHeight:-1})).trayHeight,96);
+});
+
+
+test("sidebar presentation saves selection and scroll together once the viewport has restored", () => {
+    const initial = sidebarStateJSON({ selected: "agenda", expanded: [], scrollTop: 40 });
+    const writes = [];
+    const sidebar = createSidebarPresentation(initial, (value) => writes.push(readSidebarState(value)));
+    const viewport = { scrollTop: 0 };
+    sidebar.save({ selected: "agenda", expanded: [] });
+    sidebar.capture(viewport);
+    assert.equal(writes.length, 0);
+    sidebar.restore(viewport);
+    assert.equal(viewport.scrollTop, 40);
+    sidebar.save({ selected: "all", expanded: [] });
+    viewport.scrollTop = 55;
+    sidebar.capture(viewport);
+    sidebar.capture(viewport);
+    assert.deepEqual(writes.map(({ selected, scrollTop }) => [selected, scrollTop]), [["all", 40], ["all", 55]]);
+});
+
+test("sidebar binds both refresh sources and returns explicit refresh completion", async () => {
+    let explicit;
+    let changed;
+    let calls = 0;
+    let complete;
+    const pending = new Promise((resolve) => { complete = resolve; });
+    const stop = subscribeSidebarRefresh({
+        onRefresh(listener) { explicit = listener; return () => { explicit = undefined; }; },
+        onDataChanged(listener) { changed = listener; return () => { changed = undefined; }; },
+    }, () => { calls++; return pending; });
+
+    const refresh = explicit();
+    changed();
+    assert.equal(calls, 2);
+    let completed = false;
+    void refresh.then(() => { completed = true; });
+    await Promise.resolve();
+    assert.equal(completed, false);
+    complete();
+    await refresh;
+    assert.equal(completed, true);
+    stop();
+    assert.equal(explicit, undefined);
+    assert.equal(changed, undefined);
 });

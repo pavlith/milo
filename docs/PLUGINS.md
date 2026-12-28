@@ -8,7 +8,7 @@ On Android, open **Settings → Plugins** for APK-bundled plugins. The screen sh
 
 ## Standard collection UI
 
-Import `CollectionView` from `@milo-platform/plugin-ui/view` when building a Svelte plugin in the Milo workspace. Pass the plugin’s paged state, localized feedback, a retry snippet and a keyed renderer. An optional toolbar snippet groups workspace actions and filters; `next` supplies the label and page callback. Mail, Contacts, Drive and My Tasks use this composition with their own queries, selection rules and renderer choices.
+Import `CollectionView` from `@milo-platform/plugin-ui/view` when building a Svelte plugin in the Milo workspace. Pass the plugin’s paged state, localized feedback, a retry snippet and a keyed renderer. An optional toolbar snippet groups workspace actions and filters; `next` supplies the label and page callback. Mail, Contacts, Drive, My Tasks, Pages and Calendar use this composition with their own queries, selection rules and renderers. Pages supplies its existing cursor navigation as a pagination snippet. Calendar uses append pagination with a cursor tied to its selected week and calendar.
 
 Declare host sidebar placement through the validated v1 manifest. Set `movable: true` on a primary view to let users move it to Secondary and return it to its owning activity. My Tasks opts in. A package that uses this field requires a Core that recognizes it. The SDK component runs inside the existing isolated surface and has no access to the host contribution registry or action authorization. [Workbench view containers](WORKBENCH.md#view-containers)
 
@@ -74,7 +74,7 @@ A package is an unpacked directory with a UTF-8 `manifest.json` and one or both 
 
 A backend action can optionally declare `agentTool`, a nonempty argument-contract description of at most 512 UTF-8 bytes. The host delegates that action to the reserved `milo.agent` owner. The assistant presents every invocation and its arguments for user approval; plugin-side validation remains mandatory. Editor and dialog contributions cannot opt in through this field. Do not expose broad or destructive operations; prefer narrow insert-only or previewable actions. [Desktop AI assistant](stages/desktop/agent.md)
 
-All contribution IDs are unique within the manifest and start with the plugin ID and a dot. Metadata can include `order` and a host icon name (`box`, `file`, `search`, `terminal`). Activities can own Primary Sidebar views. Secondary Sidebar views omit `activity`. Panels, footer status items and editors use the same HTML entrypoint. The UI SDK identifies the rendered surface by kind and ID. API v1 editor frames hold transient UI state and have no save, restore or dirty-state protocol.
+All contribution IDs are unique within the manifest and start with the plugin ID and a dot. Metadata can include `order` and a host icon name (`box`, `file`, `search`, `terminal`). Activities can own Primary Sidebar views. Secondary Sidebar views omit `activity`. Panels, footer status items and editors use the same HTML entrypoint. The UI SDK identifies the rendered surface by kind and ID. API v1 editor frames hold transient UI state. Resource editors can report dirty state and keep bounded presentation state for the lifetime of the tab. Plugins own their save operations.
 
 ### Opening resource editors
 
@@ -443,7 +443,7 @@ Return the refresh Promise from `bridge.onRefresh` so Workbench keeps the contro
 
 A desktop primary view can opt into the host header refresh button with `bridge.onRefresh(listener)`. Register the listener when the view mounts and call the returned unsubscribe during teardown. The Workbench shows the button only while a listener is registered on the authenticated view port. Refresh should reload local view data without resetting navigation or recreating the frame. It is not a request to synchronize remote data. Other surfaces and older packages remain compatible; they do not gain a refresh button automatically. Primary Sidebar visibility remains controlled by the activity bar and Workbench layout actions.
 
-An isolated view or editor can restore its presentation from `bridge.surfaceState` and update it with `bridge.setSurfaceState(value)`. The Workbench keeps one string of at most 2,048 characters in memory per view in the current activation or per open editor tab. Use it for filters, layout and scroll position across renderer remounts. The same activation can request a primary view to reload its data with `bridge.refreshView(id)`. The view's existing refresh listener handles both requests.
+An isolated view or editor reads its presentation string from `bridge.surfaceState` and updates it with `bridge.setSurfaceState(value)`. The host bounds the string to 2,048 characters and scopes it to the plugin view in the desktop profile or the current editor tab. First-party sidebars use `createSidebarPresentation` from `@milo-platform/view/layout` to persist navigation and scroll state and restore scroll after rendering. `subscribeSidebarRefresh` binds the same loader to host refresh and same-activation data notifications and returns a disposer. Plugins keep their resource IDs, validation and queries in their own code. The same activation can request a primary view to reload with `bridge.refreshView(id)`.
 
 ### Resource editor titles
 
@@ -455,13 +455,17 @@ The optional second argument to `bridge.setResourceTitle(title, icon)` changes t
 
 Plugins import Button, SearchInput, Segmented and Avatar as named exports from `@milo-platform/ui/button`, `@milo-platform/ui/search-input`, `@milo-platform/ui/segmented` and `@milo-platform/ui/avatar`. For standalone Tailwind surfaces, import `tailwindcss` followed by `@milo-platform/ui/plugin.css`. This shared entrypoint includes the isolated theme, controls, workspace and settings layouts, utilities, and shared UI source directories. Append plugin-specific styles and sources as needed. The SDK Surface remains the host connection and appearance boundary. Labels come from the plugin. Give icon-only buttons accessible names and localized hints.
 
+### SDK Surface
+
+The six desktop plugin entrypoints use `@milo-platform/plugin-ui/ui/surface.svelte`. Pass localized connection labels in `feedback`, or supply custom `loading` and `failed` snippets. The `children(bridge, locale, context)` snippet receives the typed `PluginBridge` and a `SurfaceContext` with the manifest surface and reactive active resources. Route by the manifest's kind and ID and keep domain subscriptions in the mounted view or editor. `onConnected` can return a cleanup callback for connection-scoped work. Surface closes the message port, releases its subscriptions and restores document appearance on teardown. Existing two-argument snippets and custom feedback slots continue to work.
+
 The existing `onAppearance` listener reports the resolved light or dark theme, locale, allowlisted colors and optional `density`. Supported values are `compact`, `comfortable` and `touch`. The shared SDK Surface applies the allowlisted colors and density to the plugin document and defaults to compact with older API v1 hosts. [Appearance and density](DESIGN_SYSTEM.md#styles-and-plugin-compatibility)
 
 
 ### Dirty resource editors
 
 A resource editor can report `bridge.setResourceDirty(true)` while it has
-unsaved changes, then report false only after durable save acknowledgement.
+unsaved changes, then clear the flag after durable save acknowledgement, an explicit discard or a return to the original values. Calendar keeps the current draft during data refresh and holds the dirty flag while a write is in flight.
 The authenticated frame can affect only its own resource tab; no arbitrary
 tab identifier is accepted. Desktop Workbench retains dirty editor renderers
 within the same editor group while another tab is focused and uses its

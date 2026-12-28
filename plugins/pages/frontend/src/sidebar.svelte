@@ -25,7 +25,7 @@
         readTreeDrag,
         writeTreeDrag,
     } from "@milo-platform/view/tree";
-    import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
+    import { createSidebarPresentation, subscribeSidebarRefresh } from "@milo-platform/view/layout";
     import {
         FileText,
         Star,
@@ -72,13 +72,10 @@
         presentation: { initial?: string; save: (state: string) => void };
     } = $props();
     let t = $derived(translator(locale));
-    const saved = untrack(() =>
-        readSidebarState(presentation.initial, { expanded: ["section:favorite", "section:pages"] })
-    );
-    const sidebarScroll = createSidebarScroll(saved.scrollTop);
+    const sidebar = untrack(() => createSidebarPresentation(presentation.initial, presentation.save, { expanded: ["section:favorite", "section:pages"] }));
+    const { saved } = sidebar;
     const revealSelection = untrack(() => navigationReveal(saved.selected, presentation.initial !== undefined));
-    let scroller = $state<HTMLElement | null>(null),
-        scroll = $state(saved.scrollTop);
+    let scroller = $state<HTMLElement | null>(null);
     let expanded = $state.raw<ReadonlySet<string>>(new Set(saved.expanded.filter((id) => /^[a-f0-9]{32}$/.test(id))));
     let sections = $state.raw<ReadonlySet<string>>(new Set(saved.expanded.filter((id) => id.startsWith("section:"))));
     let selected = $state(saved.selected ?? ""),
@@ -166,15 +163,12 @@
         if (favorites.loaded) untrack(() => onCount("favorites", favorites.items.length));
     });
     $effect(() =>
-        presentation.save(
-            sidebarStateJSON({
+        sidebar.save({
                 selected: active ?? selected,
                 expanded: [...expanded, ...sections],
-                scrollTop: scroll,
                 pages: counts,
                 trayHeight: trashHeight,
             })
-        )
     );
     function onProgress(id: string, loading: boolean) {
         const next = new Set(loadingBranches);
@@ -200,7 +194,7 @@
             void tick()
                 .then(() => tick())
                 .then(() => {
-                    if (!loadingBranches.size) sidebarScroll.restore(scroller);
+                    if (!loadingBranches.size) sidebar.restore(scroller);
                 });
         }
     });
@@ -265,11 +259,9 @@
             .finally(() => {
                 if (!scope.signal.aborted) restoreReady = true;
             });
-        const data = onDataChanged(refresh),
-            stop = onRefresh(refresh);
+        const stop = subscribeSidebarRefresh({ onRefresh, onDataChanged }, refresh);
         return () => {
             scope.abort();
-            data();
             stop();
             favorites.invalidate();
             trash.invalidate();
@@ -452,9 +444,7 @@
     aria-label={t("title")}
     aria-busy={busy}
     bind:ref={scroller}
-    onscroll={(event) => {
-        scroll = sidebarScroll.capture(event.currentTarget) ?? scroll;
-    }}
+    onscroll={(event) => sidebar.capture(event.currentTarget)}
 >
         <div
             ondragover={(event) => {

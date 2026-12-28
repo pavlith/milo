@@ -20,13 +20,14 @@
         type Account, type Bridge, type DesktopClient, type Preferences } from "../../shared/desktop-client";
     import { errorLabel, entryActions } from "../../shared/desktop-presentation";
     import { latestRequest } from "@milo-platform/view/pagination";
-    import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
+    import { createSidebarPresentation, subscribeSidebarRefresh } from "@milo-platform/view/layout";
     import { translator, type Key, type Locale } from "../../shared/i18n";
 
     let { bridge, client, locale, active }: { bridge: Bridge; client: DesktopClient; locale: Locale; active?: string } = $props();
     let t = $derived(translator(locale));
     const storageSection = "sidebar:storages";
-    const saved = untrack(() => readSidebarState(bridge.surfaceState, { selected: "root", expanded: ["root", storageSection] }, [storageSection]));
+    const sidebar = untrack(() => createSidebarPresentation(bridge.surfaceState, bridge.setSurfaceState, { selected: "root", expanded: ["root", storageSection] }, [storageSection]));
+    const { saved } = sidebar;
     let scroller = $state<HTMLElement | null>(null);
     let account = $state.raw<Account>();
     let prefs = $state.raw<Preferences>();
@@ -36,8 +37,6 @@
     let expanded = $state.raw(new Set<string>(saved.expanded.filter(id => id !== storageSection)));
     // Keep storage-section disclosure independent of folder expansion and old saved IDs.
     let storagesOpen = $state(saved.expanded.includes(storageSection));
-    let scroll = $state(saved.scrollTop);
-    const sidebarScroll = createSidebarScroll(saved.scrollTop);
     let reveal = $state.raw<readonly string[]>([]);
     let version = $state(0);
     let failed = $state("");
@@ -56,7 +55,7 @@
     }
 
     $effect(() => {
-        bridge.setSurfaceState(sidebarStateJSON({ selected, expanded: [...Array.from(expanded).slice(-35), ...(storagesOpen ? [storageSection] : [])], scrollTop: scroll }));
+        sidebar.save({ selected, expanded: [...Array.from(expanded).slice(-35), ...(storagesOpen ? [storageSection] : [])] });
     });
 
     $effect(() => {
@@ -245,10 +244,9 @@
         const syncTimer = setInterval(() => { void pollSync(); }, 5000);
         void refresh().then(async () => {
             await tick();
-            sidebarScroll.restore(scroller);
+            sidebar.restore(scroller);
         });
-        const release = bridge.onRefresh(refresh);
-        const changed = bridge.onDataChanged(refresh);
+        const stop = subscribeSidebarRefresh(bridge, refresh);
         const timer = setInterval(async () => {
             if (document.hidden) return;
             try {
@@ -258,12 +256,12 @@
                 lastTransfer = mark;
             } catch { /* The Transfers panel provides transfer status. */ }
         }, 1900);
-        return () => { navigation.invalidate(); activeLookup?.abort(); syncScope.abort(); clearInterval(syncTimer); pending?.abort(); release(); changed(); clearInterval(timer); };
+        return () => { navigation.invalidate(); activeLookup?.abort(); syncScope.abort(); clearInterval(syncTimer); pending?.abort(); stop(); clearInterval(timer); };
     });
 </script>
 
 <PrimarySidebar standalone aria-label={t("title")} aria-busy={!account && !failed} bind:ref={scroller}
-    onscroll={(event) => { scroll = sidebarScroll.capture(event.currentTarget) ?? scroll; }}>
+    onscroll={(event) => sidebar.capture(event.currentTarget)}>
     {#if account?.status === "connected"}
         <SidebarMenu>
             <li><NavigationItem label={t("recent")} selected={selected === cloudRecent} onclick={() => browse(cloudRecent)}>

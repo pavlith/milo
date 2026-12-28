@@ -1,24 +1,35 @@
 <script lang="ts">
-    import { untrack, onDestroy } from "svelte";
+    import { untrack, onMount, onDestroy } from "svelte";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
     import { FormField } from "@milo-platform/ui/form-field";
+    import { Textarea } from "@milo-platform/ui/textarea";
     import { Select } from "@milo-platform/ui/select";
+    import { Toolbar, ToolbarSpacer } from "@milo-platform/ui/toolbar";
+    import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
+    import { CollectionView } from "@milo-platform/plugin-ui/view";
+    import { paged } from "@milo-platform/view/pagination";
     import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { translator, type Locale } from "./i18n";
     import { newID,type CalendarClient,type Calendar,type CalendarEvent,type Cursor,type EventStatus,type Availability,type Visibility,type Attendee } from "./client";
     import AttendeesEditor from "./attendees-editor.svelte";
     import { dateInput,dateTimeInput,localDay,parseDate,shiftDay,weekWindow } from "./dates";
-    let {client,locale,resource="all"}:{client:CalendarClient;locale:Locale;resource?:string}=$props();
+    let { client, locale, resource = "all", onDirty, onDataChanged }: {
+        client: CalendarClient; locale: Locale; resource?: string;
+        onDirty?: (dirty: boolean) => void;
+        onDataChanged?: (refresh: () => void) => () => void;
+    } = $props();
     let t=$derived(translator(locale));
     let date=$state.raw(localDay(new Date()));
     let selected=$state(untrack(()=>resource));
     let calendars=$state.raw<Calendar[]>([]);
-    let items=$state.raw<CalendarEvent[]>([]);
-    let cursor=$state.raw<Cursor>();
-    let loading=$state(false),failed=$state(false),saving=$state(false),saveFailed=$state(false);
-    let reload=$state(0),creating=$state(false),editing=$state(false),deleting=$state(false);
-    let calendarName=$state(""), calendarColor=$state("#2563eb");
+    let catalogFailed = $state(false);
+    let saving = $state(false), saveFailed = $state(false);
+    let creating = $state(false), editing = $state(false);
+    const defaultColor = "#2563eb";
+    let calendarName = $state(""), calendarColor = $state(defaultColor);
+    let deleteDialog = $state<ConfirmDialog>();
+    let eventBaseline = $state("");
     let eventID=$state(""),revision=$state(0),calendarID=$state(""),title=$state(""),location=$state(""),description=$state("");
     let allDay=$state(false),start=$state(""),end=$state("");
     let status=$state<EventStatus>("confirmed"),availability=$state<Availability>("busy"),visibility=$state<Visibility>("default");
@@ -27,37 +38,79 @@
     let detailRequest:AbortController|undefined;
     let original:CalendarEvent|undefined;
     let originalStart="",originalEnd="";
-    onDestroy(()=>detailRequest?.abort());
-    let request:AbortController|undefined;
-    let alive=true;
-    $effect(()=>{const value=resource;untrack(()=>selected=value);});
-    $effect(()=>{
-        const transport=client,window=weekWindow(date),filter=selected;
-        void reload;
-        request?.abort();
-        const active=new AbortController();request=active;
-        loading=true;failed=false;items=[];cursor=undefined;
-        void Promise.all([transport.calendars(active.signal),transport.events({...window,...(filter==="all"?{}:{calendarId:filter})},active.signal)]).then(([list,page])=>{
-            if(active.signal.aborted)return;
-            calendars=list;items=page.items;cursor=page.next;
-        }).catch(()=>{if(!active.signal.aborted)failed=true;}).finally(()=>{if(!active.signal.aborted)loading=false;});
-        return ()=>active.abort();
+    let calendarRequest: AbortController | undefined;
+    let alive = true;
+    const events = paged(
+        async (after: Cursor | undefined, signal) => {
+            const window = weekWindow(date);
+            const filter = selected === "all" ? {} : { calendarId: selected };
+            const page = await client.events({ ...window, ...filter, after }, signal);
+            return { items: page.items, next: page.next };
+        },
+        undefined,
+        (item) => item.id
+    );
+
+    function eventDraft() {
+        return JSON.stringify([calendarID, title, location, description, allDay, start, end,
+            status, availability, visibility, organizer,
+            attendees.map(({ name, email, role, participation }) => [name, email, role, participation])]);
+    }
+    const dirty = $derived(saving ||
+        (creating && (calendarName !== "" || calendarColor !== defaultColor)) ||
+        (editing && eventDraft() !== eventBaseline));
+    $effect(() => onDirty?.(dirty));
+    $effect(() => { selected = resource; });
+    $effect(() => {
+        // Changing the week or calendar replaces the cursor and in-flight page.
+        void date;
+        void selected;
+        void client;
+        untrack(() => {
+            events.invalidate(true);
+            void events.refresh();
+        });
     });
-    $effect(()=>()=>{alive=false;request?.abort();});
-    async function more(){
-        if(!cursor||loading||!request)return;
-        const active=request;loading=true;failed=false;
-        try{
-            const page=await client.events({...weekWindow(date),...(selected==="all"?{}:{calendarId:selected}),after:cursor},active.signal);
-            if(!active.signal.aborted){items=[...items,...page.items.filter(e=>!items.some(old=>old.id===e.id))];cursor=page.next;}
-        }catch{if(!active.signal.aborted)failed=true;}
-        finally{if(!active.signal.aborted)loading=false;}
+
+    async function loadCalendars() {
+        calendarRequest?.abort();
+        const current = new AbortController();
+        calendarRequest = current;
+        catalogFailed = false;
+        try {
+            const values = await client.calendars(current.signal);
+            if (!current.signal.aborted) calendars = values;
+        } catch {
+            if (!current.signal.aborted) catalogFailed = true;
+        }
+    }
+
+    async function refresh() {
+        await Promise.all([loadCalendars(), events.refresh()]);
+    }
+
+    onMount(() => {
+        void loadCalendars();
+        return onDataChanged?.(() => { void refresh(); });
+    });
+    onDestroy(() => {
+        alive = false;
+        detailRequest?.abort();
+        calendarRequest?.abort();
+        events.invalidate();
+    });
+
+    function toggleCalendarForm() {
+        creating = !creating;
+        calendarName = "";
+        calendarColor = defaultColor;
+        saveFailed = false;
     }
     async function createCalendar(e:SubmitEvent){
         e.preventDefault();if(saving||!calendarName.trim())return;
         saving=true;saveFailed=false;
         try{await client.saveCalendar({id:newID(),name:calendarName,color:calendarColor,revision:0});
-            if(alive){calendarName="";creating=false;reload++;}
+            if (alive) { toggleCalendarForm(); void loadCalendars(); }
         }catch{if(alive)saveFailed=true;}
         finally{if(alive)saving=false;}
     }
@@ -76,7 +129,7 @@
         finally{if(!active.signal.aborted)detailLoading=false;}
     }
     function edit(value?:CalendarEvent){
-        deleting=false;saveFailed=false;editing=true;
+        saveFailed=false;editing=true;
         original=value;
         status=value?.status??"confirmed";availability=value?.availability??"busy";visibility=value?.visibility??"default";
         organizer=value?.organizer??"";attendees=(value?.attendees??[]).map(a=>({...a}));
@@ -89,6 +142,7 @@
         start=allDay?a.toISOString().slice(0,10):dateTimeInput(a);
         end=allDay?b.toISOString().slice(0,10):dateTimeInput(b);
         originalStart=start;originalEnd=end;
+        eventBaseline = eventDraft();
     }
     function toggleDay(){
         allDay=!allDay;
@@ -109,16 +163,20 @@
             revision,status,availability,visibility,organizer,attendees:$state.snapshot(attendees)};
         if(!Number.isFinite(value.start)||!Number.isFinite(value.end)||value.end<=value.start){saveFailed=true;return;}
         saving=true;saveFailed=false;
-        try{await client.saveEvent(value);if(alive){editing=false;reload++;}}
+        try{await client.saveEvent(value);if (alive) { editing = false; void events.refresh(); }}
         catch{if(alive)saveFailed=true;}
         finally{if(alive)saving=false;}
     }
-    async function remove(){
-        if(!revision||!deleting||saving)return;
-        saving=true;saveFailed=false;
-        try{await client.deleteEvent({id:eventID,revision});if(alive){editing=false;deleting=false;reload++;}}
-        catch{if(alive)saveFailed=true;}
-        finally{if(alive)saving=false;}
+    async function remove() {
+        if (!revision || saving) return;
+        saving = true;
+        saveFailed = false;
+        try {
+            await client.deleteEvent({ id: eventID, revision });
+            if (alive) { editing = false; void events.refresh(); }
+        } finally {
+            if (alive) saving = false;
+        }
     }
     function format(e:CalendarEvent){
         const f=new Intl.DateTimeFormat(locale,e.allDay?{dateStyle:"medium",timeZone:"UTC"}:{dateStyle:"medium",timeStyle:"short"});
@@ -127,11 +185,12 @@
     let period=$derived(new Intl.DateTimeFormat(locale,{dateStyle:"medium"}).format(date)+" – "+new Intl.DateTimeFormat(locale,{dateStyle:"medium"}).format(shiftDay(date,6)));
 </script>
 <div class="calendar-surface milo-form">
-    <header class="calendar-row">
+    <Toolbar aria-label={t("agenda")}>
         <h2>{t("agenda")}</h2>
-        <Button variant="outline" onclick={()=>creating=!creating} disabled={saving}>{t("newCalendar")}</Button>
+        <ToolbarSpacer />
+        <Button variant="outline" onclick={toggleCalendarForm} disabled={saving}>{t(creating ? "cancel" : "newCalendar")}</Button>
         <Button onclick={()=>edit()} disabled={!calendars.length||saving||editing||detailLoading}>{t("newEvent")}</Button>
-    </header>
+    </Toolbar>
     {#if creating}
         <form class="calendar-form" onsubmit={createCalendar}>
             <FormField label={t("name")} required>{#snippet children(control)}<Input {...control} bind:value={calendarName} maxlength={160} disabled={saving}/>{/snippet}</FormField>
@@ -139,12 +198,12 @@
             <Button type="submit" disabled={saving||!calendarName.trim()}>{t("saveCalendar")}</Button>
         </form>
     {/if}
-    <div class="calendar-row">
+    <Toolbar aria-label={period}>
         <Button variant="outline" onclick={()=>date=shiftDay(date,-7)}>{t("previous")}</Button>
         <Button variant="ghost" onclick={()=>date=localDay(new Date())}>{t("today")}</Button>
         <Button variant="outline" onclick={()=>date=shiftDay(date,7)}>{t("next")}</Button>
         <span>{period}</span>
-    </div>
+    </Toolbar>
     <FormField label={t("calendar")}>
         {#snippet children(control)}<Select {...control} bind:value={selected}>
             <option value="all">{t("all")}</option>
@@ -162,7 +221,7 @@
             <FormField label={t("end")} required>{#snippet children(control)}{#if allDay}<input {...control} type="date" bind:value={end} disabled={saving}/>{:else}<input {...control} type="datetime-local" bind:value={end} disabled={saving}/>{/if}{/snippet}</FormField>
             <p class="calendar-muted">{t(allDay?"dateEndHint":"localTime")}</p>
             <FormField label={t("location")}>{#snippet children(control)}<Input {...control} bind:value={location} maxlength={240} disabled={saving}/>{/snippet}</FormField>
-            <FormField label={t("details")}>{#snippet children(control)}<textarea {...control} bind:value={description} maxlength={2000} disabled={saving}/>{/snippet}</FormField>
+            <FormField label={t("details")}>{#snippet children(control)}<Textarea {...control} bind:value={description} maxlength={2000} disabled={saving}/>{/snippet}</FormField>
             <div class="calendar-row">
                 <FormField label={t("eventStatus")}>{#snippet children(control)}<Select {...control} bind:value={status} disabled={saving}>
                     <option value="confirmed">{t("statusConfirmed")}</option><option value="tentative">{t("statusTentative")}</option><option value="cancelled">{t("statusCancelled")}</option>
@@ -177,25 +236,32 @@
             <FormField label={t("organizer")}>{#snippet children(control)}<input {...control} type="email" bind:value={organizer} maxlength={254} disabled={saving}/>{/snippet}</FormField>
             <AttendeesEditor {client} {locale} bind:attendees disabled={saving}/>
             <p class="calendar-muted">{t("localParticipantsHint")}</p>
-            <div class="calendar-row">
+            <Toolbar>
                 <Button type="submit" disabled={saving||!title.trim()}>{t("saveEvent")}</Button>
-                <Button type="button" variant="outline" onclick={()=>{editing=false;deleting=false;}} disabled={saving}>{t("cancel")}</Button>
+                <Button type="button" variant="outline" onclick={() => { editing = false; saveFailed = false; }} disabled={saving}>{t("cancel")}</Button>
                 {#if revision}
-                    <Button type="button" variant="outline" disabled={saving} onclick={()=>deleting=true}>{t("deleteEvent")}</Button>
-                    {#if deleting}<Button type="button" variant="destructive" onclick={remove} disabled={saving}>{t("deleteConfirm")}</Button>{/if}
+                    <Button type="button" variant="outline" disabled={saving} onclick={(event: MouseEvent & { currentTarget: HTMLButtonElement }) => deleteDialog?.show(event.currentTarget)}>{t("deleteEvent")}</Button>
                 {/if}
-            </div>
+            </Toolbar>
         </form>
     {/if}
     {#if saveFailed}<InlineStatus tone="error" message={t("errorSave")}/>{/if}
-    {#if loading||detailLoading}<InlineStatus message={t("loading")}/>{/if}
-    {#if failed}<InlineStatus tone="error" message={t("failed")}/><Button variant="outline" onclick={()=>reload++}>{t("retry")}</Button>{/if}
-    {#if !loading&&!failed&&!items.length}<p class="calendar-muted">{t("empty")}</p>{/if}
-    {#each items as item (item.id)}
-        <button type="button" class="calendar-event" onclick={()=>openEvent(item)} disabled={saving||editing||detailLoading}>
-            <span class="calendar-dot" style:background={calendars.find(c=>c.id===item.calendarId)?.color??"currentColor"}></span>
-            <span><strong>{item.title}</strong><br/><span class="calendar-muted">{format(item)}{item.allDay?" · "+t("allDay"):""}{item.status==="tentative"?" · "+t("statusTentative"):item.status==="cancelled"?" · "+t("statusCancelled"):""}</span></span>
-        </button>
-    {/each}
-    {#if cursor}<Button variant="outline" onclick={more} disabled={loading}>{t("more")}</Button>{/if}
+    {#if detailLoading}<InlineStatus message={t("loading")} />{/if}
+    {#if catalogFailed}
+        <InlineStatus tone="error" message={t("failed")} />
+        <Button variant="outline" onclick={loadCalendars}>{t("retry")}</Button>
+    {/if}
+    <CollectionView page={events} loading={t("loading")} failed={t("failed")} empty={t("empty")}
+        next={events.next ? { label: t("more"), load: events.more } : undefined}>
+        {#snippet retry()}<Button variant="outline" onclick={events.retry}>{t("retry")}</Button>{/snippet}
+        {#each events.items as item (item.id)}
+            <button type="button" class="calendar-event" onclick={() => openEvent(item)} disabled={saving || editing || detailLoading}>
+                <span class="calendar-dot" style:background={calendars.find((c) => c.id === item.calendarId)?.color ?? "currentColor"}></span>
+                <span><strong>{item.title}</strong><br/><span class="calendar-muted">{format(item)}{item.allDay?" · "+t("allDay"):""}{item.status==="tentative"?" · "+t("statusTentative"):item.status==="cancelled"?" · "+t("statusCancelled"):""}</span></span>
+            </button>
+        {/each}
+    </CollectionView>
 </div>
+<ConfirmDialog bind:this={deleteDialog} title={t("deleteEvent")} description={title}
+    confirmLabel={t("deleteConfirm")} cancelLabel={t("cancel")} errorMessage={t("errorSave")}
+    confirm={remove} destructive />

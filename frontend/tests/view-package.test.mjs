@@ -202,7 +202,7 @@ test("primary sidebars share section, feedback, and persisted navigation state",
         assert.match(sidebar, /<PrimarySidebar\b/);
         assert.match(sidebar, /<SidebarSection\b/);
         assert.match(sidebar, /<SidebarFeedback\b/);
-        assert.match(sidebar, /sidebarStateJSON/);
+        assert.match(sidebar, /createSidebarPresentation/);
         assert.doesNotMatch(sidebar, /SearchInput|openSettings\(/);
     }
     assert.match(read("pkgs/ui/src/components/sidebar/primary-sidebar.svelte"), /use:sidebarKeyboard/);

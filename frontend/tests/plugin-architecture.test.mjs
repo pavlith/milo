@@ -88,7 +88,7 @@ test("Android composes each plugin-owned lazy UI registration once", () => {
         const source = readFileSync(resolve(root, packageEntry), "utf8");
         const owner = manifest.id;
         assert.equal(composition.split(`"${owner}"`).length, 2, owner);
-        assert.match(source, /\(\) => import\("\.\/.+\.svelte"\)/);
+        assert.match(source, /\(\)\s*=>\s*import\("\.\/.+\.svelte"\)/);
         bundled.push(owner);
     }
     const ids = [...composition.matchAll(/^    "([a-z0-9.-]+)":/gm)].map(([, owner]) => owner);

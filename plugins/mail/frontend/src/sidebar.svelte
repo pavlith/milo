@@ -11,7 +11,7 @@
     import { jobLabel, translator } from "../../shared/i18n";
     import { latestRequest, paged } from "@milo-platform/view/pagination";
     import { TreeView } from "@milo-platform/view/tree";
-    import { createSidebarScroll, readSidebarState, sidebarStateJSON } from "@milo-platform/view/layout";
+    import { createSidebarPresentation, subscribeSidebarRefresh } from "@milo-platform/view/layout";
     import { observeStatus } from "../../shared/status.svelte";
     import DraftNavigation from "../../shared/draft-navigation.svelte";
     import FolderPicker from "../../shared/folder-picker.svelte";
@@ -32,12 +32,11 @@
     let failedFolder = $state.raw<Folder>();
     const navigation = latestRequest();
     let refreshVersion = $state(0);
-    const saved = untrack(() => readSidebarState(initialState, { expanded: ["accounts"] }));
+    const sidebar = untrack(() => createSidebarPresentation(initialState, saveState, { expanded: ["accounts"] }));
+    const { saved } = sidebar;
     const expanded = new SvelteSet(saved.expanded.filter(id => id.startsWith("account:")).map(id => id.slice(8)));
     let accountsOpen = $state(saved.expanded.includes("accounts"));
     let draftsOpen = $state(saved.expanded.includes("drafts"));
-    let scroll = $state(saved.scrollTop);
-    const sidebarScroll = createSidebarScroll(saved.scrollTop);
     let scroller = $state<HTMLElement | null>(null);
     let initialized = untrack(() => !!initialState);
     let selection = $state(saved.selected);
@@ -48,8 +47,8 @@
         if (next) untrack(() => { navigation.invalidate(); selection = next; failedFolder = undefined; });
     });
     $effect(() => {
-        saveState(sidebarStateJSON({ selected: selection,
-            expanded: [...Array.from(expanded, id => "account:" + id), ...(accountsOpen ? ["accounts"] : []), ...(draftsOpen ? ["drafts"] : [])], scrollTop: scroll }));
+        sidebar.save({ selected: selection,
+            expanded: [...Array.from(expanded, id => "account:" + id), ...(accountsOpen ? ["accounts"] : []), ...(draftsOpen ? ["drafts"] : [])] });
     });
 
     const list = paged(
@@ -147,14 +146,12 @@
     onMount(() => {
         void list.refresh().then(async () => {
             await tick();
-            sidebarScroll.restore(scroller);
+            sidebar.restore(scroller);
         });
         void refreshUnified();
-        const unsubscribe = onRefresh?.(refreshLocal);
-        const changed = onDataChanged?.(() => { void refreshLocal(); });
+        const stop = subscribeSidebarRefresh({ onRefresh, onDataChanged }, refreshLocal);
         return () => {
-            unsubscribe?.();
-            changed?.();
+            stop();
             navigation.invalidate();
             list.invalidate();
         };
@@ -162,7 +159,7 @@
 </script>
 
 <PrimarySidebar standalone aria-label={t("mail")} aria-busy={list.loading} bind:ref={scroller}
-    onscroll={(event) => { scroll = sidebarScroll.capture(event.currentTarget) ?? scroll; }}>
+    onscroll={(event) => sidebar.capture(event.currentTarget)}>
     {#if failedFolder}<SidebarFeedback state="error" message={t("openFailed")} retry={() => failedFolder && open(failedFolder)} retryLabel={t("retry")} />{/if}
     {#if unified && list.items.length}
         {@const folder = unified}
