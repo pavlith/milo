@@ -149,3 +149,10 @@ func (c *Client) MigrateSchema(ctx context.Context, req SchemaMigrationRequest) 
 	}
 	return request[SchemaMigrationResult](ctx, c, method, "schema.migrate", req)
 }
+
+func (c *Client) ExportPackage(ctx context.Context, req PackageExportRequest) (string, error) {
+	return request[string](ctx, c, ReadMethod, "package.export", req)
+}
+func (c *Client) ImportPackage(ctx context.Context, req PackageImportRequest) (PackageSummary, error) {
+	return request[PackageSummary](ctx, c, WriteMethod, "package.import", req)
+}

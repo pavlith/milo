@@ -127,3 +127,16 @@ type SchemaMigrationRequest struct {
 	Backfill      RecordValues `json:"backfill,omitempty"`
 	Preview       bool         `json:"preview"`
 }
+
+type PackageExportRequest struct {
+	IDs []string `json:"ids"`
+}
+type PackageImportRequest struct {
+	Payload string `json:"payload"`
+	Preview bool   `json:"preview"`
+}
+type PackageSummary struct {
+	Collections []string `json:"collections"`
+	Records     int      `json:"records"`
+	Fields      int      `json:"fields"`
+}

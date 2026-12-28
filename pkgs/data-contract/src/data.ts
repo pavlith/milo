@@ -247,8 +247,18 @@ export type DataStoreCall = <T>(
     signal?: AbortSignal,
 ) => Promise<T>;
 
+export interface PackageSummary {
+    collections: string[];
+    fields: number;
+    records: number;
+}
+
 export function createDataStore(call: DataStoreCall) {
     return {
+        exportPackage: (ids: string[], signal?: AbortSignal) =>
+            call<string>("data.store.read", { operation: "package.export", input: { ids } }, signal),
+        importPackage: (payload: string, preview: boolean, signal?: AbortSignal) =>
+            call<PackageSummary>("data.store.write", { operation: "package.import", input: { payload, preview } }, signal),
         resolveResources: (refs: ResourceRef[], signal?: AbortSignal) =>
             call<ResourceDescriptor[]>("data.store.read", { operation: "resource.resolve", input: { refs } }, signal),
         previewResource: (ref: ResourceRef, signal?: AbortSignal) =>

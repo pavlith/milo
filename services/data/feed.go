@@ -11,6 +11,9 @@ import (
 // The callback uses the host's existing event transport and must not reenter
 // this service synchronously. Reads and rolled-back previews never notify.
 func (s *Service) transaction(ctx context.Context, run func(*sql.Tx) error) error {
+	if s.packageTx != nil {
+		return run(s.packageTx)
+	}
 	changed := false
 	err := local.Transaction(ctx, s.db, func(tx *sql.Tx) error {
 		var before, after int64

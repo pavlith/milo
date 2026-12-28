@@ -28,11 +28,33 @@ func mutationReceipts(results []CollectionMutationResult) []dataapi.CollectionRe
 // their own trusted session and enforce transport bounds before calling it.
 func (s *Service) Execute(ctx context.Context, owner, method string, wire dataapi.Request) (json.RawMessage, error) {
 	if !validOwner(owner) || !protocol.ValidObject(wire.Input) {
-		return nil, ErrInvalid
+		// Workbench has its own bounded transport. Plugin RPCs always retain
+		// the smaller SDK limit, including previews.
+		if owner != UserOwner || len(wire.Input) > MaxBatchBytes || len(wire.Input) == 0 || wire.Input[0] != '{' || !json.Valid(wire.Input) {
+			return nil, ErrInvalid
+		}
 	}
 	var value any
 	var err error
 	switch wire.Operation {
+	case "package.export":
+		if method != dataapi.ReadMethod {
+			return nil, ErrPermission
+		}
+		var req dataapi.PackageExportRequest
+		if protocol.Decode(wire.Input, &req) != nil {
+			return nil, ErrInvalid
+		}
+		value, err = s.ExportPackage(ctx, owner, req.IDs)
+	case "package.import":
+		if method != dataapi.WriteMethod {
+			return nil, ErrPermission
+		}
+		var req dataapi.PackageImportRequest
+		if protocol.Decode(wire.Input, &req) != nil {
+			return nil, ErrInvalid
+		}
+		value, err = s.ImportPackage(ctx, owner, req.Payload, req.Preview)
 	case "resource.resolve":
 		if owner != UserOwner || method != dataapi.ReadMethod {
 			return nil, ErrPermission

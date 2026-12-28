@@ -31,6 +31,7 @@ var (
 )
 
 type Service struct {
+	packageTx *sql.Tx // non-nil only inside packageTransaction
 	providers providerRegistry
 	dir       string
 	mu        sync.RWMutex
