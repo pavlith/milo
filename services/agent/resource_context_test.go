@@ -219,3 +219,34 @@ func TestResourceContextNativeEgress(t *testing.T) {
 		t.Fatal("unexpected provider requests")
 	}
 }
+
+func TestDataToolScope(t *testing.T) {
+	c := contextCompletion(t)
+	a := c.ResourceContext
+	a.Content = true
+	a.Relations = false
+	c.Messages[2].Content = strings.ReplaceAll(c.Messages[2].Content, "example.notes", "milo.data")
+	c.Messages[3].ToolCalls[0].Function.Name = "get_data_record"
+	c.Messages[4].Content = `{"ok":true,"status":"content_approved"}`
+	a.Scope[0].Address = "milo://milo.data/record/" + strings.Repeat("a", 32) + ":" + strings.Repeat("b", 32)
+	a.Scope[1].Address = "milo://milo.data/collection/" + strings.Repeat("a", 32)
+	if _, _, err := approvedContext(c); err == nil {
+		t.Fatal("extra scope")
+	}
+	a.Scope = a.Scope[:1]
+	if _, _, err := approvedContext(c); err != nil {
+		t.Fatal(err)
+	}
+	c.Messages[3].ToolCalls[0].Function.Name = "get_data_schema"
+	if _, _, err := approvedContext(c); err == nil {
+		t.Fatal("wrong resource kind")
+	}
+	a.Scope[0].Address = "milo://milo.data/collection/" + strings.Repeat("a", 32)
+	if _, _, err := approvedContext(c); err != nil {
+		t.Fatal(err)
+	}
+	a.Relations = true
+	if _, _, err := approvedContext(c); err == nil {
+		t.Fatal("relation expansion")
+	}
+}

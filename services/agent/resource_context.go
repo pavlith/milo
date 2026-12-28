@@ -78,11 +78,11 @@ func (w *Workbench) claimResourceContext(c completion, now time.Time) (time.Time
 // Receipt is constructed from the exact native payload, never the model reply.
 // It is local-only and returned only with a successfully validated completion.
 type resourceContextReceipt struct {
-	CallID          string `json:"callId"`
-	JSON            string `json:"json"`
-	Bytes           int    `json:"bytes"`
-	EstimatedTokens int    `json:"estimatedTokens"`
-	Budget knowledge.ContextBudgetUsage `json:"budget"`
+	CallID          string                       `json:"callId"`
+	JSON            string                       `json:"json"`
+	Bytes           int                          `json:"bytes"`
+	EstimatedTokens int                          `json:"estimatedTokens"`
+	Budget          knowledge.ContextBudgetUsage `json:"budget"`
 }
 
 type contextMarker struct {
@@ -91,7 +91,11 @@ type contextMarker struct {
 }
 
 func isContextTool(name string) bool {
-	return name == "get_resource_context" || name == "get_resource_content"
+	return name == "get_resource_context" || isContentTool(name)
+}
+
+func isContentTool(name string) bool {
+	return name == "get_resource_content" || name == "get_data_record" || name == "get_data_schema"
 }
 
 func contextApprovalStatus(content bool) string {
@@ -107,7 +111,7 @@ func validContextMarker(raw, name string) bool {
 		return false
 	}
 	if marker.OK {
-		return marker.Status == contextApprovalStatus(name == "get_resource_content")
+		return marker.Status == contextApprovalStatus(isContentTool(name))
 	}
 	switch marker.Status {
 	case "unavailable", "not_confirmed", "rejected_by_user", "step_limit", "cancelled_effect_not_confirmed":
@@ -136,7 +140,7 @@ func approvedContext(c completion) (knowledge.AIContextRequest, knowledge.AICont
 		Handle string `json:"handle"`
 	}
 	var marker contextMarker
-	if !isContextTool(call.Function.Name) || a.Content != (call.Function.Name == "get_resource_content") || call.ID != a.CallID ||
+	if !isContextTool(call.Function.Name) || a.Content != isContentTool(call.Function.Name) || call.ID != a.CallID ||
 		markerMessage.ToolCallID != a.CallID || !validCall(call) ||
 		protocol.Decode([]byte(call.Function.Arguments), &args) != nil || args.Handle != a.Handle ||
 		protocol.Decode([]byte(markerMessage.Content), &marker) != nil || !marker.OK || marker.Status != contextApprovalStatus(a.Content) {
@@ -187,6 +191,15 @@ func approvedContext(c completion) (knowledge.AIContextRequest, knowledge.AICont
 			q.Seed = ref
 		}
 		scope.Refs = append(scope.Refs, ref)
+	}
+	if call.Function.Name == "get_data_record" || call.Function.Name == "get_data_schema" {
+		kind := "record"
+		if call.Function.Name == "get_data_schema" {
+			kind = "collection"
+		}
+		if len(scope.Refs) != 1 || a.Relations || q.Seed.Owner != "milo.data" || q.Seed.Type != kind {
+			return q, scope, errInvalid
+		}
 	}
 	q.Version, q.Direction = knowledge.AIContextVersion, knowledge.Outgoing
 	if a.Relations {
@@ -285,7 +298,9 @@ func (w *Workbench) prepareResourceContext(ctx context.Context, c *completion) (
 	}
 	c.Messages[len(c.Messages)-1].Content = string(raw)
 	usage, err := access.BudgetUsage()
-	if err != nil { return ctx, noop, errProvider }
+	if err != nil {
+		return ctx, noop, errProvider
+	}
 	c.contextReceipt = &resourceContextReceipt{CallID: c.ResourceContext.CallID, JSON: string(data), Bytes: bytes, EstimatedTokens: tokens, Budget: usage}
 	c.ResourceContext = nil
 	hydrated, err := json.Marshal(c)

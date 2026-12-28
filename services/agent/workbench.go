@@ -158,7 +158,7 @@ func allowsTool(mode, name string) bool {
 		return false
 	}
 	switch name {
-	case "search_workspace", "get_resource_context", "get_resource_content":
+	case "search_workspace", "get_resource_context", "get_resource_content", "get_data_record", "get_data_schema":
 		return true
 	case "publish_plan":
 		return mode == "plan"
@@ -202,7 +202,7 @@ func validCall(call toolCall) bool {
 		return false
 	}
 	switch call.Function.Name {
-	case "search_workspace", "open_result", "get_resource_context", "get_resource_content":
+	case "search_workspace", "open_result", "get_resource_context", "get_resource_content", "get_data_record", "get_data_schema":
 		key, limit := "query", 192
 		if call.Function.Name != "search_workspace" {
 			key, limit = "handle", 128
@@ -294,6 +294,8 @@ func tools(mode string) []map[string]any {
 		function("search_workspace", "Search live workspace resource titles using a short keyword or name query. The user can also choose exact local content matches to include. Returns approved titles and opaque handles.", map[string]any{"query": text}, []string{"query"}),
 		function("get_resource_content", "Request separately approved excerpts of live owned resource text and related sources within the exact listed scope. Use a current-turn canContext search handle. The user must explicitly approve sending content. Results are bounded, may be incomplete, and are not retained as raw tool history.", map[string]any{"handle": text}, []string{"handle"}),
 		function("get_resource_context", "Request read-only metadata and verified relations for a canContext search handle from the current user turn. The user must approve the exact local resource scope. No document bodies or search snippets. Context is delivered once, not retained as raw tool history.", map[string]any{"handle": text}, []string{"handle"}),
+		function("get_data_record", "Request an approved excerpt of the searchable fields of one milo.data record using its current-turn dataType=record handle. Excludes linked resources and attachments.", map[string]any{"handle": text}, []string{"handle"}),
+		function("get_data_schema", "Request an approved excerpt of field names and types for one milo.data collection using its current-turn dataType=collection handle.", map[string]any{"handle": text}, []string{"handle"}),
 	}
 	if mode == "plan" {
 		items = append(items, function("publish_plan", "Present a proposed plan for the user's review, without executing any step. Use this once as the final response for a planning request.", map[string]any{

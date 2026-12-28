@@ -1,10 +1,10 @@
 export type Mode = "ask" | "plan" | "agent";
-export type ToolName = "search_workspace" | "get_resource_context" | "get_resource_content" | "open_result" | "run_action" | "publish_plan";
+export type ToolName = "get_data_schema" | "get_data_record" | "search_workspace" | "get_resource_context" | "get_resource_content" | "open_result" | "run_action" | "publish_plan";
 export type Plan = { title: string; summary: string; steps: string[] };
 
 export function allowsTool(mode: Mode, name: ToolName): boolean {
     if (mode !== "ask" && mode !== "plan" && mode !== "agent") return false;
-    return name === "search_workspace" || name === "get_resource_context" || name === "get_resource_content" || (mode === "plan" && name === "publish_plan") ||
+    return name === "get_data_schema" || name === "get_data_record" || name === "search_workspace" || name === "get_resource_context" || name === "get_resource_content" || (mode === "plan" && name === "publish_plan") ||
         (mode === "agent" && (name === "open_result" || name === "run_action"));
 }
 
@@ -68,7 +68,7 @@ function validCall(value: unknown): value is ToolCall {
     if (!value || typeof value !== "object") return false;
     const call = value as ToolCall;
     return typeof call.id === "string" && !!call.id && call.id.length <= 200 && call.type === "function" &&
-        !!call.function && ["search_workspace", "get_resource_context", "get_resource_content", "open_result", "run_action", "publish_plan"].includes(call.function.name) &&
+        !!call.function && ["get_data_schema", "get_data_record", "search_workspace", "get_resource_context", "get_resource_content", "open_result", "run_action", "publish_plan"].includes(call.function.name) &&
         typeof call.function.arguments === "string" && call.function.arguments.length <= 8192 &&
         (call.function.name !== "publish_plan" || !!parsePlan(call.function.arguments));
 }

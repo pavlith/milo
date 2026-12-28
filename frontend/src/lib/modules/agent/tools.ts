@@ -4,13 +4,14 @@ import {
 import type { SearchRegistry, Result } from "@pavlith/ide/runtime/search/registry";
 import { agentOwner, allowsTool, maxSearchResults, type ActionInfo, type Mode, type ToolCall, type ResourceContextSelection } from "./protocol.ts";
 
+import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
 import { resourceAddress } from "../graph/discovery.ts";
 
 export type SearchHit = { result: Result; title: string; address?: string; registration?: ReturnType<SearchRegistry["lookup"]> };
 export type SearchSelection = ReadonlyMap<string, string>;
 type Search = (query: string, signal: AbortSignal, selection?: SearchSelection) => Promise<{ hits: Result[]; incomplete: boolean }>;
 export const modelMetadataProvider = "milo.graph.search";
-export type ToolResult = { ok: boolean; status: string; results?: { handle: string; title: string; owner: string; canOpen: boolean; canContext?: boolean }[]; incomplete?: boolean };
+export type ToolResult = { ok: boolean; status: string; results?: { handle: string; title: string; owner: string; canOpen: boolean; canContext?: boolean; dataType?: string }[]; incomplete?: boolean };
 export type Proposal = {
     kind: "search" | "context" | "action" | "open";
     title: string;
@@ -85,24 +86,31 @@ export function createToolSession(actions: ActionRegistry, searches: SearchRegis
                                 const registration = searches.lookup(result.provider);
                                 results.set(handle, { result, title, address, registration });
                                 const canOpen = mode === "agent" && !!result.action && actions.status(result.action, result.owner) === "enabled";
-                                return { handle, title, owner: result.owner, canOpen, ...(address && registration ? { canContext: true } : {}) };
+                                const ref = address && registration ? parseResourceRef(address) : undefined;
+                                const dataType = ref?.owner === "milo.data" && (ref.type === "record" || ref.type === "collection") ? ref.type : undefined;
+                                return { handle, title, ...(dataType ? { dataType } : {}), owner: result.owner, canOpen, ...(address && registration ? { canContext: true } : {}) };
                             });
                             return { ok: true, status: "searched", results: found, incomplete };
                         },
                     };
                 }
+                case "get_data_schema":
+                case "get_data_record":
                 case "get_resource_content":
                 case "get_resource_context": {
-                    const content = call.function.name === "get_resource_content";
+                    const content = call.function.name !== "get_resource_context";
+                    const kind = call.function.name === "get_data_schema" ? "collection" : call.function.name === "get_data_record" ? "record" : undefined;
                     if (!exact(input, ["handle"]) || !bounded(input.handle, 128)) return;
                     const handle = input.handle, hit = results.get(handle);
                     if (!hit?.address || !live(hit)) return;
                     const turn = generation;
+                    const ref = parseResourceRef(hit.address);
+                    if (kind && (ref?.owner !== "milo.data" || ref.type !== kind)) return;
                     const selected = [{ handle, address: hit.address }];
                     const seen = new Set([hit.address]);
                     // Exact current-turn search identities only, never URI or scope from the model.
                     for (const [otherHandle, other] of results) {
-                        if (selected.length >= maxSearchResults) break;
+                        if (kind || selected.length >= maxSearchResults) break;
                         if (!other.address || !live(other) || seen.has(other.address)) continue;
                         selected.push({ handle: otherHandle, address: other.address });
                         seen.add(other.address);

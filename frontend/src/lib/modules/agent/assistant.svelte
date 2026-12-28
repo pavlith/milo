@@ -583,7 +583,7 @@
         if (!conversationProvider || !sameProvider(conversationProvider, $provider)) { reject(); return; }
         const approval = proposal.proposal.contextApproval;
         const recipient = conversationProvider.provider === "api" ? { provider: "api" as const } : conversationProvider;
-        const relations = shareRelations;
+        const relations = shareRelations && (approval?.scope.length ?? 0) > 1;
         const selection = selectedSearchMatches;
         busy = true;
         failure = "";
@@ -793,7 +793,7 @@
                 {busy} {approve} {reject}
             >
                 {#snippet permissions()}
-                    {#if pending?.proposal.kind === "context"}
+                    {#if pending?.proposal.kind === "context" && (pending.proposal.contextApproval?.scope.length ?? 0) > 1}
                         <label class="flex items-center gap-2 text-sm">
                             <Checkbox bind:checked={shareRelations} disabled={busy} />
                             {$t("agent.shareRelations", contextBudget.relations, contextBudget.depth)}

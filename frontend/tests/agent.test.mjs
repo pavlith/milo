@@ -179,3 +179,23 @@ test("content tool requires independent current-turn approval", async () => {
     session.reset();
     assert.equal(session.proposal(tool, "ask", t, "en"), undefined);
 });
+
+test("data tools require a live handle of the requested type and approve only that resource", async () => {
+    const searches = new SearchRegistry();
+    const id = "a".repeat(32);
+    searches.register({ id: "milo.data.search", owner: "milo.data", label: "Data", limit: 10, timeoutMS: 1000,
+        query: () => [{ id, title: "Schema", resource: "milo://milo.data/collection/" + id },
+            { id: "row", title: "Record", resource: "milo://milo.data/record/" + id + ":" + id }] });
+    const session = createToolSession(registry(), searches, query => queryWorkspace(searches, query));
+    const signal = new AbortController().signal;
+    const result = await session.proposal(call("search_workspace", { query: "data" }), "ask", t, "en").run(signal);
+    for (const { handle, dataType } of result.results) {
+        const tool = dataType === "collection" ? "get_data_schema" : "get_data_record";
+        const other = dataType === "collection" ? "get_data_record" : "get_data_schema";
+        assert.equal(session.proposal(call(other, { handle }), "ask", t, "en"), undefined);
+        const proposal = session.proposal(call(tool, { handle }), "ask", t, "en");
+        assert.equal(proposal.contextApproval.scope.length, 1);
+        assert.equal(proposal.contextApproval.content, true);
+        assert.deepEqual(await proposal.run(signal), { ok: true, status: "content_approved" });
+    }
+});
