@@ -89,6 +89,7 @@
         let refreshID = 0;
         let finishRefresh: (() => void) | undefined;
         let loads = 0;
+        let readyTimer: ReturnType<typeof setTimeout> | undefined;
         let handshakeTimer: ReturnType<typeof setTimeout> | undefined;
         const diagnostic = (reason: Failure | "handshake") => {
             // Do not log raw bridge errors, session tokens or plugin payloads.
@@ -155,6 +156,11 @@
             clearTimeout(handshakeTimer);
             port.onmessage = ({ data }) => {
                 if (lifetime.signal.aborted) return;
+                if (data?.type === "milo.surface.ready") {
+                    clearTimeout(readyTimer);
+                    documentReady = true;
+                    return;
+                }
                 if (data?.type === "milo.editor.anchor.ack") {
                     acknowledgeAnchor?.(data.id);
                     return;
@@ -319,13 +325,19 @@
             if (lifetime.signal.aborted) return;
             loads++;
             if (loads > 1) fail("navigation");
-            else documentReady = true;
+            else if (!documentReady) {
+                // Older or static surfaces may not send the readiness signal.
+                readyTimer = setTimeout(() => {
+                    if (!lifetime.signal.aborted) documentReady = true;
+                }, 1000);
+            }
         };
         window.addEventListener("message", connect);
         onFrameLoad = loaded;
         cleanup = () => {
             if (lifetime.signal.aborted) return;
             lifetime.abort();
+            clearTimeout(readyTimer);
             clearTimeout(handshakeTimer);
             stopResources?.();
             stopAnchor?.();
