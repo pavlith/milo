@@ -118,9 +118,9 @@
         else setOpen(target, true);
         await tick();
         const region = container.querySelector<HTMLElement>(`[data-region="${target}"]`);
-        const menu = region?.querySelector<HTMLElement>(sidebarViewMenuSelector(id));
-        if (menu && !menu.closest('[inert]')) menu.focus();
-        else region?.querySelector<HTMLElement>('[data-workbench-focus]')?.focus();
+        const focusable = (selector: string) => Array.from(region?.querySelectorAll<HTMLElement>(selector) ?? [])
+            .find((element) => !element.closest('[inert], [hidden]') && element.getClientRects().length > 0);
+        (focusable(sidebarViewMenuSelector(id)) ?? focusable('[data-workbench-focus]'))?.focus();
     }
     const storageKey = 'milo.workbench.layout.v1';
     const initial = createWorkbenchLayout();
