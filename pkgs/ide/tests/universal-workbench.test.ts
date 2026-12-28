@@ -87,6 +87,12 @@ describe('universal Workbench contracts', () => {
         expect(resolveShortcut(actions, key('x'), context(), false, false)).toBeUndefined();
     });
 
+    it('preserves modifiers when resolving physical keys on a Russian layout', () => {
+        const actions = new ActionRegistry(context, () => {});
+        actions.register({ id: 'test.physical', owner: 'test', title: 'Physical', binding: { key: 'r', code: 'KeyR' }, run() {} });
+        expect(resolveShortcut(actions, { ...key('r'), key: 'к' } as KeyboardEvent, context(), false, false)).toBe('test.physical');
+    });
+
     it('projects text-host overrides into canonical dispatch without retaining the old shortcut', async () => {
         const bench = new WorkbenchState({ name: 'Keys', files: [] });
         bench.commands.syncDefaults(bench.commands.builtinCommands);

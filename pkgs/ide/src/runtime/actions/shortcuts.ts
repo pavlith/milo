@@ -140,10 +140,14 @@ export function resolveShortcut(
         const keyMatch = event.key.toLowerCase() === binding.key.toLowerCase();
         // Physical codes cover non-Latin layouts; use the same normalized stroke resolver.
         const normalized = event.key;
-        const text =
-            binding.code && event.code === binding.code && !keyMatch
-                ? shortcut.toUpperCase().replace(binding.key.toUpperCase(), normalized.toUpperCase())
-                : shortcut;
+        let text = shortcut;
+        if (binding.code && event.code === binding.code && !keyMatch) {
+            const strokes = shortcut.toUpperCase().split(/\s+/);
+            const parts = strokes[0].split('+');
+            parts[parts.length - 1] = normalized.toUpperCase();
+            strokes[0] = parts.join('+');
+            text = strokes.join(' ');
+        }
         return [
             {
                 value: id,
