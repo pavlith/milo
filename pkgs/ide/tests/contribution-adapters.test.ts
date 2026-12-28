@@ -1,3 +1,4 @@
+import { surfaceKey } from '../src/runtime/contributions';
 import { get } from 'svelte/store';
 import type { Component } from 'svelte';
 import { describe, expect, it } from 'vitest';
@@ -22,6 +23,10 @@ describe('canonical contributions in the file host', () => {
         ]) {
             const release = service.add({ id: 'example', title: 'Before', component });
             const entry = entries().find((entry) => bench.extensions.viewID(entry) === 'example')!;
+            service.update({ id: 'example', title: 'Renamed', component });
+            const renamed = entries().find(item => item.id === entry.id)!;
+            expect(surfaceKey(renamed)).toBe(surfaceKey(entry));
+            expect('component' in renamed && renamed.component).toBe('component' in entry && entry.component);
             const replacement = (() => ({})) as typeof component;
             service.update({ id: 'example', title: 'After', order: -10, component: replacement });
             const updated = entries().find((item) => item.id === entry.id)!;
@@ -41,6 +46,9 @@ describe('canonical contributions in the file host', () => {
             ).toBe(false);
             release.dispose();
             expect(entries().find((item) => item.id === entry.id)).toBeUndefined();
+            const next = service.add({ id: 'example', title: 'New', component });
+            expect(surfaceKey(entries().find(item => item.id === entry.id)!)).not.toBe(surfaceKey(entry));
+            next.dispose();
         }
         await bench.disposeRegistrations();
     });

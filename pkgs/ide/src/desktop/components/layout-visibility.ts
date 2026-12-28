@@ -51,9 +51,9 @@ export function selectedActivity(
     );
 }
 
-export function selectedPanel<T extends ContributionSelection>(
+export function selectedPanel<T extends { id: string; owner?: string }>(
     panels: readonly T[],
-    selection: ContributionSelection | undefined
+    selection: { id: string; owner?: string } | undefined
 ) {
     if (!selection) return panels[0];
     return panels.find(({ id, owner }) => id === selection.id && owner === selection.owner) ?? panels[0];

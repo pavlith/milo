@@ -28,6 +28,7 @@
     } from './sidebar-views.ts';
     import { sidebarControls } from './sidebar-actions.ts';
     import SidebarActions from './sidebar-actions.svelte';
+    import { surfaceKey } from '../../runtime/contributions.ts';
     import ViewPane from './view-pane.svelte';
 
     let {
@@ -238,7 +239,7 @@
                 </Sidebar.Menu>
             </Sidebar.PrimarySidebar>
         {/if}
-        {#each panes as view (view.id)}
+        {#each panes as view (surfaceKey(view))}
             {@const index = visiblePanes.indexOf(view)}
             <ViewPane
                 {view}

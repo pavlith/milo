@@ -247,7 +247,10 @@ export class Contributions {
         const entry = entries.find((entry) => this.viewID(entry) === view.id);
         if (!entry || !this.views.has(view.id) || this.views.get(view.id)?.area !== view.area)
             return false;
-        const component: Component = (internals) => view.component(internals, { bench: this.bench });
+        const previous = 'component' in entry && entry.component as Component | undefined;
+        const component: Component = previous && this.viewMetadata.get(previous)?.component === view.component
+            ? previous
+            : (internals) => view.component(internals, { bench: this.bench });
         this.viewMetadata.set(component, view);
         const metadata = { id: entry.id, title: view.title, order: view.order };
         if (view.area === 'panel') return registry.update(entry.owner, 'panel', metadata, { component });

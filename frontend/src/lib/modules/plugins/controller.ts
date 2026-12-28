@@ -363,6 +363,7 @@ export function connectPlugins(
             }
             for (const entry of c.views ?? []) {
                 const icon = nativeCommandIcon(entry.icon ?? "");
+                const retention = entry.retention === "recreatable" ? "recreatable" : "persistent";
                 if (entry.region === "primary" && entry.activity) {
                     if (entry.navigation) {
                         const { action } = entry.navigation;
@@ -380,7 +381,7 @@ export function connectPlugins(
                     }
                     const { refresh, attach } = createViewRefresh();
                     viewRefreshers.set(entry.id, refresh.run);
-                    add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "primary", activity: entry.activity, movable: entry.movable, retention: entry.retention === "recreatable" ? "recreatable" : "persistent" }, {
+                    add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "primary", activity: entry.activity, movable: entry.movable, retention }, {
                         canEvict: () => canEvictView(entry.id),
                         prepareEviction: (signal) => prepareViewEviction(entry.id, signal),
                         component: component<Record<string, never>>("view", entry, undefined, attach), icon, refresh,
@@ -388,7 +389,7 @@ export function connectPlugins(
                 } else if (entry.id === inspectorId) {
                     const { refresh, attach } = createViewRefresh();
                     viewRefreshers.set(entry.id, refresh.run);
-                    add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "secondary" }, {
+                    add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "secondary", retention }, {
                         canEvict: () => canEvictView(entry.id),
                         prepareEviction: (signal) => prepareViewEviction(entry.id, signal),
                         component: component<Record<string, never>>("view", entry, undefined, attach),
@@ -397,7 +398,7 @@ export function connectPlugins(
                         when: ({ activeTab }) => activeTab?.ownerId === owner,
                     });
                 } else {
-                    add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "secondary" }, { component: component<Record<string, never>>("view", entry), icon, canEvict: () => canEvictView(entry.id), prepareEviction: (signal) => prepareViewEviction(entry.id, signal) });
+                    add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "secondary", retention }, { component: component<Record<string, never>>("view", entry), icon, canEvict: () => canEvictView(entry.id), prepareEviction: (signal) => prepareViewEviction(entry.id, signal) });
                 }
             }
             for (const entry of c.editors ?? []) {

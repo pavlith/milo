@@ -82,18 +82,17 @@ test("visibility receives the effective location and blocks contextual move targ
     assert.deepEqual(layout(moveSidebarView(state, b.id, "secondary"), [view]).secondary, []);
 });
 
-test("view layout migrates existing collapse preferences, validates entries, and resets cleanly", () => {
-    const values = new Map([["milo.workbench.collapsedViews", JSON.stringify([a.id, "bad id", a.id, 42])]]);
+test("view layout validates collapse preferences and order, and resets cleanly", () => {
+    const values = new Map([["milo.workbench.viewLayout", JSON.stringify({ version: 1, collapsed: [a.id, "bad id", a.id, 42] })]]);
     const storage = {
         getItem: (key) => values.get(key) ?? null,
         setItem: (key, value) => values.set(key, value),
         removeItem: (key) => values.delete(key),
     };
-    const legacy = loadViewState(storage);
-    assert.deepEqual([...legacy.collapsed], [a.id]);
-    const state = selectSecondaryView(moveSidebarView(toggleViewState({ ...legacy, order: [b.id, a.id] }, b.id), b.id, "secondary"), b.id);
+    const initial = loadViewState(storage);
+    assert.deepEqual([...initial.collapsed], [a.id]);
+    const state = selectSecondaryView(moveSidebarView(toggleViewState({ ...initial, order: [b.id, a.id] }, b.id), b.id, "secondary"), b.id);
     saveViewState(storage, state);
-    assert.equal(values.has("milo.workbench.collapsedViews"), false);
     assert.deepEqual(loadViewState(storage), state);
 
     const key = "milo.workbench.viewLayout";

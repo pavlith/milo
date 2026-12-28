@@ -1,4 +1,4 @@
-<script lang="ts" generics="T extends Pick<Panel, 'id' | 'title' | 'icon' | 'toolbar'>">
+<script lang="ts" generics="T extends PanelTab">
     import type { Snippet } from 'svelte';
     import ContributionContent from '@pavlith/ide/presentation/contribution-content.svelte';
     import { horizontalScroll } from '@pavlith/ide/presentation/horizontal-scroll';
@@ -12,13 +12,16 @@
         DropdownMenuTrigger,
     } from '@milo-platform/ui/dropdown-menu';
     import * as Tabs from '@milo-platform/ui/tabs';
-    import type { Panel } from '@pavlith/ide/runtime/contributions';
     import { useWorkbenchPresentation } from '@pavlith/ide/presentation/context';
     const { translate: t } = useWorkbenchPresentation();
     import { useActions } from '@pavlith/ide/runtime/actions/context';
     import { actionIDs, paneAction } from '@pavlith/ide/runtime/actions/ids';
     import { ChevronDown, Maximize2, Minimize2, X } from '@lucide/svelte';
-    import { SvelteMap } from 'svelte/reactivity';
+    import { selectedPanel } from './layout-visibility';
+    import { surfaceKey, type Panel, type PanelTab } from '../../runtime/contributions.ts';
+    import PanelBody from './panel-body.svelte';
+    import SidebarActions from './sidebar-actions.svelte';
+    import ViewRefreshButton from '../../shared/components/view-refresh-button.svelte';
 
     let {
         panels,
@@ -32,7 +35,7 @@
         close,
     }: {
         panels: readonly T[];
-        selected?: T;
+        selected?: { id: string; owner?: string };
         select: (id: string) => void;
         open: boolean;
         maximized: boolean;
@@ -42,10 +45,14 @@
         close?: () => void;
     } = $props();
 
+    function hasProvider(entry: PanelTab): entry is Panel {
+        return 'component' in entry || 'load' in entry;
+    }
     const actions = useActions();
     const instanceId = $props.id();
-    const visited = new WeakSet<T>();
-    const toolbars = new SvelteMap<T, HTMLDivElement>();
+    // Reordering a mounted iframe reloads its document. Only reorder the tab strip.
+    const bodies = $derived(panels.toSorted((a, b) => a.id.localeCompare(b.id)));
+    const current = $derived(selectedPanel(panels, selected));
     let tabs = $state<HTMLDivElement>();
     let railWidth = $state(0);
     let tabsWidth = $state(0);
@@ -54,8 +61,7 @@
     let closeLabel = $derived($t('workbench.panel.close'));
 
     $effect(() => {
-        if (!open || !selected) return;
-        visited.add(selected);
+        if (!open || !current?.id) return;
         if (railWidth && tabsWidth > railWidth) {
             tabs?.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView({
                 block: 'nearest',
@@ -63,15 +69,10 @@
             });
         }
     });
-
-    function attachToolbar(node: HTMLDivElement, entry: T) {
-        toolbars.set(entry, node);
-        return { destroy: () => toolbars.delete(entry) };
-    }
 </script>
 
 <Tabs.Root
-    value={selected?.id ?? ''}
+    value={current?.id ?? ''}
     onValueChange={select}
     class="@container/output-panel h-full min-h-0 min-w-0 gap-0 overflow-hidden"
     aria-label={$t('workbench.panel')}
@@ -85,7 +86,7 @@
             >
                 <div class="w-max" bind:clientWidth={tabsWidth}>
                     <Tabs.List variant="line" class="h-7" aria-label={$t('workbench.panel')}>
-                        {#each panels as entry (entry)}
+                        {#each panels as entry (surfaceKey(entry))}
                             <Tabs.Trigger
                                 id={instanceId + entry.id}
                                 aria-controls={instanceId + entry.id + '-content'}
@@ -120,7 +121,7 @@
                         align="end"
                         class="max-h-64 max-w-[min(18rem,calc(100vw-1rem))] overflow-auto"
                     >
-                        {#each panels as entry (entry)}
+                        {#each panels as entry (surfaceKey(entry))}
                             <DropdownMenuItem onSelect={() => select(entry.id)}>
                                 {#if entry.icon}<entry.icon />{/if}
                                 <span class="truncate">{$t(entry.title)}</span>
@@ -130,6 +131,12 @@
                 </DropdownMenu>
             {/if}
         </div>
+        {#if open && current?.refresh}
+            <ViewRefreshButton refresh={current.refresh} title={current.title} />
+        {/if}
+        {#if open && current?.owner && current.actions?.length}
+            <SidebarActions title={$t(current.title)} items={[{ owner: current.owner, actions: current.actions }]} />
+        {/if}
         {@render extraActions?.()}
         <ShellAction
             label={maximizeLabel}
@@ -146,8 +153,8 @@
             <X />
         </ShellAction>
     </Toolbar>
-    {#each panels as entry (entry)}
-        {@const visible = open && selected === entry}
+    {#each bodies as entry (surfaceKey(entry))}
+        {@const visible = open && current?.id === entry.id}
         <div
             role="tabpanel"
             id={instanceId + entry.id + '-content'}
@@ -156,30 +163,15 @@
             class={['min-h-0 min-w-0 overflow-hidden', !visible && 'hidden']}
             inert={!visible}
         >
-            {#if visible || visited.has(entry)}
-                <div class="flex h-full min-h-0 flex-col">
-                    {#if entry.toolbar}
-                        <div
-                            use:attachToolbar={entry}
-                            hidden={!visible}
-                            class="milo-panel-toolbar-surface shrink-0 empty:hidden"
-                        ></div>
+            <PanelBody {entry} {visible}>
+                {#snippet children(toolbar)}
+                    {#if renderContent}
+                        {@render renderContent(entry, visible, toolbar)}
+                    {:else if hasProvider(entry)}
+                        <ContributionContent {entry} props={{ visible, toolbar }} />
                     {/if}
-                    <div class="min-h-0 flex-1 overflow-hidden">
-                        {#if renderContent}{@render renderContent(
-                                entry,
-                                visible,
-                                visible ? toolbars.get(entry) : undefined
-                            )}
-                        {:else if 'component' in entry || 'load' in entry}
-                            <ContributionContent
-                                entry={entry as unknown as Panel}
-                                props={{ visible, toolbar: visible ? toolbars.get(entry) : undefined }}
-                            />
-                        {/if}
-                    </div>
-                </div>
-            {/if}
+                {/snippet}
+            </PanelBody>
         </div>
     {/each}
 </Tabs.Root>

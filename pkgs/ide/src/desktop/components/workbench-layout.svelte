@@ -10,14 +10,12 @@
         secondaryPresentation,
         selectSecondaryView,
         sidebarLayout,
-        retainedActivities,
-        visitedActivities,
         retainedSecondaryViews,
         sidebarViewMenuSelector,
         type SidebarLocation,
     } from './sidebar-views.ts';
-    import { tick, untrack } from 'svelte';
-    import { planSurfaceEvictions, defaultSurfaceCachePolicy } from '../../runtime/shared/surface-cache.ts';
+    import { tick } from 'svelte';
+    import { primaryContainers } from './primary-containers.svelte';
     import LeftSidebar from '@pavlith/ide/desktop/components/left-sidebar.svelte';
     import EditorArea from '@pavlith/ide/desktop/components/editor-area/editor-area.svelte';
     import { focusActiveEditor } from '@pavlith/ide/desktop/components/editor-area/focus';
@@ -79,92 +77,10 @@
     let activity = $derived(selectedActivity(activities, selection));
     const firstWithViews = $derived(activities.find(({ id }) => sidebars.primary.has(id)));
     const primaryViews = $derived(activity ? (sidebars.primary.get(activity.id) ?? []) : []);
-    // Keep visited primary containers in their original DOM position. Moving an
-    // iframe to another parent would reload its sandboxed document.
-    // Contribution IDs are namespaced and unique across owners.
-    let visitedPrimary = $state.raw<ReadonlySet<string>>(new Set());
-    const lastUsed = new Map<string, number>();
-    let previousActive: string | undefined;
-    // Keyed each blocks move existing nodes when the input order changes.
-    // Keep mount order independent of the order of buttons in the activity bar.
-    const primaryContainers = $derived(retainedActivities(visitedPrimary, activities));
-    $effect(() => {
-        const available = activities.filter((entry) => sidebars.primary.has(entry.id));
-        const active = activity?.id;
-        const eligible = available.map((entry) => ({
-            id: entry.id,
-            views: sidebars.primary.get(entry.id) ?? [],
-            recreatable: (sidebars.primary.get(entry.id) ?? []).every(
-                (view) => view.kind !== 'custom' || (view.retention === 'recreatable' && !!view.canEvict && !!view.prepareEviction)
-            ),
-        }));
-        const keys = new Set(eligible.map(({ id }) => id));
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const canEvict = (entry: typeof eligible[number]) => {
-            try {
-                return entry.views.every((view) =>
-                    view.kind !== 'custom' || !view.canEvict || view.canEvict() === true
-                );
-            } catch {
-                return false;
-            }
-        };
-        const lifetime = new AbortController();
-        const prune = async () => {
-            const now = Date.now();
-            const current = untrack(() => visitedPrimary);
-            const retained = visitedActivities(current, available, activity);
-            const next = new Set(retained);
-            for (const key of lastUsed.keys()) if (!keys.has(key)) lastUsed.delete(key);
-            if (previousActive && previousActive !== active) lastUsed.set(previousActive, now);
-            previousActive = active;
-            if (active && keys.has(active)) lastUsed.set(active, now);
-            if (current !== retained) visitedPrimary = retained;
-            const cached = eligible.filter(({ id }) => next.has(id)).map((entry) => ({
-                ...entry, active: entry.id === active, lastUsedAt: lastUsed.get(entry.id) ?? now,
-                protected: entry.id === active || !entry.recreatable || !canEvict(entry),
-            }));
-            for (const id of planSurfaceEvictions(cached, now)) {
-                const candidate = cached.find((entry) => entry.id === id);
-                if (lifetime.signal.aborted) return;
-                if (!candidate || !canEvict(candidate)) continue;
-                const attempt = new AbortController();
-                const signal = AbortSignal.any([lifetime.signal, attempt.signal, AbortSignal.timeout(2000)]);
-                const deadline = performance.now() + 2000;
-                const preparations = candidate.views.flatMap((view) =>
-                    view.kind === 'custom' && view.prepareEviction ? [view.prepareEviction] : []);
-                let ready = false;
-                try {
-                    ready = await Promise.race([
-                        Promise.all(preparations.map(async (prepare) => {
-                            if (signal.aborted || await prepare(signal) !== true) attempt.abort();
-                        })).then(() => !signal.aborted),
-                        new Promise<boolean>((resolve) => signal.addEventListener('abort', () => resolve(false), { once: true })),
-                    ]);
-                } catch { /* Fail closed. */ }
-                if (lifetime.signal.aborted) return;
-                if (!ready || signal.aborted || performance.now() >= deadline || !canEvict(candidate) ||
-                    untrack(() => activity?.id === id)) {
-                    attempt.abort();
-                    if (import.meta.env.DEV) console.debug('Sidebar eviction failed');
-                    continue;
-                }
-                if (import.meta.env.DEV) console.debug('Sidebar evicted');
-                next.delete(id);
-                lastUsed.delete(id);
-                // Commit each successful eviction before awaiting another surface.
-                visitedPrimary = new Set(next);
-                await tick();
-                if (lifetime.signal.aborted) return;
-            }
-            if (lifetime.signal.aborted) return;
-            const deadlines = cached.filter((entry) => next.has(entry.id) && !entry.active && entry.recreatable)
-                .map((entry) => entry.lastUsedAt + defaultSurfaceCachePolicy.idleTimeoutMs);
-            if (deadlines.length) timer = setTimeout(prune, Math.max(30_000, Math.min(...deadlines) - now));
-        };
-        prune();
-        return () => { lifetime.abort(); clearTimeout(timer); };
-    });
+    const containers = primaryContainers(
+        () => activities.filter(entry => sidebars.primary.has(entry.id)),
+        () => activity
+    );
     const secondaryViews = $derived(sidebars.secondary);
     // A contextual inspector may disappear while its editor is inactive.
     // Keep its existing pane hidden until the contribution is actually removed.
@@ -400,7 +316,7 @@
 {#snippet renderRegion(id: string)}
     {#if id === 'primary-sidebar'}
         <div id={sidebarId('primary')} data-region="primary" class="bg-sidebar h-full min-h-0 overflow-hidden">
-            {#each primaryContainers as entry (entry.id)}
+            {#each containers() as entry (entry.id)}
                 {@const active = activity?.id === entry.id}
                 <div class="h-full min-h-0 overflow-hidden" style:display={active ? undefined : 'none'} inert={!active || !primaryOpen} aria-hidden={!active || !primaryOpen}>
                     <SidebarPart

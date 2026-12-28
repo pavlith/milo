@@ -12,7 +12,6 @@
         loadContributionSelection,
         panelStorageKey,
         saveContributionSelection,
-        selectedPanel,
         type ContributionSelection,
     } from "@pavlith/ide/desktop/components/layout-visibility";
     import ContributionContent from "@pavlith/ide/presentation/contribution-content.svelte";
@@ -112,7 +111,6 @@
     provideSystemState(system);
     const { settings } = system;
     const { activities, views, menus: menu, headerActions, panels, statusItems, activeDialog } = contributions;
-    let panelView = $derived(selectedPanel($panels, panelPreference));
     function setPanelPreference(entry?: ContributionSelection) {
         panelPreference = entry && { id: entry.id, owner: entry.owner };
         saveContributionSelection(panelStorageKey, panelPreference, preferences);
@@ -329,7 +327,7 @@
     {#snippet children()}
     <WorkbenchLayout bind:this={layout} activities={$activities} views={$views} {manager} {editor} {choices}>
         {#snippet panel(open, maximized)}
-            <SystemPanel panels={$panels} selected={panelView} select={selectPanel} {open} {maximized} />
+            <SystemPanel panels={$panels} selected={panelPreference} select={selectPanel} {open} {maximized} />
         {/snippet}
     </WorkbenchLayout>
     {/snippet}

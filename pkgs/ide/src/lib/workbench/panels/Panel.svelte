@@ -3,7 +3,7 @@
     import NotificationPane from './NotificationPane.svelte';
     import Output from './Output.svelte';
     import Problems from './Problems.svelte';
-    import { Button } from '@milo-platform/ui/button';
+    import ShellAction from '../../../shared/components/shell-action.svelte';
     import { Trash2 } from '@lucide/svelte';
     import ContributionContent from '../../../shared/components/contribution-content.svelte';
     import type { WorkbenchState } from '../state.svelte';
@@ -22,12 +22,11 @@
             : []),
         ...$panels,
     ]);
-    function panelID(id: string) {
-        const entry = $panels.find(entry => entry.id === id);
-        return entry ? bench.extensions.viewID(entry) : id;
-    }
+    const aliases = $derived(new Map($panels.map(entry => [entry.id, bench.extensions.viewID(entry)])));
+    const panelID = (id: string) => aliases.get(id) ?? id;
+    const selected = $derived(tabs.find(tab => panelID(tab.id) === bench.panelTab));
     $effect(() => {
-        if (!tabs.some((item) => panelID(item.id) === bench.panelTab)) {
+        if (!selected) {
             if (tabs.length) bench.panelTab = panelID(tabs[0].id);
             else bench.panel = false;
         }
@@ -36,35 +35,32 @@
 
 <BottomPanel
     panels={tabs}
-    selected={tabs.find((tab) => panelID(tab.id) === bench.panelTab)}
+    {selected}
     select={(id) => bench.showPanel(panelID(id))}
-    open={bench.panel}
+    open={bench.panel && bench.layout.mode === 'normal'}
     maximized={bench.maximized}
     maximize={() => bench.api.panel.toggleMaximize()}
     close={() => bench.api.panel.close()}
 >
     {#snippet extraActions()}
         {#if bench.panelTab === 'Notifications' || bench.panelTab === 'Output'}
-            <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={t('toolbar.clearAll')}
+            <ShellAction
+                label={t('toolbar.clearAll')}
                 onclick={() => bench.api.panel.runToolbarAction('clear')}
             >
                 <Trash2 />
-            </Button>
+            </ShellAction>
         {/if}
     {/snippet}
     {#snippet renderContent(tab, visible, toolbar)}
-        {@const view = $panels.find(entry => entry.id === tab.id)}
-        {#if view}
-            <ContributionContent entry={view} props={{ visible, toolbar }} />
+        {#if 'owner' in tab}
+            <ContributionContent entry={tab} props={{ visible, toolbar }} />
         {:else}
             <div class="space-y-1 px-3 py-2 font-mono">
                 {#if tab.id === 'Problems'}
-                    <Problems {bench} />
+                    <Problems {bench} {visible} />
                 {:else if tab.id === 'Output'}
-                    <Output lines={bench.output} />
+                    <Output lines={visible ? bench.output : []} />
                 {:else if tab.id === 'Notifications'}
                     <NotificationPane {bench} />
                 {/if}

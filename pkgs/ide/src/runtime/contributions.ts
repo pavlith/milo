@@ -4,6 +4,7 @@ import type { EditorManager } from "./editors/manager.ts";
 import type { EditorTab } from "./editors/model.ts";
 import { EditorRegistry, type EditorRegistration } from "./editors/registry.ts";
 import type { DisplayText } from "./model/text.ts";
+import type { SurfaceRetention } from "./shared/surface-cache.ts";
 import type { ViewRefresh } from "./shared/view-refresh.ts";
 import { createContributedDialog, type ContributedDialog } from "./shared/contributed-dialog.ts";
 import { MenuRegistry, type MenuRegistration } from "./menu.ts";
@@ -85,16 +86,13 @@ type ViewPlacement =
       }
     | { region: "overlay"; activity?: never; movable?: never };
 
-export type ComponentView = ViewEntry & {
+interface SurfaceOptions extends SurfaceRetention, Pick<ViewEntry, "actions"> {
+    refresh?: ViewRefresh;
+}
+
+export type ComponentView = ViewEntry & SurfaceOptions & {
     kind: "custom";
     action?: never;
-    refresh?: ViewRefresh;
-    /** Opt in only when all local state can be restored after unmount. */
-    retention?: "persistent" | "recreatable";
-    /** Optional synchronous veto checked immediately before eviction. */
-    canEvict?: () => boolean;
-    /** Prepare a recreatable view for disposal; false or rejection vetoes eviction. */
-    prepareEviction?: (signal: AbortSignal) => Promise<boolean>;
     /** Fill available sidebar height when expanded (e.g. a chat transcript). */
     fill?: boolean;
 } & ViewPlacement & ViewProvider;
@@ -137,9 +135,12 @@ export type MobileDestination = Labeled & {
 
 export type PanelProps = { visible: boolean; toolbar?: HTMLDivElement };
 
-export type Panel = Labeled & {
+export interface PanelTab extends Omit<Labeled, "owner">, SurfaceOptions {
+    owner?: string;
     toolbar?: boolean;
-} & ContributionComponent<PanelProps>;
+}
+
+export type Panel = PanelTab & Entry & ContributionComponent<PanelProps>;
 
 export interface EditorStatus {
     title: DisplayText;
@@ -215,6 +216,14 @@ interface Handle {
     release: () => void;
 }
 
+// Preserve the key across metadata updates, but replace it on re-registration
+// even when removal and addition are batched into one render.
+const registrations = new WeakMap<object, string>();
+let generation = 0;
+export function surfaceKey(entry: { id: string; owner?: string }) {
+    return registrations.get(entry) ?? JSON.stringify([entry.owner, entry.id]);
+}
+
 function orderedRegistry<T extends Entry>(compareTies = (_a: T, _b: T) => 0) {
     const entries = new Map<string, { value: T }>();
     const { subscribe, set } = writable<readonly T[]>([]);
@@ -229,7 +238,9 @@ function orderedRegistry<T extends Entry>(compareTies = (_a: T, _b: T) => 0) {
         update(definition: T) {
             const entry = entries.get(definition.id);
             if (!entry || entry.value.owner !== definition.owner) return false;
+            const previous = entry.value;
             entry.value = Object.freeze({ ...definition });
+            registrations.set(entry.value, registrations.get(previous)!);
             publish();
             return true;
         },
@@ -237,6 +248,7 @@ function orderedRegistry<T extends Entry>(compareTies = (_a: T, _b: T) => 0) {
             if (entries.has(definition.id))
                 throw new Error(`Duplicate contribution ID: ${definition.id}`);
             const entry = { value: Object.freeze({ ...definition }) };
+            registrations.set(entry.value, JSON.stringify([definition.owner, definition.id, ++generation]));
             entries.set(definition.id, entry);
             publish();
             return () => {

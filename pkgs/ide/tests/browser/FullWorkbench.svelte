@@ -14,6 +14,7 @@
     onDestroy(() => {
         void bench.disposeRegistrations();
     });
+    const loadPanel = async () => ({ default: RetainedView });
     bench.runtime.contributions.activate('fixture', (add) => {
         add('activity', { id: 'fixture.activity', title: 'Direct' }, {});
         add(
@@ -61,8 +62,13 @@
         );
         add(
             'panel',
-            { id: 'fixture.panel', title: 'Direct panel' },
-            { load: async () => ({ default: RetainedView }) }
+            { id: 'fixture.panel', title: 'Direct panel', toolbar: true },
+            { load: loadPanel }
+        );
+        add(
+            'panel',
+            { id: 'fixture.idle', title: 'Idle panel', retention: 'recreatable' },
+            { component: RetainedView, canEvict: () => true, prepareEviction: async () => true }
         );
         add('statusItem', { id: 'fixture.status', title: 'Direct status' }, { component: RetainedView });
     });
@@ -84,6 +90,10 @@
     >
         Update view
     </button>
+    <button onclick={() => bench.runtime.contributions.update('fixture', 'panel',
+        { id: 'fixture.panel', title: 'Updated panel', order: -10, toolbar: true },
+        { load: loadPanel })}>Update panel</button>
+    <button onclick={() => bench.showPanel('fixture.panel')}>Show panel</button>
     <button onclick={() => bench.api.panel.add({ id: 'OtherPanel', title: 'Other panel', component: RetainedView })}>Add other panel</button>
     <button onclick={() => bench.runtime.contributions.removeOwner('fixture')}>
         Dispose direct owner

@@ -13,7 +13,6 @@ export interface ViewState {
 }
 
 const storageKey = "milo.workbench.viewLayout";
-const legacyCollapseKey = "milo.workbench.collapsedViews";
 
 export function defaultViewState(): ViewState {
     return { collapsed: new Set(), order: [], secondary: new Set() };
@@ -27,10 +26,7 @@ function viewIDs(value: unknown): string[] {
 export function loadViewState(storage: PreferenceStorage): ViewState {
     try {
         const saved = storage.getItem(storageKey);
-        if (saved === null) {
-            const collapsed: unknown = JSON.parse(storage.getItem(legacyCollapseKey) ?? "null");
-            return { ...defaultViewState(), collapsed: new Set(viewIDs(collapsed)) };
-        }
+        if (saved === null) return defaultViewState();
         const data: unknown = JSON.parse(saved);
         if (data && typeof data === "object" && "version" in data && data.version === 1) {
             return {
@@ -49,7 +45,6 @@ export function loadViewState(storage: PreferenceStorage): ViewState {
 
 export function saveViewState(storage: PreferenceStorage, state: ViewState) {
     try {
-        storage.removeItem(legacyCollapseKey);
         if (state.collapsed.size || state.order.length || state.secondary.size || state.secondaryTarget) {
             storage.setItem(storageKey, JSON.stringify({
                 version: 1,

@@ -1,9 +1,10 @@
 <script lang="ts">
-    import { untrack, type Snippet } from "svelte";
+    import { type Snippet } from "svelte";
     import { ChevronDown, ChevronRight } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
     import { SidebarHeader } from "@milo-platform/ui/sidebar";
-    import { useWorkbenchPresentation, providePaneVisibility } from "../../shared/components/context.ts";
+    import { useSurface } from "../../shared/components/surface.svelte";
+    import { useWorkbenchPresentation } from "../../shared/components/context.ts";
     import ContributionContent from "../../shared/components/contribution-content.svelte";
     import type { ComponentView } from "../../runtime/contributions.ts";
 
@@ -22,11 +23,7 @@
     const bodyId = $props.id();
     const fill = $derived(!hasHeader || !!view.fill);
     const contentProps = {};
-    providePaneVisibility(() => open && expanded && !hidden);
-    let mounted = $state(untrack(() => expanded && open));
-    $effect(() => {
-        if (open && expanded) mounted = true;
-    });
+    const mounted = useSurface(() => view, () => open && expanded && !hidden);
 </script>
 
 <section {hidden} style:order={order} inert={hidden || !open} aria-hidden={hidden || !open} aria-label={$t(view.title)} class={["min-w-0", fill && expanded && "flex min-h-0 flex-1 flex-col"]}>
@@ -43,6 +40,6 @@
         </SidebarHeader>
     {/if}
     <div id={bodyId} hidden={!expanded} inert={!expanded} aria-hidden={!expanded} class={expanded && fill ? "flex min-h-0 flex-1 flex-col" : undefined}>
-        {#if mounted}<ContributionContent entry={view} props={contentProps} />{/if}
+        {#if mounted()}<ContributionContent entry={view} props={contentProps} />{/if}
     </div>
 </section>

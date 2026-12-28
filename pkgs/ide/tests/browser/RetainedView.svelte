@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { usePaneVisibility } from '../../src/shared/components/context';
+    const paneVisible = usePaneVisibility();
     let {
         visible,
         toolbar,
@@ -11,4 +13,4 @@
     let value = $state('');
 </script>
 
-<input aria-label="View draft" bind:value />
+<input data-visible={paneVisible?.()} data-toolbar={!!toolbar} aria-label="View draft" bind:value />

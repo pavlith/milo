@@ -37,6 +37,27 @@ started Vite server on both warm and forced cold starts using temporary profiles
 The cold start included six packaged plugins. The previous module import failure
 did not recur. The full Wails dev launcher remains unverified.
 
+## PANEL01–PANEL12 — Shared Workbench surfaces
+
+The Desktop and standalone hosts share registration keys, primary container
+retention, pane visibility and guarded eviction. Panel bodies keep mount order
+independent of tab order and own their toolbar targets. The panel reuses sidebar
+action and refresh controls, the contribution loader and the existing layout
+and selection preferences. Secondary plugin views honor declared retention.
+See [Surface lifetime](../../WORKBENCH.md#surface-lifetime).
+
+The existing opt-in move between sidebars remains available. Moving to or from
+the bottom panel is deferred. Its provider props and toolbar ownership differ,
+and changing a sandboxed iframe's parent reloads the document. Safe relocation
+requires an explicit state handoff or a stable shared mounting point.
+
+Linux checks passed for the IDE and frontend, 99 IDE tests, 486 frontend tests,
+18 Chromium scenarios, localization, Go plugin host tests, the IDE build and
+isolated package acceptance. A narrow-window rerun exercised overflow selection.
+The X11 development binary reached readiness through Vite with a temporary
+profile and six plugin packages. Native frame-by-frame checks and CPU and
+memory comparisons remain open.
+
 ## Current handoff — IDE25 consolidation and release hardening
 
 Baseline: `acf56bf8` on `dev`, refreshed before editing with a clean tree.

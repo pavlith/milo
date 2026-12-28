@@ -2,11 +2,12 @@
     import type { WorkbenchState } from '../state.svelte';
     import { CircleX, TriangleAlert, Info } from '@lucide/svelte';
     import { Input } from '@milo-platform/ui/input';
-    let { bench }: { bench: WorkbenchState } = $props();
+    let { bench, visible }: { bench: WorkbenchState; visible: boolean } = $props();
     let filter = $state('');
     const icons = { error: CircleX, warning: TriangleAlert, info: Info };
     const groups = $derived.by(() => {
         const result = new Map<string, typeof bench.problems>();
+        if (!visible) return result;
         const text = filter.toLowerCase();
         for (const issue of bench.problems) {
             if (![issue.message, issue.path, issue.severity].some((s) => s.toLowerCase().includes(text)))
