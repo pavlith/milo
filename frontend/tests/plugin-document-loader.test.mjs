@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createDocumentLoader } from "../src/lib/modules/plugins/document-loader.ts";
+import { createDocumentLoader, scheduleDocumentPreload } from "../src/lib/modules/plugins/document-loader.ts";
 
 test("document loader shares concurrent and completed reads within an activation", async () => {
     let calls = 0;
@@ -19,4 +19,24 @@ test("failed reads can retry and separate activations do not share documents", a
     await assert.rejects(load(), /failed/);
     assert.equal(await load(), "2");
     assert.equal(await createDocumentLoader(source)(), "3");
+});
+
+test("cancelled preload does not fetch a document", async () => {
+    let calls = 0;
+    const controller = new AbortController();
+    scheduleDocumentPreload(async () => { calls++; return ""; }, controller.signal, 0);
+    controller.abort();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(calls, 0);
+});
+
+test("preload warms the existing activation cache", async () => {
+    let calls = 0;
+    let complete;
+    const done = new Promise(resolve => { complete = resolve; });
+    const load = createDocumentLoader(async () => { calls++; complete(); return "html"; });
+    scheduleDocumentPreload(load, new AbortController().signal, 0);
+    await done;
+    assert.equal(await load(), "html");
+    assert.equal(calls, 1);
 });
