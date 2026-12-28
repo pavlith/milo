@@ -56,6 +56,7 @@
 
     let frame = $state<HTMLIFrameElement>();
     let srcdoc = $state<string>();
+    let documentReady = $state(false);
     type Failure = "document" | "navigation";
     let failed = $state<Failure>();
     let statusWidth = $state<number>();
@@ -76,6 +77,7 @@
         failed = undefined;
         statusWidth = undefined;
         srcdoc = undefined;
+        documentReady = false;
         const lifetime = new AbortController();
         const nonce = Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) =>
             byte.toString(16).padStart(2, "0")
@@ -317,6 +319,7 @@
             if (lifetime.signal.aborted) return;
             loads++;
             if (loads > 1) fail("navigation");
+            else documentReady = true;
         };
         window.addEventListener("message", connect);
         onFrameLoad = loaded;
@@ -338,7 +341,11 @@
         void documentSource()
             .then((html) => {
                 if (lifetime.signal.aborted) return;
-                srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="milo-bridge" content="${nonce}">${html}`;
+                const initial = appearance();
+                const background = getComputedStyle(root).getPropertyValue(surface.kind === "view" ? "--sidebar" : "--background").trim();
+                const safeBackground = CSS.supports("color", background) && !/[<>{};]/.test(background)
+                    ? background : initial.theme === "dark" ? "#18181b" : "#ffffff";
+                srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="milo-bridge" content="${nonce}"><style>html{color-scheme:${initial.theme};background-color:${safeBackground}}</style>${html}`;
                 // Static legacy frontends may never connect. Diagnose a missing
                 // handshake without imposing a new mandatory SDK requirement.
                 handshakeTimer = setTimeout(() => {
@@ -368,10 +375,12 @@
         {srcdoc}
         sandbox="allow-scripts allow-forms"
         referrerpolicy="no-referrer"
+        style:visibility={documentReady ? undefined : "hidden"}
         style:inline-size={statusWidth === undefined ? undefined : statusWidth + "px"}
         inert={statusWidth === 0}
         class={[
             "border-0",
+            surface.kind === "view" ? "bg-sidebar" : "bg-background",
             surface.kind === "view" && "min-h-40 flex-1",
             surface.kind === "statusItem" ? "h-5 w-28" : "w-full",
             (surface.kind === "editor" || surface.kind === "panel" || surface.kind === "settings" || surface.kind === "dialog") && "h-full min-h-0",
