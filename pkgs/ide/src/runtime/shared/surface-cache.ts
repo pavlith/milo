@@ -30,7 +30,8 @@ export function planSurfaceEvictions(
         surface.recreatable && !surface.protected && Number.isFinite(surface.lastUsedAt)
     ).sort((a, b) => a.lastUsedAt - b.lastUsedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const evicted: string[] = [];
-    let remaining = inactive.length;
+    // Persistent views do not compete for the recreatable cache budget.
+    let remaining = inactive.filter(surface => surface.recreatable).length;
     for (const surface of candidates) {
         if (now - surface.lastUsedAt >= policy.idleTimeoutMs ||
             remaining > policy.maxInactiveSurfaces) {

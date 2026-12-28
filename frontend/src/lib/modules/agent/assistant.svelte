@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { usePaneVisibility } from "@pavlith/ide/presentation/context";
     import { onDestroy, onMount, tick, untrack } from "svelte";
     import { get } from "svelte/store";
     import { chatHistory, historyVisible, type ChatSnapshot } from "./chat-history";
@@ -367,6 +368,13 @@
     }
 
     restore(chatHistory.read(chatId));
+    const visible = usePaneVisibility();
+    $effect(() => {
+        if (visible && !visible()) return;
+        now = Date.now();
+        const timer = setInterval(() => { now = Date.now(); }, 60_000);
+        return () => clearInterval(timer);
+    });
     onMount(() => {
         const unregisterNewChat = registry.actions.register({
             id: agentNewChatID,
@@ -381,10 +389,8 @@
         void refreshAudio().catch(() => {});
         let mounted = true;
         void agentAPI.localAPI().then(local => { if (mounted) localModel = local; }).catch(() => {});
-        const timer = setInterval(() => { now = Date.now(); }, 60_000);
         return () => {
             mounted = false;
-            clearInterval(timer);
             unregisterNewChat();
         };
     });

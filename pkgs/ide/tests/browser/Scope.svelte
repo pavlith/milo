@@ -1,11 +1,12 @@
 <script lang="ts">
+    import { untrack } from 'svelte';
     import { provideUIStyleScope } from '@milo-platform/ui/style-scope';
     import { themeColorsStyle } from '@milo-platform/theme/resolver';
     import Modal from '../../src/lib/components/overlay/Modal.svelte';
     import * as Menu from '@milo-platform/ui/context-menu';
     import { Button } from '@milo-platform/ui/button';
     let { name, initial }: { name: string; initial: 'dark' | 'light' } = $props();
-    let mode = $state(initial);
+    let mode = $state(untrack(() => initial));
     let open = $state(false);
     let density = $state<'compact' | 'comfortable'>('compact');
     const variables = $derived(themeColorsStyle({ mode }));

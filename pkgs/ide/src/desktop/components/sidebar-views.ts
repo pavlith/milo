@@ -101,6 +101,34 @@ export function sidebarLayout(
     return { primary, secondary, moves };
 }
 
+/** Preserve DOM order across activity reorder, collapse and registry updates. */
+export function visitedActivities(
+    previous: ReadonlySet<string>,
+    activities: readonly Activity[],
+    active?: Activity
+): ReadonlySet<string> {
+    const registered = new Set(activities.map(entry => entry.id));
+    const next = new Set([...previous].filter(id => registered.has(id)));
+    if (active && registered.has(active.id)) next.add(active.id);
+    return next.size === previous.size && [...next].every(id => previous.has(id)) ? previous : next;
+}
+
+export function retainedActivities(visited: ReadonlySet<string>, activities: readonly Activity[]) {
+    const byId = new Map(activities.map(entry => [entry.id, entry]));
+    return [...visited].flatMap(id => {
+        const entry = byId.get(id);
+        return entry ? [entry] : [];
+    });
+}
+
+export function retainedSecondaryViews(registered: readonly ViewDescriptor[], available: readonly ViewDescriptor[]) {
+    return [
+        ...available,
+        ...registered.filter(view => view.kind === 'custom' && view.region === 'secondary' &&
+            !available.includes(view)),
+    ];
+}
+
 export function activitySecondaryView(activity: Activity, views: readonly ViewDescriptor[]) {
     if (!activity.secondaryView) return undefined;
     return views.find(({ id, owner }) => id === activity.secondaryView && owner === activity.owner);

@@ -10,6 +10,7 @@
 
     let {
         activities = [],
+        sidebarId,
         children,
         isSelected = () => false,
         locationFor = () => undefined,
@@ -17,6 +18,7 @@
         select = () => {},
     }: {
         activities?: readonly Activity[];
+        sidebarId?: (location: SidebarLocation) => string;
         children?: Snippet;
         isSelected?: (activity: Activity) => boolean;
         locationFor?: (activity: Activity) => SidebarLocation | undefined;
@@ -57,12 +59,19 @@
             isActive={open}
             aria-current={selected ? 'true' : undefined}
             aria-expanded={location ? open : undefined}
-            aria-controls={location}
+            aria-controls={location && sidebarId?.(location)}
             aria-haspopup={ref ? 'dialog' : undefined}
             aria-label={label}
             tooltipContent={label}
             disabled={ref && actionDisabled(ref, activity.owner)}
-            onclick={() => select(activity)}
+            onfocus={(event) => {
+                if (event.currentTarget.matches(':focus-visible')) warm(activity);
+            }}
+            onblur={cancelWarmup}
+            onclick={() => {
+                cancelWarmup();
+                select(activity);
+            }}
         >
             <Icon class="size-activity-icon" aria-hidden="true" />
         </Sidebar.MenuButton>

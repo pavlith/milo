@@ -3,16 +3,17 @@
     import { ChevronDown, ChevronRight } from "@lucide/svelte";
     import { Button } from "@milo-platform/ui/button";
     import { SidebarHeader } from "@milo-platform/ui/sidebar";
-    import { useWorkbenchPresentation } from "../../shared/components/context.ts";
+    import { useWorkbenchPresentation, providePaneVisibility } from "../../shared/components/context.ts";
     import ContributionContent from "../../shared/components/contribution-content.svelte";
     import type { ComponentView } from "../../runtime/contributions.ts";
 
-    let { view, hasHeader, expanded, open, hidden, toggle, actions }: {
+    let { view, hasHeader, expanded, open, hidden, order, toggle, actions }: {
         view: ComponentView;
         hasHeader: boolean;
         expanded: boolean;
         open: boolean;
         hidden?: boolean;
+        order: number;
         toggle: () => void;
         actions: Snippet;
     } = $props();
@@ -20,13 +21,15 @@
     const { translate: t } = useWorkbenchPresentation();
     const bodyId = $props.id();
     const fill = $derived(!hasHeader || !!view.fill);
+    const contentProps = {};
+    providePaneVisibility(() => open && expanded && !hidden);
     let mounted = $state(untrack(() => expanded && open));
     $effect(() => {
         if (open && expanded) mounted = true;
     });
 </script>
 
-<section {hidden} aria-label={$t(view.title)} class={["min-w-0", fill && expanded && "flex min-h-0 flex-1 flex-col"]}>
+<section {hidden} style:order={order} inert={hidden || !open} aria-hidden={hidden || !open} aria-label={$t(view.title)} class={["min-w-0", fill && expanded && "flex min-h-0 flex-1 flex-col"]}>
     {#if hasHeader}
         <SidebarHeader nested divider="start" {actions}>
             {#snippet heading()}
@@ -39,7 +42,7 @@
             {/snippet}
         </SidebarHeader>
     {/if}
-    <div id={bodyId} hidden={!expanded} class={expanded && fill ? "flex min-h-0 flex-1 flex-col" : undefined}>
-        {#if mounted}<ContributionContent entry={view} props={{}} />{/if}
+    <div id={bodyId} hidden={!expanded} inert={!expanded} aria-hidden={!expanded} class={expanded && fill ? "flex min-h-0 flex-1 flex-col" : undefined}>
+        {#if mounted}<ContributionContent entry={view} props={contentProps} />{/if}
     </div>
 </section>

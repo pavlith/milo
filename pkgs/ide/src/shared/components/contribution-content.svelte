@@ -1,6 +1,7 @@
 <script module lang="ts">
     // Weak keys allow removed contributions to be collected; failed loads remain retryable.
     const loaded = new WeakMap<object, unknown>();
+    const loadingModules = new WeakMap<object, Promise<unknown>>();
 </script>
 
 <script lang="ts" generics="Props extends Record<string, unknown>">
@@ -19,10 +20,14 @@
         void attempt;
         const load = loading;
         if (!load || cached) return undefined;
-        return Promise.resolve().then(load).then((module) => {
+        const current = loadingModules.get(load);
+        if (current) return current as ReturnType<typeof load>;
+        const request = Promise.resolve().then(load).then((module) => {
             loaded.set(load, module);
             return module;
-        });
+        }).finally(() => loadingModules.delete(load));
+        loadingModules.set(load, request);
+        return request;
     });
 </script>
 

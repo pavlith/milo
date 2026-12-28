@@ -139,6 +139,17 @@ test('standalone renders direct runtime contributions, shares sidebar navigation
     const primary = first.locator('[data-layout-region="primary-sidebar"]');
     await first.getByRole('button', { name: 'Direct', exact: true }).click();
     await primary.getByRole('textbox').fill('Direct draft');
+    // Moving a keyed node recreates its browsing context even when the element is reused.
+    const input = primary.getByRole('textbox');
+    await input.evaluate(element => {
+        const frame = document.createElement('iframe');
+        frame.title = 'Retained surface';
+        frame.srcdoc = '<input aria-label="Surface draft">';
+        element.after(frame);
+    });
+    const retained = primary.frameLocator('iframe[title="Retained surface"]').getByRole('textbox');
+    await retained.fill('Retained surface draft');
+    const width = (await primary.boundingBox())!.width;
     await expect(second.getByRole('button', { name: 'Direct', exact: true })).toHaveAttribute(
         'aria-expanded',
         'false'
@@ -161,7 +172,13 @@ test('standalone renders direct runtime contributions, shares sidebar navigation
     await expect(primary.getByRole('heading', { name: 'Extension after', exact: true })).toBeVisible();
     await expect(second.getByRole('button', { name: 'Extension before', exact: true })).toBeVisible();
     await first.getByRole('button', { name: 'Direct', exact: true }).click();
-    await expect(primary.getByRole('textbox')).toBeVisible();
+    await expect(primary.getByRole('textbox')).toHaveValue('Direct draft');
+    await expect(retained).toHaveValue('Retained surface draft');
+    expect((await primary.boundingBox())!.width).toBe(width);
+    await first.getByRole('button', { name: 'Direct', exact: true }).click();
+    await expect(primary).toBeHidden();
+    await first.getByRole('button', { name: 'Direct', exact: true }).click();
+    await expect(retained).toHaveValue('Retained surface draft');
     await fixture.getByRole('button', { name: 'Dispose direct owner', exact: true }).click();
     await expect(first.getByRole('button', { name: 'Direct', exact: true })).toHaveCount(0);
     await expect(first.locator('[data-region="footer"]').getByRole('textbox')).toHaveCount(0);

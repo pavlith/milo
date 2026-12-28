@@ -5,6 +5,7 @@
     import { openResourceReference } from "@milo-platform/plugin-ui/integrations";
     import { parseResourceRef } from "@milo-platform/plugin-ui/resource";
     import { knowledgeResources } from "../graph/resources";
+    import { usePaneVisibility } from "@pavlith/ide/presentation/context";
     import { untrack } from "svelte";
     import { Database, Archive, Folder, Pencil, Trash2 } from "@lucide/svelte";
     import {
@@ -40,7 +41,9 @@
         moveGroup = $state(""),
         deleting = $state(false),
         updating = $state(false);
+    const paneVisible = usePaneVisibility();
     $effect(() => {
+        if (paneVisible && !paneVisible()) return;
         $catalogRevision;
         const lifetime = new AbortController();
         busy = true;

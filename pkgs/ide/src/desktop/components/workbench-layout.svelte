@@ -10,6 +10,9 @@
         secondaryPresentation,
         selectSecondaryView,
         sidebarLayout,
+        retainedActivities,
+        visitedActivities,
+        retainedSecondaryViews,
         sidebarViewMenuSelector,
         type SidebarLocation,
     } from './sidebar-views.ts';
@@ -78,22 +81,21 @@
     const primaryViews = $derived(activity ? (sidebars.primary.get(activity.id) ?? []) : []);
     // Keep visited primary containers in their original DOM position. Moving an
     // iframe to another parent would reload its sandboxed document.
-    const activityKey = (entry: Activity) => JSON.stringify([entry.owner, entry.id]);
+    // Contribution IDs are namespaced and unique across owners.
     let visitedPrimary = $state.raw<ReadonlySet<string>>(new Set());
     const lastUsed = new Map<string, number>();
     let previousActive: string | undefined;
-    const primaryContainers = $derived(activities.filter((entry) =>
-        sidebars.primary.has(entry.id) &&
-        (visitedPrimary.has(activityKey(entry)) || (activity && activityKey(activity) === activityKey(entry)))
-    ));
+    // Keyed each blocks move existing nodes when the input order changes.
+    // Keep mount order independent of the order of buttons in the activity bar.
+    const primaryContainers = $derived(retainedActivities(visitedPrimary, activities));
     $effect(() => {
         const available = activities.filter((entry) => sidebars.primary.has(entry.id));
-        const active = activity ? activityKey(activity) : undefined;
+        const active = activity?.id;
         const eligible = available.map((entry) => ({
-            id: activityKey(entry),
+            id: entry.id,
             views: sidebars.primary.get(entry.id) ?? [],
             recreatable: (sidebars.primary.get(entry.id) ?? []).every(
-                (view) => view.kind !== 'custom' || view.retention === 'recreatable'
+                (view) => view.kind !== 'custom' || (view.retention === 'recreatable' && !!view.canEvict && !!view.prepareEviction)
             ),
         }));
         const keys = new Set(eligible.map(({ id }) => id));
@@ -111,15 +113,13 @@
         const prune = async () => {
             const now = Date.now();
             const current = untrack(() => visitedPrimary);
-            const next = new Set([...current].filter((key) => keys.has(key)));
+            const retained = visitedActivities(current, available, activity);
+            const next = new Set(retained);
             for (const key of lastUsed.keys()) if (!keys.has(key)) lastUsed.delete(key);
             if (previousActive && previousActive !== active) lastUsed.set(previousActive, now);
             previousActive = active;
-            if (active && keys.has(active)) {
-                next.add(active);
-                lastUsed.set(active, now);
-            }
-            if (next.size !== current.size || [...next].some((key) => !current.has(key))) visitedPrimary = new Set(next);
+            if (active && keys.has(active)) lastUsed.set(active, now);
+            if (current !== retained) visitedPrimary = retained;
             const cached = eligible.filter(({ id }) => next.has(id)).map((entry) => ({
                 ...entry, active: entry.id === active, lastUsedAt: lastUsed.get(entry.id) ?? now,
                 protected: entry.id === active || !entry.recreatable || !canEvict(entry),
@@ -128,24 +128,32 @@
                 const candidate = cached.find((entry) => entry.id === id);
                 if (lifetime.signal.aborted) return;
                 if (!candidate || !canEvict(candidate)) continue;
-                const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(2000)]);
+                const attempt = new AbortController();
+                const signal = AbortSignal.any([lifetime.signal, attempt.signal, AbortSignal.timeout(2000)]);
+                const deadline = performance.now() + 2000;
                 const preparations = candidate.views.flatMap((view) =>
                     view.kind === 'custom' && view.prepareEviction ? [view.prepareEviction] : []);
                 let ready = false;
                 try {
                     ready = await Promise.race([
-                        Promise.all(preparations.map((prepare) => prepare(signal))).then((results) => results.every(Boolean)),
+                        Promise.all(preparations.map(async (prepare) => {
+                            if (signal.aborted || await prepare(signal) !== true) attempt.abort();
+                        })).then(() => !signal.aborted),
                         new Promise<boolean>((resolve) => signal.addEventListener('abort', () => resolve(false), { once: true })),
                     ]);
                 } catch { /* Fail closed. */ }
                 if (lifetime.signal.aborted) return;
-                if (!ready || signal.aborted || !canEvict(candidate) || untrack(() => activity && activityKey(activity) === id)) continue;
+                if (!ready || signal.aborted || performance.now() >= deadline || !canEvict(candidate) ||
+                    untrack(() => activity?.id === id)) {
+                    attempt.abort();
+                    if (import.meta.env.DEV) console.debug('Sidebar eviction failed');
+                    continue;
+                }
+                if (import.meta.env.DEV) console.debug('Sidebar evicted');
                 next.delete(id);
                 lastUsed.delete(id);
                 // Commit each successful eviction before awaiting another surface.
-                const retained = new Set(untrack(() => visitedPrimary));
-                retained.delete(id);
-                visitedPrimary = retained;
+                visitedPrimary = new Set(next);
                 await tick();
                 if (lifetime.signal.aborted) return;
             }
@@ -158,6 +166,9 @@
         return () => { lifetime.abort(); clearTimeout(timer); };
     });
     const secondaryViews = $derived(sidebars.secondary);
+    // A contextual inspector may disappear while its editor is inactive.
+    // Keep its existing pane hidden until the contribution is actually removed.
+    const secondaryPanes = $derived(retainedSecondaryViews(views, secondaryViews));
     const secondaryContent = $derived(secondaryPresentation(activities, secondaryViews, viewState));
 
     function locationFor(entry: Activity): SidebarLocation | undefined {
@@ -217,6 +228,8 @@
     );
     let panelOpen = $derived(!focusMode && layout.isVisible('bottom-panel'));
     let panelFillsCenter = $derived(panelOpen && panelMaximized);
+    const instanceId = $props.id();
+    const sidebarId = (location: SidebarLocation) => instanceId + '-' + location;
     const regionId = {
         primary: 'primary-sidebar',
         secondary: 'secondary-sidebar',
@@ -265,6 +278,7 @@
     }
 
     function saveSelection(selected?: ContributionSelection) {
+        if (selection?.id === selected?.id && selection?.owner === selected?.owner) return;
         selection = selected && { id: selected.id, owner: selected.owner };
         saveContributionSelection(activityStorageKey, selection, preferences);
     }
@@ -274,6 +288,12 @@
     }
 
     function selectActivity(selected: Activity) {
+        if (import.meta.env.DEV && !selected.action) {
+            const start = performance.now();
+            void tick().then(() => requestAnimationFrame(() =>
+                console.debug('Activity switch ms', performance.now() - start)
+            ));
+        }
         if (selected.action) {
             void actions.invoke(selected.action, selected.owner);
             return;
@@ -329,16 +349,14 @@
 
     export function setOpen(region: ResizableRegion, open: boolean) {
         if (!canToggle(region)) return;
+        if (open === isOpen(region) && !focusMode) return;
         if (open) {
             if (region === 'primary' && !primaryHasContent) saveSelection(firstWithViews);
             layout.mode = 'normal';
             layout.expand(regionId[region]);
-        } else if (region === 'panel') {
-            if (
-                container.contains(document.activeElement) &&
-                document.activeElement?.closest('[data-region="panel"]')
-            )
-                void focusActiveEditor(manager);
+        } else if (container.contains(document.activeElement) &&
+            document.activeElement?.closest('[data-region="' + region + '"]')) {
+            void focusActiveEditor(manager);
         }
         layout.setHidden(regionId[region], !open);
     }
@@ -381,9 +399,9 @@
 
 {#snippet renderRegion(id: string)}
     {#if id === 'primary-sidebar'}
-        <div data-region="primary" class="bg-sidebar h-full min-h-0 overflow-hidden">
-            {#each primaryContainers as entry (activityKey(entry))}
-                {@const active = !!activity && activityKey(activity) === activityKey(entry)}
+        <div id={sidebarId('primary')} data-region="primary" class="bg-sidebar h-full min-h-0 overflow-hidden">
+            {#each primaryContainers as entry (entry.id)}
+                {@const active = activity?.id === entry.id}
                 <div class="h-full min-h-0 overflow-hidden" style:display={active ? undefined : 'none'} inert={!active || !primaryOpen} aria-hidden={!active || !primaryOpen}>
                     <SidebarPart
                         container={{
@@ -405,15 +423,16 @@
             {/each}
         </div>
     {:else if id === 'secondary-sidebar'}
-        <div data-region="secondary" class="bg-sidebar h-full min-h-0 overflow-hidden">
-            {#if secondaryViews.length}
+        <div id={sidebarId('secondary')} data-region="secondary" class="bg-sidebar h-full min-h-0 overflow-hidden">
+            {#if secondaryPanes.length}
                 <SidebarPart
                     container={{
                         id: 'workbench.secondary',
                         location: 'secondary',
                         title: 'workbench.secondary',
-                        views: secondaryViews,
+                        views: secondaryPanes,
                     }}
+                    availableViews={secondaryViews}
                     visibleViews={secondaryContent.visible}
                     switchView={revealSecondaryView}
                     open={secondaryOpen}
@@ -443,6 +462,7 @@
     <Sidebar.Provider data-region="body" class="h-auto min-h-0 flex-1 overflow-hidden">
         <div style:display={layout.mode === 'zen' ? 'none' : 'contents'}>
             <LeftSidebar
+                {sidebarId}
                 {activities}
                 isSelected={isActivitySelected}
                 {locationFor}

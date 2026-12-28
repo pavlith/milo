@@ -113,9 +113,10 @@ export class Layout {
     set primaryView(value: string | null) {
         if (value !== null) {
             this.selectedPrimary = value;
-            this.runtime.expand('primary-sidebar');
+            if (!this.primaryVisible) this.runtime.expand('primary-sidebar');
         }
-        this.runtime.setHidden('primary-sidebar', value === null);
+        if (value === null && this.primaryVisible) this.runtime.hide('primary-sidebar');
+        else if (value !== null && !this.primaryVisible) this.runtime.show('primary-sidebar');
     }
     get secondaryView(): string | null {
         return this.secondaryVisible ? this.selectedSecondary : null;
@@ -123,9 +124,10 @@ export class Layout {
     set secondaryView(value: string | null) {
         if (value !== null) {
             this.selectedSecondary = value;
-            this.runtime.expand('secondary-sidebar');
+            if (!this.secondaryVisible) this.runtime.expand('secondary-sidebar');
         }
-        this.runtime.setHidden('secondary-sidebar', value === null);
+        if (value === null && this.secondaryVisible) this.runtime.hide('secondary-sidebar');
+        else if (value !== null && !this.secondaryVisible) this.runtime.show('secondary-sidebar');
     }
     get panelVisible(): boolean {
         return this.bottomVisible;

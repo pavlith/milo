@@ -13,6 +13,7 @@
         <Context.ContextMenuTrigger class="contents">
             <ActivityBar
                 activities={bar.visibleItems}
+                sidebarId={location => bench.runtime.manager.instanceId + '-' + location}
                 isSelected={bar.isSelected}
                 locationFor={bar.locationFor}
                 isOpen={(location) => bench.layout.mode === 'normal' && (location === 'primary' ? !!bench.view : !!bench.auxiliary)}

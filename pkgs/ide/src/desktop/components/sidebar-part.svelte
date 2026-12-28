@@ -39,6 +39,7 @@
         updateState,
         activeTab,
         visibleViews,
+        availableViews,
         switchView,
         close,
     }: {
@@ -47,6 +48,7 @@
         state: ViewState;
         activeTab?: EditorTab;
         visibleViews?: readonly ViewDescriptor[];
+        availableViews?: readonly ViewDescriptor[];
         switchView?: (id: string) => void;
         close?: () => void;
         moves: ReadonlyMap<string, SidebarLocation>;
@@ -62,6 +64,7 @@
     );
     const panes = $derived(
         container.views.filter((view): view is ComponentView => view.kind === 'custom')
+            .toSorted((a, b) => a.id.localeCompare(b.id))
     );
     const visiblePanes = $derived(
         shownViews.filter((view): view is ComponentView => view.kind === 'custom')
@@ -70,7 +73,7 @@
         !navigation.length && visiblePanes.length === 1 ? visiblePanes[0] : undefined
     );
     const otherViews = $derived(
-        switchView ? container.views.filter((view) => !shownViews.includes(view)) : []
+        switchView ? (availableViews ?? container.views).filter((view) => !shownViews.includes(view)) : []
     );
     const title = $derived(
         $t(container.location === 'secondary' && single ? single.title : container.title)
@@ -241,6 +244,7 @@
                 {view}
                 hasHeader={!single}
                 hidden={index < 0}
+                order={index}
                 expanded={index >= 0 && (!!single || !state.collapsed.has(view.id))}
                 {open}
                 toggle={() => updateState(toggleViewState(state, view.id))}
