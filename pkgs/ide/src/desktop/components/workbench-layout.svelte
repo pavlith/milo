@@ -13,7 +13,8 @@
         sidebarViewMenuSelector,
         type SidebarLocation,
     } from './sidebar-views.ts';
-    import { tick } from 'svelte';
+    import { tick, untrack } from 'svelte';
+    import { planSurfaceEvictions, defaultSurfaceCachePolicy } from '../../runtime/shared/surface-cache.ts';
     import LeftSidebar from '@pavlith/ide/desktop/components/left-sidebar.svelte';
     import EditorArea from '@pavlith/ide/desktop/components/editor-area/editor-area.svelte';
     import { focusActiveEditor } from '@pavlith/ide/desktop/components/editor-area/focus';
@@ -79,16 +80,49 @@
     // iframe to another parent would reload its sandboxed document.
     const activityKey = (entry: Activity) => JSON.stringify([entry.owner, entry.id]);
     let visitedPrimary = $state.raw<ReadonlySet<string>>(new Set());
+    const lastUsed = new Map<string, number>();
+    let previousActive: string | undefined;
     const primaryContainers = $derived(activities.filter((entry) =>
         sidebars.primary.has(entry.id) &&
         (visitedPrimary.has(activityKey(entry)) || (activity && activityKey(activity) === activityKey(entry)))
     ));
     $effect(() => {
-        const available = new Set(activities.filter((entry) => sidebars.primary.has(entry.id)).map(activityKey));
-        const next = new Set([...visitedPrimary].filter((key) => available.has(key)));
-        if (activity && available.has(activityKey(activity))) next.add(activityKey(activity));
-        if (next.size !== visitedPrimary.size || [...next].some((key) => !visitedPrimary.has(key)))
-            visitedPrimary = next;
+        const available = activities.filter((entry) => sidebars.primary.has(entry.id));
+        const active = activity ? activityKey(activity) : undefined;
+        const eligible = available.map((entry) => ({
+            id: activityKey(entry),
+            recreatable: (sidebars.primary.get(entry.id) ?? []).every(
+                (view) => view.kind !== 'custom' || view.retention === 'recreatable'
+            ),
+        }));
+        const keys = new Set(eligible.map(({ id }) => id));
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const prune = () => {
+            const now = Date.now();
+            const current = untrack(() => visitedPrimary);
+            const next = new Set([...current].filter((key) => keys.has(key)));
+            for (const key of lastUsed.keys()) if (!keys.has(key)) lastUsed.delete(key);
+            if (previousActive && previousActive !== active) lastUsed.set(previousActive, now);
+            previousActive = active;
+            if (active && keys.has(active)) {
+                next.add(active);
+                lastUsed.set(active, now);
+            }
+            const cached = eligible.filter(({ id }) => next.has(id)).map((entry) => ({
+                ...entry, active: entry.id === active, lastUsedAt: lastUsed.get(entry.id) ?? now,
+            }));
+            for (const id of planSurfaceEvictions(cached, now)) {
+                next.delete(id);
+                lastUsed.delete(id);
+            }
+            if (next.size !== current.size || [...next].some((key) => !current.has(key)))
+                visitedPrimary = next;
+            const deadlines = cached.filter((entry) => next.has(entry.id) && !entry.active && entry.recreatable)
+                .map((entry) => entry.lastUsedAt + defaultSurfaceCachePolicy.idleTimeoutMs);
+            if (deadlines.length) timer = setTimeout(prune, Math.max(1, Math.min(...deadlines) - now));
+        };
+        prune();
+        return () => clearTimeout(timer);
     });
     const secondaryViews = $derived(sidebars.secondary);
     const secondaryContent = $derived(secondaryPresentation(activities, secondaryViews, viewState));
