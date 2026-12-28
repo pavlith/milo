@@ -61,17 +61,18 @@
     }
 
     function replace(items: Filter[]) {
-        const operator = join === "not" && items.length > 1 ? "and" : join;
         if (items.length === 0) change(undefined);
         else if (items.length === 1 && depth === 0 && !grouped) change(items[0]);
-        else change({ op: operator, children: items });
+        else change({ op: join, children: items });
     }
 
     function append(group: boolean) {
         if (!ready) return;
         const clause: Filter = { fieldId, op };
         if (!unary) clause.value = multiple || op === "between" ? [...operands] : operands[0];
-        replace([...children, group ? { op: "and", children: [clause] } : clause]);
+        const next: Filter = group ? { op: "and", children: [clause] } : clause;
+        if (value?.op === "not") change({ op: "and", children: [value, next] });
+        else replace([...children, next]);
         fieldId = "";
         selectOperator("isNotNull");
     }

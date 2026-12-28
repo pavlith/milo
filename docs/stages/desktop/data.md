@@ -479,7 +479,7 @@ activation leases are available. Their storage remains with the domain owners.
 
 | Stage | Implemented | Remaining |
 | --- | --- | --- |
-| DS06 | Canonical resource references, bounded federated metadata search across up to eight selected providers, filtered verified Graph neighbors, and resource links in the Data inspector. Data owns typed reference indexes and domain owners produce native relations. | Typed provider query capabilities, relationship filtering and expansion across sources, a unified relation API with all provenance, and acceptance of those contracts through Graph, Search, Pages and Agent. |
+| DS06 | Canonical resource references, bounded federated metadata search across up to eight selected providers, filtered verified Graph neighbors, a shared reference kind for Data and Pages, and resource links in the Data inspector. Data owns typed reference indexes and domain owners produce native relations. | Typed provider query capabilities, relationship filtering and expansion across sources, a unified relation API with all provenance, and acceptance of those contracts through Graph, Search, Pages and Agent. |
 | DS07 | Managed archives coordinate the catalog, registered native databases and immutable Audio model descriptors. The archive checks scope, ownership, schema history, entry sizes and checksums. The trusted desktop restore checks installed native schemas and runs their migrations in staging. Linux publishes the restored directory atomically and refuses an existing destination. | Full-profile archive and switching, portable preferences and metadata, offline unmanaged storage adapters, Settings, backup history, scheduling and retention. |
 | DS08 | An explicitly provisioned pair can exchange transactional record mutations of one user-owned dynamic collection. The HTTPS adapter uses the existing authenticated packets, durable sequence positions, acknowledgement and retransmission. Imported records pass through the normal Data mutation path. Disjoint fields can merge and a conflicting transaction is retained for review. Acknowledged outgoing journal entries can be reclaimed. | Device enrollment and secret storage, desktop endpoint lifecycle and UI, native Pages changes, additional collections and object types, consistent initial snapshot and resumption, binary sync and conflict reconciliation across devices. |
 | DS09 | The existing Data Explorer builds grouped typed filters and multi-field sorting, saves them in the existing view contract, and queries a navigable monthly date or UTC datetime grid through the usual pagination. Reference cells and inspector relations use shared resource links. | Native and Pages collection management through their owners, complete table keyboard and clipboard controls, streaming import and export, administration, and end-to-end Workbench acceptance. |
@@ -487,8 +487,7 @@ activation leases are available. Their storage remains with the domain owners.
 Managed archives include `pages/pages.sqlite` when the Pages schema is
 registered. Settings, plugin packages and trust decisions, credentials,
 device state, and unmanaged plugin databases are outside this scope. The
-managed archive uses format 2. A restored folder is a separate data directory.
-Profiles must be opened separately by the host. A database whose owner is
+managed archive uses format 2. A restored folder is a separate data directory that can be opened by the host. A database whose owner is
 unregistered is preserved with its archive-level validation. Domain schema
 checks and migrations run when that owner is installed.
 
@@ -502,3 +501,11 @@ persist the shared key through this interface. The available conflict decision
 acknowledges the remote transaction while preserving the local version. Peers
 may still require manual reconciliation. Managed snapshots scrub the paired
 device identity and journal before publication.
+
+Targeted Go verification covers a Data record referencing a live Pages collection,
+both Graph directions, denied cross-owner lookup, and provider deactivation
+with the stored reference preserved. Backup verification covers WAL, a restored
+Pages database and a failed native migration that leaves the target unpublished.
+The TLS exchange test uses two independent profile directories and covers
+interrupted response, restart, duplicate delivery, concurrent updates, conflicts,
+tombstone application and removal of device pairing from the restored archive.
