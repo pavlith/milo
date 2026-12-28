@@ -85,6 +85,8 @@ export type PluginBridge = OwnedTransport & {
     /** Refresh this activation's subscribed surfaces after a durable data change. */
     dataChanged: () => void;
     onDataChanged: (listener: () => void) => () => void;
+    /** Coalesce UI invalidations while hidden; deliver once on activation. */
+    onVisibleDataChanged: (listener: () => void) => () => void;
     /** Report close protection for the current dialog. */
     setDialogStatus: (dirty: boolean, saving: boolean) => void;
     /** Report preferred dialog content height in CSS pixels; the host clamps it to the viewport. */
@@ -161,6 +163,8 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
     }
     const refreshListeners = new Set<() => void | Promise<void>>();
     const dataListeners = new Set<() => void>();
+    const visibleDataListeners = new Set<() => void>();
+    const pendingVisibleData = new Set<() => void>();
     let dialog = false;
     let connected = false;
     let closed = false;
@@ -177,6 +181,8 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
         pendingAnchor = undefined;
         refreshListeners.clear();
         dataListeners.clear();
+        visibleDataListeners.clear();
+        pendingVisibleData.clear();
         if (dialog) window.removeEventListener("keydown", dialogKey);
     };
     function surfaceMessage(type: string, detail?: object) {
@@ -289,6 +295,14 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                         dataListeners.add(listener);
                         return () => dataListeners.delete(listener);
                     },
+                    onVisibleDataChanged(listener) {
+                        if (closed) return () => {};
+                        visibleDataListeners.add(listener);
+                        return () => {
+                            visibleDataListeners.delete(listener);
+                            pendingVisibleData.delete(listener);
+                        };
+                    },
                     setDialogStatus(dirty, saving) {
                         if (dialog) surfaceMessage("milo.dialog.status", { dirty, saving });
                     },
@@ -361,6 +375,13 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                 if (typeof next === "boolean" && next !== visible) {
                     visible = next;
                     for (const listener of visibilityListeners) listener(visible);
+                    if (visible) {
+                        const pending = [...pendingVisibleData];
+                        pendingVisibleData.clear();
+                        for (const listener of pending) {
+                            if (visibleDataListeners.has(listener)) listener();
+                        }
+                    }
                 }
                 return;
             }
@@ -386,6 +407,10 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
             }
             if (event.data?.type === "milo.data.changed") {
                 for (const listener of dataListeners) listener();
+                for (const listener of visibleDataListeners) {
+                    if (visible) listener();
+                    else pendingVisibleData.add(listener);
+                }
                 return;
             }
             if (event.data?.type === "milo.resources") {
