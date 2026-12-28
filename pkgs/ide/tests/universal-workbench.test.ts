@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { WorkbenchState } from '../src/lib/workbench/state.svelte';
 import { LayoutRuntime } from '../src/lib/layout/runtime.svelte';
 import { projectWorkbenchLayout } from '../src/lib/layout/projection';
 import { findLayoutNode } from '../src/lib/layout/model';
@@ -84,6 +85,19 @@ describe('universal Workbench contracts', () => {
         expect(resolveShortcut(actions, key('x'), context(), false, false)).toBe('test.chord');
         remove();
         expect(resolveShortcut(actions, key('x'), context(), false, false)).toBeUndefined();
+    });
+
+    it('projects text-host overrides into canonical dispatch without retaining the old shortcut', async () => {
+        const bench = new WorkbenchState({ name: 'Keys', files: [] });
+        bench.commands.syncDefaults(bench.commands.builtinCommands);
+        const actions = bench.runtime.actions;
+        const before = actions.list().map(action => action.id);
+        bench.commands.syncDefaults(bench.commands.builtinCommands);
+        expect(actions.list().map(action => action.id)).toEqual(before);
+        bench.commands.keybindings.set('save', 'Ctrl+Alt+S');
+        expect(resolveShortcut(actions, key('s'), context(), false, true)).toBeUndefined();
+        expect(resolveShortcut(actions, { ...key('s'), altKey: true } as KeyboardEvent, context(), false, true)).toBeTruthy();
+        await bench.disposeRegistrations();
     });
 
     it('rejects cross-instance and stale editor drag payloads even with matching restored IDs', async () => {

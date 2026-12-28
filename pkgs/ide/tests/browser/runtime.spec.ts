@@ -53,7 +53,8 @@ test('complete file host retains editors through modes and dispatches the canoni
     await expect(shell.locator('[data-layout-region="primary-sidebar"]')).toBeHidden();
     await host.getByRole('button', { name: 'Full focus', exact: true }).click();
     await expect(shell.locator('[data-layout-region="primary-sidebar"]')).toBeVisible();
-    await host.getByRole('button', { name: 'Full commands', exact: true }).click();
+    await shell.locator('.monaco-editor textarea').first().focus();
+    await page.keyboard.press('Control+Shift+P');
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('combobox').fill('>Zen');
@@ -62,10 +63,66 @@ test('complete file host retains editors through modes and dispatches the canoni
     await expect(mountedEditor).toBeVisible();
     await expect(shell.locator('[data-region="header"]')).toBeHidden();
     await expect(other.locator('[data-region="header"]')).toBeVisible();
-    await host.getByRole('button', { name: 'Full Zen', exact: true }).click();
+    await page.keyboard.press('Control+Shift+P');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('combobox').fill('>Zen');
+    await dialog.getByRole('option', { name: /Zen mode/i }).click();
+    await expect(dialog).toBeHidden();
     await expect(shell.locator('[data-region="header"]')).toBeVisible();
     await host.getByRole('button', { name: 'Unmount full workbench', exact: true }).click();
     await expect(shell).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(errors).toEqual([]);
+});
+
+test('contribution host retains view drafts and persisted visibility on the same renderer', async ({
+    page,
+}) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto('/tests/browser/full.html');
+    const host = page.getByRole('region', { name: 'Contribution fixture' });
+    await host.getByRole('button', { name: 'Files', exact: true }).click();
+    const primary = host.locator('[data-region="primary"]');
+    await primary.getByRole('textbox').fill('Navigation draft');
+    await host.getByRole('button', { name: 'Contribution panel', exact: true }).click();
+    const panel = host.locator('[data-region="panel"]');
+    await panel.getByRole('textbox').fill('Panel draft');
+    await host.getByRole('button', { name: 'Contribution maximize', exact: true }).click();
+    await expect(host.locator('[data-region="editor"]')).toBeHidden();
+    await expect(host.locator('[data-editor-group]')).toHaveCount(1);
+    await host.getByRole('button', { name: 'Contribution focus', exact: true }).click();
+    await expect(primary).toBeHidden();
+    await expect(panel).toBeHidden();
+    await host.getByRole('button', { name: 'Contribution focus', exact: true }).click();
+    await expect(primary.getByRole('textbox')).toHaveValue('Navigation draft');
+    await expect(panel.getByRole('textbox')).toHaveValue('Panel draft');
+    await host.getByRole('button', { name: 'Contribution primary', exact: true }).click();
+    await expect(primary).toBeHidden();
+    await host.getByRole('button', { name: 'Contribution remount', exact: true }).click();
+    await expect(host.locator('[data-editor-group]')).toHaveCount(0);
+    await host.getByRole('button', { name: 'Contribution remount', exact: true }).click();
+    await expect(host.locator('[data-editor-group]')).toHaveCount(1);
+    await expect(primary).toBeHidden();
+    await expect(panel).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('shared tree selects visible ranges by keyboard and restores focus after inline rename', async ({
+    page,
+}) => {
+    await page.goto('/tests/browser/full.html');
+    const tree = page.getByRole('region', { name: 'Tree fixture' });
+    await tree.getByRole('button', { name: 'One', exact: true }).click();
+    await page.keyboard.press('Shift+ArrowDown');
+    await expect(tree.getByLabel('Tree selection')).toHaveText('one,two');
+    await expect(tree.getByRole('button', { name: 'Two', exact: true })).toBeFocused();
+    await page.keyboard.press('F2');
+    const rename = tree.getByRole('textbox', { name: 'Rename item' });
+    await expect(rename).toBeFocused();
+    await rename.fill('Renamed');
+    await page.keyboard.press('Enter');
+    await expect(tree.getByRole('button', { name: 'Renamed', exact: true })).toBeFocused();
+    await page.keyboard.press('Control+a');
+    await expect(tree.getByLabel('Tree selection')).toHaveText('folder,one,two,three');
 });

@@ -145,6 +145,10 @@
                 .find(row => row.dataset.treeKey === String(key))?.focus();
         });
     }
+    function selectionEvents(node: HTMLElement) {
+        node.addEventListener('keydown', selectionKeyboard);
+        return { destroy: () => node.removeEventListener('keydown', selectionKeyboard) };
+    }
     function selectionKeyboard(event: KeyboardEvent) {
         if (!multiSelect || !(event.target instanceof HTMLButtonElement) || !event.target.matches('[data-tree-key]')) return;
         const order = visibleOrder(data);
@@ -198,6 +202,7 @@
         {#snippet header(item, open, controls)}
             {#snippet row()}
                 <div class="tree-row" class:active={multiSelect ? selectedKeys.includes(item.id) : activeKey === item.id}>
+                    {#if leaf(item)}<span class="leaf-spacer" aria-hidden="true"></span>{:else}
                     <button
                         type="button"
                         data-tree-toggle
@@ -209,6 +214,7 @@
                     >
                         {#if !leaf(item)}<ChevronRight class={open ? "rotate-90" : ""} size={14} />{/if}
                     </button>
+                    {/if}
                     <button
                         type="button"
                         data-tree-key={String(item.id)}
@@ -282,7 +288,7 @@
     role="group"
     aria-label={label}
     use:treeKeyboard
-    onkeydown={selectionKeyboard}
+    use:selectionEvents
     ondragover={(event) => {
         if (dragged && onDropRoot) event.preventDefault();
     }}
@@ -321,6 +327,7 @@
         text-align: start;
         min-height: var(--milo-sidebar-row-height, 28px);
     }
+    .leaf-spacer { width: 18px; flex-shrink: 0; }
     button[data-tree-toggle] {
         width: 18px;
         flex-shrink: 0;

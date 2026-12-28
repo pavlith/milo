@@ -103,7 +103,7 @@
                     id: action.id,
                     title: titleOf(action.title, $t),
                     category: action.category && $t(action.category),
-                    binding: formatShortcut(action.binding!),
+                    binding: actions.shortcuts.get(action.id, formatShortcut(action.binding!)),
                 })),
             terms,
             (item) => [item.title, item.binding, item.category, item.id]
@@ -227,18 +227,28 @@
         });
     }
 
+    let openedOrigin: HTMLElement | undefined;
+    let wasOpen = false;
+    $effect.pre(() => {
+        if (open && !wasOpen) {
+            const active = document.activeElement;
+            openedOrigin = origin ?? (active instanceof HTMLElement ? active : undefined);
+        }
+        wasOpen = open;
+    });
+
     function restoreFocus(event: Event) {
         event.preventDefault();
         const finish = finishSelection;
         scope = '';
-        const trigger = origin;
+        const trigger = origin ?? openedOrigin;
         finishSelection = undefined;
         queueMicrotask(() => {
             if (!lifetime.signal.aborted && !open) {
-                (trigger?.isConnected && trigger !== document.body
-                    ? trigger
-                    : root?.()?.querySelector<HTMLElement>('[data-command-center]')
-                )?.focus({ preventScroll: true });
+                const shell = root?.();
+                const target = trigger?.isConnected && trigger !== document.body && trigger.getClientRects().length
+                    ? trigger : shell?.querySelector<HTMLElement>('[data-command-center]') ?? shell;
+                target?.focus({ preventScroll: true });
             }
             finish?.();
         });
@@ -283,7 +293,7 @@
             <CommandShortcut
                 class="border-border shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] leading-none tracking-normal whitespace-nowrap"
             >
-                {formatShortcut(binding)}
+                {ref ? actions.shortcuts.get(ref.id, formatShortcut(binding)) : formatShortcut(binding)}
             </CommandShortcut>
         {/if}
     </CommandItem>

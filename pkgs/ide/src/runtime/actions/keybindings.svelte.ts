@@ -27,16 +27,19 @@ export class Keybindings<T extends KeybindingCommand> {
     private overrides = new SvelteMap<string, string>();
     private readonly resolver = new ShortcutResolver();
     private readonly items: () => T[];
-    constructor(items: () => T[]) {
-        this.items = items;
+    private readonly changed?: (id?: string, shortcut?: string) => void;
+    constructor(items: () => T[], changed?: (id?: string, shortcut?: string) => void) {
+        this.items = items; this.changed = changed;
     }
     set(id: string, shortcut: string) {
         this.overrides.set(id, shortcut);
+        this.changed?.(id, shortcut);
     }
     reset(id?: string) {
         if (id) this.overrides.delete(id);
         else this.overrides.clear();
         this.resolver.reset();
+        this.changed?.(id);
     }
     shortcut(item: T) {
         return this.overrides.get(item.id) ?? item.shortcut ?? '';

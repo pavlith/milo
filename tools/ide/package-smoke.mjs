@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync, rmSync, copyFileSync, realpathSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, copyFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -19,6 +19,10 @@ try {
         const archive = join(temporary, name + ".tgz");
         run(["pack", "--out", archive], path);
         overrides[manifest.name] = "file:" + archive;
+        if (process.env.IDE_ARTIFACTS) {
+            mkdirSync(process.env.IDE_ARTIFACTS, { recursive: true });
+            copyFileSync(archive, join(process.env.IDE_ARTIFACTS, name + '.tgz'));
+        }
     }
     const version = name => json(join(root, "pkgs/ide/node_modules", name, "package.json")).version;
     writeFileSync(join(temporary, "package.json"), JSON.stringify({
@@ -90,14 +94,14 @@ bench.runtime.contributions.menus.register({ id: 'acceptance.item', owner: 'acce
     if (height < 500) throw Error("Standalone shell styles were not applied");
     await page.keyboard.press("Control+Shift+P");
     const contributedPalette = page.getByRole("dialog", { name: "Command Palette", exact: true });
-    await contributedPalette.getByRole("combobox").fill("Increment");
-    await contributedPalette.getByRole("option", { name: "Increment", exact: true }).click();
+    await contributedPalette.getByRole("combobox").fill(">Increment");
+    await contributedPalette.getByRole("option", { name: /^Increment(?:\s|$)/ }).click();
     await contributedPalette.waitFor({ state: "hidden" });
     await expect(page.getByLabel("Canonical dispatches")).toHaveText("3");
     for (let toggle = 0; toggle < 2; toggle++) {
         await page.keyboard.press("Control+Shift+P");
         const palette = page.getByRole("dialog", { name: "Command Palette", exact: true });
-        await palette.getByRole("combobox").fill("Zen Mode");
+        await palette.getByRole("combobox").fill(">Zen Mode");
         await palette.getByRole("option", { name: "Zen Mode", exact: true }).click();
         await palette.waitFor({ state: "hidden" });
     }

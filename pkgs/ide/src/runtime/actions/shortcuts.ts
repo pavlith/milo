@@ -1,13 +1,46 @@
+import { SvelteMap } from 'svelte/reactivity';
 import { editableControl } from './context.ts';
 import type { ActionContext, ActionRegistry, Binding } from './registry.ts';
 
 const isMac = () => /Macintosh|Mac OS/.test(navigator.userAgent);
 
-export function formatShortcut({ key, shift, alt, noPrimary }: Binding, mac = isMac()): string {
+export function formatShortcut({ key, shift, alt, noPrimary, chord }: Binding, mac = isMac()): string {
     const label = key.toLowerCase() === 'tab' ? 'Tab' : key.toUpperCase();
-    return mac
+    const first = mac
         ? `${noPrimary ? '' : '⌘'}${alt ? '⌥' : ''}${shift ? '⇧' : ''}${label}`
         : `${noPrimary ? '' : 'Ctrl+'}${alt ? 'Alt+' : ''}${shift ? 'Shift+' : ''}${label}`;
+    return (
+        first +
+        (chord
+            ? ' ' +
+              chord
+                  .split(/\s+/)
+                  .map((stroke) => {
+                      const binding = parseShortcut(stroke);
+                      return binding ? formatShortcut(binding, mac) : stroke;
+                  })
+                  .join(' ')
+            : '')
+    );
+}
+
+/** Project text-host bindings into the same registered Binding contract. */
+export function parseShortcut(shortcut?: string): Binding | undefined {
+    if (!shortcut?.trim()) return;
+    const [first, ...chord] = shortcut.trim().split(/\s+/);
+    const parts = first.split('+');
+    const key = parts.pop();
+    if (!key) return;
+    const modifiers = parts.map((part) => part.toLowerCase());
+    if (modifiers.some((part) => !['ctrl', 'meta', 'alt', 'shift'].includes(part))) return;
+    return {
+        key,
+        noPrimary: !modifiers.includes('ctrl') && !modifiers.includes('meta'),
+        alt: modifiers.includes('alt'),
+        shift: modifiers.includes('shift'),
+        editable: true,
+        ...(chord.length ? { chord: chord.join(' ') } : {}),
+    };
 }
 
 export interface ShortcutCandidate<T> {
@@ -20,7 +53,7 @@ export interface ShortcutCandidate<T> {
 export class ShortcutResolver {
     private prefix = '';
     private expires = 0;
-    private overrides = new Map<string, string>();
+    private overrides = new SvelteMap<string, string>();
     set(id: string, shortcut: string) {
         this.overrides.set(id, shortcut);
         this.resetChord();
@@ -103,7 +136,7 @@ export function resolveShortcut(
         if (binding.context && !context.flags.includes(binding.context)) return [];
         if (actions.status({ id }, '', context) !== 'enabled') return [];
         const base = formatShortcut(binding, false);
-        const shortcut = actions.shortcuts.get(id, binding.chord ? base + ' ' + binding.chord : base);
+        const shortcut = actions.shortcuts.get(id, base);
         const keyMatch = event.key.toLowerCase() === binding.key.toLowerCase();
         // Physical codes cover non-Latin layouts; use the same normalized stroke resolver.
         const normalized = event.key;

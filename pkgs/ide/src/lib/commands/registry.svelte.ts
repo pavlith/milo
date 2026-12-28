@@ -1,5 +1,5 @@
 import { rankMatches, searchTerms } from '../../runtime/search/fuzzy';
-import { resolveShortcut } from '../../runtime/actions/shortcuts';
+import { parseShortcut, resolveShortcut } from '../../runtime/actions/shortcuts';
 import { editableControl } from '../../runtime/actions/context';
 import { titleOf, type Action } from '../../runtime/actions/registry';
 import { showChoices } from '../monaco/quick-access.svelte';
@@ -61,6 +61,7 @@ export class Commands {
             id,
             owner,
             title: item.title,
+            binding: parseShortcut(this.keybindings.shortcut(item)),
             enabled: () => !item.disabled && !this.bench.lifetime.disposed,
             validate: (args) =>
                 !Object.keys(args).length ||
@@ -112,6 +113,7 @@ export class Commands {
                 id,
                 owner: 'ide.facade',
                 title: () => entry.item.title,
+                binding: parseShortcut(this.keybindings.shortcut(item)),
                 enabled: () => !entry.item.disabled && !this.bench.lifetime.disposed,
                 validate: (args) =>
                     !Object.keys(args).length ||
@@ -187,7 +189,15 @@ export class Commands {
     reset() {
         this.disabled.clear();
     }
-    keybindings = new Keybindings(() => this.available);
+    keybindings = new Keybindings(() => this.available, (id, shortcut) => {
+        const targets = id ? this.available.filter(item => item.id === id) : this.available;
+        for (const item of targets) {
+            const reference = this.defaultsGraph.get(item.id) ?? this.registered.get(item);
+            if (!reference) continue;
+            if (shortcut === undefined) this.bench.runtime.actions.shortcuts.reset(reference.id);
+            else this.bench.runtime.actions.shortcuts.set(reference.id, shortcut);
+        }
+    });
     get menus() {
         return this.defaults;
     }
@@ -389,6 +399,8 @@ export class Commands {
         if (external) return this.runExternal(external);
         const contributed = this.contributed.get(item.id);
         let ref = this.registered.get(contributed ?? item);
+        const builtin = this.defaultsGraph.get(item.id);
+        if (!ref && builtin) ref = { id: builtin.id, owner: 'ide.facade' };
         let release: (() => void) | undefined;
         if (!ref) {
             release = this.register(item, 'ide.facade');

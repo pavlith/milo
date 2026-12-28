@@ -30,6 +30,7 @@
     bind:this={element}
     {...attributes}
     data-workbench-shell
+    tabindex="-1"
     class={['flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden', classes]}
 >
     <div hidden={zen} class="contents" data-shell-header>{@render header?.()}</div>
