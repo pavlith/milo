@@ -110,6 +110,27 @@ export function connectPlugins(
         const documentSource = createDocumentLoader(() => api().then((server) => server.Document(owner, session)));
         const viewStates = pluginViewPreferences(preferences, owner);
         const viewRefreshers = new Map<string, () => void>();
+        const evictionPreparations = new Map<string, Set<(signal: AbortSignal) => Promise<boolean>>>();
+        const attachEvictionPreparation = (id: string, prepare: (signal: AbortSignal) => Promise<boolean>) => {
+            const handlers = evictionPreparations.get(id) ?? new Set<(signal: AbortSignal) => Promise<boolean>>();
+            handlers.add(prepare);
+            evictionPreparations.set(id, handlers);
+            return () => {
+                handlers.delete(prepare);
+                if (!handlers.size && evictionPreparations.get(id) === handlers) evictionPreparations.delete(id);
+            };
+        };
+        const prepareViewEviction = async (id: string, signal: AbortSignal) => {
+            const handlers = evictionPreparations.get(id);
+            if (signal.aborted || !handlers?.size) return false;
+            const snapshot = [...handlers];
+            try {
+                const results = await Promise.all(snapshot.map((prepare) => prepare(signal)));
+                return !signal.aborted && results.every((value) => value === true) &&
+                    evictionPreparations.get(id) === handlers && handlers.size === snapshot.length &&
+                    snapshot.every((prepare) => handlers.has(prepare));
+            } catch { return false; }
+        };
         const evictionGuards = new Map<string, Set<() => boolean>>();
         const attachEvictionGuard = (id: string, guard: () => boolean) => {
             const guards = evictionGuards.get(id) ?? new Set<() => boolean>();
@@ -200,6 +221,7 @@ export function connectPlugins(
                     },
                     attachRefresh,
                     attachEvictionGuard: kind === "view" ? (guard) => attachEvictionGuard(entry.id, guard) : undefined,
+                    attachEvictionPreparation: kind === "view" ? (prepare) => attachEvictionPreparation(entry.id, prepare) : undefined,
                     refreshView: (id) => viewRefreshers.get(id)?.(),
                     updateResourceTitles: (editor, resource, title, iconName) => {
                         if (!ownedResource(editor, resource)) return;
@@ -360,6 +382,7 @@ export function connectPlugins(
                     viewRefreshers.set(entry.id, refresh.run);
                     add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "primary", activity: entry.activity, movable: entry.movable, retention: entry.retention === "recreatable" ? "recreatable" : "persistent" }, {
                         canEvict: () => canEvictView(entry.id),
+                        prepareEviction: (signal) => prepareViewEviction(entry.id, signal),
                         component: component<Record<string, never>>("view", entry, undefined, attach), icon, refresh,
                     });
                 } else if (entry.id === inspectorId) {
@@ -367,13 +390,14 @@ export function connectPlugins(
                     viewRefreshers.set(entry.id, refresh.run);
                     add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "secondary" }, {
                         canEvict: () => canEvictView(entry.id),
+                        prepareEviction: (signal) => prepareViewEviction(entry.id, signal),
                         component: component<Record<string, never>>("view", entry, undefined, attach),
                         icon,
                         refresh,
                         when: ({ activeTab }) => activeTab?.ownerId === owner,
                     });
                 } else {
-                    add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "secondary" }, { component: component<Record<string, never>>("view", entry), icon, canEvict: () => canEvictView(entry.id) });
+                    add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "secondary" }, { component: component<Record<string, never>>("view", entry), icon, canEvict: () => canEvictView(entry.id), prepareEviction: (signal) => prepareViewEviction(entry.id, signal) });
                 }
             }
             for (const entry of c.editors ?? []) {
