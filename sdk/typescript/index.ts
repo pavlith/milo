@@ -74,6 +74,8 @@ export type PluginBridge = OwnedTransport & {
     markReady: () => void;
     /** Opt in only when the view can be recreated without losing local state. Revoke before starting edits or saves. */
     setEvictionAllowed: (allowed: boolean) => void;
+    /** Register a synchronous final state check before a hidden view is evicted. */
+    onPrepareEviction: (guard: () => boolean) => () => void;
     /** Host surface visibility; does not suspend durable operations. */
     onVisibilityChange: (listener: (visible: boolean) => void) => () => void;
     onAppearance: (listener: (appearance: Appearance) => void) => () => void;
@@ -134,6 +136,8 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
     const listeners = new Set<(appearance: Appearance) => void>();
     let appearance: Appearance;
     let visible = true;
+    let evictionAllowed = false;
+    const evictionChecks = new Set<() => boolean>();
     const visibilityListeners = new Set<(visible: boolean) => void>();
     const setAppearance = (value: Appearance) => {
         const density = normalizeDensity(value.density);
@@ -178,6 +182,8 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
         pending.clear();
         listeners.clear();
         visibilityListeners.clear();
+        evictionChecks.clear();
+        evictionAllowed = false;
         resourceListeners.clear();
         anchorListeners.clear();
         pendingAnchor = undefined;
@@ -253,8 +259,14 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                     surface: { ...event.data.surface, locale: appearance.locale },
                     markReady: () => surfaceMessage("milo.surface.ready"),
                     setEvictionAllowed: (allowed) => {
-                        if (event.data.surface.kind === "view")
-                            surfaceMessage("milo.surface.eviction", { allowed: allowed === true });
+                        if (event.data.surface.kind !== "view" || closed) return;
+                        evictionAllowed = allowed === true;
+                        surfaceMessage("milo.surface.eviction", { allowed: evictionAllowed });
+                    },
+                    onPrepareEviction(guard) {
+                        if (closed) return () => {};
+                        evictionChecks.add(guard);
+                        return () => { evictionChecks.delete(guard); };
                     },
                     onAppearance,
                     onVisibilityChange(listener) {
@@ -374,6 +386,18 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                     themePreference: () => call("settings.theme", null),
                     close,
                 });
+                return;
+            }
+            if (event.data?.type === "milo.surface.prepare-eviction") {
+                const id = event.data.id;
+                if (!Number.isSafeInteger(id) || id <= 0) return;
+                let allowed = false;
+                try {
+                    allowed = !closed && !visible && evictionAllowed && pending.size === 0 &&
+                        evictionChecks.size > 0 && [...evictionChecks].every((guard) => guard() === true) &&
+                        evictionAllowed && !visible && pending.size === 0;
+                } catch { /* Fail closed. */ }
+                surfaceMessage("milo.surface.eviction-result", { id, allowed });
                 return;
             }
             if (event.data?.type === "milo.surface.visibility") {
