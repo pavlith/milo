@@ -139,6 +139,12 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
     let appearance: Appearance;
     let visible = true;
     let evictionAllowed = false;
+    let reservation: { id: number; timer: ReturnType<typeof setTimeout> } | undefined;
+    function releaseReservation(id?: number) {
+        if (!reservation || (id !== undefined && reservation.id !== id)) return;
+        clearTimeout(reservation.timer);
+        reservation = undefined;
+    }
     const evictionChecks = new Set<() => boolean>();
     const evictionHolds = new Set<symbol>();
     const publishEvictionPermission = () => surfaceMessage("milo.surface.eviction", {
@@ -188,6 +194,7 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
         pending.clear();
         listeners.clear();
         visibilityListeners.clear();
+        releaseReservation();
         evictionChecks.clear();
         evictionHolds.clear();
         evictionAllowed = false;
@@ -212,6 +219,10 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
     const call = <T>(method: string, params: unknown, requestTimeout = timeoutMS, signal?: AbortSignal) =>
         new Promise<T>((resolve, reject) => {
             signal?.throwIfAborted();
+            if (reservation) {
+                reject(new BridgeError(-32003, "Surface eviction pending"));
+                return;
+            }
             if (closed || pending.size >= 8) {
                 reject(new BridgeError(-32003, "Bridge unavailable"));
                 return;
@@ -404,15 +415,20 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                 });
                 return;
             }
+            if (event.data?.type === "milo.surface.cancel-eviction") {
+                releaseReservation(event.data.id);
+                return;
+            }
             if (event.data?.type === "milo.surface.prepare-eviction") {
                 const id = event.data.id;
                 if (!Number.isSafeInteger(id) || id <= 0) return;
                 let allowed = false;
                 try {
-                    allowed = !closed && !visible && evictionAllowed && evictionHolds.size === 0 && pending.size === 0 &&
+                    allowed = !reservation && !closed && !visible && evictionAllowed && evictionHolds.size === 0 && pending.size === 0 &&
                         evictionChecks.size > 0 && [...evictionChecks].every((guard) => guard() === true) &&
                         evictionAllowed && !visible && evictionHolds.size === 0 && pending.size === 0;
                 } catch { /* Fail closed. */ }
+                if (allowed) reservation = { id, timer: setTimeout(() => releaseReservation(id), 2500) };
                 surfaceMessage("milo.surface.eviction-result", { id, allowed });
                 return;
             }
@@ -420,6 +436,7 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                 const next = event.data.visible;
                 if (typeof next === "boolean" && next !== visible) {
                     visible = next;
+                    if (visible) releaseReservation();
                     for (const listener of visibilityListeners) listener(visible);
                     if (visible) {
                         const pending = [...pendingVisibleData];
