@@ -37,6 +37,16 @@ export function createTableColumns(tableId: string, schema: () => readonly Table
             const next = moveColumn(entries, id, target);
             if (next !== entries) commit(next);
         },
+        showOnly(ids: readonly string[]) {
+            const byID = new Map(schema().map(column => [column.id, column]));
+            const shown = new Set(ids.filter(id => byID.has(id)));
+            if (!shown.size) return this.reset();
+            const order = [...new Set([...shown, ...byID.keys()])];
+            commit(order.map(id => {
+                const column = byID.get(id)!;
+                return { column, visible: shown.has(id) || column.hideable === false };
+            }));
+        },
         reset() {
             if (saved?.sort) {
                 commit(restoreColumns(schema()), saved.sort);

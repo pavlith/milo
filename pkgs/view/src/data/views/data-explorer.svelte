@@ -53,7 +53,7 @@
     function refresh() { version++; }
     function resetPage() { after = ""; history = []; selected = []; }
     $effect(() => {
-        const api = client, cid = collectionId, cursor = after, queryText = appliedText, queryFilter = filter, order = sort, currentView = viewID;
+        const api = client, cid = collectionId, cursor = after, queryText = appliedText, queryFilter = filter, order = sort;
         version; invalidation;
         const lifetime = new AbortController(); busy = true; failed = false;
         untrack(() => {
@@ -61,11 +61,14 @@
                 try {
                     const metadata = await api.getSchema(cid, lifetime.signal);
                     const [catalog, ix, specs] = await Promise.all([api.listViews(cid, lifetime.signal), api.getIndexes(cid, lifetime.signal), api.listComputed(cid, lifetime.signal)]);
-                    const saved = catalog.views.find(v => v.definition.id === currentView)?.definition;
-                    const records = await api.queryRecords({ collectionId: cid, query: { ...(saved?.query ?? {}), schemaRevision: metadata.collection.revision, after: cursor, limit: 50, count: true, text: queryText || saved?.query.text, filter: queryFilter ?? saved?.query.filter, sort: order.length ? order : saved?.query.sort } }, lifetime.signal);
+                    // The inspector needs complete rows. Projection belongs to the table.
+                    const records = await api.queryRecords({ collectionId: cid, query: {
+                        schemaRevision: metadata.collection.revision, after: cursor, limit: 50,
+                        count: true, text: queryText || undefined, filter: queryFilter, sort: order,
+                    } }, lifetime.signal);
                     lifetime.signal.throwIfAborted(); schema = metadata; result = records; views = catalog; indexes = ix.indexes; computedSpecs = specs;
                     computedDraft = JSON.stringify(specs, null, 2);
-                    if (saved) { mode = saved.kind; groupField = saved.groupField ?? ""; dateField = saved.dateField ?? ""; }
+                    if (viewID && !catalog.views.some(v => v.definition.id === viewID && v.valid)) chooseView("");
                     if (active && !dirty) active = records.items.find(r => r.id === active?.id) ?? active;
                 } catch { if (!lifetime.signal.aborted) { failed = true; result = undefined; } }
                 finally { if (!lifetime.signal.aborted) busy = false; }
@@ -88,6 +91,19 @@
         if (writing) return; writing = true; failed = false;
         try { await run(); refresh(); onCatalogChange?.(); } catch { failed = true; } finally { writing = false; }
     }
+    // Temphia table/core/search/_layout.svelte, adapted to Milo's typed filters.
+    // MIT notice in pkgs/ui/src/composites/form-field/Temphia-LICENSE.
+    let filterID = $state("");
+    let filterField = $derived(schema?.fields.find(f => f.id === filterID));
+    let operator = $state<Filter["op"]>("eq");
+    let operand = $state<JSONValue>(null), operandValid = $state(true);
+    let unary = $derived(operator === "isNull" || operator === "isNotNull");
+    function buildFilter() {
+        if (!filterField || (!unary && (!operandValid || operand == null))) return;
+        const clause: Filter = { fieldId: filterID, op: operator, ...(unary ? {} : { value: operand }) };
+        filterDraft = JSON.stringify(clause, null, 2);
+        applyFilter();
+    }
     function applyFilter() {
         try { filter = filterDraft.trim() ? JSON.parse(filterDraft) as Filter : undefined; appliedText = text; resetPage(); refresh(); }
         catch { failed = true; }
@@ -102,10 +118,24 @@
         await client.mutateCollections([{ collectionId, schemaRevision: schema.collection.revision, operations: selected.map(id => ({ kind: "delete", id, revision: result?.items.find(r => r.id === id)?.revision })) }]);
         selected = []; confirming = false; active = undefined;
     }
-    function chooseView(id: string) { viewID = id; filter = undefined; appliedText = text = ""; sort = []; resetPage(); refresh(); }
+    function chooseView(id: string) {
+        const saved = views?.views.find(v => v.valid && v.definition.id === id)?.definition;
+        viewID = saved?.id ?? "";
+        viewName = saved?.name ?? "";
+        mode = saved?.kind ?? "table";
+        groupField = saved?.groupField ?? "";
+        dateField = saved?.dateField ?? "";
+        filter = saved?.query.filter;
+        filterDraft = filter ? JSON.stringify(filter, null, 2) : "";
+        appliedText = text = saved?.query.text ?? "";
+        sort = saved?.query.sort ?? [];
+        columns.showOnly(saved?.query.fields ?? []);
+        resetPage();
+        refresh();
+    }
     async function saveView() {
         if (!schema || !viewName.trim()) return;
-        const view: ViewSpec = { id: viewID || crypto.randomUUID().replaceAll("-", ""), name: viewName, kind: mode, query: { filter, text: appliedText || undefined, sort, fields: columns.visible.map(c => c.id), count: true }, groupField: groupField || undefined, dateField: dateField || undefined };
+        const view: ViewSpec = { id: viewID || crypto.randomUUID().replaceAll("-", ""), name: viewName, kind: mode, query: { filter, text: appliedText || undefined, sort, fields: columns.visible.map(c => c.id), count: true }, groupField: mode === "board" ? groupField : undefined, dateField: mode === "calendar" ? dateField : undefined };
         await client.replaceViews({ collectionId, revision: schema.collection.revision, views: [...(views?.views.map(v => v.definition).filter(v => v.id !== view.id) ?? []), view] }); viewID = view.id;
     }
     let group = $derived(schema?.fields.find(f => f.id === groupField));
@@ -115,9 +145,9 @@
 <div class="explorer">
     <header>
         <h2>{schema?.collection.name ?? collectionId}</h2>
-        <Button size="sm" variant="outline" disabled={busy || writing} onclick={() => { designing = !designing; settings = false; }}>{labels.schema}</Button>
-        <Button size="sm" variant="outline" disabled={busy || writing} onclick={() => { settings = !settings; designing = false; }}>{labels.settings}</Button>
-        <Button size="sm" disabled={!schema || busy || writing || dirty || schema.collection.archived} onclick={() => { creating = true; active = undefined; }}>{labels.add}</Button>
+        <Button size="sm" variant="outline" disabled={busy || writing || dirty} onclick={() => { designing = !designing; settings = false; }}>{labels.schema}</Button>
+        <Button size="sm" variant="outline" disabled={busy || writing || dirty} onclick={() => { settings = !settings; designing = false; }}>{labels.settings}</Button>
+        <Button size="sm" disabled={!schema || busy || writing || dirty || schema.collection.archived} onclick={() => { session.draft = undefined; creating = true; active = undefined; }}>{labels.add}</Button>
         <Button size="sm" variant="ghost" disabled={busy || writing} onclick={refresh}>{labels.refresh}</Button>
     </header>
     {#if busy}<LoadingState message={labels.loading} />{/if}
@@ -147,7 +177,28 @@
             <Input aria-label={labels.name} placeholder={labels.name} bind:value={viewName} />
             <Button size="sm" variant="outline" disabled={writing || !viewName.trim()} onclick={() => void write(saveView)}>{labels.saveView}</Button>
         </div>
-        <details><summary>{labels.find}</summary><div class="toolbar"><Input aria-label={labels.search} placeholder={labels.search} bind:value={text} /><Button size="sm" disabled={busy} onclick={applyFilter}>{labels.find}</Button><Button size="sm" variant="ghost" onclick={() => { filterDraft = ""; text = ""; applyFilter(); }}>{labels.reset}</Button></div><Textarea aria-label={labels.filter} placeholder={'{"op":"eq","fieldId":"…","value":"…"}'} bind:value={filterDraft} /></details>
+        <details><summary>{labels.find}</summary><div class="toolbar"><Input aria-label={labels.search} placeholder={labels.search} bind:value={text} /><Button size="sm" disabled={busy} onclick={applyFilter}>{labels.find}</Button><Button size="sm" variant="ghost" onclick={() => { filterDraft = ""; text = ""; applyFilter(); }}>{labels.reset}</Button></div>
+            <div class="toolbar">
+                <Select aria-label={labels.columns} value={filterID} onchange={event => {
+                    filterID = event.currentTarget.value;
+                    operator = "isNotNull"; operand = null; operandValid = true;
+                }}>
+                    <option value="">—</option>
+                    {#each schema.fields as f}<option value={f.id}>{f.name}</option>{/each}
+                </Select>
+                {#if filterField}
+                    <Select aria-label={labels.filter} bind:value={operator}>
+                        {#each fieldRegistry[filterField.kind].operators.filter(op => !["between","in","notIn","has","hasAny","hasAll"].includes(op)) as op}
+                            <option value={op}>{op}</option>
+                        {/each}
+                    </Select>
+                    {#if !unary}
+                        <FieldEditor field={filterField} value={operand} {locale} {resources} onchange={v => operand = v} onvalidity={v => operandValid = v}/>
+                    {/if}
+                    <Button size="sm" disabled={busy || (!unary && (!operandValid || operand == null))} onclick={buildFilter}>{labels.apply}</Button>
+                {/if}
+            </div>
+            <Textarea aria-label={labels.filter} placeholder={'{"op":"eq","fieldId":"…","value":"…"}'} bind:value={filterDraft} /></details>
         <details><summary>{labels.columns}</summary><ColumnManager {columns} title={labels.columns} resetLabel={labels.reset} moveLabel={title => title} hint={locale === "ru" ? "Перетащите колонку или используйте стрелки" : "Drag a column or use arrow keys"} /></details>
         <div class="toolbar"><span>{labels.total}: {result?.total ?? "—"}</span>{#if selected.length}<Button size="sm" variant="outline" disabled={writing} onclick={() => confirming = true}>{labels.remove} ({selected.length})</Button>{/if}</div>
         {#if confirming}<div class="toolbar" role="alert"><Button disabled={writing} onclick={() => void write(remove)}>{labels.confirm}</Button><Button variant="ghost" disabled={writing} onclick={() => confirming = false}>{labels.cancel}</Button></div>{/if}
@@ -181,7 +232,7 @@
                 <aside>
                     <h3>{labels.properties}</h3>
                     {#key creating ? "new" : active?.id + ":" + active?.revision}
-                        <RecordForm bind:this={recordForm} {schema} draft={session.draft} ondraft={values => session.draft = values} initial={creating ? undefined : active?.values} {locale} {resources} disabled={writing || schema.collection.archived} ondirty={dirtyChanged} onsubmit={saveRecord} oncancel={() => { active = undefined; creating = false; session.draft = undefined; dirtyChanged(false); }} />
+                        <RecordForm bind:this={recordForm} patch={!creating} {schema} draft={session.draft} ondraft={values => session.draft = values} initial={creating ? undefined : active?.values} {locale} {resources} disabled={writing || schema.collection.archived} ondirty={dirtyChanged} onsubmit={saveRecord} oncancel={() => { active = undefined; creating = false; session.draft = undefined; dirtyChanged(false); }} />
                     {/key}
                     {#if active}
                         <h4>{labels.computed}</h4>{#each computed as item}<p>{item.definition.name}: {item.valid ? (item.value == null ? "—" : typeof item.value === "object" ? JSON.stringify(item.value) : String(item.value)) : "⚠"}</p>{/each}
