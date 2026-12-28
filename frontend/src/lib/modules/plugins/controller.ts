@@ -358,7 +358,7 @@ export function connectPlugins(
                     }
                     const { refresh, attach } = createViewRefresh();
                     viewRefreshers.set(entry.id, refresh.run);
-                    add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "primary", activity: entry.activity, movable: entry.movable }, {
+                    add("view", { ...metadata(entry), actions: actionsFor(entry.id), kind: "custom", region: "primary", activity: entry.activity, movable: entry.movable, retention: entry.retention === "recreatable" ? "recreatable" : "persistent" }, {
                         canEvict: () => canEvictView(entry.id),
                         component: component<Record<string, never>>("view", entry, undefined, attach), icon, refresh,
                     });
