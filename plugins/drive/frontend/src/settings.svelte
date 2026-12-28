@@ -133,16 +133,16 @@
     onMount(() => {
         let pending = false;
         async function poll() {
-            if (pending || document.hidden || account?.status !== "connected") return;
+            if (pending || account?.status !== "connected") return;
             pending = true;
             try { const value = await client.syncStatus(scope.signal); if (!scope.signal.aborted) syncStatus = value; }
             catch { /* Account settings report connection problems. */ }
             finally { pending = false; }
         }
         void run(refresh).then(poll);
-        const release = bridge.onDataChanged(() => { if (!busy) void run(refresh); });
-        const timer = setInterval(() => { void poll(); }, 5000);
-        return () => { scope.abort(); clearInterval(timer); release(); };
+        const release = bridge.onVisibleDataChanged(() => { if (!busy) void run(refresh); });
+        const stopPoll = bridge.pollWhileVisible(5000, poll);
+        return () => { scope.abort(); stopPoll(); release(); };
     });
 </script>
 

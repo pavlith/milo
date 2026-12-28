@@ -24,7 +24,7 @@
         {:else if surface.kind === "settings" && surface.id === owner + ".settings"}
             <Settings {bridge} client={desktop} {locale} />
         {:else if surface.kind === "panel" && surface.id === owner + ".transfers"}
-            <Transfers client={desktop} {locale} />
+            <Transfers {bridge} client={desktop} {locale} />
         {:else if surface.kind === "editor" && surface.id === owner + ".browser"}
             <DesktopBrowser {bridge} client={desktop} {locale} resource={surface.resource ?? "root"} />
         {:else if surface.kind === "dialog" && surface.id === owner + ".upload-picker"}

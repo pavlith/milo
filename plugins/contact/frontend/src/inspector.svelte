@@ -24,7 +24,7 @@
     }
 </script>
 
-<EntityDetails {resource} {load} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
+<EntityDetails {resource} {load} onRefresh={bridge.onRefresh} onDataChanged={bridge.onVisibleDataChanged}
     loading={t("loading")} empty={t("selectDetails")} failed={t("viewFailed")} retry={t("retry")}>
     {#snippet children({ contact, organization, groupNames })}
         <ContactCard {contact} {organization} {groupNames} {t} {locale} stacked inspector

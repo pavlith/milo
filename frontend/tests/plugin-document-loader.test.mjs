@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { surfaceDocument } from "../src/lib/modules/plugins/surface-document.ts";
 import { createDocumentLoader, scheduleDocumentPreload } from "../src/lib/modules/plugins/document-loader.ts";
 
 test("document loader shares concurrent and completed reads within an activation", async () => {
@@ -39,4 +40,19 @@ test("preload warms the existing activation cache", async () => {
     await done;
     assert.equal(await load(), "html");
     assert.equal(calls, 1);
+});
+
+test("surface bootstrap applies the sidebar palette and rejects injected CSS before plugin code", t => {
+    globalThis.CSS = { supports: () => true };
+    t.after(() => { delete globalThis.CSS; });
+    const nonce = "a".repeat(48);
+    const html = surfaceDocument("<script>start()</script>", nonce, "view", {
+        theme: "dark", locale: "ru", density: "touch",
+        colors: { sidebar: "#171717", "sidebar-foreground": "#eee", foreground: "</style><script>bad()</script>" },
+    });
+    assert.match(html, /<html lang="ru" class="dark" data-density="touch">/);
+    assert.match(html, /color-scheme:dark;background-color:#171717;color:#eee/);
+    assert.ok(html.indexOf("Content-Security-Policy") < html.indexOf("start()"));
+    assert.doesNotMatch(html, /bad\(\)/);
+    assert.throws(() => surfaceDocument("", '"><script>', "view", {}));
 });

@@ -5,11 +5,11 @@
     import { RotateCcw, X } from "@lucide/svelte";
     import { DataTable, type TableColumn } from "@milo-platform/view/table";
     import { sizeLabel } from "../../shared/client";
-    import { type DesktopClient, type Transfer, DriveError } from "../../shared/desktop-client";
+    import { type Bridge, type DesktopClient, type Transfer, DriveError } from "../../shared/desktop-client";
     import { errorLabel } from "../../shared/desktop-presentation";
     import { translator, type Locale } from "../../shared/i18n";
 
-    let { client, locale }: { client: DesktopClient; locale: Locale } = $props();
+    let { bridge, client, locale }: { bridge: Bridge; client: DesktopClient; locale: Locale } = $props();
     let t = $derived(translator(locale));
     let jobs = $state.raw<Transfer[]>();
     const statuses = ["queued", "running", "completed", "failed", "cancelled"] as const;
@@ -37,9 +37,8 @@
         catch (error) { failed = errorLabel(error, t); }
     }
     onMount(() => {
-        void refresh();
-        const timer = setInterval(() => { if (!document.hidden) void refresh(); }, 750);
-        return () => { lifetime.abort(); clearInterval(timer); };
+        const stopPoll = bridge.pollWhileVisible(750, refresh);
+        return () => { lifetime.abort(); stopPoll(); };
     });
 </script>
 

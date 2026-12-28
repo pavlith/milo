@@ -182,7 +182,6 @@ export function connectPlugins(
                 } : undefined;
                 return PluginFrame(anchor, {
                     title: titleOf(entry),
-                    owner,
                     surface,
                     setViewSelection: editorState ? (resource) => {
                         if (resource === undefined) viewSelections.delete(editorState);

@@ -41,6 +41,9 @@
         }
     }
     let groupRequest: AbortController | undefined;
+    let visible = false;
+    let restored = false;
+    let loadingGroups = false;
     const navigationRequest = latestRequest();
     const groupList = $props.id();
 
@@ -68,6 +71,7 @@
 
     async function refresh() {
         groupRequest?.abort();
+        loadingGroups = true;
         const request = new AbortController();
         groupRequest = request;
         try {
@@ -79,15 +83,32 @@
                 lastSection = "all";
             }
         } catch { if (!request.signal.aborted) loadState = "failed"; }
+        finally {
+            if (groupRequest === request) {
+                loadingGroups = false;
+                void restoreScroll();
+            }
+        }
+    }
+
+    async function restoreScroll() {
+        if (restored || !visible || loadState !== "ready") return;
+        await tick();
+        if (!visible || !scroller || restored || !scroller.getClientRects().length) return;
+        sidebar.restore(scroller);
+        restored = true;
+        bridge.setEvictionAllowed(true);
     }
 
     async function browse(section: string) {
+        const release = bridge.holdEviction();
         const current = navigationRequest.begin();
         failedSection = undefined;
         try {
             await client.browse(section);
             if (current()) lastSection = section;
         } catch { if (current()) failedSection = section; }
+        finally { release(); }
     }
 
     function groupActions(group: Group): SidebarControl[] {
@@ -95,7 +116,8 @@
             id: "edit", label: t("editGroup") + " · " + group.name, icon: PencilIcon, shortcut: "F2", disabled: removing,
             run: () => {
                 actionFailed = false;
-                void client.editGroup(group.id).catch(() => { actionFailed = true; });
+                const release = bridge.holdEviction();
+                void client.editGroup(group.id).catch(() => { actionFailed = true; }).finally(release);
             },
         }, {
             id: "delete", label: t("deleteGroup") + " · " + group.name, icon: TrashIcon, shortcut: "Delete", destructive: true,
@@ -128,17 +150,27 @@
     }
 
     onMount(() => {
-        void refresh().then(async () => {
-            await tick();
-            sidebar.restore(scroller);
+        const stopVisibility = bridge.onVisibilityChange(next => {
+            visible = next;
+            if (visible) void restoreScroll();
         });
+        void refresh();
         const stopEviction = bridge.onPrepareEviction(() => {
-            if (releaseDialog || removing || loadState !== "ready") return false;
+            if (visible || !restored || releaseDialog || removing || loadingGroups ||
+                loadState !== "ready" || actionFailed || failedSection) return false;
             sidebar.save({ selected: lastSection, expanded: expanded ? ["groups"] : [] });
             return sidebar.flush();
         });
         const stop = subscribeSidebarRefresh({ onRefresh, onDataChanged }, refresh);
-        return () => { groupRequest?.abort(); navigationRequest.invalidate(); stopEviction(); releaseDialog?.(); stop(); };
+        return () => {
+            stopVisibility();
+            bridge.setEvictionAllowed(false);
+            groupRequest?.abort();
+            navigationRequest.invalidate();
+            stopEviction();
+            releaseDialog?.();
+            stop();
+        };
     });
 </script>
 

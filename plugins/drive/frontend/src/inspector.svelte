@@ -28,7 +28,7 @@
 </script>
 
 <EntityDetails resource={resource && validEntry(resource) ? resource : undefined} {load}
-    onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
+    onRefresh={bridge.onRefresh} onDataChanged={bridge.onVisibleDataChanged}
     loading={t("loading")} empty={t("selectDetails")} failed={t("failed")} retry={t("retry")}>
     {#snippet children({ entry, parentName, parentID })}
         {@const Icon = fileIcon(entry)}

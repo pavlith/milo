@@ -80,6 +80,8 @@ export type PluginBridge = OwnedTransport & {
     holdEviction: () => () => void;
     /** Host surface visibility; does not suspend durable operations. */
     onVisibilityChange: (listener: (visible: boolean) => void) => () => void;
+    /** Run a presentation poll only while the host surface is visible. */
+    pollWhileVisible: (interval: number, poll: () => void | Promise<void>) => () => void;
     onAppearance: (listener: (appearance: Appearance) => void) => () => void;
     onResources: (listener: (resources: readonly ActiveResource[]) => void) => () => void;
     /** Ephemeral anchor for this editor tab; acknowledge after handling. */
@@ -92,7 +94,7 @@ export type PluginBridge = OwnedTransport & {
     dataChanged: () => void;
     onDataChanged: (listener: () => void) => () => void;
     /** Coalesce UI invalidations while hidden; deliver once on activation. */
-    onVisibleDataChanged: (listener: () => void) => () => void;
+    onVisibleDataChanged: (listener: () => void | Promise<void>) => () => void;
     /** Report close protection for the current dialog. */
     setDialogStatus: (dirty: boolean, saving: boolean) => void;
     /** Report preferred dialog content height in CSS pixels; the host clamps it to the viewport. */
@@ -138,19 +140,26 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
     const listeners = new Set<(appearance: Appearance) => void>();
     let appearance: Appearance;
     let visible = true;
+    let ready = false;
+    let lastPreparation = 0;
     let evictionAllowed = false;
     let reservation: { id: number; timer: ReturnType<typeof setTimeout> } | undefined;
     function releaseReservation(id?: number) {
         if (!reservation || (id !== undefined && reservation.id !== id)) return;
         clearTimeout(reservation.timer);
+        const released = reservation.id;
         reservation = undefined;
+        surfaceMessage("milo.surface.eviction-released", { id: released });
     }
     const evictionChecks = new Set<() => boolean>();
     const evictionHolds = new Set<symbol>();
-    const publishEvictionPermission = () => surfaceMessage("milo.surface.eviction", {
-        allowed: evictionAllowed && evictionHolds.size === 0,
-    });
+    const publishEvictionPermission = () => {
+        const allowed = evictionAllowed && evictionHolds.size === 0;
+        if (!allowed) releaseReservation();
+        surfaceMessage("milo.surface.eviction", { allowed });
+    };
     const visibilityListeners = new Set<(visible: boolean) => void>();
+    const polls = new Set<() => void>();
     const setAppearance = (value: Appearance) => {
         const density = normalizeDensity(value.density);
         appearance = {
@@ -181,18 +190,29 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
     }
     const refreshListeners = new Set<() => void | Promise<void>>();
     const dataListeners = new Set<() => void>();
-    const visibleDataListeners = new Set<() => void>();
-    const pendingVisibleData = new Set<() => void>();
+    const visibleDataListeners = new Set<() => void | Promise<void>>();
+    const pendingVisibleData = new Set<() => void | Promise<void>>();
+    let hiddenRefresh = false;
+    const runVisible = (listener: () => void | Promise<void>) => {
+        if (closed || !visible) return;
+        void Promise.resolve().then(() => {
+            if (!closed && (visibleDataListeners.has(listener) || refreshListeners.has(listener))) return listener();
+        }).catch(() => { /* The surface handles its own refresh errors. */ });
+    };
+    let coalesced = 0;
+    let diagnostics = false;
     let dialog = false;
     let connected = false;
     let closed = false;
     let next = 0;
     const close = () => {
+        if (closed) return;
         closed = true;
         port.close();
         for (const resolve of pending.values()) resolve();
         pending.clear();
         listeners.clear();
+        for (const stop of polls) stop();
         visibilityListeners.clear();
         releaseReservation();
         evictionChecks.clear();
@@ -219,10 +239,8 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
     const call = <T>(method: string, params: unknown, requestTimeout = timeoutMS, signal?: AbortSignal) =>
         new Promise<T>((resolve, reject) => {
             signal?.throwIfAborted();
-            if (reservation) {
-                reject(new BridgeError(-32003, "Surface eviction pending"));
-                return;
-            }
+            // An operation takes precedence over a pending eviction.
+            releaseReservation();
             if (closed || pending.size >= 8) {
                 reject(new BridgeError(-32003, "Bridge unavailable"));
                 return;
@@ -269,13 +287,18 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                 });
                 resources = event.data.resources ?? [];
                 visible = event.data.visible !== false;
+                diagnostics = event.data.diagnostics === true;
                 dialog = event.data.surface.kind === "dialog";
                 if (dialog) window.addEventListener("keydown", dialogKey);
                 const layouts: Map<string, ColumnState> = event.data.tableColumns instanceof Map
                     ? event.data.tableColumns : new Map();
                 resolve({
                     surface: { ...event.data.surface, locale: appearance.locale },
-                    markReady: () => surfaceMessage("milo.surface.ready"),
+                    markReady() {
+                        if (ready || closed) return;
+                        ready = true;
+                        surfaceMessage("milo.surface.ready");
+                    },
                     setEvictionAllowed: (allowed) => {
                         if (event.data.surface.kind !== "view" || closed) return;
                         evictionAllowed = allowed === true;
@@ -293,9 +316,39 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                     onPrepareEviction(guard) {
                         if (closed) return () => {};
                         evictionChecks.add(guard);
-                        return () => { evictionChecks.delete(guard); };
+                        return () => {
+                            if (evictionChecks.delete(guard)) releaseReservation();
+                        };
                     },
                     onAppearance,
+                    pollWhileVisible(interval, poll) {
+                        if (closed || !Number.isFinite(interval) || interval <= 0) return () => {};
+                        let timer: ReturnType<typeof setInterval> | undefined;
+                        let running = false;
+                        const run = async () => {
+                            if (running || closed || !visible) return;
+                            running = true;
+                            try { await poll(); }
+                            catch { /* Poll failures belong to the surface. */ }
+                            finally { running = false; }
+                        };
+                        const update = (show: boolean) => {
+                            clearInterval(timer);
+                            if (show) {
+                                void run();
+                                timer = setInterval(run, interval);
+                            }
+                        };
+                        const stop = () => {
+                            clearInterval(timer);
+                            visibilityListeners.delete(update);
+                            polls.delete(stop);
+                        };
+                        polls.add(stop);
+                        visibilityListeners.add(update);
+                        update(visible);
+                        return stop;
+                    },
                     onVisibilityChange(listener) {
                         if (closed) return () => {};
                         visibilityListeners.add(listener);
@@ -421,12 +474,13 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
             }
             if (event.data?.type === "milo.surface.prepare-eviction") {
                 const id = event.data.id;
-                if (!Number.isSafeInteger(id) || id <= 0) return;
+                if (!Number.isSafeInteger(id) || id <= lastPreparation) return;
+                lastPreparation = id;
                 let allowed = false;
                 try {
-                    allowed = !reservation && !closed && !visible && evictionAllowed && evictionHolds.size === 0 && pending.size === 0 &&
-                        evictionChecks.size > 0 && [...evictionChecks].every((guard) => guard() === true) &&
-                        evictionAllowed && !visible && evictionHolds.size === 0 && pending.size === 0;
+                    const eligible = () => !reservation && !closed && !visible && evictionAllowed &&
+                        evictionHolds.size === 0 && pending.size === 0 && evictionChecks.size > 0;
+                    allowed = eligible() && [...evictionChecks].every(guard => guard() === true) && eligible();
                 } catch { /* Fail closed. */ }
                 if (allowed) reservation = { id, timer: setTimeout(() => releaseReservation(id), 2500) };
                 surfaceMessage("milo.surface.eviction-result", { id, allowed });
@@ -437,13 +491,20 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                 if (typeof next === "boolean" && next !== visible) {
                     visible = next;
                     if (visible) releaseReservation();
-                    for (const listener of visibilityListeners) listener(visible);
+                    for (const listener of visibilityListeners) {
+                        try { listener(visible); }
+                        catch { /* Continue notifying the remaining listeners. */ }
+                    }
                     if (visible) {
-                        const pending = [...pendingVisibleData];
+                        const pending = new Set<() => void | Promise<void>>(pendingVisibleData);
                         pendingVisibleData.clear();
-                        for (const listener of pending) {
-                            if (visibleDataListeners.has(listener)) listener();
+                        if (hiddenRefresh) {
+                            hiddenRefresh = false;
+                            for (const listener of refreshListeners) pending.add(listener);
                         }
+                        if (diagnostics && coalesced) surfaceMessage("milo.surface.coalesced", { count: coalesced });
+                        coalesced = 0;
+                        for (const listener of pending) runVisible(listener);
                     }
                 }
                 return;
@@ -463,6 +524,11 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
             }
             if (event.data?.type === "milo.refresh") {
                 const id = event.data.id;
+                if (!visible) {
+                    hiddenRefresh = true;
+                    if (Number.isSafeInteger(id)) surfaceMessage("milo.refresh.done", { id });
+                    return;
+                }
                 void Promise.allSettled([...refreshListeners].map(async (listener) => listener())).then(() => {
                     if (!closed && Number.isSafeInteger(id)) port.postMessage({ type: "milo.refresh.done", id });
                 });
@@ -471,8 +537,11 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
             if (event.data?.type === "milo.data.changed") {
                 for (const listener of dataListeners) listener();
                 for (const listener of visibleDataListeners) {
-                    if (visible) listener();
-                    else pendingVisibleData.add(listener);
+                    if (visible) runVisible(listener);
+                    else {
+                        if (diagnostics && pendingVisibleData.has(listener)) coalesced++;
+                        pendingVisibleData.add(listener);
+                    }
                 }
                 return;
             }

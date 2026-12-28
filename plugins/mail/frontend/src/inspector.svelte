@@ -24,7 +24,7 @@
 </script>
 
 {#key active?.id}
-    <EntityDetails resource={active?.resource} {load} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
+    <EntityDetails resource={active?.resource} {load} onRefresh={bridge.onRefresh} onDataChanged={bridge.onVisibleDataChanged}
         loading={t("loading")} empty={t("selectDetails")} failed={t("openFailed")} retry={t("retry")}>
         {#snippet children({ folder, message })}
             {#if message}

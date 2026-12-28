@@ -169,6 +169,120 @@ test("isolated surface state is restored on connect and writes stay bounded", as
     assert.deepEqual(await refresh, [{ type: "milo.view.refresh", id: "example.owner.sidebar" }]);
 });
 
+async function hiddenView(t) {
+    let remote;
+    globalThis.document = { querySelector: () => ({ content: "nonce" }) };
+    globalThis.window = {
+        parent: {
+            postMessage(_request, _origin, [port]) {
+                remote = port;
+                port.postMessage({
+                    type: "milo.connected", version: "1", visible: false,
+                    surface: { kind: "view", id: "example.owner.view", theme: "dark", locale: "en" },
+                });
+            },
+        },
+    };
+    const bridge = await connect();
+    t.after(() => {
+        bridge.close();
+        remote.close();
+        delete globalThis.window;
+        delete globalThis.document;
+    });
+    return { bridge, remote };
+}
+
+test("a hidden view coalesces refresh and data invalidations and stops polling", async t => {
+    const { bridge, remote } = await hiddenView(t);
+    let refreshes = 0;
+    let polls = 0;
+    const reload = () => { refreshes++; };
+    bridge.onVisibleDataChanged(reload);
+    const registered = once(remote, "message");
+    bridge.onRefresh(reload);
+    await registered;
+    bridge.pollWhileVisible(60_000, () => { polls++; });
+    const ready = once(remote, "message");
+    bridge.markReady();
+    bridge.markReady();
+    assert.equal((await ready)[0].type, "milo.surface.ready");
+    const completion = once(remote, "message");
+    for (let i = 0; i < 10; i++) remote.postMessage({ type: "milo.data.changed" });
+    remote.postMessage({ type: "milo.refresh", id: 1 });
+    assert.deepEqual((await completion)[0], { type: "milo.refresh.done", id: 1 });
+    assert.equal(refreshes, 0);
+    assert.equal(polls, 0);
+    const visible = new Promise(resolve => bridge.onVisibilityChange(show => { if (show) resolve(); }));
+    remote.postMessage({ type: "milo.surface.visibility", visible: true });
+    await visible;
+    await Promise.resolve();
+    assert.equal(refreshes, 1);
+    assert.equal(polls, 1);
+});
+
+test("eviction flush precedes approval and a hold or RPC revokes the reservation", async t => {
+    const { bridge, remote } = await hiddenView(t);
+    const messages = [];
+    remote.on("message", data => messages.push(data));
+    const prepare = async id => {
+        const result = new Promise(resolve => {
+            const receive = message => {
+                if (message.type !== "milo.surface.eviction-result" || message.id !== id) return;
+                remote.off("message", receive);
+                resolve(message.allowed);
+            };
+            remote.on("message", receive);
+        });
+        remote.postMessage({ type: "milo.surface.prepare-eviction", id });
+        return result;
+    };
+    bridge.onPrepareEviction(() => {
+        bridge.setSurfaceState('{"selected":"group:1"}');
+        return true;
+    });
+    bridge.setEvictionAllowed(true);
+    assert.equal(await prepare(1), true);
+    assert.equal(messages.at(-2).type, "milo.surface.state");
+    const release = bridge.holdEviction();
+    assert.equal(await prepare(2), false);
+    assert.ok(messages.some(message => message.type === "milo.surface.eviction-released" && message.id === 1));
+    release();
+    assert.equal(await prepare(3), true);
+    remote.postMessage({ type: "milo.surface.cancel-eviction", id: 1 });
+    const query = bridge.query("example.owner.list", {});
+    const [revoked] = await once(remote, "message");
+    assert.deepEqual(revoked, { type: "milo.surface.eviction-released", id: 3 });
+    const [request] = await once(remote, "message");
+    remote.postMessage({ id: request.id, result: [] });
+    assert.deepEqual(await query, []);
+    remote.postMessage({ type: "milo.surface.visibility", visible: true });
+    assert.equal(await prepare(4), false);
+});
+
+test("expired and cancelled preparations release only their own reservation", async t => {
+    const { bridge, remote } = await hiddenView(t);
+    const permission = once(remote, "message");
+    bridge.setEvictionAllowed(true);
+    bridge.onPrepareEviction(() => true);
+    await permission;
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const exchange = async (type, id) => {
+        const response = once(remote, "message");
+        remote.postMessage({ type: "milo.surface." + type, id });
+        return (await response)[0];
+    };
+    assert.equal((await exchange("prepare-eviction", 1)).allowed, true);
+    const expired = once(remote, "message");
+    t.mock.timers.tick(2500);
+    assert.deepEqual((await expired)[0], { type: "milo.surface.eviction-released", id: 1 });
+    assert.equal((await exchange("prepare-eviction", 2)).allowed, true);
+    remote.postMessage({ type: "milo.surface.cancel-eviction", id: 1 });
+    assert.equal((await exchange("prepare-eviction", 3)).allowed, false);
+    assert.equal((await exchange("cancel-eviction", 2)).id, 2);
+    assert.equal((await exchange("prepare-eviction", 4)).allowed, true);
+});
+
 test("the integration client sends the same versioned contract and returns only projected results", async () => {
     const { pluginIntegrations } = await import("@milo-platform/plugin-ui/integrations");
     const abort = new AbortController();

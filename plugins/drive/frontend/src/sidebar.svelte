@@ -229,7 +229,7 @@
         const syncScope = new AbortController();
         let syncPending = false;
         async function pollSync() {
-            if (document.hidden || account?.status !== "connected" || syncPending) return;
+            if (account?.status !== "connected" || syncPending) return;
             syncPending = true;
             try {
                 const next = await client.syncStatus(syncScope.signal);
@@ -241,22 +241,22 @@
             } catch { /* Account refresh handles connectivity errors. */ }
             finally { syncPending = false; }
         }
-        const syncTimer = setInterval(() => { void pollSync(); }, 5000);
+        const stopSync = bridge.pollWhileVisible(5000, pollSync);
         void refresh().then(async () => {
             await tick();
             sidebar.restore(scroller);
         });
         const stop = subscribeSidebarRefresh(bridge, refresh);
-        const timer = setInterval(async () => {
-            if (document.hidden) return;
+        const stopPoll = bridge.pollWhileVisible(1900, async () => {
             try {
-                const list = await client.transfers();
+                const list = await client.transfers(syncScope.signal);
+                if (syncScope.signal.aborted) return;
                 const mark = list.filter((job) => (job.direction === "uploadFiles" || job.direction === "copy" || job.direction === "move") && job.state === "completed").map(({ id }) => id).join(",");
                 if (mark && mark !== lastTransfer) bridge.dataChanged();
                 lastTransfer = mark;
             } catch { /* The Transfers panel provides transfer status. */ }
-        }, 1900);
-        return () => { navigation.invalidate(); activeLookup?.abort(); syncScope.abort(); clearInterval(syncTimer); pending?.abort(); stop(); clearInterval(timer); };
+        });
+        return () => { navigation.invalidate(); activeLookup?.abort(); syncScope.abort(); stopSync(); pending?.abort(); stop(); stopPoll(); };
     });
 </script>
 

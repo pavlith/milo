@@ -156,11 +156,13 @@ export function subscribeSidebarRefresh(
     sources: {
         onRefresh?: (listener: () => Promise<void>) => () => void;
         onDataChanged?: (listener: () => void) => () => void;
+        onVisibleDataChanged?: (listener: () => void) => () => void;
     },
     refresh: () => void | Promise<void>
 ) {
-    const stopRefresh = sources.onRefresh?.(async () => { await refresh(); });
-    const stopDataChanged = sources.onDataChanged?.(() => { void refresh(); });
+    const run = async () => { await refresh(); };
+    const stopRefresh = sources.onRefresh?.(run);
+    const stopDataChanged = (sources.onVisibleDataChanged ?? sources.onDataChanged)?.(run);
     return () => {
         stopRefresh?.();
         stopDataChanged?.();

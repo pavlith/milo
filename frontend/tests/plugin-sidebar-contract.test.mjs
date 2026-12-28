@@ -16,7 +16,7 @@ for (const plugin of ["contact", "drive", "mail", "project"]) {
         assert.match(primary, /sidebar\.capture\(event\.currentTarget\)/);
         assert.match(primary, /sidebar\.save\(/);
         assert.match(secondary, /<EntityDetails/);
-        assert.match(secondary, /onRefresh=\{bridge\.onRefresh\} onDataChanged=\{bridge\.onDataChanged\}/);
+        assert.match(secondary, /onRefresh=\{bridge\.onRefresh\} onDataChanged=\{bridge\.onVisibleDataChanged\}/);
         if (plugin === "contact") {
             assert.match(secondary, /<ContactCard[\s\S]*?stacked inspector/);
             assert.match(read(root + "shared/contact-card.svelte"), /variant=\{inspector \? "inspector" : "default"\}/);

@@ -41,7 +41,8 @@
                 "title": "Contacts",
                 "titleKey": "contacts",
                 "region": "primary",
-                "activity": "pavlith.contact.activity"
+                "activity": "pavlith.contact.activity",
+                "retention": "recreatable"
             },
             {
                 "id": "pavlith.contact.inspector",

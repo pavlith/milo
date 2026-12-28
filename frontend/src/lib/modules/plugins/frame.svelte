@@ -1,5 +1,14 @@
+<script module lang="ts">
+    const counts = { mounted: 0, active: 0 };
+    function reportSurfaces() {
+        console.debug("Plugin surfaces", { ...counts, hidden: counts.mounted - counts.active });
+    }
+</script>
+
 <script lang="ts">
-    import { onMount } from "svelte";
+    import { surfaceDocument } from "./surface-document";
+    import { onMount, untrack } from "svelte";
+    import { usePaneVisibility } from "@pavlith/ide/presentation/context";
     import { Button } from "@milo-platform/ui/button";
     import { collectAppearanceColors, normalizeDensity } from "@milo-platform/theme/appearance";
     import { get } from "svelte/store";
@@ -12,7 +21,6 @@
 
     let {
         title,
-        owner,
         surface,
         documentSource,
         subscribeResources,
@@ -35,7 +43,6 @@
         call,
     }: {
         title: DisplayText;
-        owner: string;
         surface: Omit<Surface, "theme" | "locale">;
         documentSource: () => Promise<string>;
         subscribeResources?: (publish: (resources: readonly ActiveResource[]) => void) => () => void;
@@ -65,16 +72,12 @@
     let failed = $state<Failure>();
     let statusWidth = $state<number>();
     let cleanup: (() => void) | undefined;
-    // Allow local submit handlers in the sandbox. CSP blocks form navigation.
-    const policy = [
-        "default-src 'none'",
-        "script-src 'unsafe-inline'",
-        "style-src 'unsafe-inline'",
-        "img-src data:",
-        "font-src data:",
-        "base-uri 'none'",
-        "form-action 'none'",
-    ].join("; ");
+    const paneVisible = usePaneVisibility();
+    let updateVisibility: (() => void) | undefined;
+    $effect(() => {
+        paneVisible?.();
+        untrack(() => updateVisibility?.());
+    });
 
     function start() {
         cleanup?.();
@@ -83,33 +86,50 @@
         srcdoc = undefined;
         documentReady = false;
         const lifetime = new AbortController();
+        const startedAt = performance.now();
+        let documentAt = startedAt;
+        let connectedAt = startedAt;
+        if (import.meta.env.DEV) counts.mounted++;
         const nonce = Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) =>
             byte.toString(16).padStart(2, "0")
         ).join("");
         const inflight = new Map<number, AbortController>();
         let port: MessagePort | undefined;
         let lastVisible: boolean | undefined;
-        const isActiveSurface = () => !!frame && frame.getClientRects().length > 0 && !frame.closest("[inert]");
+        let resourcesDirty = false;
+        const isActiveSurface = () => !!frame && (!paneVisible || paneVisible()) &&
+            frame.getClientRects().length > 0 && !frame.closest("[inert]");
         const isVisible = () => !document.hidden && isActiveSurface();
         const publishVisibility = () => {
             if (!port || lifetime.signal.aborted) return;
             const visible = isVisible();
             if (visible === lastVisible) return;
+            if (import.meta.env.DEV) {
+                counts.active += visible ? 1 : -1;
+                reportSurfaces();
+            }
             lastVisible = visible;
+            if (visible && resourcesDirty) {
+                port.postMessage({ type: "milo.resources", resources });
+                resourcesDirty = false;
+            }
             port.postMessage({ type: "milo.surface.visibility", visible });
         };
+        updateVisibility = publishVisibility;
         const visibilityObserver = new ResizeObserver(publishVisibility);
-        const visibilityAttributes = new MutationObserver(publishVisibility);
+        const visibilityAttributes = paneVisible ? undefined : new MutationObserver(publishVisibility);
         document.addEventListener("visibilitychange", publishVisibility);
         let stopAnchor: (() => void) | undefined;
         let detachRefresh: (() => void) | undefined;
         let refreshID = 0;
         let finishRefresh: (() => void) | undefined;
         let evictionAllowed = false;
-        const detachEvictionGuard = attachEvictionGuard?.(() =>
-            !lifetime.signal.aborted && evictionAllowed && inflight.size === 0 && !finishRefresh
-        );
+        let reserved = false;
+        let revoked = false;
         let evictionID = 0;
+        const detachEvictionGuard = attachEvictionGuard?.(() =>
+            !lifetime.signal.aborted && !revoked && evictionAllowed && inflight.size === 0 && !finishRefresh && !isActiveSurface()
+        );
         let pendingEviction: { id: number; finish: (allowed: boolean) => void } | undefined;
         const detachEvictionPreparation = attachEvictionPreparation?.((signal) => {
             if (!port || signal.aborted || lifetime.signal.aborted || pendingEviction ||
@@ -117,10 +137,15 @@
             return new Promise<boolean>((resolve) => {
                 const id = ++evictionID;
                 const cancel = () => {
+                    reserved = false;
+                    revoked = false;
                     try { port?.postMessage({ type: "milo.surface.cancel-eviction", id }); }
                     catch { /* Port already closed. */ }
                 };
-                const abort = () => { cancel(); finish(false); };
+                const abort = () => {
+                    if (pendingEviction?.id === id) finish(false);
+                    else if (reserved && evictionID === id) cancel();
+                };
                 const finish = (allowed: boolean) => {
                     if (pendingEviction?.id !== id) return;
                     pendingEviction = undefined;
@@ -132,6 +157,7 @@
                     }
                     // Keep the abort listener after acknowledgement: the SDK may
                     // hold a reservation until disposal or the bounded timeout.
+                    reserved = ready;
                     resolve(ready);
                 };
                 pendingEviction = { id, finish };
@@ -140,16 +166,20 @@
                 catch { finish(false); }
             });
         });
-        let loads = 0;
+        let loaded = false;
         let readyTimer: ReturnType<typeof setTimeout> | undefined;
         let handshakeTimer: ReturnType<typeof setTimeout> | undefined;
-        const diagnostic = (reason: Failure | "handshake") => {
-            // Do not log raw bridge errors, session tokens or plugin payloads.
-            console.warn("Milo plugin surface unavailable", { owner, id: surface.id, kind: surface.kind, reason });
-        };
+        function reveal() {
+            if (documentReady || lifetime.signal.aborted) return;
+            clearTimeout(readyTimer);
+            clearTimeout(handshakeTimer);
+            documentReady = true;
+            if (import.meta.env.DEV) console.debug("Surface ready ms", performance.now() - connectedAt,
+                "Surface mount ms", performance.now() - startedAt);
+        }
         const fail = (reason: Failure) => {
             if (lifetime.signal.aborted) return;
-            diagnostic(reason);
+            if (import.meta.env.DEV) console.warn("Milo plugin surface unavailable", reason);
             failed = reason;
             cleanup?.();
         };
@@ -160,7 +190,8 @@
             if (key === resourcesKey || lifetime.signal.aborted) return;
             resourcesKey = key;
             resources = next;
-            port?.postMessage({ type: "milo.resources", resources });
+            if (surface.kind === "view" && lastVisible === false) resourcesDirty = true;
+            else port?.postMessage({ type: "milo.resources", resources });
         });
         const stopData = subscribeData?.(() => {
             if (!lifetime.signal.aborted) port?.postMessage({ type: "milo.data.changed" });
@@ -200,18 +231,30 @@
                 event.data.version !== "1" ||
                 event.data.nonce !== nonce ||
                 event.ports.length !== 1 ||
-                loads > 1 ||
                 port
             )
                 return;
             port = event.ports[0];
             visibilityObserver.observe(frame);
-            for (let ancestor: HTMLElement | null = frame; ancestor; ancestor = ancestor.parentElement)
-                visibilityAttributes.observe(ancestor, { attributes: true, attributeFilter: ["inert", "hidden", "style", "class"] });
+            if (visibilityAttributes) {
+                for (let ancestor: HTMLElement | null = frame; ancestor; ancestor = ancestor.parentElement)
+                    visibilityAttributes.observe(ancestor, { attributes: true, attributeFilter: ["inert", "hidden"] });
+            }
             lastVisible = isVisible();
-            clearTimeout(handshakeTimer);
+            connectedAt = performance.now();
+            if (import.meta.env.DEV) {
+                if (lastVisible) counts.active++;
+                reportSurfaces();
+                console.debug("Bridge connection ms", connectedAt - documentAt);
+            }
             port.onmessage = ({ data }) => {
                 if (lifetime.signal.aborted) return;
+                if (data?.type === "milo.surface.eviction-released") {
+                    if (data.id !== evictionID) return;
+                    revoked = reserved;
+                    pendingEviction?.finish(false);
+                    return;
+                }
                 if (data?.type === "milo.surface.eviction-result") {
                     if (pendingEviction && data.id === pendingEviction.id)
                         pendingEviction.finish(data.allowed === true);
@@ -221,9 +264,13 @@
                     evictionAllowed = surface.kind === "view" && data.allowed === true;
                     return;
                 }
+                if (data?.type === "milo.surface.coalesced") {
+                    if (import.meta.env.DEV && Number.isSafeInteger(data.count) && data.count > 0)
+                        console.debug("Coalesced refresh events", data.count);
+                    return;
+                }
                 if (data?.type === "milo.surface.ready") {
-                    clearTimeout(readyTimer);
-                    documentReady = true;
+                    reveal();
                     return;
                 }
                 if (data?.type === "milo.editor.anchor.ack") {
@@ -283,8 +330,10 @@
                     return;
                 }
                 if (data?.type === "milo.surface.state") {
-                    if (typeof data.value === "string" && data.value.length <= 2048)
-                        surfaceState?.write(data.value);
+                    if (typeof data.value === "string" && data.value.length <= 2048) {
+                        try { surfaceState?.write(data.value); }
+                        catch { pendingEviction?.finish(false); }
+                    }
                     return;
                 }
                 if (data?.type === "milo.view.refresh") {
@@ -376,6 +425,7 @@
             port.postMessage({
                 type: "milo.connected",
                 visible: lastVisible,
+                diagnostics: import.meta.env.DEV,
                 version: "1",
                 surface: { ...surface, theme: value.theme, locale: value.locale },
                 appearance: value,
@@ -387,22 +437,28 @@
                 if (!lifetime.signal.aborted) port?.postMessage({ type: "milo.editor.anchor", anchor });
             });
         };
-        const loaded = () => {
+        const onLoad = () => {
             if (lifetime.signal.aborted) return;
-            loads++;
-            if (loads > 1) fail("navigation");
-            else if (!documentReady) {
-                // Older or static surfaces may not send the readiness signal.
+            if (loaded) return fail("navigation");
+            loaded = true;
+            if (!documentReady && !port) {
+                // A static document can render without a bridge. A connected
+                // surface must finish mounting before it becomes interactive.
                 readyTimer = setTimeout(() => {
-                    if (!lifetime.signal.aborted) documentReady = true;
+                    if (!port) reveal();
                 }, 1000);
             }
         };
         window.addEventListener("message", connect);
-        onFrameLoad = loaded;
+        onFrameLoad = onLoad;
         cleanup = () => {
             if (lifetime.signal.aborted) return;
             lifetime.abort();
+            if (import.meta.env.DEV) {
+                counts.mounted--;
+                if (lastVisible) counts.active--;
+                reportSurfaces();
+            }
             pendingEviction?.finish(false);
             detachEvictionPreparation?.();
             detachEvictionGuard?.();
@@ -416,31 +472,21 @@
             detachRefresh = undefined;
             observer.disconnect();
             visibilityObserver.disconnect();
-            visibilityAttributes.disconnect();
+            updateVisibility = undefined;
+            visibilityAttributes?.disconnect();
             document.removeEventListener("visibilitychange", publishVisibility);
             unsubscribe();
             window.removeEventListener("message", connect);
             port?.close();
         };
-        void documentSource()
+        handshakeTimer = setTimeout(() => fail("document"), 10_000);
+        void Promise.resolve().then(documentSource)
             .then((html) => {
                 if (lifetime.signal.aborted) return;
-                const initial = appearance();
-                const background = initial.colors[surface.kind === "view" ? "sidebar" : "background"] ?? "";
-                const safeBackground = CSS.supports("color", background) && !/[<>{};]/.test(background)
-                    ? background : initial.theme === "dark" ? "#18181b" : "#ffffff";
-                // Bootstrap semantic colors before the SDK connects. Values are
-                // validated by collectAppearanceColors; reject HTML/CSS delimiters too.
-                const tokens = Object.entries(initial.colors)
-                    .filter(([, value]) => typeof value === "string" && !/[<>{};]/.test(value))
-                    .map(([name, value]) => "--" + name + ":" + value)
-                    .join(";");
-                srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="milo-bridge" content="${nonce}"><style>html{color-scheme:${initial.theme};background-color:${safeBackground};${tokens}}</style>${html}`;
-                // Static legacy frontends may never connect. Diagnose a missing
-                // handshake without imposing a new mandatory SDK requirement.
-                handshakeTimer = setTimeout(() => {
-                    if (!port && !lifetime.signal.aborted) diagnostic("handshake");
-                }, 5_000);
+                documentAt = performance.now();
+                srcdoc = surfaceDocument(html, nonce, surface.kind, appearance());
+                clearTimeout(handshakeTimer);
+                handshakeTimer = setTimeout(() => fail("document"), 5_000);
             })
             .catch(() => fail("document"));
     }
@@ -467,6 +513,7 @@
         referrerpolicy="no-referrer"
         style:visibility={documentReady ? undefined : "hidden"}
         style:inline-size={statusWidth === undefined ? undefined : statusWidth + "px"}
+        aria-hidden={!documentReady || statusWidth === 0}
         inert={statusWidth === 0}
         class={[
             "border-0",

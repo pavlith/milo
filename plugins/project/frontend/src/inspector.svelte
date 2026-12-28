@@ -33,7 +33,7 @@
     }
 </script>
 
-<EntityDetails {resource} {load} onRefresh={bridge.onRefresh} onDataChanged={bridge.onDataChanged}
+<EntityDetails {resource} {load} onRefresh={bridge.onRefresh} onDataChanged={bridge.onVisibleDataChanged}
     loading={t("loading")} empty={t("selectDetails")} failed={t("failed")} retry={t("retry")}>
     {#snippet children({ task, parent, definitions, labels })}
         <ContentHeader variant="inspector" label={t("task")} title={task.title}>
@@ -68,7 +68,7 @@
             {#if task.updated}<AttributePresenter label={t("updated")} text={updatedFormatter.format(new Date(task.updated))} />{/if}
         </PropertyList>
         </PropertySection>
-        <TaskRelations {client} taskId={task.id} {locale} readOnly onExternalChange={bridge.onDataChanged} />
+        <TaskRelations {client} taskId={task.id} {locale} readOnly onExternalChange={bridge.onVisibleDataChanged} />
         {#if task.notes}
             <PropertySection title={t("notes")}>
                 <p class="task-notes-preview">{task.notes}</p>

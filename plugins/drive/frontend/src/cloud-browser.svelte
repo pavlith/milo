@@ -113,7 +113,7 @@
     }, "", (entry: Entry) => entry.id);
 
     async function checkExternalChanges() {
-        if (document.hidden || !cloud || cloudSearch || entries.loading || !entries.loaded || probe ||
+        if (!cloud || cloudSearch || entries.loading || !entries.loaded || probe ||
             dropFolder || dropCurrent || !snapshots.size) return;
         const request = new AbortController();
         probe = request;
@@ -280,10 +280,10 @@
             }
         }).catch(() => {});
         loadPrefs();
-        const release = bridge.onDataChanged(() => { void entries.refresh(); loadPrefs(); });
+        const release = bridge.onVisibleDataChanged(() => { void entries.refresh(); loadPrefs(); });
         const refresh = bridge.onRefresh(() => { void entries.refresh(); });
-        const timer = setInterval(() => { void checkExternalChanges(); }, 30000);
-        return () => { scope.abort(); probe?.abort(); release(); refresh(); clearInterval(timer); };
+        const stopPoll = bridge.pollWhileVisible(30000, checkExternalChanges);
+        return () => { scope.abort(); probe?.abort(); release(); refresh(); stopPoll(); };
     });
     function refresh() { void entries.refresh(); }
     const firstKeys = $derived(selectPage(rows, entry => entry.id, batchLimit));
