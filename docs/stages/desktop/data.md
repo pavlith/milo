@@ -465,4 +465,8 @@ bridge. Its database and current synchronization code remain in place.
 Linux verification passed with `task linux:verify` including the SDKs,
 Workbench, desktop integration, all six plugin packages and binding drift.
 Targeted race tests passed for registration, activation, permission checks
-and Pages restart. DS04 covers migration of first-party domain stores.
+and Pages restart.
+
+DS04 covers the Pages storage migration only. DS05 covers the Drive storage
+migration only, including large files. All other plugin storage migrations
+are on hold. Those plugins continue to use their existing stores.
