@@ -79,3 +79,32 @@
     .milo-settings-desktop .milo-settings-copy { flex-basis: 100%; }
     .milo-settings-desktop .milo-settings-actions { justify-content: flex-start; margin-inline-start: 0; }
 }
+.milo-settings-desktop .milo-settings-group { grid-template-columns: minmax(0, 1fr); gap: var(--milo-space-2); }
+.milo-settings-desktop .milo-settings-row { padding-block: var(--milo-space-4); }
+.milo-settings-desktop .milo-settings-copy label { font-weight: 500; }
+.milo-settings-desktop .milo-settings-description { font-size: var(--milo-text-caption); overflow-wrap: anywhere; }
+.milo-settings-desktop .milo-settings-actions > :is(input, select) { max-inline-size: 100%; min-inline-size: 0; }
+.milo-settings-desktop [data-setting] { scroll-margin-block: var(--milo-space-4); }
+
+/* A sandboxed Desktop settings page fills its own iframe. */
+html[data-milo-surface="settings"] #milo-plugin:has(> .milo-settings-viewport) {
+    display: flex;
+    flex-direction: column;
+    block-size: 100dvh;
+    overflow: hidden;
+}
+
+/* Only the actions of the current embedded form stay visible within its bounds. */
+.milo-settings-desktop .milo-settings-form-actions {
+    position: sticky;
+    inset-block-end: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--milo-space-2);
+    padding-block: var(--milo-space-3);
+    background: var(--background);
+}
+.milo-settings-desktop form:has(.milo-settings-form-actions) :is(input, select) {
+    scroll-margin-block-end: calc(var(--milo-control) + var(--milo-space-8));
+}

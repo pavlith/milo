@@ -182,6 +182,7 @@ export function connectPlugins(
                 } : undefined;
                 return PluginFrame(anchor, {
                     title: titleOf(entry),
+                    settingsPage: kind === "settings" ? props as SettingsPageProps : undefined,
                     surface,
                     setViewSelection: editorState ? (resource) => {
                         if (resource === undefined) viewSelections.delete(editorState);
@@ -471,6 +472,7 @@ export function connectPlugins(
                         ...metadata(entry),
                         pluginName: pluginName({ manifest, dictionaries }),
                         description: pluginText(dictionaries, entry.descriptionKey, entry.description),
+                        category: "plugin",
                         sections: entry.settingsSections?.map(({ id, title, titleKey }) => ({
                             id, title: pluginText(dictionaries, titleKey, title) ?? title,
                         })),

@@ -196,13 +196,16 @@ test("settings share schema controls and search without changing platform prefer
     const mobile = read("frontend/src/lib/workbench/mobile/screens/settings.svelte");
     const control = read("frontend/src/lib/modules/settings/setting-control.svelte");
     for (const source of [desktop, mobile]) {
-        assert.match(source, /<SettingControl/);
+
         assert.match(source, /<SearchInput/);
         assert.match(source, /settings\.clearSearch/);
         assert.match(source, /updateSetting\(schema,/);
         assert.match(source, /resetSettingsCategory\(/);
         assert.doesNotMatch(source, /<Switch\b/);
     }
+    assert.match(mobile, /<SettingControl/);
+    assert.match(desktop, /<SettingsChoice/);
+    assert.match(desktop, /<SettingsToggle/);
     assert.match(desktop, /bind:ref=\{search\}/);
     assert.match(desktop, /<SettingsRow>/);
     assert.match(mobile, /preferences\.finishMigration\(\)/);
@@ -329,7 +332,7 @@ test("CardDAV account operations belong to Contacts settings, not navigation", (
     const carddav = read("plugins/contact/shared/carddav-settings.svelte");
     assert.match(page, /\{#if !mobile\}<CardDAVSettings/);
     assert.match(carddav, /<SettingsGroup title=\{t\("carddavTitle"\)\}/);
-    assert.match(carddav, /type="password"/);
+    assert.match(carddav, /type: "password"/);
     assert.match(carddav, /input.value = ""/);
     assert.match(carddav, /command: "sync"/);
     assert.match(carddav, /command: "disconnect"/);

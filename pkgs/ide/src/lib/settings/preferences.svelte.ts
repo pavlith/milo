@@ -1,3 +1,4 @@
+import { appearanceDefaults, appearanceRanges } from './appearance-fields';
 import { normalizeDensity, type Density } from '@milo-platform/theme/appearance';
 import ru from '../../../assets/locales/ru.json';
 import en from '../../../assets/locales/en.json';
@@ -85,16 +86,11 @@ export class Preferences {
             this.fontSize = Math.max(10, Math.min(32, Math.round(next.fontSize)));
         if (
             typeof next.fontFamily === 'string' &&
-            next.fontFamily.length <= 200 &&
-            /^[\w ,"'-]+$/.test(next.fontFamily)
+            next.fontFamily.trim().length > 0 && next.fontFamily.length <= 200 &&
+            /^[\p{L}\p{N}_ ,"'-]+$/u.test(next.fontFamily)
         )
             this.fontFamily = next.fontFamily;
-        for (const [key, min, max] of [
-            ['uiFontSize', 10, 24],
-            ['iconSize', 12, 28],
-            ['radius', 0, 16],
-            ['spacing', 0, 12],
-        ] as const) {
+        for (const [key, min, max] of appearanceRanges) {
             const value = next[key];
             if (typeof value === 'number' && Number.isFinite(value))
                 this[key] = Math.max(min, Math.min(max, value));
@@ -109,8 +105,8 @@ export class Preferences {
     }
     iconTheme = $state('vs-minimal');
     theme = $state('vs-dark');
-    editorTheme = $state('');
-    density = $state<Density>('compact');
+    editorTheme = $state(appearanceDefaults.editorTheme);
+    density = $state<Density>(appearanceDefaults.density);
     constructor(private onLocale?: (previous: string, next: string) => void) {}
     private language = $state('en');
     get locale() {
@@ -123,12 +119,12 @@ export class Preferences {
         this.onLocale?.(previous, id);
     }
     fontSize = $state(14);
-    fontFamily = $state('system-ui, sans-serif');
-    uiFontSize = $state(13);
-    iconSize = $state(16);
-    radius = $state(4);
-    spacing = $state(4);
-    reducedMotion = $state(false);
+    fontFamily = $state(appearanceDefaults.fontFamily);
+    uiFontSize = $state(appearanceDefaults.uiFontSize);
+    iconSize = $state(appearanceDefaults.iconSize);
+    radius = $state(appearanceDefaults.radius);
+    spacing = $state(appearanceDefaults.spacing);
+    reducedMotion = $state<boolean>(appearanceDefaults.reducedMotion);
     minimap = $state(false);
     wrap = $state(false);
     activity = $state(true);

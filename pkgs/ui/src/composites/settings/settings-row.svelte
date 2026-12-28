@@ -2,12 +2,12 @@
     import type { Snippet } from "svelte";
     import "./settings.css";
 
-    let { children, actions }: { children: Snippet; actions?: Snippet } = $props();
+    let { children, actions, fieldID, compact }: { children: Snippet; actions?: Snippet; fieldID?: string; compact?: boolean } = $props();
 </script>
 
-<div class="milo-settings-row">
-    <div class="milo-settings-copy">{@render children()}</div>
+<div class={compact ? "min-w-0" : "milo-settings-row"} data-setting={fieldID}>
+    <div class={compact ? "sr-only" : "milo-settings-copy"}>{@render children()}</div>
     {#if actions}
-        <div class="milo-settings-actions">{@render actions()}</div>
+        <div class={compact ? "min-w-0" : "milo-settings-actions"}>{@render actions()}</div>
     {/if}
 </div>

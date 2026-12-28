@@ -5,6 +5,7 @@
     import { InlineStatus } from "@milo-platform/ui/inline-status";
     import { SettingsAccount, SettingsContent, SettingsGroup, SettingsRow, SettingsChoice } from "@milo-platform/ui/settings";
     import { FormField } from "@milo-platform/ui/form-field";
+    import { SvelteSet } from "svelte/reactivity";
     import { onMount, untrack } from "svelte";
     import type { Account, Density, Locale, MailClient, OAuthProvider } from "./shared/client";
     import { dateFormatter, jobLabel, translator, type Label } from "./shared/i18n";
@@ -19,7 +20,8 @@
         locale,
         mobile = false,
         section,
-    }: { client: MailClient; locale: Locale; mobile?: boolean; section?: string } = $props();
+        onStatus,
+    }: { client: MailClient; locale: Locale; mobile?: boolean; section?: string; onStatus?: (dirty: boolean, saving: boolean) => void } = $props();
     let t = $derived(translator(locale));
     let date = $derived(dateFormatter(locale));
     let available = $state(false);
@@ -40,6 +42,30 @@
     let invalidPassword = $state("");
     let syncAccount = $state("");
     let addForm = $state(untrack(() => section === "add"));
+
+    const drafts = new SvelteSet<string>();
+    const formKey = (kind: string, id = "") => kind + ":" + id;
+    function edit(key: string, dirty: boolean) {
+        if (!onStatus) return;
+        if (dirty) drafts.add(key);
+        else drafts.delete(key);
+    }
+    $effect(() => {
+        if (!mobile && section === "add") addForm = true;
+    });
+    $effect(() => {
+        if (!onStatus) return;
+        const current = job.current;
+        const mine = current?.id && current.id === job.lastStarted;
+        if (mine && current.state === "done" && current.kind) {
+            drafts.delete(formKey(current.kind, current.kind === "add" ? "" : current.accountId));
+            if (current.kind === "oauth") oauthAddress = "";
+        }
+    });
+    $effect(() => {
+        const kind = job.pending || (job.current?.id === job.lastStarted && job.current?.state === "running" && job.current.kind);
+        onStatus?.(!!drafts.size || !!oauthAddress, !!kind && ["add", "update", "password", "smtp", "oauth"].includes(kind));
+    });
 
     const list = paged(
         async (after, signal) => {
@@ -133,7 +159,7 @@
     });
 </script>
 
-<SettingsContent {mobile} class={["mail-ui milo-form mail-settings", mobile && "mail-touch"].filter(Boolean).join(" ")}>
+<SettingsContent {mobile} focus={section === "density" || section === "developers" ? section : undefined} class={["mail-ui milo-form mail-settings", mobile && "mail-touch"].filter(Boolean).join(" ")}>
     <SettingsGroup title={t("accounts")} focusOnMount={section === "add" || section === "smtp" || (!mobile && section === "synchronization")}>
         {#snippet actions()}
             {#if available}
@@ -171,7 +197,7 @@
         {/if}
         {#if available}
             <div id="mail-add-account" hidden={!addForm}>
-                {#if addForm}
+                {#if addForm || (!mobile && (drafts.has(formKey("add")) || oauthAddress))}
                     {#if !mobile && providers.length}
                         <div class="mail-settings-form mail-stack">
                             <FormField label={t("oauthAddress")} required>
@@ -187,7 +213,7 @@
                             <p class="mail-muted">{t("oauthBrowserHint")}</p>
                         </div>
                     {/if}
-                    <div class="mail-settings-form"><AccountForm {client} {t} disabled={job.busy} save={(args) => void job.start("add", args)} /></div>
+                    <div class="mail-settings-form"><AccountForm onDirty={mobile ? undefined : dirty => edit(formKey("add"), dirty)} {client} {t} disabled={job.busy} save={(args) => void job.start("add", args)} /></div>
                 {/if}
             </div>
         {/if}
@@ -264,7 +290,7 @@
         {/each}
     </SettingsGroup>{/if}
     <SettingsGroup title={t("appearance")} focusOnMount={section === "appearance"}>
-        <SettingsChoice label={t("density")} value={density ?? "compact"} disabled={!density || densityPending}
+        <SettingsChoice fieldID="density" label={t("density")} value={density ?? "compact"} disabled={!density || densityPending}
             options={[{ value: "compact", label: t("compact") }, { value: "comfortable", label: t("comfortable") }]}
             change={saveDensity}>
             {#snippet feedback()}
@@ -279,7 +305,7 @@
             {/snippet}
         </SettingsChoice>
     </SettingsGroup>
-    <SettingsGroup title={t("developers")}>
+    <SettingsGroup title={t("developers")} fieldID="developers">
         <SettingsRow>
             <p class="mail-muted">{t("demoHelp")}</p>
             {#snippet actions()}<Button variant="outline" disabled={demo === "running"} onclick={createDemo}>{t("demo")}</Button>{/snippet}
@@ -305,7 +331,7 @@
         <details>
             <summary>{t("edit")}</summary>
             {#key account.address + "|" + account.host + "|" + account.port + "|" + account.username}
-                <AccountForm
+                <AccountForm onDirty={mobile ? undefined : dirty => edit(formKey("update", account.id), dirty)}
                     {account}
                     {t}
                     disabled={job.busy}
@@ -316,20 +342,26 @@
         {#if available}
             <details open={smtpOpen}>
                 <summary>{t("smtp")}</summary>
-                <SMTPForm {client} {account} {t} disabled={job.busy} save={(args) => void job.start("smtp",args)} />
+                <SMTPForm onDirty={mobile ? undefined : dirty => edit(formKey("smtp", account.id), dirty)} {client} {account} {t} disabled={job.busy} save={(args) => void job.start("smtp",args)} />
             </details>
             <details>
                 <summary>{t("changePassword")}</summary>
                 <form novalidate autocomplete="off" onsubmit={(event) => replacePassword(event, account.id)}>
                     <FormField label={t("newPassword")} required>
                         {#snippet children(control)}
-                            <input {...control} name="password" type="password" autocomplete="new-password" maxlength="512" />
+                            <input {...control} oninput={event => edit(formKey("password", account.id), !!event.currentTarget.value)} name="password" type="password" autocomplete="new-password" maxlength="512" />
                         {/snippet}
                     </FormField>
                     {#if invalidPassword === account.id}<p class="mail-error" role="alert">
                             {t("invalidPassword")}
                         </p>{/if}
-                    <div><Button variant="outline" type="submit" disabled={job.busy}>{t("savePassword")}</Button></div>
+                    <div class:milo-settings-form-actions={!mobile}>
+                        {#if !mobile}
+                            <Button variant="ghost" type="reset" disabled={job.busy}
+                                onclick={() => edit(formKey("password", account.id), false)}>{t("moveCancel")}</Button>
+                        {/if}
+                        <Button variant="outline" type="submit" disabled={job.busy}>{t("savePassword")}</Button>
+                    </div>
                 </form>
             </details>
         {/if}

@@ -1,5 +1,8 @@
-import { AppearanceRuntime, Preferences, type Settings } from '@pavlith/ide/appearance';
+import { appearanceDefaults, AppearanceRuntime, Preferences } from '@pavlith/ide/appearance';
 import type { PreferenceStorage } from '@pavlith/ide/runtime/model/platform';
+
+// Only these theme IDs have a representation in the Go choice schema.
+export const shellThemes = { system: 'system', light: 'vs', dark: 'vs-dark' } as const;
 
 const settingsKey = 'milo.appearance.v1';
 const themesKey = 'milo.themes.v1';
@@ -14,11 +17,11 @@ export function profileAppearance(storage: PreferenceStorage) {
             throw Error('Invalid appearance preferences');
     }
     const themes = storage.getItem(themesKey);
-    const appearance = new AppearanceRuntime({ settings: saved?.settings as Partial<Settings> | undefined,
+    const appearance = new AppearanceRuntime({ settings: { ...appearanceDefaults, ...saved?.settings },
         themeStorage: { initial: themes === null ? undefined : JSON.parse(themes),
             save: value => storage.setItem(themesKey, JSON.stringify(value)) } });
     let encoded = raw;
-    return { appearance, restored: !!saved, save() {
+    return { appearance, restored: !!saved?.settings.theme, save() {
         const next = JSON.stringify({ version: 1, settings: appearance.prefs.getSettings() });
         if (next !== encoded) { storage.setItem(settingsKey, next); encoded = next; }
     } };

@@ -306,6 +306,9 @@ importers:
       '@lucide/svelte':
         specifier: 'catalog:'
         version: 1.93.0(svelte@5.61.1)
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.66.0
       '@sveltejs/vite-plugin-svelte':
         specifier: 'catalog:'
         version: 7.3.3(svelte@5.61.1)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0))

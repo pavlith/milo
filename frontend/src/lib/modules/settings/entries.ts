@@ -1,3 +1,4 @@
+import { themeID } from "./ids.ts";
 import { sortBy } from "@milo-platform/view/sorting";
 import { filterByText, searchTerms } from "@milo-platform/view/filtering";
 import { groupBy } from "@milo-platform/view/grouping";
@@ -73,13 +74,6 @@ export function filterSettingsPages(pages: readonly SettingsPage[], query: strin
     );
 }
 
-export function filterSettingsSections(pages: readonly SettingsPage[], query: string, translate: Translate) {
-    const terms = settingsSearchTerms(query);
-    return pages.flatMap(page => filterByText(page.sections ?? [], terms, section =>
-        [translate(page.title), translate(page.pluginName), translate(section.title), section.id].join(" ")
-    ).map(section => ({ page, section })));
-}
-
 export function groupSettings(entries: readonly Setting[]) {
     return groupBy(entries, entry => entry.schema.category);
 }
@@ -110,4 +104,63 @@ export function desktopGeneralGroups(entries: readonly Setting[]) {
         { title: "settings.group.preferences", entries: preferences.toSorted((a, b) => priority(a) - priority(b)) },
         { title: "settings.group.diagnostics", entries: diagnostics },
     ].filter(({ entries }) => entries.length);
+}
+
+export interface SettingsResult {
+    id: string;
+    title: string;
+    description: string;
+    category: string;
+    page?: boolean;
+    plugin?: boolean;
+    section?: string;
+    group?: string;
+    options?: string[];
+    owner?: string;
+}
+
+type AppearanceField = { id: string; group: string; name: string; options?: readonly { label: string }[] };
+
+export function settingsIndex(entries: readonly Setting[], pages: readonly SettingsPage[],
+    appearance: readonly AppearanceField[], t: Translate): SettingsResult[] {
+    const results: SettingsResult[] = [];
+    const groups = new Map(desktopGeneralGroups(entries.filter(e => e.schema.category === "general"))
+        .flatMap(group => group.entries.map(entry => [entry.schema.id, t(group.title)] as const)));
+    const category = (id: string) => t("settings.category." + id);
+    for (const { schema } of entries) {
+        if (schema.kind === "text" || (appearance.length && schema.id === themeID)) continue;
+        results.push({
+            id: schema.id, category: schema.category, section: schema.id, title: t(schema.label),
+            description: [category(schema.category), groups.get(schema.id), schema.description && t(schema.description)].filter(Boolean).join(" · "),
+            options: schema.kind === "choice" ? schema.options?.map(value => settingOptionLabel(value, t)) :
+                [t("settings.enabled"), t("settings.disabled")],
+        });
+    }
+    for (const field of appearance) {
+        const theme = field.id === "theme";
+        results.push({
+            id: "settings.appearance." + field.id, category: "appearance", section: field.id, title: field.name,
+            description: [category("appearance"), field.group, theme && t("settings.theme"), theme && t("settings.theme.description")].filter(Boolean).join(" · "),
+            options: field.options?.map(option => option.label),
+        });
+    }
+    for (const page of pages) {
+        const base = { category: page.id, owner: page.owner, page: true, plugin: page.category !== "core" };
+        const path = [...new Set([t(page.pluginName), t(page.title)])].join(" · ");
+        results.push({ ...base, id: page.id, title: t(page.title),
+            description: [t(page.pluginName), page.description && t(page.description)].filter(Boolean).join(" · ") });
+        for (const group of page.sections ?? []) {
+            for (const item of [group, ...group.fields ?? []]) {
+                results.push({ ...base, id: page.id + "." + item.id, section: item.id, group: group.id,
+                    title: t(item.title), options: item.options?.map(option => t(option)),
+                    description: [path, item !== group && t(group.title), item.description && t(item.description)].filter(Boolean).join(" · ") });
+            }
+        }
+    }
+    return results;
+}
+
+export function searchSettings(index: readonly SettingsResult[], query: string) {
+    return filterByText(index, settingsSearchTerms(query), result =>
+        [result.id, result.title, result.description, result.owner, result.group, ...result.options ?? []].join(" "));
 }

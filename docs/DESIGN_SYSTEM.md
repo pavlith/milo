@@ -43,6 +43,55 @@ On desktop, Contacts, Drive, Mail and My Tasks use a persistent DirectoryToolbar
 
 Current consumers include the four first-party plugin lists, Mail and Contacts bulk actions, Drive breadcrumbs, Mail connection and settings forms, Contacts/My Tasks editors, and Logger feedback. Complete Workbench adoption in UI05 and remaining domain composition in UI06.
 
+### Declarative forms
+
+Import the Temphia-derived helpers from `@milo-platform/ui/form-field`. The MIT notice lives beside the implementation in `Temphia-LICENSE`. Give each field a stable ID and a default. Use a TypeScript discriminant for custom editors. The following example accepts a localized label dictionary and a write function from the caller.
+
+```svelte
+<script lang="ts">
+    import { untrack } from "svelte";
+    import { FormFields, ModalForm, createForm } from "@milo-platform/ui/form-field";
+    import { Input } from "@milo-platform/ui/input";
+
+    type Draft = { title: string; note: string };
+    let { initial, write, labels, locale }: {
+        initial: Partial<Draft>;
+        write: (patch: Partial<Draft>) => Promise<void>;
+        labels: Record<"title" | "note" | "hint" | "save" | "cancel" | "failure", string>;
+        locale: "en" | "ru";
+    } = $props();
+    const fields = $derived([
+        { id: "title", name: labels.title, defaultValue: "", required: true, kind: "text" },
+        { id: "note", name: labels.note, defaultValue: "", hint: labels.hint, kind: "note",
+          visible: (values: Record<string, string>) => !!values.title.trim() },
+    ] as const);
+    const form = $state(untrack(() => createForm<Draft>(fields, initial, "explicit", write, locale)));
+</script>
+
+<ModalForm variant="settings" busy={form.saving} disabled={!form.dirty() || form.saving}
+    saveLabel={labels.save} cancelLabel={labels.cancel} cancel={() => form.reset()}
+    submit={event => { event.preventDefault(); void form.save(); }}>
+    <FormFields {fields} values={form.values} errors={form.errors()} saving={form.saving}>
+        {#snippet children(field, control)}
+            {#if field.kind === "note"}
+                <textarea {...control} bind:value={form.values.note}></textarea>
+            {:else}
+                <Input {...control} bind:value={form.values.title} />
+            {/if}
+        {/snippet}
+    </FormFields>
+    {#snippet feedback()}
+        {#if form.failed}<p role="alert">{labels.failure}</p>{/if}
+    {/snippet}
+</ModalForm>
+```
+
+Use one draft per editing session. Values must be JSON data. `formDefaults` projects known keys, including explicit false, zero and empty values. `visible(values)` and `disabled(values)` keep inactive drafts out of validation and patches. A validator returns a localized error or undefined. Supply `requiredMessage` to customize the built-in required error. Propagate `loading`, `saving` and `disabled` to the fields. Spread the control attributes onto the focusable element so labels, hints and errors stay associated.
+
+For immediate writes, pass `"immediate"` to `createForm` and call `form.change("title", value)` from the control's change handler. A failed write leaves the previous baseline intact. Retry with `form.save("title")` or restore the baseline with `form.reset()`. In explicit mode, bind draft values or use `change`, then call `save()` once. The caller merges the patch when a service needs a complete snapshot. Keep secrets in the dedicated credential flow.
+
+`ModalForm variant="settings"` provides SettingsContent and a fixed footer. Place SettingsGroup directly inside it. A page with independent immediate controls uses one SettingsContent with SettingsChoice, SettingsToggle and SettingsRow. Use the feedback snippet for row errors and the after snippet for reset. Embedded forms in a longer settings page can use `milo-settings-form-actions` on their own action toolbar.
+
 ### AI Elements
 
 Use `@milo-platform/ui/audio` for playback, recording controls, device selection, input level and waveform. In AI Assistant, VoiceButton sits beside dictation inside PromptInput. VoiceSession puts a compact status, transcript preview and microphone controls above the composer. It preserves the existing Confirmation card for approvals. Status text identifies the state independently of the waveform and the waveform respects reduced motion.

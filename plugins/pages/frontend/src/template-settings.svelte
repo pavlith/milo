@@ -22,7 +22,7 @@
   {id:"icon", name:t("pageIcon"), defaultValue:"", max:32},
  ] as const);
  let values=$derived({title:draft.title,description:draft.description,icon:draft.icon});
- let errors=$derived(formErrors<string>(fields,values));
+ let errors=$derived(formErrors<string>(fields,values,locale));
  let invalid=$state(false);
  function save(){
   invalid=false;

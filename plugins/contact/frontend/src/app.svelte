@@ -27,7 +27,7 @@
         {@const { surface } = context}
         {@const client = contactClient(bridge, bridge.dataChanged)}
         {#if surface.kind === "settings" && surface.id === "pavlith.contact.settings"}
-            <ContactSettings {client} {locale} section={surface.section} onChanged={bridge.dataChanged}
+            <ContactSettings onStatus={bridge.setDialogStatus} {client} {locale} section={surface.section} onChanged={bridge.dataChanged}
                 saveVCard={(token, signal) => bridge.saveFile("pavlith.contact.vcard", surface.id, { token }, signal)} />
         {:else if surface.kind === "dialog"}
             <ModalLayout embedded class="contact-dialog milo-form">

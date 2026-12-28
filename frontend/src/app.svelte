@@ -4,7 +4,8 @@
         CommandCenter as Command, BottomPanel as SystemPanel, provideWorkbenchPresentation,
     } from "@pavlith/ide/shell";
     import { profileAppearance } from '$lib/appearance.svelte';
-    import { provideAppearance, AppearanceLifecycle } from '@pavlith/ide/appearance';
+    import { settingsIndex } from "$lib/modules/settings/entries";
+    import { appearanceFields, provideAppearance, AppearanceLifecycle } from '@pavlith/ide/appearance';
     import { provideUIStyleScope } from "@milo-platform/ui/style-scope";
     import { provideWorkbenchUILabels } from "$lib/components/ui-labels";
     import AppMenu from "@pavlith/ide/desktop/components/app-menu.svelte";
@@ -101,7 +102,7 @@
     $effect(() => {
         appearance.prefs.locale = $language;
     });
-    $effect(() => { try { appearanceProfile.save(); } catch (error) { console.error('Could not save appearance', error); } });
+    $effect(() => { try { appearanceProfile.save(); } catch (error) { console.error('Could not save appearance', error); toast.error($t('settings.saveError')); } });
     lifetime.add(platform.dispose);
     onDestroy(() => { void lifetime.dispose(); });
     provideActions(actions);
@@ -239,13 +240,15 @@
         await focusActiveEditor(manager);
     }, () => systemContributions.navigation.openCategory(graphSettingsPageID), preferences);
     lifetime.add(() => { void disposeGraph(); });
+    const settingsPages = contributions.settingsPages;
     registerBuiltinSearch(
         contributions,
         () => $actions,
         () => choices,
         () => editor,
         () => $settings,
-        () => $t
+        () => $t,
+        () => settingsIndex($settings.status === "ready" ? $settings.value.entries ?? [] : [], $settingsPages, appearanceFields(appearance), $t)
     );
     registerWorkbenchMenu(contributions, isRegionOpen, isFocusMode);
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { shellThemes } from '$lib/appearance.svelte';
     import type { AppearanceRuntime } from '@pavlith/ide/appearance';
     import { usePlatform } from "$lib/platform/context";
     import { useSystemState } from "$lib/modules/system-state";
@@ -9,8 +10,8 @@
     let previous: string | undefined;
     $effect(() => {
         const value = preference($settings, themeID)?.value.text;
-        if (!value || value === previous) return;
-        if (previous !== undefined || !restored) appearance.prefs.theme = value === 'light' ? 'vs' : value === 'dark' ? 'vs-dark' : 'system';
+        if (!value || value === previous || !Object.hasOwn(shellThemes, value)) return;
+        if (previous !== undefined || !restored) appearance.prefs.theme = shellThemes[value as keyof typeof shellThemes];
         previous = value;
     });
     $effect(() => theme.setMode(appearance.themes.getColorThemeMode()));

@@ -70,7 +70,7 @@
                 <Sidebar {client} {locale} onRefresh={bridge.onRefresh} onDataChanged={bridge.onVisibleDataChanged} initialState={bridge.surfaceState} saveState={bridge.setSurfaceState}
                     activeFolder={selection.folder} activeDraft={selection.draft} />
             {:else if surface.kind === "settings" && surface.id === settingsId}
-                <Accounts {client} {locale} section={surface.section} />
+                <Accounts onStatus={bridge.setDialogStatus} {client} {locale} section={surface.section} />
             {:else if surface.kind === "statusItem" && surface.id === owner + ".status"}
                 <StatusBar {client} {locale} {bridge} />
             {:else if surface.kind === "editor" && surface.id === composerId && surface.resource}

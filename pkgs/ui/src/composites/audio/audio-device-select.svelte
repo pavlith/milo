@@ -1,8 +1,8 @@
 <script lang="ts">
     import SettingsChoice from "../settings/settings-choice.svelte";
 
-    let { label, defaultLabel, deviceLabel, missingLabel, devices, value, disabled = false, change }: {
-        label: string; defaultLabel: string; deviceLabel: (index: number) => string; missingLabel: string;
+    let { fieldID, label, defaultLabel, deviceLabel, missingLabel, devices, value, disabled = false, change }: {
+        fieldID?: string; label: string; defaultLabel: string; deviceLabel: (index: number) => string; missingLabel: string;
         devices: readonly { deviceId: string; label: string }[]; value: string; disabled?: boolean;
         change: (value: string) => void;
     } = $props();
@@ -15,5 +15,5 @@
     ]);
 </script>
 
-<SettingsChoice {label} {options} value={value || "default"} {disabled}
+<SettingsChoice {fieldID} {label} {options} value={value || "default"} {disabled}
     change={id => change(id === "default" ? "" : id)} />

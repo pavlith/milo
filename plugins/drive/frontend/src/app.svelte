@@ -22,7 +22,7 @@
         {:else if surface.kind === "view" && surface.id === owner + ".sidebar"}
             <Sidebar {bridge} client={desktop} {locale} active={context.resources.find(item => item.id === owner + ".browser")?.resource} />
         {:else if surface.kind === "settings" && surface.id === owner + ".settings"}
-            <Settings {bridge} client={desktop} {locale} />
+            <Settings section={surface.section} {bridge} client={desktop} {locale} />
         {:else if surface.kind === "panel" && surface.id === owner + ".transfers"}
             <Transfers {bridge} client={desktop} {locale} />
         {:else if surface.kind === "editor" && surface.id === owner + ".browser"}

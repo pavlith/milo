@@ -8,8 +8,9 @@
     import CardDAVSettings from "./carddav-settings.svelte";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, mobile = false, section, onChanged, saveVCard }: {
+    let { client, locale, mobile = false, section, onChanged, onStatus, saveVCard }: {
         client: ContactClient; locale: Locale; mobile?: boolean; section?: string; onChanged?: () => void;
+        onStatus?: (dirty: boolean, saving: boolean) => void;
         saveVCard?: (token: string, signal: AbortSignal) => Promise<boolean>;
     } = $props();
     const t = $derived(translator(locale));
@@ -21,6 +22,9 @@
     let active = $state<Transfer>();
     let failure = $state<{ transfer: Transfer; retry: () => void }>();
     const busy = $derived(!!active);
+    let accountDirty = $state(false);
+    let accountSaving = $state(false);
+    $effect(() => onStatus?.(accountDirty || count > 0, accountSaving || active === "import"));
     let imported = $state(false);
     let exported = $state(false);
     let filename = $state("");
@@ -73,10 +77,10 @@
     }
 </script>
 
-<SettingsContent {mobile}>
-    {#if !mobile}<CardDAVSettings {client} {locale} {onChanged} focusOnMount={section === "carddav"} />{/if}
+<SettingsContent {mobile} focus={section?.startsWith("vcard-") ? section : undefined}>
+    {#if !mobile}<CardDAVSettings onStatus={(dirty, saving) => { accountDirty = dirty; accountSaving = saving; }} {client} {locale} {onChanged} focusOnMount={section === "carddav"} />{/if}
     <SettingsGroup title={t("vcardTitle")} description={t("vcardHelp")} focusOnMount={section === "vcard"}>
-        <SettingsRow>
+        <SettingsRow fieldID="vcard-import">
             <strong>{t("vcardImport")}</strong>
             <p class="milo-settings-description">{t("vcardImportHelp")}</p>
             <input type="file" accept=".vcf,text/vcard,text/x-vcard" hidden bind:this={picker}
@@ -102,7 +106,7 @@
             </SettingsRow>
         {/if}
         {#if saveVCard}
-            <SettingsRow>
+            <SettingsRow fieldID="vcard-export">
                 <strong>{t("vcardExport")}</strong>
                 <p class="milo-settings-description">{t("vcardExportHelp")}</p>
                 {#if !mobile}

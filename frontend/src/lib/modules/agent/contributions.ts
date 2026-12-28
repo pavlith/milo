@@ -14,7 +14,12 @@ export const [useAgentRegistry, provideAgentRegistry] = createContext<Contributi
 
 export function registerAgent(registry: ContributionRegistry, open: () => void, openSettings: () => void) {
     return registry.activate("milo.agent", (add) => {
-        add("settingsPage", { id: agentSettingsPageID, title: "agent.title", pluginName: "agent.title", description: "agent.providerDescription" }, {
+        add("settingsPage", { id: agentSettingsPageID, category: "core", order: 10, title: "agent.title", pluginName: "agent.title", description: "agent.providerDescription",
+            sections: [{ id: "providers", title: "agent.providers", fields: [
+                { id: "provider", title: "agent.provider", options: ["agent.chatgptPlan", "agent.apiProvider"] },
+                { id: "account", title: "agent.account", options: ["agent.continueChatGPT", "agent.signOut"] },
+                { id: "model", title: "agent.model" },
+            ] }] }, {
             icon: Bot,
             load: () => import("./provider-settings.svelte"),
         });

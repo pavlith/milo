@@ -264,6 +264,16 @@
                         "id": "vcard",
                         "title": "vCard",
                         "titleKey": "vcardTitle"
+                    },
+                    {
+                        "id": "vcard-import",
+                        "title": "Import contacts",
+                        "titleKey": "vcardImport"
+                    },
+                    {
+                        "id": "vcard-export",
+                        "title": "Export contacts",
+                        "titleKey": "vcardExport"
                     }
                 ]
             }

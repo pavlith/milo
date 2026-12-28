@@ -2,7 +2,7 @@
     import { onMount } from "svelte";
     import { SettingsAccount, SettingsGroup } from "@milo-platform/ui/settings";
     import { ConfirmDialog } from "@milo-platform/ui/confirm-dialog";
-    import { FormField } from "@milo-platform/ui/form-field";
+    import { FormFields } from "@milo-platform/ui/form-field";
     import { Button } from "@milo-platform/ui/button";
     import { ErrorState } from "@milo-platform/ui/error-state";
     import { InlineStatus } from "@milo-platform/ui/inline-status";
@@ -10,7 +10,8 @@
     import type { CardDAVStatus, ContactClient } from "./client";
     import { translator, type Locale } from "./i18n";
 
-    let { client, locale, onChanged, focusOnMount }: {
+    let { client, locale, onChanged, onStatus, focusOnMount }: {
+        onStatus?: (dirty: boolean, saving: boolean) => void;
         client: ContactClient; locale: Locale; onChanged?: () => void; focusOnMount?: boolean;
     } = $props();
     const t = $derived(translator(locale));
@@ -19,13 +20,21 @@
     let pending = $state(false);
     let failed = $state(false);
     let confirmation: ConfirmDialog;
-    let endpointInput = $state<HTMLInputElement | null>(null);
+    let connection = $state<HTMLFormElement>();
+    let dirty = $state(false);
+    const fields = $derived(([
+        { id: "endpoint", name: t("carddavEndpoint"), type: "url", max: 1024, autocomplete: "off" },
+        { id: "username", name: t("carddavUsername"), type: "text", max: 256, autocomplete: "username" },
+        { id: "password", name: t("carddavPassword"), type: "password", max: 512, autocomplete: "current-password" },
+    ] as const).map(field => ({ ...field, required: true, defaultValue: "" })));
+    $effect(() => onStatus?.(dirty, pending || (busy && status?.operation === "connect")));
     let disconnectJob: string | undefined;
     let lastJob = "";
     let request = 0;
     let busy = $derived(pending || status?.state === "running");
     function accept(value: CardDAVStatus) {
         status = value;
+        if (value.account) dirty = false;
         failed = false;
         if (value.job && value.job !== lastJob && value.state === "done") {
             lastJob = value.job;
@@ -120,23 +129,18 @@
             {/snippet}
         </SettingsAccount>
     {:else if status}
-        <form class="milo-form carddav-form" onsubmit={connect}>
-            <FormField label={t("carddavEndpoint")} required>
-                {#snippet children(control)}
-                    <input {...control} bind:this={endpointInput} name="endpoint" type="url" required maxlength="1024" placeholder="https://…" disabled={busy} autocomplete="off" />
+        <form bind:this={connection} class="milo-form carddav-form" onsubmit={connect}
+            oninput={event => { dirty = Array.from(event.currentTarget.querySelectorAll("input")).some(input => !!input.value); }}>
+            <FormFields {fields} values={{}} disabled={busy}>
+                {#snippet children(field, control)}
+                    <input {...control} name={field.id} type={field.type} maxlength={field.max} autocomplete={field.autocomplete}
+                        placeholder={field.id === "endpoint" ? "https://…" : undefined} />
                 {/snippet}
-            </FormField>
-            <FormField label={t("carddavUsername")} required>
-                {#snippet children(control)}
-                    <input {...control} name="username" required maxlength="256" disabled={busy} autocomplete="username" />
-                {/snippet}
-            </FormField>
-            <FormField label={t("carddavPassword")} required>
-                {#snippet children(control)}
-                    <input {...control} name="password" type="password" required maxlength="512" disabled={busy} autocomplete="current-password" />
-                {/snippet}
-            </FormField>
-            <div class="carddav-actions"><Button type="submit" disabled={busy}>{t("carddavConnect")}</Button></div>
+            </FormFields>
+            <div class="milo-settings-form-actions">
+                <Button type="reset" variant="ghost" disabled={busy || !dirty} onclick={() => dirty = false}>{t("cancel")}</Button>
+                <Button type="submit" disabled={busy}>{t("carddavConnect")}</Button>
+            </div>
         </form>
     {:else if !failed}
         <LoadingState message={t("loading")} />
@@ -149,7 +153,7 @@
 <ConfirmDialog bind:this={confirmation} title={t("carddavDisconnect")} description={status?.account &&
     status.account.username + " · " + t("carddavDisconnectHelp")} confirmLabel={t("carddavDisconnect")}
     cancelLabel={t("cancel")} errorMessage={t("carddavFailed")} confirm={disconnect} destructive
-    fallback={() => endpointInput ?? undefined} />
+    fallback={() => connection?.querySelector("input") ?? undefined} />
 
 {#snippet retrySync()}
     <Button size="sm" variant="outline" disabled={busy} onclick={() => run({ command: "sync" })}>{t("retry")}</Button>
@@ -157,6 +161,5 @@
 
 <style>
     .carddav-form { display: grid; gap: var(--milo-space-3); min-inline-size: 0; }
-    .carddav-actions { display: flex; justify-content: flex-end; }
     .carddav-address { overflow-wrap: anywhere; color: var(--muted-foreground); }
 </style>

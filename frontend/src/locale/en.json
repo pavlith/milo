@@ -316,6 +316,8 @@
     "settings.defaultValue": "Default value ({0})",
     "settings.enabled": "On",
     "settings.disabled": "Off",
+    "settings.builtIn": "Built-in settings",
+    "settings.discard": "Unsaved settings will be lost. Discard changes?",
     "settings.pluginPages": "Plugin Settings",
     "settings.categories": "Settings categories",
     "settings.reset": "Reset",

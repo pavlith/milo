@@ -36,6 +36,7 @@
         setResourceDirty,
         setViewSelection,
         dialog,
+        settingsPage,
         onDialogHeight,
         subscribeData,
         dataChanged,
@@ -57,6 +58,7 @@
         setResourceDirty?: (value: unknown) => boolean;
         setViewSelection?: (resource: unknown) => void;
         setResourceTitle?: (value: unknown, icon?: unknown) => boolean;
+        settingsPage?: import("@pavlith/ide/runtime/contributions").SettingsPageProps;
         dialog?: import("@pavlith/ide/runtime/contributions").DialogProps;
         onDialogHeight?: (height: number) => void;
         subscribeData?: (listener: () => void) => () => void;
@@ -77,6 +79,12 @@
     $effect(() => {
         paneVisible?.();
         untrack(() => updateVisibility?.());
+    });
+
+    let sendSection: ((section?: string) => void) | undefined;
+    $effect(() => {
+        const section = settingsPage?.section;
+        sendSection?.(section);
     });
 
     function start() {
@@ -300,12 +308,15 @@
                     return;
                 }
                 if (data?.type === "milo.dialog.status") {
-                    if (typeof data.dirty === "boolean" && typeof data.saving === "boolean")
+                    if (typeof data.dirty === "boolean" && typeof data.saving === "boolean") {
                         dialog?.setStatus(data.dirty, data.saving);
+                        settingsPage?.setStatus?.(data.dirty, data.saving);
+                    }
                     return;
                 }
                 if (data?.type === "milo.dialog.close") {
                     dialog?.requestClose();
+                    if (settingsPage?.active) settingsPage.requestClose?.();
                     return;
                 }
                 if (data?.type === "milo.dialog.complete") {
@@ -433,6 +444,10 @@
                 surfaceState: surfaceState?.read(),
                 tableColumns: columnPreferences.snapshot(),
             });
+            if (settingsPage) {
+                sendSection = section => port?.postMessage({ type: "milo.settings.section", section });
+                if (settingsPage.section !== surface.section) sendSection(settingsPage.section);
+            }
             stopAnchor = subscribeAnchor?.(anchor => {
                 if (!lifetime.signal.aborted) port?.postMessage({ type: "milo.editor.anchor", anchor });
             });
@@ -473,6 +488,7 @@
             observer.disconnect();
             visibilityObserver.disconnect();
             updateVisibility = undefined;
+            sendSection = undefined;
             visibilityAttributes?.disconnect();
             document.removeEventListener("visibilitychange", publishVisibility);
             unsubscribe();

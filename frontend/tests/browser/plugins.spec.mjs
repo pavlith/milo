@@ -1,0 +1,41 @@
+import { existsSync, readFileSync } from "node:fs";
+import { expect, test } from "@playwright/test";
+
+for (const [name, initial, input, destination] of [
+    ["drive", "transfers", '[data-setting="download-folder"] input', "layout"],
+    ["contact", "carddav", 'input[name="username"]', "vcard-export"],
+    ["mail", "add", 'input[name="address"]', "density"],
+]) {
+    test(`${name} retains its isolated draft across section changes and Escape`, async ({ page }) => {
+        const folder = `../plugins/${name}/dist/package`;
+        const path = folder + "/frontend/index.html";
+        test.skip(!existsSync(path), `Build task ${name}:package before testing the iframe`);
+        const manifest = JSON.parse(readFileSync(folder + "/manifest.json", "utf8"));
+        const [entry] = manifest.contributes.settingsPages;
+        await page.addInitScript(page => { window.pluginPage = page; },
+            { id: entry.id, title: entry.title, sections: entry.settingsSections, owner: manifest.id });
+        await page.route("**/fixture-plugin.html", route => route.fulfill({ path }));
+        await page.setViewportSize({ width: 495, height: 525 });
+        await page.goto("/tests/browser/");
+        await page.getByText("Open").click();
+        const search = page.getByLabel("Поиск настроек");
+        async function navigate(id) {
+            await search.fill(entry.id + "." + id);
+            await page.locator(".milo-settings-row:visible button").first().click();
+        }
+        await navigate(initial);
+        const frame = page.frameLocator("iframe");
+        const draft = frame.locator(input);
+        await draft.fill("draft");
+        await navigate(destination);
+        const target = frame.locator(`[data-setting="${destination}"] :focus`);
+        await expect(target).toBeInViewport();
+        await expect(draft).toHaveValue("draft");
+        await target.press("Escape");
+        await expect(page.getByRole("alertdialog")).toBeVisible();
+        await page.getByRole("alertdialog").getByText("Отмена").click();
+        await page.getByRole("button", { name: "Общие", exact: true }).click();
+        await navigate(initial);
+        await expect(draft).toHaveValue("draft");
+    });
+}

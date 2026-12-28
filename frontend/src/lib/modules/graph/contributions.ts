@@ -1,3 +1,4 @@
+import { graphSections } from "./settings-fields";
 import { Network, Settings } from "@lucide/svelte";
 import { openResourceReference, resolveResources } from "@milo-platform/plugin-ui/integrations";
 import { knowledgeResources } from "./resources";
@@ -21,7 +22,7 @@ export function registerGraph(registry: ContributionRegistry, open: () => void, 
     configureGraphPreferences(preferences);
     return registry.activate("milo.graph", (add) => {
         add("activity", { id: graphActivityID, title: "knowledge.title", order: 70 }, { icon: Network });
-        add("settingsPage", { id: graphSettingsPageID, title: "knowledge.title", pluginName: "knowledge.title", description: "graph.settingsDescription", sections: [{ id: "defaults", title: "graph.defaults" }, { id: "visibility", title: "knowledge.filterVisibility" }] }, {
+        add("settingsPage", { id: graphSettingsPageID, category: "core", order: 30, title: "knowledge.title", pluginName: "knowledge.title", description: "graph.settingsDescription", sections: graphSections }, {
             icon: Network,
             load: () => import("./settings.svelte"),
         });

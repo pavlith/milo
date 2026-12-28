@@ -16,6 +16,9 @@
     const detailsID = $props.id();
     let open = $state(untrack(() => initiallyOpen));
     let visited = $state(untrack(() => initiallyOpen));
+    $effect(() => {
+        if (initiallyOpen) open = visited = true;
+    });
 </script>
 
 <SettingsRow>

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy } from 'svelte';
+    import { onDestroy, type Snippet } from 'svelte';
     import * as AlertDialog from '@milo-platform/ui/alert-dialog';
     import { Button } from '@milo-platform/ui/button';
     import { Input } from '@milo-platform/ui/input';
@@ -11,12 +11,19 @@
     } from '@milo-platform/ui/settings';
     import { ListView, ListItem } from '@milo-platform/view/list';
     import { UserThemeError } from './user-themes.svelte';
-    import type { ColorTheme } from './themes.svelte';
+    import { appearanceFields } from './appearance-fields';
     import type { AppearanceRuntime } from './appearance.svelte';
     let {
         appearance,
         confirm,
-    }: { appearance: AppearanceRuntime; confirm?: (message: string) => Promise<boolean> } = $props();
+        changeTheme, themeFeedback, themePending = false,
+    }: {
+        appearance: AppearanceRuntime;
+        changeTheme?: (id: string) => void;
+        themePending?: boolean;
+        themeFeedback?: Snippet;
+        confirm?: (message: string) => Promise<boolean>;
+    } = $props();
     let pending = $state<{ message: string; resolve: (value: boolean) => void }>();
     function settle(value: boolean) {
         const request = pending;
@@ -37,7 +44,7 @@
     let picker: HTMLInputElement;
     let reading = $state(false);
     let failure = $state('');
-    const busy = $derived(reading || appearance.userThemes.busy);
+    const busy = $derived(reading || themePending || appearance.userThemes.busy);
     async function importTheme(event: Event) {
         const input = event.currentTarget as HTMLInputElement;
         const file = input.files?.[0];
@@ -63,87 +70,57 @@
         if (busy || !(await ask(prefs.t('theme.removeConfirm').replace('${name}', label)))) return;
         failure = '';
         try {
+            const selected = prefs.theme === id;
             await appearance.userThemes.remove(id);
+            if (selected) changeTheme?.(prefs.theme);
         } catch (error) {
             if (!appearance.signal.aborted)
                 failure = error instanceof UserThemeError ? error.code : 'storage';
         }
     }
-    function themeLabel(theme: ColorTheme) {
-        const keys: Record<string, string> = {
-            system: 'theme.system',
-            vs: 'theme.light',
-            'vs-dark': 'theme.dark',
-            'hc-black': 'theme.contrast',
-        };
-        return keys[theme.id] ? prefs.t(keys[theme.id]) : theme.label;
+    const fields = $derived(appearanceFields(appearance));
+    const groups = $derived([...new Set(fields.filter(field => field.id !== 'userThemes').map(field => field.group))]);
+    function edit(input: HTMLInputElement, key: string) {
+        prefs.update({ [key]: input.type === 'number' ? input.valueAsNumber : input.value });
+        input.value = String(prefs.getSettings()[key]);
     }
 </script>
 
-<SettingsGroup title={prefs.t('menu.appearance')}>
-    <SettingsChoice
-        label={prefs.t('settings.shellTheme')}
-        disabled={busy}
-        value={prefs.theme}
-        options={appearance.themes
-            .getThemes()
-            .map((theme) => ({ value: theme.id, label: themeLabel(theme) }))}
-        change={(value) => (prefs.theme = value)}
-    />
-    <SettingsChoice
-        label={prefs.t('settings.editorTheme')}
-        disabled={busy}
-        value={prefs.editorTheme}
-        options={[
-            { value: '', label: prefs.t('theme.followShell') },
-            ...appearance.themes
-                .getThemes()
-                .map((theme) => ({ value: theme.id, label: themeLabel(theme) })),
-        ]}
-        change={(value) => (prefs.editorTheme = value)}
-    />
-    <SettingsChoice
-        label={prefs.t('settings.density')}
-        value={prefs.density}
-        options={(['compact', 'comfortable', 'touch'] as const).map((value) => ({
-            value,
-            label: prefs.t('density.' + value),
-        }))}
-        change={(value) => (prefs.density = value)}
-    />
-</SettingsGroup>
-<SettingsGroup title={prefs.t('menu.appearance')}>
-    <SettingsRow>
-        <label for={id}>{prefs.t('settings.fontFamily')}</label>
-        {#snippet actions()}<Input
-                {id}
-                value={prefs.fontFamily}
-                maxlength={200}
-                onchange={(event) => prefs.update({ fontFamily: event.currentTarget.value })}
-            />{/snippet}
-    </SettingsRow>
-    {#each [['uiFontSize', 10, 24], ['iconSize', 12, 28], ['radius', 0, 16], ['spacing', 0, 12]] as const as [key, min, max]}
-        <SettingsRow>
-            <label for={id + key}>{prefs.t('settings.' + key)}</label>
-            {#snippet actions()}<Input
-                    id={id + key}
-                    type="number"
-                    {min}
-                    {max}
-                    value={prefs[key]}
-                    class="w-20"
-                    onchange={(event) => prefs.update({ [key]: event.currentTarget.valueAsNumber })}
-                />{/snippet}
-        </SettingsRow>
-    {/each}
-    <SettingsToggle
-        label={prefs.t('settings.reducedMotion')}
-        checked={prefs.reducedMotion}
-        change={(value) => (prefs.reducedMotion = value)}
-    />
-</SettingsGroup>
+{#each groups as title}
+    <SettingsGroup {title}>
+        {#each fields as field (field.id)}
+            {#if field.group === title && field.id !== 'userThemes'}
+                {@const key = field.id}
+                {#if 'options' in field}
+                    <SettingsChoice fieldID={key} label={field.name} disabled={key !== 'density' && busy}
+                        value={prefs[field.id]} options={field.options} feedback={key === 'theme' ? themeFeedback : undefined}
+                        change={value => {
+                            if (key === 'theme' && changeTheme) changeTheme(value);
+                            else prefs.update({ [key]: value });
+                        }} />
+                {:else if field.id === 'reducedMotion'}
+                    <SettingsToggle fieldID={key} label={field.name} checked={prefs.reducedMotion}
+                        change={value => prefs.reducedMotion = value} />
+                {:else}
+                    <SettingsRow fieldID={key}>
+                        <label for={id + key}>{field.name}</label>
+                        {#snippet actions()}
+                            {#if 'min' in field}
+                                <Input id={id + key} type="number" min={field.min} max={field.max} value={prefs[field.id]}
+                                    class="w-20" onchange={event => edit(event.currentTarget, key)} />
+                            {:else}
+                                <Input id={id + key} value={prefs.fontFamily} maxlength={200}
+                                    onchange={event => edit(event.currentTarget, key)} />
+                            {/if}
+                        {/snippet}
+                    </SettingsRow>
+                {/if}
+            {/if}
+        {/each}
+    </SettingsGroup>
+{/each}
 <input hidden type="file" accept=".json,application/json" bind:this={picker} onchange={importTheme} />
-<SettingsGroup title={prefs.t('theme.userThemes')}>
+<SettingsGroup fieldID="userThemes" title={prefs.t('theme.userThemes')}>
     {#snippet actions()}
         <Button size="sm" variant="outline" disabled={busy} onclick={() => picker.click()}>
             {prefs.t('theme.import')}

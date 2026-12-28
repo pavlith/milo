@@ -1,6 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
     import type { Field, JSONValue } from "@milo-platform/data-contract/data";
+    import type { FormControl } from "@milo-platform/ui/form-field";
     import { Input } from "@milo-platform/ui/input";
     import { Textarea } from "@milo-platform/ui/textarea";
     import { Select } from "@milo-platform/ui/select";
@@ -11,9 +12,10 @@
     import { allowsResource } from "./validation";
     import { fieldRegistry } from "./registry";
     import type { FieldResources } from "./types";
-    let { field, value, onchange, id, disabled = false, locale = "en", resources, onvalidity }: {
-        field: Field; value?: JSONValue; onchange: (value: JSONValue) => void; id?: string; disabled?: boolean; locale?: "en" | "ru"; resources?: FieldResources; onvalidity?: (valid: boolean) => void;
+    let { field, value, onchange, id, disabled = false, required, "aria-invalid": issue, "aria-describedby": describedBy, locale = "en", resources, onvalidity }: Partial<FormControl> & {
+        field: Field; value?: JSONValue; onchange: (value: JSONValue) => void; locale?: "en" | "ru"; resources?: FieldResources; onvalidity?: (valid: boolean) => void;
     } = $props();
+    const attributes = $derived({ id, disabled, "aria-required": required, "aria-invalid": issue, "aria-describedby": describedBy });
     let editor = $derived(fieldRegistry[field.kind].editor);
     let draft = $state("");
     let invalid = $state(false);
@@ -44,19 +46,19 @@
 </script>
 <div class="editor">
 {#if editor === "checkbox"}
-    <Checkbox {id} {disabled} checked={value === true} onchange={event => onchange(event.currentTarget.checked)} />
+    <Checkbox {...attributes} checked={value === true} onchange={event => onchange(event.currentTarget.checked)} />
 {:else if editor === "select" || editor === "multiselect"}
-    <Select {id} {disabled} multiple={editor === "multiselect"} value={value ?? (editor === "multiselect" ? [] : "")} onchange={event => onchange(editor === "multiselect" ? Array.from(event.currentTarget.selectedOptions, o => o.value) : event.currentTarget.value || null)}>
+    <Select {...attributes} multiple={editor === "multiselect"} value={value ?? (editor === "multiselect" ? [] : "")} onchange={event => onchange(editor === "multiselect" ? Array.from(event.currentTarget.selectedOptions, o => o.value) : event.currentTarget.value || null)}>
         {#if editor === "select"}<option value="">—</option>{/if}
         {#each field.options ?? [] as option (option)}<option value={option}>{field.config?.optionLabels?.[option] ?? option}</option>{/each}
     </Select>
 {:else if editor === "textarea" || editor === "json" || editor === "references"}
-    <Textarea {id} {disabled} value={draft} aria-invalid={invalid || undefined} onchange={event => change(event.currentTarget.value)} />
+    <Textarea {...attributes} value={draft} aria-invalid={invalid || issue} onchange={event => change(event.currentTarget.value)} />
 {:else if editor === "datetime"}
-    <Input {id} {disabled} type="datetime-local" step="1" value={dateTime} oninput={event => change(event.currentTarget.value)} />
+    <Input {...attributes} type="datetime-local" step="1" value={dateTime} oninput={event => change(event.currentTarget.value)} />
     <small>UTC</small>
 {:else}
-    <Input {id} {disabled} type={editor === "number" ? "number" : editor === "date" ? "date" : editor === "color" ? "color" : field.kind === "email" ? "email" : field.kind === "phone" ? "tel" : "text"} step={field.kind === "currency" ? "1" : "any"} value={editor === "color" && value == null ? "#000000" : draft} oninput={event => change(event.currentTarget.value)} />
+    <Input {...attributes} type={editor === "number" ? "number" : editor === "date" ? "date" : editor === "color" ? "color" : field.kind === "email" ? "email" : field.kind === "phone" ? "tel" : "text"} step={field.kind === "currency" ? "1" : "any"} value={editor === "color" && value == null ? "#000000" : draft} oninput={event => change(event.currentTarget.value)} />
 {/if}
 {#if (editor === "reference" || editor === "references") && resources}
     {#if editor === "references" && Array.isArray(value)}

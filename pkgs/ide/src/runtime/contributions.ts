@@ -155,11 +155,24 @@ export type StatusItem = Labeled & {
 
 type Editor = EditorRegistration & Entry;
 type ActionDefinition = Omit<Action, "title"> & { title: DisplayText; formatTitle?: Exclude<Action["title"], string> };
-export type SettingsPageProps = { section?: string };
+export type SettingsPageProps = {
+    section?: string;
+    group?: string;
+    active?: boolean;
+    setStatus?: (dirty: boolean, saving: boolean) => void;
+    requestClose?: () => void;
+};
+export type SettingsField = {
+    id: string;
+    title: DisplayText;
+    description?: DisplayText;
+    options?: readonly DisplayText[];
+};
 export type SettingsPage = Labeled & {
     pluginName: DisplayText;
     description?: DisplayText;
-    sections?: readonly { id: string; title: DisplayText }[];
+    category?: "core" | "plugin";
+    sections?: readonly (SettingsField & { fields?: readonly SettingsField[] })[];
 } & ContributionComponent<SettingsPageProps>;
 
 type Definitions = {

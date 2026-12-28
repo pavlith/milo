@@ -316,6 +316,8 @@
     "settings.defaultValue": "Значение по умолчанию ({0})",
     "settings.enabled": "Вкл.",
     "settings.disabled": "Выкл.",
+    "settings.builtIn": "Встроенные настройки",
+    "settings.discard": "Несохранённые настройки будут потеряны. Отбросить изменения?",
     "settings.pluginPages": "Настройки плагинов",
     "settings.categories": "Категории настроек",
     "settings.reset": "Сбросить",

@@ -8,6 +8,7 @@ import type { Action } from "@pavlith/ide/runtime/actions/registry";
 import NotificationCenter from "./notify/center.svelte";
 import { notificationCenterOpen } from "./notify/desktop";
 import SettingsDialog from "./settings/settings-dialog.svelte";
+import { appearanceDefaults } from "@pavlith/ide/appearance";
 import { createSettingsNavigation } from "./settings/dialog";
 import type { createSettingsState } from "./settings/state";
 import TaskProgress from "./task/footer.svelte";
@@ -55,16 +56,16 @@ export function registerSystemContributions(
                 available,
                 validate: (args) => {
                     if (!Object.keys(args).length) return true;
-                    if (Object.keys(args).length !== 1) return false;
-                    if (args.page) return get(registry.settingsPages).some(({ id }) => id === args.page);
+                    const { section, page, category } = args;
+                    if (Object.keys(args).length !== (section ? 2 : 1)) return false;
+                    if (page) return get(registry.settingsPages).some(item => item.id === page &&
+                        (!section || item.sections?.some(group => group.id === section || group.fields?.some(field => field.id === section))));
                     const state = get(settings);
-                    return (
-                        Object.keys(args).length === 1 &&
-                        state.status === "ready" &&
-                        !!state.value.entries?.some(({ schema }) => schema.category === args.category)
-                    );
+                    return state.status === "ready" && !!state.value.entries?.some(({ schema }) =>
+                        schema.category === category && (!section || schema.id === section ||
+                            (category === "appearance" && (section === "userThemes" || Object.hasOwn(appearanceDefaults, section)))));
                 },
-                run: ({ category, page }) => navigation.openCategory(page || category),
+                run: ({ category, page, section }) => navigation.openCategory(page || category, section),
             }
         );
     });

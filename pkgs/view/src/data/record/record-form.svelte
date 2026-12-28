@@ -33,7 +33,7 @@
     });
     let changes = $derived(formChanges(fields, baseline, values));
     let dirty = $derived(Object.keys(changes).length > 0 || Object.values(invalidEditors).some(Boolean));
-    let errors = $derived(formErrors(fields, values));
+    let errors = $derived(formErrors(fields, values, locale));
     $effect(() => { const changed = dirty, snapshot = $state.snapshot(values); untrack(() => { ondirty?.(changed); ondraft?.(snapshot); }); });
     export function discard() { values = { ...baseline }; invalidEditors = {}; attempted = false; failed = false; return true; }
     export async function save(): Promise<boolean> {

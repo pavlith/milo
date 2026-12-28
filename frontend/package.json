@@ -11,6 +11,7 @@
         "check": "svelte-check --tsconfig ./tsconfig.json",
         "format": "prettier . --write",
         "test": "bash -O extglob -c 'node --test --test-skip-pattern=\"^(Android |bootstrap detects Android|mobile )\" tests/!(mobile-*).test.mjs'",
+        "test:settings": "playwright test",
         "test:all": "node --test"
     },
     "dependencies": {
@@ -24,6 +25,7 @@
         "@pavlith/ide": "workspace:*"
     },
     "devDependencies": {
+        "@playwright/test": "catalog:",
         "@lucide/svelte": "catalog:",
         "@sveltejs/vite-plugin-svelte": "catalog:",
         "@tailwindcss/vite": "catalog:",

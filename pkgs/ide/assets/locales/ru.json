@@ -106,6 +106,8 @@
         "settings.editJson": "Изменить settings.json",
         "editor.tabs": "Вкладки редактора",
         "editor.toolbar": "Действия редактора",
+        "settings.themes": "Темы",
+        "settings.interface": "Интерфейс",
         "settings.shellTheme": "Тема оболочки",
         "settings.editorTheme": "Тема редактора",
         "settings.density": "Плотность",

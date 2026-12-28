@@ -16,7 +16,7 @@
     import { errorLabel } from "../../shared/desktop-presentation";
     import { translator, type Key, type Locale } from "../../shared/i18n";
 
-    let { bridge, client, locale }: { bridge: Bridge; client: DesktopClient; locale: Locale } = $props();
+    let { bridge, client, locale, section }: { section?: string; bridge: Bridge; client: DesktopClient; locale: Locale } = $props();
     let t = $derived(translator(locale));
     let account = $state.raw<Account>();
     let settings = $state.raw<Preferences>();
@@ -39,6 +39,10 @@
     const saving = new SvelteSet<PreferenceKey>();
     const saveErrors = new SvelteMap<PreferenceKey, { message: string; retry: () => void }>();
     const scope = new AbortController();
+    $effect(() => {
+        const dirty = (!!settings && path !== settings.downloadDir) || !!(code || clientSecret || address || (auth && clientID));
+        bridge.setDialogStatus(dirty, !!saving.size || (busy && auth));
+    });
     let preferenceRevision = 0;
     let writes = Promise.resolve();
     const layouts: readonly Layout[] = ["table", "list", "grid"];
@@ -146,7 +150,7 @@
     });
 </script>
 
-<SettingsContent>
+<SettingsContent focus={section}>
     {@render operationFeedback("load")}
     {#if !account || !settings}
         {#if busy}<LoadingState message={t("loading")} />
@@ -154,7 +158,7 @@
     {:else}
         {@const currentAccount = account}
         {@const currentSettings = settings}
-        <SettingsGroup title={t("account")} focusOnMount={bridge.surface.section === "account"}>
+        <SettingsGroup title={t("account")} fieldID="account">
             <SettingsAccount name={currentAccount.displayName || currentAccount.login || t("yandex")} status={t(currentAccount.status)}
                 identity={currentAccount.displayName && currentAccount.login ? currentAccount.login : undefined}>
                 {#snippet summary()}
@@ -200,22 +204,24 @@
                             {#snippet children(control)}<Input {...control} value={address} readonly onclick={(event) => event.currentTarget.select()} />{/snippet}
                         </FormField>
                     {/if}
-                    <Toolbar>
+                    <Toolbar class="milo-settings-form-actions">
                         <Button type="submit" disabled={busy || !(address ? code : clientID).trim()}>{t(address ? "connect" : "authorize")}</Button>
                         <Button variant="outline" disabled={busy} onclick={() => { address = ""; code = ""; clientSecret = ""; auth = false; }}>{t("cancel")}</Button>
                     </Toolbar>
                 </form>
             {/if}
         </SettingsGroup>
-        <SettingsGroup title={t("transfers")} focusOnMount={bridge.surface.section === "transfers"}>
+        <SettingsGroup title={t("transfers")} fieldID="transfers">
             <form class="plugin-stack" onsubmit={(event) => { event.preventDefault(); patch("downloadDir", path.trim()); }}>
-                <FormField label={t("downloadFolder")} required disabled={saving.has("downloadDir")}>
+                <FormField fieldID="download-folder" label={t("downloadFolder")} required disabled={saving.has("downloadDir")}>
                     {#snippet children(control)}
                         <Input {...control} bind:value={path} maxlength={4096} oninput={() => saveErrors.delete("downloadDir")} />
                     {/snippet}
                 </FormField>
                 {@render preferenceFeedback("downloadDir")}
-                <Toolbar>
+                <Toolbar class="milo-settings-form-actions">
+                    <Button type="button" variant="ghost" disabled={saving.has("downloadDir") || path === currentSettings.downloadDir}
+                        onclick={() => { path = currentSettings.downloadDir; saveErrors.delete("downloadDir"); }}>{t("cancel")}</Button>
                     <Button type="submit" variant="outline" disabled={!path.trim() || path.trim() === currentSettings.downloadDir}
                         loading={saving.has("downloadDir")}>{t("save")}</Button>
                 </Toolbar>
@@ -223,8 +229,8 @@
             {@render option("askDownload", currentSettings.askDownload, !currentAccount.picker)}
             {#if !currentAccount.picker}<InlineStatus message={t("pickerUnavailable")} />{/if}
         </SettingsGroup>
-        <SettingsGroup title={t("display")} focusOnMount={bridge.surface.section === "display"}>
-            <SettingsChoice label={t("defaultView")} value={currentSettings.layout} disabled={saving.has("layout")}
+        <SettingsGroup title={t("display")} fieldID="display">
+            <SettingsChoice label={t("defaultView")} fieldID="layout" value={currentSettings.layout} disabled={saving.has("layout")}
                 options={layouts.map(value => ({ value, label: t(value) }))} change={layout => patch("layout", layout)}>
                 {#snippet feedback()}{@render preferenceFeedback("layout")}{/snippet}
             </SettingsChoice>
@@ -232,14 +238,14 @@
             {@render option("images", currentSettings.images)}
             {@render option("restoreFolder", currentSettings.restoreFolder)}
         </SettingsGroup>
-        <SettingsGroup title={t("columns")} focusOnMount={bridge.surface.section === "columns"}>
+        <SettingsGroup title={t("columns")} fieldID="columns">
             <ColumnControls columns={columnPreferences} disabled={saving.has("columns")} resetLabel={t("resetColumns")}
                 moveLabel={title => t("moveColumn") + " · " + title} hint={t("moveColumnHint")} />
             {@render preferenceFeedback("columns")}
         </SettingsGroup>
-        <SettingsGroup title={t("advanced")} focusOnMount={bridge.surface.section === "advanced"}>
+        <SettingsGroup title={t("advanced")} fieldID="advanced">
             {@render option("confirmTrash", currentSettings.confirmTrash)}
-            <SettingsRow>
+            <SettingsRow fieldID="clear-cache">
                 {t("clearCache")}
                 {@render operationFeedback("cache")}
                 {#if notice}<InlineStatus message={t(notice)} />{/if}
@@ -258,7 +264,7 @@
     confirm={disconnect} destructive fallback={() => connectButton ?? undefined} />
 
 {#snippet option(key: "askDownload" | "foldersFirst" | "images" | "restoreFolder" | "confirmTrash", checked: boolean, disabled = false)}
-    <SettingsToggle label={t(key)} {checked} disabled={disabled || saving.has(key)} change={value => patch(key, value)}>
+    <SettingsToggle fieldID={key.replace(/[A-Z]/g, letter => "-" + letter.toLowerCase())} label={t(key)} {checked} disabled={disabled || saving.has(key)} change={value => patch(key, value)}>
         {#snippet feedback()}{@render preferenceFeedback(key)}{/snippet}
     </SettingsToggle>
 {/snippet}

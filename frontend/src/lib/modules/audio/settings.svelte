@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { onMount } from "svelte";
+    import { onMount, untrack } from "svelte";
+    import { createForm, ModalForm } from "@milo-platform/ui/form-field";
     import { Button } from "@milo-platform/ui/button";
     import { Input } from "@milo-platform/ui/input";
     import { AudioDeviceSelect, AudioLevel } from "@milo-platform/ui/audio";
@@ -14,8 +15,20 @@
     import { audioState, refreshAudio } from "./state";
     import { audioSupport, listAudioDevices, mediaDevices, microphonePermission, monitorLevel, openMicrophone, outputDevice, stopStream } from "./devices";
 
-    let { section }: SettingsPageProps = $props();
-    let config = $state<Config>();
+    let { section, group, active = true, setStatus }: SettingsPageProps = $props();
+    function audioForm(initial: Config) {
+        const fields = (Object.keys(initial) as (keyof Config)[]).map(id => ({
+            id, name: id, defaultValue: initial[id],
+        }));
+        let saved = initial;
+        return createForm<Config>(fields, initial, "explicit", async patch => {
+            const next = { ...saved, ...patch };
+            await audioAPI.savePreferences(next);
+            saved = next;
+        });
+    }
+    let form = $state<ReturnType<typeof audioForm>>();
+    const config = $derived(form?.values);
     let engines = $state<LocalEngines>();
     let models = $state.raw<ModelInfo[]>([]);
     let localChat = $state(false);
@@ -23,13 +36,22 @@
     let devices = $state.raw<Awaited<ReturnType<typeof listAudioDevices>>>({ inputs: [], outputs: [] });
     let permission = $state("unknown");
     let status = $state("");
-    let busy = $state(false);
+    let storing = $state(false);
+    const busy = $derived(storing || !!form?.saving);
     let probe = $state("openai");
     let secret = $state("");
     let checking = $state(false);
     let level = $state(0);
     let testInput = $state<AbortController>();
     let testOutput = $state<HTMLAudioElement>();
+    $effect(() => {
+        const dirty = !!form?.dirty() || !!secret;
+        const pending = busy;
+        untrack(() => setStatus?.(dirty, pending));
+    });
+    $effect(() => {
+        if (!active) { testInput?.abort(); testOutput?.pause(); }
+    });
     let mounted = false;
     const support = audioSupport();
     const constraints = ["EchoCancellation", "NoiseSuppression", "AutoGainControl"] as const;
@@ -54,7 +76,7 @@
     onMount(() => {
         mounted = true;
         void Promise.all([audioAPI.preferences(), audioAPI.providers(), refreshAudio()])
-            .then(([value, registry]) => { if (mounted) { config = value; providers = registry ?? []; } })
+            .then(([value, registry]) => { if (mounted) { form = audioForm(value); providers = registry ?? []; } })
             .catch(() => { if (mounted) status = "audio.error"; });
         void reloadModels();
         void audioAPI.localEngines().then(value => { if (mounted) engines = value; }).catch(() => {});
@@ -72,29 +94,31 @@
     });
 
     async function save() {
-        if (!config || busy) return;
-        busy = true;
+        if (!form || busy || !form.dirty()) return;
         status = "";
-        try {
-            await audioAPI.savePreferences({ ...config });
-            await refreshAudio();
-            status = "audio.saved";
-        } catch { status = "audio.error"; }
-        finally { busy = false; }
+        if (!await form.save()) { status = "audio.error"; return; }
+        try { await refreshAudio(); status = "audio.saved"; }
+        catch { status = "audio.error"; }
+    }
+
+    function cancel() {
+        form?.reset();
+        secret = "";
+        status = "";
     }
 
     async function credential(remove: boolean) {
         if (!config || busy || (!remove && !secret.trim())) return;
         const key = remove ? "" : secret;
         secret = "";
-        busy = true;
+        storing = true;
         status = "";
         try {
             await audioAPI.storeCredential(probe, config.Endpoint, key);
             await refreshAudio();
             status = "audio.saved";
         } catch { status = "audio.vaultError"; }
-        finally { busy = false; }
+        finally { storing = false; }
     }
 
     async function diagnose() {
@@ -183,7 +207,7 @@
 {#snippet field(key: "Endpoint" | "STTModel" | "TTSModel" | "Voice" | "RealtimeModel" | "Language", max = 200)}
     {#if config}
         {@const draft = config}
-        <SettingsRow>
+        <SettingsRow fieldID={key}>
             <label for={"audio-" + key}>{$t("audio.field." + key)}</label>
             {#snippet actions()}
                 <Input id={"audio-" + key} maxlength={max} bind:value={draft[key]} disabled={busy} />
@@ -203,15 +227,19 @@
 
 {#if config}
     {@const draft = config}
-    <form class="grid min-w-0 gap-4" onsubmit={event => { event.preventDefault(); void save(); }}>
-        <SettingsGroup title={$t("audio.section.general")} focusOnMount={section === "general"}>
-            <SettingsToggle label={$t("audio.enabled")} checked={config.Enabled} disabled={busy}
+    <ModalForm variant="settings" focus={section} fallback={group} {busy} disabled={busy || !form?.dirty()} saveLabel={$t("audio.save")}
+        cancelLabel={$t("system.cancel")} {cancel} submit={event => { event.preventDefault(); void save(); }}>
+        {#snippet feedback()}
+            {#if status}<InlineStatus tone={status === "audio.error" || status === "audio.vaultError" ? "error" : undefined} message={$t(status)} />{/if}
+        {/snippet}
+        <SettingsGroup fieldID="general" title={$t("audio.section.general")}>
+            <SettingsToggle fieldID="Enabled" label={$t("audio.enabled")} checked={config.Enabled} disabled={busy}
                 change={value => { if (config) config.Enabled = value; }} />
             {@render field("Endpoint", 1024)}
-            <SettingsChoice label={$t("audio.credentials")} value={probe}
+            <SettingsChoice fieldID="credentials" label={$t("audio.credentials")} value={probe}
                 options={credentialProviders.map(p => ({ value: p.ID, label: $t("audio.provider." + p.ID) }))}
                 disabled={busy} change={value => { probe = value; secret = ""; }} />
-            <SettingsRow>
+            <SettingsRow fieldID="key">
                 <label for="audio-key">{$t("audio.key")}</label>
                 {#snippet actions()}
                     <Input id="audio-key" type="password" maxlength={1024} autocomplete="off" disabled={busy} bind:value={secret} />
@@ -223,17 +251,17 @@
                 <Button type="button" size="sm" variant="outline" disabled={busy || checking} onclick={() => void diagnose()}>{$t("audio.probe")}</Button>
             </div>
         </SettingsGroup>
-        <SettingsGroup title={$t("audio.section.input")} focusOnMount={section === "input"}>
+        <SettingsGroup fieldID="input" title={$t("audio.section.input")}>
             {#if support.capture}
                 {#if support.input && support.enumerate}
-                    <AudioDeviceSelect label={$t("audio.microphone")} defaultLabel={$t("audio.systemDevice")}
+                    <AudioDeviceSelect fieldID="Input" label={$t("audio.microphone")} defaultLabel={$t("audio.systemDevice")}
                         deviceLabel={index => $t("audio.device", index)} missingLabel={$t("audio.missingDevice")} devices={devices.inputs}
                         value={config.Input} disabled={busy} change={value => { if (config) config.Input = value; }} />
                 {/if}
                 <p class="text-sm text-muted-foreground">{$t("audio.permission." + permission)}</p>
                 {#each constraints as key (key)}
                     {#if support[key]}
-                        <SettingsToggle label={$t("audio.field." + key)} checked={config[key]} disabled={busy}
+                        <SettingsToggle fieldID={key} label={$t("audio.field." + key)} checked={config[key]} disabled={busy}
                             change={value => { if (config) config[key] = value; }} />
                     {/if}
                 {/each}
@@ -246,28 +274,28 @@
                 {#if testInput && support.level}<AudioLevel {level} label={$t("audio.level")} />{/if}
             {:else}<p class="text-sm text-muted-foreground">{$t("agent.microphoneUnsupported")}</p>{/if}
         </SettingsGroup>
-        <SettingsGroup title={$t("audio.section.output")} focusOnMount={section === "output"}>
+        <SettingsGroup fieldID="output" title={$t("audio.section.output")}>
             {#if support.output && support.enumerate}
-                <AudioDeviceSelect label={$t("audio.speaker")} defaultLabel={$t("audio.systemDevice")}
+                <AudioDeviceSelect fieldID="Output" label={$t("audio.speaker")} defaultLabel={$t("audio.systemDevice")}
                     deviceLabel={index => $t("audio.device", index)} missingLabel={$t("audio.missingDevice")} devices={devices.outputs}
                     value={config.Output} disabled={busy} change={value => { if (config) config.Output = value; }} />
             {:else}<p class="text-sm text-muted-foreground">{$t("audio.outputLimited")}</p>{/if}
-            <SettingsRow>
+            <SettingsRow fieldID="Volume">
                 <label for="audio-volume">{$t("audio.volume")}</label>
                 {#snippet actions()}<input type="range" id="audio-volume" min="0" max="1" step=".05" bind:value={draft.Volume} disabled={busy} />{/snippet}
             </SettingsRow>
-            <SettingsChoice label={$t("audio.rate")} value={String(config.Rate)} disabled={busy}
+            <SettingsChoice fieldID="Rate" label={$t("audio.rate")} value={String(config.Rate)} disabled={busy}
                 options={[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(rate => ({ value: String(rate), label: rate + "×" }))}
                 change={value => { if (config) config.Rate = Number(value); }} />
             {#if support.level}
                 <Button type="button" size="sm" variant="outline" class="w-fit" disabled={!!testOutput} onclick={() => void playbackTest()}>{$t("audio.testOutput")}</Button>
             {/if}
         </SettingsGroup>
-        <SettingsGroup title={$t("audio.section.stt")} focusOnMount={section === "stt"}>
-            <SettingsChoice label={$t("audio.providerLabel")} value={config.STT} options={choices("STT")} disabled={busy}
+        <SettingsGroup fieldID="stt" title={$t("audio.section.stt")}>
+            <SettingsChoice fieldID="STT" label={$t("audio.providerLabel")} value={config.STT} options={choices("STT")} disabled={busy}
                 change={value => { if (config) config.STT = value; }} />
             {#if config.STT === "whisper"}
-                <SettingsChoice label={$t("audio.field.STTModel")} value={config.STTModel}
+                <SettingsChoice fieldID="STTModel" label={$t("audio.field.STTModel")} value={config.STTModel}
                     options={[{ value: "", label: $t("audio.chooseModel") }, ...models.map(model => ({ value: model.ID, label: "Whisper " + model.ID }))]}
                     disabled={busy} change={value => { if (config) config.STTModel = value; }} />
             {:else if config.STT !== "none"}
@@ -279,8 +307,8 @@
                 <LocalModels {engines} {models} reload={reloadModels} />
             {/if}
         </SettingsGroup>
-        <SettingsGroup title={$t("audio.section.tts")} focusOnMount={section === "tts"}>
-            <SettingsChoice label={$t("audio.providerLabel")} value={config.TTS} options={choices("TTS")} disabled={busy}
+        <SettingsGroup fieldID="tts" title={$t("audio.section.tts")}>
+            <SettingsChoice fieldID="TTS" label={$t("audio.providerLabel")} value={config.TTS} options={choices("TTS")} disabled={busy}
                 change={value => { if (config) config.TTS = value; }} />
             {#if config.TTS === "espeak"}
                 {#if !engines?.ESpeak}<p class="text-sm text-muted-foreground">{$t("audio.espeakInstall")}</p>{/if}
@@ -293,8 +321,8 @@
             {/if}
             {@render diagnostic("Speech")}
         </SettingsGroup>
-        <SettingsGroup title={$t("audio.section.conversation")} focusOnMount={section === "conversation"}>
-            <SettingsChoice label={$t("audio.providerLabel")} value={config.Realtime} options={choices("Realtime")} disabled={busy}
+        <SettingsGroup fieldID="conversation" title={$t("audio.section.conversation")}>
+            <SettingsChoice fieldID="Realtime" label={$t("audio.providerLabel")} value={config.Realtime} options={choices("Realtime")} disabled={busy}
                 change={value => { if (config) config.Realtime = value; }} />
             {#if config.Realtime === "openai"}
                 <p class="text-sm text-muted-foreground">{$t("audio.openaiLiveHint")}</p>
@@ -302,13 +330,11 @@
             {:else if config.Realtime === "offline"}
                 <p class="text-sm text-muted-foreground">{$t(localChat ? "audio.offlineHint" : "audio.offlineTextRequired")}</p>
             {/if}
-            <SettingsToggle label={$t("audio.autoSpeak")} checked={config.AutoSpeak} disabled={busy}
+            <SettingsToggle fieldID="AutoSpeak" label={$t("audio.autoSpeak")} checked={config.AutoSpeak} disabled={busy}
                 change={value => { if (config) config.AutoSpeak = value; }} />
             {@render diagnostic("Realtime")}
         </SettingsGroup>
-        {#if status}<InlineStatus message={$t(status)} />{/if}
-        <Button type="submit" class="w-fit" disabled={busy}>{$t("audio.save")}</Button>
-    </form>
+    </ModalForm>
 {:else}
     <InlineStatus message={$t(status || "agent.thinking")} />
 {/if}

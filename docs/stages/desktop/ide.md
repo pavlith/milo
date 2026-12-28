@@ -4,6 +4,17 @@ The desktop target is a host-neutral `@pavlith/ide` with
 `@milo-platform/workbench` providing Milo adapters. Existing mobile code remains frozen.
 Plugin permission boundaries and owner-scoped cleanup remain host responsibilities.
 
+## Desktop settings search and navigation
+
+The dialog and Command Center share a localized index for settings pages,
+sections and fields. Selecting a result focuses the target control. Plugin
+pages retain drafts across section changes and prompt before discarding edits.
+
+On dev, frontend and IDE type checks, localization, 490 frontend tests,
+99 IDE tests and eight Chromium settings scenarios passed. The browser
+scenarios covered Drive, Contact and Mail drafts, appearance reset, Graph
+preferences and AI controls. Native Linux WebKit acceptance remains pending.
+
 ## IDE07a–IDE07k — Sidebar rendering and plugin lifecycle
 
 On `dev`, `b3664661` and `32d88ead` keep visited primary panes in mount order

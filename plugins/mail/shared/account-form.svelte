@@ -11,12 +11,13 @@
         client,
         t,
         disabled,
-        save,
+        save, onDirty,
     }: {
         account?: Account;
         client?: MailClient;
         t: Translate;
         disabled: boolean;
+        onDirty?: (dirty: boolean) => void;
         save: (args: Record<string, string>) => void;
     } = $props();
 
@@ -48,9 +49,22 @@
     function applyDiscovery(){
         const found=discovery?.imap;
         if(!found || found.auth==="oauth2")return;
+        onDirty?.(true);
         host=found.host;port=found.port;username=found.username;
     }
     let invalid = $state<"invalidPassword" | "invalidConnection">();
+    function cancel(event: Event & { currentTarget: HTMLFormElement }) {
+        event.preventDefault();
+        resetDiscovery();
+        address = account?.address ?? "";
+        host = account?.host ?? "";
+        port = account?.port ?? 993;
+        username = account?.username ?? "";
+        invalid = undefined;
+        const password = event.currentTarget.querySelector<HTMLInputElement>("input[type=password]");
+        if (password) password.value = "";
+        onDirty?.(false);
+    }
     function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
         event.preventDefault();
         if (disabled) return;
@@ -79,7 +93,14 @@
     }
 </script>
 
-<form novalidate autocomplete="off" onsubmit={submit}>
+<form inert={!!onDirty && disabled} onreset={onDirty ? cancel : undefined}
+    oninput={event => {
+        if (!onDirty) return;
+        const data = new FormData(event.currentTarget);
+        onDirty(data.get("address") !== (account?.address ?? "") || data.get("host") !== (account?.host ?? "") ||
+            data.get("port") !== String(account?.port ?? 993) || data.get("username") !== (account?.username ?? "") ||
+            !!data.get("password"));
+    }} novalidate autocomplete="off" onsubmit={submit}>
     <FormField label={t("address")} required>
         {#snippet children(control)}<input {...control} name="address" type="email" maxlength="254" bind:value={address} oninput={resetDiscovery} />{/snippet}
     </FormField>
@@ -124,5 +145,8 @@
         </div>
     </details>
     {#if invalid}<p class="mail-error" role="alert">{t(invalid)}</p>{/if}
-    <div><Button variant="primary" type="submit" {disabled}>{t(account ? "saveConnection" : "save")}</Button></div>
+    <div class:milo-settings-form-actions={!!onDirty}>
+        {#if onDirty}<Button type="reset" variant="ghost" {disabled}>{t("moveCancel")}</Button>{/if}
+        <Button variant="primary" type="submit" {disabled}>{t(account ? "saveConnection" : "save")}</Button>
+    </div>
 </form>

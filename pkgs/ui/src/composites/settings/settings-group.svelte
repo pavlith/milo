@@ -1,10 +1,11 @@
 <script lang="ts">
-    import { onMount, type Snippet } from "svelte";
+    import { type Snippet } from "svelte";
     import Toolbar from "../toolbar/toolbar.svelte";
     import "./settings.css";
 
-    let { title, description, actions, children, focusOnMount }: {
+    let { title, description, actions, children, fieldID, focusOnMount }: {
         title: string;
+        fieldID?: string;
         description?: string;
         actions?: Snippet;
         children: Snippet;
@@ -12,14 +13,14 @@
     } = $props();
     const id = $props.id();
     let heading: HTMLHeadingElement;
-    onMount(() => {
+    $effect(() => {
         if (!focusOnMount) return;
         heading.focus({ preventScroll: true });
         heading.scrollIntoView({ block: "start" });
     });
 </script>
 
-<section class="milo-settings-group" aria-labelledby={id}>
+<section data-setting={fieldID} class="milo-settings-group" aria-labelledby={id}>
     <Toolbar class="milo-settings-heading">
         <h2 {id} bind:this={heading} tabindex="-1">{title}</h2>
         {@render actions?.()}

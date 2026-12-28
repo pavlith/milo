@@ -14,7 +14,7 @@ import {
     desktopSettingsCategories,
     desktopGeneralGroups,
     filterSettings,
-    filterSettingsSections,
+    settingsIndex, searchSettings,
     highlightSettingMatch,
     loadSettingsCategory,
     saveSettingsCategory,
@@ -25,9 +25,14 @@ test("settings search returns a matching plugin section with its destination", (
     const page = { id: "fixture.settings", title: "Mail", pluginName: "Mail",
         sections: [{ id: "smtp", title: { en: "Outgoing mail", ru: "Исходящая почта" } }, { id: "sync", title: "Synchronization" }] };
     const translate = text => typeof text === "string" ? text : text.ru;
-    assert.deepEqual(filterSettingsSections([page], "smtp", translate), [{ page, section: page.sections[0] }]);
-    assert.deepEqual(filterSettingsSections([page], "исходящая", translate), [{ page, section: page.sections[0] }]);
-    assert.deepEqual(filterSettingsSections([page], "unrelated", translate), []);
+    const index = settingsIndex([], [page], [], translate);
+    for (const query of ["smtp", "исходящая"]) {
+        const [result] = searchSettings(index, query);
+        assert.equal(result.category, page.id);
+        assert.equal(result.section, "smtp");
+        assert.equal(result.plugin, true);
+    }
+    assert.deepEqual(searchSettings(index, "unrelated"), []);
 });
 import {
     acknowledgeTaskCancellations,

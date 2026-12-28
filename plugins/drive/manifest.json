@@ -203,6 +203,46 @@
                         "id": "advanced",
                         "title": "Advanced",
                         "titleKey": "advanced"
+                    },
+                    {
+                        "id": "download-folder",
+                        "title": "Download folder",
+                        "titleKey": "downloadFolder"
+                    },
+                    {
+                        "id": "ask-download",
+                        "title": "Ask for a folder before downloading",
+                        "titleKey": "askDownload"
+                    },
+                    {
+                        "id": "layout",
+                        "title": "Default layout",
+                        "titleKey": "defaultView"
+                    },
+                    {
+                        "id": "folders-first",
+                        "title": "Folders first in local storage",
+                        "titleKey": "foldersFirst"
+                    },
+                    {
+                        "id": "images",
+                        "title": "Show image previews and thumbnails",
+                        "titleKey": "images"
+                    },
+                    {
+                        "id": "restore-folder",
+                        "title": "Open the last folder from the sidebar",
+                        "titleKey": "restoreFolder"
+                    },
+                    {
+                        "id": "confirm-trash",
+                        "title": "Confirm moves to trash",
+                        "titleKey": "confirmTrash"
+                    },
+                    {
+                        "id": "clear-cache",
+                        "title": "Clear preview cache",
+                        "titleKey": "clearCache"
                     }
                 ]
             }

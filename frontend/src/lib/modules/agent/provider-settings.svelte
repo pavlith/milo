@@ -2,38 +2,44 @@
     import { onMount } from "svelte";
     import type { SettingsPageProps } from "@pavlith/ide/runtime/contributions";
     import { Button } from "@milo-platform/ui/button";
-    import { Select } from "@milo-platform/ui/select";
+    import { SettingsContent, SettingsGroup, SettingsChoice } from "@milo-platform/ui/settings";
     import { t } from "$lib/i18n";
     import { provider, accounts, models, apiConfigured, providerBusy, agentRunning, providerLoaded, providerNotice,
         refreshProviders, chooseProvider, chooseAccount, chooseModel, signIn, signOut, cancelSignIn } from "./providers";
 
-    let { compact = false, locked = false }: SettingsPageProps & { compact?: boolean; locked?: boolean } = $props();
+    let { section, group, compact = false, locked = false }: SettingsPageProps & { compact?: boolean; locked?: boolean } = $props();
     let selected = $derived($accounts.find((item) => item.clientId === $provider.account));
     let disabled = $derived(locked || $providerBusy || $agentRunning);
 
     onMount(() => { if (!$providerLoaded) void refreshProviders(); });
 </script>
 
-<div class="provider-settings" class:compact>
-    {#if !compact}<h3 class="font-medium">{$t("agent.providers")}</h3>{/if}
-    <Select value={$provider.provider} disabled={disabled} aria-label={$t("agent.provider")} onchange={(e) => chooseProvider(e.currentTarget.value)}>
-        <option value="chatgpt">{$t("agent.chatgptPlan")}</option>
-        <option value="api">{$t("agent.apiProvider")}</option>
-    </Select>
+{#if compact}
+    <div class="compact">{@render controls()}</div>
+{:else}
+    <SettingsContent focus={section} fallback={group}>
+        <SettingsGroup fieldID="providers" title={$t("agent.providers")}>
+            {@render controls()}
+        </SettingsGroup>
+    </SettingsContent>
+{/if}
+
+{#snippet controls()}
+    <SettingsChoice {compact} fieldID="provider" label={$t("agent.provider")} value={$provider.provider} {disabled}
+        options={[{ value: "chatgpt", label: $t("agent.chatgptPlan") }, { value: "api", label: $t("agent.apiProvider") }]}
+        change={chooseProvider} />
     {#if $provider.provider === "chatgpt"}
         {#if $accounts.length}
-            <Select value={$provider.account ?? ""} disabled={disabled} aria-label={$t("agent.account")} onchange={(e) => void chooseAccount(e.currentTarget.value)}>
-                <option value="" disabled>{$t("agent.account")}</option>
-                {#each $accounts as item (item.clientId)}
-                    <option value={item.clientId}>{item.email || $t("agent.account")} · {item.clientId.slice(-6)}{item.connected ? "" : " · " + $t("agent.signedOut")}</option>
-                {/each}
-            </Select>
+            <SettingsChoice {compact} fieldID="account" label={$t("agent.account")} value={$provider.account ?? ""} {disabled}
+                options={[{ value: "", label: $t("agent.account"), disabled: true }, ...$accounts.map(item => ({
+                    value: item.clientId, label: (item.email || $t("agent.account")) + " · " + item.clientId.slice(-6) +
+                        (item.connected ? "" : " · " + $t("agent.signedOut")),
+                }))]} change={chooseAccount} />
         {/if}
         {#if selected?.connected}
-            <Select value={$provider.model ?? ""} disabled={disabled || !$models.length} aria-label={$t("agent.model")} onchange={(e) => chooseModel(e.currentTarget.value)}>
-                <option value="" disabled>{$t("agent.model")}</option>
-                {#each $models as model (model.slug)}<option value={model.slug}>{model.display_name}</option>{/each}
-            </Select>
+            <SettingsChoice {compact} fieldID="model" label={$t("agent.model")} value={$provider.model ?? ""} disabled={disabled || !$models.length}
+                options={[{ value: "", label: $t("agent.model"), disabled: true },
+                    ...$models.map(model => ({ value: model.slug, label: model.display_name }))]} change={chooseModel} />
         {/if}
         {#if !compact || !selected?.connected || !$models.length}
             <div class="actions">
@@ -52,20 +58,18 @@
             </div>
         {/if}
         {#if !compact}
-            <p class="notice">{$t("agent.planUsage")}</p>
-            <p class="notice">{$t("agent.usageLink")}</p>
+            <p class="milo-settings-description">{$t("agent.planUsage")}</p>
+            <p class="milo-settings-description">{$t("agent.usageLink")}</p>
         {/if}
     {:else if !$apiConfigured}
-        <p class="notice">{$t("agent.unconfigured")}</p>
+        <p class="milo-settings-description">{$t("agent.unconfigured")}</p>
     {/if}
-    {#if !compact}<p class="notice">{$t("agent.privacy")}</p>{/if}
-    {#if $providerNotice}<p class="notice" role="status">{$t($providerNotice)}</p>{/if}
-</div>
+    {#if !compact}<p class="milo-settings-description">{$t("agent.privacy")}</p>{/if}
+    {#if $providerNotice}<p class="milo-settings-description" role="status">{$t($providerNotice)}</p>{/if}
+{/snippet}
 
 <style>
-    .provider-settings { display: grid; gap: var(--milo-space-4); min-width: 0; padding: var(--milo-space-6); }
-    .compact { padding: var(--milo-space-3) var(--milo-space-4); gap: var(--milo-space-2); border-block-end: var(--milo-border-width) solid var(--border); }
-    .provider-settings :global(select) { min-width: 0; width: 100%; }
+    .compact { display: grid; min-width: 0; padding: var(--milo-space-3) var(--milo-space-4); gap: var(--milo-space-2); border-block-end: var(--milo-border-width) solid var(--border); }
+    .compact :global(select) { min-width: 0; width: 100%; }
     .actions { display: flex; flex-wrap: wrap; gap: var(--milo-space-2); }
-    .notice { color: var(--muted-foreground); font-size: var(--milo-text-caption); overflow-wrap: anywhere; }
 </style>

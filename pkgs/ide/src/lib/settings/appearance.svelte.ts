@@ -45,6 +45,8 @@ export class AppearanceRuntime {
             this.themes.variables +
             `;--milo-font-sans:${p.fontFamily};--milo-font-size:${p.uiFontSize}px;` +
             `--milo-icon-compact:${p.iconSize}px;--milo-radius-control:${p.radius}px;--milo-space-1:${p.spacing / 2}px;--milo-space-2:${p.spacing}px;--milo-space-3:${p.spacing * 1.5}px;--milo-space-4:${p.spacing * 2}px;` +
+            `--milo-icon-size:${p.iconSize}px;--milo-radius-medium:${p.radius ? p.radius + 1 : 0}px;--milo-radius-surface:${p.radius ? p.radius + 2 : 0}px;` +
+            `--milo-space-6:${p.spacing * 3}px;--milo-space-8:${p.spacing * 4}px;--milo-space-12:${p.spacing * 6}px;` +
             (p.reducedMotion
                 ? '--milo-motion-fast:0ms;--milo-motion-normal:0ms;--milo-motion-slow:0ms;'
                 : '')

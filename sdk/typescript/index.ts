@@ -95,7 +95,7 @@ export type PluginBridge = OwnedTransport & {
     onDataChanged: (listener: () => void) => () => void;
     /** Coalesce UI invalidations while hidden; deliver once on activation. */
     onVisibleDataChanged: (listener: () => void | Promise<void>) => () => void;
-    /** Report close protection for the current dialog. */
+    /** Report close protection for the current dialog or settings page. */
     setDialogStatus: (dirty: boolean, saving: boolean) => void;
     /** Report preferred dialog content height in CSS pixels; the host clamps it to the viewport. */
     setDialogHeight: (height: number) => void;
@@ -202,6 +202,7 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
     let coalesced = 0;
     let diagnostics = false;
     let dialog = false;
+    let settingsPage: Surface | undefined;
     let connected = false;
     let closed = false;
     let next = 0;
@@ -225,7 +226,7 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
         dataListeners.clear();
         visibleDataListeners.clear();
         pendingVisibleData.clear();
-        if (dialog) window.removeEventListener("keydown", dialogKey);
+        if (dialog || settingsPage) window.removeEventListener("keydown", dialogKey);
     };
     function surfaceMessage(type: string, detail?: object) {
         if (!closed) port.postMessage({ type, ...detail });
@@ -288,12 +289,14 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                 resources = event.data.resources ?? [];
                 visible = event.data.visible !== false;
                 diagnostics = event.data.diagnostics === true;
+                const surface = { ...event.data.surface, locale: appearance.locale };
+                if (surface.kind === "settings") settingsPage = surface;
                 dialog = event.data.surface.kind === "dialog";
-                if (dialog) window.addEventListener("keydown", dialogKey);
+                if (dialog || settingsPage) window.addEventListener("keydown", dialogKey);
                 const layouts: Map<string, ColumnState> = event.data.tableColumns instanceof Map
                     ? event.data.tableColumns : new Map();
                 resolve({
-                    surface: { ...event.data.surface, locale: appearance.locale },
+                    surface,
                     markReady() {
                         if (ready || closed) return;
                         ready = true;
@@ -402,7 +405,7 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                         };
                     },
                     setDialogStatus(dirty, saving) {
-                        if (dialog) surfaceMessage("milo.dialog.status", { dirty, saving });
+                        if (dialog || settingsPage) surfaceMessage("milo.dialog.status", { dirty, saving });
                     },
                     setDialogHeight(height) {
                         if (dialog && Number.isFinite(height) && height > 0)
@@ -466,6 +469,13 @@ export function connect(timeoutMS = 3000): Promise<PluginBridge> {
                     themePreference: () => call("settings.theme", null),
                     close,
                 });
+                return;
+            }
+            if (settingsPage && event.data?.type === "milo.settings.section") {
+                const section = event.data.section;
+                if (section !== undefined && typeof section !== "string") return;
+                settingsPage.section = section;
+                for (const listener of refreshListeners) void Promise.resolve().then(listener).catch(() => {});
                 return;
             }
             if (event.data?.type === "milo.surface.cancel-eviction") {

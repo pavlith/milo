@@ -2,19 +2,22 @@
     import type { Snippet } from "svelte";
     import SettingsRow from "./settings-row.svelte";
     import { Select } from "../../components/select/index.ts";
-    let { label, description, value, options, disabled, change, feedback }: {
+    let { label, description, value, options, disabled, change, feedback, after, fieldID, compact }: {
         label: string;
         description?: string;
         value: T;
-        options: readonly { value: T; label: string }[];
+        options: readonly { value: T; label: string; disabled?: boolean }[];
         disabled?: boolean;
         change: (value: T) => void;
         feedback?: Snippet;
+        after?: Snippet;
+        fieldID?: string;
+        compact?: boolean;
     } = $props();
     const id = $props.id();
 </script>
 
-<SettingsRow>
+<SettingsRow {fieldID} {compact}>
     <label for={id}>{label}</label>
     {#if description}<p class="milo-settings-description" id={id + "-description"}>{description}</p>{/if}
     {@render feedback?.()}
@@ -26,8 +29,9 @@
                 if (!disabled && next !== undefined && next !== value) change(next);
             }}>
             {#each options as option (option.value)}
-                <option value={option.value}>{option.label}</option>
+                <option value={option.value} disabled={option.disabled}>{option.label}</option>
             {/each}
         </Select>
+        {@render after?.()}
     {/snippet}
 </SettingsRow>

@@ -252,6 +252,16 @@
                         "id": "appearance",
                         "title": "Appearance",
                         "titleKey": "appearance"
+                    },
+                    {
+                        "id": "density",
+                        "title": "Message list density",
+                        "titleKey": "density"
+                    },
+                    {
+                        "id": "developers",
+                        "title": "Developer tools",
+                        "titleKey": "developers"
                     }
                 ]
             }

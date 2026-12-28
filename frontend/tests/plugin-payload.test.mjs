@@ -358,3 +358,30 @@ test("column storage uses the plugin snapshot and sends only per-table changes",
         assert.deepEqual(columnStorage.read("people"), value ?? undefined);
     }
 });
+
+test("settings report only close state and navigate sections over the original isolated port", async t => {
+    let remote;
+    globalThis.document = { querySelector: () => ({ content: "nonce" }) };
+    globalThis.window = {
+        addEventListener() {}, removeEventListener() {},
+        parent: { postMessage(_, origin, [port]) {
+            remote = port;
+            port.postMessage({ type: "milo.connected", version: "1",
+                surface: { kind: "settings", id: "example.settings", theme: "light", locale: "en" } });
+        } },
+    };
+    const bridge = await connect();
+    t.after(() => {
+        bridge.close();
+        remote.close();
+        delete globalThis.window;
+        delete globalThis.document;
+    });
+    const status = once(remote, "message");
+    bridge.setDialogStatus(true, false);
+    assert.deepEqual(await status, [{ type: "milo.dialog.status", dirty: true, saving: false }]);
+    const refreshed = new Promise(resolve => bridge.onRefresh(resolve));
+    remote.postMessage({ type: "milo.settings.section", section: "smtp" });
+    await refreshed;
+    assert.equal(bridge.surface.section, "smtp");
+});

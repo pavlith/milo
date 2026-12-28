@@ -135,6 +135,9 @@
                 appliedColors = colors;
             });
             connected.onResources((resources) => { context = { surface: connected.surface, resources }; });
+            if (connected.surface.kind === "settings") connected.onRefresh(() => {
+                if (alive && context) context = { ...context, surface: { ...connected.surface } };
+            });
             cleanup = onConnected?.(connected);
             bridge = connected;
             void tick().then(() => { if (alive) connected.markReady(); });

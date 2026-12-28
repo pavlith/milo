@@ -105,6 +105,8 @@
         "settings.editJson": "Edit settings.json",
         "editor.tabs": "Editor tabs",
         "editor.toolbar": "Editor actions",
+        "settings.themes": "Themes",
+        "settings.interface": "Interface",
         "settings.shellTheme": "Shell theme",
         "settings.editorTheme": "Editor theme",
         "settings.density": "Density",

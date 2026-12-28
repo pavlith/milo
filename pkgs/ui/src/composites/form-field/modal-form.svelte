@@ -1,12 +1,15 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
+    import SettingsContent from "../settings/settings-content.svelte";
     import ModalFooter from "../modal-footer.svelte";
     import ModalBody from "../modal-body.svelte";
     import { Button } from "../../components/button/index.ts";
     import Toolbar from "../toolbar/toolbar.svelte";
 
-    let { children, feedback, submit, cancel, saveLabel, cancelLabel, disabled, busy, actions, variant = "modal" }: {
+    let { children, focus, fallback, feedback, submit, cancel, saveLabel, cancelLabel, disabled, busy, actions, variant = "modal" }: {
         children: Snippet;
+        focus?: string;
+        fallback?: string;
         feedback?: Snippet;
         submit: (event: SubmitEvent) => void;
         cancel?: (event: MouseEvent & { currentTarget: HTMLElement }) => void;
@@ -15,7 +18,7 @@
         disabled: boolean;
         busy: boolean;
         actions?: Snippet;
-        variant?: "modal" | "editor";
+        variant?: "modal" | "editor" | "settings";
     } = $props();
 </script>
 
@@ -25,11 +28,17 @@
     {@render actions?.()}
 {/snippet}
 
-<form data-slot={variant === "modal" ? "modal-form" : "entity-form"} class:modal={variant === "modal"} onsubmit={submit} aria-busy={busy || undefined}>
+<form data-slot={variant === "modal" ? "modal-form" : "entity-form"} class:modal={variant !== "editor"} onsubmit={submit} aria-busy={busy || undefined}>
     {#if variant === "modal"}
         <ModalBody>{@render children()}</ModalBody>
         <ModalFooter>
             {#if feedback}<div class="feedback">{@render feedback()}</div>{/if}
+            {@render controls()}
+        </ModalFooter>
+    {:else if variant === "settings"}
+        <SettingsContent {focus} {fallback}>{@render children()}</SettingsContent>
+        <ModalFooter>
+            {@render feedback?.()}
             {@render controls()}
         </ModalFooter>
     {:else}

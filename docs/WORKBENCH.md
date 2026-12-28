@@ -86,7 +86,37 @@ The Activity Bar follows the fixed icon sidebar from `sidebar-09` and the conten
 
 ## Shared settings controls
 
-Desktop and Android system settings share a schema-driven SettingControl for choice and boolean values and the UI SearchInput with a localized clear action. Desktop retains SettingsRow, search focus restoration, contributed settings pages and reset confirmation. Android retains its touch-oriented section layout and theme migration/session fallback. The host owns asynchronous setting updates, reset operations and pending state; the controls do not persist settings themselves.
+Desktop uses SettingsChoice and SettingsToggle for schema-driven rows. The host owns asynchronous updates, pending state, defaults, errors and reset. Android keeps its existing SettingControl and theme adapter. Both use the localized SearchInput.
+
+Desktop settings use ModalDialog with a fixed header, search, category navigation and section header. The active SettingsContent owns vertical scrolling. Narrow windows use a horizontal navigation strip. Plugin management remains a separate mode reached through its own action.
+
+### Registering a settings page and field
+
+Register metadata with the existing owner and load the page on demand. The following example uses the Graph translation keys and icon.
+
+```ts
+add("settingsPage", {
+    id: "milo.graph.preferences", category: "core", order: 30,
+    title: "knowledge.title", pluginName: "knowledge.title",
+    sections: [{
+        id: "defaults", title: "graph.defaults",
+        fields: [{
+            id: "direction", title: "knowledge.graphDirection",
+            options: ["knowledge.graphBoth", "knowledge.incoming", "knowledge.outgoing"],
+        }],
+    }],
+}, { icon: Network, load: () => import("./settings.svelte") });
+```
+
+Accept `SettingsPageProps` in the page. Put `focus={section} fallback={group}` on SettingsContent and use `fieldID="defaults"` on the group and `fieldID="direction"` on its SettingsChoice. The fallback handles conditional fields. Group and field IDs must be unique within the page. Graph shares its definitions between registration and rendering. For Go-owned choices and booleans, register the schema with Settings under the service owner and supply both locale dictionaries. The dialog derives those rows from the service projection. [Settings service](MODULES.md#settings)
+
+The dialog and Command Center use the same Desktop index. It includes localized schema, appearance, page, section and field metadata. Search results distinguish core pages from plugin pages and route to a category or page with a section ID. The dialog highlights matches and reports their count. A plugin declares searchable destinations through `settingsSections` in its manifest. It receives the selected ID through the SDK Surface context inside the existing iframe.
+
+A page with explicit changes reports `setStatus?.(form.dirty(), form.saving)` in an effect. Plugins use `bridge.setDialogStatus(dirty, saving)` and keep their values inside the frame. Search hides the current page. Dirty and saving pages stay mounted across category changes. A hidden page receives `active=false` and should stop device tests. Escape, outside dismissal and the header close button share the same guard. A pending save blocks closure and dirty drafts require discard confirmation. The opener regains focus on close. [Form examples](DESIGN_SYSTEM.md#declarative-forms)
+
+Desktop persists the exact appearance in `milo.appearance.v1`. The standard system, light and dark selections also map to the Go theme preference. A restored Desktop theme takes precedence over the initial Go snapshot. Additional palettes and editor selections stay in the profile. Reset commits the Go category first and then restores only visible preference defaults. The separate `milo.themes.v1` catalog, language and editor behavior survive this reset.
+
+Run `pnpm -C frontend test:settings` for Chromium coverage with simulated services. Build `task drive:package`, `task contact:package` and `task mail:package` first to include the isolated document tests.
 
 ## Mobile Workbench
 
@@ -208,7 +238,7 @@ One Workbench listener checks registry bindings against the active editor, group
 
 ### Command Palette and Search
 
-Palette mode starts with `>` and filters available commands immediately. Typing `>` as the first character enters palette mode, and removing it returns to Search. Search groups results by provider. Local editor results list open tabs first and omit a registered choice that is already represented by an open tab. Ctrl+P with an empty query provides quick access to open editors. Settings results open the category in the Settings dialog. Task history results open the Tasks panel. Pending providers leave completed groups usable. Failed or timed-out groups show their own status using shared UI feedback; loading and empty results use the same feedback components as the rest of the Workbench. Use arrows and Enter to select, and Escape to close and restore focus to the previous control.
+Palette mode starts with `>` and filters available commands immediately. Typing `>` as the first character enters palette mode, and removing it returns to Search. Search groups results by provider. Local editor results list open tabs first and omit a registered choice that is already represented by an open tab. Ctrl+P with an empty query provides quick access to open editors. Settings results open the matching category, page or field in the Settings dialog. Task history results open the Tasks panel. Pending providers leave completed groups usable. Failed or timed-out groups show their own status using shared UI feedback; loading and empty results use the same feedback components as the rest of the Workbench. Use arrows and Enter to select, and Escape to close and restore focus to the previous control.
 
 ### Workspace storage
 
