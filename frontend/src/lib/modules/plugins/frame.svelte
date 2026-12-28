@@ -111,16 +111,26 @@
         let pendingEviction: { id: number; finish: (allowed: boolean) => void } | undefined;
         const detachEvictionPreparation = attachEvictionPreparation?.((signal) => {
             if (!port || signal.aborted || lifetime.signal.aborted || pendingEviction ||
-                !evictionAllowed || inflight.size || finishRefresh) return Promise.resolve(false);
+                !evictionAllowed || inflight.size || finishRefresh || isVisible()) return Promise.resolve(false);
             return new Promise<boolean>((resolve) => {
                 const id = ++evictionID;
-                const abort = () => finish(false);
+                const cancel = () => {
+                    try { port?.postMessage({ type: "milo.surface.cancel-eviction", id }); }
+                    catch { /* Port already closed. */ }
+                };
+                const abort = () => { cancel(); finish(false); };
                 const finish = (allowed: boolean) => {
                     if (pendingEviction?.id !== id) return;
                     pendingEviction = undefined;
-                    signal.removeEventListener("abort", abort);
-                    resolve(allowed && !signal.aborted && !lifetime.signal.aborted &&
-                        evictionAllowed && inflight.size === 0 && !finishRefresh);
+                    const ready = allowed && !signal.aborted && !lifetime.signal.aborted &&
+                        evictionAllowed && inflight.size === 0 && !finishRefresh && !isVisible();
+                    if (!ready) {
+                        signal.removeEventListener("abort", abort);
+                        cancel();
+                    }
+                    // Keep the abort listener after acknowledgement: the SDK may
+                    // hold a reservation until disposal or the bounded timeout.
+                    resolve(ready);
                 };
                 pendingEviction = { id, finish };
                 signal.addEventListener("abort", abort, { once: true });
