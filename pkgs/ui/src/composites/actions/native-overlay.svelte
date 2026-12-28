@@ -1,8 +1,8 @@
 <script lang="ts">
-    import type { Snippet } from "svelte";
+    import { onDestroy, type Snippet } from "svelte";
     import { dialogFocus } from "../../components/dialog/dialog-focus";
 
-    let { title, titleId, descriptionId, sheet, alert, busy, onDismiss, fallback, children }: {
+    let { title, titleId, descriptionId, sheet, alert, busy, onDismiss, onOpenChange, fallback, children }: {
         title: string;
         titleId?: string;
         descriptionId?: string;
@@ -10,6 +10,7 @@
         alert?: boolean;
         busy?: boolean;
         onDismiss?: () => void;
+        onOpenChange?: (open: boolean) => void;
         fallback?: () => HTMLElement | undefined;
         children: Snippet;
     } = $props();
@@ -17,6 +18,8 @@
     let dialog: HTMLDialogElement;
     let origin: HTMLElement | undefined;
     let outside = false;
+    let opened = false;
+    onDestroy(() => { if (opened) { opened = false; onOpenChange?.(false); } });
     const focus = dialogFocus(() => fallback?.());
 
     export function show(from?: HTMLElement) {
@@ -24,6 +27,8 @@
         origin = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : undefined);
         focus.capture(origin);
         dialog.showModal();
+        opened = true;
+        onOpenChange?.(true);
     }
 
     export function dismiss() {
@@ -36,7 +41,10 @@
     }
 
     function close() {
+        if (!opened) return;
+        opened = false;
         origin = undefined;
+        onOpenChange?.(false);
         onDismiss?.();
         focus.restore();
     }
@@ -45,7 +53,7 @@
 <dialog bind:this={dialog} class="milo-native-overlay" class:sheet role={alert ? "alertdialog" : undefined}
     aria-label={titleId ? undefined : title} aria-labelledby={titleId} aria-describedby={descriptionId}
     aria-busy={busy || undefined}
-    onclose={() => { if (!dialog.open && origin) close(); }}
+    onclose={() => { if (!dialog.open && opened) close(); }}
     oncancel={(event) => { event.preventDefault(); if (!busy) dismiss(); }}
     onkeydown={(event) => { if (event.key === "Escape") event.stopPropagation(); }}
     onpointerdown={(event) => {
