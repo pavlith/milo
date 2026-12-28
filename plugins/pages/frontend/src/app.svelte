@@ -19,7 +19,7 @@
         {@const collections = collectionClient(bridge)}
         {#if surface.kind === "view" && surface.id === owner + ".sidebar"}
             <Sidebar {client} {locale} active={context.resources.find(item => item.id === owner + ".editor")?.resource}
-                onDataChanged={bridge.onDataChanged} onRefresh={bridge.onRefresh} onChanged={bridge.dataChanged}
+                onDataChanged={bridge.onVisibleDataChanged} onRefresh={bridge.onRefresh} onChanged={bridge.dataChanged}
                 presentation={{ initial: bridge.surfaceState, save: bridge.setSurfaceState }} />
         {:else if surface.kind === "dialog" && surface.id === owner + ".new-folder-dialog"}
             <ModalLayout embedded>
