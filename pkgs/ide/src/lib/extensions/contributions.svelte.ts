@@ -1,4 +1,7 @@
 import { get } from 'svelte/store';
+import type { ViewDescriptor, Panel, StatusItem } from '../../runtime/contributions';
+import Files from '@lucide/svelte/icons/files';
+import SearchIcon from '@lucide/svelte/icons/search';
 import { normalizeLocale, type ILocale } from '../i18n/locale';
 import type { Component } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
@@ -65,9 +68,10 @@ export interface Problem {
     message: string;
 }
 
-const contributionKey = (id: string) => 'x' + Array.from(new TextEncoder().encode(id), byte => byte.toString(16).padStart(2, '0')).join('');
+export const contributionKey = (id: string) => 'x' + Array.from(new TextEncoder().encode(id), byte => byte.toString(16).padStart(2, '0')).join('');
 export class Contributions {
     private revision = $state(0);
+    private readonly viewAliases = new WeakMap<object, string>();
     private readonly viewMetadata = new WeakMap<Component, View>();
     private readonly editorMetadata = new WeakMap<object, EditorView>();
     constructor(private readonly bench: WorkbenchState) {
@@ -111,7 +115,7 @@ export class Contributions {
         }
     }
     get commands() { return this.bench.commands.contributed; }
-    get views() {
+    get views(): ReadonlyMap<string, View> {
         this.revision;
         const registry = this.bench.runtime.contributions;
         return new Map([...get(registry.views), ...get(registry.panels), ...get(registry.statusItems)].flatMap(entry => {
@@ -119,6 +123,168 @@ export class Contributions {
             const view = component && this.viewMetadata.get(component as Component);
             return view ? [[view.id, view] as const] : [];
         }));
+    }
+    /** Legacy IDs are presentation aliases only; runtime entries own providers and lifetime. */
+    viewID(entry: ViewDescriptor | Panel | StatusItem) {
+        const provider = 'component' in entry ? entry.component : 'load' in entry ? entry.load : undefined;
+        return (
+            (provider &&
+                (this.viewAliases.get(provider) ?? this.viewMetadata.get(provider as Component)?.id)) ||
+            entry.id
+        );
+    }
+    get runtimeViews() {
+        this.revision;
+        return get(this.bench.runtime.contributions.views);
+    }
+    initializeFileViews() {
+        const scope = new Lifetime((error) => this.bench.notify(String(error)));
+        this.bench.lifetime.add(() => scope.dispose());
+        const register = (
+            alias: string,
+            title: string,
+            source: () => Promise<{ default: Component<{ bench: WorkbenchState }> }>,
+            icon?: import('../../runtime/actions/registry').ActionIcon,
+            enabled?: () => boolean
+        ) => {
+            const id = 'ide.file.' + contributionKey(alias);
+            const load = async () => {
+                const { default: Content } = await source();
+                return {
+                    default: ((internals) => Content(internals, { bench: this.bench })) as Component,
+                };
+            };
+            this.viewAliases.set(load, alias);
+            const registry = this.bench.runtime.contributions;
+            const release =
+                alias === 'Settings'
+                    ? registry.register(
+                          'ide.file',
+                          'view',
+                          { id, title, kind: 'custom', region: 'secondary' },
+                          { load }
+                      )
+                    : registry.register(
+                          'ide.file',
+                          'view',
+                          { id, title, kind: 'custom', region: 'primary', activity: id },
+                          { load, when: enabled }
+                      );
+            scope.add(() => {
+                void release();
+            });
+            if (alias !== 'Settings') {
+                const release = registry.register('ide.file', 'activity', { id, title }, { icon });
+                scope.add(() => {
+                    void release();
+                });
+            }
+        };
+        register(
+            'Explorer',
+            'sidebar.explore.title',
+            () => import('../explorer/Explorer.svelte'),
+            Files,
+            () => this.bench.builtin.enabled('builtInExplorerActivityItem')
+        );
+        register(
+            'Search',
+            'sidebar.search.title',
+            () => import('../search/Search.svelte'),
+            SearchIcon,
+            () => this.bench.builtin.enabled('builtInSearchActivityItem')
+        );
+        register('Settings', 'menu.settings', () => import('../settings/Settings.svelte'));
+    }
+
+    private registerView(owner: string, view: View, scope: Lifetime) {
+        const registry = this.bench.runtime.contributions;
+        const id = owner + '.' + contributionKey(view.id);
+        const component: Component = (internals) => view.component(internals, { bench: this.bench });
+        this.viewMetadata.set(component, view);
+        const metadata = { id, title: view.title, order: view.order };
+        const release =
+            view.area === 'panel'
+                ? registry.register(owner, 'panel', metadata, { component })
+                : view.area === 'status'
+                  ? registry.register(
+                        owner,
+                        'statusItem',
+                        { ...metadata, align: view.align === 'right' ? 'end' : 'start' },
+                        { component }
+                    )
+                  : view.area === 'auxiliary'
+                    ? registry.register(
+                          owner,
+                          'view',
+                          { ...metadata, kind: 'custom', region: 'secondary' },
+                          { component }
+                      )
+                    : registry.register(
+                          owner,
+                          'view',
+                          { ...metadata, kind: 'custom', region: 'primary', activity: id },
+                          { component }
+                      );
+        scope.add(() => {
+            void release();
+        });
+        if (view.area === 'sidebar') {
+            const releaseActivity = registry.register(owner, 'activity', metadata, {});
+            scope.add(() => {
+                void releaseActivity();
+            });
+        }
+    }
+    updateView(view: View) {
+        const registry = this.bench.runtime.contributions;
+        const entries =
+            view.area === 'panel'
+                ? get(registry.panels)
+                : view.area === 'status'
+                  ? get(registry.statusItems)
+                  : get(registry.views);
+        const entry = entries.find((entry) => this.viewID(entry) === view.id);
+        if (!entry || !this.views.has(view.id) || this.views.get(view.id)?.area !== view.area)
+            return false;
+        const component: Component = (internals) => view.component(internals, { bench: this.bench });
+        this.viewMetadata.set(component, view);
+        const metadata = { id: entry.id, title: view.title, order: view.order };
+        if (view.area === 'panel') return registry.update(entry.owner, 'panel', metadata, { component });
+        if (view.area === 'status')
+            return registry.update(
+                entry.owner,
+                'statusItem',
+                { ...metadata, align: view.align === 'right' ? 'end' : 'start' },
+                { component }
+            );
+        if (!('kind' in entry) || entry.kind !== 'custom') return false;
+        const { owner } = entry;
+        const updated =
+            entry.region === 'primary'
+                ? registry.update(
+                      owner,
+                      'view',
+                      {
+                          ...metadata,
+                          kind: 'custom',
+                          region: 'primary',
+                          activity: entry.activity,
+                          movable: entry.movable,
+                      },
+                      { component, when: entry.when }
+                  )
+                : registry.update(
+                      owner,
+                      'view',
+                      { ...metadata, kind: 'custom', region: 'secondary' },
+                      { component, when: entry.when }
+                  );
+        if (view.area === 'sidebar')
+            registry.update(owner, 'activity', metadata, {
+                icon: get(registry.activities).find((item) => item.id === entry.id)?.icon,
+            });
+        return updated;
     }
     get editors() {
         this.revision;
@@ -191,17 +357,7 @@ export class Contributions {
                 )
                     throw Error('Reserved view: ' + view.id);
                 if (this.views.has(view.id)) throw Error('Duplicate contribution: ' + view.id);
-                const component: Component = internals => view.component(internals, { bench });
-                this.viewMetadata.set(component, view);
-                const metadata = { id: owner + '.' + contributionKey(view.id), title: view.title, order: view.order };
-                const release = view.area === 'panel'
-                    ? bench.runtime.contributions.register(owner, 'panel', metadata, { component })
-                    : view.area === 'status'
-                      ? bench.runtime.contributions.register(owner, 'statusItem', { ...metadata, align: view.align === 'right' ? 'end' : 'start' }, { component })
-                      : view.area === 'auxiliary'
-                        ? bench.runtime.contributions.register(owner, 'view', { ...metadata, kind: 'custom', region: 'secondary' }, { component })
-                        : bench.runtime.contributions.register(owner, 'view', { ...metadata, kind: 'custom', region: 'primary', activity: owner + '.activity' }, { component });
-                scope.add(() => { void release(); });
+                this.registerView(owner, view, scope);
                 scope.add(() => {
                     if (bench.view === view.id) bench.view = 'Explorer';
                     if (bench.auxiliary === view.id) bench.auxiliary = null;

@@ -1,5 +1,5 @@
 export { default as WorkbenchShell } from './components/workbench-shell.svelte';
-export { default as WorkbenchHeader } from './components/workbench-header.svelte';
+export { default as WorkbenchHeader, paneIcons } from './components/workbench-header.svelte';
 export { default as ActivityBar } from './components/left-sidebar.svelte';
 export { default as ContributionLayout } from './components/workbench-layout.svelte';
 export { default as SidebarPart } from './components/sidebar-part.svelte';

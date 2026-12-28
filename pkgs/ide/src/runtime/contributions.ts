@@ -205,20 +205,32 @@ interface Handle {
 }
 
 function orderedRegistry<T extends Entry>(compareTies = (_a: T, _b: T) => 0) {
-    const entries = new Map<string, T>();
+    const entries = new Map<string, { value: T }>();
     const { subscribe, set } = writable<readonly T[]>([]);
     const publish = () =>
-        set([...entries.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || compareTies(a, b)));
+        set(
+            [...entries.values()]
+                .map(({ value }) => value)
+                .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || compareTies(a, b))
+        );
     return {
         subscribe,
+        update(definition: T) {
+            const entry = entries.get(definition.id);
+            if (!entry || entry.value.owner !== definition.owner) return false;
+            entry.value = Object.freeze({ ...definition });
+            publish();
+            return true;
+        },
         register(definition: T) {
-            if (entries.has(definition.id)) throw new Error(`Duplicate contribution ID: ${definition.id}`);
-            const entry = Object.freeze({ ...definition });
-            entries.set(entry.id, entry);
+            if (entries.has(definition.id))
+                throw new Error(`Duplicate contribution ID: ${definition.id}`);
+            const entry = { value: Object.freeze({ ...definition }) };
+            entries.set(definition.id, entry);
             publish();
             return () => {
-                if (entries.get(entry.id) !== entry) return;
-                entries.delete(entry.id);
+                if (entries.get(definition.id) !== entry) return;
+                entries.delete(definition.id);
                 publish();
             };
         },
@@ -371,6 +383,60 @@ export class ContributionRegistry {
         }
     }
 
+    #view(owner: string, metadata: Metadata<View>, runtime: Runtime<View>): View {
+        if (metadata.kind === 'navigation') {
+            if ('component' in runtime || 'load' in runtime)
+                throw new Error('Invalid navigation provider');
+            return { ...metadata, ...runtime, owner };
+        }
+        const provider =
+            'component' in runtime && typeof runtime.component === 'function'
+                ? { component: runtime.component }
+                : 'load' in runtime && typeof runtime.load === 'function'
+                  ? { load: runtime.load }
+                  : undefined;
+        if (!provider) throw new Error('Missing view provider');
+        return {
+            ...metadata,
+            ...provider,
+            owner,
+            icon: runtime.icon,
+            when: runtime.when,
+            refresh: 'refresh' in runtime ? runtime.refresh : undefined,
+        };
+    }
+
+    /** Update a live presentation registration without replacing its lifetime/disposer. */
+    update(
+        owner: string,
+        ...registration: Extract<
+            Registration,
+            ['activity' | 'view' | 'panel' | 'statusItem', unknown, unknown]
+        >
+    ): boolean {
+        const [kind, metadata, runtime] = registration;
+        if (
+            this.#unmounted ||
+            this.#busy.has(owner) ||
+            !validID(owner) ||
+            !metadata.id.startsWith(owner + '.') ||
+            ![...(this.#owners.get(owner) ?? [])].some(
+                (handle) => handle.kind === kind && handle.id === metadata.id
+            )
+        )
+            return false;
+        switch (kind) {
+            case 'view':
+                return this.#views.update(this.#view(owner, metadata, runtime));
+            case 'activity':
+                return this.activities.update({ ...metadata, ...runtime, owner });
+            case 'panel':
+                return this.panels.update({ ...metadata, ...runtime, owner } as Panel);
+            case 'statusItem':
+                return this.statusItems.update({ ...metadata, ...runtime, owner } as StatusItem);
+        }
+    }
+
     #register(owner: string, registration: Registration): () => void {
         const [kind, metadata, runtime] = registration;
         switch (kind) {
@@ -378,26 +444,8 @@ export class ContributionRegistry {
                 return this.settingsPages.register({ ...metadata, ...runtime, owner });
             case "activity":
                 return this.activities.register({ ...metadata, ...runtime, owner });
-            case "view": {
-                if (metadata.kind === "navigation") {
-                    if ("component" in runtime || "load" in runtime) throw new Error("Invalid navigation provider");
-                    return this.#views.register({ ...metadata, ...runtime, owner });
-                }
-                const provider = "component" in runtime && typeof runtime.component === "function"
-                    ? { component: runtime.component }
-                    : "load" in runtime && typeof runtime.load === "function"
-                        ? { load: runtime.load }
-                        : undefined;
-                if (!provider) throw new Error("Missing view provider");
-                return this.#views.register({
-                    ...metadata,
-                    ...provider,
-                    owner,
-                    icon: runtime.icon,
-                    when: runtime.when,
-                    refresh: "refresh" in runtime ? runtime.refresh : undefined,
-                });
-            }
+            case "view":
+                return this.#views.register(this.#view(owner, metadata, runtime));
             case "dialog":
                 return this.#dialogs.register({ ...metadata, ...runtime, owner } as DialogContribution);
             case "editor":

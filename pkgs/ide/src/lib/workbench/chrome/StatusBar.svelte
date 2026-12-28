@@ -3,15 +3,19 @@
     import { Bell, TriangleAlert } from '@lucide/svelte';
     import type { WorkbenchState } from '../state.svelte';
     let { bench }: { bench: WorkbenchState } = $props();
-    import StatusItem from './StatusItem.svelte';
+    import ContributionContent from '../../../shared/components/contribution-content.svelte';
+    const items = $derived(bench.runtime.contributions.statusItems);
     const t = (key: string) => bench.prefs.t(key);
 </script>
 
 {#snippet entries(side: 'left' | 'right')}
-    {#each bench.extensions
-        .area('status')
-        .filter((view) => (view.align ?? 'left') === side) as view (view.id)}
-        <StatusItem {bench} {view} />
+    {#each $items.filter((item) => (item.align === 'end' ? 'right' : 'left') === side) as item (item.id)}
+        <span
+            onclick={() => bench.events.emit('status', bench.extensions.viewID(item))}
+            role="presentation"
+        >
+            <ContributionContent entry={item} props={{}} />
+        </span>
     {/each}
 {/snippet}
 <StatusBar>

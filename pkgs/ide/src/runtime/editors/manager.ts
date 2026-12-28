@@ -237,6 +237,18 @@ export class EditorManager {
         this.focusGroup(group.id);
     }
 
+    setLayoutDirection(direction: LayoutDirection): void {
+        if (
+            (direction !== "horizontal" && direction !== "vertical") ||
+            this.closing ||
+            this.shuttingDown
+        )
+            return;
+        const layout = this.layout;
+        if (layout.root.kind !== "split" || layout.root.direction === direction) return;
+        this.update({ ...this.workspace, layout: { ...layout, root: { ...layout.root, direction } } });
+    }
+
     resetLayoutSplit(id: string): void {
         const node = findLayoutNode(this.layout.root, id);
         if (node?.kind !== "split") return;

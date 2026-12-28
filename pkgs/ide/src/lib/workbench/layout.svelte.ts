@@ -10,6 +10,8 @@ import type { PaneGroup } from 'paneforge';
 import type { WorkbenchState } from './state.svelte';
 import { projectWorkbenchLayout } from '../layout/projection';
 import { findLayoutNode } from '../layout/model';
+import { panePercentages } from '../layout/sizing';
+import { defaultViewState } from '../../desktop/components/sidebar-views';
 import { LayoutRuntime } from '../layout/runtime.svelte';
 
 export type PaneSize = number | string;
@@ -33,10 +35,6 @@ export function resolvePaneSizes(sizes: PaneSize[], extent: number): number[] {
     const total = result.reduce((a, b) => a + b, 0);
     if (!total) throw Error('Pane sizes must have a positive total');
     return result.map((v) => (100 * v) / total);
-}
-function resize(group: PaneGroup | undefined, sizes: PaneSize[], extent: number) {
-    if (!group || group.getLayout().length !== sizes.length) return;
-    group.setLayout(resolvePaneSizes(sizes, extent));
 }
 
 export class Layout {
@@ -66,7 +64,6 @@ export class Layout {
             this.runtime.applyPreset(preset);
             return;
         }
-        this.mode = 'normal';
         this.runtime.applyPreset(preset);
         this.primaryView = preset === 'minimal' ? null : 'Explorer';
         this.secondaryView = preset === 'data' ? 'Settings' : null;
@@ -82,7 +79,12 @@ export class Layout {
     groupsElement?: HTMLElement | null;
     private readonly runtime = new LayoutRuntime();
     private persistence?: LayoutPersistence;
-    editorSizes = $state.raw<Record<string, number>>({});
+    get panelMaximized() {
+        return this.runtime.panelMaximized;
+    }
+    set panelMaximized(value: boolean) {
+        this.runtime.panelMaximized = value;
+    }
     private selectedPrimary = $state('Explorer');
     private selectedSecondary = $state('Settings');
     private primaryVisible = $derived(this.runtime.isVisible('primary-sidebar'));
@@ -130,7 +132,6 @@ export class Layout {
     }
     set panelVisible(value: boolean) {
         if (value) this.runtime.expand('bottom-panel');
-        else this.bench.maximized = false;
         this.runtime.setHidden('bottom-panel', !value);
     }
     initialize(storage?: LayoutStorage) {
@@ -164,7 +165,8 @@ export class Layout {
         this.selectedPrimary = valid.primaryView;
         this.selectedSecondary = valid.secondaryView;
         this.bench.panelTab = valid.panelView;
-        this.bench.direction = valid.editorDirection;
+        if (valid.editor === undefined || this.bench.runtime.manager.layout.root.kind !== 'split')
+            this.bench.direction = valid.editorDirection;
         this.bench.maximized = valid.panelMaximized;
         this.scheduleSave();
         return true;
@@ -179,17 +181,14 @@ export class Layout {
         await tick();
         const tree = projectWorkbenchLayout(
             this.runtime.snapshot(),
-            this.bench.groups.map((group) => group.id),
+            [],
             this.bench.direction,
-            this.panelVisible && this.bench.maximized,
-            this.editorWeights(),
-            this.bench.runtime.manager.layout
+            this.panelVisible && this.bench.maximized
         );
         if (tree)
             for (const [id, group, element] of [
                 ['workbench', this.outer, this.outerElement],
                 ['main', this.inner, this.innerElement],
-                ['editor', this.groups, this.groupsElement],
             ] as const) {
                 const node = findLayoutNode(tree, id);
                 if (group && element && node?.kind === 'split')
@@ -208,7 +207,6 @@ export class Layout {
     }
     collapse(id: 'primary-sidebar' | 'secondary-sidebar' | 'bottom-panel') {
         if (!['primary-sidebar', 'secondary-sidebar', 'bottom-panel'].includes(id)) return false;
-        if (id === 'bottom-panel') this.bench.maximized = false;
         return this.runtime.collapse(id);
     }
     expand(id: 'primary-sidebar' | 'secondary-sidebar' | 'bottom-panel') {
@@ -221,37 +219,9 @@ export class Layout {
         if (extent <= 0 || !Number.isFinite(extent)) return;
         if (id.startsWith('editor-split:') || id.startsWith('editor-root:')) {
             this.bench.runtime.manager.captureLayout(id, ids, sizes, extent);
-        } else if (id === 'editor') {
-            const expected = this.bench.groups.map((group) => 'editor-group:' + group.id);
-            if (
-                sizes.length !== ids.length ||
-                ids.length !== expected.length ||
-                ids.some((key, index) => key !== expected[index]) ||
-                sizes.some((size) => !Number.isFinite(size) || size <= 0 || size > 100)
-            )
-                return;
-            const current = this.editorSizes;
-            if (
-                ids.some((key, index) => Math.abs((current[key] ?? 0) - sizes[index]) > 0.01) ||
-                Object.keys(current).length !== ids.length
-            )
-                this.editorSizes = Object.fromEntries(ids.map((key, index) => [key, sizes[index]]));
         } else if (!(id === 'main' && this.bench.maximized))
             this.runtime.captureSizes(id, ids, sizes, extent);
     };
-    editorWeights(): Record<string, number> {
-        const ids = this.bench.groups.map((group) => 'editor-group:' + group.id);
-        const known = ids.filter((id) => this.editorSizes[id] !== undefined);
-        const total = known.reduce((sum, id) => sum + this.editorSizes[id], 0);
-        return Object.fromEntries(
-            ids.map((id) => [
-                id,
-                total && this.editorSizes[id] !== undefined
-                    ? (((this.editorSizes[id] / total) * known.length) / ids.length) * 100
-                    : 100 / ids.length,
-            ])
-        );
-    }
     /** Canonical shell tree, including measured sizes; editor sessions are owned separately. */
     resetSplit(id: string) {
         this.runtime.resetSplit(id);
@@ -269,7 +239,7 @@ export class Layout {
                 ? 'outer'
                 : id === 'main'
                   ? 'inner'
-                  : id === 'editor'
+                  : id === this.bench.runtime.manager.layout.root.id
                     ? 'groups'
                     : undefined;
         if (!key) return () => {};
@@ -289,11 +259,26 @@ export class Layout {
     }
     onWorkbenchDidMount = (fn: (element: HTMLElement) => void) => this.bench.events.on('ready', fn);
     getState() {
-        const percentages = (group?: PaneGroup) => group?.getLayout().map((size) => size + '%') ?? [];
+        const percentages = (id: string, extent: number, editor = false) => {
+            const node = editor
+                ? this.bench.runtime.manager.layout.root
+                : findLayoutNode(
+                      projectWorkbenchLayout(
+                          this.renderSnapshot(),
+                          [],
+                          this.bench.direction,
+                          this.panelVisible && this.bench.maximized
+                      )!,
+                      id
+                  );
+            return node?.kind === 'split'
+                ? panePercentages(node.children, extent).map((size) => size + '%')
+                : [];
+        };
         return {
-            splitPanePos: percentages(this.outer),
-            horizontalSplitPanePos: percentages(this.inner),
-            groupSplitPos: percentages(this.groups),
+            splitPanePos: percentages('workbench', this.outerElement?.clientWidth ?? 0),
+            horizontalSplitPanePos: percentages('main', this.innerElement?.clientHeight ?? 0),
+            groupSplitPos: percentages('editor', this.groupsElement?.clientWidth ?? 0, true),
             activityBar: { hidden: !this.bench.prefs.activity },
             auxiliaryBar: { hidden: !this.bench.auxiliary },
             panel: { hidden: !this.bench.panel, panelMaximized: this.bench.maximized },
@@ -303,18 +288,40 @@ export class Layout {
             editorGroupDirection: this.bench.direction,
         };
     }
+    private resizeSplit(id: string, sizes: PaneSize[], extent: number, editor = false) {
+        if (this.mode !== 'normal' || (!editor && id === 'main' && this.bench.maximized)) return;
+        const node = editor
+            ? this.bench.runtime.manager.layout.root
+            : findLayoutNode(this.renderSnapshot().root, id);
+        if (node?.kind !== 'split' || sizes.length !== node.children.length) return;
+        const values = resolvePaneSizes(sizes, extent);
+        const visible = node.children
+            .map((child, index) => ({ child, size: values[index] }))
+            .filter(({ child }) => !child.hidden && child.size.unit !== 'collapsed');
+        const capture = editor
+            ? this.bench.runtime.manager.captureLayout.bind(this.bench.runtime.manager)
+            : this.captureSizes;
+        capture(
+            id,
+            visible.map(({ child }) => child.id),
+            visible.map(({ size }) => size),
+            extent || 100
+        );
+        this.scheduleSave();
+    }
     setPaneSize(sizes: PaneSize[]) {
-        resize(this.outer, sizes, this.outerElement?.clientWidth ?? 0);
+        this.resizeSplit('workbench', sizes, this.outerElement?.clientWidth ?? 0);
     }
     setHorizontalPaneSize(sizes: PaneSize[]) {
-        resize(this.inner, sizes, this.innerElement?.clientHeight ?? 0);
+        this.resizeSplit('main', sizes, this.innerElement?.clientHeight ?? 0);
     }
     setGroupSplitSize(sizes: PaneSize[]) {
+        const root = this.bench.runtime.manager.layout.root;
         const extent =
-            this.bench.direction === 'horizontal'
+            (root.kind === 'split' ? root.direction : this.bench.direction) === 'horizontal'
                 ? this.groupsElement?.clientWidth
                 : this.groupsElement?.clientHeight;
-        resize(this.groups, sizes, extent ?? 0);
+        this.resizeSplit(this.bench.runtime.manager.layout.root.id, sizes, extent ?? 0, true);
     }
     setSideBarPosition(position: 'left' | 'right') {
         this.position = position;
@@ -359,15 +366,13 @@ export class Layout {
     togglePanelVisibility = () => this.setPanel(this.bench.panel);
     togglePanelMaximized = () => (this.bench.maximized = !this.bench.maximized);
     reset = () => {
-        this.mode = 'normal';
         this.runtime.reset();
-        this.editorSizes = {};
+        this.bench.activity.updateState(defaultViewState());
         this.bench.view = 'Explorer';
         this.bench.auxiliary = null;
         this.position = 'left';
         this.setEditorGroupDirection('horizontal');
         this.bench.panel = false;
-        this.bench.maximized = false;
         this.bench.prefs.update({ menu: true, verticalMenu: false, activity: true, status: true });
         this.scheduleSave();
     };

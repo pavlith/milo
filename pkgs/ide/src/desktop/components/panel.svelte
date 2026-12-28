@@ -36,7 +36,7 @@
         select: (id: string) => void;
         open: boolean;
         maximized: boolean;
-        renderContent?: Snippet<[T, boolean]>;
+        renderContent?: Snippet<[T, boolean, HTMLDivElement | undefined]>;
         extraActions?: Snippet;
         maximize?: () => void;
         close?: () => void;
@@ -166,7 +166,11 @@
                         ></div>
                     {/if}
                     <div class="min-h-0 flex-1 overflow-hidden">
-                        {#if renderContent}{@render renderContent(entry, visible)}
+                        {#if renderContent}{@render renderContent(
+                                entry,
+                                visible,
+                                visible ? toolbars.get(entry) : undefined
+                            )}
                         {:else if 'component' in entry || 'load' in entry}
                             <ContributionContent
                                 entry={entry as unknown as Panel}

@@ -92,7 +92,9 @@ export class LayoutRuntime {
     }
 
     setHidden(id: string, hidden: boolean): boolean {
-        return this.apply(changeVisibility(this.current, id, hidden));
+        const changed = this.apply(changeVisibility(this.current, id, hidden));
+        if (changed && hidden && id === 'bottom-panel') this.panelMaximized = false;
+        return changed;
     }
 
     show(id: string): boolean {
@@ -113,7 +115,9 @@ export class LayoutRuntime {
     }
 
     collapse(id: string): boolean {
-        return this.apply(changeCollapsed(this.current, id, true));
+        const changed = this.apply(changeCollapsed(this.current, id, true));
+        if (changed && id === 'bottom-panel') this.panelMaximized = false;
+        return changed;
     }
 
     expand(id: string): boolean {

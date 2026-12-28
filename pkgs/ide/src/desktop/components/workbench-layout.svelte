@@ -252,7 +252,6 @@
             layout.mode = 'normal';
             layout.expand(regionId[region]);
         } else if (region === 'panel') {
-            layout.panelMaximized = false;
             if (
                 container.contains(document.activeElement) &&
                 document.activeElement?.closest('[data-region="panel"]')
@@ -293,8 +292,6 @@
     }
 
     export function reset() {
-        layout.mode = 'normal';
-        layout.panelMaximized = false;
         updateViewState(defaultViewState());
         layout.reset();
     }

@@ -1,21 +1,23 @@
 <script lang="ts">
     import ActivityBar from '../../../desktop/components/left-sidebar.svelte';
+    import * as Tooltip from '@milo-platform/ui/tooltip';
     import { Check } from '@lucide/svelte';
-    import ActivityBarItem from './ActivityBarItem.svelte';
     import * as Context from '@milo-platform/ui/context-menu';
     import type { WorkbenchState } from '../state.svelte';
     let { bench }: { bench: WorkbenchState } = $props();
     const bar = $derived(bench.activity);
 </script>
 
-<ActivityBar>
+<Tooltip.Provider>
     <Context.ContextMenu>
-        <Context.ContextMenuTrigger class="block border-r border-border">
-            <nav class="flex h-full flex-col items-center gap-2 p-2">
-                {#each bar.getAll() as item (item.id)}
-                    <ActivityBarItem {item} {bench} />
-                {/each}
-            </nav>
+        <Context.ContextMenuTrigger class="contents">
+            <ActivityBar
+                activities={bar.visibleItems}
+                isSelected={bar.isSelected}
+                locationFor={bar.locationFor}
+                isOpen={(location) => bench.layout.mode === 'normal' && (location === 'primary' ? !!bench.view : !!bench.auxiliary)}
+                select={bar.select}
+            />
         </Context.ContextMenuTrigger>
         <Context.ContextMenuContent>
             {#each bar.items as item (item.id)}
@@ -39,4 +41,4 @@
             </Context.ContextMenuItem>
         </Context.ContextMenuContent>
     </Context.ContextMenu>
-</ActivityBar>
+</Tooltip.Provider>

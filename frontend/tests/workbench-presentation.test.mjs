@@ -34,8 +34,10 @@ test("host uses package exports instead of package-specific bundler aliases", ()
     const tsconfig = read("frontend/tsconfig.json");
     assert.doesNotMatch(vite, /resolve\("\.\.\/pkgs\//);
     assert.doesNotMatch(tsconfig, /"\.\.\/pkgs\//);
-    for (const component of ["app-menu.svelte", "workbench-layout.svelte", "command.svelte"]) {
-        assert.ok(read("frontend/src/app.svelte").includes("@pavlith/ide/desktop/components/" + component));
+    const app = read("frontend/src/app.svelte");
+    assert.match(app, /from "@pavlith\/ide\/shell"/);
+    for (const component of ["WorkbenchShell", "WorkbenchHeader", "ContributionLayout", "CommandCenter", "BottomPanel"]) {
+        assert.ok(app.includes(component));
     }
 });
 

@@ -126,3 +126,46 @@ test('shared tree selects visible ranges by keyboard and restores focus after in
     await page.keyboard.press('Control+a');
     await expect(tree.getByLabel('Tree selection')).toHaveText('folder,one,two,three');
 });
+
+test('standalone renders direct runtime contributions, shares sidebar navigation and keeps hosts isolated', async ({
+    page,
+}) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto('/tests/browser/full.html');
+    const fixture = page.getByRole('region', { name: 'Full workbench fixture' });
+    const first = page.getByRole('application', { name: 'Full workbench' });
+    const second = page.getByRole('application', { name: 'Other workbench' });
+    const primary = first.locator('[data-layout-region="primary-sidebar"]');
+    await first.getByRole('button', { name: 'Direct', exact: true }).click();
+    await primary.getByRole('textbox').fill('Direct draft');
+    await expect(second.getByRole('button', { name: 'Direct', exact: true })).toHaveAttribute(
+        'aria-expanded',
+        'false'
+    );
+    await primary.getByRole('button', { name: 'Direct navigation', exact: true }).click();
+    const panel = first.locator('[data-layout-region="bottom-panel"]');
+    await expect(panel.getByRole('textbox')).toBeVisible();
+    await panel.getByRole('textbox').fill('Direct panel draft');
+    await fixture.getByRole('button', { name: 'Add other panel', exact: true }).click();
+    await expect(panel.getByRole('textbox')).toHaveValue('Direct panel draft');
+    await first.getByRole('button', { name: 'Direct secondary', exact: true }).click();
+    const secondary = first.locator('[data-layout-region="secondary-sidebar"]');
+    await expect(secondary.getByRole('textbox')).toBeVisible();
+    await secondary.getByRole('button', { name: /Close Direct secondary/i }).click();
+    await expect(secondary).toBeHidden();
+    await expect(first.locator('[data-region="footer"]').getByRole('textbox')).toBeVisible();
+    await first.getByRole('button', { name: 'Extension before', exact: true }).click();
+    await fixture.getByRole('button', { name: 'Update view', exact: true }).click();
+    await expect(first.getByRole('button', { name: 'Extension after', exact: true })).toBeVisible();
+    await expect(primary.getByRole('heading', { name: 'Extension after', exact: true })).toBeVisible();
+    await expect(second.getByRole('button', { name: 'Extension before', exact: true })).toBeVisible();
+    await first.getByRole('button', { name: 'Direct', exact: true }).click();
+    await expect(primary.getByRole('textbox')).toBeVisible();
+    await fixture.getByRole('button', { name: 'Dispose direct owner', exact: true }).click();
+    await expect(first.getByRole('button', { name: 'Direct', exact: true })).toHaveCount(0);
+    await expect(first.locator('[data-region="footer"]').getByRole('textbox')).toHaveCount(0);
+    await expect(first.getByRole('tab', { name: 'Direct panel', exact: true })).toHaveCount(0);
+    await expect(second.getByRole('button', { name: 'Direct', exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+});

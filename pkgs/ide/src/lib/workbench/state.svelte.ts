@@ -80,7 +80,12 @@ export class WorkbenchState {
         this.layout.panelVisible = value;
     }
     panelTab = $state('Output');
-    maximized = $state(false);
+    get maximized() {
+        return this.layout.panelMaximized;
+    }
+    set maximized(value: boolean) {
+        this.layout.panelMaximized = value;
+    }
     palette = $state(false);
     output = $state<string[]>([]);
     readonly lifetime = new Lifetime((error) => this.output.push(String(error)));
@@ -94,7 +99,15 @@ export class WorkbenchState {
     get problems() {
         return this.diagnostics.items;
     }
-    direction = $state<'vertical' | 'horizontal'>('horizontal');
+    private preferredDirection = $state<'vertical' | 'horizontal'>('horizontal');
+    get direction(): 'vertical' | 'horizontal' {
+        const root = this.editorState.state.layout?.root;
+        return root?.kind === 'split' ? root.direction : this.preferredDirection;
+    }
+    set direction(value: 'vertical' | 'horizontal') {
+        this.preferredDirection = value;
+        this.runtime.manager.setLayoutDirection(value);
+    }
     quickAccess = new QuickAccess();
     quickOpen = $state(false);
     events = new Events((error) => this.output.push(String(error)));
@@ -169,6 +182,8 @@ export class WorkbenchState {
                 : this.files.find((file) => 'file:' + file.path === ref);
         this.editorState.getEditors = () => this.editors;
         this.lifetime.add(() => this.runtime.lifetime.dispose());
+        this.extensions.initializeFileViews();
+        this.activity.initialize();
         this.api = createWorkbenchAPI(this);
         this.lifetime.add(() => this.events.dispose());
         this.lifetime.add(() => this.diagnostics.clear());

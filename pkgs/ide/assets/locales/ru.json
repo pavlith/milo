@@ -209,6 +209,8 @@
         "workbench.view.actions": "Действия для «{0}»",
         "workbench.view.create": "Создать объект в «{0}»",
         "workbench.view.layout": "Расположение: {0}",
+        "workbench.view.moveSecondary": "Переместить в дополнительную боковую панель",
+        "workbench.view.movePrimary": "Вернуть в основную боковую панель",
         "workbench.view.moveDown": "Переместить вниз",
         "workbench.view.moveUp": "Переместить вверх",
         "workbench.view.retry": "Повторить",

@@ -208,6 +208,8 @@
         "workbench.view.actions": "Actions for {0}",
         "workbench.view.create": "Create in {0}",
         "workbench.view.layout": "Layout for {0}",
+        "workbench.view.moveSecondary": "Move to Secondary Sidebar",
+        "workbench.view.movePrimary": "Return to Primary Sidebar",
         "workbench.view.moveDown": "Move Down",
         "workbench.view.moveUp": "Move Up",
         "workbench.view.retry": "Retry",

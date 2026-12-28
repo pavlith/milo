@@ -11,7 +11,7 @@
     import Renderer from '../layout/renderer.svelte';
     import WorkbenchHeader from '../../desktop/components/workbench-header.svelte';
     import WorkbenchShell from '../../desktop/components/workbench-shell.svelte';
-    import { editorRegionId, projectWorkbenchLayout } from '../layout/projection';
+    import { projectWorkbenchLayout } from '../layout/projection';
     import { Editors } from '../editor/monaco.svelte';
     import type { Translate } from '../../runtime/model/text';
     import { writable } from 'svelte/store';
@@ -49,7 +49,7 @@
 
     provideWorkbench(editors.bench.api);
     provideActions(editors.bench.runtime.actions);
-    const translate = writable<Translate>((key) => bench.translate(key));
+    const translate = writable<Translate>((key, ...args) => bench.translate(key, ...args));
     provideWorkbenchPresentation({
         translate,
         preferences: untrack(() => bench.preferences),
@@ -126,6 +126,13 @@
         const id = bench.auxiliary;
         untrack(() => bench.events.emit('auxiliary', id));
     });
+    $effect(() => {
+        const activities = bench.activity.runtimeItems;
+        if (bench.view && !activities.some(item => bench.activity.id(item) === bench.view))
+            bench.view = activities[0] ? bench.activity.id(activities[0]) : null;
+        if (bench.auxiliary && !bench.extensions.runtimeViews.some(view => bench.extensions.viewID(view) === bench.auxiliary))
+            bench.auxiliary = null;
+    });
     function beforeUnload(event: BeforeUnloadEvent) {
         if (bench.documents.some((file) => bench.dirty(file))) {
             event.preventDefault();
@@ -150,7 +157,7 @@
         <EditorArea
             manager={bench.runtime.manager}
             workspace={bench.editorState.state}
-            registerGroup={(id, group, element) => bench.layout.registerGroup('editor', group, element)}
+            registerGroup={bench.layout.registerGroup}
         >
             {#snippet renderGroup(id)}
                 {@const group = bench.groups.find((item) => item.id === id)}

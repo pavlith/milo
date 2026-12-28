@@ -1,6 +1,5 @@
 export { default as Workbench } from './Workbench.svelte';
 export { default as ActivityBar } from './chrome/ActivityBar.svelte';
-export { default as ActivityBarItem } from './chrome/ActivityBarItem.svelte';
 export { default as AuxiliaryBar } from './chrome/AuxiliaryBar.svelte';
 export { default as MenuBar } from '../commands/Commands.svelte';
 export { default as Editor } from '../editor/Editor.svelte';

@@ -39,8 +39,7 @@ export function createViewServices(bench: WorkbenchState) {
                 return bench.extensions.area(area);
             },
             update(view: Omit<View, 'area'>) {
-                if (bench.extensions.views.get(view.id)?.area === area)
-                    bench.extensions.views.set(view.id, { ...view, area });
+                bench.extensions.updateView({ ...view, area });
             },
         };
     }

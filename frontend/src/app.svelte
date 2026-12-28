@@ -1,8 +1,11 @@
 <script lang="ts">
+    import {
+        WorkbenchShell, WorkbenchHeader, paneIcons, ContributionLayout as WorkbenchLayout,
+        CommandCenter as Command, BottomPanel as SystemPanel, provideWorkbenchPresentation,
+    } from "@pavlith/ide/shell";
     import { profileAppearance } from '$lib/appearance.svelte';
     import { provideAppearance, AppearanceLifecycle } from '@pavlith/ide/appearance';
     import { provideUIStyleScope } from "@milo-platform/ui/style-scope";
-    import { provideWorkbenchPresentation } from "@pavlith/ide/presentation/context";
     import { provideWorkbenchUILabels } from "$lib/components/ui-labels";
     import AppMenu from "@pavlith/ide/desktop/components/app-menu.svelte";
     import {
@@ -15,14 +18,10 @@
     import ContributionContent from "@pavlith/ide/presentation/contribution-content.svelte";
     import type { ComponentView } from "@pavlith/ide/runtime/contributions";
     import ContributedDialog from "@pavlith/ide/desktop/components/contributed-dialog.svelte";
-    import Command from "@pavlith/ide/desktop/components/command.svelte";
     import CloseDialog, { EditorCloseDialog } from "@pavlith/ide/desktop/components/editor-area/close-dialog.svelte";
     import mark from "./assets/milo-mark.svg";
-    import WorkbenchShell from "@pavlith/ide/desktop/components/workbench-shell.svelte";
-    import WorkbenchLayout from "@pavlith/ide/desktop/components/workbench-layout.svelte";
     import { focusWorkbenchRegion } from "@pavlith/ide/desktop/components/workbench-focus";
     import { focusActiveEditor } from "@pavlith/ide/desktop/components/editor-area/focus";
-    import WorkbenchHeader, { paneIcons } from "@pavlith/ide/desktop/components/workbench-header.svelte";
     import { registerWelcome } from "$lib/editors/builtins";
     import { activeTab } from "@pavlith/ide/runtime/editors/model";
     import { t, language } from "$lib/i18n";
@@ -41,7 +40,6 @@
     import { graphEditorTarget } from "$lib/modules/graph/navigation";
     import { connectPlugins } from "$lib/modules/plugins/controller";
     import SystemFooter from "$lib/modules/footer.svelte";
-    import SystemPanel from "@pavlith/ide/desktop/components/panel.svelte";
     import { registerBuiltinSearch } from "$lib/modules/search/builtins";
     import { settingsOpen } from "$lib/modules/settings/dialog";
     import { createSystemState, provideSystemState } from "$lib/modules/system-state";
@@ -53,7 +51,7 @@
     import { registerEditorActions } from "$lib/workbench-editor-actions";
     import { registerLayoutActions } from "@pavlith/ide/runtime/actions/layout";
     import { registerWorkbenchMenu } from "$lib/workbench-menu";
-    import { createWorkbenchRuntime } from "@pavlith/ide/runtime/shared/runtime";
+    import { createWorkbenchRuntime } from "@pavlith/ide/runtime";
     import { Columns2, Focus, Maximize2, MoveHorizontal, Redo2, RotateCcw, Search, Undo2, X } from "@lucide/svelte";
     import { onDestroy, onMount, untrack } from "svelte";
     import { writable } from "svelte/store";

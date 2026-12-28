@@ -1,20 +1,27 @@
 <script lang="ts">
-    import Scrollbar from '../../components/layout/Scrollbar.svelte';
-    import Explorer from '../../explorer/Explorer.svelte';
-    import Search from '../../search/Search.svelte';
+    import SidebarPart from '../../../desktop/components/sidebar-part.svelte';
     import type { WorkbenchState } from '../state.svelte';
     let { bench }: { bench: WorkbenchState } = $props();
+    const bar = $derived(bench.activity);
+    const activity = $derived(bar.runtimeItems.find((item) => bar.id(item) === bench.view));
+    const views = $derived(activity ? (bar.sidebars.primary.get(activity.id) ?? []) : []);
 </script>
 
-<aside class="h-full bg-[var(--workbench-sidebar)]">
-    <Scrollbar class="h-full" isShowShadow>
-        {#if bench.view === 'Explorer'}
-            <Explorer {bench} />
-        {:else if bench.view === 'Search'}
-            <Search {bench} />
-        {:else if bench.view}
-            {@const view = bench.extensions.views.get(bench.view)}
-            {#if view}<view.component {bench} />{/if}
-        {/if}
-    </Scrollbar>
-</aside>
+{#if activity}
+    <SidebarPart
+        container={{
+            id: activity.id,
+            location: 'primary',
+            title: activity.title,
+            owner: activity.owner,
+            actions: activity.actions,
+            views,
+        }}
+        open={!!bench.view && bench.layout.mode === 'normal'}
+        state={bar.viewState}
+        moves={bar.sidebars.moves}
+        updateState={bar.updateState}
+        relocate={bar.relocate}
+        activeTab={bar.activeTab}
+    />
+{/if}

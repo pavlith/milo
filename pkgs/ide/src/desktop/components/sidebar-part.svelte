@@ -40,6 +40,7 @@
         activeTab,
         visibleViews,
         switchView,
+        close,
     }: {
         container: ViewContainer;
         open: boolean;
@@ -47,6 +48,7 @@
         activeTab?: EditorTab;
         visibleViews?: readonly ViewDescriptor[];
         switchView?: (id: string) => void;
+        close?: () => void;
         moves: ReadonlyMap<string, SidebarLocation>;
         relocate: (id: string) => void;
         updateState: (state: ViewState) => void;
@@ -201,7 +203,8 @@
             {#if container.location === 'secondary' && !(single?.region === 'secondary' && single.hideContainerClose)}
                 <ShellAction
                     label={$t('workbench.layout.close', title)}
-                    onclick={() => void registry.invoke({ id: paneAction(container.location) })}
+                    onclick={() =>
+                        close ? close() : void registry.invoke({ id: paneAction(container.location) })}
                 >
                     <X />
                 </ShellAction>
