@@ -35,6 +35,7 @@ CREATE INDEX documents_title ON documents(deleted,title_key,id);
 `
 
 type Store struct {
+	bridge *dataBridge
 	*sql.DB
 	mu     sync.Mutex
 	drafts map[string]*draft
@@ -42,6 +43,7 @@ type Store struct {
 }
 
 func (s *Store) Close() error {
+	if s.bridge != nil { s.bridge.cancel(); <-s.bridge.done }
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closed = true
@@ -50,7 +52,7 @@ func (s *Store) Close() error {
 }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
-	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema, treeSchema, blockKindSchema, pageExperienceSchema, recordPageSchema, recordKnowledgeSchema, templateSchema, recordProjectionSchema, canonicalRecordIndexSchema, sidebarSchema)
+	db, err := local.OpenSQLite(ctx, dir, "documents.sqlite", schema+blockSchema+collectionSchema+recordSchema+collectionViewSchema+collectionLinkSchema+collectionRollupSchema+indexChangesSchema, treeSchema, blockKindSchema, pageExperienceSchema, recordPageSchema, recordKnowledgeSchema, templateSchema, recordProjectionSchema, canonicalRecordIndexSchema, sidebarSchema, dataBridgeSchema)
 	if err != nil {
 		return nil, err
 	}

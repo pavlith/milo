@@ -153,3 +153,27 @@ func (s *Service) ListRecords(ctx context.Context, owner, collectionID, after st
 	}
 	return page, nil
 }
+
+// FindRecord never returns a row before validating collection ownership.
+// Callers can request a subset small enough for a bounded plugin response.
+func (s *Service) FindRecord(ctx context.Context, owner, cid, rid string, ids []string) (*Record, error) {
+	if !local.ValidID(rid) || ids == nil || len(ids) > MaxFields {
+		return nil, ErrInvalid
+	}
+	var out *Record
+	err := s.recordTransaction(ctx, owner, cid, func(tx *sql.Tx, schema CollectionSchema, table string) error {
+		fields, _, _, err := compileQueryFields(schema, RecordQuery{Fields: ids})
+		if err != nil {
+			return err
+		}
+		record, err := getRecordInTx(ctx, tx, table, fields, rid)
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
+		if err == nil {
+			out = &record
+		}
+		return err
+	})
+	return out, err
+}

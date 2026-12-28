@@ -261,6 +261,15 @@ func (s *Service) Execute(ctx context.Context, owner, method string, wire dataap
 		var result CollectionSchema
 		result, err = s.ReplaceSchema(ctx, owner, req.CollectionID, req.Revision, req.GroupID, req.Fields)
 		value = dataapi.RevisionReceipt{Revision: result.Collection.Revision}
+	case "record.find":
+		if method != dataapi.ReadMethod {
+			return nil, ErrPermission
+		}
+		var req dataapi.RecordProjectionRequest
+		if protocol.Decode(wire.Input, &req) != nil {
+			return nil, ErrInvalid
+		}
+		value, err = s.FindRecord(ctx, owner, req.CollectionID, req.RecordID, req.Fields)
 	case "record.get":
 		if method != dataapi.ReadMethod {
 			return nil, ErrPermission

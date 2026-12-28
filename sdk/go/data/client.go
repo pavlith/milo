@@ -156,3 +156,7 @@ func (c *Client) ExportPackage(ctx context.Context, req PackageExportRequest) (s
 func (c *Client) ImportPackage(ctx context.Context, req PackageImportRequest) (PackageSummary, error) {
 	return request[PackageSummary](ctx, c, WriteMethod, "package.import", req)
 }
+
+func (c *Client) FindRecord(ctx context.Context, req RecordProjectionRequest) (*Record, error) {
+	return request[*Record](ctx, c, ReadMethod, "record.find", req)
+}

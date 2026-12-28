@@ -15,6 +15,9 @@ import (
 // Operations are bound after the store opens. The backend still runs all calls
 // through the owning activation, in the subprocess or bundled transport.
 type Operations[S any] struct {
+	// Connect binds activation-scoped SDK clients before publishing the store.
+	Connect      func(S, *milo.Client)
+	AfterAction  func(S)
 	Integrations map[string]func(S, context.Context, json.RawMessage) (protocol.IntegrationResult, error)
 	Actions      map[string]func(S, context.Context, map[string]string) error
 	Data         map[string]func(S, context.Context, json.RawMessage) (any, error)
@@ -36,7 +39,7 @@ func Handler[S interface{ Close() error }](
 		return store, nil
 	}
 	handler := milo.Handler{
-		Activate: func(ctx context.Context, _ *milo.Client, init protocol.Init) error {
+		Activate: func(ctx context.Context, client *milo.Client, init protocol.Init) error {
 			if init.ID != owner {
 				return &protocol.Error{Code: protocol.PermissionDenied, Message: "wrong plugin owner"}
 			}
@@ -48,6 +51,9 @@ func Handler[S interface{ Close() error }](
 			result, err := open(ctx, init.DataDir)
 			if err != nil {
 				return err
+			}
+			if ops.Connect != nil && client != nil {
+				ops.Connect(result, client)
 			}
 			store, active = result, true
 			return nil
@@ -82,7 +88,13 @@ func Handler[S interface{ Close() error }](
 			if err != nil {
 				return err
 			}
-			return run(store, ctx, args)
+			if err := run(store, ctx, args); err != nil {
+				return err
+			}
+			if ops.AfterAction != nil {
+				ops.AfterAction(store)
+			}
+			return nil
 		}
 	}
 	for name, run := range ops.Data {

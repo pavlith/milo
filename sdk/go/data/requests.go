@@ -140,3 +140,11 @@ type PackageSummary struct {
 	Records     int      `json:"records"`
 	Fields      int      `json:"fields"`
 }
+
+// RecordProjectionRequest distinguishes an empty field projection (metadata)
+// from an absent record without reading unrelated large values.
+type RecordProjectionRequest struct {
+	CollectionID string   `json:"collectionId"`
+	RecordID     string   `json:"recordId"`
+	Fields       []string `json:"fields"`
+}

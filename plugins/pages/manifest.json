@@ -16,6 +16,8 @@
         "action.register",
         "action.invoke",
         "data.query",
+        "data.store.read",
+        "data.store.write",
         "search.register",
         "integration.provide",
         "integration.call",

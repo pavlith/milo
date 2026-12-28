@@ -15,6 +15,15 @@ type documentID struct {
 
 func Handler() milo.Handler {
 	return local.Handler(ID, Open, local.Operations[*Store]{
+		Connect: func(s *Store, client *milo.Client) { s.connectData(client.DataStore()) },
+		AfterAction: func(s *Store) {
+			if s.bridge != nil {
+				select {
+				case s.bridge.wake <- struct{}{}:
+				default:
+				}
+			}
+		},
 		Integrations: map[string]func(*Store, context.Context, json.RawMessage) (protocol.IntegrationResult, error){
 			"knowledge-resolve":           (*Store).ResolveKnowledge,
 			"knowledge-search-content":    (*Store).KnowledgeSearchContent,

@@ -36,6 +36,7 @@ require (
 	github.com/ncruces/go-strftime v1.1.0 // indirect
 	github.com/pavlith/milo/plugins/calendar v0.0.0
 	github.com/pavlith/milo/plugins/contact v0.0.0
+	github.com/pavlith/milo/plugins/pages v0.0.0
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	golang.org/x/net v0.60.0 // indirect
 	golang.org/x/text v0.42.0 // indirect
@@ -52,3 +53,5 @@ replace github.com/pavlith/milo/plugins/drive => ./plugins/drive
 replace github.com/pavlith/milo/plugins/project => ./plugins/project
 
 replace github.com/pavlith/milo/plugins/calendar => ./plugins/calendar
+
+replace github.com/pavlith/milo/plugins/pages => ./plugins/pages

@@ -313,6 +313,8 @@ export function createDataStore(call: DataStoreCall) {
             input: { collectionId: string; revision: number; groupId?: string; fields: Field[] },
             signal?: AbortSignal,
         ) => call<RevisionReceipt>("data.store.write", { operation: "schema.replace", input }, signal),
+        findRecord: (input: { collectionId: string; recordId: string; fields: string[] }, signal?: AbortSignal) =>
+            call<DataRecord | null>("data.store.read", { operation: "record.find", input }, signal),
         getRecord: (input: { collectionId: string; recordId: string }, signal?: AbortSignal) =>
             call<DataRecord>("data.store.read", { operation: "record.get", input }, signal),
         listRecords: (input: { collectionId: string; after?: string; limit: number }, signal?: AbortSignal) =>

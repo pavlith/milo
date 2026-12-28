@@ -342,6 +342,11 @@ func (s *Store) ReadCells(ctx context.Context, req CellReadRequest) (CellPage, e
 	if !exists {
 		return CellPage{}, local.Unavailable()
 	}
+	if s.bridge != nil {
+		if page, ok, err := s.dataCells(ctx, tx, req); ok || err != nil {
+			return page, err
+		}
+	}
 	rows, err := tx.QueryContext(ctx, `SELECT v.property_id,v.value,p.kind FROM collection_cells v JOIN collection_properties p
  ON p.id=v.property_id AND p.collection_id=v.collection_id
  WHERE v.collection_id=? AND v.record_id=? AND p.deleted=0 AND v.property_id>? ORDER BY v.property_id LIMIT ?`, req.ID, req.RecordID, req.After, cellPageSize+1)
