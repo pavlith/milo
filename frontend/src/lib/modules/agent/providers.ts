@@ -1,5 +1,6 @@
 import { get, writable } from "svelte/store";
 import { agentAPI } from "$lib/platform/desktop/agent";
+import type { PreferenceStorage } from "$lib/platform/types";
 import type { ProviderSelection } from "./protocol";
 
 type Account = Awaited<ReturnType<typeof agentAPI.accounts>>[number];
@@ -14,6 +15,38 @@ export const agentRunning = writable(false);
 export const providerNotice = writable("");
 export const providerLoaded = writable(false);
 let login: AbortController | undefined;
+
+const selectionKey = "milo.agent.provider.v1";
+
+export function restoreProviderPreferences(storage: PreferenceStorage) {
+    let initial: ProviderSelection = { provider: "chatgpt", account: "", model: "" };
+    try {
+        const raw = storage.getItem(selectionKey);
+        if (raw !== null) {
+            const saved = JSON.parse(raw);
+            if ((saved?.provider !== "api" && saved?.provider !== "chatgpt") ||
+                typeof saved.account !== "string" || typeof saved.model !== "string") {
+                throw Error("Invalid provider preferences");
+            }
+            initial = { provider: saved.provider, account: saved.account, model: saved.model };
+        }
+    } catch {
+        providerNotice.set("settings.saveError");
+        return () => {};
+    }
+    provider.set(initial);
+    let previous = JSON.stringify(initial);
+    return provider.subscribe(({ provider, account, model }) => {
+        const next = JSON.stringify({ provider, account, model });
+        if (next === previous) return;
+        try {
+            storage.setItem(selectionKey, next);
+            previous = next;
+        } catch {
+            providerNotice.set("settings.saveError");
+        }
+    });
+}
 
 export function sameProvider(a: ProviderSelection, b: ProviderSelection) {
     return a.provider === b.provider && (a.provider === "api" || (a.account === b.account && a.model === b.model));

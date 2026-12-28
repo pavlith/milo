@@ -23,6 +23,17 @@ passed. The frontend and Contact, Drive, Mail and Pages packages built.
 The Russian high-contrast appearance page was inspected at 410 × 475
 with touch density.
 
+The Command Center and Settings dialog now share the live destination index
+for search and action validation. Desktop restores appearance from the WebView
+profile and retains the AI provider selection across restarts. A fresh Desktop
+host reopened the same profile and restored language, notification preferences,
+editor status and the complete audio configuration. Chromium exercised search
+through the command surface, plugin frames, focus restoration and page reloads
+for appearance, Graph and AI. All 12 scenarios passed. The frontend build,
+type and localization checks, 490 frontend tests, 99 IDE tests and Go tests
+for Desktop, Settings and Audio passed. Native WebKit window acceptance remains
+pending.
+
 ## IDE07a–IDE07k — Sidebar rendering and plugin lifecycle
 
 On `dev`, `b3664661` and `32d88ead` keep visited primary panes in mount order

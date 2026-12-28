@@ -20,13 +20,15 @@ for (const [name, initial, input, destination] of [
         await page.route("**/fixture-plugin.html", route => route.fulfill({ path }));
         await page.setViewportSize({ width: 495, height: 525 });
         await page.goto("/tests/browser/");
-        await page.getByText("Open").click();
+        const opener = page.getByText("Search", { exact: true });
+        await opener.click();
+        await page.locator("input:visible").fill(entry.id + "." + initial);
+        await page.getByRole("option").first().click();
         const search = page.getByLabel("Поиск настроек");
         async function navigate(id) {
             await search.fill(entry.id + "." + id);
             await page.locator(".milo-settings-row:visible button").first().click();
         }
-        await navigate(initial);
         const frame = page.frameLocator("iframe");
         const draft = frame.locator(input);
         if (initial === "smtp") {
@@ -37,7 +39,7 @@ for (const [name, initial, input, destination] of [
             await page.getByRole("alertdialog").getByText("Отмена").click();
             await draft.fill("smtp.example.org");
             await page.keyboard.press("Escape");
-            await expect(page.getByText("Open")).toBeFocused();
+            await expect(opener).toBeFocused();
             return;
         }
         await draft.fill("draft");

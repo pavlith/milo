@@ -110,7 +110,7 @@ test("desktop settings search excludes the separate plugin management surface", 
     const settings = read("frontend/src/lib/modules/settings/settings-dialog.svelte");
     assert.match(settings, /\{#if managing\}[\s\S]*?<Management \/>[\s\S]*?\{:else\}[\s\S]*?<SearchInput\b/);
     assert.doesNotMatch(settings, /corePageIDs|\{#key \$selectedSection/);
-    assert.match(settings, /categories = \$derived\(desktopSettingsCategories\(\[\.\.\.grouped\.keys\(\)\]\)\)/);
+    assert.match(settings, /desktopSettingsCategories\(.*grouped\.keys\(\)/);
     assert.match(settings, /\{#if managing\}[\s\S]*?<Management \/>[\s\S]*?\{:else\}[\s\S]*?<nav/);
     assert.match(read("frontend/src/lib/modules/plugins/controller.ts"), /run: \(\) => navigation\.openCategory\("plugins"\)/);
 });

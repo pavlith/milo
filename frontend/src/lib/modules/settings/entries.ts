@@ -126,6 +126,10 @@ export interface SettingsResult {
 
 type AppearanceField = { id: string; groupID: string; group: string; name: string; options?: readonly { label: string }[] };
 
+export function desktopSettingsEntries(entries: readonly Setting[]) {
+    return entries.filter(({ schema }) => schema.kind !== "text" && schema.id !== themeID);
+}
+
 export function settingsIndex(entries: readonly Setting[], pages: readonly SettingsPage[],
     appearance: readonly AppearanceField[], t: Translate): SettingsResult[] {
     const results: SettingsResult[] = [];
@@ -137,8 +141,7 @@ export function settingsIndex(entries: readonly Setting[], pages: readonly Setti
         groups.add(key);
         results.push({ id: key, category: id, section, title, description: category(id) });
     }
-    for (const { schema } of entries) {
-        if (schema.kind === "text" || (appearance.length && schema.id === themeID)) continue;
+    for (const { schema } of desktopSettingsEntries(entries)) {
         const group = schema.category === "general" ? settingGroup(schema) : "settings.group.preferences";
         addGroup(schema.category, group, t(group));
         results.push({

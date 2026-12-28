@@ -2,15 +2,13 @@ import type { ContributionRegistry } from "@pavlith/ide/runtime/contributions";
 import type { PreferenceStorage } from "$lib/platform/types";
 import { Bell, ListTodo, Settings, Terminal } from "@lucide/svelte";
 import type { Component } from "svelte";
-import { get } from "svelte/store";
 import { actionIDs, workbenchOwner } from "@pavlith/ide/runtime/actions/ids";
 import type { Action } from "@pavlith/ide/runtime/actions/registry";
 import NotificationCenter from "./notify/center.svelte";
 import { notificationCenterOpen } from "./notify/desktop";
 import SettingsDialog from "./settings/settings-dialog.svelte";
-import { appearanceDefaults } from "@pavlith/ide/appearance";
 import { createSettingsNavigation } from "./settings/dialog";
-import type { createSettingsState } from "./settings/state";
+import type { SettingsResult } from "./settings/entries";
 import TaskProgress from "./task/footer.svelte";
 
 const output = "milo.logger.output";
@@ -21,10 +19,12 @@ export function registerSystemContributions(
     registry: ContributionRegistry,
     showPanel: (id: string) => void,
     preferences: PreferenceStorage,
-    settings: ReturnType<typeof createSettingsState>["settings"]
+    settingsIndex: () => readonly SettingsResult[]
 ) {
     const navigation = createSettingsNavigation(preferences);
-    const settingsDialog: Component = (anchor) => SettingsDialog(anchor, { ...navigation, pages: registry.settingsPages });
+    const settingsDialog: Component = (anchor) => SettingsDialog(anchor, {
+        ...navigation, pages: registry.settingsPages, index: settingsIndex,
+    });
     const disposeSettings = registry.activate("milo.settings", (add) => {
         add(
             "activity",
@@ -58,12 +58,9 @@ export function registerSystemContributions(
                     if (!Object.keys(args).length) return true;
                     const { section, page, category } = args;
                     if (Object.keys(args).length !== (section ? 2 : 1)) return false;
-                    if (page) return get(registry.settingsPages).some(item => item.id === page &&
-                        (!section || item.sections?.some(group => group.id === section || group.fields?.some(field => field.id === section))));
-                    const state = get(settings);
-                    return state.status === "ready" && !!state.value.entries?.some(({ schema }) =>
-                        schema.category === category && (!section || schema.id === section ||
-                            (category === "appearance" && (section === "userThemes" || Object.hasOwn(appearanceDefaults, section)))));
+                    if (!section && !page) return settingsIndex().some(item => !item.page && item.category === category);
+                    return settingsIndex().some(item => item.category === (page || category) &&
+                        !!item.page === !!page && item.section === section);
                 },
                 run: ({ category, page, section }) => navigation.openCategory(page || category, section),
             }

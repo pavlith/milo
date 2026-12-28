@@ -1,7 +1,5 @@
 <script lang="ts">
-    import { shellThemes } from "$lib/appearance.svelte";
-    import { themeID } from "./state";
-    import { appearanceFields, appearanceDefaults, appearanceChanged, AppearanceSettings, useAppearance } from '@pavlith/ide/appearance';
+    import { appearanceDefaults, appearanceChanged, AppearanceSettings, useAppearance } from '@pavlith/ide/appearance';
     import { SettingsContent, SettingsGroup, SettingsRow, SettingsToggle, SettingsChoice } from "@milo-platform/ui/settings";
     import ModalDialog from "@milo-platform/ui/modal-dialog";
     import { ErrorState } from "@milo-platform/ui/error-state";
@@ -24,9 +22,10 @@
     import {
         availableSettingsCategory,
         desktopSettingsCategories,
+        desktopSettingsEntries,
         desktopGeneralGroups,
         groupSettings,
-        settingsIndex,
+        type SettingsResult,
         searchSettings,
         highlightSettingMatch,
         settingsSearchTerms,
@@ -43,7 +42,8 @@
         selectCategory,
         management,
         pages,
-    }: SettingsNavigation & { pages: Readable<readonly SettingsPage[]> } = $props();
+        index,
+    }: SettingsNavigation & { pages: Readable<readonly SettingsPage[]>; index: () => readonly SettingsResult[] } = $props();
     onDestroy(() => settingsOpen.set(false));
     const categoryIcons: Record<string, typeof Settings> = {
         general: Settings,
@@ -67,10 +67,9 @@
             resetFailed = false;
         }
     });
-    const all = $derived($settings.status === "ready" ? ($settings.value.entries ?? []).filter(entry => entry.schema.kind !== "text") : []);
+    const all = $derived(desktopSettingsEntries($settings.status === "ready" ? $settings.value.entries ?? [] : []));
     const terms = $derived(settingsSearchTerms(query));
-    const index = $derived(settingsIndex(all, $pages, appearanceFields(appearance), $t));
-    const results = $derived(searching ? searchSettings(index, query) : []);
+    const results = $derived(searching ? searchSettings(index(), query) : []);
     const statuses = new SvelteMap<SettingsPage, { dirty: boolean; saving: boolean }>();
     let discard = $state(false);
     const saving = $derived([...statuses.values()].some(state => state.saving));
@@ -89,7 +88,7 @@
         if (!$settingsOpen) discard = false;
     });
     let grouped = $derived(groupSettings(all));
-    let categories = $derived(desktopSettingsCategories([...grouped.keys()]));
+    let categories = $derived(desktopSettingsCategories([...new Set(["appearance", ...grouped.keys()])]));
     let managing = $derived($selectedCategory === "plugins");
     let page = $derived($pages.find(({ id }) => id === $selectedCategory));
     const corePages = $derived($pages.filter(item => item.category === "core"));
@@ -138,7 +137,7 @@
         resetFailed = false;
         const entries = all.filter(({ schema }) => schema.category === target);
         try {
-            await resetSettingsCategory(target, entries);
+            if (entries.length) await resetSettingsCategory(target, entries);
             if (target === "appearance") appearance.prefs.update(appearanceDefaults);
             for (const { schema } of entries) errors.delete(schema.id);
             confirmation = undefined;
@@ -147,19 +146,6 @@
         } finally {
             resetting = false;
         }
-    }
-    function changeTheme(id: string) {
-        const entry = all.find(entry => entry.schema.id === themeID);
-        const text = Object.entries(shellThemes).find(([, theme]) => theme === id)?.[0];
-        if (!entry || !text || entry.value.text === text) {
-            errors.delete(themeID);
-            appearance.prefs.theme = id;
-            return;
-        }
-        void change(themeID, async () => {
-            await updateSetting(entry.schema, api => api.Set(themeID, { text }));
-            appearance.prefs.theme = id;
-        });
     }
 </script>
 
@@ -358,18 +344,11 @@
                                 {/each}
                             {:else}
                                 {#if category === "appearance"}
-                                    {@const themePending = categoryEntries.some(({ schema }) => settingPending(schema))}
-                                    <AppearanceSettings {appearance} {changeTheme} {themePending}>
-                                        {#snippet themeFeedback()}
-                                            {#if themePending}<InlineStatus message={$t("settings.saving")} />{/if}
-                                            {#if errors.has(themeID)}<InlineStatus tone="error" message={$t("settings.saveError")} />{/if}
-                                        {/snippet}
-                                    </AppearanceSettings>
+                                    <AppearanceSettings {appearance} />
                                 {/if}
-                                {@const other = categoryEntries.filter(entry => entry.schema.id !== themeID)}
-                                {#if other.length}
+                                {#if categoryEntries.length}
                                     <SettingsGroup fieldID="settings.group.preferences" title={$t("settings.group.preferences")}>
-                                        {#each other as entry (entry.schema.id)}{@render settingRow(entry)}{/each}
+                                        {#each categoryEntries as entry (entry.schema.id)}{@render settingRow(entry)}{/each}
                                     </SettingsGroup>
                                 {/if}
                             {/if}

@@ -33,6 +33,7 @@
     import { connectCommandBackend } from "$lib/modules/command-backend";
     import { registerSystemContributions } from "$lib/modules/contributions";
     import { agentActivityID, agentSettingsPageID, provideAgentRegistry, registerAgent } from "$lib/modules/agent/contributions";
+    import { restoreProviderPreferences } from "$lib/modules/agent/providers";
     import { audioSettingsPageID, registerAudio } from "$lib/modules/audio/contributions";
     import { registerData } from "$lib/modules/data/contributions";
     import { dataActivityID, dataEditorID } from "$lib/modules/data/navigation";
@@ -43,7 +44,6 @@
     import { registerBuiltinSearch } from "$lib/modules/search/builtins";
     import { settingsOpen } from "$lib/modules/settings/dialog";
     import { createSystemState, provideSystemState } from "$lib/modules/system-state";
-    import SettingsTheme from "$lib/modules/settings/theme.svelte";
     import SettingsLanguage from "$lib/modules/settings/language.svelte";
     import { providePlatform } from "$lib/platform/context";
     import type { DesktopPlatform } from "$lib/platform/types";
@@ -98,6 +98,7 @@
     const appearanceProfile = profileAppearance(preferences);
     const appearance = appearanceProfile.appearance;
     provideAppearance(appearance);
+    $effect(() => platform.theme.setMode(appearance.themes.getColorThemeMode()));
     lifetime.add(() => appearance.dispose());
     $effect(() => {
         appearance.prefs.locale = $language;
@@ -220,10 +221,16 @@
             maximizePanel: Maximize2,
         });
     });
+    const settingsPages = contributions.settingsPages;
+    const desktopSettings = $derived(settingsIndex(
+        $settings.status === "ready" ? $settings.value.entries ?? [] : [],
+        $settingsPages, appearanceFields(appearance), $t
+    ));
     const systemContributions = registerSystemContributions(contributions, (id) => {
         if (selectPanel(id)) layout?.setOpen("panel", true);
-    }, preferences, settings);
+    }, preferences, () => desktopSettings);
     lifetime.add(systemContributions.dispose);
+    lifetime.add(restoreProviderPreferences(preferences));
     const disposeAgent = registerAgent(contributions, () => {
         layout?.revealActivity(agentActivityID);
     }, () => systemContributions.navigation.openCategory(agentSettingsPageID));
@@ -240,7 +247,6 @@
         await focusActiveEditor(manager);
     }, () => systemContributions.navigation.openCategory(graphSettingsPageID), preferences);
     lifetime.add(() => { void disposeGraph(); });
-    const settingsPages = contributions.settingsPages;
     registerBuiltinSearch(
         contributions,
         () => $actions,
@@ -248,7 +254,7 @@
         () => editor,
         () => $settings,
         () => $t,
-        () => settingsIndex($settings.status === "ready" ? $settings.value.entries ?? [] : [], $settingsPages, appearanceFields(appearance), $t)
+        () => desktopSettings
     );
     registerWorkbenchMenu(contributions, isRegionOpen, isFocusMode);
 
@@ -316,7 +322,6 @@
 <svelte:head>
     <title>{active ? `${$t(active.title)} | ${appName}` : appName}</title>
 </svelte:head>
-<SettingsTheme {appearance} restored={appearanceProfile.restored} />
 <AppearanceLifecycle {appearance} report={error => console.error(error)} />
 <SettingsLanguage />
 

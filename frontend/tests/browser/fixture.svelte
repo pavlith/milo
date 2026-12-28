@@ -1,35 +1,50 @@
 <script>
-    import { readable } from "svelte/store";
-    import { provideAppearance, AppearanceRuntime } from "@pavlith/ide/appearance";
+    import { writable } from "svelte/store";
+    import { createWorkbenchRuntime } from "@pavlith/ide/runtime";
+    import { provideActions } from "@pavlith/ide/runtime/actions/context";
+    import { CommandCenter } from "@pavlith/ide/shell";
+    import { registerSystemContributions } from "$lib/modules/contributions";
+    import { registerBuiltinSearch } from "$lib/modules/search/builtins";
+    import { settingsIndex } from "$lib/modules/settings/entries";
+    import { profileAppearance } from "$lib/appearance.svelte";
+    import { provideAppearance, appearanceFields } from "@pavlith/ide/appearance";
     import { provideWorkbenchPresentation } from "@pavlith/ide/presentation/context";
     import { provideUIStyleScope } from "@milo-platform/ui/style-scope";
     import { provideSystemState } from "$lib/modules/system-state";
     import { t } from "$lib/i18n";
-    import { createSettingsNavigation } from "$lib/modules/settings/dialog";
     import SettingsDialog from "$lib/modules/settings/settings-dialog.svelte";
     import PluginFrame from "$lib/modules/plugins/frame.svelte";
     import { registerAudio } from "$lib/modules/audio/contributions";
     import { graphSections } from "$lib/modules/graph/settings-fields";
     import { configureGraphPreferences } from "$lib/modules/graph/preferences";
     import { registerAgent } from "$lib/modules/agent/contributions";
+    import { restoreProviderPreferences } from "$lib/modules/agent/providers";
     import { audioAPI } from "$lib/platform/desktop/audio";
     import { agentAPI } from "$lib/platform/desktop/agent";
 
     const params = new URLSearchParams(location.search);
-    const appearance = new AppearanceRuntime({ settings: {
-        locale: "ru", theme: params.get("theme"), density: params.get("density"),
-    } });
+    const profile = profileAppearance(localStorage);
+    const appearance = profile.appearance;
+    appearance.prefs.update({ locale: "ru", theme: params.get("theme"), density: params.get("density") });
+    $effect(() => profile.save());
+    let open = $state(false);
+    let query = $state("");
+    const runtime = createWorkbenchRuntime({
+        context: () => ({ layer: open ? "search" : "workbench", flags: ["workbench"] }),
+        report: failure => { throw Error(failure); },
+    });
+    provideActions(runtime.actions);
     provideAppearance(appearance);
     provideUIStyleScope({ className: "fixture", style: () => appearance.variables, density: () => appearance.prefs.density });
     provideWorkbenchPresentation({ translate: t, preferences: localStorage });
-    const navigation = createSettingsNavigation(localStorage);
     const entries = ["general", "appearance", "workbench"].map(category => ({
         schema: { id: category === "appearance" ? "settings.appearance.theme" : category,
             category, kind: "choice", label: "settings.theme", options: ["system", "dark"], default: { text: "system" } },
         value: { text: "system" },
     }));
+    const settings = writable({ status: "ready", value: { entries } });
     provideSystemState({
-        settings: readable({ status: "ready", value: { entries } }),
+        settings,
         settingPending: () => false, resetSettingsCategory: async () => {},
         updateSetting: (_, mutate) => mutate({ Set: async () => {} }),
     });
@@ -44,19 +59,22 @@
     });
     Object.assign(agentAPI, {
         localAPI: async () => false, configured: async () => true,
-        accounts: async () => [{ clientId: "test", connected: true }],
-        models: async () => [{ slug: "demo", display_name: "Demo" }],
+        accounts: async () => [{ clientId: "test", connected: true }, { clientId: "second", connected: true }],
+        models: async () => [{ slug: "demo", display_name: "Demo" }, { slug: "other", display_name: "Other" }],
     });
-    const pages = [];
-    const registry = { activate: (owner, run) => run((kind, metadata, runtime) => {
-        if (kind === "settingsPage") pages.push({ owner, ...metadata, ...runtime });
-    }) };
+    const registry = runtime.contributions;
+    const pages = registry.settingsPages;
+    const index = () => settingsIndex($settings.value.entries, $pages, appearanceFields(appearance), $t);
+    const { navigation } = registerSystemContributions(registry, () => {}, localStorage, index);
+    registerBuiltinSearch(registry, () => runtime.actions.list(), () => [], () => runtime.manager.state,
+        () => $settings, () => $t, index);
     registerAudio(registry, () => {});
+    runtime.lifetime.add(restoreProviderPreferences(localStorage));
     registerAgent(registry, () => {}, () => {});
     configureGraphPreferences(localStorage);
-    pages.push({ id: "graph", title: "knowledge.title", pluginName: "knowledge.title", category: "core",
-        sections: graphSections, load: () => import("$lib/modules/graph/settings.svelte") });
-    pages.push({ id: "ext", pluginName: "Test", title: "Аудио плагина", owner: "ext", category: "plugin" });
+    registry.register("graph", "settingsPage", { id: "graph.settings", title: "knowledge.title", pluginName: "knowledge.title", category: "core",
+        sections: graphSections }, { load: () => import("$lib/modules/graph/settings.svelte") });
+    registry.register("ext", "settingsPage", { id: "ext.settings", pluginName: "Test", title: "Аудио плагина", category: "plugin" }, { component: () => {} });
     if (window.pluginPage) {
         const { id, title } = window.pluginPage;
         const responses = {
@@ -70,7 +88,7 @@
             "oauth-providers": [],
             density: "compact",
         };
-        pages.push({ ...window.pluginPage, pluginName: title, category: "plugin",
+        registry.register(window.pluginPage.owner, "settingsPage", { ...window.pluginPage, pluginName: title, category: "plugin" }, {
             component: (anchor, props) => PluginFrame(anchor, {
                 title, surface: { kind: "settings", id, section: props.section },
                 settingsPage: props, columnPreferences: { snapshot: () => new Map() },
@@ -82,4 +100,6 @@
 </script>
 
 <button onclick={() => navigation.openCategory("appearance")}>Open</button>
-<SettingsDialog {...navigation} pages={readable(pages)} />
+<button data-command-center onclick={() => { query = ""; open = true; }}>Search</button>
+<CommandCenter bind:open bind:query {runtime} providerScope="settings" />
+<SettingsDialog {...navigation} {pages} {index} />

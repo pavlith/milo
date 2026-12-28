@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy, type Snippet } from 'svelte';
+    import { onDestroy } from 'svelte';
     import * as AlertDialog from '@milo-platform/ui/alert-dialog';
     import { Button } from '@milo-platform/ui/button';
     import { Input } from '@milo-platform/ui/input';
@@ -16,12 +16,8 @@
     let {
         appearance,
         confirm,
-        changeTheme, themeFeedback, themePending = false,
     }: {
         appearance: AppearanceRuntime;
-        changeTheme?: (id: string) => void;
-        themePending?: boolean;
-        themeFeedback?: Snippet;
         confirm?: (message: string) => Promise<boolean>;
     } = $props();
     let pending = $state<{ message: string; resolve: (value: boolean) => void }>();
@@ -44,7 +40,7 @@
     let picker: HTMLInputElement;
     let reading = $state(false);
     let failure = $state('');
-    const busy = $derived(reading || themePending || appearance.userThemes.busy);
+    const busy = $derived(reading || appearance.userThemes.busy);
     async function importTheme(event: Event) {
         const input = event.currentTarget as HTMLInputElement;
         const file = input.files?.[0];
@@ -70,9 +66,7 @@
         if (busy || !(await ask(prefs.t('theme.removeConfirm').replace('${name}', label)))) return;
         failure = '';
         try {
-            const selected = prefs.theme === id;
             await appearance.userThemes.remove(id);
-            if (selected) changeTheme?.(prefs.theme);
         } catch (error) {
             if (!appearance.signal.aborted)
                 failure = error instanceof UserThemeError ? error.code : 'storage';
@@ -93,11 +87,8 @@
                 {@const key = field.id}
                 {#if 'options' in field}
                     <SettingsChoice fieldID={key} label={field.name} disabled={key !== 'density' && busy}
-                        value={prefs[field.id]} options={field.options} feedback={key === 'theme' ? themeFeedback : undefined}
-                        change={value => {
-                            if (key === 'theme' && changeTheme) changeTheme(value);
-                            else prefs.update({ [key]: value });
-                        }} />
+                        value={prefs[field.id]} options={field.options}
+                        change={value => prefs.update({ [key]: value })} />
                 {:else if field.id === 'reducedMotion'}
                     <SettingsToggle fieldID={key} label={field.name} checked={prefs.reducedMotion}
                         change={value => prefs.reducedMotion = value} />
