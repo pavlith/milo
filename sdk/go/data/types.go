@@ -301,3 +301,16 @@ type ProviderRecord struct {
 	Title    string               `json:"title"`
 	Revision string               `json:"revision,omitempty"`
 }
+
+type ProviderQuery struct {
+	IDs         []string `json:"ids"`
+	Query       string   `json:"query"`
+	Limit       int      `json:"limit"`
+	SortByTitle bool     `json:"sortByTitle,omitempty"`
+}
+
+type ProviderResults struct {
+	Items       []ProviderRecord `json:"items"`
+	Unavailable []string         `json:"unavailable,omitempty"`
+	Truncated   bool             `json:"truncated"`
+}

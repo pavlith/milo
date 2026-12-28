@@ -9,6 +9,7 @@
         address: string; revision?: string; direction: RelationDirection;
         options: RelationOptions; locale?: "en" | "ru"; disabled?: boolean;
     } = $props();
+    let kind = $state("");
     let page = $state.raw<RelationListState>();
     let loading = $state(false), failed = $state(false), opening = $state(false), openFailed = $state(false);
     let read: AbortController | undefined;
@@ -37,7 +38,7 @@
     // Changing identities, revision, direction or loader invalidates all
     // pending reads and accumulated rows. Unmount also cancels navigation.
     $effect(() => {
-        void address; void revision; void direction; void options.load;
+        void kind; void address; void revision; void direction; void options.load;
         untrack(() => { page = undefined; failed = false; openFailed = false; stop(); });
         return () => { read?.abort(); navigation?.abort(); };
     });
@@ -48,6 +49,7 @@
         if (disabled || loading || opening || (more && !canLoadMore(page))) return;
         const previous = more ? page : undefined;
         const request: RelationRequest = { address, direction, after: previous?.next ?? 0,
+            ...(kind ? { kind } : {}),
             ...(previous?.snapshot ? { snapshot: previous.snapshot } : {}) };
         const controller = new AbortController();
         read = controller;
@@ -74,9 +76,10 @@
 </script>
 
 <section class="relation-list" aria-label={text[direction]} aria-busy={loading}>
+    <input class="kind" bind:value={kind} maxlength="64" pattern="[a-z][a-z0-9-]*" placeholder={locale === "ru" ? "Тип связи" : "Relation kind"} aria-label={locale === "ru" ? "Тип связи" : "Relation kind"} {disabled} />
     <header>
         <h4>{text[direction]}{#if page} ({page.items.length}){/if}</h4>
-        <Button size="xs" variant="outline" disabled={disabled || loading || opening} onclick={() => void load()}>
+        <Button size="xs" variant="outline" disabled={disabled || loading || opening || (!!kind && !/^[a-z][a-z0-9-]*$/.test(kind))} onclick={() => void load()}>
             {failed ? text.retry : page ? text.refresh : text.load}
         </Button>
         {#if loading}<Button size="xs" variant="ghost" onclick={stop}>{text.cancel}</Button>{/if}
@@ -115,6 +118,7 @@
 </section>
 
 <style>
+    .kind { width: 100%; background: transparent; color: inherit; border: 1px solid var(--border); padding: .25rem .5rem; }
     .relation-list { display: grid; gap: .35rem; min-width: 0; border-top: 1px solid var(--border); padding-top: .5rem; }
     header { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
     h4 { flex: 1; font-weight: 600; }

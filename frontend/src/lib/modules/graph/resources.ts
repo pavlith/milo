@@ -126,10 +126,10 @@ export async function knowledgeRelations(query: ResourceNeighborQuery, signal: A
 import type { RelationLoader } from "@milo-platform/view/resources";
 
 /** Bridge the validated SDK reply to the presentation-only View contract. */
-export const loadResourceRelations: RelationLoader = async ({ address, direction, after, snapshot }, signal) => {
+export const loadResourceRelations: RelationLoader = async ({ address, direction, after, snapshot, kind }, signal) => {
     const ref = parseResourceRef(address);
     if (!ref) throw Error("Invalid resource address");
-    const page = await knowledgeRelations({ ref, direction, after, ...(snapshot ? { snapshot } : {}) }, signal);
+    const page = await knowledgeRelations({ ref, direction, after, ...(kind ? { kind } : {}), ...(snapshot ? { snapshot } : {}) }, signal);
     return {
         items: page.items.map(({ relation, resource }) => ({
             key: resourceRelationKey(relation),

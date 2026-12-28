@@ -309,6 +309,7 @@ export type ResourceNeighborDirection = "incoming" | "outgoing";
 export type ResourceNeighborQuery = {
     ref: ResourceRef;
     direction: ResourceNeighborDirection;
+    kind?: string;
     after: number;
     snapshot?: string;
 };
@@ -330,7 +331,8 @@ function validSnapshot(value: unknown): value is string {
 export function validResourceNeighborQuery(q: unknown): q is ResourceNeighborQuery {
     if (
         !object(q) ||
-        !onlyKeys(q, ["ref", "direction", "after", "snapshot"]) ||
+        !onlyKeys(q, ["ref", "direction", "after", "snapshot", "kind"]) ||
+        (q.kind !== undefined && !validRelationKind(q.kind)) ||
         !projectionRef(q.ref) ||
         typeof q.after !== "number" ||
         !Number.isSafeInteger(q.after) ||
@@ -382,6 +384,7 @@ export function parseResourceNeighborPage(value: unknown, q: ResourceNeighborQue
         )
             return;
         const r = item.relation;
+        if (q.kind && q.kind !== r.kind) return;
         if (
             value.indexed
                 ? !sameRef(r.target, q.ref) || !sameRef(r.source, item.resource.ref)

@@ -107,15 +107,11 @@ func (s *Service) Execute(ctx context.Context, owner, method string, wire dataap
 		if method != dataapi.ReadMethod {
 			return nil, ErrPermission
 		}
-		var req struct {
-			ID    string `json:"id"`
-			Query string `json:"query"`
-			Limit int    `json:"limit"`
-		}
+		var req dataapi.ProviderQuery
 		if protocol.Decode(wire.Input, &req) != nil {
 			return nil, ErrInvalid
 		}
-		value, err = s.ProviderSearch(ctx, owner, req.ID, req.Query, req.Limit)
+		value, err = s.SearchProviders(ctx, owner, req)
 	case "provider.get":
 		if method != dataapi.ReadMethod {
 			return nil, ErrPermission

@@ -92,3 +92,31 @@ func TestProviderContractAndShutdown(t *testing.T) {
 		t.Fatal("stale activation")
 	}
 }
+
+func TestFederatedProviderQuery(t *testing.T) {
+	s, _ := startService(t, t.TempDir())
+	ctx := t.Context()
+	var scope lifecycle.Scope
+	for _, owner := range []string{"test.alpha", "test.beta"} {
+		m := dataapi.ProviderMetadata{ID: owner + "/item", Owner: owner, ResourceType: "item", Title: "Items", Search: true}
+		err := s.RegisterProvider(&scope, Provider{Metadata: m, Search: func(context.Context, string, int) ([]dataapi.ProviderRecord, error) {
+			return []dataapi.ProviderRecord{{Ref: protocol.ResourceRef{Owner: owner, Type: "item", ID: "one"}, Title: owner}}, nil
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	q := dataapi.ProviderQuery{IDs: []string{"test.beta/item", "test.alpha/item", "test.missing/item"}, Query: "one", Limit: 2, SortByTitle: true}
+	if _, err := s.SearchProviders(ctx, "test.alpha", q); !errors.Is(err, ErrPermission) {
+		t.Fatal(err)
+	}
+	result, err := s.SearchProviders(ctx, UserOwner, q)
+	if err != nil || len(result.Items) != 2 || result.Items[0].Ref.Owner != "test.alpha" || len(result.Unavailable) != 1 || result.Unavailable[0] != q.IDs[2] {
+		t.Fatal(result, err)
+	}
+	q.Limit = 1
+	result, err = s.SearchProviders(ctx, UserOwner, q)
+	if err != nil || !result.Truncated || len(result.Items) != 1 {
+		t.Fatal(result, err)
+	}
+}

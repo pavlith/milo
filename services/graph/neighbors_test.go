@@ -36,6 +36,12 @@ func TestResourceNeighborsLivePages(t *testing.T) {
 		t.Fatalf("first page: %+v %v",page,err)
 	}
 	query.After,query.Snapshot = page.Next,page.Snapshot
+filtered:=query
+filtered.Kind="references"
+if _,err:=s.ResourceNeighbors(ctx,filtered,allow); !errors.Is(err,ErrUnavailable){t.Fatal("cursor reused across filters")}
+filtered.After,filtered.Snapshot=0,""
+filtered.Kind="mention"
+if empty,err:=s.ResourceNeighbors(ctx,filtered,allow);err!=nil || len(empty.Items)!=0 || empty.Next!=0 {t.Fatal(empty,err)}
 	page,err = s.ResourceNeighbors(ctx,query,allow)
 	if err != nil || len(page.Items)!=2 || page.Next!=0 || page.Incomplete {
 		t.Fatalf("last page: %+v %v",page,err)

@@ -23,6 +23,9 @@ type BacklinkPage struct {
 // live domain snapshot. It never uses a cached title or assumes that an
 // existing endpoint proves that an edge still exists. It is read-only.
 func (s *Service) Backlinks(parent context.Context, ref protocol.ResourceRef, after int64, authorize func(protocol.ResourceRef) bool) (BacklinkPage, error) {
+	return s.backlinks(parent, ref, after, "", authorize)
+}
+func (s *Service) backlinks(parent context.Context, ref protocol.ResourceRef, after int64, kind string, authorize func(protocol.ResourceRef) bool) (BacklinkPage, error) {
 	if !ref.Valid() || after < 0 || authorize == nil {
 		return BacklinkPage{}, ErrInvalid
 	}
@@ -42,6 +45,9 @@ func (s *Service) Backlinks(parent context.Context, ref protocol.ResourceRef, af
 	for _, edge := range candidates.Items {
 		if err := ctx.Err(); err != nil {
 			return BacklinkPage{}, err
+		}
+		if kind != "" && edge.Kind != kind {
+			continue
 		}
 		if !authorize(edge.Source) {
 			page.Incomplete = true

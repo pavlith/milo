@@ -286,8 +286,8 @@ export function createDataStore(call: DataStoreCall) {
             ),
         listProviders: (signal?: AbortSignal) =>
             call<ProviderMetadata[]>("data.store.read", { operation: "provider.list", input: {} }, signal),
-        searchProvider: (input: { id: string; query: string; limit: number }, signal?: AbortSignal) =>
-            call<ProviderRecord[]>("data.store.read", { operation: "provider.search", input }, signal),
+        searchProviders: (input: { ids: string[]; query: string; limit: number; sortByTitle?: boolean }, signal?: AbortSignal) =>
+            call<{ items: ProviderRecord[]; unavailable?: string[]; truncated: boolean }>("data.store.read", { operation: "provider.search", input }, signal),
         getProviderRecord: (input: { id: string; ref: ResourceRef }, signal?: AbortSignal) =>
             call<ProviderRecord>("data.store.read", { operation: "provider.get", input }, signal),
         migrateSchema: (input: SchemaMigrationRequest, signal?: AbortSignal) =>

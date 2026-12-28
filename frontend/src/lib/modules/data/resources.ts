@@ -14,7 +14,8 @@ function providerType(provider: string) {
     return { owner, type };
 }
 
-export function dataFieldResources(actions: ActionRegistry): FieldResources {
+export function dataFieldResources(actions: ActionRegistry, federated = false): FieldResources {
+    let sources: string[] = [];
     const api = knowledgeResources(actions);
     const ru = get(language) === "ru";
     const live = liveResourceLinks(api);
@@ -52,7 +53,11 @@ export function dataFieldResources(actions: ActionRegistry): FieldResources {
                     result.next = page.next;
                 }
                 const providers = await dataClient.listProviders(signal);
+                sources = providers.map(p => p.id);
                 return [
+                    ...(federated && sources.length > 1 && sources.length <= 8
+                        ? [{ value: "all", title: { en: "All providers", ru: "Все провайдеры" } }]
+                        : []),
                     ...result.items
                         .filter((c) => !c.archived)
                         .map((c) => ({ value: "native:" + c.id, title: { en: c.name, ru: c.name } })),
@@ -87,12 +92,13 @@ export function dataFieldResources(actions: ActionRegistry): FieldResources {
                     };
                 }
                 if (!search.trim()) return { items: [], next: "" };
-                const result = await dataClient.searchProvider({ id: provider, query: search, limit: 24 }, signal);
-                return { items: result.map((r) => ({ id: r.ref.id, label: r.title })), next: "" };
+                const result = await dataClient.searchProviders({ ids: provider === "all" ? sources : [provider], query: search, limit: 24 }, signal);
+                if (result.unavailable?.length) throw new Error("provider unavailable");
+                return { items: result.items.map((r) => ({ id: provider === "all" ? resourceURI(r.ref) : r.ref.id, label: r.title })), next: "" };
             },
         },
         providerType,
-        address: (provider, id) => resourceURI({
+        address: (provider, id) => provider === "all" ? id : resourceURI({
             ...providerType(provider),
             id: provider.startsWith("native:") ? provider.slice(7) + ":" + id : id,
         }),

@@ -139,7 +139,7 @@ func (s *Service) ProviderSearch(ctx context.Context, owner, id, query string, l
 	}
 	seen := map[protocol.ResourceRef]bool{}
 	for _, record := range result {
-		if !record.Ref.Valid() || record.Ref.Owner != lease.provider.Metadata.Owner || record.Ref.Type != lease.provider.Metadata.ResourceType || !local.TextOK(record.Title, 512) || seen[record.Ref] {
+		if !record.Ref.Valid() || record.Ref.Owner != lease.provider.Metadata.Owner || record.Ref.Type != lease.provider.Metadata.ResourceType || !local.TextOK(record.Title, 512) || !local.TextOK(record.Revision, 512) || seen[record.Ref] {
 			return nil, ErrInvalid
 		}
 		seen[record.Ref] = true
@@ -192,4 +192,67 @@ const providerTimeout = 3 * time.Second
 
 func sortProviders(items []dataapi.ProviderMetadata) {
 	slices.SortFunc(items, func(a, b dataapi.ProviderMetadata) int { return strings.Compare(a.ID, b.ID) })
+}
+
+// SearchProviders executes a bounded metadata query over explicitly selected leases.
+// The canonical ref identifies the source. Provider ranking is preserved within
+// each source unless the caller requests a title sort.
+func (s *Service) SearchProviders(ctx context.Context, owner string, q dataapi.ProviderQuery) (dataapi.ProviderResults, error) {
+	var out dataapi.ProviderResults
+	if owner != UserOwner {
+		return out, ErrPermission
+	}
+	if len(q.IDs) < 1 || len(q.IDs) > 8 || q.Limit < 1 || q.Limit > 24 || !local.TextOK(q.Query, 192) || strings.TrimSpace(q.Query) == "" {
+		return out, ErrInvalid
+	}
+	seen := map[string]bool{}
+	for _, id := range q.IDs {
+		if seen[id] || !local.TextOK(id, 155) || id == "" {
+			return out, ErrInvalid
+		}
+		seen[id] = true
+	}
+	ctx, cancel := context.WithTimeout(ctx, providerTimeout)
+	defer cancel()
+	type result struct {
+		items []dataapi.ProviderRecord
+		err   error
+	}
+	results := make([]chan result, len(q.IDs))
+	for i, id := range q.IDs {
+		results[i] = make(chan result, 1)
+		go func(ch chan result) {
+			items, err := s.ProviderSearch(ctx, owner, id, q.Query, q.Limit)
+			ch <- result{items, err}
+		}(results[i])
+	}
+	out.Items = []dataapi.ProviderRecord{}
+	for i, ch := range results {
+		select {
+		case <-ctx.Done():
+			return dataapi.ProviderResults{}, ctx.Err()
+		case r := <-ch:
+			if r.err != nil {
+				out.Unavailable = append(out.Unavailable, q.IDs[i])
+				continue
+			}
+			out.Items = append(out.Items, r.items...)
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return dataapi.ProviderResults{}, err
+	}
+	if q.SortByTitle {
+		slices.SortFunc(out.Items, func(a, b dataapi.ProviderRecord) int {
+			if c := strings.Compare(a.Title, b.Title); c != 0 {
+				return c
+			}
+			return strings.Compare(a.Ref.URI(), b.Ref.URI())
+		})
+	}
+	out.Truncated = len(out.Items) > q.Limit
+	if out.Truncated {
+		out.Items = out.Items[:q.Limit]
+	}
+	return out, nil
 }

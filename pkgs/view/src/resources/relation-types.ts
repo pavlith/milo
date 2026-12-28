@@ -8,7 +8,7 @@ export type RelationRow = {
     sourceOwner: string;
     resourceType: string;
 };
-export type RelationRequest = { address: string; direction: RelationDirection; after: number; snapshot?: string };
+export type RelationRequest = { address: string; direction: RelationDirection; after: number; kind?: string; snapshot?: string };
 export type RelationResult = {
     items: RelationRow[];
     next: number;

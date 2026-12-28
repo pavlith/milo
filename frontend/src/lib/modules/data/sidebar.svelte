@@ -24,7 +24,7 @@
     import { dataClient, catalogRevision, invalidateDataCatalog } from "./client";
     import { openDataCollectionID, selectedCollection } from "./navigation";
     const actions = useActions();
-    const resources = dataFieldResources(actions);
+    const resources = dataFieldResources(actions, true);
     let collections = $state.raw<Collection[]>([]),
         groups = $state.raw<Group[]>([]);
     let busy = $state(false),
