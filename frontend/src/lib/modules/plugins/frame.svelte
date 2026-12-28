@@ -342,10 +342,16 @@
             .then((html) => {
                 if (lifetime.signal.aborted) return;
                 const initial = appearance();
-                const background = getComputedStyle(root).getPropertyValue(surface.kind === "view" ? "--sidebar" : "--background").trim();
+                const background = initial.colors[surface.kind === "view" ? "sidebar" : "background"] ?? "";
                 const safeBackground = CSS.supports("color", background) && !/[<>{};]/.test(background)
                     ? background : initial.theme === "dark" ? "#18181b" : "#ffffff";
-                srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="milo-bridge" content="${nonce}"><style>html{color-scheme:${initial.theme};background-color:${safeBackground}}</style>${html}`;
+                // Bootstrap semantic colors before the SDK connects. Values are
+                // validated by collectAppearanceColors; reject HTML/CSS delimiters too.
+                const tokens = Object.entries(initial.colors)
+                    .filter(([, value]) => typeof value === "string" && !/[<>{};]/.test(value))
+                    .map(([name, value]) => "--" + name + ":" + value)
+                    .join(";");
+                srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="milo-bridge" content="${nonce}"><style>html{color-scheme:${initial.theme};background-color:${safeBackground};${tokens}}</style>${html}`;
                 // Static legacy frontends may never connect. Diagnose a missing
                 // handshake without imposing a new mandatory SDK requirement.
                 handshakeTimer = setTimeout(() => {
