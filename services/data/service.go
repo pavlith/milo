@@ -81,6 +81,12 @@ func (s *Service) start(ctx context.Context, _ *lifecycle.Scope) error {
 func (s *Service) stop(context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.providers.mu.Lock()
+	for id, lease := range s.providers.entries {
+		lease.cancel()
+		delete(s.providers.entries, id)
+	}
+	s.providers.mu.Unlock()
 	s.ctx = nil
 	if s.db == nil {
 		return nil

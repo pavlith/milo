@@ -32,13 +32,13 @@ type providerRegistry struct {
 
 func (s *Service) RegisterProvider(scope *lifecycle.Scope, provider Provider) error {
 	s.mu.RLock()
+	defer s.mu.RUnlock()
 	ready := s.running()
-	s.mu.RUnlock()
 	if !ready {
 		return ErrUnavailable
 	}
 	m := provider.Metadata
-	if scope == nil || m.ID != m.Owner+"/"+m.ResourceType || !(protocol.ResourceRef{Owner: m.Owner, Type: m.ResourceType, ID: "x"}).Valid() || len(m.Title) > 240 || len(m.TitleRU) > 240 || provider.Search == nil {
+	if scope == nil || m.ID != m.Owner+"/"+m.ResourceType || !(protocol.ResourceRef{Owner: m.Owner, Type: m.ResourceType, ID: "x"}).Valid() || !local.TextOK(m.Title, 240) || !local.TextOK(m.TitleRU, 240) || provider.Search == nil || !m.Search || m.Write || m.Read != (provider.Get != nil) {
 		return ErrInvalid
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -119,12 +119,15 @@ func (s *Service) ProviderSearch(ctx context.Context, owner, id, query string, l
 	defer cancel()
 	stop := context.AfterFunc(lease.ctx, cancel)
 	defer stop()
-	result, err := lease.provider.Search(call, query, limit)
-	if err != nil {
-		return nil, ErrUnavailable
-	}
 	if err := call.Err(); err != nil {
 		return nil, err
+	}
+	result, err := lease.provider.Search(call, query, limit)
+	if cause := call.Err(); cause != nil {
+		return nil, cause
+	}
+	if err != nil {
+		return nil, ErrUnavailable
 	}
 	s.providers.mu.RLock()
 	defer s.providers.mu.RUnlock()
@@ -160,23 +163,26 @@ func (s *Service) ProviderGet(ctx context.Context, owner, id string, ref protoco
 	s.providers.mu.RLock()
 	lease := s.providers.entries[id]
 	s.providers.mu.RUnlock()
-	if lease == nil || lease.provider.Get == nil || ref.Owner != lease.provider.Metadata.Owner || ref.Type != lease.provider.Metadata.ResourceType {
+	if !ref.Valid() || lease == nil || lease.provider.Get == nil || ref.Owner != lease.provider.Metadata.Owner || ref.Type != lease.provider.Metadata.ResourceType {
 		return dataapi.ProviderRecord{}, ErrNotFound
 	}
 	call, cancel := context.WithTimeout(ctx, providerTimeout)
 	defer cancel()
 	stop := context.AfterFunc(lease.ctx, cancel)
 	defer stop()
-	result, err := lease.provider.Get(call, ref)
-	if err != nil {
-		return dataapi.ProviderRecord{}, ErrNotFound
-	}
 	if err := call.Err(); err != nil {
 		return dataapi.ProviderRecord{}, err
 	}
+	result, err := lease.provider.Get(call, ref)
+	if cause := call.Err(); cause != nil {
+		return dataapi.ProviderRecord{}, cause
+	}
+	if err != nil {
+		return dataapi.ProviderRecord{}, ErrNotFound
+	}
 	s.providers.mu.RLock()
 	defer s.providers.mu.RUnlock()
-	if s.providers.entries[id] != lease || result.Ref != ref || !local.TextOK(result.Title, 512) {
+	if s.providers.entries[id] != lease || result.Ref != ref || !local.TextOK(result.Revision, 512) || !local.TextOK(result.Title, 512) {
 		return dataapi.ProviderRecord{}, ErrNotFound
 	}
 	return result, nil

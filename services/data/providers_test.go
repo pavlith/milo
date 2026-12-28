@@ -56,3 +56,39 @@ func TestProviderLeaseAndUserOnlyDiscovery(t *testing.T) {
 		t.Fatalf("provider spoof: %v", err)
 	}
 }
+
+func TestProviderContractAndShutdown(t *testing.T) {
+	s, m := startService(t, t.TempDir())
+	ctx := t.Context()
+	var scope lifecycle.Scope
+	defer scope.Close(ctx)
+	meta := dataapi.ProviderMetadata{ID: "test.provider/item", Owner: "test.provider", ResourceType: "item", Title: "Items", Search: true, Read: true, Write: true}
+	calls := 0
+	p := Provider{Metadata: meta, Search: func(context.Context, string, int) ([]dataapi.ProviderRecord, error) { return nil, nil }, Get: func(_ context.Context, r protocol.ResourceRef) (dataapi.ProviderRecord, error) {
+		calls++
+		return dataapi.ProviderRecord{Ref: r, Title: "ok"}, nil
+	}}
+	if err := s.RegisterProvider(&scope, p); !errors.Is(err, ErrInvalid) {
+		t.Fatal(err)
+	}
+	p.Metadata.Write = false
+	if err := s.RegisterProvider(&scope, p); err != nil {
+		t.Fatal(err)
+	}
+	ref := protocol.ResourceRef{Owner: meta.Owner, Type: meta.ResourceType}
+	if _, err := s.ProviderGet(ctx, UserOwner, meta.ID, ref); err == nil {
+		t.Fatal("empty ID accepted")
+	}
+	ref.ID = "valid"
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := s.ProviderGet(cancelled, UserOwner, meta.ID, ref); !errors.Is(err, context.Canceled) || calls != 0 {
+		t.Fatal(err, calls)
+	}
+	if err := m.Shutdown(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.providers.entries) != 0 {
+		t.Fatal("stale activation")
+	}
+}
